@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A plain bound service: the tests create the car presentation from this Service's context, as production does. -->
+        <service
+            android:name="dev.quantumbagel.autobahn.car.HostTestService"
+            android:exported="false" />
+        <!-- ForeignDisplayAccessTest: this app's own activity, which it tries to launch onto an Autobahn pane display. -->
+        <activity
+            android:name="dev.quantumbagel.autobahn.car.ForeignProbeActivity"
+            android:exported="false" />
+        <!-- Holds the screen on (FLAG_KEEP_SCREEN_ON) for the whole run: a retail screen timeout would lock the device. -->
+        <activity
+            android:name="dev.quantumbagel.autobahn.car.KeepAwakeActivity"
+            android:exported="false" />
+    </application>
+</manifest>

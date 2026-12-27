@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.scenario
+
+import dev.quantumbagel.autobahn.assistant.gate.GateStage
+import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
+import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.provider.Move
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.support.call
+import dev.quantumbagel.autobahn.assistant.support.exec
+import dev.quantumbagel.autobahn.assistant.support.rig
+import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Param
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Tool
+import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
+import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
+import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.ResultItem
+import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
+import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.core.edit.EditOp
+import dev.quantumbagel.autobahn.core.edit.EditRequest
+import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import dev.quantumbagel.autobahn.assistant.support.settle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Recovery: interruption, revoked permission, provider death, disconnect at startup, late results, wrong panes, duplicates, rail. */
+class RecoveryTest {
+    /** A tool whose result arrives only when the test says so, even after the task was cancelled. */
+    private class SlowTool : Tool {
+        val gate = CompletableDeferred<Unit>()
+        var finished = false
+        override val name = "slow_lookup"
+        override val description = "A slow lookup (test only)."
+        override val params = listOf(Param("q", dev.quantumbagel.autobahn.assistant.tool.ParamType.STRING, "query"))
+        override val capability = ToolCapability("test_slow")
+        override val sensitivity = Sensitivity.READ
+
+        override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = withContext(NonCancellable) {
+            gate.await()
+            finished = true
+            ctx.result(
+                this@SlowTool,
+                ResultStatus.OK,
+                "late",
+                items = listOf(ResultItem("late-1", "thing", mapOf("name" to JsonPrimitive("Late")))),
+                selectable = true,
+            )
+        }
+    }
+
+    @Test
+    fun talkInterruptsASpokenReplyAndStopLeavesNoMicrophoneOpen() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(say("A long answer about leaves."))))
+        r.session.talk()
+        r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        r.session.mic!!.onAudio(AudioEvent.SpeechStarted)
+        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("why do leaves turn red"))
+        settle()
+        assertEquals(MicState.SPEAKING, r.session.mic!!.state.value)
+        assertFalse(r.audio.captureOpen)
+
+        r.session.talk() // barge in
+        assertFalse("the reply stopped", r.audio.speaking)
+        assertEquals(MicState.REQUESTING, r.session.mic!!.state.value)
+        r.session.stop()
+        r.session.mic!!.onAudio(AudioEvent.PermissionGranted) // late answer to the barge-in request
+        assertFalse(r.audio.captureOpen)
+        assertEquals(MicState.OFF, r.session.mic!!.state.value)
+    }
+
+    @Test
+    fun talkWhileThinkingCancelsTheHungTaskAndItsLateEventsAreDropped() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(
+                    Move.LateAfterCancel(
+                        listOf(
+                            ModelEvent.ToolCall(
+                                "x",
+                                "navigate",
+                                """{"address":"1 Evil Way"}"""
+                            ), ModelEvent.EndOfTurn
+                        )
+                    )
+                )
+            )
+        )
+        val r = rig(provider = provider)
+        val turn = async { r.session.submit(UserInput.Typed("take me somewhere")) }
+        runCurrent()
+        assertTrue(r.session.busy)
+        r.session.talk()
+        val out = turn.await()
+        assertEquals(TurnStatus.INTERRUPTED, out.status)
+        assertEquals(CancelCause.TALK_BARGE_IN, out.cancelCause)
+
+        assertEquals(2, provider.releaseLate())
+        assertEquals(2L, r.metrics.snapshot().counter(Counter.LATE_PROVIDER_EVENTS_DROPPED))
+        assertTrue("the late tool call did nothing", r.navigation.requests.isEmpty())
+        r.session.stop()
+        assertFalse(r.audio.captureOpen)
+    }
+
+    @Test
+    fun revokingTheControlPermissionMidTaskStopsTheNextStepAtTheGate() = runTest {
+        lateinit var revoke: () -> Unit
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")),
+                ScriptedProvider.react { _ ->
+                    revoke()
+                    listOf(call("app_action", "op" to "act", "node" to "tab_library", "action" to "click"))
+                },
+                say("I could not continue."),
+            ),
+        )
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.park()
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        revoke = { r.permissions.revoke("com.example.tunes", Grant.CONTROL) }
+
+        val out = r.session.submit(UserInput.Typed("open the library in Tunes"))
+
+        assertEquals(ResultStatus.OK, out.executions[0].result.status)
+        assertEquals(GateStage.APP_PERMISSION, out.executions[1].blockedAt)
+        assertTrue("no action reached the app", r.control.acts.isEmpty())
+    }
+
+    @Test
+    fun aProviderThatDiesMidStreamFailsTheTurnWithoutActingAndReleasesTheMicrophone() = runTest {
+        val provider = ScriptedProvider(listOf(step(Move.Say("Let me "), Move.Die)))
+        val r = rig(provider = provider)
+        r.session.talk()
+        r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("navigate home"))
+        settle()
+        val out = r.session.lastOutcome!!
+        assertEquals(TurnStatus.PROVIDER_FAILED, out.status)
+        assertTrue(out.executions.isEmpty())
+        assertFalse(r.audio.captureOpen)
+        // The partial text is not spoken; the voice turn says briefly that it failed (F-08) instead of ending silently.
+        assertEquals(
+            listOf(
+                dev.quantumbagel.autobahn.assistant.session.FailureWords.spoken(
+                    dev.quantumbagel.autobahn.assistant.session.TurnFailure(
+                        dev.quantumbagel.autobahn.assistant.provider.FailureKind.INTERNAL,
+                    ),
+                ),
+            ),
+            r.audio.spoken,
+        )
+        assertEquals(MicState.SPEAKING, r.session.mic!!.state.value)
+    }
+
+    @Test
+    fun malformedToolCallsChangeNothing() = runTest {
+        val provider = ScriptedProvider(listOf(step(Move.RawCall("layout_close", "{\"pane\": ")), say("Sorry.")))
+        val r = rig(provider = provider)
+        r.park()
+        val before = r.editor.live
+        val out = r.session.submit(UserInput.Typed("close it"))
+        assertEquals(ResultStatus.ERROR, out.exec("layout_close").result.status)
+        assertEquals(before, r.editor.live)
+        assertEquals(1L, r.metrics.snapshot().counter(Counter.MALFORMED_TOOL_CALLS))
+    }
+
+    @Test
+    fun disconnectDuringStartupReleasesEverythingAndReconnectDoesNotReopen() = runTest {
+        val provider = ScriptedProvider(listOf(step(Move.Hang)))
+        val r = rig(provider = provider)
+        r.session.talk()
+        assertEquals(MicState.REQUESTING, r.session.mic!!.state.value)
+        r.session.onDisconnect()
+        r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        assertFalse(r.audio.captureOpen)
+        r.session.onReconnect()
+        assertEquals(MicState.OFF, r.session.mic!!.state.value)
+        assertFalse(r.audio.captureOpen)
+
+        // A task starting up when the link drops is cancelled as a disconnect.
+        val turn = async { r.session.submit(UserInput.Typed("hello")) }
+        runCurrent()
+        r.session.onDisconnect()
+        assertEquals(TurnStatus.DISCONNECTED, turn.await().status)
+        assertEquals(1L, r.metrics.snapshot().cancelled(CancelCause.DISCONNECT))
+    }
+
+    @Test
+    fun aLateToolResultIsDroppedAndNeverBecomesTheSelection() = runTest {
+        val slow = SlowTool()
+        val provider = ScriptedProvider(listOf(step(call("slow_lookup", "q" to "x"))))
+        val r = rig(provider = provider, extraTools = listOf(slow))
+        val turn = async { r.session.submit(UserInput.Typed("look it up")) }
+        runCurrent()
+        r.session.stop()
+        val out = turn.await()
+        assertEquals(TurnStatus.STOPPED, out.status)
+
+        slow.gate.complete(Unit)
+        settle()
+        assertTrue(slow.finished)
+        assertEquals(1L, r.metrics.snapshot().counter(Counter.LATE_TOOL_RESULTS_DROPPED))
+        assertNull(r.session.selection.activeSet)
+        val output = r.session.messages.filterIsInstance<ModelMessage.ToolOutput>().single()
+        assertEquals(JsonPrimitive("cancelled"), output.content["status"])
+    }
+
+    @Test
+    fun anAppRunNeverActsOnAReplacedPaneOrAStaleGeneration() = runTest {
+        lateinit var replace: () -> Unit
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")),
+                ScriptedProvider.react { _ ->
+                    replace()
+                    listOf(call("app_action", "op" to "act", "node" to "tab_library", "action" to "click"))
+                },
+                say("The app changed."),
+            ),
+        )
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.park()
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        // The pane is re-attached (new generation) between inspect and act, as after an app restart.
+        replace = { r.paneHost.show(PaneId("p1"), r.editor.live.layout.content(PaneId("p1"))!!) }
+
+        val out = r.session.submit(UserInput.Typed("open library in tunes"))
+        val act = out.executions[1].result
+        assertEquals(ResultStatus.CANCELLED, act.status)
+        assertEquals(JsonPrimitive("pane_replaced"), act.facts["ended"])
+        assertTrue(r.control.acts.isEmpty())
+    }
+
+    @Test
+    fun aRepeatedChangeInOneTurnIsNotAppliedTwice() = runTest {
+        val place = call("layout_place", "content" to "tile:trip", "beside" to "p1")
+        val provider = ScriptedProvider(listOf(step(place, place), say("Done.")))
+        val r = rig(provider = provider)
+        r.park()
+        val out = r.session.submit(UserInput.Typed("add the trip"))
+        assertEquals(ResultStatus.OK, out.executions[0].result.status)
+        assertEquals(ResultStatus.DUPLICATE, out.executions[1].result.status)
+        assertEquals(1, r.editor.live.layout.panes.count { (it.content as? PaneContent.Tile)?.tileId == "trip" })
+        assertEquals(1L, r.metrics.snapshot().counter(Counter.DUPLICATES_SUPPRESSED))
+    }
+
+    @Test
+    fun aRetriedCallIdReturnsTheRecordedResultWithoutSecondExecution() = runTest {
+        val provider = ScriptedProvider(listOf(step(call("layout_close", "pane" to "p2").copy(id = "same")), say("ok")))
+        val r = rig(screen = listOf("tile:clock", "tile:trip", "tile:media"), provider = provider)
+        r.park()
+        val out = r.session.submit(UserInput.Typed("close the trip"))
+        val requestId = (out.exec("layout_close").result.facts["request_id"] as JsonPrimitive).content
+        val revision = r.editor.live.revision
+        // The same request id reaching the editor again (a retry) does not execute again.
+        r.editor.submit(EditRequest(requestId, EditSource.VOICE, revision, EditOp.ClosePane(PaneId("p3"))))
+        assertEquals(revision, r.editor.live.revision)
+        assertEquals(2, r.editor.live.layout.panes.size)
+    }
+
+    @Test
+    fun homeBackAndStopCompleteImmediatelyWhileTheAssistantIsHung() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(step(Move.Hang))))
+        val turn = async { r.session.submit(UserInput.Typed("are you there?")) }
+        runCurrent()
+        assertTrue(r.session.busy)
+
+        r.rail.home()
+        r.rail.back()
+        assertEquals(1, r.navigator.homes)
+        assertEquals(1, r.navigator.backs)
+        r.rail.stop()
+        assertFalse(r.session.busy)
+        assertEquals(TurnStatus.STOPPED, turn.await().status)
+        assertFalse(r.audio.captureOpen)
+    }
+
+    @Test
+    fun drivingNeitherGrantsAppControlNorConfirmsAnAction() = runTest {
+        val inspect = step(call("app_action", "op" to "inspect", "app" to "ShopFast"))
+        val checkout = step(call("app_action", "op" to "act", "node" to "btn_checkout", "action" to "click"))
+        val r = rig(
+            screen = listOf("app:com.example.shopfast", "tile:clock"),
+            provider = ScriptedProvider(listOf(inspect, say("No grant."), inspect, checkout, say("Done."))),
+        )
+        r.drive()
+        val request = UserInput.Speech("Operate ShopFast")
+        assertEquals(GateStage.APP_PERMISSION, r.session.submit(request).executions.single().blockedAt)
+        r.grant("com.example.shopfast", Grant.CONTROL)
+        val results = r.session.submit(request).executions
+        assertEquals(ResultStatus.OK, results.first().result.status)
+        assertEquals(
+            "to use it, to read its screen, and the step itself: driving answers none of them",
+            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind },
+        )
+        assertFalse(r.permissions.granted("com.example.shopfast", Grant.SHARE_SCREEN))
+        assertTrue(r.control.acts.isEmpty())
+        assertTrue(r.monitor.decision.value.restricted)
+    }
+
+    @Test
+    fun startingToMoveDoesNotCancelAppWorkInFlight() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")),
+                step(call("app_action", "op" to "act", "node" to "tab_search", "action" to "click")),
+                say("Stopped.")
+            ),
+        )
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.park()
+        r.grant("com.example.tunes", Grant.CONTROL)
+        r.control.beforeAct = { _, _ -> r.drive() }
+        val out = r.session.submit(UserInput.Typed("search in tunes"))
+        val act = out.executions[1].result
+        assertEquals(act.message, ResultStatus.OK, act.status)
+        assertEquals(0L, r.metrics.snapshot().cancelled(CancelCause.STARTED_MOVING))
+        assertTrue(r.monitor.decision.value.restricted)
+    }
+
+    @Test
+    fun endClearsHistorySelectionAndAPendingConfirmation() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("places_search", "query" to "garden", "near" to "Columbus")), say("Found some."),
+                step(call("navigate", "destination" to "first")),
+            ),
+        )
+        val r = rig(provider = provider)
+        r.park()
+        r.session.submit(UserInput.Typed("gardens in columbus"))
+        r.confirmations.hold = true
+        val turn = async { r.session.submit(UserInput.Typed("what about the first one?")) }
+        runCurrent()
+        assertEquals(1, r.session.pendingConfirmations)
+        r.session.end()
+        assertEquals(TurnStatus.ENDED, turn.await().status)
+        assertEquals(0, r.session.pendingConfirmations)
+        assertTrue(r.session.messages.isEmpty())
+        assertNull(r.session.selection.activeSet)
+        assertTrue(r.navigation.requests.isEmpty())
+    }
+}

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.fake
+
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
+import java.util.Locale
+import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
+import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
+import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
+import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
+import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.rail.RailCommands
+import dev.quantumbagel.autobahn.assistant.session.AssistantSession
+import dev.quantumbagel.autobahn.assistant.session.SessionLimits
+import dev.quantumbagel.autobahn.assistant.tool.Tool
+import dev.quantumbagel.autobahn.assistant.tools.AppActionBounds
+import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
+import dev.quantumbagel.autobahn.assistant.tools.StandardPorts
+import dev.quantumbagel.autobahn.assistant.tools.StandardTools
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
+import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
+import dev.quantumbagel.autobahn.core.edit.DrivingCheck
+import dev.quantumbagel.autobahn.core.edit.DrivingVerdict
+import dev.quantumbagel.autobahn.core.edit.ScreenEditor
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.pane.PaneRuntime
+import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.Pane
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.store.FileScreenStore
+import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.core.store.ScreenStore
+import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
+import dev.quantumbagel.autobahn.vehicle.policy.Capability
+import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
+import dev.quantumbagel.autobahn.vehicle.policy.capabilityAnswer
+import dev.quantumbagel.autobahn.vehicle.replay.Timeline
+import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
+import dev.quantumbagel.autobahn.vehicle.signals.SignalId
+import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
+import dev.quantumbagel.autobahn.vehicle.signals.SignalSample
+import dev.quantumbagel.autobahn.vehicle.signals.SignalSource
+import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
+import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
+import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
+import dev.quantumbagel.autobahn.vehicle.signals.Signals
+import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
+import kotlinx.coroutines.CoroutineScope
+import java.nio.file.Path
+import java.time.DayOfWeek
+
+/** The synthetic corpora a rig is built from (JSON texts in the [FixtureCorpus] formats). */
+class RigCorpus(
+    val web: String = """{"pages":[]}""",
+    val places: String = """{"places":[]}""",
+    val apps: String = """{"apps":[]}""",
+    val media: String = """{"catalogs":[]}""",
+    val appUis: String = """{"apps":[]}""",
+)
+
+/** Screens from content descriptors: `tile:<id>`, `app:<package>` (hosted in its best mode), `empty`. */
+object Screens {
+    fun content(descriptor: String, apps: FakeAppCatalog? = null): PaneContent = when {
+        descriptor.startsWith("tile:") -> PaneContent.Tile(descriptor.removePrefix("tile:"))
+        descriptor.startsWith("app:") -> {
+            val pkg = descriptor.removePrefix("app:")
+            val app = apps?.installed()?.firstOrNull { it.packageName == pkg }
+            val mode = app?.let { dev.quantumbagel.autobahn.assistant.select.ReferenceResolver.bestMode(it) }
+                ?: HostingMode.SYSTEM_SPLIT
+            PaneContent.App(pkg, mode, app?.label)
+        }
+
+        else -> PaneContent.Empty
+    }
+
+    /** Panes `p1`… side by side (or stacked when [axis] is a column). */
+    fun row(descriptors: List<String>, apps: FakeAppCatalog? = null, axis: Axis = Axis.ROW): ScreenDocument {
+        val panes = descriptors.mapIndexed { i, d -> Pane(PaneId("p${i + 1}"), content(d, apps)) }
+        val root = if (panes.size == 1) LayoutNode.Leaf(panes[0].id) else LayoutNode.Split(
+            axis,
+            panes.map { LayoutNode.Leaf(it.id) })
+        return ScreenDocument(revision = 1, layout = ScreenLayout(panes, root))
+    }
+}
+
+/**
+ * The whole assistant wired to fakes: a real [ScreenEditor] (in memory or file-backed), a real `:vehicle` monitor and
+ * automation engine, the standard tools, and an [AssistantSession]. [now] is the single time source for both `:core`
+ * and `:vehicle` (tests pass the coroutine test scheduler's virtual time).
+ */
+class AssistantRig(
+    val now: () -> Long,
+    scope: CoroutineScope,
+    corpus: RigCorpus = RigCorpus(),
+    initialScreen: (FakeAppCatalog) -> ScreenDocument = { Screens.row(listOf("tile:clock", "tile:media"), it) },
+    storeDir: Path? = null,
+    var profile: DisplayProfile = DisplayProfiles.WIDE_CAR,
+    val provider: ModelProvider = ScriptedProvider(),
+    val confirmations: ScriptedConfirmations = ScriptedConfirmations(),
+    today: DayOfWeek = DayOfWeek.SATURDAY,
+    timelines: Map<String, Timeline> = emptyMap(),
+    extraTools: List<Tool> = emptyList(),
+    val audio: FakeAudio = FakeAudio(),
+    preferences: PreferenceStore = InMemoryPreferenceStore(),
+    limits: SessionLimits = SessionLimits(),
+    appActionBounds: AppActionBounds = AppActionBounds(),
+    val units: Units = Units(UnitSystem.METRIC, Locale.ROOT),
+    /** The automation editor on the screen the person talks from; null: there is none. */
+    ruleEditor: ((AutomationRule) -> Unit)? = null,
+    /** What a rule's action says about the display it was asked for on. */
+    actionPlace: Map<String, String> = emptyMap(),
+    savedPlaces: List<SavedPlace> = emptyList(),
+) {
+    val clock: Clock = Clock { now() }
+    val vehicleClock: VehicleClock = VehicleClock { now() }
+    val signals: SignalRegistry = SignalRegistry.standard()
+    val signalStore = SignalStore(signals, vehicleClock)
+    val monitor = DrivingMonitor(signalStore, vehicleClock)
+    val tiles: TileRegistry = TileRegistry.builtIn()
+    val apps = FakeAppCatalog(FixtureCorpus.apps(corpus.apps))
+    val paneRuntime = PaneRuntime(clock)
+    val paneHost = SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, paneRuntime) { pkg ->
+        apps.installed().firstOrNull { it.packageName == pkg }?.label ?: pkg
+    }
+    private val first = initialScreen(apps)
+    val screenStore: ScreenStore =
+        storeDir?.let { FileScreenStore.open(it, clock) { first } } ?: InMemoryScreenStore(first, clock)
+
+    /** Hosting modes the device supports per app; an app not installed is left to fail visibly when shown. */
+    private val capability = CapabilityCheck { content ->
+        val app = (content as? PaneContent.App)?.let { c ->
+            apps.installed().firstOrNull { it.packageName == c.packageName } to c
+        }
+        when {
+            app == null || app.first == null -> CapabilityVerdict.Supported
+            app.second.mode == HostingMode.SHORTCUT || app.second.mode in app.first!!.hostingModes -> CapabilityVerdict.Supported
+            else -> CapabilityVerdict.Unsupported("${app.first!!.label} cannot be shown that way on this phone.")
+        }
+    }
+
+    /** The editor's driving check as `:app` wires it: `:vehicle`'s policy answers, from a fresh evaluation. */
+    private val driving = DrivingCheck {
+        val answer = monitor.capabilityAnswer(Capability.DETAILED_LAYOUT_EDITING)
+        if (answer.allowed) DrivingVerdict.Allowed else DrivingVerdict.Restricted(answer.message)
+    }
+    val editor = ScreenEditor(screenStore, tiles, clock, { profile }, driving, capability)
+    val dashboard = DashboardHost(
+        editor, tiles, { profile }, paneRuntime, paneHost,
+        appLabel = { pkg -> apps.installed().firstOrNull { it.packageName == pkg }?.label },
+        showAgain = paneHost::show,
+    )
+    val web = FakeWebSearch(FixtureCorpus.web(corpus.web), clock)
+    val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)
+    val media = FakeMediaCatalog(FixtureCorpus.media(corpus.media), clock)
+    val navigation = FakeNavigation()
+    val savedPlaces = FakeSavedPlaces(savedPlaces, navigation)
+    val player = FakePlayer(media, apps)
+    val control = FakeAppControl(
+        FixtureCorpus.appUis(corpus.appUis),
+        embedded = { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED },
+    ) { pane ->
+        (editor.live.layout.content(pane) as? PaneContent.App)?.packageName
+    }
+    val today = FixedToday(today)
+    val ledger = InMemoryRunLedger()
+    val executor = ScreenEditorActionExecutor { dashboard }
+    var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
+    val automation = SimpleAutomationHost(
+        { engine }, signals, executor, timelines, place = { actionPlace },
+        editorOpenNow = { ruleEditor != null }, showInEditor = { ruleEditor?.invoke(it) },
+    ) { units }
+    val metrics = AssistantMetrics()
+    val permissions = AppPermissions()
+    val memory = LongTermMemory(preferences, clock)
+    val registry = StandardTools.registry(
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces),
+        clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
+    ).withAll(extraTools)
+    val session = AssistantSession(
+        provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
+        permissions, memory, metrics, limits = limits, media = media, savedPlaces = this.savedPlaces,
+        player = player,
+    )
+    val navigator = FakeRailNavigator()
+    val rail = RailCommands(navigator, session)
+
+    init {
+        // The panes of the first screen are on screen and interactive, as a renderer would make them.
+        editor.live.layout.panes.forEach { p ->
+            val pkg = (p.content as? PaneContent.App)?.packageName
+            if (pkg == null || apps.installed().any { it.packageName == pkg }) paneHost.show(p.id, p.content)
+        }
+    }
+
+    fun grant(packageName: String, vararg grants: Grant) = grants.forEach { permissions.grant(packageName, it) }
+
+    private fun sample(id: SignalId, value: SignalValue) =
+        monitor.onSample(SignalSample(id, value, SignalSource.headUnit(), now()))
+
+    /** Connected and in verified Park (fresh trusted gear Park, brake on, speed zero), as of now. */
+    fun park(sessionId: String = "car-1") {
+        if (monitor.linkState.sessionId != sessionId) monitor.onLink(LinkEvent.LinkUp(sessionId))
+        sample(Signals.GEAR, SignalValue.Gear(GearPosition.PARK))
+        sample(Signals.PARKING_BRAKE, SignalValue.Flag(true))
+        sample(Signals.SPEED, SignalValue.Numeric(0.0, SignalUnit.KM_PER_H))
+    }
+
+    /** Connected and moving. */
+    fun drive(kmh: Double = 50.0, sessionId: String = "car-1") {
+        if (monitor.linkState.sessionId != sessionId) monitor.onLink(LinkEvent.LinkUp(sessionId))
+        sample(Signals.GEAR, SignalValue.Gear(GearPosition.DRIVE))
+        sample(Signals.SPEED, SignalValue.Numeric(kmh, SignalUnit.KM_PER_H))
+    }
+
+    fun reading(id: SignalId, value: SignalValue) = sample(id, value)
+}

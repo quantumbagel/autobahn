@@ -1,0 +1,1196 @@
+--------- beginning of main
+12-19 03:45:29.416 I/AutobahnWindowsTest(10383): A_ModeOff	placeholderMessage	App windows are off
+12-19 03:45:29.427 I/AutobahnWindowsTest(10383): A_ModeOff	placeholderButton	Turn on app windows
+12-19 03:45:30.893 I/AutobahnWindowsTest(10383): A_ModeOff	guideCommand	adb shell CLASSPATH=/data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
+12-19 03:45:30.894 I/AutobahnWindowsTest(10383): A_ModeOff	guideStopCommand	adb shell pkill autobahn-appwin
+12-19 03:45:30.895 I/AutobahnWindowsTest(10383): A_ModeOff	guideStep1	Turn on Developer options: in Settings, open About phone and tap Build number seven times.
+12-19 03:45:30.895 I/AutobahnWindowsTest(10383): A_ModeOff	guideStep2	In Settings, open Developer options and turn on USB debugging.
+12-19 03:45:30.896 I/AutobahnWindowsTest(10383): A_ModeOff	guideStep3	Connect the phone by USB to a computer that has adb (Android SDK Platform Tools). Allow the computer when the phone asks.
+12-19 03:45:30.897 I/AutobahnWindowsTest(10383): A_ModeOff	guideStep4	On the computer, run this command. Within a few seconds this page shows App windows: on, and you can unplug the cable. adb shell CLASSPATH=/data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
+12-19 03:45:30.898 I/AutobahnWindowsTest(10383): A_ModeOff	guideStep5	Run the command again after every restart of the phone, and after every update of autobahn.
+12-19 03:45:31.227 I/AutobahnWindows(10459): starting companion 1.1.0 (uid 2000, pid 10459, Android API 37)
+12-19 03:45:31.273 I/AutobahnWindows(10459): waiting for dev.quantumbagel.autobahn.windows.test to start; open it and its App windows status turns on
+12-19 03:45:31.273 I/AutobahnWindows(10459): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:45:31.550 I/AutobahnWindows(10485): companion 1.1.0 accepted (pid 10459): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:45:31.551 I/AutobahnWindows(10459): connected
+12-19 03:45:31.551 I/AutobahnWindows(10485): companion 1.1.0 connected (pid 10459, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:45:31.571 I/AutobahnWindowsTest(10485): B_ConnectAndClock	mode	On(companionVersion=1.1.0, capabilities=[DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK])
+12-19 03:45:31.596 I/AutobahnWindowsTest(10485): B_ConnectAndClock	companionProcess (UID PID PPID NAME)	2000 10459     1 autobahn-appwin
+12-19 03:45:31.598 I/AutobahnWindowsTest(10485): B_ConnectAndClock	liveCounts	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0, eventsDropped=0)
+12-19 03:45:31.747 I/AutobahnWindows(10459): ignored call 10 from uid 99000 (serves only dev.quantumbagel.autobahn.windows.test, uid 10159); refused so far: 1
+12-19 03:45:31.747 I/AutobahnWindows(10459): ignored call 9 from uid 99000 (serves only dev.quantumbagel.autobahn.windows.test, uid 10159); refused so far: 2
+12-19 03:45:31.750 I/AutobahnWindowsTest(10485): B_ConnectAndClock	foreignCallerUid	99000
+12-19 03:45:31.751 I/AutobahnWindowsTest(10485): B_ConnectAndClock	foreignCallerOutcomes	[SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test, SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test]
+12-19 03:45:31.753 I/AutobahnWindowsTest(10485): B_ConnectAndClock	refusedCalls before/after	0/2
+12-19 03:45:32.851 I/AutobahnWindows(10459): pane 1/2: display 351 528x440 @ 176 dpi
+12-19 03:45:32.865 I/AutobahnWindows(10459): pane 1/2: keyboard on display 351: true
+12-19 03:45:32.884 I/AutobahnWindows(10459): pane 1/2: started com.android.deskclock/.DeskClock on display 351 (result 0)
+12-19 03:45:33.058 I/AutobahnWindows(10459): pane 1/2: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:45:33.264 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockTopComponent	com.android.deskclock/com.android.deskclock.DeskClock
+12-19 03:45:33.266 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockDisplayId	351
+12-19 03:45:33.266 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockFirstFrameVariance	1031.95
+12-19 03:45:33.267 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockStates	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:45:33.275 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockFrameLumaVariance	1057.67
+12-19 03:45:35.595 I/AutobahnWindows(10459): pane 1/2: top com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity (visible true)
+12-19 03:45:35.684 I/AutobahnWindowsTest(10485): B_ConnectAndClock	clockTapChangedPictureAt	(0.875, 0.94) of the display
+12-19 03:45:36.486 I/AutobahnWindowsTest(10485): B_ConnectAndClock	afterTap	top=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity pane=FrameSeen(displayId=351)
+12-19 03:45:36.487 I/AutobahnWindowsTest(10485): B_ConnectAndClock	appLeftEvents	[AppLeft(paneId=1, generation=1, nowOnTop=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity)]
+12-19 03:45:36.601 I/AutobahnWindows(10459): pane 1/2: top nothing (visible false)
+12-19 03:45:37.104 I/AutobahnWindows(10459): pane 1/2: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:45:37.154 I/AutobahnWindowsTest(10485): B_ConnectAndClock	afterBack	top=com.android.deskclock/com.android.deskclock.DeskClock pane=Interactive(displayId=351, component=com.android.deskclock/com.android.deskclock.DeskClock)
+12-19 03:45:37.180 I/AutobahnWindows(10459): pane 1/2: display 351 released
+12-19 03:45:37.182 D/AutobahnWindows(10485): ignored late event 5 for pane 1 attempt 2
+12-19 03:45:37.186 D/AutobahnWindows(10485): ignored late event 8 for pane 1 attempt 2
+12-19 03:45:39.225 I/AutobahnWindows(10459): pane 2/2: display 352 528x528 @ 176 dpi
+12-19 03:45:39.244 I/AutobahnWindows(10459): pane 2/2: keyboard on display 352: true
+12-19 03:45:39.254 I/AutobahnWindows(10459): pane 2/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 352 (result 0)
+12-19 03:45:39.375 I/AutobahnWindows(10459): pane 2/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:45:50.215 D/AutobahnWindows(10485): ignored late event 5 for pane 2 attempt 2
+12-19 03:45:50.230 I/AutobahnWindows(10459): pane 2/2: display 352 released
+12-19 03:45:50.230 D/AutobahnWindows(10485): ignored late event 8 for pane 2 attempt 2
+12-19 03:45:51.895 I/AutobahnWindows(10459): pane 2/2: display 353 528x528 @ 176 dpi
+12-19 03:45:51.907 I/AutobahnWindows(10459): pane 2/2: keyboard on display 353: true
+12-19 03:45:51.918 I/AutobahnWindows(10459): pane 2/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 353 (result 0)
+12-19 03:45:52.067 I/AutobahnWindows(10459): pane 2/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:45:52.162 I/AutobahnWindowsTest(10485): C_ProbePane	boundsBefore	528x528 px = 480.0x480.0 dp, densityDpi 176
+12-19 03:45:52.216 I/AutobahnWindowsTest(10485): C_ProbePane	boundsAfter	528x526 px = 480.0x478.1818 dp, configChanges 1
+12-19 03:45:52.946 I/AutobahnWindowsTest(10485): C_ProbePane	tap center after resize	asked=(264.0, 196.0) probeRaw=(264.0, 196.0) count 0->1
+12-19 03:45:52.965 D/AutobahnWindows(10485): ignored late event 5 for pane 2 attempt 2
+12-19 03:45:52.973 I/AutobahnWindows(10459): pane 2/2: display 353 released
+12-19 03:45:52.974 D/AutobahnWindows(10485): ignored late event 8 for pane 2 attempt 2
+12-19 03:45:54.626 I/AutobahnWindows(10459): pane 2/2: display 354 528x528 @ 176 dpi
+12-19 03:45:54.637 I/AutobahnWindows(10459): pane 2/2: keyboard on display 354: true
+12-19 03:45:54.657 I/AutobahnWindows(10459): pane 2/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 354 (result 0)
+12-19 03:45:54.836 I/AutobahnWindows(10459): pane 2/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:45:54.896 I/AutobahnWindowsTest(10485): C_ProbePane	editTextBoundsOnDisplay	[14,434][542,484]
+12-19 03:45:55.566 I/AutobahnWindowsTest(10485): C_ProbePane	afterTapOnTextField	imeFocus=true imeActive=true imeVisible=true
+12-19 03:45:55.568 I/AutobahnWindowsTest(10485): C_ProbePane	inputMethodWindowListedByAccessibility	onPaneDisplay=false onPhoneScreen=false
+12-19 03:45:55.581 I/AutobahnWindowsTest(10485): C_ProbePane	inputMethodWindowDisplay (dumpsys window, observation only)	354
+12-19 03:45:55.732 I/AutobahnWindowsTest(10485): C_ProbePane	typedText	autobahn
+12-19 03:45:55.790 I/AutobahnWindowsTest(10485): C_ProbePane	afterFirstBack	imeVisible=false
+12-19 03:45:55.849 I/AutobahnWindows(10459): pane 2/2: top nothing (visible false)
+12-19 03:45:56.354 I/AutobahnWindows(10459): pane 2/2: top nothing (visible false)
+12-19 03:45:57.299 I/AutobahnWindowsTest(10485): C_ProbePane	afterSecondBack	probe lifecycle=destroyed topResumed=false pane=FrameSeen(displayId=354) top=null
+12-19 03:45:57.336 I/AutobahnWindows(10459): pane 2/2: display 354 released
+12-19 03:45:57.350 D/AutobahnWindows(10485): ignored late event 5 for pane 2 attempt 2
+12-19 03:45:57.352 D/AutobahnWindows(10485): ignored late event 8 for pane 2 attempt 2
+12-19 03:45:58.999 I/AutobahnWindows(10459): pane 3/2: display 355 528x440 @ 176 dpi
+12-19 03:45:59.015 I/AutobahnWindows(10459): pane 3/2: keyboard on display 355: true
+12-19 03:45:59.022 I/AutobahnWindows(10459): pane 3/2: started com.android.deskclock/.DeskClock on display 355 (result 0)
+12-19 03:45:59.031 I/AutobahnWindows(10459): pane 4/2: display 356 528x440 @ 176 dpi
+12-19 03:45:59.044 I/AutobahnWindows(10459): pane 4/2: keyboard on display 356: true
+12-19 03:45:59.056 I/AutobahnWindows(10459): pane 4/2: started dev.quantumbagel.autobahn.probe/.PlainActivity on display 356 (result 0)
+12-19 03:45:59.135 I/AutobahnWindows(10459): pane 3/2: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:45:59.135 I/AutobahnWindows(10459): pane 4/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.PlainActivity (visible true)
+12-19 03:45:59.283 I/AutobahnWindowsTest(10485): D_TwoPane	displays clock/probe	355/356
+12-19 03:46:06.164 I/AutobahnWindowsTest(10485): D_TwoPane	probeCount after probe tap and Clock tap	0 -> 1 -> 1
+12-19 03:46:06.276 I/AutobahnWindowsTest(10485): D_TwoPane	probeAfterResize	count=1 restored=false lifecycle=resumed heightDp=360.0
+12-19 03:46:06.330 I/AutobahnWindowsTest(10485): D_TwoPane	probePaneAfterSwap	screen x=40 display=356
+12-19 03:46:06.615 D/AutobahnWindows(10485): ignored late event 5 for pane 3 attempt 2
+12-19 03:46:06.617 I/AutobahnWindows(10459): pane 3/2: display 355 released
+12-19 03:46:06.617 D/AutobahnWindows(10485): ignored late event 8 for pane 3 attempt 2
+12-19 03:46:11.711 I/AutobahnWindowsTest(10485): D_TwoPane	afterCloseClock	LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:11.731 I/AutobahnWindows(10459): pane 4/2: display 356 released
+12-19 03:46:11.733 D/AutobahnWindows(10485): ignored late event 5 for pane 4 attempt 2
+12-19 03:46:11.737 D/AutobahnWindows(10485): ignored late event 8 for pane 4 attempt 2
+12-19 03:46:13.386 I/AutobahnWindows(10459): pane 5/2: display 357 528x440 @ 176 dpi
+12-19 03:46:13.400 I/AutobahnWindows(10459): pane 5/2: keyboard on display 357: true
+12-19 03:46:13.414 I/AutobahnWindows(10459): pane 5/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 357 (result 0)
+12-19 03:46:13.418 I/AutobahnWindows(10459): pane 6/2: display 358 528x440 @ 176 dpi
+12-19 03:46:13.428 I/AutobahnWindows(10459): pane 6/2: keyboard on display 358: true
+12-19 03:46:13.432 I/AutobahnWindows(10459): pane 6/2: started com.android.deskclock/.DeskClock on display 358 (result 0)
+12-19 03:46:13.448 I/AutobahnWindows(10459): pane 5/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:13.449 I/AutobahnWindows(10459): pane 6/2: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:13.950 I/AutobahnWindows(10459): pane 5/2: top nothing (visible false)
+12-19 03:46:13.950 I/AutobahnWindows(10459): pane 6/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:14.030 I/AutobahnWindows(10459): pane 6/2: display 358 resized 528x439 and back so the moved app lays out
+12-19 03:46:14.030 I/AutobahnWindows(10459): moved task 276 (dev.quantumbagel.autobahn.probe) from pane 5 to pane 6
+12-19 03:46:14.081 I/AutobahnWindowsTest(10485): D_TwoPane	afterMove	toTop=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity fromTop=null fromState=FrameSeen(displayId=357) probeDisplay=358
+12-19 03:46:14.347 D/AutobahnWindows(10485): ignored late event 5 for pane 5 attempt 2
+12-19 03:46:14.348 D/AutobahnWindows(10485): ignored late event 5 for pane 6 attempt 2
+12-19 03:46:14.362 I/AutobahnWindows(10459): pane 6/2: display 358 released
+12-19 03:46:14.363 D/AutobahnWindows(10485): ignored late event 8 for pane 6 attempt 2
+12-19 03:46:14.367 I/AutobahnWindows(10459): pane 5/2: display 357 released
+12-19 03:46:14.368 D/AutobahnWindows(10485): ignored late event 8 for pane 5 attempt 2
+12-19 03:46:15.048 I/AutobahnWindows(10459): pane 10/2: display 360 600x560 @ 160 dpi
+12-19 03:46:15.059 I/AutobahnWindows(10459): pane 10/2: keyboard on display 360: true
+12-19 03:46:15.067 I/AutobahnWindows(10459): pane 10/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 360 (result 0)
+12-19 03:46:15.207 I/AutobahnWindows(10459): pane 10/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:15.501 I/AutobahnWindowsTest(10485): E_Presentation	probeColourInPaneRect	0.70
+12-19 03:46:15.502 I/AutobahnWindowsTest(10485): E_Presentation	probeColourOutsidePaneRect	0.00
+12-19 03:46:15.504 I/AutobahnWindowsTest(10485): E_Presentation	probeBounds	600x560 at 160 dpi
+12-19 03:46:15.564 I/AutobahnWindowsTest(10485): E_Presentation	carTouch	car=(400.0, 280.0) probeRaw=(300.0, 220.0) count 0->1
+12-19 03:46:15.569 I/AutobahnWindows(10459): pane 10/2: display 360 released
+12-19 03:46:15.585 D/AutobahnWindows(10485): ignored late event 8 for pane 10 attempt 2
+12-19 03:46:16.584 I/AutobahnWindows(10459): pane 7/2: display 361 528x440 @ 176 dpi
+12-19 03:46:16.592 I/AutobahnWindows(10459): pane 7/2: keyboard on display 361: true
+12-19 03:46:16.608 I/AutobahnWindows(10459): pane 7/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 361 (result 0)
+12-19 03:46:16.713 I/AutobahnWindows(10459): pane 7/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:16.830 I/AutobahnWindows(10459): pane 7/2: display 361 released
+12-19 03:46:16.830 D/AutobahnWindows(10485): ignored late event 8 for pane 7 attempt 2
+12-19 03:46:16.832 I/AutobahnWindows(10459): pane 7/4: display 362 528x440 @ 176 dpi
+12-19 03:46:16.844 I/AutobahnWindows(10459): pane 7/4: keyboard on display 362: true
+12-19 03:46:16.849 I/AutobahnWindows(10459): pane 7/4: started com.android.deskclock/.DeskClock on display 362 (result 0)
+12-19 03:46:16.964 I/AutobahnWindows(10459): pane 7/4: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:17.808 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	staleEventsIgnored before/after	17/18
+12-19 03:46:17.810 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	generation2States	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:46:17.813 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	generation2Top	com.android.deskclock/com.android.deskclock.DeskClock
+12-19 03:46:17.831 I/AutobahnWindows(10459): pane 7/4: display 362 released
+12-19 03:46:17.835 D/AutobahnWindows(10485): ignored late event 5 for pane 7 attempt 4
+12-19 03:46:17.835 D/AutobahnWindows(10485): ignored late event 8 for pane 7 attempt 4
+12-19 03:46:19.412 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	countsBefore	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:19.449 I/AutobahnWindows(10459): pane 8/2: display 363 528x440 @ 176 dpi
+12-19 03:46:19.460 I/AutobahnWindows(10459): pane 8/2: keyboard on display 363: true
+12-19 03:46:19.466 I/AutobahnWindows(10459): pane 8/2: started com.android.deskclock/.DeskClock on display 363 (result 0)
+12-19 03:46:19.471 I/AutobahnWindows(10459): pane 9/2: display 364 528x440 @ 176 dpi
+12-19 03:46:19.480 I/AutobahnWindows(10459): pane 9/2: keyboard on display 364: true
+12-19 03:46:19.486 I/AutobahnWindows(10459): pane 9/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 364 (result 0)
+12-19 03:46:19.493 I/AutobahnWindows(10459): pane 8/2: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:19.496 I/AutobahnWindows(10459): pane 9/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:20.112 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 2
+12-19 03:46:20.115 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 2
+12-19 03:46:20.124 I/AutobahnWindows(10459): pane 9/2: display 364 released
+12-19 03:46:20.124 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 2
+12-19 03:46:20.129 I/AutobahnWindows(10459): pane 8/2: display 363 released
+12-19 03:46:20.129 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 2
+12-19 03:46:20.194 I/AutobahnWindows(10459): pane 8/4: display 365 528x440 @ 176 dpi
+12-19 03:46:20.200 I/AutobahnWindows(10459): pane 8/4: keyboard on display 365: true
+12-19 03:46:20.210 I/AutobahnWindows(10459): pane 8/4: started com.android.deskclock/.DeskClock on display 365 (result 0)
+12-19 03:46:20.213 I/AutobahnWindows(10459): pane 9/4: display 366 528x440 @ 176 dpi
+12-19 03:46:20.220 I/AutobahnWindows(10459): pane 9/4: keyboard on display 366: true
+12-19 03:46:20.231 I/AutobahnWindows(10459): pane 9/4: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 366 (result 0)
+12-19 03:46:20.251 I/AutobahnWindows(10459): pane 8/4: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:20.251 I/AutobahnWindows(10459): pane 9/4: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:20.561 I/AutobahnWindows(10459): pane 9/4: display 366 released
+12-19 03:46:20.564 I/AutobahnWindows(10459): pane 8/4: display 365 released
+12-19 03:46:20.567 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 4
+12-19 03:46:20.568 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 4
+12-19 03:46:20.568 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 4
+12-19 03:46:20.568 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 4
+12-19 03:46:20.626 I/AutobahnWindows(10459): pane 8/6: display 367 528x440 @ 176 dpi
+12-19 03:46:20.634 I/AutobahnWindows(10459): pane 8/6: keyboard on display 367: true
+12-19 03:46:20.644 I/AutobahnWindows(10459): pane 8/6: started com.android.deskclock/.DeskClock on display 367 (result 0)
+12-19 03:46:20.647 I/AutobahnWindows(10459): pane 9/6: display 368 528x440 @ 176 dpi
+12-19 03:46:20.656 I/AutobahnWindows(10459): pane 9/6: keyboard on display 368: true
+12-19 03:46:20.663 I/AutobahnWindows(10459): pane 9/6: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 368 (result 0)
+12-19 03:46:20.782 I/AutobahnWindows(10459): pane 8/6: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:20.782 I/AutobahnWindows(10459): pane 9/6: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:21.034 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 6
+12-19 03:46:21.034 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 6
+12-19 03:46:21.035 I/AutobahnWindows(10459): pane 9/6: display 368 released
+12-19 03:46:21.035 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 6
+12-19 03:46:21.043 I/AutobahnWindows(10459): pane 8/6: display 367 released
+12-19 03:46:21.045 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 6
+12-19 03:46:21.110 I/AutobahnWindows(10459): pane 8/8: display 369 528x440 @ 176 dpi
+12-19 03:46:21.117 I/AutobahnWindows(10459): pane 8/8: keyboard on display 369: true
+12-19 03:46:21.130 I/AutobahnWindows(10459): pane 8/8: started com.android.deskclock/.DeskClock on display 369 (result 0)
+12-19 03:46:21.133 I/AutobahnWindows(10459): pane 9/8: display 370 528x440 @ 176 dpi
+12-19 03:46:21.147 I/AutobahnWindows(10459): pane 9/8: keyboard on display 370: true
+12-19 03:46:21.152 I/AutobahnWindows(10459): pane 9/8: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 370 (result 0)
+12-19 03:46:21.296 I/AutobahnWindows(10459): pane 8/8: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:21.296 I/AutobahnWindows(10459): pane 9/8: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:21.567 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 8
+12-19 03:46:21.567 I/AutobahnWindows(10459): pane 9/8: display 370 released
+12-19 03:46:21.570 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 8
+12-19 03:46:21.571 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 8
+12-19 03:46:21.579 I/AutobahnWindows(10459): pane 8/8: display 369 released
+12-19 03:46:21.581 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 8
+12-19 03:46:21.645 I/AutobahnWindows(10459): pane 8/10: display 371 528x440 @ 176 dpi
+12-19 03:46:21.653 I/AutobahnWindows(10459): pane 8/10: keyboard on display 371: true
+12-19 03:46:21.662 I/AutobahnWindows(10459): pane 8/10: started com.android.deskclock/.DeskClock on display 371 (result 0)
+12-19 03:46:21.664 I/AutobahnWindows(10459): pane 9/10: display 372 528x440 @ 176 dpi
+12-19 03:46:21.678 I/AutobahnWindows(10459): pane 9/10: keyboard on display 372: true
+12-19 03:46:21.687 I/AutobahnWindows(10459): pane 9/10: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 372 (result 0)
+12-19 03:46:21.801 I/AutobahnWindows(10459): pane 8/10: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:21.802 I/AutobahnWindows(10459): pane 9/10: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:22.053 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 10
+12-19 03:46:22.054 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 10
+12-19 03:46:22.062 I/AutobahnWindows(10459): pane 9/10: display 372 released
+12-19 03:46:22.064 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 10
+12-19 03:46:22.068 I/AutobahnWindows(10459): pane 8/10: display 371 released
+12-19 03:46:22.068 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 10
+12-19 03:46:22.126 I/AutobahnWindows(10459): pane 8/12: display 373 528x440 @ 176 dpi
+12-19 03:46:22.130 I/AutobahnWindows(10459): pane 8/12: keyboard on display 373: true
+12-19 03:46:22.136 I/AutobahnWindows(10459): pane 8/12: started com.android.deskclock/.DeskClock on display 373 (result 0)
+12-19 03:46:22.144 I/AutobahnWindows(10459): pane 9/12: display 374 528x440 @ 176 dpi
+12-19 03:46:22.154 I/AutobahnWindows(10459): pane 9/12: keyboard on display 374: true
+12-19 03:46:22.161 I/AutobahnWindows(10459): pane 9/12: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 374 (result 0)
+12-19 03:46:22.317 I/AutobahnWindows(10459): pane 8/12: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:22.317 I/AutobahnWindows(10459): pane 9/12: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:22.528 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 12
+12-19 03:46:22.528 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 12
+12-19 03:46:22.535 I/AutobahnWindows(10459): pane 9/12: display 374 released
+12-19 03:46:22.535 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 12
+12-19 03:46:22.542 I/AutobahnWindows(10459): pane 8/12: display 373 released
+12-19 03:46:22.543 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 12
+12-19 03:46:22.613 I/AutobahnWindows(10459): pane 8/14: display 375 528x440 @ 176 dpi
+12-19 03:46:22.619 I/AutobahnWindows(10459): pane 8/14: keyboard on display 375: true
+12-19 03:46:22.628 I/AutobahnWindows(10459): pane 8/14: started com.android.deskclock/.DeskClock on display 375 (result 0)
+12-19 03:46:22.631 I/AutobahnWindows(10459): pane 9/14: display 376 528x440 @ 176 dpi
+12-19 03:46:22.637 I/AutobahnWindows(10459): pane 9/14: keyboard on display 376: true
+12-19 03:46:22.649 I/AutobahnWindows(10459): pane 9/14: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 376 (result 0)
+12-19 03:46:22.819 I/AutobahnWindows(10459): pane 8/14: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:22.819 I/AutobahnWindows(10459): pane 9/14: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:23.082 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 14
+12-19 03:46:23.082 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 14
+12-19 03:46:23.084 I/AutobahnWindows(10459): pane 9/14: display 376 released
+12-19 03:46:23.084 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 14
+12-19 03:46:23.102 I/AutobahnWindows(10459): pane 8/14: display 375 released
+12-19 03:46:23.103 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 14
+12-19 03:46:23.142 I/AutobahnWindows(10459): pane 8/16: display 377 528x440 @ 176 dpi
+12-19 03:46:23.146 I/AutobahnWindows(10459): pane 8/16: keyboard on display 377: true
+12-19 03:46:23.151 I/AutobahnWindows(10459): pane 8/16: started com.android.deskclock/.DeskClock on display 377 (result 0)
+12-19 03:46:23.161 I/AutobahnWindows(10459): pane 9/16: display 378 528x440 @ 176 dpi
+12-19 03:46:23.167 I/AutobahnWindows(10459): pane 9/16: keyboard on display 378: true
+12-19 03:46:23.187 I/AutobahnWindows(10459): pane 9/16: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 378 (result 0)
+12-19 03:46:23.327 I/AutobahnWindows(10459): pane 8/16: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:23.327 I/AutobahnWindows(10459): pane 9/16: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:23.619 I/AutobahnWindows(10459): pane 9/16: display 378 released
+12-19 03:46:23.625 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 16
+12-19 03:46:23.625 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 16
+12-19 03:46:23.626 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 16
+12-19 03:46:23.638 I/AutobahnWindows(10459): pane 8/16: display 377 released
+12-19 03:46:23.641 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 16
+12-19 03:46:23.684 I/AutobahnWindows(10459): pane 8/18: display 379 528x440 @ 176 dpi
+12-19 03:46:23.695 I/AutobahnWindows(10459): pane 8/18: keyboard on display 379: true
+12-19 03:46:23.704 I/AutobahnWindows(10459): pane 8/18: started com.android.deskclock/.DeskClock on display 379 (result 0)
+12-19 03:46:23.714 I/AutobahnWindows(10459): pane 9/18: display 380 528x440 @ 176 dpi
+12-19 03:46:23.719 I/AutobahnWindows(10459): pane 9/18: keyboard on display 380: true
+12-19 03:46:23.725 I/AutobahnWindows(10459): pane 9/18: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 380 (result 0)
+12-19 03:46:23.834 I/AutobahnWindows(10459): pane 8/18: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:23.834 I/AutobahnWindows(10459): pane 9/18: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:24.050 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 18
+12-19 03:46:24.050 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 18
+12-19 03:46:24.052 I/AutobahnWindows(10459): pane 9/18: display 380 released
+12-19 03:46:24.052 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 18
+12-19 03:46:24.057 I/AutobahnWindows(10459): pane 8/18: display 379 released
+12-19 03:46:24.057 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 18
+12-19 03:46:24.109 I/AutobahnWindows(10459): pane 8/20: display 381 528x440 @ 176 dpi
+12-19 03:46:24.114 I/AutobahnWindows(10459): pane 8/20: keyboard on display 381: true
+12-19 03:46:24.119 I/AutobahnWindows(10459): pane 8/20: started com.android.deskclock/.DeskClock on display 381 (result 0)
+12-19 03:46:24.129 I/AutobahnWindows(10459): pane 9/20: display 382 528x440 @ 176 dpi
+12-19 03:46:24.139 I/AutobahnWindows(10459): pane 9/20: keyboard on display 382: true
+12-19 03:46:24.147 I/AutobahnWindows(10459): pane 9/20: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 382 (result 0)
+12-19 03:46:24.335 I/AutobahnWindows(10459): pane 8/20: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:24.335 I/AutobahnWindows(10459): pane 9/20: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:24.529 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 20
+12-19 03:46:24.529 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 20
+12-19 03:46:24.536 I/AutobahnWindows(10459): pane 9/20: display 382 released
+12-19 03:46:24.541 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 20
+12-19 03:46:24.545 I/AutobahnWindows(10459): pane 8/20: display 381 released
+12-19 03:46:24.546 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 20
+12-19 03:46:24.577 I/AutobahnWindows(10459): pane 8/22: display 383 528x440 @ 176 dpi
+12-19 03:46:24.583 I/AutobahnWindows(10459): pane 8/22: keyboard on display 383: true
+12-19 03:46:24.594 I/AutobahnWindows(10459): pane 8/22: top nothing (visible false)
+12-19 03:46:24.606 I/AutobahnWindows(10459): pane 8/22: started com.android.deskclock/.DeskClock on display 383 (result 0)
+12-19 03:46:24.617 I/AutobahnWindows(10459): pane 9/22: display 384 528x440 @ 176 dpi
+12-19 03:46:24.629 I/AutobahnWindows(10459): pane 9/22: keyboard on display 384: true
+12-19 03:46:24.649 I/AutobahnWindows(10459): pane 9/22: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 384 (result 0)
+12-19 03:46:24.847 I/AutobahnWindows(10459): pane 8/22: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:24.848 I/AutobahnWindows(10459): pane 9/22: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:25.049 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 22
+12-19 03:46:25.049 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 22
+12-19 03:46:25.067 I/AutobahnWindows(10459): pane 9/22: display 384 released
+12-19 03:46:25.067 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 22
+12-19 03:46:25.075 I/AutobahnWindows(10459): pane 8/22: display 383 released
+12-19 03:46:25.076 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 22
+12-19 03:46:25.118 I/AutobahnWindows(10459): pane 8/24: display 385 528x440 @ 176 dpi
+12-19 03:46:25.123 I/AutobahnWindows(10459): pane 8/24: keyboard on display 385: true
+12-19 03:46:25.132 I/AutobahnWindows(10459): pane 8/24: started com.android.deskclock/.DeskClock on display 385 (result 0)
+12-19 03:46:25.140 I/AutobahnWindows(10459): pane 9/24: display 386 528x440 @ 176 dpi
+12-19 03:46:25.152 I/AutobahnWindows(10459): pane 9/24: keyboard on display 386: true
+12-19 03:46:25.158 I/AutobahnWindows(10459): pane 9/24: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 386 (result 0)
+12-19 03:46:25.349 I/AutobahnWindows(10459): pane 8/24: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:25.350 I/AutobahnWindows(10459): pane 9/24: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:25.624 I/AutobahnWindows(10459): pane 9/24: display 386 released
+12-19 03:46:25.627 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 24
+12-19 03:46:25.636 I/AutobahnWindows(10459): pane 8/24: display 385 released
+12-19 03:46:25.640 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 24
+12-19 03:46:25.641 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 24
+12-19 03:46:25.641 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 24
+12-19 03:46:25.691 I/AutobahnWindows(10459): pane 8/26: display 387 528x440 @ 176 dpi
+12-19 03:46:25.697 I/AutobahnWindows(10459): pane 8/26: keyboard on display 387: true
+12-19 03:46:25.702 I/AutobahnWindows(10459): pane 8/26: started com.android.deskclock/.DeskClock on display 387 (result 0)
+12-19 03:46:25.711 I/AutobahnWindows(10459): pane 9/26: display 388 528x440 @ 176 dpi
+12-19 03:46:25.719 I/AutobahnWindows(10459): pane 9/26: keyboard on display 388: true
+12-19 03:46:25.731 I/AutobahnWindows(10459): pane 9/26: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 388 (result 0)
+12-19 03:46:25.852 I/AutobahnWindows(10459): pane 8/26: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:25.853 I/AutobahnWindows(10459): pane 9/26: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:26.102 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 26
+12-19 03:46:26.102 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 26
+12-19 03:46:26.103 I/AutobahnWindows(10459): pane 9/26: display 388 released
+12-19 03:46:26.110 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 26
+12-19 03:46:26.114 I/AutobahnWindows(10459): pane 8/26: display 387 released
+12-19 03:46:26.114 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 26
+12-19 03:46:26.175 I/AutobahnWindows(10459): pane 8/28: display 389 528x440 @ 176 dpi
+12-19 03:46:26.181 I/AutobahnWindows(10459): pane 8/28: keyboard on display 389: true
+12-19 03:46:26.194 I/AutobahnWindows(10459): pane 8/28: started com.android.deskclock/.DeskClock on display 389 (result 0)
+12-19 03:46:26.195 I/AutobahnWindows(10459): pane 9/28: display 390 528x440 @ 176 dpi
+12-19 03:46:26.210 I/AutobahnWindows(10459): pane 9/28: keyboard on display 390: true
+12-19 03:46:26.219 I/AutobahnWindows(10459): pane 9/28: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 390 (result 0)
+12-19 03:46:26.366 I/AutobahnWindows(10459): pane 8/28: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:26.367 I/AutobahnWindows(10459): pane 9/28: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:26.583 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 28
+12-19 03:46:26.585 I/AutobahnWindows(10459): pane 9/28: display 390 released
+12-19 03:46:26.585 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 28
+12-19 03:46:26.586 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 28
+12-19 03:46:26.587 I/AutobahnWindows(10459): pane 8/28: display 389 released
+12-19 03:46:26.597 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 28
+12-19 03:46:26.660 I/AutobahnWindows(10459): pane 8/30: display 391 528x440 @ 176 dpi
+12-19 03:46:26.667 I/AutobahnWindows(10459): pane 8/30: keyboard on display 391: true
+12-19 03:46:26.676 I/AutobahnWindows(10459): pane 8/30: started com.android.deskclock/.DeskClock on display 391 (result 0)
+12-19 03:46:26.680 I/AutobahnWindows(10459): pane 9/30: display 392 528x440 @ 176 dpi
+12-19 03:46:26.682 I/AutobahnWindows(10459): pane 9/30: keyboard on display 392: true
+12-19 03:46:26.688 I/AutobahnWindows(10459): pane 9/30: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 392 (result 0)
+12-19 03:46:26.869 I/AutobahnWindows(10459): pane 8/30: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:26.869 I/AutobahnWindows(10459): pane 9/30: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:27.134 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 30
+12-19 03:46:27.142 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 30
+12-19 03:46:27.142 I/AutobahnWindows(10459): pane 9/30: display 392 released
+12-19 03:46:27.143 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 30
+12-19 03:46:27.152 I/AutobahnWindows(10459): pane 8/30: display 391 released
+12-19 03:46:27.156 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 30
+12-19 03:46:27.194 I/AutobahnWindows(10459): pane 8/32: display 393 528x440 @ 176 dpi
+12-19 03:46:27.203 I/AutobahnWindows(10459): pane 8/32: keyboard on display 393: true
+12-19 03:46:27.208 I/AutobahnWindows(10459): pane 8/32: started com.android.deskclock/.DeskClock on display 393 (result 0)
+12-19 03:46:27.210 I/AutobahnWindows(10459): pane 9/32: display 394 528x440 @ 176 dpi
+12-19 03:46:27.215 I/AutobahnWindows(10459): pane 9/32: keyboard on display 394: true
+12-19 03:46:27.232 I/AutobahnWindows(10459): pane 9/32: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 394 (result 0)
+12-19 03:46:27.382 I/AutobahnWindows(10459): pane 8/32: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:27.382 I/AutobahnWindows(10459): pane 9/32: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:27.864 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 32
+12-19 03:46:27.864 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 32
+12-19 03:46:27.868 I/AutobahnWindows(10459): pane 9/32: display 394 released
+12-19 03:46:27.869 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 32
+12-19 03:46:27.873 I/AutobahnWindows(10459): pane 8/32: display 393 released
+12-19 03:46:27.875 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 32
+12-19 03:46:27.925 I/AutobahnWindows(10459): pane 8/34: display 395 528x440 @ 176 dpi
+12-19 03:46:27.934 I/AutobahnWindows(10459): pane 8/34: keyboard on display 395: true
+12-19 03:46:27.945 I/AutobahnWindows(10459): pane 8/34: started com.android.deskclock/.DeskClock on display 395 (result 0)
+12-19 03:46:27.948 I/AutobahnWindows(10459): pane 9/34: display 396 528x440 @ 176 dpi
+12-19 03:46:27.969 I/AutobahnWindows(10459): pane 9/34: keyboard on display 396: true
+12-19 03:46:27.975 I/AutobahnWindows(10459): pane 9/34: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 396 (result 0)
+12-19 03:46:28.138 I/AutobahnWindows(10459): pane 8/34: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:28.143 I/AutobahnWindows(10459): pane 9/34: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:28.415 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 34
+12-19 03:46:28.416 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 34
+12-19 03:46:28.420 I/AutobahnWindows(10459): pane 9/34: display 396 released
+12-19 03:46:28.421 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 34
+12-19 03:46:28.433 I/AutobahnWindows(10459): pane 8/34: display 395 released
+12-19 03:46:28.434 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 34
+12-19 03:46:28.475 I/AutobahnWindows(10459): pane 8/36: display 397 528x440 @ 176 dpi
+12-19 03:46:28.481 I/AutobahnWindows(10459): pane 8/36: keyboard on display 397: true
+12-19 03:46:28.486 I/AutobahnWindows(10459): pane 8/36: started com.android.deskclock/.DeskClock on display 397 (result 0)
+12-19 03:46:28.494 I/AutobahnWindows(10459): pane 9/36: display 398 528x440 @ 176 dpi
+12-19 03:46:28.520 I/AutobahnWindows(10459): pane 9/36: keyboard on display 398: true
+12-19 03:46:28.527 I/AutobahnWindows(10459): pane 9/36: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 398 (result 0)
+12-19 03:46:28.646 I/AutobahnWindows(10459): pane 8/36: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:28.646 I/AutobahnWindows(10459): pane 9/36: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:29.003 I/AutobahnWindows(10459): pane 9/36: display 398 released
+12-19 03:46:29.005 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 36
+12-19 03:46:29.006 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 36
+12-19 03:46:29.011 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 36
+12-19 03:46:29.030 I/AutobahnWindows(10459): pane 8/36: display 397 released
+12-19 03:46:29.031 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 36
+12-19 03:46:29.076 I/AutobahnWindows(10459): pane 8/38: display 399 528x440 @ 176 dpi
+12-19 03:46:29.082 I/AutobahnWindows(10459): pane 8/38: keyboard on display 399: true
+12-19 03:46:29.092 I/AutobahnWindows(10459): pane 8/38: started com.android.deskclock/.DeskClock on display 399 (result 0)
+12-19 03:46:29.102 I/AutobahnWindows(10459): pane 9/38: display 400 528x440 @ 176 dpi
+12-19 03:46:29.108 I/AutobahnWindows(10459): pane 9/38: keyboard on display 400: true
+12-19 03:46:29.112 I/AutobahnWindows(10459): pane 9/38: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 400 (result 0)
+12-19 03:46:29.150 I/AutobahnWindows(10459): pane 8/38: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:29.150 I/AutobahnWindows(10459): pane 9/38: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:29.600 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 38
+12-19 03:46:29.600 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 38
+12-19 03:46:29.602 I/AutobahnWindows(10459): pane 9/38: display 400 released
+12-19 03:46:29.604 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 38
+12-19 03:46:29.610 I/AutobahnWindows(10459): pane 8/38: display 399 released
+12-19 03:46:29.610 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 38
+12-19 03:46:29.658 I/AutobahnWindows(10459): pane 8/40: display 401 528x440 @ 176 dpi
+12-19 03:46:29.662 I/AutobahnWindows(10459): pane 8/40: keyboard on display 401: true
+12-19 03:46:29.675 I/AutobahnWindows(10459): pane 8/40: started com.android.deskclock/.DeskClock on display 401 (result 0)
+12-19 03:46:29.678 I/AutobahnWindows(10459): pane 9/40: display 402 528x440 @ 176 dpi
+12-19 03:46:29.685 I/AutobahnWindows(10459): pane 9/40: keyboard on display 402: true
+12-19 03:46:29.691 I/AutobahnWindows(10459): pane 9/40: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 402 (result 0)
+12-19 03:46:29.905 I/AutobahnWindows(10459): pane 8/40: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:46:29.913 I/AutobahnWindows(10459): pane 9/40: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:30.083 I/AutobahnWindows(10459): pane 9/40: display 402 released
+12-19 03:46:30.084 D/AutobahnWindows(10485): ignored late event 5 for pane 8 attempt 40
+12-19 03:46:30.084 D/AutobahnWindows(10485): ignored late event 5 for pane 9 attempt 40
+12-19 03:46:30.084 D/AutobahnWindows(10485): ignored late event 8 for pane 9 attempt 40
+12-19 03:46:30.092 I/AutobahnWindows(10459): pane 8/40: display 401 released
+12-19 03:46:30.093 D/AutobahnWindows(10485): ignored late event 8 for pane 8 attempt 40
+12-19 03:46:31.620 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	countsAfter20Cycles	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:31.623 I/AutobahnWindowsTest(10485): F_GenerationAndCycles	twentyCyclesMs	12208
+12-19 03:46:33.300 I/AutobahnWindows(10459): pane 11/2: display 403 528x440 @ 176 dpi
+12-19 03:46:33.316 I/AutobahnWindows(10459): pane 11/2: keyboard on display 403: true
+12-19 03:46:33.328 I/AutobahnWindows(10459): pane 11/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 403 (result 0)
+12-19 03:46:33.437 I/AutobahnWindows(10459): pane 11/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:33.530 I/AutobahnWindowsTest(10485): G_Observations	screen on (before)	pane=Interactive(displayId=403, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:33.533 I/AutobahnWindowsTest(10485): G_Observations	tone request	true
+12-19 03:46:35.039 I/AutobahnWindowsTest(10485): G_Observations	toneRoute (probe in a pane)	routedDevice=BUILTIN_SPEAKER id=2 product=Android SDK built for arm64 head=6615/6615 outputs=[BUILTIN_SPEAKER,TELEPHONY]
+12-19 03:46:38.073 I/AutobahnWindowsTest(10485): G_Observations	screen off after 3 s	pane=Suspended(displayId=403) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=paused topResumed=false counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:39.122 I/AutobahnWindowsTest(10485): G_Observations	screen on after 1 s	pane=Interactive(displayId=403, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:39.384 I/AutobahnWindowsTest(10485): G_Observations	screen on, waited up to 10 s for interactive (interactive=true)	pane=Interactive(displayId=403, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:46:40.483 I/AutobahnWindowsTest(10485): G_Observations	tap after screen on	count 0 -> 1
+12-19 03:46:40.521 D/AutobahnWindows(10485): ignored late event 5 for pane 11 attempt 2
+12-19 03:46:40.530 I/AutobahnWindows(10459): pane 11/2: display 403 released
+12-19 03:46:40.530 D/AutobahnWindows(10485): ignored late event 8 for pane 11 attempt 2
+12-19 03:46:43.131 I/AutobahnWindows(10459): pane 30/2: display 404 528x440 @ 176 dpi
+12-19 03:46:43.144 I/AutobahnWindows(10459): pane 30/2: keyboard on display 404: true
+12-19 03:46:43.153 I/AutobahnWindows(10459): pane 30/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 404 (result 0)
+12-19 03:46:43.317 I/AutobahnWindows(10459): pane 30/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:43.348 I/AutobahnWindowsTest(10485): N_Handover	start	count 0 pid 10892 display 404
+12-19 03:46:43.937 I/AutobahnWindows(10485): pane 30/1 handed over to another view
+12-19 03:46:44.049 I/AutobahnWindowsTest(10485): N_Handover	phoneWhileOnTheCar	shownElsewhere=true state=null placeholder=Shown on another screen. It comes back here when that screen lets go of it.
+12-19 03:46:44.050 I/AutobahnWindowsTest(10485): N_Handover	probeOnTheCar	count 3 pid 10892 display 404 restored false bounds 600x560
+12-19 03:46:44.050 I/AutobahnWindowsTest(10485): N_Handover	carProbeFrames	3
+12-19 03:46:44.051 I/AutobahnWindowsTest(10485): N_Handover	notices	[HandedOver(paneId=30, generation=1), HandedOver(paneId=30, generation=1)]
+12-19 03:46:44.057 I/AutobahnWindows(10485): pane 30/1 handed back
+12-19 03:46:45.699 I/AutobahnWindowsTest(10485): N_Handover	probeBackOnThePhone	count 3 pid 10892 display 404 restored false phoneFrameVariance 732.75
+12-19 03:46:45.701 I/AutobahnWindowsTest(10485): N_Handover	carProbeFrames	at the handback 3, when the phone had frames again 5, 1.5 s later 5
+12-19 03:46:45.813 D/AutobahnWindows(10485): ignored late event 5 for pane 30 attempt 2
+12-19 03:46:45.814 I/AutobahnWindows(10459): pane 30/2: display 404 released
+12-19 03:46:45.817 D/AutobahnWindows(10485): ignored late event 8 for pane 30 attempt 2
+12-19 03:46:47.446 I/AutobahnWindows(10459): pane 30/2: display 406 528x440 @ 176 dpi
+12-19 03:46:47.458 I/AutobahnWindows(10459): pane 30/2: keyboard on display 406: true
+12-19 03:46:47.471 I/AutobahnWindows(10459): pane 30/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 406 (result 0)
+12-19 03:46:47.614 I/AutobahnWindows(10459): pane 30/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:47.707 I/AutobahnWindows(10459): pane 30/2: display 406 released
+12-19 03:46:47.714 D/AutobahnWindows(10485): ignored late event 8 for pane 30 attempt 2
+12-19 03:46:47.726 I/AutobahnWindows(10459): pane 30/4: display 408 600x560 @ 160 dpi
+12-19 03:46:47.743 I/AutobahnWindows(10459): pane 30/4: keyboard on display 408: true
+12-19 03:46:47.747 I/AutobahnWindows(10459): pane 30/4: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 408 (result 0)
+12-19 03:46:47.866 I/AutobahnWindows(10459): pane 30/4: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:47.968 I/AutobahnWindowsTest(10485): N_Handover	replaced	generation 1 states [Requested, Attached, FrameSeen, AppConfirmed, Interactive, Closed]; phone shownElsewhere true; display 406 -> 408
+12-19 03:46:47.984 I/AutobahnWindows(10459): pane 30/4: display 408 released
+12-19 03:46:47.985 D/AutobahnWindows(10485): ignored late event 8 for pane 30 attempt 4
+12-19 03:46:49.595 I/AutobahnWindows(10459): pane 30/10: display 409 528x440 @ 176 dpi
+12-19 03:46:49.612 I/AutobahnWindows(10459): pane 30/10: keyboard on display 409: true
+12-19 03:46:49.627 I/AutobahnWindows(10459): pane 30/10: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 409 (result 0)
+12-19 03:46:49.628 I/AutobahnWindows(10459): pane 30/10: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:49.777 W/AutobahnWindows(10485): pane 30: generation 4 ignored, generation 5 is shown
+12-19 03:46:51.289 I/AutobahnWindowsTest(10485): N_Handover	olderIgnored	count 1; notices [OlderGenerationIgnored(paneId=30, generation=4, currentGeneration=5)]; phone Interactive(displayId=409, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity); car shownElsewhere true
+12-19 03:46:51.337 D/AutobahnWindows(10485): ignored late event 5 for pane 30 attempt 10
+12-19 03:46:51.346 I/AutobahnWindows(10459): pane 30/10: display 409 released
+12-19 03:46:51.346 D/AutobahnWindows(10485): ignored late event 8 for pane 30 attempt 10
+12-19 03:46:53.013 I/AutobahnWindows(10459): pane 40/202: display 411 528x440 @ 176 dpi
+12-19 03:46:53.024 I/AutobahnWindows(10459): pane 40/202: keyboard on display 411: true
+12-19 03:46:53.033 I/AutobahnWindows(10459): pane 40/202: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 411 (result 0)
+12-19 03:46:53.169 I/AutobahnWindows(10459): pane 40/202: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:53.464 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 202
+12-19 03:46:53.468 I/AutobahnWindows(10459): pane 40/202: display 411 released
+12-19 03:46:53.468 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 202
+12-19 03:46:53.525 I/AutobahnWindows(10459): pane 40/204: display 412 528x440 @ 176 dpi
+12-19 03:46:53.530 I/AutobahnWindows(10459): pane 40/204: keyboard on display 412: true
+12-19 03:46:53.538 I/AutobahnWindows(10459): pane 40/204: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 412 (result 0)
+12-19 03:46:53.675 I/AutobahnWindows(10459): pane 40/204: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:53.762 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 204
+12-19 03:46:53.765 I/AutobahnWindows(10459): pane 40/204: display 412 released
+12-19 03:46:53.766 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 204
+12-19 03:46:53.827 I/AutobahnWindows(10459): pane 40/206: display 413 528x440 @ 176 dpi
+12-19 03:46:53.833 I/AutobahnWindows(10459): pane 40/206: keyboard on display 413: true
+12-19 03:46:53.844 I/AutobahnWindows(10459): pane 40/206: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 413 (result 0)
+12-19 03:46:53.926 I/AutobahnWindows(10459): pane 40/206: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:54.082 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 206
+12-19 03:46:54.084 I/AutobahnWindows(10459): pane 40/206: display 413 released
+12-19 03:46:54.084 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 206
+12-19 03:46:54.142 I/AutobahnWindows(10459): pane 40/208: display 414 528x440 @ 176 dpi
+12-19 03:46:54.145 I/AutobahnWindows(10459): pane 40/208: keyboard on display 414: true
+12-19 03:46:54.158 I/AutobahnWindows(10459): pane 40/208: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 414 (result 0)
+12-19 03:46:54.178 I/AutobahnWindows(10459): pane 40/208: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:54.395 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 208
+12-19 03:46:54.398 I/AutobahnWindows(10459): pane 40/208: display 414 released
+12-19 03:46:54.398 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 208
+12-19 03:46:54.459 I/AutobahnWindows(10459): pane 40/210: display 415 528x440 @ 176 dpi
+12-19 03:46:54.462 I/AutobahnWindows(10459): pane 40/210: keyboard on display 415: true
+12-19 03:46:54.471 I/AutobahnWindows(10459): pane 40/210: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 415 (result 0)
+12-19 03:46:54.678 I/AutobahnWindows(10459): pane 40/210: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:54.714 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 210
+12-19 03:46:54.716 I/AutobahnWindows(10459): pane 40/210: display 415 released
+12-19 03:46:54.718 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 210
+12-19 03:46:54.775 I/AutobahnWindows(10459): pane 40/212: display 416 528x440 @ 176 dpi
+12-19 03:46:54.779 I/AutobahnWindows(10459): pane 40/212: keyboard on display 416: true
+12-19 03:46:54.785 I/AutobahnWindows(10459): pane 40/212: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 416 (result 0)
+12-19 03:46:54.930 I/AutobahnWindows(10459): pane 40/212: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:55.012 I/AutobahnWindows(10459): pane 40/212: display 416 released
+12-19 03:46:55.013 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 212
+12-19 03:46:55.013 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 212
+12-19 03:46:55.077 I/AutobahnWindows(10459): pane 40/214: display 417 528x440 @ 176 dpi
+12-19 03:46:55.083 I/AutobahnWindows(10459): pane 40/214: keyboard on display 417: true
+12-19 03:46:55.095 I/AutobahnWindows(10459): pane 40/214: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 417 (result 0)
+12-19 03:46:55.181 I/AutobahnWindows(10459): pane 40/214: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:55.331 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 214
+12-19 03:46:55.332 I/AutobahnWindows(10459): pane 40/214: display 417 released
+12-19 03:46:55.333 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 214
+12-19 03:46:55.394 I/AutobahnWindows(10459): pane 40/216: display 418 528x440 @ 176 dpi
+12-19 03:46:55.401 I/AutobahnWindows(10459): pane 40/216: keyboard on display 418: true
+12-19 03:46:55.410 I/AutobahnWindows(10459): pane 40/216: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 418 (result 0)
+12-19 03:46:55.431 I/AutobahnWindows(10459): pane 40/216: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:55.846 I/AutobahnWindows(10459): pane 40/216: display 418 released
+12-19 03:46:55.848 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 216
+12-19 03:46:55.849 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 216
+12-19 03:46:55.909 I/AutobahnWindows(10459): pane 40/218: display 419 528x440 @ 176 dpi
+12-19 03:46:55.917 I/AutobahnWindows(10459): pane 40/218: keyboard on display 419: true
+12-19 03:46:55.925 I/AutobahnWindows(10459): pane 40/218: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 419 (result 0)
+12-19 03:46:55.934 I/AutobahnWindows(10459): pane 40/218: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:56.143 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 218
+12-19 03:46:56.148 I/AutobahnWindows(10459): pane 40/218: display 419 released
+12-19 03:46:56.148 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 218
+12-19 03:46:56.225 I/AutobahnWindows(10459): pane 40/220: display 420 528x440 @ 176 dpi
+12-19 03:46:56.231 I/AutobahnWindows(10459): pane 40/220: keyboard on display 420: true
+12-19 03:46:56.243 I/AutobahnWindows(10459): pane 40/220: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 420 (result 0)
+12-19 03:46:56.444 I/AutobahnWindows(10459): pane 40/220: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:56.514 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 220
+12-19 03:46:56.515 I/AutobahnWindows(10459): pane 40/220: display 420 released
+12-19 03:46:56.516 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 220
+12-19 03:46:56.575 I/AutobahnWindows(10459): pane 40/222: display 421 528x440 @ 176 dpi
+12-19 03:46:56.580 I/AutobahnWindows(10459): pane 40/222: keyboard on display 421: true
+12-19 03:46:56.589 I/AutobahnWindows(10459): pane 40/222: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 421 (result 0)
+12-19 03:46:56.695 I/AutobahnWindows(10459): pane 40/222: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:56.829 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 222
+12-19 03:46:56.832 I/AutobahnWindows(10459): pane 40/222: display 421 released
+12-19 03:46:56.833 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 222
+12-19 03:46:56.892 I/AutobahnWindows(10459): pane 40/224: display 422 528x440 @ 176 dpi
+12-19 03:46:56.898 I/AutobahnWindows(10459): pane 40/224: keyboard on display 422: true
+12-19 03:46:56.904 I/AutobahnWindows(10459): pane 40/224: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 422 (result 0)
+12-19 03:46:56.946 I/AutobahnWindows(10459): pane 40/224: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:57.146 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 224
+12-19 03:46:57.149 I/AutobahnWindows(10459): pane 40/224: display 422 released
+12-19 03:46:57.149 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 224
+12-19 03:46:57.210 I/AutobahnWindows(10459): pane 40/226: display 423 528x440 @ 176 dpi
+12-19 03:46:57.217 I/AutobahnWindows(10459): pane 40/226: keyboard on display 423: true
+12-19 03:46:57.229 I/AutobahnWindows(10459): pane 40/226: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 423 (result 0)
+12-19 03:46:57.448 I/AutobahnWindows(10459): pane 40/226: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:57.495 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 226
+12-19 03:46:57.497 I/AutobahnWindows(10459): pane 40/226: display 423 released
+12-19 03:46:57.498 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 226
+12-19 03:46:57.576 I/AutobahnWindows(10459): pane 40/228: display 424 528x440 @ 176 dpi
+12-19 03:46:57.585 I/AutobahnWindows(10459): pane 40/228: keyboard on display 424: true
+12-19 03:46:57.595 I/AutobahnWindows(10459): pane 40/228: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 424 (result 0)
+12-19 03:46:57.700 I/AutobahnWindows(10459): pane 40/228: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:57.862 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 228
+12-19 03:46:57.865 I/AutobahnWindows(10459): pane 40/228: display 424 released
+12-19 03:46:57.865 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 228
+12-19 03:46:57.928 I/AutobahnWindows(10459): pane 40/230: display 425 528x440 @ 176 dpi
+12-19 03:46:57.935 I/AutobahnWindows(10459): pane 40/230: keyboard on display 425: true
+12-19 03:46:57.946 I/AutobahnWindows(10459): pane 40/230: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 425 (result 0)
+12-19 03:46:57.951 I/AutobahnWindows(10459): pane 40/230: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:58.177 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 230
+12-19 03:46:58.179 I/AutobahnWindows(10459): pane 40/230: display 425 released
+12-19 03:46:58.180 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 230
+12-19 03:46:58.241 I/AutobahnWindows(10459): pane 40/232: display 426 528x440 @ 176 dpi
+12-19 03:46:58.246 I/AutobahnWindows(10459): pane 40/232: keyboard on display 426: true
+12-19 03:46:58.251 I/AutobahnWindows(10459): pane 40/232: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 426 (result 0)
+12-19 03:46:58.461 I/AutobahnWindows(10459): pane 40/232: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:58.480 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 232
+12-19 03:46:58.486 I/AutobahnWindows(10459): pane 40/232: display 426 released
+12-19 03:46:58.486 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 232
+12-19 03:46:58.542 I/AutobahnWindows(10459): pane 40/234: display 427 528x440 @ 176 dpi
+12-19 03:46:58.547 I/AutobahnWindows(10459): pane 40/234: keyboard on display 427: true
+12-19 03:46:58.555 I/AutobahnWindows(10459): pane 40/234: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 427 (result 0)
+12-19 03:46:58.713 I/AutobahnWindows(10459): pane 40/234: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:58.798 I/AutobahnWindows(10459): pane 40/234: display 427 released
+12-19 03:46:58.798 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 234
+12-19 03:46:58.799 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 234
+12-19 03:46:58.858 I/AutobahnWindows(10459): pane 40/236: display 428 528x440 @ 176 dpi
+12-19 03:46:58.864 I/AutobahnWindows(10459): pane 40/236: keyboard on display 428: true
+12-19 03:46:58.875 I/AutobahnWindows(10459): pane 40/236: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 428 (result 0)
+12-19 03:46:58.965 I/AutobahnWindows(10459): pane 40/236: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:59.144 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 236
+12-19 03:46:59.146 I/AutobahnWindows(10459): pane 40/236: display 428 released
+12-19 03:46:59.146 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 236
+12-19 03:46:59.209 I/AutobahnWindows(10459): pane 40/238: display 429 528x440 @ 176 dpi
+12-19 03:46:59.215 I/AutobahnWindows(10459): pane 40/238: keyboard on display 429: true
+12-19 03:46:59.216 I/AutobahnWindows(10459): pane 40/238: top nothing (visible false)
+12-19 03:46:59.230 I/AutobahnWindows(10459): pane 40/238: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 429 (result 0)
+12-19 03:46:59.468 I/AutobahnWindows(10459): pane 40/238: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:46:59.514 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 238
+12-19 03:46:59.516 I/AutobahnWindows(10459): pane 40/238: display 429 released
+12-19 03:46:59.517 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 238
+12-19 03:46:59.575 I/AutobahnWindows(10459): pane 40/240: display 430 528x440 @ 176 dpi
+12-19 03:46:59.579 I/AutobahnWindows(10459): pane 40/240: keyboard on display 430: true
+12-19 03:46:59.585 I/AutobahnWindows(10459): pane 40/240: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 430 (result 0)
+12-19 03:46:59.719 I/AutobahnWindows(10459): pane 40/240: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:00.030 I/AutobahnWindows(10459): pane 40/240: display 430 released
+12-19 03:47:00.031 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 240
+12-19 03:47:00.034 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 240
+12-19 03:47:00.092 I/AutobahnWindows(10459): pane 40/242: display 431 528x440 @ 176 dpi
+12-19 03:47:00.100 I/AutobahnWindows(10459): pane 40/242: keyboard on display 431: true
+12-19 03:47:00.109 I/AutobahnWindows(10459): pane 40/242: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 431 (result 0)
+12-19 03:47:00.222 I/AutobahnWindows(10459): pane 40/242: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:00.330 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 242
+12-19 03:47:00.330 I/AutobahnWindows(10459): pane 40/242: display 431 released
+12-19 03:47:00.331 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 242
+12-19 03:47:00.392 I/AutobahnWindows(10459): pane 40/244: display 432 528x440 @ 176 dpi
+12-19 03:47:00.399 I/AutobahnWindows(10459): pane 40/244: keyboard on display 432: true
+12-19 03:47:00.407 I/AutobahnWindows(10459): pane 40/244: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 432 (result 0)
+12-19 03:47:00.474 I/AutobahnWindows(10459): pane 40/244: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:00.646 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 244
+12-19 03:47:00.651 I/AutobahnWindows(10459): pane 40/244: display 432 released
+12-19 03:47:00.652 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 244
+12-19 03:47:00.758 I/AutobahnWindows(10459): pane 40/246: display 433 528x440 @ 176 dpi
+12-19 03:47:00.761 I/AutobahnWindows(10459): pane 40/246: keyboard on display 433: true
+12-19 03:47:00.767 I/AutobahnWindows(10459): pane 40/246: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 433 (result 0)
+12-19 03:47:00.978 I/AutobahnWindows(10459): pane 40/246: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:01.012 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 246
+12-19 03:47:01.016 I/AutobahnWindows(10459): pane 40/246: display 433 released
+12-19 03:47:01.016 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 246
+12-19 03:47:01.093 I/AutobahnWindows(10459): pane 40/248: display 434 528x440 @ 176 dpi
+12-19 03:47:01.098 I/AutobahnWindows(10459): pane 40/248: keyboard on display 434: true
+12-19 03:47:01.113 I/AutobahnWindows(10459): pane 40/248: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 434 (result 0)
+12-19 03:47:01.229 I/AutobahnWindows(10459): pane 40/248: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:01.328 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 248
+12-19 03:47:01.330 I/AutobahnWindows(10459): pane 40/248: display 434 released
+12-19 03:47:01.333 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 248
+12-19 03:47:01.393 I/AutobahnWindows(10459): pane 40/250: display 435 528x440 @ 176 dpi
+12-19 03:47:01.400 I/AutobahnWindows(10459): pane 40/250: keyboard on display 435: true
+12-19 03:47:01.408 I/AutobahnWindows(10459): pane 40/250: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 435 (result 0)
+12-19 03:47:01.480 I/AutobahnWindows(10459): pane 40/250: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:01.647 I/AutobahnWindows(10459): pane 40/250: display 435 released
+12-19 03:47:01.647 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 250
+12-19 03:47:01.648 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 250
+12-19 03:47:01.711 I/AutobahnWindows(10459): pane 40/252: display 436 528x440 @ 176 dpi
+12-19 03:47:01.716 I/AutobahnWindows(10459): pane 40/252: keyboard on display 436: true
+12-19 03:47:01.725 I/AutobahnWindows(10459): pane 40/252: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 436 (result 0)
+12-19 03:47:01.730 I/AutobahnWindows(10459): pane 40/252: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:01.946 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 252
+12-19 03:47:01.948 I/AutobahnWindows(10459): pane 40/252: display 436 released
+12-19 03:47:01.948 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 252
+12-19 03:47:02.029 I/AutobahnWindows(10459): pane 40/254: display 437 528x440 @ 176 dpi
+12-19 03:47:02.034 I/AutobahnWindows(10459): pane 40/254: keyboard on display 437: true
+12-19 03:47:02.047 I/AutobahnWindows(10459): pane 40/254: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 437 (result 0)
+12-19 03:47:02.233 I/AutobahnWindows(10459): pane 40/254: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:02.258 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 254
+12-19 03:47:02.262 I/AutobahnWindows(10459): pane 40/254: display 437 released
+12-19 03:47:02.263 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 254
+12-19 03:47:02.329 I/AutobahnWindows(10459): pane 40/256: display 438 528x440 @ 176 dpi
+12-19 03:47:02.335 I/AutobahnWindows(10459): pane 40/256: keyboard on display 438: true
+12-19 03:47:02.345 I/AutobahnWindows(10459): pane 40/256: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 438 (result 0)
+12-19 03:47:02.484 I/AutobahnWindows(10459): pane 40/256: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:02.560 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 256
+12-19 03:47:02.565 I/AutobahnWindows(10459): pane 40/256: display 438 released
+12-19 03:47:02.565 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 256
+12-19 03:47:02.641 I/AutobahnWindows(10459): pane 40/258: display 439 528x440 @ 176 dpi
+12-19 03:47:02.647 I/AutobahnWindows(10459): pane 40/258: keyboard on display 439: true
+12-19 03:47:02.652 I/AutobahnWindows(10459): pane 40/258: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 439 (result 0)
+12-19 03:47:02.737 I/AutobahnWindows(10459): pane 40/258: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:02.878 I/AutobahnWindows(10459): pane 40/258: display 439 released
+12-19 03:47:02.881 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 258
+12-19 03:47:02.882 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 258
+12-19 03:47:02.958 I/AutobahnWindows(10459): pane 40/260: display 440 528x440 @ 176 dpi
+12-19 03:47:02.961 I/AutobahnWindows(10459): pane 40/260: keyboard on display 440: true
+12-19 03:47:02.968 I/AutobahnWindows(10459): pane 40/260: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 440 (result 0)
+12-19 03:47:02.990 I/AutobahnWindows(10459): pane 40/260: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:03.215 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 260
+12-19 03:47:03.216 I/AutobahnWindows(10459): pane 40/260: display 440 released
+12-19 03:47:03.216 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 260
+12-19 03:47:03.276 I/AutobahnWindows(10459): pane 40/262: display 441 528x440 @ 176 dpi
+12-19 03:47:03.281 I/AutobahnWindows(10459): pane 40/262: keyboard on display 441: true
+12-19 03:47:03.297 I/AutobahnWindows(10459): pane 40/262: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 441 (result 0)
+12-19 03:47:03.490 I/AutobahnWindows(10459): pane 40/262: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:03.514 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 262
+12-19 03:47:03.517 I/AutobahnWindows(10459): pane 40/262: display 441 released
+12-19 03:47:03.518 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 262
+12-19 03:47:03.596 I/AutobahnWindows(10459): pane 40/264: display 442 528x440 @ 176 dpi
+12-19 03:47:03.601 I/AutobahnWindows(10459): pane 40/264: keyboard on display 442: true
+12-19 03:47:03.611 I/AutobahnWindows(10459): pane 40/264: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 442 (result 0)
+12-19 03:47:03.741 I/AutobahnWindows(10459): pane 40/264: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:03.780 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 264
+12-19 03:47:03.787 I/AutobahnWindows(10459): pane 40/264: display 442 released
+12-19 03:47:03.789 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 264
+12-19 03:47:03.843 I/AutobahnWindows(10459): pane 40/266: display 443 528x440 @ 176 dpi
+12-19 03:47:03.851 I/AutobahnWindows(10459): pane 40/266: keyboard on display 443: true
+12-19 03:47:03.858 I/AutobahnWindows(10459): pane 40/266: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 443 (result 0)
+12-19 03:47:03.995 I/AutobahnWindows(10459): pane 40/266: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:04.096 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 266
+12-19 03:47:04.101 I/AutobahnWindows(10459): pane 40/266: display 443 released
+12-19 03:47:04.102 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 266
+12-19 03:47:04.160 I/AutobahnWindows(10459): pane 40/268: display 444 528x440 @ 176 dpi
+12-19 03:47:04.165 I/AutobahnWindows(10459): pane 40/268: keyboard on display 444: true
+12-19 03:47:04.179 I/AutobahnWindows(10459): pane 40/268: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 444 (result 0)
+12-19 03:47:04.246 I/AutobahnWindows(10459): pane 40/268: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:04.313 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 268
+12-19 03:47:04.317 I/AutobahnWindows(10459): pane 40/268: display 444 released
+12-19 03:47:04.317 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 268
+12-19 03:47:04.374 I/AutobahnWindows(10459): pane 40/270: display 445 528x440 @ 176 dpi
+12-19 03:47:04.379 I/AutobahnWindows(10459): pane 40/270: keyboard on display 445: true
+12-19 03:47:04.386 I/AutobahnWindows(10459): pane 40/270: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 445 (result 0)
+12-19 03:47:04.497 I/AutobahnWindows(10459): pane 40/270: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:04.812 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 270
+12-19 03:47:04.816 I/AutobahnWindows(10459): pane 40/270: display 445 released
+12-19 03:47:04.816 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 270
+12-19 03:47:04.876 I/AutobahnWindows(10459): pane 40/272: display 446 528x440 @ 176 dpi
+12-19 03:47:04.881 I/AutobahnWindows(10459): pane 40/272: keyboard on display 446: true
+12-19 03:47:04.892 I/AutobahnWindows(10459): pane 40/272: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 446 (result 0)
+12-19 03:47:04.999 I/AutobahnWindows(10459): pane 40/272: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:05.130 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 272
+12-19 03:47:05.134 I/AutobahnWindows(10459): pane 40/272: display 446 released
+12-19 03:47:05.134 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 272
+12-19 03:47:05.193 I/AutobahnWindows(10459): pane 40/274: display 447 528x440 @ 176 dpi
+12-19 03:47:05.200 I/AutobahnWindows(10459): pane 40/274: keyboard on display 447: true
+12-19 03:47:05.212 I/AutobahnWindows(10459): pane 40/274: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 447 (result 0)
+12-19 03:47:05.250 I/AutobahnWindows(10459): pane 40/274: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:05.429 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 274
+12-19 03:47:05.433 I/AutobahnWindows(10459): pane 40/274: display 447 released
+12-19 03:47:05.433 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 274
+12-19 03:47:05.508 I/AutobahnWindows(10459): pane 40/276: display 448 528x440 @ 176 dpi
+12-19 03:47:05.512 I/AutobahnWindows(10459): pane 40/276: keyboard on display 448: true
+12-19 03:47:05.523 I/AutobahnWindows(10459): pane 40/276: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 448 (result 0)
+12-19 03:47:05.754 I/AutobahnWindows(10459): pane 40/276: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:05.794 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 276
+12-19 03:47:05.797 I/AutobahnWindows(10459): pane 40/276: display 448 released
+12-19 03:47:05.798 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 276
+12-19 03:47:05.879 I/AutobahnWindows(10459): pane 40/278: display 449 528x440 @ 176 dpi
+12-19 03:47:05.885 I/AutobahnWindows(10459): pane 40/278: keyboard on display 449: true
+12-19 03:47:05.896 I/AutobahnWindows(10459): pane 40/278: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 449 (result 0)
+12-19 03:47:06.009 I/AutobahnWindows(10459): pane 40/278: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:06.061 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 278
+12-19 03:47:06.064 I/AutobahnWindows(10459): pane 40/278: display 449 released
+12-19 03:47:06.065 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 278
+12-19 03:47:06.127 I/AutobahnWindows(10459): pane 40/280: display 450 528x440 @ 176 dpi
+12-19 03:47:06.131 I/AutobahnWindows(10459): pane 40/280: keyboard on display 450: true
+12-19 03:47:06.142 I/AutobahnWindows(10459): pane 40/280: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 450 (result 0)
+12-19 03:47:06.260 I/AutobahnWindows(10459): pane 40/280: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:06.378 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 280
+12-19 03:47:06.380 I/AutobahnWindows(10459): pane 40/280: display 450 released
+12-19 03:47:06.380 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 280
+12-19 03:47:07.030 I/AutobahnWindowsTest(10485): O_LaunchSeries	probe summary	launches 40, interactive on the first attempt 40, after the one automatic retry 0, failed 0 []
+12-19 03:47:07.032 I/AutobahnWindowsTest(10485): O_LaunchSeries	probe msBindToInteractive	median 248, min 150, p90 286, max 450, all [150, 174, 188, 240, 241, 241, 242, 243, 244, 244, 244, 245, 245, 246, 246, 246, 247, 247, 247, 248, 248, 248, 248, 249, 250, 251, 251, 251, 251, 252, 253, 256, 258, 270, 281, 286, 446, 448, 450, 450]
+12-19 03:47:07.034 I/AutobahnWindowsTest(10485): O_LaunchSeries	probe countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:47:08.000 I/AutobahnWindows(10459): pane 40/202: display 451 528x440 @ 176 dpi
+12-19 03:47:08.014 I/AutobahnWindows(10459): pane 40/202: keyboard on display 451: true
+12-19 03:47:08.024 I/AutobahnWindows(10459): pane 40/202: top nothing (visible false)
+12-19 03:47:08.033 I/AutobahnWindows(10459): pane 40/202: started com.android.deskclock/.DeskClock on display 451 (result 0)
+12-19 03:47:08.276 I/AutobahnWindows(10459): pane 40/202: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:08.296 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 202
+12-19 03:47:08.300 I/AutobahnWindows(10459): pane 40/202: display 451 released
+12-19 03:47:08.301 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 202
+12-19 03:47:08.361 I/AutobahnWindows(10459): pane 40/204: display 452 528x440 @ 176 dpi
+12-19 03:47:08.373 I/AutobahnWindows(10459): pane 40/204: keyboard on display 452: true
+12-19 03:47:08.382 I/AutobahnWindows(10459): pane 40/204: started com.android.deskclock/.DeskClock on display 452 (result 0)
+12-19 03:47:08.528 I/AutobahnWindows(10459): pane 40/204: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:08.613 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 204
+12-19 03:47:08.616 I/AutobahnWindows(10459): pane 40/204: display 452 released
+12-19 03:47:08.618 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 204
+12-19 03:47:08.677 I/AutobahnWindows(10459): pane 40/206: display 453 528x440 @ 176 dpi
+12-19 03:47:08.681 I/AutobahnWindows(10459): pane 40/206: keyboard on display 453: true
+12-19 03:47:08.690 I/AutobahnWindows(10459): pane 40/206: started com.android.deskclock/.DeskClock on display 453 (result 0)
+12-19 03:47:08.780 I/AutobahnWindows(10459): pane 40/206: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:08.913 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 206
+12-19 03:47:08.913 I/AutobahnWindows(10459): pane 40/206: display 453 released
+12-19 03:47:08.914 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 206
+12-19 03:47:08.992 I/AutobahnWindows(10459): pane 40/208: display 454 528x440 @ 176 dpi
+12-19 03:47:08.996 I/AutobahnWindows(10459): pane 40/208: keyboard on display 454: true
+12-19 03:47:09.006 I/AutobahnWindows(10459): pane 40/208: started com.android.deskclock/.DeskClock on display 454 (result 0)
+12-19 03:47:09.031 I/AutobahnWindows(10459): pane 40/208: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:09.231 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 208
+12-19 03:47:09.232 I/AutobahnWindows(10459): pane 40/208: display 454 released
+12-19 03:47:09.232 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 208
+12-19 03:47:09.292 I/AutobahnWindows(10459): pane 40/210: display 455 528x440 @ 176 dpi
+12-19 03:47:09.299 I/AutobahnWindows(10459): pane 40/210: keyboard on display 455: true
+12-19 03:47:09.312 I/AutobahnWindows(10459): pane 40/210: started com.android.deskclock/.DeskClock on display 455 (result 0)
+12-19 03:47:09.533 I/AutobahnWindows(10459): pane 40/210: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:09.595 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 210
+12-19 03:47:09.598 I/AutobahnWindows(10459): pane 40/210: display 455 released
+12-19 03:47:09.598 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 210
+12-19 03:47:09.660 I/AutobahnWindows(10459): pane 40/212: display 456 528x440 @ 176 dpi
+12-19 03:47:09.667 I/AutobahnWindows(10459): pane 40/212: keyboard on display 456: true
+12-19 03:47:09.681 I/AutobahnWindows(10459): pane 40/212: started com.android.deskclock/.DeskClock on display 456 (result 0)
+12-19 03:47:09.784 I/AutobahnWindows(10459): pane 40/212: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:09.915 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 212
+12-19 03:47:09.916 I/AutobahnWindows(10459): pane 40/212: display 456 released
+12-19 03:47:09.917 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 212
+12-19 03:47:09.975 I/AutobahnWindows(10459): pane 40/214: display 457 528x440 @ 176 dpi
+12-19 03:47:09.981 I/AutobahnWindows(10459): pane 40/214: keyboard on display 457: true
+12-19 03:47:09.994 I/AutobahnWindows(10459): pane 40/214: started com.android.deskclock/.DeskClock on display 457 (result 0)
+12-19 03:47:10.035 I/AutobahnWindows(10459): pane 40/214: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:10.213 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 214
+12-19 03:47:10.218 I/AutobahnWindows(10459): pane 40/214: display 457 released
+12-19 03:47:10.218 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 214
+12-19 03:47:10.279 I/AutobahnWindows(10459): pane 40/216: display 458 528x440 @ 176 dpi
+12-19 03:47:10.287 I/AutobahnWindows(10459): pane 40/216: keyboard on display 458: true
+12-19 03:47:10.290 I/AutobahnWindows(10459): pane 40/216: top nothing (visible false)
+12-19 03:47:10.296 I/AutobahnWindows(10459): pane 40/216: started com.android.deskclock/.DeskClock on display 458 (result 0)
+12-19 03:47:10.542 I/AutobahnWindows(10459): pane 40/216: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:10.576 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 216
+12-19 03:47:10.581 I/AutobahnWindows(10459): pane 40/216: display 458 released
+12-19 03:47:10.585 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 216
+12-19 03:47:10.643 I/AutobahnWindows(10459): pane 40/218: display 459 528x440 @ 176 dpi
+12-19 03:47:10.650 I/AutobahnWindows(10459): pane 40/218: keyboard on display 459: true
+12-19 03:47:10.663 I/AutobahnWindows(10459): pane 40/218: started com.android.deskclock/.DeskClock on display 459 (result 0)
+12-19 03:47:10.793 I/AutobahnWindows(10459): pane 40/218: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:10.879 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 218
+12-19 03:47:10.882 I/AutobahnWindows(10459): pane 40/218: display 459 released
+12-19 03:47:10.882 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 218
+12-19 03:47:10.942 I/AutobahnWindows(10459): pane 40/220: display 460 528x440 @ 176 dpi
+12-19 03:47:10.945 I/AutobahnWindows(10459): pane 40/220: keyboard on display 460: true
+12-19 03:47:10.950 I/AutobahnWindows(10459): pane 40/220: started com.android.deskclock/.DeskClock on display 460 (result 0)
+12-19 03:47:11.046 I/AutobahnWindows(10459): pane 40/220: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:11.195 I/AutobahnWindows(10459): pane 40/220: display 460 released
+12-19 03:47:11.195 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 220
+12-19 03:47:11.195 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 220
+12-19 03:47:11.259 I/AutobahnWindows(10459): pane 40/222: display 461 528x440 @ 176 dpi
+12-19 03:47:11.266 I/AutobahnWindows(10459): pane 40/222: keyboard on display 461: true
+12-19 03:47:11.271 I/AutobahnWindows(10459): pane 40/222: started com.android.deskclock/.DeskClock on display 461 (result 0)
+12-19 03:47:11.296 I/AutobahnWindows(10459): pane 40/222: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:11.611 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 222
+12-19 03:47:11.615 I/AutobahnWindows(10459): pane 40/222: display 461 released
+12-19 03:47:11.615 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 222
+12-19 03:47:11.675 I/AutobahnWindows(10459): pane 40/224: display 462 528x440 @ 176 dpi
+12-19 03:47:11.683 I/AutobahnWindows(10459): pane 40/224: keyboard on display 462: true
+12-19 03:47:11.695 I/AutobahnWindows(10459): pane 40/224: started com.android.deskclock/.DeskClock on display 462 (result 0)
+12-19 03:47:11.798 I/AutobahnWindows(10459): pane 40/224: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:11.911 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 224
+12-19 03:47:11.915 I/AutobahnWindows(10459): pane 40/224: display 462 released
+12-19 03:47:11.916 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 224
+12-19 03:47:11.975 I/AutobahnWindows(10459): pane 40/226: display 463 528x440 @ 176 dpi
+12-19 03:47:11.980 I/AutobahnWindows(10459): pane 40/226: keyboard on display 463: true
+12-19 03:47:11.989 I/AutobahnWindows(10459): pane 40/226: started com.android.deskclock/.DeskClock on display 463 (result 0)
+12-19 03:47:12.050 I/AutobahnWindows(10459): pane 40/226: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:12.230 I/AutobahnWindows(10459): pane 40/226: display 463 released
+12-19 03:47:12.231 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 226
+12-19 03:47:12.231 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 226
+12-19 03:47:12.291 I/AutobahnWindows(10459): pane 40/228: display 464 528x440 @ 176 dpi
+12-19 03:47:12.301 I/AutobahnWindows(10459): pane 40/228: keyboard on display 464: true
+12-19 03:47:12.314 I/AutobahnWindows(10459): pane 40/228: started com.android.deskclock/.DeskClock on display 464 (result 0)
+12-19 03:47:12.315 I/AutobahnWindows(10459): pane 40/228: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:12.543 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 228
+12-19 03:47:12.547 I/AutobahnWindows(10459): pane 40/228: display 464 released
+12-19 03:47:12.548 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 228
+12-19 03:47:12.608 I/AutobahnWindows(10459): pane 40/230: display 465 528x440 @ 176 dpi
+12-19 03:47:12.614 I/AutobahnWindows(10459): pane 40/230: keyboard on display 465: true
+12-19 03:47:12.624 I/AutobahnWindows(10459): pane 40/230: started com.android.deskclock/.DeskClock on display 465 (result 0)
+12-19 03:47:12.818 I/AutobahnWindows(10459): pane 40/230: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:12.845 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 230
+12-19 03:47:12.850 I/AutobahnWindows(10459): pane 40/230: display 465 released
+12-19 03:47:12.851 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 230
+12-19 03:47:12.926 I/AutobahnWindows(10459): pane 40/232: display 466 528x440 @ 176 dpi
+12-19 03:47:12.932 I/AutobahnWindows(10459): pane 40/232: keyboard on display 466: true
+12-19 03:47:12.947 I/AutobahnWindows(10459): pane 40/232: started com.android.deskclock/.DeskClock on display 466 (result 0)
+12-19 03:47:13.074 I/AutobahnWindows(10459): pane 40/232: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:13.162 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 232
+12-19 03:47:13.165 I/AutobahnWindows(10459): pane 40/232: display 466 released
+12-19 03:47:13.165 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 232
+12-19 03:47:13.227 I/AutobahnWindows(10459): pane 40/234: display 467 528x440 @ 176 dpi
+12-19 03:47:13.233 I/AutobahnWindows(10459): pane 40/234: keyboard on display 467: true
+12-19 03:47:13.248 I/AutobahnWindows(10459): pane 40/234: started com.android.deskclock/.DeskClock on display 467 (result 0)
+12-19 03:47:13.327 I/AutobahnWindows(10459): pane 40/234: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:13.548 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 234
+12-19 03:47:13.549 I/AutobahnWindows(10459): pane 40/234: display 467 released
+12-19 03:47:13.550 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 234
+12-19 03:47:13.628 I/AutobahnWindows(10459): pane 40/236: display 468 528x440 @ 176 dpi
+12-19 03:47:13.634 I/AutobahnWindows(10459): pane 40/236: keyboard on display 468: true
+12-19 03:47:13.646 I/AutobahnWindows(10459): pane 40/236: started com.android.deskclock/.DeskClock on display 468 (result 0)
+12-19 03:47:13.828 I/AutobahnWindows(10459): pane 40/236: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:13.862 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 236
+12-19 03:47:13.865 I/AutobahnWindows(10459): pane 40/236: display 468 released
+12-19 03:47:13.865 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 236
+12-19 03:47:13.927 I/AutobahnWindows(10459): pane 40/238: display 469 528x440 @ 176 dpi
+12-19 03:47:13.933 I/AutobahnWindows(10459): pane 40/238: keyboard on display 469: true
+12-19 03:47:13.944 I/AutobahnWindows(10459): pane 40/238: started com.android.deskclock/.DeskClock on display 469 (result 0)
+12-19 03:47:14.080 I/AutobahnWindows(10459): pane 40/238: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:14.181 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 238
+12-19 03:47:14.182 I/AutobahnWindows(10459): pane 40/238: display 469 released
+12-19 03:47:14.183 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 238
+12-19 03:47:14.244 I/AutobahnWindows(10459): pane 40/240: display 470 528x440 @ 176 dpi
+12-19 03:47:14.248 I/AutobahnWindows(10459): pane 40/240: keyboard on display 470: true
+12-19 03:47:14.258 I/AutobahnWindows(10459): pane 40/240: started com.android.deskclock/.DeskClock on display 470 (result 0)
+12-19 03:47:14.330 I/AutobahnWindows(10459): pane 40/240: top com.android.deskclock/com.android.deskclock.DeskClock (visible true)
+12-19 03:47:14.478 D/AutobahnWindows(10485): ignored late event 5 for pane 40 attempt 240
+12-19 03:47:14.481 I/AutobahnWindows(10459): pane 40/240: display 470 released
+12-19 03:47:14.481 D/AutobahnWindows(10485): ignored late event 8 for pane 40 attempt 240
+12-19 03:47:15.143 I/AutobahnWindowsTest(10485): O_LaunchSeries	clock summary	launches 20, interactive on the first attempt 20, after the one automatic retry 0, failed 0 []
+12-19 03:47:15.144 I/AutobahnWindowsTest(10485): O_LaunchSeries	clock msBindToInteractive	median 250, min 242, p90 294, max 348, all [242, 243, 245, 245, 245, 248, 248, 249, 249, 250, 250, 252, 252, 252, 253, 255, 268, 294, 319, 348]
+12-19 03:47:15.146 I/AutobahnWindowsTest(10485): O_LaunchSeries	clock countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:47:16.114 I/AutobahnWindows(10459): pane 50/2: display 471 528x440 @ 176 dpi
+12-19 03:47:16.124 D/AutobahnWindows(10485): ignored late event 1 for pane 50 attempt 2
+12-19 03:47:16.134 I/AutobahnWindows(10459): pane 50/2: keyboard on display 471: true
+12-19 03:47:16.146 I/AutobahnWindows(10459): pane 50/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 471 (result 0)
+12-19 03:47:16.149 I/AutobahnWindows(10459): pane 50/2: display 471 released
+12-19 03:47:16.152 I/AutobahnWindows(10459): pane 50/3: bad request: bad request: surface
+12-19 03:47:16.162 D/AutobahnWindows(10485): ignored late event 2 for pane 50 attempt 2
+12-19 03:47:16.162 D/AutobahnWindows(10485): ignored late event 8 for pane 50 attempt 2
+12-19 03:47:16.165 I/AutobahnWindowsTest(10485): P_Deadline	states	[Requested, Requested, Failed]
+12-19 03:47:16.166 I/AutobahnWindowsTest(10485): P_Deadline	retries	[Retrying(paneId=50, generation=1, failure=NOT_ATTACHED, reason=the companion did not make the pane's display within 1 ms)]
+12-19 03:47:16.167 I/AutobahnWindowsTest(10485): P_Deadline	failed	Failed(reason=the companion did not make the pane's display within 1 ms, failure=NOT_ATTACHED)
+12-19 03:47:16.168 I/AutobahnWindowsTest(10485): P_Deadline	countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0)
+12-19 03:47:16.847 I/AutobahnWindows(10459): dev.quantumbagel.autobahn.windows.test ended; releasing all panes and waiting for it to start again
+12-19 03:47:17.871 I/AutobahnWindows(11972): companion 1.1.0 accepted (pid 10459): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:17.873 I/AutobahnWindows(10459): connected
+12-19 03:47:17.873 I/AutobahnWindows(11972): companion 1.1.0 connected (pid 10459, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:19.008 I/AutobahnWindows(10459): pane 13/2: display 472 528x440 @ 176 dpi
+12-19 03:47:19.016 I/AutobahnWindows(10459): pane 13/2: keyboard on display 472: true
+12-19 03:47:19.023 I/AutobahnWindows(10459): pane 13/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 472 (result 0)
+12-19 03:47:19.134 I/AutobahnWindows(10459): pane 13/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:26.245 I/AutobahnWindows(10459): pane 13/2: top nothing (visible false)
+12-19 03:47:27.066 I/AutobahnWindows(10459): pane 13/2: display 472 released
+12-19 03:47:27.068 D/AutobahnWindows(11972): ignored late event 8 for pane 13 attempt 2
+12-19 03:47:27.087 I/AutobahnWindows(10459): pane 13/3: display 473 528x440 @ 176 dpi
+12-19 03:47:27.103 I/AutobahnWindows(10459): pane 13/3: keyboard on display 473: true
+12-19 03:47:27.113 I/AutobahnWindows(10459): pane 13/3: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 473 (result 0)
+12-19 03:47:27.256 I/AutobahnWindows(10459): pane 13/3: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:27.510 W/AutobahnWindows(11972): suspend on pane 13: no companion connected
+12-19 03:47:27.559 I/AutobahnWindows(10459): stopping: autobahn asked the companion to stop
+12-19 03:47:27.562 I/AutobahnWindows(10459): pane 13/3: display 473 released
+12-19 03:47:27.562 I/AutobahnWindows(10459): stopped
+12-19 03:47:27.565 I/AutobahnWindows(11972): companion exiting: autobahn asked the companion to stop
+12-19 03:47:27.585 I/AutobahnWindowsTest(11972): K_TurnOff	mode	Off
+12-19 03:47:27.590 I/AutobahnWindowsTest(11972): K_TurnOff	paneState	Closed
+12-19 03:47:27.599 I/AutobahnWindowsTest(11972): K_TurnOff	companionRunning	false
+12-19 03:47:27.610 I/AutobahnWindowsTest(11972): K_TurnOff	probe activity records left (dumpsys, observation only)	4
+12-19 03:47:28.530 I/AutobahnWindows(12090): starting companion 1.1.0 (uid 2000, pid 12090, Android API 37)
+12-19 03:47:28.570 I/AutobahnWindows(12090): waiting for dev.quantumbagel.autobahn.windows.test to start; open it and its App windows status turns on
+12-19 03:47:28.570 I/AutobahnWindows(12090): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:28.840 I/AutobahnWindows(12117): companion 1.1.0 accepted (pid 12090): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:28.841 I/AutobahnWindows(12090): connected
+12-19 03:47:28.841 I/AutobahnWindows(12117): companion 1.1.0 connected (pid 12090, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:30.016 I/AutobahnWindows(12090): pane 12/2: display 474 528x440 @ 176 dpi
+12-19 03:47:30.023 I/AutobahnWindows(12090): pane 12/2: keyboard on display 474: true
+12-19 03:47:30.030 I/AutobahnWindows(12090): pane 12/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 474 (result 0)
+12-19 03:47:30.095 I/AutobahnWindows(12090): pane 12/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:30.273 I/AutobahnWindowsTest(12117): J_CompanionLost	pkill output	
+12-19 03:47:30.282 W/AutobahnWindows(12117): suspend on pane 12: no companion connected
+12-19 03:47:30.327 I/AutobahnWindowsTest(12117): J_CompanionLost	mode	Lost(reason=CompanionStopped(detail=the companion process ended))
+12-19 03:47:30.328 I/AutobahnWindowsTest(12117): J_CompanionLost	paneState	Failed(reason=the companion stopped, failure=COMPANION_GONE)
+12-19 03:47:30.328 I/AutobahnWindowsTest(12117): J_CompanionLost	placeholder	App windows need a restart
+12-19 03:47:34.980 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:35.252 I/AutobahnWindows(12281): starting companion 1.1.0 (uid 2000, pid 12281, Android API 37)
+12-19 03:47:35.296 I/AutobahnWindows(12218): companion 1.1.0 accepted (pid 12281): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:35.297 I/AutobahnWindows(12218): companion 1.1.0 connected (pid 12281, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:35.298 I/AutobahnWindows(12281): connected
+12-19 03:47:35.298 I/AutobahnWindows(12281): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:35.333 I/AutobahnWindows(12281): pane 21/2: display 475 528x440 @ 176 dpi
+12-19 03:47:35.345 I/AutobahnWindows(12281): pane 21/2: keyboard on display 475: true
+12-19 03:47:35.359 I/AutobahnWindows(12281): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 475 (result 0)
+12-19 03:47:35.549 I/AutobahnWindows(12281): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:35.594 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:35.595 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	final	Interactive(displayId=475, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:35.595 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	0
+12-19 03:47:35.596 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	msFromOnToInteractive	253
+12-19 03:47:35.597 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:35.598 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:35.598 I/AutobahnWindowsTest(12218): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:35.615 D/AutobahnWindows(12218): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:35.615 I/AutobahnWindows(12281): pane 21/2: display 475 released
+12-19 03:47:35.625 D/AutobahnWindows(12218): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:35.703 I/AutobahnWindows(12281): stopping: autobahn asked the companion to stop
+12-19 03:47:35.703 I/AutobahnWindows(12281): stopped
+12-19 03:47:35.704 I/AutobahnWindows(12218): companion exiting: autobahn asked the companion to stop
+12-19 03:47:39.332 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:39.609 I/AutobahnWindows(12387): starting companion 1.1.0 (uid 2000, pid 12387, Android API 37)
+12-19 03:47:39.651 I/AutobahnWindows(12323): companion 1.1.0 accepted (pid 12387): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:39.652 I/AutobahnWindows(12387): connected
+12-19 03:47:39.652 I/AutobahnWindows(12387): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:39.652 I/AutobahnWindows(12323): companion 1.1.0 connected (pid 12387, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:39.678 I/AutobahnWindows(12387): pane 21/2: display 476 528x440 @ 176 dpi
+12-19 03:47:39.689 I/AutobahnWindows(12387): pane 21/2: keyboard on display 476: true
+12-19 03:47:39.700 I/AutobahnWindows(12387): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 476 (result 0)
+12-19 03:47:39.904 I/AutobahnWindows(12387): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:39.943 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:39.944 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	final	Interactive(displayId=476, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:39.944 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	1
+12-19 03:47:39.944 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	msFromOnToInteractive	253
+12-19 03:47:39.945 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:39.946 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:39.947 I/AutobahnWindowsTest(12323): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:39.965 I/AutobahnWindows(12387): pane 21/2: display 476 released
+12-19 03:47:39.967 D/AutobahnWindows(12323): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:39.968 D/AutobahnWindows(12323): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:40.051 I/AutobahnWindows(12387): stopping: autobahn asked the companion to stop
+12-19 03:47:40.052 I/AutobahnWindows(12387): stopped
+12-19 03:47:40.052 I/AutobahnWindows(12323): companion exiting: autobahn asked the companion to stop
+12-19 03:47:43.675 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:43.962 I/AutobahnWindows(12490): starting companion 1.1.0 (uid 2000, pid 12490, Android API 37)
+12-19 03:47:44.008 I/AutobahnWindows(12428): companion 1.1.0 accepted (pid 12490): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:44.009 I/AutobahnWindows(12490): connected
+12-19 03:47:44.009 I/AutobahnWindows(12428): companion 1.1.0 connected (pid 12490, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:44.009 I/AutobahnWindows(12490): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:44.045 I/AutobahnWindows(12490): pane 21/2: display 477 528x440 @ 176 dpi
+12-19 03:47:44.053 I/AutobahnWindows(12490): pane 21/2: keyboard on display 477: true
+12-19 03:47:44.060 I/AutobahnWindows(12490): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 477 (result 0)
+12-19 03:47:44.260 I/AutobahnWindows(12490): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:44.410 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:44.411 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	final	Interactive(displayId=477, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:44.411 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	3
+12-19 03:47:44.411 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	msFromOnToInteractive	359
+12-19 03:47:44.412 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:44.412 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:44.412 I/AutobahnWindowsTest(12428): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:44.433 I/AutobahnWindows(12490): pane 21/2: display 477 released
+12-19 03:47:44.435 D/AutobahnWindows(12428): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:44.436 D/AutobahnWindows(12428): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:44.515 I/AutobahnWindows(12490): stopping: autobahn asked the companion to stop
+12-19 03:47:44.516 I/AutobahnWindows(12490): stopped
+12-19 03:47:44.516 I/AutobahnWindows(12428): companion exiting: autobahn asked the companion to stop
+12-19 03:47:48.141 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:48.416 I/AutobahnWindows(12618): starting companion 1.1.0 (uid 2000, pid 12618, Android API 37)
+12-19 03:47:48.456 I/AutobahnWindows(12555): companion 1.1.0 accepted (pid 12618): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:48.457 I/AutobahnWindows(12618): connected
+12-19 03:47:48.457 I/AutobahnWindows(12618): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:48.457 I/AutobahnWindows(12555): companion 1.1.0 connected (pid 12618, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:48.498 I/AutobahnWindows(12618): pane 21/2: display 478 528x440 @ 176 dpi
+12-19 03:47:48.507 I/AutobahnWindows(12618): pane 21/2: keyboard on display 478: true
+12-19 03:47:48.512 I/AutobahnWindows(12618): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 478 (result 0)
+12-19 03:47:48.714 I/AutobahnWindows(12618): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:48.942 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:48.943 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	final	Interactive(displayId=478, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:48.943 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	65
+12-19 03:47:48.943 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	msFromOnToInteractive	445
+12-19 03:47:48.943 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:48.944 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:48.944 I/AutobahnWindowsTest(12555): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:48.962 D/AutobahnWindows(12555): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:48.966 I/AutobahnWindows(12618): pane 21/2: display 478 released
+12-19 03:47:48.966 D/AutobahnWindows(12555): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:49.047 I/AutobahnWindows(12618): stopping: autobahn asked the companion to stop
+12-19 03:47:49.047 I/AutobahnWindows(12618): stopped
+12-19 03:47:49.047 I/AutobahnWindows(12555): companion exiting: autobahn asked the companion to stop
+12-19 03:47:52.665 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:52.946 I/AutobahnWindows(12741): starting companion 1.1.0 (uid 2000, pid 12741, Android API 37)
+12-19 03:47:52.988 I/AutobahnWindows(12680): companion 1.1.0 accepted (pid 12741): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:52.989 I/AutobahnWindows(12741): connected
+12-19 03:47:52.989 I/AutobahnWindows(12741): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:52.989 I/AutobahnWindows(12680): companion 1.1.0 connected (pid 12741, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:53.034 I/AutobahnWindows(12741): pane 21/2: display 479 528x440 @ 176 dpi
+12-19 03:47:53.043 I/AutobahnWindows(12741): pane 21/2: keyboard on display 479: true
+12-19 03:47:53.051 I/AutobahnWindows(12741): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 479 (result 0)
+12-19 03:47:53.242 I/AutobahnWindows(12741): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:53.492 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:53.493 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	final	Interactive(displayId=479, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:53.493 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	55
+12-19 03:47:53.494 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	msFromOnToInteractive	465
+12-19 03:47:53.495 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:53.495 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:53.496 I/AutobahnWindowsTest(12680): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:53.516 D/AutobahnWindows(12680): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:53.517 I/AutobahnWindows(12741): pane 21/2: display 479 released
+12-19 03:47:53.520 D/AutobahnWindows(12680): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:53.602 I/AutobahnWindows(12741): stopping: autobahn asked the companion to stop
+12-19 03:47:53.603 I/AutobahnWindows(12741): stopped
+12-19 03:47:53.603 I/AutobahnWindows(12680): companion exiting: autobahn asked the companion to stop
+12-19 03:47:57.131 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	READY	Off
+12-19 03:47:57.411 I/AutobahnWindows(12865): starting companion 1.1.0 (uid 2000, pid 12865, Android API 37)
+12-19 03:47:57.455 I/AutobahnWindows(12802): companion 1.1.0 accepted (pid 12865): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:57.456 I/AutobahnWindows(12865): connected
+12-19 03:47:57.456 I/AutobahnWindows(12865): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:47:57.457 I/AutobahnWindows(12802): companion 1.1.0 connected (pid 12865, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:47:57.499 I/AutobahnWindows(12865): pane 21/2: display 480 528x440 @ 176 dpi
+12-19 03:47:57.504 I/AutobahnWindows(12865): pane 21/2: keyboard on display 480: true
+12-19 03:47:57.512 I/AutobahnWindows(12865): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 480 (result 0)
+12-19 03:47:57.708 I/AutobahnWindows(12865): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:47:57.958 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:47:57.958 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	final	Interactive(displayId=480, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:47:57.959 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	56
+12-19 03:47:57.960 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	msFromOnToInteractive	465
+12-19 03:47:57.961 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:47:57.962 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	errors	[]
+12-19 03:47:57.962 I/AutobahnWindowsTest(12802): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:47:57.980 D/AutobahnWindows(12802): ignored late event 5 for pane 21 attempt 2
+12-19 03:47:57.982 I/AutobahnWindows(12865): pane 21/2: display 480 released
+12-19 03:47:57.986 D/AutobahnWindows(12802): ignored late event 8 for pane 21 attempt 2
+12-19 03:47:58.067 I/AutobahnWindows(12865): stopping: autobahn asked the companion to stop
+12-19 03:47:58.067 I/AutobahnWindows(12802): companion exiting: autobahn asked the companion to stop
+12-19 03:47:58.067 I/AutobahnWindows(12865): stopped
+12-19 03:48:01.733 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	READY	Off
+12-19 03:48:02.025 I/AutobahnWindows(12989): starting companion 1.1.0 (uid 2000, pid 12989, Android API 37)
+12-19 03:48:02.069 I/AutobahnWindows(12928): companion 1.1.0 accepted (pid 12989): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:02.069 I/AutobahnWindows(12989): connected
+12-19 03:48:02.070 I/AutobahnWindows(12989): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:48:02.072 I/AutobahnWindows(12928): companion 1.1.0 connected (pid 12989, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:02.111 I/AutobahnWindows(12989): pane 21/2: display 481 528x440 @ 176 dpi
+12-19 03:48:02.118 I/AutobahnWindows(12989): pane 21/2: keyboard on display 481: true
+12-19 03:48:02.134 I/AutobahnWindows(12989): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 481 (result 0)
+12-19 03:48:02.324 I/AutobahnWindows(12989): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:48:02.344 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:48:02.345 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	final	Interactive(displayId=481, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:48:02.346 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	51
+12-19 03:48:02.346 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	msFromOnToInteractive	254
+12-19 03:48:02.346 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:48:02.347 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	errors	[]
+12-19 03:48:02.347 I/AutobahnWindowsTest(12928): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:48:02.364 D/AutobahnWindows(12928): ignored late event 5 for pane 21 attempt 2
+12-19 03:48:02.369 I/AutobahnWindows(12989): pane 21/2: display 481 released
+12-19 03:48:02.370 D/AutobahnWindows(12928): ignored late event 8 for pane 21 attempt 2
+12-19 03:48:02.452 I/AutobahnWindows(12989): stopping: autobahn asked the companion to stop
+12-19 03:48:02.452 I/AutobahnWindows(12989): stopped
+12-19 03:48:02.453 I/AutobahnWindows(12928): companion exiting: autobahn asked the companion to stop
+12-19 03:48:06.048 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	READY	Off
+12-19 03:48:06.327 I/AutobahnWindows(13113): starting companion 1.1.0 (uid 2000, pid 13113, Android API 37)
+12-19 03:48:06.367 I/AutobahnWindows(13051): companion 1.1.0 accepted (pid 13113): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:06.368 I/AutobahnWindows(13113): connected
+12-19 03:48:06.368 I/AutobahnWindows(13051): companion 1.1.0 connected (pid 13113, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:06.368 I/AutobahnWindows(13113): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:48:06.399 I/AutobahnWindows(13113): pane 21/2: display 482 528x440 @ 176 dpi
+12-19 03:48:06.405 I/AutobahnWindows(13113): pane 21/2: keyboard on display 482: true
+12-19 03:48:06.413 I/AutobahnWindows(13113): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 482 (result 0)
+12-19 03:48:06.620 I/AutobahnWindows(13113): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:48:06.663 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:48:06.663 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	final	Interactive(displayId=482, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:48:06.664 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	0
+12-19 03:48:06.664 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	msFromOnToInteractive	255
+12-19 03:48:06.665 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:48:06.666 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	errors	[]
+12-19 03:48:06.666 I/AutobahnWindowsTest(13051): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:48:06.677 I/AutobahnWindows(13113): pane 21/2: display 482 released
+12-19 03:48:06.678 D/AutobahnWindows(13051): ignored late event 5 for pane 21 attempt 2
+12-19 03:48:06.680 D/AutobahnWindows(13051): ignored late event 8 for pane 21 attempt 2
+12-19 03:48:06.776 I/AutobahnWindows(13113): stopping: autobahn asked the companion to stop
+12-19 03:48:06.776 I/AutobahnWindows(13113): stopped
+12-19 03:48:06.777 I/AutobahnWindows(13051): companion exiting: autobahn asked the companion to stop
+12-19 03:48:10.345 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	READY	Off
+12-19 03:48:10.618 I/AutobahnWindows(13218): starting companion 1.1.0 (uid 2000, pid 13218, Android API 37)
+12-19 03:48:10.661 I/AutobahnWindows(13157): companion 1.1.0 accepted (pid 13218): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:10.662 I/AutobahnWindows(13218): connected
+12-19 03:48:10.662 I/AutobahnWindows(13218): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:48:10.662 I/AutobahnWindows(13157): companion 1.1.0 connected (pid 13218, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:10.693 I/AutobahnWindows(13218): pane 21/2: display 483 528x440 @ 176 dpi
+12-19 03:48:10.699 I/AutobahnWindows(13218): pane 21/2: keyboard on display 483: true
+12-19 03:48:10.710 I/AutobahnWindows(13218): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 483 (result 0)
+12-19 03:48:10.914 I/AutobahnWindows(13218): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:48:10.961 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:48:10.962 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	final	Interactive(displayId=483, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:48:10.962 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	2
+12-19 03:48:10.963 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	msFromOnToInteractive	259
+12-19 03:48:10.963 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:48:10.964 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	errors	[]
+12-19 03:48:10.964 I/AutobahnWindowsTest(13157): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:48:10.978 D/AutobahnWindows(13157): ignored late event 5 for pane 21 attempt 2
+12-19 03:48:10.980 I/AutobahnWindows(13218): pane 21/2: display 483 released
+12-19 03:48:10.981 D/AutobahnWindows(13157): ignored late event 8 for pane 21 attempt 2
+12-19 03:48:11.073 I/AutobahnWindows(13218): stopping: autobahn asked the companion to stop
+12-19 03:48:11.073 I/AutobahnWindows(13218): stopped
+12-19 03:48:11.073 I/AutobahnWindows(13157): companion exiting: autobahn asked the companion to stop
+12-19 03:48:14.648 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	READY	Off
+12-19 03:48:14.918 I/AutobahnWindows(13321): starting companion 1.1.0 (uid 2000, pid 13321, Android API 37)
+12-19 03:48:14.958 I/AutobahnWindows(13260): companion 1.1.0 accepted (pid 13321): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:14.958 I/AutobahnWindows(13321): connected
+12-19 03:48:14.958 I/AutobahnWindows(13321): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:48:14.958 I/AutobahnWindows(13260): companion 1.1.0 connected (pid 13321, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:48:14.998 I/AutobahnWindows(13321): pane 21/2: display 484 528x440 @ 176 dpi
+12-19 03:48:15.007 I/AutobahnWindows(13321): pane 21/2: keyboard on display 484: true
+12-19 03:48:15.013 I/AutobahnWindows(13321): pane 21/2: started dev.quantumbagel.autobahn.probe/.EmbeddableActivity on display 484 (result 0)
+12-19 03:48:15.209 I/AutobahnWindows(13321): pane 21/2: top dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity (visible true)
+12-19 03:48:15.359 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	states	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+12-19 03:48:15.360 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	final	Interactive(displayId=484, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+12-19 03:48:15.361 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	msFromOnToLeavingRequested	3
+12-19 03:48:15.362 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	msFromOnToInteractive	355
+12-19 03:48:15.362 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	launchRequests	1
+12-19 03:48:15.363 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	errors	[]
+12-19 03:48:15.363 I/AutobahnWindowsTest(13260): M_FirstPaneAfterConnect	automaticRetries	[]
+12-19 03:48:15.383 I/AutobahnWindows(13321): pane 21/2: display 484 released
+12-19 03:48:15.383 D/AutobahnWindows(13260): ignored late event 5 for pane 21 attempt 2
+12-19 03:48:15.384 D/AutobahnWindows(13260): ignored late event 8 for pane 21 attempt 2
+12-19 03:48:15.467 I/AutobahnWindows(13321): stopping: autobahn asked the companion to stop
+12-19 03:48:15.467 I/AutobahnWindows(13321): stopped
+12-19 03:48:15.467 I/AutobahnWindows(13260): companion exiting: autobahn asked the companion to stop
+12-19 03:48:17.945 I/AutobahnWindows(13389): starting companion 1.1.0 (uid 2000, pid 13389, Android API 37)
+12-19 03:48:17.989 I/AutobahnWindows(13389): waiting for dev.quantumbagel.autobahn.windows.test to start; open it and its App windows status turns on
+12-19 03:48:17.989 I/AutobahnWindows(13389): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:48:21.293 W/AutobahnWindows(13425): companion refused: the companion was started from /data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk, but the app is now installed at /data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk (the app was updated or reinstalled)
+12-19 03:48:21.294 I/AutobahnWindows(13389): the app refused the companion: the companion was started from /data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk, but the app is now installed at /data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk (the app was updated or reinstalled)
+12-19 03:48:21.294 I/AutobahnWindows(13389): stopping: refused: the companion was started from /data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk, but the app is now installed at /data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk (the app was updated or reinstalled)
+12-19 03:48:21.294 I/AutobahnWindows(13389): stopped
+12-19 03:48:21.297 I/AutobahnWindowsTest(13425): L_OutdatedCompanion	mode	Lost(reason=CompanionOutdated(companionVersion=1.1.0, detail=the companion was started from /data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk, but the app is now installed at /data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk (the app was updated or reinstalled)))
+12-19 03:48:21.328 I/AutobahnWindowsTest(13425): L_OutdatedCompanion	companionRunning	false
+12-19 03:48:21.329 I/AutobahnWindowsTest(13425): L_OutdatedCompanion	guideCommandToRunNow	adb shell CLASSPATH=/data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain

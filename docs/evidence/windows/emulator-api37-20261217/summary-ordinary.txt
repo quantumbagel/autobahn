@@ -1,0 +1,60 @@
+== docs/evidence/windows/emulator-api37-20261217/labs-ordinary.json
+   runContext=ordinary Android 17 (API 37) type=userdebug tags=test-keys model=Android SDK built for arm64 hardware=ranchu looksLikeEmulator=True
+E1                                                         SUPPORTED           
+  E1/clock                                                   BLOCKED             
+  E1/map                                                     TARGET_NOT_INSTALLED
+  E1/amazon-music                                            TARGET_NOT_INSTALLED
+  E1/moonfin                                                 TARGET_NOT_INSTALLED
+  E1/probe-embeddable                                        COOPERATING_ONLY    
+  E1/probe-plain                                             BLOCKED             
+E2a                                                        SUPPORTED           
+E2/own-display-presence                                    BLOCKED             
+  E2/own-display-presence/own-activity-without-allowEmbedded BLOCKED              SecurityException: Permission Denial: starting Intent { flg=0x10008000 xflg=0x4 cmp=dev.quantumbagel.autobahn.labs.test/dev.quant
+  E2/own-display-presence/own-activity-with-allowEmbedded    BLOCKED              SecurityException: Permission Denial: starting Intent { flg=0x10008000 xflg=0x4 cmp=dev.quantumbagel.autobahn.labs.test/dev.quant
+  E2/own-display-presence/presentation-then-own-activity     BLOCKED              SecurityException: Permission Denial: starting Intent { flg=0x10008000 xflg=0x4 cmp=dev.quantumbagel.autobahn.labs.test/dev.quant
+  E2/own-display-presence/control-default-display            SUPPORTED           
+E2/probe-embeddable/private                                BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN flg=0x10008000 xflg=0x4 cmp=dev.quantumbag
+E2/probe-plain/private                                     BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN flg=0x10008000 xflg=0x4 cmp=dev.quantumbag
+E2/clock/private                                           BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg
+E2/map/private                                             TARGET_NOT_INSTALLED
+E2/amazon-music/private                                    TARGET_NOT_INSTALLED
+E2/moonfin/private                                         TARGET_NOT_INSTALLED
+E2/probe-embeddable/public                                 BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN flg=0x10008000 xflg=0x4 cmp=dev.quantumbag
+E2/probe-plain/public                                      BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN flg=0x10008000 xflg=0x4 cmp=dev.quantumbag
+E2/clock/public                                            BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg
+E2/map/public                                              TARGET_NOT_INSTALLED
+E2/amazon-music/public                                     TARGET_NOT_INSTALLED
+E2/moonfin/public                                          TARGET_NOT_INSTALLED
+E2/probe-embeddable/private/no-anchor                      BLOCKED              SecurityException: Permission Denial: starting Intent { act=android.intent.action.MAIN flg=0x10008000 xflg=0x4 cmp=dev.quantumbag
+E2b                                                        COOPERATING_ONLY    
+  E2b/probe-activity                                         BLOCKED             
+E2e                                                        BLOCKED             
+  E2e/PUBLIC|OWN_CONTENT_ONLY (control: no permission expected) SUPPORTED           
+  E2e/PUBLIC alone (implies AUTO_MIRROR)                     BLOCKED              SecurityException: Requires ADD_MIRROR_DISPLAY, CAPTURE_VIDEO_OUTPUT or CAPTURE_SECURE_VIDEO_OUTPUT permission, or an appropriate
+  E2e/AUTO_MIRROR|OWN_CONTENT_ONLY                           SUPPORTED           
+  E2e/SECURE|OWN_CONTENT_ONLY                                BLOCKED              SecurityException: Requires CAPTURE_SECURE_VIDEO_OUTPUT or an appropriate MediaProjection token to create a secure virtual displa
+  E2e/TRUSTED (1<<10)|OWN_CONTENT_ONLY                       BLOCKED              SecurityException: Requires ADD_TRUSTED_DISPLAY permission to create a trusted virtual display.
+  E2e/OWN_DISPLAY_GROUP (1<<11)|OWN_CONTENT_ONLY             BLOCKED              SecurityException: Requires ADD_TRUSTED_DISPLAY permission to create a virtual display which is not in the default DisplayGroup.
+  E2e/ALWAYS_UNLOCKED (1<<12)|OWN_CONTENT_ONLY               SUPPORTED           
+E2c                                                        BLOCKED             
+  E2c/instrumentation-sendPointerSync                        INCONCLUSIVE        
+  E2c/ordinary-process-sendPointerSync                       BLOCKED              SecurityException: Injecting input events requires the caller (or the source of the instrumentation, if any) to have the INJECT_E
+  E2c/accessibility                                          CONSENT_REQUIRED    
+E2c-scvh/forwarded-virtual-display                         COOPERATING_ONLY    
+E2d-keyboard                                               BLOCKED             
+E2d-audio                                                  COOPERATING_ONLY    
+E6                                                         COOPERATING_ONLY    
+E3/probe-embeddable                                        COOPERATING_ONLY    
+E3/amazon-music                                            TARGET_NOT_INSTALLED
+E3/moonfin                                                 TARGET_NOT_INSTALLED
+E3b                                                        BLOCKED              SecurityException: Missing permission to control media.
+E7                                                         BLOCKED             
+  E7/SYSTEM_AUTOMOTIVE_PROJECTION                            BLOCKED             
+  E7/COMPANION_DEVICE_APP_STREAMING                          BLOCKED             
+  E7/COMPANION_DEVICE_NEARBY_DEVICE_STREAMING                BLOCKED             
+  E7/ASSISTANT                                               BLOCKED             
+E5                                                         CONSENT_REQUIRED    
+E2c-scvh/direct-default-display                            INCONCLUSIVE        
+E4/probe-plain                                             SUPPORTED           
+E4/clock                                                   SUPPORTED           
+

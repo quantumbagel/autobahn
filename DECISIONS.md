@@ -1,0 +1,252 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Autobahn decisions
+
+Project choices, the reasons for them and the [questions still open](#open-questions). A decision says what we intend, not
+what has been tested; [STATUS.md](STATUS.md) covers evidence, release blockers and acceptance tests.
+
+- [Product and scope](#product-and-scope) · [App windows](#app-windows) · [Dashboard](#dashboard)
+- [Architecture](#architecture) · [Transport](#transport) · [Projection](#projection)
+- [Driving state](#driving-state) · [Automations](#automations) · [Assistant](#assistant)
+- [Privacy and release](#privacy-and-release) · [Performance and evidence](#performance-and-evidence)
+- [Open questions](#open-questions) · [Superseded choices](#superseded-choices)
+
+## Product and scope
+
+- **One APK, two displays.** We need both a local Home on a phone or tablet and interactive projection onto a compatible
+  car's factory screen. During projection the phone stays available for settings and Stop. Neither mode requires AI. The
+  simulated receiver is a development tool, not a substitute for projection. The product isn't complete until both modes and
+  independent third-party apps have been demonstrated on their intended hardware.
+- **Autobahn, 2026-12-26.** The Android ID is `dev.quantumbagel.autobahn`. Read and write only Autobahn's own backup, shared
+  layout and replay timeline formats.
+- **Independent and publicly buildable.** No AARE fork, copied protocol implementation, Raspberry Pi target or dependency on
+  a private checkout. Anyone must be able to build, simulate and test without a car, account or secret. Record derived
+  behavior and its source in the module's provenance file.
+
+## App windows
+
+**Required by default, 2026-12-26.** Windows must hold real, independent apps that keep their state and support input, audio
+and voice operation. A shortcut, widget, screenshot, mirror or imitation doesn't count. Ordinary Android apps can't host
+arbitrary apps this way, so the companion is a prerequisite.
+
+- Wait for a live connection before the first question or Home. No skip or shortcut-only dashboard. On loss, Turn off,
+  reboot or update, show setup on the phone and directions on the car display. Resume the previous destination on
+  reconnection. Keep Stop, Android's Home-app chooser and crash recovery reachable.
+- The user starts the companion from the same APK, through Shizuku or a computer over `adb`. No silent start, boot hook,
+  persistent installer, root or disabled lock screen. The APK's minimum is API 29, but normal use needs Android 12+ because
+  the companion depends on newer task and display APIs.
+- The companion runs as the shell user, serves only the verified Autobahn caller and acts only on its own panes. Check the
+  target, pane generation and input permission at the time of each operation. Never grant permissions or expose a general
+  shell. See the [trust model](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off), and
+  questions [4](#4-locked-phones), [5](#5-target-policy), [6](#6-public-displays) and [9](#9-shizuku-exposure) for what's
+  still undecided.
+
+## Dashboard
+
+- The rail stays put; the rest of the dashboard is for windows. Use one accent for active choices, flat surfaces and readable
+  controls. Status opens Control Center, Home leads to Apps, and Overview owns layout management. Credentials and deep
+  configuration belong on the phone. Every gesture needs a button, menu or key alternative. Back closes one level at a time.
+- Phone and car each own their live layout, pins, rail position, Undo and open panels. Saved layouts are shared. A car
+  resumes its last layout unless an opening layout is configured. A temporary app must not replace a saved pane. Keep
+  missing apps in saved layouts and offer a repair; don't silently change the layout.
+- Talk acts on the display where it was opened. Make automation targets explicit. Keep phone and car input separate even
+  when they share a renderer. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
+
+## Architecture
+
+- **One owner per feature.** Keep `:core`, `:vehicle`, `:link` and `:assistant` Android-free. Use adapters in the module
+  that sees both sides. Touch, voice, automation and import go through `ScreenEditor.submit`; one renderer draws the
+  phone, car and preview. Extend registries rather than introducing a general plugin runtime. See the
+  [ownership map](docs/ARCHITECTURE.md#ownership-rule).
+- **Keep platform integration in the Android modules.** The adopted app draft connected sensors, link lifecycle,
+  cross-display intents and Back to the app. We left out the parts that duplicated `:car`.
+- **Keep startup independent of optional services.** Load the saved dashboard without waiting for a provider, network,
+  notification access or car identity. App windows still gates access to the normal dashboard. Keep simulators, probes,
+  experiments and test-only policies out of production builds.
+
+## Transport
+
+**Decided 2026-12-17.** Implement the phone protocol in pure Kotlin in `:link`, using the platform `SSLEngine`, a small
+protobuf reader/writer and `:headunit-sim` as the deterministic receiver. Don't vendor the existing unpublished Rust crates;
+they have no public build.
+
+Reconsider JNI only if **all** of the following hold:
+
+1. The Rust sources and patches are GPL-3.0-or-later, and we've checked the licenses of the
+   [protocol sources](link/PROVENANCE.md).
+2. The code is public and pinned, with reproducible Gradle and CI builds using pinned Rust and NDK versions per ABI.
+3. The boundary carries bytes and plain events only. No native I/O, threads, clocks or Android calls. Kotlin retains USB,
+   whole-frame writes, session lifetime, cancellation, rendering, input and audio.
+4. Differential tests feed identical byte streams to both engines before any switch.
+
+## Projection
+
+- Android accessory handling, the foreground service, video and audio stay in `:car`. A single session owns the connection.
+  Wireless setup is manual, and the user approves pairing and network selection. No unattended or locked wireless start.
+  Offer a switch to USB; don't take over silently. See [connection behavior](car/README.md).
+- For the wireless bootstrap protocol, accept known major versions 1, 4, 5 and 6; reject mismatches explicitly. Echo an
+  offered channel selection without claiming measured radio support. Bound messages and fields, serialize reports and
+  redact failures. The [protocol sources and uncertainties](link/PROVENANCE.md) don't prove compatibility.
+- Wait for video focus without timing out the session. Build video output only when first requested. On focus loss,
+  suspend drawing and touches; on return, send configuration and a sync frame. This saves encoder work at the cost of
+  starting it after the receiver switches. [Video focus](car/README.md#waiting-for-the-cars-screen-video-focus).
+- A production receiver needs a projection certificate and private key it accepts, separate from any AI credentials.
+  Never extract, share, bundle or commit one. A locally generated self-signed identity is only for receivers that
+  accept it. The Keystore-backed vault does not require authentication on every use so USB can start while locked after
+  first unlock. Locked apps stay locked. See [release blockers](STATUS.md#release-blockers).
+
+## Driving state
+
+**Decided 2026-12-23; motion clarified 2026-12-24.** Driving state informs displays and automations. It must not restrict
+anything the user asks for, including settings, app launches, touch, video, typing, editing, assistant output and motion.
+We still check permissions, opt-ins, confirmations, device lock, layout fit and allowed targets. The [launcher](#14-launcher) currently conflicts
+with this. Test interactions only in simulation or parked.
+
+- Never assume Park on connection, stale data, missing gear or zero speed alone. Accept positive evidence only from a
+  trusted source, and contrary evidence from any source. A dropped link is not off-trip; wait for surface release.
+- Stamp signals and link events at receipt on the same monotonic clock used by monitoring and automation. A slow worker
+  must not make old evidence fresh.
+- Resolve gear delivery by explicit per-car setting, learned behavior, built-in table, then undetermined. Periodic gear
+  expires after 2 s. On-change and undetermined cars may retain a trusted Park only on a continuously live link with
+  observable movement data and no contradiction. A lapse needs a fresh Park report. See the
+  [Park rule](vehicle/README.md#the-park-rule) and questions 1, 2 and 12 below.
+
+## Automations
+
+- Rules are local, deterministic, previewable and approved before execution. Imported rules need new approval. Preserve
+  conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
+- “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
+  gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
+- `open_app` requires an available window even for a legacy shortcut rule. Don't mutate a stored approval or substitute
+  a shortcut on failure. An existing minimized window is restored as it was.
+- Persist enabling changes before applying them. A failed pause, deletion or approval withdrawal still stops the rule
+  in memory; warn that it may return on restart and offer Retry. Preserve execution claims across recovery rather than
+  replaying an action that might already have happened. See [storage](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files).
+
+## Assistant
+
+- **Off by default.** Voice and text share one session for conversation and actions. Providers are replaceable, task and voice
+  models are chosen separately, and credentials are bound to the chosen service. Suggested models don't come with an
+  account. Android speech is the default; live voice and duplex are opt-in. Say who receives data and what may cost money.
+- Verify effects before reporting success. Ask before consequential actions. Leave passwords, payments and permission
+  dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
+  local, confirmed and structured; exported Markdown is for review, not execution.
+- One microphone owner at a time. Never silently reopen capture. Stop cancels work; End also ends capture and clears
+  transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
+  reconnection or treat a receipt as success.
+- Duplex stays experimental. An adapter must support interruption during a tool call, bind calls to user turns and keep
+  audio, keys and task context separated. NVIDIA VoiceChat 11B was not adopted because interruption was unsupported and
+  its reference server required an 80 GB GPU. See [adapter requirements](assistant-android/README.md#adding-a-talk-service)
+  for sources and proposed, unmeasured latency targets.
+
+## Privacy and release
+
+- Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
+  out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never put
+  credentials, app grants or automation approvals into portable backups. A shared layout is not a full backup.
+- Original work is GPL-3.0-or-later. Keep third-party licenses, notices and provenance. Don't commit real car
+  captures, even redacted, or ship anything we don't have the rights to.
+- Don't rewrite published history. Don't install, remove, configure or erase anything on a personal device without
+  permission. Keep release verification, API checks and secret scanning in the build; review any new exported component
+  and document its trust boundary. See [contributing](CONTRIBUTING.md).
+
+## Performance and evidence
+
+- Reference displays: 1744 × 720 at 240 dpi, 800 × 480 dp, tablets and portrait phones. Keep the Amazon Music
+  480 / 478 dp regression case. Target p95 under 3 s cold and 1.5 s warm from version request to usable Home over 30
+  sessions of each kind on the same hardware, and touch feedback within 100 ms. A splash screen doesn't count.
+- Keep [evidence levels](CONTRIBUTING.md#evidence-vocabulary) distinct. A simulated head unit can't prove car support. Keep
+  raw outputs unchanged, apart from one [name replacement](docs/evidence/README.md). The assistant benchmark is our own; its
+  scripted model moves measure execution, not model quality. Report live trials and hardware timings separately.
+
+## Open questions
+
+Questions 1–13 keep their original numbers because source comments cite them; 14 and 15 came later.
+**Open** entries describe what the code does now, not what we've agreed on. When you settle one, keep its number and record
+the date, outcome, reason and anything it supersedes here.
+
+### 1. Movement timeout
+
+**Open.** Keep the always-on 10 s default for held Park? The per-car range is 3 s to 10 min. Longer risks stale Park;
+shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residual-risks).
+
+### 2. Accord gear delivery
+
+**Needs observation.** The 2023 Honda Accord's on-change entry comes from our notes, not a log. Record gear at
+connect and after shifts, plus speed and driving-status cadence while parked, using the
+[observation protocol](vehicle/README.md#what-a-first-real-car-observation-of-the-accord-should-record).
+
+### 3. Phone settings
+
+**Settled 2026-12-23.** No driving-state restriction on phone settings. See [driving state](#driving-state).
+
+### 4. Locked phones
+
+**Open.** Keep hosted apps stopped while locked? `ALWAYS_UNLOCKED` plus `OWN_DISPLAY_GROUP` allowed use on the simulated
+receiver, but would give anyone at the car screen access to the apps.
+
+### 5. Target policy
+
+**Open.** Keep the companion's fixed and device-resolved deny list of system surfaces, or maintain a narrower allowlist?
+The app cannot widen the current policy.
+
+### 6. Public displays
+
+**Open.** Keep `PUBLIC` for keyboard support? The companion evicts foreign tasks, but one appeared for 131 ms in an
+emulator measurement. Overlays are untested. See the [trust model](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off).
+
+### 7. Debug runs
+
+**Open.** Keep simulated drives and bench sessions dry-run by default? A developer can already opt into real actions.
+Changing the default risks unexpected actions during tests.
+
+### 8. Release approval
+
+**Blocked.** The [release blockers](STATUS.md#release-blockers) come first. A passing build doesn't clear them.
+
+### 9. Shizuku exposure
+
+**Open.** We've settled on Shizuku as a start method, but not on the exposure it brings. The exported provider, permission
+and probe on startup mean another app allowed in Shizuku could start the companion. That doesn't let it operate Autobahn's
+panes.
+
+### 10. Emulator coverage
+
+**Open.** Should we create Android 10–16 images? Only API 37 has been used. Android 10–11 can test the unsupported path;
+Android 12–16 need real companion coverage.
+
+### 11. Launching other apps
+
+**Settled 2026-12-23.** App launches don't require Park. Independent grants and target checks remain in force.
+
+### 12. Slow receivers
+
+**Open.** Keep the 2 s link-liveness requirement for held Park? A slow receiver can alternate between Park and unknown,
+affecting triggers. This is separate from the [movement timeout](#1-movement-timeout).
+
+### 13. Cooldowns and retention
+
+**Open.** Count wall time after a confirmed reboot, or use uptime only? The current rule credits wall time only across
+distinct known boots; moving the clock forward can end a cooldown early. Also confirm the [history limits](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files)
+(50 recent records plus required witnesses, 1,024 retained records and 8 MiB maximum) and whether to expire private
+unreadable copies, currently kept indefinitely.
+
+### 14. Launcher
+
+**Open.** `canSearchApps` and `canPlaceLive` hide search and drag-to-place while driving or unknown, which conflicts with the
+[driving state](#driving-state) decision. Either remove these `drive.restricted` checks or make this an explicit exception.
+Until then, the current behavior isn't policy.
+
+### 15. Predictive Back
+
+**Open.** Should pages and sheets follow the finger during predictive Back? Today Back acts on release.
+
+## Superseded choices
+
+| Date       | Change                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 | Allowed Shizuku alongside `adb` for the then-optional companion, relaxing the original no-debugging requirement.                         |
+| 2026-12-23 | Removed Park-only restrictions on user actions, including questions 3 and 11. Park detection remains.                                    |
+| 2026-12-26 | Required App windows. The earlier optional mode, post-reboot dashboard without a helper and automatic shortcut fallback no longer apply. |
+| 2026-12-26 | Dropped the older names of the backup, shared layout and replay timeline formats.                                                        |
+| 2026-12-26 | Replaced former names in recorded evidence, once. See [evidence](docs/evidence/README.md).                                               |

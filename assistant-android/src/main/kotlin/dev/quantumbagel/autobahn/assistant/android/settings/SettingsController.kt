@@ -1,0 +1,690 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.android.settings
+
+import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
+import dev.quantumbagel.autobahn.assistant.android.ports.AppCapabilities
+import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
+import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
+import dev.quantumbagel.autobahn.assistant.android.provider.EndpointCheck
+import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
+import dev.quantumbagel.autobahn.assistant.android.provider.EndpointProblem
+import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
+import dev.quantumbagel.autobahn.assistant.android.provider.ToolCheck
+import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
+import dev.quantumbagel.autobahn.assistant.android.provider.VaultException
+import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
+import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
+import dev.quantumbagel.autobahn.assistant.memory.Preference
+import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
+import dev.quantumbagel.autobahn.assistant.provider.Verbosity
+import dev.quantumbagel.autobahn.assistant.workflow.Workflow
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+enum class SettingsPage { MAIN, PROVIDER, VOICE, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
+
+enum class EndpointField { PROVIDER, SEARCH, PLACES }
+
+enum class CredentialField {
+    PROVIDER_KEY, SEARCH_TOKEN, PLACES_TOKEN, TAVILY_KEY, GOOGLE_PLACES_KEY, GEMINI_LIVE_KEY,
+
+    /** For the protocol and address of the saved duplex setup only; never the key of [GEMINI_LIVE_KEY]. */
+    DUPLEX_KEY,
+}
+
+enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
+
+data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long, val failure: String? = null)
+
+/** Why the last change to [workflow] was refused, in `WorkflowBook`'s words for the person. */
+data class WorkflowProblem(val workflow: String, val message: String)
+
+/** Why the last change to what is remembered was not made. */
+enum class MemoryProblem { VALUE, STORAGE }
+
+/** A two-step special access: Autobahn's own opt-in (component enabled) and Android's switch. */
+data class SpecialAccessState(
+    val optedIn: Boolean = false,
+    val componentEnabled: Boolean = false,
+    val grantedInAndroid: Boolean = false
+)
+
+/** Opens Android's own settings screens. The app supplies an implementation; tests use a recorder. */
+interface SystemScreens {
+    fun notificationAccess()
+
+    fun accessibility()
+
+    /** App info, where a sideloaded install allows restricted settings. */
+    fun appInfo()
+}
+
+/** The optional services' consent switches, behind an interface so the JVM tests need no Android. */
+interface SpecialAccessControls {
+    fun mediaAccess(): SpecialAccessState
+
+    fun setMediaAccessComponent(on: Boolean)
+
+    fun assistedControl(): SpecialAccessState
+
+    fun setAssistedControlComponent(on: Boolean)
+
+    /** True on Android 13+ when the install did not come from an app store (restricted settings apply). */
+    fun restrictedSettingsLikely(): Boolean
+}
+
+data class AssistantSettingsUiState(
+    val page: SettingsPage = SettingsPage.MAIN,
+    val settings: AssistantSettings = AssistantSettings(),
+    val credentials: Map<CredentialField, VaultState> = emptyMap(),
+    val credentialProblem: Pair<CredentialField, SecretProblem>? = null,
+    val endpointProblems: Map<EndpointField, EndpointProblem> = emptyMap(),
+    val testing: Boolean = false,
+    val testingTools: Boolean = false,
+    val toolCheck: ToolCheck? = null,
+    val checking: SearchKind? = null,
+    val searchCheck: SearchCheck? = null,
+    val testResult: ConnectionTestResult? = null,
+    /** Why the saved provider last failed its test. Unlike [testResult] it outlives leaving the page, until something changes. */
+    val lastTestFailure: ConnectionTestResult? = null,
+    val voices: List<String> = emptyList(),
+    val recognition: RecognitionMode = RecognitionMode.UNAVAILABLE,
+    val apps: List<AppCapabilities> = emptyList(),
+    val mediaAccess: SpecialAccessState = SpecialAccessState(),
+    val assistedControl: SpecialAccessState = SpecialAccessState(),
+    val restrictedSettingsLikely: Boolean = false,
+    val memory: List<Preference> = emptyList(),
+    val memoryProblem: MemoryProblem? = null,
+    /** Read only for the Memory page; empty on every other. */
+    val workflows: List<Workflow> = emptyList(),
+    val workflowsUnreadable: Boolean = false,
+    val workflowProblem: WorkflowProblem? = null,
+    /** Forget everything left something behind. */
+    val forgetAllFailed: Boolean = false,
+    /** Read only for the Provider page; null on every other, and while no session runs. */
+    val usage: SessionUsage? = null,
+    val taskAddressBlocked: Boolean = false,
+    val modelRevision: Long = 0,
+) {
+    internal val canTestTask: Boolean
+        get() = page == SettingsPage.PROVIDER && taskConfigured && !taskAddressBlocked &&
+                EndpointField.PROVIDER !in endpointProblems && credentialProblem?.first != CredentialField.PROVIDER_KEY &&
+                !testing && !testingTools
+}
+
+/** A queued click must not save a key or run a test against a different configuration. */
+internal class ModelPageAction(val revision: Long, val action: SettingsIntent) : SettingsIntent
+
+sealed interface SettingsIntent {
+    data class Open(val page: SettingsPage) : SettingsIntent
+
+    data class SetEnabled(val on: Boolean) : SettingsIntent
+
+    data class SetEndpoint(val field: EndpointField, val url: String) : SettingsIntent
+
+    /** Save the preview as one edit: a refused address must not change the model either. */
+    data class SetTaskProvider(val endpoint: String, val model: String) : SettingsIntent {
+        override fun toString(): String = "SetTaskProvider(<redacted>)"
+    }
+
+    /**
+     * Setup in one step: save the address, the model and [key] (blank: the saved one stays), test them, and turn the
+     * assistant on if the test passes. The key is not kept anywhere but the vault.
+     */
+    data class Connect(val endpoint: String, val model: String, val key: String) : SettingsIntent {
+        override fun toString(): String = "Connect(<redacted>)"
+    }
+
+    data class SetModel(val model: String) : SettingsIntent
+
+    data class SetGeminiLive(val on: Boolean) : SettingsIntent
+
+    /** Chooses how Talk listens, as one change. A voice service without its setup and key is not chosen. */
+    data class UseVoice(val mode: VoiceMode) : SettingsIntent
+
+    data class SetLiveModel(val model: String) : SettingsIntent
+
+    data class SetLiveVoice(val voice: String) : SettingsIntent
+
+    data class SetLiveFollowUps(val on: Boolean) : SettingsIntent
+    data class SetLiveResearchAnswers(val on: Boolean) : SettingsIntent
+    data class SetSounds(val on: Boolean) : SettingsIntent
+
+    /**
+     * Saves the setup of duplex Talk and never turns it on. Another protocol or address first turns duplex Talk off, then
+     * removes the old key, and is saved only once that is verified: neither the opt-in nor the key was given for it.
+     */
+    data class SaveDuplex(
+        val provider: DuplexProvider,
+        val endpoint: String,
+        val model: String,
+        val voice: String,
+    ) : SettingsIntent {
+        override fun toString(): String = "SaveDuplex(provider=$provider, <redacted>)"
+    }
+
+    /** The person's opt-in to duplex Talk with the saved setup. On does nothing before the setup and its key are saved. */
+    data class SetDuplex(val on: Boolean) : SettingsIntent
+
+    data class SetStreaming(val on: Boolean) : SettingsIntent
+
+    /** Sets or replaces a key or token. The text is not kept anywhere but the vault. */
+    data class SetCredential(val field: CredentialField, val text: String) : SettingsIntent {
+        override fun toString(): String = "SetCredential(field=$field, text=<redacted>)"
+    }
+
+    data class RemoveCredential(val field: CredentialField) : SettingsIntent
+
+    data object TestConnection : SettingsIntent
+
+    data object TestTools : SettingsIntent
+
+    data class SetSearchMode(val kind: SearchKind, val mode: SearchMode) : SettingsIntent
+
+    data class TestSearch(val kind: SearchKind) : SettingsIntent
+
+    data class SetVoice(val voice: String?) : SettingsIntent
+
+    data class SetVerbosity(val verbosity: Verbosity) : SettingsIntent
+
+    data class SetGrant(val packageName: String, val grant: Grant, val on: Boolean) : SettingsIntent
+
+    data object RefreshApps : SettingsIntent
+
+    /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
+    data object Refresh : SettingsIntent
+
+    data class SetMediaAccess(val on: Boolean) : SettingsIntent
+
+    data object OpenNotificationAccess : SettingsIntent
+
+    data class SetAssistedControl(val on: Boolean) : SettingsIntent
+
+    data object OpenAccessibilitySettings : SettingsIntent
+
+    data object OpenAppInfo : SettingsIntent
+
+    data class EditMemory(val key: String, val value: String) : SettingsIntent
+
+    data class ForgetMemory(val key: String) : SettingsIntent
+
+    /**
+     * [selected] is the workflow as the person saw it when they chose it; without it, the one the page lists as [name].
+     * Another workflow saved under that name since is left alone.
+     */
+    data class RenameWorkflow(val name: String, val newName: String, val selected: Workflow? = null) : SettingsIntent
+
+    /** [selected] as for [RenameWorkflow]. */
+    data class ForgetWorkflow(val name: String, val selected: Workflow? = null) : SettingsIntent
+
+    /** What is remembered and the workflows, readable or not. */
+    data object ForgetAllMemory : SettingsIntent
+}
+
+/**
+ * The assistant settings' state holder. It writes ordinary settings to [store], keys and tokens to their vaults, and
+ * per-app grants to both [store] and the live [permissions] (revoking stops running work at once). Nothing here makes
+ * a request except explicit connection and search tests.
+ */
+class SettingsController(
+    private val store: AssistantSettingsStore,
+    private val vaults: Map<CredentialField, CredentialVault>,
+    private val memory: LongTermMemory,
+    private val access: SpecialAccessControls,
+    private val screens: SystemScreens,
+    private val scope: CoroutineScope,
+    private val tester: suspend () -> ConnectionTestResult,
+    private val apps: () -> List<AppCapabilities>,
+    private val permissions: () -> AppPermissions?,
+    private val voices: () -> List<String> = { emptyList() },
+    private val recognition: () -> RecognitionMode = { RecognitionMode.UNAVAILABLE },
+    private val onChanged: (AssistantSettings) -> Unit = {},
+    private val checkTools: (suspend () -> ToolCheck)? = null,
+    private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
+    private val workflows: WorkflowBook = WorkflowBook(),
+    private val metrics: () -> MetricsSnapshot? = { null },
+) {
+    private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState()))
+    val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
+    private var probe: Job? = null
+
+    internal fun cancelProbe() {
+        probe?.cancel()
+        probe = null
+        mutable.update {
+            it.copy(
+                checking = null, searchCheck = null, testing = false, testResult = null,
+                testingTools = false, toolCheck = null, modelRevision = it.modelRevision + 1
+            )
+        }
+    }
+
+    private fun runProbe(kind: SearchKind) {
+        val check = checkSearch ?: return
+        if (probe?.isActive == true || !store.state.value.enabled || state.value.page != SettingsPage.SEARCH) return
+        mutable.update { it.copy(checking = kind, searchCheck = null) }
+        probe = scope.launch {
+            val result = try {
+                check(kind)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                SearchCheck(kind, 0, 0, "Couldn't test this service. Try again.")
+            }
+            ensureActive()
+            mutable.update { it.copy(checking = null, searchCheck = result) }
+            refresh()
+        }
+    }
+
+    fun onIntent(intent: SettingsIntent) {
+        if (intent is SettingsIntent.Open || intent is SettingsIntent.SetEndpoint || intent is SettingsIntent.SetCredential ||
+            intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetSearchMode || intent is SettingsIntent.SetEnabled ||
+            intent is SettingsIntent.SetModel || intent is SettingsIntent.SetStreaming || intent is SettingsIntent.SetTaskProvider ||
+            intent is SettingsIntent.Connect ||
+            intent is SettingsIntent.UseVoice || intent is SettingsIntent.SetGeminiLive || intent is SettingsIntent.SetLiveModel ||
+            intent is SettingsIntent.SetLiveVoice || intent is SettingsIntent.SetLiveFollowUps ||
+            intent is SettingsIntent.SetLiveResearchAnswers ||
+            intent is SettingsIntent.SaveDuplex || intent is SettingsIntent.SetDuplex
+        ) cancelProbe()
+        when (intent) {
+            is ModelPageAction -> if (intent.revision == state.value.modelRevision) onIntent(intent.action)
+            is SettingsIntent.Open -> {
+                mutable.update {
+                    val opened = it.copy(
+                        page = intent.page, credentialProblem = null, taskAddressBlocked = false,
+                        endpointProblems = it.endpointProblems - EndpointField.PROVIDER,
+                        memoryProblem = null, workflowProblem = null, forgetAllFailed = false,
+                    )
+                    // Talk or Android's settings may have changed something since.
+                    snapshot(opened)
+                }
+                if (intent.page == SettingsPage.APPS) refreshApps()
+            }
+
+            is SettingsIntent.SetSearchMode -> change {
+                when (intent.kind) {
+                    SearchKind.WEB -> it.copy(webMode = intent.mode)
+                    SearchKind.PLACES -> it.copy(placesMode = intent.mode)
+                }
+            }
+
+            is SettingsIntent.TestSearch -> runProbe(intent.kind)
+            is SettingsIntent.SetEnabled -> change { it.copy(enabled = intent.on) }
+            is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
+            is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
+            is SettingsIntent.SetTaskProvider -> setEndpoint(EndpointField.PROVIDER, intent.endpoint, intent.model)
+            is SettingsIntent.SetGeminiLive -> change { it.copy(geminiLive = intent.on) }
+            is SettingsIntent.UseVoice -> {
+                refresh()
+                when (intent.mode) {
+                    VoiceMode.ANDROID -> change { it.copy(geminiLive = false, duplexProvider = DuplexProvider.OFF) }
+                    VoiceMode.GEMINI_LIVE -> if (state.value.liveConfigured) {
+                        change { it.copy(geminiLive = true, duplexProvider = DuplexProvider.OFF) }
+                    }
+
+                    VoiceMode.DUPLEX -> if (state.value.duplexConfigured) change { it.copy(duplexProvider = it.duplexTarget) }
+                }
+            }
+
+            is SettingsIntent.SetLiveModel -> if (validLiveModel(intent.model)) {
+                change { it.copy(liveModel = intent.model.trim()) }
+            }
+
+            is SettingsIntent.SetLiveVoice -> if (intent.voice in liveVoices) {
+                change { it.copy(liveVoice = intent.voice) }
+            }
+
+            is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
+            is SettingsIntent.SetLiveResearchAnswers -> change { it.copy(liveResearchAnswers = intent.on) }
+
+            is SettingsIntent.SetLiveFollowUps -> change { it.copy(liveFollowUps = intent.on) }
+
+            is SettingsIntent.SaveDuplex -> saveDuplex(intent)
+            is SettingsIntent.SetDuplex -> {
+                refresh()
+                if (!intent.on) change { it.copy(duplexProvider = DuplexProvider.OFF) }
+                else if (state.value.duplexConfigured) change { it.copy(duplexProvider = it.duplexTarget) }
+            }
+
+            is SettingsIntent.SetModel -> {
+                mutable.update { it.copy(lastTestFailure = null) }
+                change { it.copy(provider = it.provider.copy(model = intent.model.trim())) }
+            }
+
+            is SettingsIntent.SetStreaming -> change { it.copy(provider = it.provider.copy(streaming = intent.on)) }
+            is SettingsIntent.SetCredential -> {
+                // A Keystore or file failure is a typed problem on the page; the vault stored nothing in that case.
+                if (intent.field == CredentialField.PROVIDER_KEY &&
+                    (state.value.taskAddressBlocked || EndpointField.PROVIDER in state.value.endpointProblems)
+                ) return
+                // Without a saved setup nobody could tell whose key it is.
+                val duplex = intent.field == CredentialField.DUPLEX_KEY
+                if (duplex && !store.state.value.duplexSetUp) return
+                val address = store.state.value.searchAddress(intent.field)
+                if (address != null && !EndpointPolicy.isAllowed(address)) return
+                // The address is on disk before its key, or a restart could find the new key beside the old address.
+                val refused = when {
+                    duplex -> duplexKeyProblem(intent.text) ?: if (store.flush()) null else SecretProblem.STORAGE
+                    address != null && !store.flush() -> SecretProblem.STORAGE
+                    else -> null
+                }
+                val problem = refused ?: try {
+                    vaults.getValue(intent.field).set(intent.text)
+                } catch (e: VaultException) {
+                    SecretProblem.STORAGE
+                }
+                mutable.update {
+                    it.copy(
+                        credentialProblem = problem?.let { p -> intent.field to p },
+                        testResult = null,
+                        lastTestFailure = it.lastTestFailure.takeIf { intent.field != CredentialField.PROVIDER_KEY },
+                    )
+                }
+                refresh()
+                // A key appearing or going away changes whether Talk can be used.
+                onChanged(store.state.value)
+            }
+
+            is SettingsIntent.RemoveCredential -> {
+                vaults.getValue(intent.field).remove()
+                mutable.update {
+                    it.copy(
+                        credentialProblem = it.credentialProblem?.takeUnless { p -> p.first == intent.field },
+                        lastTestFailure = it.lastTestFailure.takeIf { intent.field != CredentialField.PROVIDER_KEY },
+                        taskAddressBlocked = it.taskAddressBlocked && intent.field != CredentialField.PROVIDER_KEY
+                    )
+                }
+                refresh()
+                onChanged(store.state.value)
+            }
+
+            SettingsIntent.TestConnection -> if (canStartTaskTest()) {
+                val revision = state.value.modelRevision
+                mutable.update { it.copy(testing = true, testResult = null) }
+                probe = scope.launch {
+                    val result = withTimeoutOrNull(20_000) { tester() }
+                        ?: ConnectionTestResult.Unreachable(Unreachable.TIMED_OUT)
+                    ensureActive()
+                    mutable.update {
+                        if (it.modelRevision == revision) it.copy(
+                            testing = false,
+                            testResult = result,
+                            lastTestFailure = result.takeUnless { r -> r == ConnectionTestResult.Ok },
+                        ) else it
+                    }
+                }
+            }
+
+            SettingsIntent.TestTools -> if (canStartTaskTest() && checkTools != null && store.state.value.enabled) {
+                val revision = state.value.modelRevision
+                mutable.update { it.copy(testingTools = true, toolCheck = null) }
+                probe = scope.launch {
+                    val result = checkTools.invoke()
+                    ensureActive()
+                    mutable.update {
+                        if (it.modelRevision == revision) it.copy(
+                            testingTools = false,
+                            toolCheck = result
+                        ) else it
+                    }
+                }
+            }
+
+            is SettingsIntent.SetVoice -> change { it.copy(provider = it.provider.copy(voice = intent.voice)) }
+            is SettingsIntent.SetVerbosity -> change { it.copy(provider = it.provider.copy(verbosity = intent.verbosity)) }
+            is SettingsIntent.SetGrant -> {
+                store.setGrant(intent.packageName, intent.grant, intent.on, permissions())
+                refreshApps()
+                refresh()
+                onChanged(store.state.value)
+            }
+
+            SettingsIntent.RefreshApps -> refreshApps()
+            SettingsIntent.Refresh -> refresh()
+            is SettingsIntent.SetMediaAccess -> {
+                access.setMediaAccessComponent(intent.on)
+                change { it.copy(mediaAccessOptIn = intent.on) }
+            }
+
+            SettingsIntent.OpenNotificationAccess -> screens.notificationAccess()
+            is SettingsIntent.SetAssistedControl -> {
+                access.setAssistedControlComponent(intent.on)
+                change { it.copy(assistedControlOptIn = intent.on) }
+            }
+
+            SettingsIntent.OpenAccessibilitySettings -> screens.accessibility()
+            SettingsIntent.OpenAppInfo -> screens.appInfo()
+            is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
+            is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
+            is SettingsIntent.RenameWorkflow ->
+                workflowOp(intent.name, intent.selected) { workflows.rename(intent.name, intent.newName) }
+
+            is SettingsIntent.ForgetWorkflow -> workflowOp(intent.name, intent.selected) { workflows.forget(intent.name) }
+            SettingsIntent.ForgetAllMemory -> forgetAll()
+        }
+    }
+
+    /** Re-reads everything that can change outside this screen (Android's switches after returning, vaults). */
+    fun refresh() = mutable.update { snapshot(it) }
+
+    private fun refreshApps() = mutable.update { it.copy(apps = runCatching(apps).getOrDefault(emptyList())) }
+
+    private fun change(f: (AssistantSettings) -> AssistantSettings) {
+        store.update(f)
+        refresh()
+        onChanged(store.state.value)
+    }
+
+    /**
+     * What is wrong with what was typed is said before anything is changed. A key belongs to the address it was given
+     * for, so with another address the old key is removed first, and a new one has to come with it.
+     */
+    private fun connect(address: String, model: String, key: String) {
+        val vault = vaults.getValue(CredentialField.PROVIDER_KEY)
+        val moves = store.state.value.provider.let { it.endpoint.trim() != address && it.addressLocked(vault.state.value) }
+        val keyProblem = when {
+            key.isNotEmpty() -> CredentialVault.problem(key)
+            moves || vault.state.value !is VaultState.Configured -> SecretProblem.BLANK
+            else -> null
+        }
+        val addressProblem = (EndpointPolicy.check(address) as? EndpointCheck.Invalid)?.problem
+        fun problems(secret: SecretProblem?) = mutable.update {
+            val others = it.endpointProblems - EndpointField.PROVIDER
+            it.copy(
+                endpointProblems = if (addressProblem == null) others else others + (EndpointField.PROVIDER to addressProblem),
+                credentialProblem = secret?.let { p -> CredentialField.PROVIDER_KEY to p },
+                taskAddressBlocked = false,
+            )
+        }
+        problems(keyProblem)
+        if (addressProblem != null || keyProblem != null || model.isEmpty()) return
+        if (moves) {
+            vault.remove()
+            if (vault.state.value != VaultState.Empty) {
+                problems(SecretProblem.STORAGE)
+                return refresh()
+            }
+        }
+        // The same key at the same place: the old failure stands until the new test says otherwise.
+        if (key.isNotEmpty() || store.state.value.provider.let { it.endpoint != address || it.model != model }) {
+            mutable.update { it.copy(lastTestFailure = null) }
+        }
+        store.update { it.copy(provider = it.provider.copy(endpoint = address, model = model)) }
+        if (key.isNotEmpty()) {
+            val stored = try {
+                vault.set(key)
+            } catch (_: VaultException) {
+                SecretProblem.STORAGE
+            }
+            if (stored != null) {
+                problems(stored)
+                refresh()
+                return onChanged(store.state.value)
+            }
+        }
+        refresh()
+        onChanged(store.state.value)
+        val revision = state.value.modelRevision
+        mutable.update { it.copy(testing = true, testResult = null) }
+        probe = scope.launch {
+            val result = withTimeoutOrNull(20_000) { tester() }
+                ?: ConnectionTestResult.Unreachable(Unreachable.TIMED_OUT)
+            ensureActive()
+            if (state.value.modelRevision != revision) return@launch
+            mutable.update {
+                it.copy(
+                    testing = false, testResult = result,
+                    lastTestFailure = result.takeUnless { r -> r == ConnectionTestResult.Ok },
+                )
+            }
+            if (result == ConnectionTestResult.Ok) change { it.copy(enabled = true) }
+        }
+    }
+
+    private fun saveDuplex(setup: SettingsIntent.SaveDuplex) {
+        val provider = setup.provider
+        val endpoint = if (provider == DuplexProvider.REALTIME) setup.endpoint.trim() else ""
+        if (!validDuplexModel(provider, setup.model) || !validDuplexEndpoint(provider, endpoint) ||
+            !validDuplexVoice(provider, setup.voice)
+        ) return
+        val moves = store.state.value.let { it.duplexTarget != provider || it.duplexEndpoint != endpoint }
+        if (moves) {
+            // On disk before the key goes: wherever this breaks off, duplex Talk is off and the old address stays.
+            change { it.copy(duplexProvider = DuplexProvider.OFF) }
+            val saved = store.flush()
+            mutable.update {
+                it.copy(
+                    credentialProblem = if (saved) it.credentialProblem?.takeUnless { p -> p.first == CredentialField.DUPLEX_KEY }
+                    else CredentialField.DUPLEX_KEY to SecretProblem.STORAGE
+                )
+            }
+            if (!saved) return
+            val vault = vaults.getValue(CredentialField.DUPLEX_KEY)
+            if (vault.state.value != VaultState.Empty) vault.remove()
+            if (vault.state.value != VaultState.Empty) {
+                refresh()
+                return onChanged(store.state.value)
+            }
+        }
+        change {
+            it.copy(duplexEndpoint = endpoint, duplexModel = setup.model.trim(), duplexVoice = setup.voice.trim())
+        }
+    }
+
+    private fun canStartTaskTest(): Boolean = probe?.isActive != true && state.value.canTestTask &&
+            state.value.settings.provider == store.state.value.provider && vaults[CredentialField.PROVIDER_KEY]?.isConfigured == true
+
+    private fun setEndpoint(field: EndpointField, url: String, model: String? = null) {
+        val t = url.trim()
+        val check = EndpointPolicy.check(t)
+        val problem = (check as? EndpointCheck.Invalid)?.problem?.takeIf { t.isNotEmpty() }
+        val current = store.state.value.provider
+        val blocked = field == EndpointField.PROVIDER && current.endpoint.trim() != t &&
+                current.addressLocked(vaults[CredentialField.PROVIDER_KEY]?.state?.value)
+        mutable.update { s ->
+            s.copy(
+                endpointProblems = if (problem == null) s.endpointProblems - field else s.endpointProblems + (field to problem),
+                taskAddressBlocked = if (field == EndpointField.PROVIDER) blocked else s.taskAddressBlocked,
+            )
+        }
+        if (problem != null || blocked) return
+        val token = when (field) {
+            EndpointField.PROVIDER -> null
+            EndpointField.SEARCH -> CredentialField.SEARCH_TOKEN
+            EndpointField.PLACES -> CredentialField.PLACES_TOKEN
+        }
+        // A token was given for its address only. Until it is verified gone, the old address stays.
+        if (token != null && store.state.value.searchAddress(token)?.trim() != t) {
+            val vault = vaults.getValue(token)
+            if (vault.state.value != VaultState.Empty) vault.remove()
+            val gone = vault.state.value == VaultState.Empty
+            mutable.update {
+                it.copy(
+                    credentialProblem = if (gone) it.credentialProblem?.takeUnless { p -> p.first == token }
+                    else token to SecretProblem.STORAGE
+                )
+            }
+            if (!gone) {
+                refresh()
+                return onChanged(store.state.value)
+            }
+        }
+        if (token == null) mutable.update { it.copy(lastTestFailure = null) }
+        change {
+            when (field) {
+                EndpointField.PROVIDER -> it.copy(
+                    provider = it.provider.copy(
+                        endpoint = t,
+                        model = model?.trim() ?: it.provider.model
+                    )
+                )
+
+                EndpointField.SEARCH -> it.copy(searchEndpoint = t)
+                EndpointField.PLACES -> it.copy(placesEndpoint = t)
+            }
+        }
+    }
+
+    private fun memoryOp(op: () -> Unit) {
+        val problem = runCatching(op).exceptionOrNull()?.let {
+            if (it is IllegalArgumentException) MemoryProblem.VALUE else MemoryProblem.STORAGE
+        }
+        mutable.update { snapshot(it).copy(memoryProblem = problem, forgetAllFailed = false) }
+    }
+
+    private fun workflowOp(name: String, selected: Workflow?, op: () -> Unit) {
+        val expected = selected ?: state.value.workflows.firstOrNull { it.name == name }
+        val problem = runCatching {
+            // The book's own lock: Talk can't save another workflow between the check and the change.
+            synchronized(workflows) {
+                val now = workflows.find(name)
+                require(now == null || now == expected) { "This workflow has changed. Check its steps and try again." }
+                op()
+            }
+        }.exceptionOrNull()?.let { WorkflowProblem(name, it.message.orEmpty()) }
+        mutable.update { snapshot(it).copy(workflowProblem = problem, forgetAllFailed = false) }
+    }
+
+    /** Both are tried, whatever becomes of the first. */
+    private fun forgetAll() {
+        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() })
+        mutable.update {
+            snapshot(it).copy(
+                memoryProblem = null, workflowProblem = null, forgetAllFailed = results.any { r -> r.isFailure },
+            )
+        }
+    }
+
+    private fun usage(page: SettingsPage): SessionUsage? =
+        if (page == SettingsPage.PROVIDER) runCatching(metrics).getOrNull()?.sessionUsage() else null
+
+    private fun snapshot(s: AssistantSettingsUiState): AssistantSettingsUiState {
+        val kept: Result<List<Workflow>> =
+            if (s.page == SettingsPage.MEMORY) runCatching { workflows.view() } else Result.success(emptyList())
+        return s.copy(
+            settings = store.state.value,
+            credentials = vaults.mapValues { it.value.state.value },
+            voices = runCatching(voices).getOrDefault(emptyList()),
+            recognition = runCatching(recognition).getOrDefault(RecognitionMode.UNAVAILABLE),
+            mediaAccess = access.mediaAccess(),
+            assistedControl = access.assistedControl(),
+            restrictedSettingsLikely = access.restrictedSettingsLikely(),
+            memory = memory.view(),
+            workflows = kept.getOrDefault(emptyList()),
+            workflowsUnreadable = kept.isFailure,
+            usage = usage(s.page),
+        )
+    }
+}

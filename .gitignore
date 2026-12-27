@@ -1,0 +1,32 @@
+# Build outputs and tool caches
+build/
+.gradle/
+.kotlin/
+local.properties
+captures/
+
+# Local notes and editor/OS files
+.scratch/
+.DS_Store
+.idea/
+*.iml
+
+# Credentials and key material: never commit
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.der
+*.crt
+*.cer
+*.csr
+*.pk8
+*.p8
+*.bks
+*.gpg
+keystore.properties
+signing.properties
+.env
+.env.*

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Talk, when the service refused to go on after something was already changed. What remains comes first, because the
+     minimized bar can cut the end. Never an invitation to repeat the request: that could make the changes twice. -->
+<resources>
+    <string name="assistant_failure_rate_limited_changed">Changes already made stay in place. The assistant is busy and couldn’t finish.</string>
+</resources>

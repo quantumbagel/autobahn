@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+    The strings a head unit announces when it switches the phone into accessory mode, as recorded in the owner's
+    earlier app (code comment there: seen on a 2023 Honda Accord and a 2016 Ford Expedition; only the Accord string has
+    a log behind it). Version is deliberately not filtered. Keep in sync with usb/AccessoryFilter.kt (a unit test
+    checks).
+-->
+<resources>
+    <usb-accessory
+        manufacturer="Android"
+        model="Android Auto" />
+    <usb-accessory
+        manufacturer="Android"
+        model="Android Open Automotive Protocol" />
+</resources>

@@ -1,0 +1,10 @@
+# Synthetic data only. The car is already parked when the session starts: that is not a parking event.
+@format autobahn-timeline 1
+@name connect while already parked
+
+0 link up s1
+0-10000/1000 gear park car
+0-10000/1000 speed 0 car
+0-10000/1000 parking_brake on car
+5000 mark parked
+10000 mark end

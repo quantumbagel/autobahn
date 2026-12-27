@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Setting up the assistant: one screen. -->
+<resources>
+    <string name="assistant_setup_intro">Choose your provider. Requests may cost money.</string>
+    <string name="assistant_setup_who">Provider</string>
+    <string name="assistant_setup_key">API key</string>
+    <string name="assistant_setup_key_detail">Create a separate key for Autobahn. Keep it private.</string>
+    <string name="assistant_setup_get_key">Get a key</string>
+    <string name="assistant_setup_get_key_at">Opens %1$s in your browser.</string>
+    <string name="assistant_setup_no_browser">Couldn\'t open a browser. Go to %1$s.</string>
+    <string name="assistant_setup_paste">Paste</string>
+    <string name="assistant_setup_paste_field">Paste your key</string>
+    <string name="assistant_setup_new_key">This provider needs its own key. Saving removes your current key.</string>
+    <string name="assistant_setup_go">Save, test and turn on</string>
+    <string name="assistant_setup_again">Save and test</string>
+    <string name="assistant_setup_done">Connected. The assistant is on.</string>
+    <string name="assistant_setup_saved_not_on">Saved, but the assistant is still off.</string>
+    <string name="assistant_setup_advanced">Advanced</string>
+    <string name="assistant_setup_model">Model</string>
+    <string name="assistant_setup_model_id">Model ID</string>
+    <string name="assistant_setup_model_missing">Enter a model ID.</string>
+    <string name="assistant_setup_custom">Use a server you trust. It must support Chat Completions with tools, and it needs a key even on your own network.</string>
+    <string name="assistant_setup_rest">Other settings</string>
+</resources>

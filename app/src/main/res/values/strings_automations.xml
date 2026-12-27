@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Automations. -->
+<resources>
+    <string name="automations_ask">Or ask the assistant: “Open my music when I park.”</string>
+    <string name="automations_about">Automations run only on this device and only as you approved them.</string>
+    <string name="automations_file_problem">Couldn\'t read your saved automations. They were set aside, not deleted.</string>
+    <string name="automations_file_problem_left">Couldn\'t read your saved automations. Changes here last only until the app restarts.</string>
+    <string name="automations_file_problem_left_more">The file couldn\'t be set aside. It was left unchanged and won\'t be overwritten. %1$s</string>
+    <string name="automations_history_kept">Couldn\'t read past runs, so a new record was started. Nothing will run twice.</string>
+    <string name="automations_history_kept_more">The old record was kept as %1$s. Each automation waits one cooldown before running again. %2$s</string>
+    <string name="automations_history_left">Couldn\'t read past runs. New runs are remembered only until the app restarts.</string>
+    <string name="automations_history_left_more">The record was left unchanged. Each automation waits one cooldown after every app start, so nothing runs twice. %1$s</string>
+    <string name="automations_not_saved">“%1$s” wasn\'t changed because %2$s.</string>
+    <string name="automations_not_saved_in_effect">“%1$s” changed but wasn\'t saved because %2$s. Retry, or it reverts when the app restarts.</string>
+    <string name="automations_unsaved">A pause or delete isn\'t saved yet. Retry, or it\'s undone when the app restarts.</string>
+    <string name="automations_retry">Retry</string>
+    <string name="automations_store_no_space">this device\'s storage is full</string>
+    <string name="automations_store_not_permitted">Android refused access to the file</string>
+    <string name="automations_store_unreadable">the saved automations couldn\'t be read</string>
+    <string name="automations_store_io">the file couldn\'t be written</string>
+    <string name="automations_loading">Loading automations…</string>
+    <string name="automations_none">No automations yet.</string>
+    <string name="automations_to_review">To review</string>
+    <string name="automations_yours">Your automations</string>
+    <!-- A button and the automation it is for, as a screen reader says it: "Edit: Music when I park". -->
+    <string name="automations_action_on">%1$s: %2$s</string>
+    <string name="automations_run">Run this automation</string>
+    <string name="automations_paused_detail">Paused. It stays approved.</string>
+    <string name="automations_activity">Activity</string>
+    <string name="automations_never_ran">Hasn\'t run yet.</string>
+    <string name="automations_more">More</string>
+    <string name="automations_try_lacks">Test drives have no data for this: %1$s.</string>
+    <string name="automations_unapproved">Waiting for approval</string>
+    <string name="automations_approved">On</string>
+    <string name="automations_paused">Paused</string>
+    <string name="automations_approve">Approve and turn on</string>
+    <string name="automations_resume">Resume</string>
+    <string name="automations_delete">Delete</string>
+    <string name="automations_delete_title">Delete “%1$s”?</string>
+    <string name="automations_delete_body">Its run history is kept so nothing runs twice.</string>
+    <string name="automations_try_on">Try it on %1$s</string>
+    <string name="automations_try_detail">A simulated drive. Nothing really runs.</string>
+    <string name="automation_open_app_hosting">open %1$s in a new window if App windows is on</string>
+    <string name="automation_needs_app_windows">Turn on App windows to open %1$s.</string>
+</resources>

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Synthetic data only. Drive, park (fires), drive, park again (fires again after the cooldown).
+@format autobahn-timeline 1
+@name drive, park, drive, park
+
+0 link up car-1
+0-5000/1000 gear drive car
+0-5000/1000 speed 40 car
+6000-10000/1000 gear park car
+6000-10000/1000 speed 0 car
+10000 mark first
+11000-80000/1000 gear drive car
+11000-80000/1000 speed 40 car
+81000-90000/1000 gear park car
+81000-90000/1000 speed 0 car
+90000 mark second

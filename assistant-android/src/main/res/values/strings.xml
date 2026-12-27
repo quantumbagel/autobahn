@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Talk controls. The round button's three descriptions: Stop exists only while something can be stopped. -->
+    <string name="assistant_talk">Talk</string>
+    <string name="assistant_interrupt_reply">Interrupt reply and listen</string>
+    <string name="assistant_stop_listening">Stop listening</string>
+    <string name="assistant_stop">Stop</string>
+    <!-- Close keeps the conversation; Start over forgets it. The click labels say so to a screen reader. -->
+    <string name="assistant_close">Close</string>
+    <string name="assistant_expand_talk">Expand conversation</string>
+    <string name="assistant_collapse_talk">Minimize conversation</string>
+    <string name="assistant_close_action">close and keep this conversation</string>
+    <string name="assistant_start_over">Start over</string>
+    <string name="assistant_start_over_action">forget this conversation</string>
+    <string name="assistant_send">Send</string>
+    <string name="assistant_type_hint">Type a message</string>
+    <string name="assistant_back">Back</string>
+    <string name="assistant_save">Save</string>
+    <string name="assistant_try_again">Try again</string>
+    <string name="assistant_open_settings">Open settings</string>
+    <string name="assistant_dismiss">Dismiss</string>
+
+    <!-- The header: one or two words for the state. Idle shows none; "Microphone off" is for screen readers. -->
+    <string name="assistant_mic_off">Microphone off</string>
+    <string name="assistant_mic_starting">Starting</string>
+    <string name="assistant_mic_listening">Listening</string>
+    <string name="assistant_mic_thinking">Thinking</string>
+    <string name="assistant_mic_speaking">Speaking</string>
+    <string name="assistant_mic_working">Working</string>
+    <string name="assistant_mic_muted">Microphone paused</string>
+
+    <!-- Where speech is recognized: a privacy fact, on the phone's Talk panel and the Voice settings page. -->
+    <string name="assistant_recognition_on_device">Speech is recognized on your phone.</string>
+    <string name="assistant_recognition_service">Speech goes to your phone\'s speech service, under its terms.</string>
+    <string name="assistant_recognition_unavailable">Your phone has no speech recognition. You can type instead.</string>
+
+    <string name="assistant_problem_permission_denied">Microphone access is off. Allow it in Android settings.</string>
+    <string name="assistant_problem_permission_revoked">Microphone access was turned off, so listening stopped.</string>
+    <string name="assistant_problem_needs_phone">Allow microphone access on your phone first.</string>
+    <string name="assistant_problem_recognizer_unavailable">Speech recognition isn\'t available.</string>
+    <string name="assistant_problem_focus_denied">Another app is using audio.</string>
+    <string name="assistant_problem_focus_lost">Another app took over audio.</string>
+    <string name="assistant_problem_car_recognition">Your car\'s microphone needs Android 13 or later.</string>
+    <string name="assistant_problem_car_microphone">Couldn\'t use your car\'s microphone.</string>
+
+    <!-- Off or not set up: one short state. -->
+    <string name="assistant_off_title">The assistant is off</string>
+    <string name="assistant_needs_provider_title">The assistant isn\'t set up</string>
+    <string name="assistant_set_up_in_settings">Go to Settings, then Assistant.</string>
+    <string name="assistant_off_car">The assistant is off. Turn it on from your phone.</string>
+    <string name="assistant_needs_provider_car">The assistant isn\'t set up. Set it up on your phone.</string>
+    <string name="assistant_mic_is_off">Talk isn\'t listening.</string>
+
+    <string name="assistant_notice_selection_refused">That item isn\'t available anymore.</string>
+    <string name="assistant_notice_confirmation_pending">Answer on the screen first. Stop declines.</string>
+    <string name="assistant_control_running">Using %1$s for you. Touch it to take over.</string>
+    <string name="assistant_earlier_hidden">Earlier messages aren\'t shown.</string>
+
+    <!-- How a turn ended, when the reply does not say it -->
+    <string name="assistant_status_stopped">Stopped.</string>
+    <string name="assistant_status_ended">Ended.</string>
+    <string name="assistant_status_disconnected">Stopped. The car disconnected.</string>
+    <string name="assistant_status_interrupted">Interrupted.</string>
+    <string name="assistant_status_provider_failed">Couldn\'t reach the assistant.</string>
+    <string name="assistant_status_timed_out">That took too long, so I stopped.</string>
+    <string name="assistant_status_bounded">Stopped. That took too many steps.</string>
+    <string name="assistant_status_partial">Partly done.</string>
+    <string name="assistant_status_not_done">Not done.</string>
+
+    <!-- Why a request failed, by kind. No codes: the settings page has the details. -->
+    <string name="assistant_failure_auth">Your assistant key wasn\'t accepted.</string>
+    <string name="assistant_failure_not_found">The assistant\'s address or model wasn\'t found.</string>
+    <string name="assistant_failure_rate_limited">The assistant is busy. Try again in a moment.</string>
+    <string name="assistant_failure_server">The assistant service has a problem.</string>
+    <string name="assistant_failure_http_status">The assistant service refused the request.</string>
+    <string name="assistant_failure_network">Couldn\'t reach the assistant. Check your connection. Simple commands in English still work, like “open Maps” or “pause”.</string>
+    <string name="assistant_failure_timeout">The assistant took too long to answer.</string>
+    <string name="assistant_failure_malformed">The assistant\'s answer couldn\'t be read.</string>
+    <string name="assistant_failure_too_large">The assistant\'s answer was too long to use.</string>
+    <string name="assistant_failure_truncated">The reply was cut off. Nothing in it was done.</string>
+    <string name="assistant_failure_content_filtered">The reply was withheld. Nothing in it was done.</string>
+    <string name="assistant_failure_provider_error">The assistant service reported an error.</string>
+    <string name="assistant_failure_cancelled">The assistant service cancelled the request.</string>
+    <string name="assistant_failure_not_configured">The assistant isn\'t set up.</string>
+    <string name="assistant_failure_internal">Something went wrong. Nothing more was done.</string>
+
+    <!-- Results -->
+    <string name="assistant_results_places">Places</string>
+    <string name="assistant_results_web">Web</string>
+    <string name="assistant_results_media">Media</string>
+    <string name="assistant_results_apps">Apps</string>
+    <string name="assistant_results_other">Results</string>
+    <string name="assistant_retrieved">Found at %1$s</string>
+    <string name="assistant_unverified">Not verified: %1$s</string>
+    <string name="assistant_unverified_plain">Not verified</string>
+    <string name="assistant_source">From %1$s</string>
+    <string name="assistant_select_item">select</string>
+
+    <string name="assistant_nav_opened_on_phone">Opened on your phone. I can\'t tell if guidance started.</string>
+    <string name="assistant_nav_shown_in_pane">Navigation is open in a window.</string>
+    <string name="assistant_nav_place_only">Showing the place on a map. No route started.</string>
+    <string name="assistant_nav_unspecified">Sent to your navigation app.</string>
+    <string name="assistant_playback_unchanged">Nothing started playing.</string>
+    <string name="assistant_playback_changed">Playback changed.</string>
+    <string name="assistant_playback_unverified">Couldn\'t check whether anything started playing.</string>
+
+    <!-- Confirmation: No, and the affirmative (a verb where the kind says exactly what happens) -->
+    <string name="assistant_confirm_yes">Yes</string>
+    <string name="assistant_confirm_no">No</string>
+    <string name="assistant_confirm_play">Play</string>
+    <string name="assistant_confirm_approve">Approve</string>
+    <string name="assistant_confirm_delete">Delete</string>
+    <string name="assistant_confirm_send">Send</string>
+    <string name="assistant_confirm_call">Call</string>
+    <string name="assistant_confirm_remember">Remember</string>
+
+    <!-- Settings: main, in the order a person looks for things -->
+    <string name="assistant_settings_title">Assistant</string>
+    <string name="assistant_settings_switch">Use the assistant</string>
+    <string name="assistant_settings_voice">Voice</string>
+    <string name="assistant_settings_search">Search</string>
+    <string name="assistant_settings_memory">Memory</string>
+    <string name="assistant_settings_memory_detail">Saved preferences and workflows</string>
+    <string name="assistant_settings_apps">App permissions</string>
+    <string name="assistant_settings_apps_detail">Which apps the assistant can control or see</string>
+    <string name="assistant_settings_media">Media access</string>
+    <string name="assistant_settings_assisted">Assisted control</string>
+    <string name="assistant_settings_privacy">Privacy</string>
+    <string name="assistant_settings_privacy_detail">What leaves your phone</string>
+    <string name="assistant_state_on">On</string>
+    <string name="assistant_state_off">Off</string>
+
+    <!-- Settings: provider. The material facts sit at the controls they concern. -->
+    <string name="assistant_provider_endpoint">Address</string>
+    <string name="assistant_provider_streaming">Show replies as they arrive</string>
+    <string name="assistant_key_label">API key</string>
+    <string name="assistant_key_none">No key saved</string>
+    <string name="assistant_key_set">Key saved: %1$s</string>
+    <string name="assistant_key_unreadable">The saved key can\'t be opened. Enter it again.</string>
+    <string name="assistant_key_save">Save key</string>
+    <string name="assistant_key_replace">Replace key</string>
+    <string name="assistant_key_remove">Remove key</string>
+    <string name="assistant_key_removal_unverified">The key is no longer used, but Autobahn couldn\'t confirm it was deleted. Remove it again.</string>
+    <string name="assistant_key_storage">Encrypted on this phone. Never backed up, exported or shown in full.</string>
+    <string name="assistant_test_connection">Test connection</string>
+    <string name="assistant_testing">Testing</string>
+    <string name="assistant_test_tools">Test tool calling</string>
+    <string name="assistant_test_tools_sends">Sends one sample request to check that this model can use tools. No history is sent and no action runs. Needs the assistant on. Charges may apply.</string>
+    <string name="assistant_tools_ok">Test passed in %1$d ms. No action ran.</string>
+    <string name="assistant_tools_missing">Test failed. The model answered in %1$d ms but didn\'t make the expected call.</string>
+    <string name="assistant_test_ok">Connected.</string>
+    <string name="assistant_test_unauthorized">The provider didn\'t accept the key.</string>
+    <string name="assistant_test_no_host">Couldn\'t find that address.</string>
+    <string name="assistant_test_refused">The address refused the connection.</string>
+    <string name="assistant_test_timed_out">The address didn\'t answer in time.</string>
+    <string name="assistant_test_tls">Couldn\'t make a secure connection to the address.</string>
+    <string name="assistant_test_network">Couldn\'t connect. Check your connection.</string>
+    <string name="assistant_test_malformed">The address answered, but it isn\'t a Chat Completions API.</string>
+    <string name="assistant_test_tools_refused">This model can\'t use tools, which the assistant needs. Choose another model.</string>
+    <string name="assistant_test_unexpected">The provider answered with an error.</string>
+    <string name="assistant_test_not_configured">Enter the address, model and key first.</string>
+    <string name="assistant_test_details">HTTP status %1$d</string>
+    <string name="assistant_endpoint_not_url">Enter a valid web address.</string>
+    <string name="assistant_endpoint_credentials">Remove the user name and password from the address.</string>
+    <string name="assistant_endpoint_query_credential">This address seems to contain a key (“%1$s”). Addresses aren\'t encrypted, so put the key in its own field.</string>
+    <string name="assistant_endpoint_blank">Enter an address.</string>
+    <string name="assistant_secret_blank">Enter a key.</string>
+    <string name="assistant_secret_whitespace">Keys can\'t contain spaces or line breaks.</string>
+    <string name="assistant_secret_too_long">That\'s too long to be a key.</string>
+    <string name="assistant_secret_storage">Couldn\'t save the key on this phone. Try again, or restart the phone.</string>
+
+    <!-- Settings: voice -->
+    <string name="assistant_voice_voice">Reply voice</string>
+    <string name="assistant_voice_default">Phone default</string>
+    <string name="assistant_voice_none">Turn on the assistant to see more voices.</string>
+    <string name="assistant_voice_length">Reply length</string>
+    <string name="assistant_verbosity_brief">Brief</string>
+    <string name="assistant_verbosity_normal">Normal</string>
+    <string name="assistant_verbosity_detailed">Detailed</string>
+
+    <!-- Settings: app permissions -->
+    <string name="assistant_apps_intro">Both permissions are off by default. Allow them here or when asked.</string>
+    <string name="assistant_apps_control">Control this app</string>
+    <string name="assistant_apps_control_detail">Control lets the assistant search and play media. Assisted control also lets it use the app’s screen.</string>
+    <string name="assistant_apps_share">Share its screen with your provider</string>
+    <string name="assistant_apps_share_detail">Only screen sharing lets your provider see what Assisted control reads in the app.</string>
+    <string name="assistant_apps_hosting_local">Opens in split screen or as a shortcut</string>
+    <string name="assistant_apps_hosting_projected">Opens on your phone as a shortcut</string>
+    <string name="assistant_apps_hosting_embedded">Can run in a window</string>
+    <string name="assistant_apps_app_windows_off">To run apps in windows, turn on App windows in Settings.</string>
+    <string name="assistant_apps_app_windows_unsupported">This device can\'t run apps in windows.</string>
+    <string name="assistant_apps_hosting_none">Can\'t be opened from Autobahn</string>
+    <string name="assistant_apps_media_accepted">Media library available</string>
+    <string name="assistant_apps_media_refused">Doesn\'t share its media library</string>
+    <string name="assistant_apps_media_not_tried">Media library not checked yet</string>
+    <string name="assistant_apps_media_none">No media library</string>
+    <string name="assistant_apps_control_unavailable">To use app screens, turn on Assisted control and allow it in Android.</string>
+    <string name="assistant_apps_none">No apps found.</string>
+
+    <!-- Settings: search -->
+    <string name="assistant_search_off">Off</string>
+    <string name="assistant_search_probe">The test sends “%1$s” once to the saved service. Needs the assistant on. Charges may apply.</string>
+    <string name="assistant_search_ok">Received a usable result in %1$d ms.</string>
+    <string name="assistant_search_empty">Answered in %1$d ms, but with no results.</string>
+    <string name="assistant_search_web">Web search address</string>
+    <string name="assistant_search_places">Places address</string>
+    <string name="assistant_search_token">Access token (optional)</string>
+    <string name="assistant_search_unverified">Search hasn\'t been tested with live services yet.</string>
+    <string name="assistant_search_sent">These services get search words and named areas. Results go to your provider. Autobahn never adds your location. Charges may apply to searches, opening hours and tests.</string>
+
+    <!-- Settings: media access -->
+    <string name="assistant_media_body">Some apps allow play and pause only through notification access. In Android settings, turn on Autobahn media. It doesn\'t read notification content or turn on Home banners.</string>
+    <string name="assistant_media_switch">Use notification access</string>
+    <string name="assistant_media_open">Open notification access</string>
+    <string name="assistant_android_granted">Allowed in Android</string>
+    <string name="assistant_android_not_granted">Not allowed in Android yet</string>
+    <string name="assistant_media_without">Without notification access, search and play still work in apps that allow them.</string>
+
+    <!-- Settings: assisted control. What accessibility-based control can do, said where it is turned on. -->
+    <string name="assistant_assisted_body">Lets the assistant tap, type and scroll in apps you allow, through an Android accessibility service. It stops when you touch the app.</string>
+    <string name="assistant_assisted_where">Works on your phone\'s screen and in app windows, including on the car display. Windows need Android 12 or later, and some phones may not allow it.</string>
+    <string name="assistant_assisted_sensitive">Passwords, payments and permission prompts are always left to you.</string>
+    <string name="assistant_assisted_sharing">What it reads goes to your provider only if you share that app\'s screen.</string>
+    <string name="assistant_assisted_policy">App stores restrict this use of accessibility services.</string>
+    <string name="assistant_assisted_restricted">This copy didn\'t come from an app store, so Android may block accessibility access. To allow it, open App info, then the menu, then Allow restricted settings.</string>
+    <string name="assistant_assisted_switch">Use assisted control</string>
+    <string name="assistant_assisted_open">Open accessibility settings</string>
+    <string name="assistant_assisted_app_info">Open App info</string>
+
+    <!-- Settings: memory -->
+    <string name="assistant_memory_intro">The assistant remembers things only when you ask, and confirms first.</string>
+    <string name="assistant_memory_empty">Nothing remembered.</string>
+    <string name="assistant_memory_value">Value</string>
+    <string name="assistant_memory_forget">Forget</string>
+    <string name="assistant_memory_forget_all">Forget everything</string>
+
+    <!-- Settings: privacy, the long form of what each page says at its control -->
+    <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>
+    <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Results go to your provider. Autobahn never adds your location, but a service may infer your area from your IP address. Keep personal details out of searches.</string>
+    <string name="assistant_privacy_media">Autobahn sends media searches to the media app on your phone. That app may contact its own service.</string>
+    <string name="assistant_privacy_control">With assisted control, an app\'s screen text goes to your provider only if you share that app\'s screen.</string>
+    <string name="assistant_privacy_never">Each service has its own key. Diagnostics hold only counts and timings.</string>
+
+    <!-- Android\'s own settings lists name the app -->
+    <string name="media_access_service_label">Autobahn media</string>
+    <string name="assisted_control_service_label">Autobahn assisted control</string>
+    <string name="assisted_control_service_description">Lets the Autobahn assistant use apps you allowed, on this phone\'s screen and in Autobahn\'s windows. It stops when you touch the app and never handles passwords, payments or permission prompts.</string>
+</resources>

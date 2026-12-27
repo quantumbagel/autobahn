@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Synthetic data only. Format: see vehicle/README.md ("Fixture format").
+@format autobahn-timeline 1
+@name drive, stop at a light, sensor gap, verified Park, repeated Park
+
+0 link up car-1
+
+# Driving, 0-9 s.
+0-9000/1000 gear drive car
+0-9000/1000 speed 48 car
+9000 mark driving
+
+# Stopped at a light, 10-19 s: speed zero, gear still Drive.
+10000-19000/1000 gear drive car
+10000-19000/1000 speed 0 car
+19000 mark light
+
+# Sensor gap, 20-24 s: nothing is sent.
+23000 mark gap
+
+# Verified Park from 25 s; the rule fires after the 1 s dwell.
+25000-30000/1000 gear park car
+25000-30000/1000 speed 0 car
+25000-30000/1000 parking_brake on car
+25500 mark dwell
+26500 mark parked
+
+# Repeated Park samples.
+31000-40000/1000 gear park car
+31000-40000/1000 speed 0 car
+31000-40000/1000 parking_brake on car
+40000 mark repeated

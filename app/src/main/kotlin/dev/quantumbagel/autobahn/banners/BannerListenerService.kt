@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.banners
+
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Process
+import android.os.UserManager
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.telecom.TelecomManager
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import dev.quantumbagel.autobahn.AutobahnApplication
+import dev.quantumbagel.autobahn.app.collectKept
+import dev.quantumbagel.autobahn.app.launchKept
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.display.AppAlerts
+import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.places.RouteNotice
+import dev.quantumbagel.autobahn.places.RouteNotices
+import dev.quantumbagel.autobahn.places.routeAhead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+
+/**
+ * New posts only; never enumerate the shade or keep a Notification, RemoteViews or extras. After an unlock the ones
+ * already listed are looked up again, by key, for the content the lock took away.
+ */
+class BannerListenerService : NotificationListenerService() {
+    private val access by lazy { BannerAccess(applicationContext) }
+    private val preferences by lazy { DisplayPreferences.get(applicationContext) }
+    private val scope by lazy {
+        val problems = (application as AutobahnApplication).container.problems
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + problems)
+    }
+    private var guard: Job? = null
+    private var connected = false
+    private val lock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) =
+            if (intent.action == Intent.ACTION_USER_BACKGROUND) homeBanners.clearHistory() else follow()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_USER_BACKGROUND)
+        }
+        ContextCompat.registerReceiver(this, lock, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        scope.launchKept {
+            preferences.profiles.collectKept {
+                homeBanners.applyAlerts { pkg -> preferences.profile(pkg).alerts }
+            }
+        }
+    }
+
+    // Also catch a keyguard or lost grant without a screen-off/disconnect callback. No idle polling.
+    private fun watchAccess() {
+        if (guard?.isActive == true) return
+        guard = scope.launchKept {
+            while (connected &&
+                (homeBanners.hasData || phoneCalls.ringing.value != null || routeAhead.running.value != null)) {
+                delay(1_000)
+                follow()
+            }
+        }
+    }
+
+    /** Brings what is listed in line with the lock and the grant: gone, only the app's name, or whole again. */
+    private fun follow() {
+        try {
+            if (access.reach(access.calls) == BannerReach.NONE) phoneCalls.clear()
+            if (access.reach(access.turns) == BannerReach.NONE) routeAhead.clear()
+            when (access.reach()) {
+                BannerReach.NONE -> homeBanners.clearHistory()
+                BannerReach.LOCKED -> homeBanners.lock(access.lockedDetail)
+                BannerReach.OPEN -> {
+                    val keys = homeBanners.lockedKeys.takeIf { it.isNotEmpty() && connected } ?: return
+                    val ranking = currentRanking
+                    getActiveNotifications(keys.toTypedArray())?.forEach { offer(it, ranking, refresh = true) }
+                    // What is still without its content has left the shade, or may not be shown any more.
+                    homeBanners.lockedKeys.forEach(homeBanners::remove)
+                }
+            }
+        } catch (_: RuntimeException) {
+            homeBanners.clearHistory()
+        }
+    }
+
+    override fun onListenerConnected() {
+        connected = true
+    }
+
+    override fun onListenerDisconnected() {
+        connected = false
+        phoneCalls.clear()
+        routeAhead.clear()
+        homeBanners.clear()
+    }
+
+    override fun onDestroy() {
+        connected = false
+        scope.cancel()
+        phoneCalls.clear()
+        routeAhead.clear()
+        homeBanners.clear()
+        unregisterReceiver(lock)
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (!connected) return
+        try {
+            offerCall(sbn, rankingMap)
+            offerTurn(sbn)
+            offer(sbn, rankingMap)
+            watchAccess()
+        } catch (_: RuntimeException) {
+            // Malformed third-party parcel or a system service that cannot confirm access: fail closed.
+            phoneCalls.end(sbn.key)
+            routeAhead.end(sbn.key)
+            homeBanners.clearHistory()
+        }
+    }
+
+    private fun offerCall(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        val notification = sbn.notification
+        val rank = Ranking()
+        val shown = notification.rings() && access.reach(access.calls) != BannerReach.NONE &&
+                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() &&
+                preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED &&
+                // Do Not Disturb and a paused app silence the phone, so they silence this too.
+                rankingMap.getRanking(sbn.key, rank) && !rank.isSuspended && rank.matchesInterruptionFilter()
+        if (shown) phoneCalls.ring(notification.incomingCall(applicationContext, sbn.key, sbn.packageName))
+        else phoneCalls.end(sbn.key)
+    }
+
+    /** Only a map app's ongoing notification is looked at, and only its three lines of text. */
+    private fun offerTurn(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        if (!RouteNotices.known(pkg)) return
+        val notification = sbn.notification
+        val shown = access.reach(access.turns) != BannerReach.NONE && sbn.user == Process.myUserHandle() &&
+                personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
+                notification.visibility != Notification.VISIBILITY_SECRET
+        if (!shown) return routeAhead.end(sbn.key)
+        fun words(name: String) = notification.extras.getCharSequence(name)?.toString()?.replace('\n', '|')
+            .let { BannerPolicy.line(it, 160) }
+        val turn = RouteNotices.parse(
+            RouteNotice(
+                pkg, words(Notification.EXTRA_TITLE), words(Notification.EXTRA_TEXT), words(Notification.EXTRA_SUB_TEXT),
+            ),
+        )
+        // Map apps have other ongoing notifications too, such as a download: those are no route.
+        if (turn != null || notification.category == Notification.CATEGORY_NAVIGATION) routeAhead.update(sbn.key, pkg, turn)
+        else routeAhead.end(sbn.key)
+    }
+
+    private fun offer(sbn: StatusBarNotification, rankingMap: RankingMap, refresh: Boolean = false) {
+        val reach = access.reach()
+        if (reach == BannerReach.NONE) {
+            homeBanners.clearHistory()
+            return
+        }
+        val locked = reach == BannerReach.LOCKED
+        val pkg = sbn.packageName
+        val alerts = preferences.profile(pkg).alerts
+        if (alerts == AppAlerts.MUTED) {
+            homeBanners.remove(sbn.key)
+            return
+        }
+        val notification = sbn.notification
+        fun accepted(allowed: Boolean) = BannerPolicy.accepts(
+            own = sbn.packageName == packageName,
+            sameUser = sbn.user == Process.myUserHandle(),
+            managedProfile = !personalProfile(),
+            clearable = sbn.isClearable,
+            flags = notification.flags,
+            visibility = notification.visibility,
+            category = notification.category,
+            allowed = allowed,
+        )
+        // A missed call from the phone app counts, also from one that does not name the kind.
+        if (!accepted(pkg in access.allowedApps || pkg == dialer()) || !rankingMap.allows(sbn.key)) {
+            if (accepted(allowed = true) && rankingMap.allows(sbn.key)) homeBanners.leaveOut(pkg)
+            homeBanners.remove(sbn.key)
+            return
+        }
+        val preview =
+            !locked && BannerPolicy.allowsPreview(notification.visibility, access.previews, access.includePrivate)
+        val onCar = BannerPolicy.onCar(access.onCar, notification.visibility, access.previews, access.includePrivate)
+        val context = applicationContext
+        val permission = access
+        val profiles = preferences
+        val visibility = notification.visibility
+        val content = notification.contentIntent?.takeIf { it.canOpen(pkg) }
+        val answer by lazy(LazyThreadSafetyMode.NONE) { notification.directReply(context, pkg) }
+        homeBanners.post(
+            sbn.key, pkg, preview, notification.category,
+            open = content?.let { token ->
+                { display -> openNotification(context, pkg, token, display) }
+            },
+            alerts = alerts,
+            valid = {
+                runCatching {
+                    permission.canReceive() && profiles.profile(pkg).alerts != AppAlerts.MUTED &&
+                            (!preview || BannerPolicy.allowsPreview(
+                                visibility,
+                                permission.previews,
+                                permission.includePrivate
+                            ))
+                }.getOrDefault(false)
+            },
+            readConversation = { notification.conversationId() },
+            readReply = { answer?.send.takeUnless { locked } },
+            readChoices = { answer?.choices.orEmpty() },
+            readSpoken = { notification.spokenMessage(context.getString(R.string.message_rest_on_phone), it) },
+            onCar = if (locked) minOf(onCar, access.lockedDetail) else onCar,
+            readSender = { notification.heading(notification.latestMessage()) },
+            locked = locked,
+            refresh = refresh,
+            stamp = notification.stamp(),
+        ) { notification.bannerSummary() }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        phoneCalls.end(sbn.key)
+        routeAhead.end(sbn.key)
+        homeBanners.remove(sbn.key)
+    }
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        if (!connected || !homeBanners.hasData) return
+        try {
+            if (access.reach() == BannerReach.NONE) homeBanners.clearHistory()
+            else homeBanners.retain { rankingMap.allows(it) }
+        } catch (_: RuntimeException) {
+            homeBanners.clearHistory()
+        }
+    }
+
+    private fun dialer(): String? = getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+
+    private fun personalProfile(): Boolean {
+        val users = getSystemService(UserManager::class.java) ?: return false
+        // Android 10 cannot identify a managed profile via the public API. Only trust the system user there.
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) !users.isManagedProfile else users.isSystemUser
+    }
+
+    private fun RankingMap.allows(key: String): Boolean {
+        val rank = Ranking()
+        if (!getRanking(key, rank)) return false
+        val channel = rank.channel ?: return false
+        return BannerPolicy.allowsAlert(
+            rank.importance, channel.lockscreenVisibility,
+            suppressed = rank.isSuspended || rank.isAmbient || !rank.matchesInterruptionFilter() ||
+                    rank.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0,
+        )
+    }
+}
+
+private fun Notification.style() = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(this)
+
+private fun Notification.latestMessage() = style()?.messages?.lastOrNull()
+
+/** Android names nobody for the person's own messages; some apps name them all the same. */
+private fun NotificationCompat.MessagingStyle.wroteMyself(message: NotificationCompat.MessagingStyle.Message): Boolean {
+    val writer = message.person ?: return true
+    return writer.key != null && writer.key == user.key
+}
+
+internal fun Notification.stamp(): BannerStamp {
+    val style = style()
+    val latest = style?.messages?.lastOrNull()
+    return BannerStamp(
+        at = latest?.timestamp?.takeIf { it > 0 },
+        own = latest != null && style.wroteMyself(latest),
+        replied = latest == null && !extras.getCharSequenceArray(Notification.EXTRA_REMOTE_INPUT_HISTORY).isNullOrEmpty(),
+        once = flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
+        silent = BannerPolicy.silent(group, groupAlertBehavior),
+    )
+}
+
+private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?): String? {
+    val sender = BannerPolicy.line(latest?.person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
+    val group = BannerPolicy.line(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), 32)
+    return if (group != null && sender != null && group != sender) "$group · $sender" else sender ?: group
+}
+
+/** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. */
+internal fun Notification.spokenMessage(rest: String, since: Long? = null): String? {
+    val style = style()
+    val latest = style?.messages?.lastOrNull()
+    val unheard = style?.messages.orEmpty().filter { since != null && it.timestamp >= since && !style!!.wroteMyself(it) }
+    if (unheard.size > 1) {
+        val people = unheard.map { it.person?.name?.toString() }
+        val group = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+        // One writer is named once, several each time it changes.
+        val text = unheard.withIndex().joinToString("\n") { (i, message) ->
+            val named = people.distinct().size > 1 && (i == 0 || people[i] != people[i - 1])
+            (if (named) "${people[i]}: " else "") + (message.text ?: "")
+        }
+        return BannerPolicy.spoken(group ?: people.distinct().singleOrNull(), text, rest)
+    }
+    val body = sequenceOf(
+        latest?.text,
+        extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+        extras.getCharSequence(Notification.EXTRA_TEXT),
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
+    ).firstOrNull { !it.isNullOrBlank() }
+    return BannerPolicy.spoken(heading(latest), body, rest)
+}
+
+internal fun Notification.bannerSummary(): String? {
+    val latest = latestMessage()
+    return BannerPolicy.summary(
+        heading(latest),
+        latest?.text,
+        extras.getCharSequence(Notification.EXTRA_TEXT),
+        extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
+        extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+        extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
+    )
+}
+
+private fun Notification.conversationId(): String? {
+    shortcutId?.takeIf { it.isNotBlank() && it.length <= 128 }?.let { return "shortcut:$it" }
+    if (category != Notification.CATEGORY_MESSAGE) return null
+    val title = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+        ?: extras.getCharSequence(Notification.EXTRA_TITLE)
+    return BannerPolicy.line(title, 64)?.let { "title:$it" }
+}
+
+internal fun PendingIntent.belongsTo(pkg: String) = creatorPackage == pkg && creatorUserHandle == Process.myUserHandle()
+
+// Before Android 12 a listener cannot verify the type. Never substitute a launcher intent for a missing link.
+private fun PendingIntent.canOpen(pkg: String): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isActivity && belongsTo(pkg)
+
+internal fun openNotification(context: Context, pkg: String, action: PendingIntent?, display: Int): Boolean {
+    if (display < 0 || action == null) return false
+    return try {
+        if (!action.canOpen(pkg)) return false
+        val options = ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()
+        action.send(context, 0, null, null, null, null, options)
+        true // Android accepted the send; this is not proof of which screen appeared.
+    } catch (_: PendingIntent.CanceledException) {
+        false
+    } catch (_: RuntimeException) {
+        false
+    }
+}

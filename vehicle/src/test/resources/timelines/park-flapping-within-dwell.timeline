@@ -1,0 +1,30 @@
+# Synthetic data only. Park for 500 ms, then moving for 500 ms, four times: never long enough for the 1 s dwell.
+# Then a stable Park, which does fire once.
+@format autobahn-timeline 1
+@name Park flapping within the dwell
+
+0 link up s1
+0-3000/1000 gear drive car
+0-3000/1000 speed 40 car
+
+4000 gear park car
+4000 speed 0 car
+4500 gear drive car
+4500 speed 3 car
+5000 gear park car
+5000 speed 0 car
+5500 gear drive car
+5500 speed 3 car
+6000 gear park car
+6000 speed 0 car
+6500 gear drive car
+6500 speed 3 car
+7000 gear park car
+7000 speed 0 car
+7500 gear drive car
+7500 speed 3 car
+7500 mark flapped
+
+8000-12000/1000 gear park car
+8000-12000/1000 speed 0 car
+12000 mark settled

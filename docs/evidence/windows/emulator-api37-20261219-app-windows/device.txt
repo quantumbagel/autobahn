@@ -1,0 +1,13 @@
+ro.build.version.release=17
+ro.build.version.sdk=37
+ro.build.type=userdebug
+ro.build.tags=test-keys
+ro.build.fingerprint=Android/sdk_phone64_arm64/emu64a:17/CE2A.260420.051.A3/16571990:userdebug/test-keys
+ro.product.model=Android SDK built for arm64
+ro.hardware=ranchu
+ro.build.version.security_patch=2026-08-05
+Physical size: 1280x720
+Override size: 1280x530
+Physical density: 240
+Override density: 176
+com.android.inputmethod.latin/.LatinIME

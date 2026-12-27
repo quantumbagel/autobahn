@@ -1,0 +1,23 @@
+--------- beginning of main
+12-19 02:43:28.794  2723  2736 I LifecycleTest: cycle 1: 4 coroutines (baseline 4)
+12-19 02:43:28.794  2723  2736 I LifecycleTest: cycle 1:   link-controller (StandaloneCoroutine)
+12-19 02:43:28.794  2723  2736 I LifecycleTest: cycle 1:   car-host-events (StandaloneCoroutine)
+12-19 02:43:28.794  2723  2736 I LifecycleTest: cycle 1:   car-host-state (StandaloneCoroutine)
+12-19 02:43:28.794  2723  2736 I LifecycleTest: cycle 1:   car-host-surface (StandaloneCoroutine)
+12-19 02:43:31.257  2723  2736 I LifecycleTest: cycle 10: 4 coroutines (baseline 4)
+12-19 02:43:31.257  2723  2736 I LifecycleTest: cycle 10:   link-controller (StandaloneCoroutine)
+12-19 02:43:31.257  2723  2736 I LifecycleTest: cycle 10:   car-host-events (StandaloneCoroutine)
+12-19 02:43:31.257  2723  2736 I LifecycleTest: cycle 10:   car-host-state (StandaloneCoroutine)
+12-19 02:43:31.257  2723  2736 I LifecycleTest: cycle 10:   car-host-surface (StandaloneCoroutine)
+12-19 02:43:33.712  2723  2736 I LifecycleTest: cycle 20: 4 coroutines (baseline 4)
+12-19 02:43:33.712  2723  2736 I LifecycleTest: cycle 20:   link-controller (StandaloneCoroutine)
+12-19 02:43:33.712  2723  2736 I LifecycleTest: cycle 20:   car-host-events (StandaloneCoroutine)
+12-19 02:43:33.712  2723  2736 I LifecycleTest: cycle 20:   car-host-state (StandaloneCoroutine)
+12-19 02:43:33.712  2723  2736 I LifecycleTest: cycle 20:   car-host-surface (StandaloneCoroutine)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: cycle 40: 4 coroutines (baseline 4)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: cycle 40:   link-controller (StandaloneCoroutine)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: cycle 40:   car-host-events (StandaloneCoroutine)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: cycle 40:   car-host-state (StandaloneCoroutine)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: cycle 40:   car-host-surface (StandaloneCoroutine)
+12-19 02:43:38.523  2723  2736 I LifecycleTest: baseline 4: [link-controller (StandaloneCoroutine), car-host-events (StandaloneCoroutine), car-host-state (StandaloneCoroutine), car-host-surface (StandaloneCoroutine)]
+12-19 02:43:38.523  2723  2736 I LifecycleTest: after each cycle: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The phone's page while a car display is running: what is on the car, which layout, and Stop. -->
+<resources>
+    <string name="car_companion_title">Car display</string>
+    <string name="car_companion_your_car">your car</string>
+
+    <string name="car_companion_usb">Connected by USB</string>
+    <string name="car_companion_wireless">Connected wirelessly</string>
+    <string name="car_companion_simulated">Simulated car</string>
+
+    <!-- Android's question about the USB connection, on the phone in the reader's hand. -->
+    <string name="car_companion_allow">Tap Allow when Android asks</string>
+    <string name="car_companion_allow_wait">You have one minute.</string>
+
+    <!-- Also in Edit for…, for a car that has gone. -->
+    <string name="car_companion_off_car">Not showing on your car</string>
+    <string name="car_companion_layout_for">%1$s layout for %2$s</string>
+    <!-- The car shows a layout nobody has saved. -->
+    <string name="car_companion_unsaved">Unsaved layout</string>
+    <string name="car_companion_current_for">Current layout for %1$s</string>
+    <!-- A window that shows another app. Which app is not said on the phone. -->
+    <string name="car_companion_app">App</string>
+    <string name="car_companion_choose">Choose a car layout</string>
+    <string name="car_companion_edit">Edit layout</string>
+
+    <string name="car_companion_none">No car connected</string>
+
+    <string name="car_companion_phone_dashboard">Phone dashboard</string>
+    <string name="car_companion_stop">Stop car display</string>
+    <string name="car_companion_stopping">Stopping car display</string>
+    <string name="car_companion_cancel">Cancel connection</string>
+    <string name="car_companion_stop_late">Not stopped yet. Try again, or disconnect your phone from the car.</string>
+</resources>

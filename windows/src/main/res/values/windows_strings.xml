@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Status chip -->
+    <string name="windows_chip_off">App windows: off</string>
+    <string name="windows_chip_connecting">App windows: starting</string>
+    <string name="windows_chip_on">App windows: on</string>
+    <string name="windows_chip_needs_restart">App windows: turn on again</string>
+    <string name="windows_chip_unsupported">App windows: not supported</string>
+
+    <!-- The state in a word (the App windows page, and the row on the Car page) -->
+    <string name="windows_state_off">Off</string>
+    <string name="windows_state_connecting">Starting</string>
+    <string name="windows_state_on">On</string>
+    <string name="windows_state_needs_restart">Turn it on again</string>
+    <string name="windows_state_unsupported">Not supported</string>
+
+    <!-- The App windows page. "Helper" is the companion process, in the interface. -->
+    <string name="windows_guide_title">App windows</string>
+    <string name="windows_guide_status_on">Turning it off pauses the dashboard on both displays until you turn it on again.</string>
+    <!-- Stands alone, without the state's word over it. -->
+    <string name="windows_guide_status_off">Start the helper with Shizuku or a computer to run apps in Autobahn. Repeat after each phone restart.</string>
+    <string name="windows_guide_status_connecting">Connecting to the helper.</string>
+    <string name="windows_guide_status_unsupported">App windows doesn\'t work on this Android version.</string>
+    <string name="windows_guide_turn_off">Turn off</string>
+
+    <!-- Set up on this phone, with Shizuku: one sentence and at most one action per state. -->
+    <string name="windows_shizuku_checking">Checking Shizuku.</string>
+    <string name="windows_shizuku_not_installed">Install Shizuku, then come back.</string>
+    <string name="windows_shizuku_not_running">Open Shizuku and start it.</string>
+    <string name="windows_shizuku_too_old">Update Shizuku, then come back.</string>
+    <string name="windows_shizuku_needs_permission">Allow Autobahn to use Shizuku.</string>
+    <string name="windows_shizuku_denied">Autobahn needs access to Shizuku.</string>
+    <string name="windows_shizuku_denied_final">Shizuku won\'t ask again. Allow Autobahn in Shizuku, then come back.</string>
+    <string name="windows_shizuku_root">Shizuku is running as root, but the helper only runs as the shell user. Restart Shizuku with wireless debugging.</string>
+    <string name="windows_shizuku_other_identity">Shizuku isn\'t running as the shell user. Restart it with wireless debugging.</string>
+    <string name="windows_shizuku_ready">Shizuku is ready.</string>
+    <string name="windows_shizuku_starting">Starting the helper.</string>
+    <string name="windows_shizuku_started">Waiting for the helper to connect.</string>
+    <string name="windows_shizuku_failed_exited">The helper couldn\'t start.</string>
+    <string name="windows_shizuku_failed_timed_out">Shizuku didn\'t answer in time.</string>
+    <string name="windows_shizuku_failed_stopped">Shizuku stopped before the helper started.</string>
+    <string name="windows_shizuku_failed_could_not_run">Shizuku couldn\'t start the helper.</string>
+    <string name="windows_shizuku_failed_not_connected">The helper started but didn\'t connect.</string>
+    <string name="windows_shizuku_allow">Allow</string>
+    <string name="windows_shizuku_open">Open Shizuku</string>
+    <string name="windows_shizuku_get">Get Shizuku</string>
+    <string name="windows_shizuku_update">Update Shizuku</string>
+    <string name="windows_shizuku_no_store">Couldn\'t open the download page. Go to shizuku.rikka.app in a browser.</string>
+    <string name="windows_shizuku_not_opened">Couldn\'t open Shizuku. Open it from your phone\'s apps.</string>
+    <string name="windows_shizuku_turn_on">Turn on</string>
+    <string name="windows_shizuku_try_again">Try again</string>
+    <string name="windows_shizuku_details_status">Exit status %1$d</string>
+    <string name="windows_shizuku_details_uid">Shizuku runs as uid %1$d</string>
+
+    <!-- Set up from a computer, one step away. -->
+    <string name="windows_guide_use_computer">Use a computer instead</string>
+    <!-- Spoken state of a row that opens more below it. -->
+    <string name="windows_guide_shown">Shown</string>
+    <string name="windows_guide_hidden">Hidden</string>
+    <string name="windows_guide_step_developer_options">Turn on Developer options: in Settings, open About phone and tap Build number seven times.</string>
+    <string name="windows_guide_step_usb_debugging">In Developer options, turn on USB debugging.</string>
+    <string name="windows_guide_step_connect">Connect the phone by USB to a computer with adb (Android SDK Platform Tools). Allow the computer when asked.</string>
+    <string name="windows_guide_step_run">Run this on the computer:\n%1$s\nWhen App windows is on, you can unplug the cable.</string>
+    <string name="windows_guide_step_repeat">After every phone restart or Autobahn update, run the command shown here again. Updates change it.</string>
+    <string name="windows_guide_copy">Copy</string>
+    <string name="windows_guide_copied">Copied</string>
+    <string name="windows_guide_copy_description">Copy the command</string>
+
+    <!-- What turning it on means. Stands before the ways to do so. -->
+    <string name="windows_guide_know_heading">About the helper</string>
+    <string name="windows_guide_know_privileges">The helper has Android debugging (adb) privileges until you turn it off or restart the phone.</string>
+    <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn, manages only Autobahn windows and changes no settings.</string>
+    <string name="windows_guide_know_anyone">Anyone with USB debugging access can start it, as can any app you allow in Shizuku.</string>
+    <string name="windows_guide_know_details">Use your own phone. Apps can appear on the car display.</string>
+
+    <!-- Also shown while it is off, so nothing here names the Turn off button. -->
+    <string name="windows_guide_off_heading">How to stop the helper</string>
+    <string name="windows_guide_off_reboot">Restart the phone. The helper never starts by itself.</string>
+    <string name="windows_guide_off_command">Or run this on a computer: %1$s</string>
+    <string name="windows_guide_off_usb_debugging">To keep it from being started again, turn off USB debugging and turn Autobahn off in Shizuku.</string>
+
+    <string name="windows_guide_details_heading">Details</string>
+    <string name="windows_guide_details_version">Helper version %1$s</string>
+    <string name="windows_guide_details_reason">Reason: %1$s</string>
+
+    <!-- Lost reasons, shown under "Turn it on again" -->
+    <string name="windows_lost_stopped">The helper stopped.</string>
+    <string name="windows_lost_outdated">The helper doesn\'t match this version of Autobahn.</string>
+    <string name="windows_lost_handshake">The helper couldn\'t connect.</string>
+
+    <!-- Window placeholder: one short line and one action -->
+    <string name="windows_pane_off">App windows is off</string>
+    <string name="windows_pane_needs_restart">App windows stopped</string>
+    <string name="windows_pane_unsupported">App windows doesn\'t work on this Android version</string>
+    <string name="windows_pane_connecting">App windows is starting</string>
+    <string name="windows_pane_starting">Starting…</string>
+    <string name="windows_pane_open_guide">Turn on</string>
+    <string name="windows_pane_restart_guide">Turn on again</string>
+    <string name="windows_pane_details_guide">Details</string>
+    <string name="windows_pane_failed">Couldn\'t start this app</string>
+    <string name="windows_pane_not_installed">This app isn\'t installed</string>
+    <string name="windows_pane_shown_elsewhere">Showing on another display</string>
+    <string name="windows_pane_shown_elsewhere_returns">Showing on another display. It returns here when that display stops showing it.</string>
+
+    <!-- A tap declined while the app's window adjusts to a new size (a resize, a swap, a rotation). -->
+    <string name="windows_input_declined_settling">The app is resizing. Tap again in a moment.</string>
+    <!-- A tap that no window took, or that came too late to be delivered on time. -->
+    <string name="windows_input_declined_lost">That tap didn\'t reach the app. Try again.</string>
+    <!-- PaneFailure.NOT_SETTLED: after a resize the app's window never settled on the window's new size. -->
+    <string name="windows_pane_failure_not_settled">The app didn\'t adjust to the window\'s new size.</string>
+</resources>

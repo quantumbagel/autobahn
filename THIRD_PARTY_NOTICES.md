@@ -1,0 +1,84 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Third-party notices
+
+Autobahn's own code is GPL-3.0-or-later ([LICENSE](LICENSE)). This is an inventory of everything else that is built into it
+or used to build it. Versions come from [gradle/libs.versions.toml](gradle/libs.versions.toml), each module's
+`build.gradle.kts` and Gradle's resolved dependency trees. Those were checked 2026-12-19 with
+`./gradlew --offline <module>:dependencies` on the release runtime and test classpaths of `:app` and `:windows`, which
+together pull in everything the other modules do.
+
+**To do before the first release:** bundle the license texts and any `NOTICE` files with the APK. Apache-2.0 and MIT both ask
+for that in distributed builds.
+
+## Runtime dependencies (shipped in an APK or AAR)
+
+| Component                                                                                                                                             | Version         | License    | Used by                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------- | ----------------------------------------------------------------------- |
+| Kotlin standard library                                                                                                                               | 2.4.21          | Apache-2.0 | every module                                                            |
+| kotlinx.coroutines (`core`; `android` in `:car` and `:windows`)                                                                                       | 1.11.0          | Apache-2.0 | `:core :vehicle :link :headunit-sim :assistant :car :windows`, the apps |
+| kotlinx.serialization (`json`, and `core` with it)                                                                                                    | 1.13.0          | Apache-2.0 | `:core :vehicle :assistant :labs`, and `:app` (profile files)           |
+| AndroidX Core and Core KTX                                                                                                                            | 1.19.1          | Apache-2.0 | `:app :car :assistant-android :windows :probe :labs`                    |
+| AndroidX Activity (Compose, KTX; pinned in `:windows` and `:assistant-android`)                                                                       | 1.13.0          | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
+| AndroidX Lifecycle (runtime Compose and its dependencies)                                                                                             | 2.11.1          | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
+| Jetpack Compose (BOM, UI, Foundation, Runtime, Animation, Material 3 and their dependencies)                                                          | BOM 2026.09.00  | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
+| AndroidX Media (`MediaBrowserCompat`, `MediaBrowserServiceCompat`)                                                                                    | 1.7.1           | Apache-2.0 | `:assistant-android :probe :labs`                                       |
+| OkHttp (`com.squareup.okhttp3:okhttp`)                                                                                                                | 5.5.1           | Apache-2.0 | `:assistant-android` (Gemini Live WebSocket)                            |
+| Okio (`com.squareup.okio:okio`, via OkHttp)                                                                                                           | 3.18.1          | Apache-2.0 | `:assistant-android`                                                    |
+| Other AndroidX libraries pulled in transitively (Collection pinned at 1.6.0, Annotation, Startup, Profile Installer, Window, Savedstate, and similar) | as resolved     | Apache-2.0 | the Android modules                                                     |
+| JetBrains Annotations                                                                                                                                 | 13.0 and 23.0.0 | Apache-2.0 | transitive, via Kotlin and kotlinx                                      |
+| JSpecify annotations                                                                                                                                  | 1.0.0           | Apache-2.0 | transitive, via AndroidX                                                |
+| Guava `listenablefuture` (the stub artifact only)                                                                                                     | 1.0             | Apache-2.0 | transitive, via AndroidX                                                |
+| Shizuku API (`dev.rikka.shizuku:api` and `:provider`, and with them `:aidl` and `:shared`)                                                            | 13.1.5          | MIT        | `:windows` (starting the App windows companion on the phone)            |
+
+The Shizuku API's license was read from the four artifacts' POM files in the Gradle cache
+(`~/.gradle/caches/modules-2/files-2.1/dev.rikka.shizuku/{api,provider,aidl,shared}/13.1.5/*/*.pom`, checked
+2026-12-20): each says `<license><name>MIT License</name><url>https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE</url>`.
+The AARs carry no license file, so take the copyright line from the upstream repository when bundling the notices.
+Shizuku asks for `androidx.annotation` 1.3.0; the build resolves and pins 1.10.0 (Apache-2.0).
+
+`:headunit-sim` adds no third-party library of its own and is only in debug builds and tests.
+
+## Test-only dependencies (never shipped)
+
+| Component                                                             | Version      | License                    | Used by                                                                         |
+| --------------------------------------------------------------------- | ------------ | -------------------------- | ------------------------------------------------------------------------------- |
+| JUnit 4                                                               | 4.13.2       | Eclipse Public License 1.0 | every module with tests                                                         |
+| Hamcrest Core (a dependency of JUnit 4)                               | 1.3          | BSD 3-Clause               | every module with tests                                                         |
+| kotlinx.coroutines test                                               | 1.11.0       | Apache-2.0                 | JVM and Android unit tests                                                      |
+| AndroidX Test: runner, ext-junit and their AndroidX Test dependencies | 1.7.0, 1.3.0 | Apache-2.0                 | `:app`, `:car`, `:assistant-android`, `:windows` and `:labs` instrumented tests |
+
+## Build tools (used to build, not shipped)
+
+| Component                                                           | Version | License    | Notes                                                                                                                  |
+| ------------------------------------------------------------------- | ------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`)        | 9.7.1   | Apache-2.0 | Copied from Gradle and committed unchanged; it downloads the Gradle distribution named in `gradle-wrapper.properties`. |
+| Android Gradle Plugin                                               | 9.3.3   | Apache-2.0 | Fetched at build time, not committed.                                                                                  |
+| Kotlin Gradle plugin, Compose compiler plugin, serialization plugin | 2.4.21  | Apache-2.0 | Fetched at build time, not committed. The serialization plugin is also applied in `:app` since the profile export.     |
+
+The Android SDK (platform 37, build-tools 37.0.0) is installed separately under Google's license terms and isn't
+redistributed here.
+
+## Fonts and other assets
+
+**No fonts or third-party assets are bundled.** Text uses the system's typefaces. Built-in backgrounds are drawn by code,
+and a wallpaper is a picture the user picks at run time; it's stored privately and never bundled.
+
+This was checked 2026-12-19, and again after backgrounds and wallpapers were added, by listing every tracked
+resource directory: `app/src/main/res`, `app/src/debug/res`, `assistant-android/src/main/res`, `car/src/main/res`,
+`car/src/debug/res`, `windows/src/main/res` and `probe/src/main/res`. They hold only XML: vector drawables (the icons and the
+launcher icon), string and theme values, and backup and accessory rules. There is no `font`, `raw`, `assets` or bitmap
+resource directory (the only `mipmap` directory is `mipmap-anydpi`, an XML adaptive icon), and no `.ttf`, `.otf`, `.webp`,
+`.mp3` or `.ogg` file is tracked.
+
+The tracked binaries are `gradle/wrapper/gradle-wrapper.jar` and one evidence screenshot,
+`docs/evidence/app/emulator-api37-20261219/home-own-tiles.png`. It shows Autobahn's own Home and tiles and isn't part of any
+build. The two AIDL files in `:windows` are Autobahn's own source.
+
+- The icons are vector drawables made for Autobahn.
+- Test fixtures (screen documents, signal timelines, the assistant's corpus) are synthetic and written for Autobahn.
+
+## Code from other projects
+
+None. The car-link protocol's ids and field numbers come from public projects, listed in
+[link/PROVENANCE.md](link/PROVENANCE.md) and [car/PROVENANCE.md](car/PROVENANCE.md).

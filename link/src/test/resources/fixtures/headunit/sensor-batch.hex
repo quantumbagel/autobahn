@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Sensor batch: speed, gear, parking brake, night mode, driving status.
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+80 03  # message id 0x8003
+1a 03  # 3 message (3 bytes): speed
+  08 c4 13  # 1 varint 2500: speed in m/s x 1000 (2.5 m/s)
+3a 02  # 7 message (2 bytes): parking brake
+  08 00  # 1 varint 0: released
+42 02  # 8 message (2 bytes): gear
+  08 64  # 1 varint 100: drive
+52 02  # 10 message (2 bytes): night mode
+  08 01  # 1 varint 1: night
+6a 02  # 13 message (2 bytes): driving status
+  08 01  # 1 varint 1: restricted (moving)

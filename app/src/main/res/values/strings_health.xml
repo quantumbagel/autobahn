@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Health: what is connected, what failed, and the one report. -->
+<resources>
+    <string name="settings_health">Health</string>
+    <string name="health_car_none">Not connected</string>
+    <string name="health_car_connected">Connected</string>
+    <string name="health_car_lost">Connection lost</string>
+
+    <string name="health_problems">Recent problems</string>
+    <string name="health_no_problems">No recent problems.</string>
+    <!-- Instead of the line above when Android has no record of Autobahn closing either. -->
+    <string name="health_nothing_recorded">No problems or app closures recorded.</string>
+    <string name="health_closed">A problem closed Autobahn</string>
+    <string name="health_went_on">A problem occurred, but Autobahn kept running</string>
+    <string name="health_tile_closed">%1$s failed and closed Autobahn</string>
+    <string name="health_tile_failed">%1$s failed and was stopped</string>
+    <string name="health_clear">Clear problems</string>
+    <string name="health_clear_title">Clear recorded problems?</string>
+    <string name="health_clear_body">The report will no longer include them. Android keeps its own record of why Autobahn closed, so some may still be listed.</string>
+    <string name="health_clear_confirm">Clear</string>
+    <string name="health_not_cleared">Couldn\'t clear them. Free some storage and try again.</string>
+    <string name="health_backup_failed">Couldn\'t write to your folder. Choose it again, or choose another.</string>
+
+    <!-- Closed at first: updates, closed by hand and the like. What went wrong is in the list above. -->
+    <string name="health_ended">Other times Autobahn closed</string>
+    <string name="exit_crash">Autobahn crashed</string>
+    <string name="exit_native_crash">Autobahn crashed in native code</string>
+    <string name="exit_not_responding">Autobahn stopped responding, so Android closed it</string>
+    <string name="exit_could_not_start">Autobahn couldn\'t start</string>
+    <string name="exit_low_memory">Android closed Autobahn to free memory</string>
+    <string name="exit_too_much_power">Android closed Autobahn for using too much power</string>
+    <string name="exit_by_person">It was closed manually</string>
+    <string name="exit_permission">A permission was changed</string>
+    <string name="exit_updated">It was updated or changed</string>
+    <string name="exit_itself">It closed itself</string>
+    <string name="exit_by_android">Android closed it</string>
+    <string name="exit_other">Android gave no reason</string>
+
+    <!-- Also under the connections on the Car display page. The whole text is shown before it is copied or shared. -->
+    <string name="health_report_look">Review the report</string>
+    <string name="health_report_detail">Includes this page and your recent connections. Nothing is sent unless you share it.</string>
+</resources>

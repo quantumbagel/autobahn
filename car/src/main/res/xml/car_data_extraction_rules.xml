@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+    Android 12+ (API 31+). Reference from the app: <application android:dataExtractionRules="@xml/car_data_extraction_rules">.
+    The identity vault lives in no_backup/car-identity/ (already excluded from cloud backup by Android); these rules
+    also exclude it from device-to-device transfer. Its Keystore key never leaves the phone, so a copied vault could
+    not be opened anyway; it is excluded so no ciphertext travels at all.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude
+            domain="root"
+            path="no_backup/car-identity/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude
+            domain="root"
+            path="no_backup/car-identity/" />
+    </device-transfer>
+</data-extraction-rules>

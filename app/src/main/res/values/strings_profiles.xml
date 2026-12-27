@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Backup and restore. -->
+<resources>
+    <string name="profiles_export">Save a backup</string>
+    <string name="profiles_export_detail">Includes your places and automations, so keep it private. No passwords or keys.</string>
+    <string name="profiles_import">Restore a backup</string>
+    <string name="profiles_import_detail">From a file or your backup folder. You see the changes first.</string>
+    <!-- The copy from just before the last restore. Not called Undo: it removes nothing. It keeps a copy of now in turn. -->
+    <string name="profiles_restore_backup">Restore earlier setup</string>
+    <string name="profiles_restore_backup_detail">From just before the last restore. Anything added since stays.</string>
+    <!-- Also said when a layout could not be written for sharing. -->
+    <string name="profiles_io_problem">Couldn\'t write the file. Try again, or choose another place.</string>
+    <string name="profiles_read_failed">Couldn\'t read that file. Try again, or choose another.</string>
+    <string name="profiles_no_files_app">No app on this device can open or save files.</string>
+    <string name="profiles_not_ready">Home isn\'t ready yet. Try again in a moment.</string>
+    <string name="profiles_working">Working…</string>
+    <string name="profiles_exported">Backup saved. Keep the file private.</string>
+    <string name="profiles_refused_title">Not restored</string>
+
+    <string name="profiles_preview_title">Restore this backup?</string>
+    <string name="profiles_live_replaced">This replaces the layout on Home, the rail, pinned apps and theme. Your current setup is saved first, so you can restore it here.</string>
+    <string name="profiles_backup_title">Restore your earlier setup?</string>
+    <string name="profiles_backup_replaced">This replaces the layout on Home, the rail, pinned apps and theme with the ones from just before the last restore. Layouts, places and automations added since stay. Your current setup is saved first.</string>
+    <string name="profiles_live">Home layout</string>
+    <string name="profiles_added">Adds saved layouts</string>
+    <string name="profiles_replaced">Replaces saved layouts</string>
+    <string name="profiles_replace_switch">Replace saved layouts with the same name</string>
+    <string name="profiles_replace_detail">%1$s. Off keeps yours.</string>
+    <string name="profiles_automations">Adds automations</string>
+    <string name="profiles_automations_detail">%1$s. Each needs your approval before it runs.</string>
+    <plurals name="profiles_places">
+        <item quantity="one">%d saved place in the backup</item>
+        <item quantity="other">%d saved places in the backup</item>
+    </plurals>
+    <string name="profiles_places_detail">New ones are added. Yours with the same name stay.</string>
+    <!-- Then the ones below, with commas between them. -->
+    <string name="profiles_settings">Replaces settings</string>
+    <plurals name="profiles_cars">
+        <item quantity="one">%d car</item>
+        <item quantity="other">%d cars</item>
+    </plurals>
+    <plurals name="profiles_apps">
+        <item quantity="one">how %d app opens</item>
+        <item quantity="other">how %d apps open</item>
+    </plurals>
+    <string name="profiles_units">units (%1$s)</string>
+    <string name="profiles_assistant">the assistant\'s voice and detail</string>
+
+    <string name="profiles_limits">Before you restore</string>
+    <string name="profiles_fit_live">The Home layout may be too tight</string>
+    <string name="profiles_fit_live_detail">If it doesn\'t fit your displays, your current one stays.</string>
+    <string name="profiles_skipped_fit">Left out, too tight for your displays</string>
+    <string name="profiles_skipped_room">Left out, too many saved layouts</string>
+    <string name="profiles_skipped_room_detail">%1$s. Delete a saved layout first to make room.</string>
+    <string name="profiles_missing_apps">Not installed: %1$s</string>
+    <string name="profiles_missing_detail">Their windows and pins stay. Install them, or choose another app.</string>
+    <!-- What it is, then the layout it is in. The reason follows. -->
+    <string name="profiles_unsupported">Can\'t be shown: %1$s, %2$s</string>
+    <string name="profiles_missing_wallpaper">Your background photo isn\'t here</string>
+    <string name="profiles_missing_wallpaper_detail">The background stays plain until you choose one.</string>
+    <string name="profiles_fit_line">%1$s on %2$s: %3$s</string>
+    <string name="profiles_confirm">Restore</string>
+
+    <string name="profiles_applied_title">Backup restored</string>
+    <string name="profiles_partly_title">Not everything was restored</string>
+    <string name="profiles_done_line">Restored: %1$s</string>
+    <string name="profiles_kept">Kept yours: %1$s</string>
+    <!-- What it is. The reason follows. -->
+    <string name="profiles_not_restored">Not restored: %1$s</string>
+    <string name="profiles_stopped">Something went wrong partway, so the rest wasn\'t restored. Try again, or use Restore earlier setup.</string>
+    <string name="profiles_approve">Approve the restored automations in Automations before they run.</string>
+    <string name="profiles_undo_layout">Undo Home layout</string>
+    <string name="profiles_undone">Your earlier Home layout, rail and theme are back. Everything else stays restored.</string>
+    <string name="profiles_undo_late">Home has changed since, so nothing was undone. You can use Restore earlier setup instead.</string>
+
+    <string name="backup_contents">What\'s included</string>
+    <string name="backup_included">In a backup</string>
+    <string name="backup_in_layouts">Layouts: the one on Home and every saved one</string>
+    <string name="backup_in_look">Rail, pinned apps, theme and units</string>
+    <string name="backup_in_cars">The saved layout and theme each car opens with</string>
+    <string name="backup_in_automations">Automations, for you to approve again</string>
+    <string name="backup_in_places">Places you saved</string>
+    <string name="backup_in_apps">How each app opens, and its alerts</string>
+    <string name="backup_in_assistant">The assistant\'s voice and detail</string>
+    <string name="backup_left_out">Not in a backup</string>
+    <string name="backup_out_secrets">Your certificate, keys and passwords</string>
+    <string name="backup_out_assistant">The assistant\'s service address, memory and app permissions</string>
+    <string name="backup_out_recent">Recent places, and when automations ran</string>
+    <string name="backup_out_cars">Car displays, what\'s open on each car now, and how it reports its gears</string>
+    <string name="backup_out_photo">Your background photo (only its name is saved)</string>
+    <string name="backup_out_device">Screen, startup, music and notification settings</string>
+
+    <string name="backup_automatic">Automatic backup</string>
+    <string name="backup_folder_choose">Back up to a folder</string>
+    <string name="backup_folder_detail">One file a day after changes, the last five kept. Includes your places. A synced folder uploads them.</string>
+    <string name="backup_folder">Folder</string>
+    <string name="backup_folder_unnamed">Chosen folder</string>
+    <string name="backup_folder_none">No app on this phone can open folders.</string>
+    <string name="backup_folder_failed">Couldn\'t write to this folder. Choose it again, or choose another.</string>
+    <string name="backup_never">No backup saved yet.</string>
+    <string name="backup_written">Last backup %1$s</string>
+    <string name="backup_automatic_off">Turn off</string>
+    <string name="backup_automatic_off_detail">Files already saved stay in the folder.</string>
+</resources>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The certificate a car connection needs. -->
+<resources>
+    <string name="car_identity_title">Certificate</string>
+    <string name="car_identity_loading">Checking the certificate…</string>
+
+    <!-- State and any next step or warning. -->
+    <string name="certificate_state_none">Not set up</string>
+    <string name="certificate_state_ready">Ready</string>
+    <string name="identity_expiring">Expires soon</string>
+    <plurals name="certificate_expiring_detail">
+        <item quantity="one">It expires tomorrow. Import a new one soon.</item>
+        <item quantity="other">It expires in %1$d days. Import a new one soon.</item>
+    </plurals>
+    <string name="certificate_expiring_detail_fallback">It expires within a day. Import a new one.</string>
+    <string name="identity_expired">Expired</string>
+    <string name="certificate_expired_detail">Import a new one to connect to a car.</string>
+    <string name="identity_not_yet_valid">Not valid yet</string>
+    <string name="certificate_not_yet_valid_detail">Check the date and time on this device.</string>
+    <string name="identity_unreadable">Can\'t read it</string>
+    <string name="certificate_key_missing">Its key isn\'t on this device anymore. Import it again.</string>
+    <string name="certificate_damaged">The stored copy is damaged. Import it again.</string>
+    <string name="certificate_no_longer_valid">It no longer passes the checks. Import a new one.</string>
+    <string name="certificate_storage_error">This device\'s storage couldn\'t be read. Try again later.</string>
+
+    <!-- Importing. -->
+    <string name="certificate_import">Import certificate</string>
+    <string name="certificate_import_another">Replace certificate</string>
+    <string name="certificate_way_p12">A .p12 or .pfx file with its password</string>
+    <string name="certificate_way_pem">Separate certificate and key files (PEM)</string>
+    <string name="certificate_file_chosen">File chosen</string>
+    <string name="certificate_file_certificate">Certificate file</string>
+    <string name="certificate_file_key">Key file</string>
+    <string name="certificate_file_choose">Choose a file</string>
+    <string name="certificate_file_change">Chosen. Tap to change.</string>
+    <string name="car_identity_passphrase">Password</string>
+    <string name="car_identity_import">Import</string>
+    <string name="car_identity_replace">Replace</string>
+    <string name="certificate_importing">Checking the certificate…</string>
+    <string name="certificate_replace_note">Your current certificate stays until the new one passes the checks.</string>
+    <string name="certificate_kept">Stored encrypted on this device and never backed up. Its key never leaves the device.</string>
+
+    <!-- After an import. -->
+    <string name="certificate_imported">Certificate imported.</string>
+    <string name="certificate_replaced">Certificate replaced.</string>
+    <string name="certificate_wrong_password">That password didn\'t work.</string>
+    <string name="certificate_not_a_certificate">This file isn\'t a certificate.</string>
+    <string name="certificate_key_mismatch">That key doesn\'t belong to this certificate.</string>
+    <string name="certificate_chain_order">The certificates in this file are out of order.</string>
+    <string name="certificate_file_not_yet_valid">This certificate isn\'t valid yet. Check the date on this device.</string>
+    <string name="certificate_file_expired">This certificate has expired.</string>
+    <string name="certificate_unsupported_key">This kind of key isn\'t supported.</string>
+    <string name="certificate_not_saved">The certificate couldn\'t be saved. Try again.</string>
+    <string name="car_identity_read_failed">That file couldn\'t be read.</string>
+
+    <!-- Details. -->
+    <string name="certificate_details">Details</string>
+    <string name="identity_subject">Subject: %1$s</string>
+    <string name="identity_issuer">Issuer: %1$s</string>
+    <string name="identity_validity">Valid from %1$s to %2$s</string>
+    <string name="identity_days_left">Days left: %1$d</string>
+    <string name="identity_fingerprint">SHA-256: %1$s</string>
+    <string name="identity_format">Format: %1$s</string>
+
+    <!-- Removing. -->
+    <string name="car_identity_remove">Remove certificate</string>
+    <string name="car_identity_remove_title">Remove certificate?</string>
+    <string name="car_identity_remove_body">You can\'t connect to a car until you import or create another.</string>
+    <string name="car_identity_remove_confirm">Remove</string>
+    <string name="car_identity_removed">Certificate removed.</string>
+    <string name="car_identity_remove_unverified">Couldn\'t confirm removal. Try again.</string>
+</resources>

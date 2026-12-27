@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Service discovery response shaped like the earlier project car's: codec on each video format, packed key codes, unused services and fields, the head-unit info block.
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+00 06  # message id 0x0006
+0a 28  # 1 message (40 bytes): service: sensors
+  08 02  # 1 varint 2: service id
+  12 24  # 2 message (36 bytes): sensor source
+    0a 02  # 1 message (2 bytes): sensor
+      08 01  # 1 varint 1: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 03  # 1 varint 3: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 05  # 1 varint 5: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 07  # 1 varint 7: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 08  # 1 varint 8: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 0a  # 1 varint 10: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 0d  # 1 varint 13: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 0f  # 1 varint 15: sensor type
+    0a 02  # 1 message (2 bytes): sensor
+      08 11  # 1 varint 17: sensor type
+0a 12  # 1 message (18 bytes): service: media audio sink
+  08 06  # 1 varint 6: service id
+  1a 0e  # 3 message (14 bytes): media sink
+    08 01  # 1 varint 1: available type: PCM
+    10 03  # 2 varint 3: audio stream type: media
+    1a 08  # 3 message (8 bytes): audio configuration
+      08 80 f7 02  # 1 varint 48000: sample rate
+      10 10  # 2 varint 16: bits
+      18 02  # 3 varint 2: channels
+0a 11  # 1 message (17 bytes): service: guidance audio sink (not used by Autobahn)
+  08 08  # 1 varint 8: service id
+  1a 0d  # 3 message (13 bytes): media sink
+    08 01  # 1 varint 1: available type: PCM
+    10 01  # 2 varint 1: audio stream type: guidance
+    1a 07  # 3 message (7 bytes): audio configuration
+      08 80 7d  # 1 varint 16000: sample rate
+      10 10  # 2 varint 16: bits
+      18 01  # 3 varint 1: channels
+0a 0f  # 1 message (15 bytes): service: microphone
+  08 0b  # 1 varint 11: service id
+  2a 0b  # 5 message (11 bytes): media source
+    08 01  # 1 varint 1: available type: PCM
+    12 07  # 2 message (7 bytes): audio configuration
+      08 80 7d  # 1 varint 16000: sample rate
+      10 10  # 2 varint 16: bits
+      18 01  # 3 varint 1: channels
+0a 1b  # 1 message (27 bytes): service: Bluetooth-like (field 6, not used by Autobahn)
+  08 29  # 1 varint 41: service id
+  32 17  # 6 message (23 bytes): opaque to Autobahn
+    0a 11 30 32 3a 30 30 3a 30 30 3a 30 30 3a 30 30 3a 30 31  # 1 string "02:00:00:00:00:01": a locally administered all-zero address
+    10 01  # 2 varint 1: a number
+    10 04  # 2 varint 4: another
+0a 2d  # 1 message (45 bytes): service: vendor extension (field 12, not used)
+  08 2a  # 1 varint 42: service id
+  62 29  # 12 message (41 bytes): opaque to Autobahn
+    0a 1d 64 65 76 2e 65 78 61 6d 70 6c 65 2e 66 69 78 74 75 72 65 2e 65 78 74 65 6e 73 69 6f 6e  # 1 string "dev.example.fixture.extension": a made-up name
+    12 08 00 01 02 03 04 05 06 07  # 2 bytes (8): an opaque payload
+0a 55  # 1 message (85 bytes): service: main display
+  08 1a  # 1 varint 26: service id
+  1a 51  # 3 message (81 bytes): media sink: no available type (field 1) at all
+    22 19  # 4 message (25 bytes): video configuration
+      08 03  # 1 varint 3: resolution (3 = 1920x1080, 2 = 1280x720, 1 = 800x480)
+      10 01  # 2 varint 1: frame rate (1 = 60 fps)
+      18 b0 01  # 3 varint 176: width margin
+      20 e8 02  # 4 varint 360: height margin
+      28 f0 01  # 5 varint 240: density (dpi)
+      30 00  # 6 varint 0: decoder additional depth (not read by Autobahn)
+      38 00  # 7 varint 0: viewing distance (not read)
+      40 90 4e  # 8 varint 10000: pixel aspect ratio x 10^4 (not read)
+      48 f0 01  # 9 varint 240: real density
+      50 03  # 10 varint 3: video codec type: H.264 Baseline, on the format only
+    22 18  # 4 message (24 bytes): video configuration
+      08 02  # 1 varint 2: resolution (3 = 1920x1080, 2 = 1280x720, 1 = 800x480)
+      10 01  # 2 varint 1: frame rate (1 = 60 fps)
+      18 00  # 3 varint 0: width margin
+      20 c8 01  # 4 varint 200: height margin
+      28 a0 01  # 5 varint 160: density (dpi)
+      30 00  # 6 varint 0: decoder additional depth (not read by Autobahn)
+      38 00  # 7 varint 0: viewing distance (not read)
+      40 90 4e  # 8 varint 10000: pixel aspect ratio x 10^4 (not read)
+      48 a0 01  # 9 varint 160: real density
+      50 03  # 10 varint 3: video codec type: H.264 Baseline, on the format only
+    22 16  # 4 message (22 bytes): video configuration
+      08 01  # 1 varint 1: resolution (3 = 1920x1080, 2 = 1280x720, 1 = 800x480)
+      10 01  # 2 varint 1: frame rate (1 = 60 fps)
+      18 00  # 3 varint 0: width margin
+      20 96 01  # 4 varint 150: height margin
+      28 78  # 5 varint 120: density (dpi)
+      30 00  # 6 varint 0: decoder additional depth (not read by Autobahn)
+      38 00  # 7 varint 0: viewing distance (not read)
+      40 90 4e  # 8 varint 10000: pixel aspect ratio x 10^4 (not read)
+      48 78  # 9 varint 120: real density
+      50 03  # 10 varint 3: video codec type: H.264 Baseline, on the format only
+    30 00  # 6 varint 0: display id
+    38 00  # 7 varint 0: display type: main
+0a 21  # 1 message (33 bytes): service: input
+  08 1b  # 1 varint 27: service id
+  22 1d  # 4 message (29 bytes): input source
+    0a 0f 04 54 57 58 7e 7f 81 80 04 82 80 04 84 80 04  # 1 packed varints [4, 84, 87, 88, 126, 127, 65537, 65538, 65540]: key codes: BACK, SEARCH, next, previous, play, pause, MEDIA, NAVIGATION, TEL (no HOME)
+    12 08  # 2 message (8 bytes): touchscreen
+      08 d0 0d  # 1 varint 1744: width
+      10 d0 05  # 2 varint 720: height
+      18 01  # 3 varint 1: type: capacitive
+    28 00  # 5 varint 0: display id
+12 08 54 65 73 74 6d 61 72 6b  # 2 string "Testmark": make
+1a 0d 46 69 78 74 75 72 65 20 53 65 64 61 6e  # 3 string "Fixture Sedan": model
+22 04 32 30 32 35  # 4 string "2025": year
+3a 07 53 69 6d 68 65 61 64  # 7 string "Simhead": head unit make
+42 05 53 48 2d 46 31  # 8 string "SH-F1": head unit model
+4a 0f 66 69 78 74 75 72 65 2d 62 75 69 6c 64 2d 31  # 9 string "fixture-build-1": software build
+52 0b 31 2e 30 2d 66 69 78 74 75 72 65  # 10 string "1.0-fixture": software version
+72 0b 46 69 78 74 75 72 65 20 43 61 72  # 14 string "Fixture Car": display name
+82 01 0b  # 16 message (11 bytes): ping configuration-like (not read by Autobahn)
+  08 c4 13  # 1 varint 2500: a period
+  10 84 07  # 2 varint 900: another
+  18 96 01  # 3 varint 150: another
+  20 04  # 4 varint 4: a count
+8a 01 60  # 17 message (96 bytes): head-unit info
+  0a 08 54 65 73 74 6d 61 72 6b  # 1 string "Testmark": make
+  12 0d 46 69 78 74 75 72 65 20 53 65 64 61 6e  # 2 string "Fixture Sedan": model
+  1a 04 32 30 32 35  # 3 string "2025": year
+  22 11 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30  # 4 string "00000000000000000": vehicle id (all zeros; Autobahn never reads it)
+  2a 07 53 69 6d 68 65 61 64  # 5 string "Simhead": head unit make
+  32 05 53 48 2d 46 31  # 6 string "SH-F1": head unit model
+  3a 0f 66 69 78 74 75 72 65 2d 62 75 69 6c 64 2d 31  # 7 string "fixture-build-1": software build
+  42 0b 31 2e 30 2d 66 69 78 74 75 72 65  # 8 string "1.0-fixture": software version

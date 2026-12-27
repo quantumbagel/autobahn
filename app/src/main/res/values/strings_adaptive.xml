@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The adaptive trip and media tiles. -->
+<resources>
+    <string name="adaptive_trip_distance">Distance</string>
+    <!-- How long the car has been connected; not the car's own trip time. -->
+    <string name="adaptive_trip_connected">Connected</string>
+    <string name="adaptive_unit_minutes">min</string>
+    <string name="adaptive_unit_hours">h</string>
+    <!-- Spoken: how far the track is, then its length, as 1:26 and 3:46. -->
+    <string name="adaptive_media_progress">%1$s of %2$s</string>
+</resources>

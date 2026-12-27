@@ -1,0 +1,16 @@
+emulator (API 37, userdebug), simulated head unit, not hardware
+
+adb devices:
+List of devices attached
+emulator-5554	device
+ro.build.version.release = 17
+ro.build.version.sdk = 37
+ro.build.type = userdebug
+ro.build.tags = test-keys
+ro.product.model = Android SDK built for arm64
+ro.build.fingerprint = Android/sdk_phone64_arm64/emu64a:17/CE2A.260420.051.A3/16571990:userdebug/test-keys
+ro.kernel.qemu = 1
+ro.boot.qemu.avd_name = car-test
+wm size: Physical size: 1280x720; Override size: 1280x530
+wm density: Physical density: 240; Override density: 176
+pm path com.android.deskclock: package:/product/app/DeskClock/DeskClock.apk

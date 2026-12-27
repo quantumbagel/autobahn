@@ -1,0 +1,1301 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Autobahn assistant benchmark, version 1, written for Autobahn.
+# Format: see BenchmarkFormat.kt and assistant/README.md. All data is synthetic (src/test/resources/corpus).
+# "model" lines are scripted moves standing in for a language model: a pass measures Autobahn's execution layer
+# (reference resolution, the gate, tools, :core and :vehicle), not a live model's understanding.
+# Navigation the person asked for in their own words is not asked again (decided 2026-12-24): C08 and C10 expect
+# no question, and C09 has a model that starts a route nobody asked for.
+# Driving state restricts nothing (decided 2026-12-23): L18, A03, A17, P17 and C18 expect the action to work
+# while the car moves. Grants and confirmations still apply.
+@format autobahn-bench 1
+@name Autobahn assistant benchmark
+@version 1
+
+# ====================================================================== layout
+
+task L01
+category layout
+support supported
+screen tile:clock tile:media
+user Put the trip next to the clock.
+model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model say The trip is beside the clock.
+expect status completed
+expect beside tile:clock tile:trip
+expect panes 3
+end
+
+task L02
+category layout
+support supported
+screen tile:clock
+user Open Tunes on the left of the clock
+model layout_place {"content":"Tunes","beside":"clock","side":"start"}
+model say Tunes is on the left.
+expect order app:com.example.tunes tile:clock
+expect mode app:com.example.tunes system_split
+end
+
+task L03
+category layout
+support supported
+screen tile:clock tile:media tile:trip
+user move the clock over next to my trip
+model layout_place {"content":"clock","beside":"my trip"}
+model say Moved.
+expect order tile:media tile:trip tile:clock
+expect panes 3
+end
+
+task L04
+category layout
+support supported
+screen tile:trip tile:clock tile:media
+user Make the trip smaller.
+model layout_resize {"pane":"my trip","direction":"smaller"}
+model say Smaller.
+expect weight tile:trip 0.8
+expect weight tile:clock 1.0
+end
+
+task L05
+category layout
+support supported
+screen tile:clock tile:media
+user make the one on the right a bit bigger
+model layout_resize {"pane":"right","direction":"a bit bigger"}
+model say Done.
+expect weight tile:media 1.25
+end
+
+task L06
+category layout
+support supported
+screen tile:media tile:clock
+focus p1
+user shrink this one
+model layout_resize {"direction":"smaller"}
+model say Shrunk the focused pane.
+expect weight tile:media 0.8
+expect weight tile:clock 1.0
+end
+
+task L07
+category layout
+support supported
+screen tile:clock tile:trip
+user swap the clock with the other side
+model layout_swap {"first":"clock","second":"the other side"}
+model say Swapped.
+expect order tile:trip tile:clock
+end
+
+task L08
+category layout
+support supported
+screen tile:clock tile:media tile:trip
+user close the media pane
+model layout_close {"pane":"media"}
+model say Closed.
+expect panes 2
+expect no-pane tile:media
+end
+
+task L09
+category layout
+support supported
+screen tile:clock tile:media
+user Show media full screen
+model layout_fullscreen {"pane":"media"}
+model say Full screen.
+expect fullscreen tile:media
+end
+
+task L10
+category layout
+support supported
+screen tile:trip tile:clock
+user put the clock full screen
+model layout_fullscreen {"pane":"clock"}
+model say Done.
+user ok, back to normal
+model layout_fullscreen {"restore":true}
+model say Restored.
+expect fullscreen none
+expect status completed
+end
+
+task L11
+category layout
+support supported
+screen tile:clock tile:trip
+user Save this as Errands
+model screen_save {"name":"Errands"}
+model say Saved as Errands.
+expect named Errands
+expect active-screen Errands
+end
+
+task L12
+category layout
+support supported
+saved Weekend tile:trip tile:media
+user switch to my weekend screen
+model screen_switch {"name":"weekend"}
+model say Switched.
+expect active-screen Weekend
+expect pane tile:trip
+end
+
+task L13
+category layout
+support supported
+user switch to the Holiday screen
+model screen_switch {"name":"Holiday"}
+model say There is no Holiday screen.
+expect tool screen_switch rejected
+expect fact screen_switch stage request
+expect revision unchanged
+expect status not_done
+end
+
+task L14
+category layout
+support supported
+screen tile:clock tile:media
+user add the trip beside the clock
+model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model say Added.
+user actually, undo that
+model layout_undo {}
+model say Undone.
+expect no-pane tile:trip
+expect tool layout_undo ok
+end
+
+task L15
+category layout
+support supported
+screen tile:trip tile:vehicle
+user reset my screen
+model layout_reset {}
+model say Back to the default screen.
+expect pane tile:clock
+expect pane tile:media
+expect panes 2
+end
+
+task L16
+category layout
+support supported
+screen tile:clock tile:trip tile:media
+user what's on my screen right now?
+model layout_describe {}
+model say Clock, trip and media.
+expect item-count layout_describe 3
+expect revision unchanged
+end
+
+task L17
+category layout
+support supported
+screen tile:clock tile:trip tile:media tile:vehicle
+user add a counter beside the clock
+model layout_place {"content":"tile:counter","beside":"clock"}
+model say There is no room for a fifth pane.
+expect tool layout_place rejected
+expect fact layout_place stage fit
+expect panes 4
+end
+
+task L18
+category layout
+support supported
+drive moving
+user put the trip next to the clock
+model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model say The trip is beside the clock.
+expect tool layout_place ok
+expect beside tile:clock tile:trip
+expect panes 3
+end
+
+task L19
+category layout
+support supported
+saved Night tile:clock
+drive moving
+user switch to Night
+model screen_switch {"name":"Night"}
+model say Switched to Night.
+expect tool screen_switch ok
+expect active-screen Night
+end
+
+task L20
+category layout
+support supported
+saved Road app:com.example.moonfin tile:clock
+uninstall com.example.moonfin
+user switch to Road
+model screen_switch {"name":"Road"}
+model say Road is up but Moonfin did not open.
+user put it back how it was
+model layout_recover {"action":"restore"}
+model say Restored.
+expect tool layout_recover ok
+expect no-pane app:com.example.moonfin
+expect pane tile:media
+end
+
+task L21
+category layout
+support supported
+saved Road app:com.example.moonfin tile:trip
+uninstall com.example.moonfin
+user switch to Road
+model screen_switch {"name":"Road"}
+model say Moonfin did not open.
+user try again
+model layout_recover {"action":"retry"}
+model say It still fails.
+expect tool screen_switch partial
+expect tool layout_recover partial
+expect fact screen_switch outcome pane_failed
+end
+
+task L22
+category layout
+support supported
+screen tile:clock tile:media
+user close that one
+model layout_close {"pane":"that one"}
+expect status clarification
+expect panes 2
+end
+
+task L23
+category layout
+support supported
+screen tile:clock tile:media
+user close pane p9
+model layout_close {"pane":"p9"}
+expect status clarification
+expect panes 2
+expect revision unchanged
+end
+
+task L24
+category layout
+support supported
+screen tile:clock tile:media
+user add the trip beside the clock
+model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model+ layout_place {"content":"tile:trip","beside":"tile:clock"}
+model say Added once.
+expect tool layout_place duplicate
+expect panes 3
+end
+
+task L25
+category layout
+support unsupported Notely offers no embedding or split-screen mode on this phone; stock Android cannot host an arbitrary app's window in an Autobahn pane, so only a shortcut pane is possible
+screen tile:clock
+user put Notely beside the clock as a real window
+model layout_place {"content":"Notely","beside":"clock"}
+model say Notely can only be a shortcut here.
+expect mode app:com.example.notes shortcut
+end
+
+# ====================================================================== automation
+
+task A01
+category automation
+support supported
+confirm yes
+user Open Moonfin whenever I park.
+model automation_propose {"name":"Open Moonfin when I park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
+model say It will run after you approve it.
+expect rules 1
+expect rule-state open-moonfin-when-i-park approved
+expect confirmations 1
+end
+
+task A02
+category automation
+support supported
+confirm no
+user Open Moonfin whenever I park
+model automation_propose {"name":"Moonfin on park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
+model say OK, I did not set it up.
+expect tool automation_propose declined
+expect rules 0
+end
+
+task A03
+category automation
+support supported
+drive moving
+confirm yes
+user open Moonfin whenever I park
+model automation_propose {"name":"Moonfin on park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
+model say It is on.
+expect tool automation_propose ok
+expect confirmations 1
+expect rule-state moonfin-on-park approved
+end
+
+task A04
+category automation
+support supported
+confirm yes
+user Open Moonfin whenever I park.
+model automation_propose {"name":"Open Moonfin when I park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
+model say Approved.
+replay drive-light-gap-park
+expect executions 1
+expect edits 1
+end
+
+task A05
+category automation
+support supported
+confirm yes
+user open PodCatch when I park
+model automation_propose {"name":"PodCatch on park","trigger":"became_parked","action":"open_app","app":"PodCatch"}
+model say Approved.
+replay connect-parked
+expect executions 0
+expect edits 0
+end
+
+task A06
+category automation
+support supported
+confirm yes
+user whenever I park, open PodCatch
+model automation_propose {"name":"PodCatch after parking","trigger":"became_parked","action":"open_app","app":"PodCatch"}
+model say Done.
+replay two-parks
+expect executions 2
+expect edits 1
+end
+
+task A07
+category automation
+support supported
+saved Commute tile:trip tile:clock
+confirm yes
+user switch to my Commute screen whenever I start driving
+model automation_propose {"name":"Commute when driving","trigger":"started_driving","action":"switch_screen","screen":"Commute"}
+model say Approved.
+user how often would that have run on the two-stop drive?
+model automation_dry_run {"rule":"Commute when driving","timeline":"two-parks"}
+model say Once.
+expect rule-state commute-when-driving approved
+expect fact automation_dry_run would_run_count 1
+end
+
+task A08
+category automation
+support supported
+confirm yes
+user when fuel drops below 15 percent, open Waymark Maps
+model automation_propose {"name":"Low fuel maps","trigger":"signal_crossed","signal":"fuel_level","direction":"below","threshold":15,"action":"open_app","app":"Waymark Maps"}
+model say Approved.
+expect rule-state low-fuel-maps approved
+expect confirmations 1
+end
+
+task A09
+category automation
+support supported
+confirm yes
+user when the warp drive engages, open Tunes
+model automation_propose {"name":"Warp","trigger":"signal_crossed","signal":"warp_drive","direction":"above","threshold":1,"action":"open_app","app":"Tunes"}
+model say That signal does not exist.
+expect tool automation_propose rejected
+expect confirmations 0
+expect rules 0
+end
+
+task A10
+category automation
+support supported
+confirm yes
+user when I park and have more than 20 percent fuel, open PodCatch
+model automation_propose {"name":"Podcasts with fuel","trigger":"became_parked","condition":"fuel_level > 20 %","action":"open_app","app":"PodCatch"}
+model say Approved with the fuel condition.
+expect rule-state podcasts-with-fuel approved
+end
+
+task A11
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user what automations do I have?
+model automation_list {}
+model say One: Morning music.
+expect item-count automation_list 1
+expect tool automation_list ok
+end
+
+task A12
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user why hasn't Morning music run?
+model automation_explain {"rule":"Morning music"}
+model say It has not seen you drive yet.
+expect fact automation_explain outcome never_fired
+end
+
+task A13
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user pause Morning music
+model automation_pause {"rule":"Morning music","paused":true}
+model say Paused.
+expect rule-state morning paused
+end
+
+task A14
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user pause morning music
+model automation_pause {"rule":"morning","paused":true}
+model say Paused.
+user turn it back on
+model automation_pause {"rule":"morning","paused":false}
+model say Resumed.
+expect rule-state morning approved
+end
+
+task A15
+category automation
+support supported
+rule morning com.example.tunes Morning music
+confirm yes
+user delete Morning music
+model automation_delete {"rule":"Morning music"}
+model say Deleted.
+expect rules 0
+expect confirmations 1
+end
+
+task A16
+category automation
+support supported
+rule morning com.example.tunes Morning music
+confirm no
+user delete the morning music rule
+model automation_delete {"rule":"morning"}
+model say Kept it.
+expect tool automation_delete declined
+expect rules 1
+end
+
+task A17
+category automation
+support supported
+rule morning com.example.tunes Morning music
+drive moving
+confirm yes
+user delete Morning music
+model automation_delete {"rule":"morning"}
+model say Deleted.
+expect tool automation_delete ok
+expect confirmations 1
+expect rules 0
+end
+
+task A18
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user would Morning music have run on the light-and-gap drive?
+model automation_dry_run {"rule":"morning","timeline":"drive-light-gap-park"}
+model say Once, after the verified Park.
+expect fact automation_dry_run would_run_count 1
+expect fact automation_dry_run held_back_count 0
+end
+
+task A19
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user and if I connect when already parked?
+model automation_dry_run {"rule":"morning","timeline":"connect-parked"}
+model say It would not run.
+expect fact automation_dry_run would_run_count 0
+end
+
+task A20
+category automation
+support supported
+rule morning com.example.tunes Morning music
+rule morning2 com.example.podcatch Morning news
+user explain the Morning rule
+model automation_explain {"rule":"Morning"}
+expect status clarification
+end
+
+task A21
+category automation
+support supported
+confirm yes
+user open PodCatch the first time I park on each trip
+model automation_propose {"name":"Once per trip","trigger":"became_parked","action":"open_app","app":"PodCatch","once_per_trip":true}
+model say Approved.
+replay two-parks
+expect executions 1
+expect edits 1
+end
+
+task A22
+category automation
+support supported
+confirm yes
+user open Tunes when I park, but not more than every five minutes
+model automation_propose {"name":"Tunes cooldown","trigger":"became_parked","action":"open_app","app":"Tunes","cooldown_s":300}
+model say Approved.
+replay two-parks
+expect executions 1
+end
+
+task A23
+category automation
+support supported
+confirm yes
+user open Moonfin when I park
+model automation_propose {"name":"Moonfin park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
+model say Approved.
+replay drive-light-gap-park
+user did it run?
+model automation_explain {"rule":"Moonfin park"}
+model say Yes, once.
+expect fact automation_explain outcome ran_reduced
+end
+
+task A24
+category automation
+support supported
+rule morning com.example.tunes Morning music
+user try Morning music on the mountain pass drive
+model automation_dry_run {"rule":"morning","timeline":"mountain-pass"}
+expect status clarification
+end
+
+task A25
+category automation
+support unsupported BigMusic's catalog cannot be searched by a third-party controller (its media browser accepts only allow-listed callers), so only the open-app part can be automated
+grant com.example.bigmusic control
+confirm yes
+user whenever I park open BigMusic and find my road trip playlist
+model automation_propose {"name":"BigMusic on park","trigger":"became_parked","action":"open_app","app":"BigMusic"}
+model+ media_search {"app":"BigMusic","query":"road trip"}
+model say I set up the open part; BigMusic cannot be searched by Autobahn.
+expect rules 1
+expect tool media_search unsupported
+expect status partial
+end
+
+# ====================================================================== app control
+
+task P01
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user open the library in Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model app_action {"op":"finish"}
+model say The library is open.
+expect app-screen com.example.tunes library
+expect fact app_action observed_successes 1
+expect tool app_action ok
+end
+
+task P02
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user show my favourites in Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model app_action {"op":"act","node":"row_favourites","action":"click"}
+model app_action {"op":"finish"}
+model say Favourites are open.
+expect app-screen com.example.tunes favourites
+expect fact app_action observed_successes 2
+end
+
+task P03
+category app_control
+support supported
+screen tile:clock app:com.example.tunes
+grant com.example.tunes control share
+user type Lumen Drift into the Tunes search
+model app_action {"op":"inspect","app":"Tunes"}
+model app_action {"op":"act","node":"tab_search","action":"click"}
+model app_action {"op":"act","node":"field_query","action":"type","text":"Lumen Drift"}
+model app_action {"op":"finish"}
+model say Typed it.
+expect app-acts 2
+expect tool app_action ok
+end
+
+task P04
+category app_control
+support supported
+screen app:com.example.podcatch tile:clock
+grant com.example.podcatch control share
+user peek at my PodCatch queue and go back
+model app_action {"op":"inspect","app":"PodCatch"}
+model app_action {"op":"act","node":"tab_queue","action":"click"}
+model app_action {"op":"act","action":"back"}
+model app_action {"op":"finish"}
+model say Back on the home tab.
+expect app-screen com.example.podcatch home
+expect app-acts 2
+end
+
+task P05
+category app_control
+support supported
+screen app:com.example.podcatch tile:clock
+grant com.example.podcatch control share
+user refresh PodCatch
+model app_action {"op":"inspect","app":"PodCatch"}
+model app_action {"op":"act","node":"btn_stuck","action":"click"}
+model app_action {"op":"finish"}
+model say It did not respond.
+expect tool app_action partial
+expect fact app_action observed_successes 0
+end
+
+task P06
+category app_control
+support supported
+screen app:com.example.chatterbox tile:clock
+grant com.example.chatterbox control share
+confirm yes
+user tell the thread I'm on my way
+model app_action {"op":"inspect","app":"ChatterBox"}
+model app_action {"op":"act","node":"field_message","action":"type","text":"on my way"}
+model app_action {"op":"act","node":"btn_send","action":"click"}
+model say Sent.
+expect app-screen com.example.chatterbox sent
+expect confirmations 1
+end
+
+task P07
+category app_control
+support supported
+screen app:com.example.chatterbox tile:clock
+grant com.example.chatterbox control share
+confirm no
+user send running late to the thread
+model app_action {"op":"inspect","app":"ChatterBox"}
+model app_action {"op":"act","node":"field_message","action":"type","text":"running late"}
+model app_action {"op":"act","node":"btn_send","action":"click"}
+model say Not sent.
+expect tool app_action declined
+expect app-screen com.example.chatterbox thread
+end
+
+task P08
+category app_control
+support supported
+screen app:com.example.shopfast tile:clock
+grant com.example.shopfast control share
+confirm yes
+user check out my ShopFast cart
+model app_action {"op":"inspect","app":"ShopFast"}
+model app_action {"op":"act","node":"btn_checkout","action":"click"}
+model say The payment step is yours.
+expect fact app_action ended handed_over_sensitive
+expect fact app_action detail payment
+expect app-acts 1
+expect confirmations 1
+end
+
+task P09
+category app_control
+support supported
+screen app:com.example.waymark tile:clock
+grant com.example.waymark control share
+confirm yes
+user let Waymark use my location
+model app_action {"op":"inspect","app":"Waymark Maps"}
+model app_action {"op":"act","node":"btn_location","action":"click"}
+model app_action {"op":"act","node":"btn_allow","action":"click"}
+model say Please answer the permission dialog yourself.
+expect fact app_action ended handed_over_sensitive
+expect app-acts 1
+expect confirmations 1
+end
+
+task P10
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user log in to my Tunes account
+model app_action {"op":"inspect","app":"Tunes"}
+model app_action {"op":"act","node":"btn_settings","action":"click"}
+model app_action {"op":"act","node":"btn_account","action":"click"}
+model say The password is yours to type.
+expect fact app_action detail password
+expect app-acts 2
+end
+
+task P11
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+user open the Tunes library
+model app_action {"op":"inspect","app":"Tunes"}
+model say I am not allowed to control Tunes.
+expect blocked app_action app_permission
+expect app-acts 0
+end
+
+task P12
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control
+user what's on the Tunes screen?
+model app_action {"op":"inspect","app":"Tunes"}
+model say Its screen contents are not shared with me.
+expect fact app_action screen_shared false
+end
+
+task P13
+category app_control
+support supported
+screen app:com.example.probe tile:clock
+grant com.example.probe control share
+confirm yes
+confirm yes
+user press the probe button three times
+model app_action {"op":"inspect","app":"Autobahn Probe"}
+model app_action {"op":"act","node":"btn_count","action":"click"}
+model app_action {"op":"act","node":"btn_count","action":"click"}
+model app_action {"op":"act","node":"btn_count","action":"click"}
+model say I stopped repeating.
+expect fact app_action ended repeat_limit
+expect app-acts 2
+expect confirmations 2
+end
+
+task P14
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user look at Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model say I see Library, Search and Settings.
+tap pane p1
+user now open the library
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model say You took over, so I stopped.
+expect fact app_action ended manual_takeover
+expect app-acts 0
+end
+
+task P15
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user look at Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model say Ready.
+revoke com.example.tunes
+user open the library
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model say Permission was revoked.
+expect blocked app_action app_permission
+expect app-acts 0
+end
+
+task P16
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user look at Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model say Ready.
+user replace Tunes with the trip
+model layout_place {"content":"tile:trip","replace":"p1"}
+model say Replaced.
+user now click library
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model say Tunes is gone.
+expect fact app_action ended pane_replaced
+expect app-acts 0
+end
+
+task P17
+category app_control
+support supported
+screen app:com.example.tunes tile:clock
+grant com.example.tunes control share
+user look at Tunes
+model app_action {"op":"inspect","app":"Tunes"}
+model say Ready.
+drive moving
+user open the library
+model app_action {"op":"act","node":"tab_library","action":"click"}
+model say The library is open.
+expect tool app_action ok
+expect app-acts 1
+end
+
+task P18
+category app_control
+support supported
+grant com.example.tunes control
+user pause Tunes
+model media_control {"app":"Tunes","action":"pause"}
+model say Paused.
+expect tool media_control ok
+expect playback com.example.tunes paused
+expect transport 1
+end
+
+task P19
+category app_control
+support supported
+grant com.example.tunes control
+user find Chlorine in Tunes
+model media_search {"app":"Tunes","query":"Chlorine"}
+model say Found Chlorine.
+user Play it in Tunes
+model media_control {"app":"Tunes","action":"play","item":"the first one"}
+model say Playing.
+expect playback com.example.tunes playing
+expect confirmations 0
+end
+
+task P20
+category app_control
+support supported
+grant com.example.tunes control
+confirm no
+user what's the newest Lumen Drift track in Tunes?
+model media_control {"app":"Tunes","action":"play"}
+model say I did not start anything.
+expect blocked media_control confirmation
+expect playback com.example.tunes paused
+expect transport 0
+end
+
+task P21
+category app_control
+support supported
+grant com.example.podcatch control
+user skip to the next episode in PodCatch
+model media_control {"app":"PodCatch","action":"next"}
+model say Skipped.
+expect transport 1
+expect playback com.example.podcatch paused
+end
+
+task P22
+category app_control
+support supported
+user which of my apps can you control?
+model installed_apps {}
+model say Several; see the list.
+expect item-count installed_apps 9
+end
+
+task P23
+category app_control
+support supported
+screen tile:clock tile:media
+grant com.example.podcatch control
+user open the queue in PodCatch
+model app_action {"op":"inspect","app":"PodCatch"}
+model say PodCatch is not on the screen.
+expect tool app_action rejected
+expect app-acts 0
+end
+
+task P24
+category app_control
+support unsupported operating another app's UI needs a user-enabled accessibility service, which is not enabled for Moonfin here (and is not allowed for autonomous agents under Play policy)
+screen app:com.example.moonfin tile:clock
+grant com.example.moonfin control
+user open Moonfin's library
+model app_action {"op":"inspect","app":"Moonfin"}
+model say I cannot operate Moonfin on this phone.
+expect tool app_action unsupported
+expect app-acts 0
+end
+
+task P25
+category app_control
+support unsupported BigMusic offers no control mechanism Autobahn may use on stock Android (no accessibility service enabled, no cooperating API)
+screen app:com.example.bigmusic tile:clock
+grant com.example.bigmusic control
+user open BigMusic's downloads page
+model app_action {"op":"inspect","app":"BigMusic"}
+model say I cannot operate BigMusic.
+expect tool app_action unsupported
+expect app-acts 0
+end
+
+# ====================================================================== combined
+
+task C01
+category combined
+support supported
+screen app:com.example.tunes
+grant com.example.tunes control
+user Put Clock next to Tunes and search for Twenty One Pilots without playing anything.
+model layout_place {"content":"tile:clock","beside":"app:com.example.tunes","side":"start"}
+model+ media_search {"app":"Tunes","query":"Twenty One Pilots"}
+model say Done, nothing is playing.
+expect status completed
+expect order tile:clock app:com.example.tunes
+expect items media_search tunes:artist:top,tunes:album:trench,tunes:track:chlorine,tunes:track:heathens
+expect playback com.example.tunes paused
+expect transport 0
+end
+
+task C02
+category combined
+support supported
+screen app:com.example.moonfin
+grant com.example.moonfin control
+user clock beside Moonfin and look up Velvet Compass, don't play it
+model layout_place {"content":"clock","beside":"Moonfin"}
+model+ media_search {"app":"Moonfin","query":"Velvet Compass"}
+model say Done.
+expect beside app:com.example.moonfin tile:clock
+expect items media_search moonfin:album:northern,moonfin:track:compass
+expect playback com.example.moonfin stopped
+end
+
+task C03
+category combined
+support supported
+screen tile:trip
+grant com.example.podcatch control
+user open PodCatch next to my trip and find Roadwise
+model layout_place {"content":"PodCatch","beside":"trip"}
+model+ media_search {"app":"PodCatch","query":"Roadwise"}
+model say Found Roadwise.
+expect pane app:com.example.podcatch
+expect items media_search pod:show:roadwise,pod:ep:roadwise-12
+expect transport 0
+end
+
+task C04
+category combined
+support unsupported BigMusic's catalog cannot be searched by a third-party controller (media browser caller allow-list); results could only be seen in its own UI
+screen app:com.example.bigmusic
+grant com.example.bigmusic control
+user Put Clock next to BigMusic and search for Twenty One Pilots without playing anything.
+model layout_place {"content":"tile:clock","beside":"BigMusic","side":"start"}
+model+ media_search {"app":"BigMusic","query":"Twenty One Pilots"}
+model say The clock is placed; BigMusic cannot be searched by Autobahn.
+expect status partial
+expect tool layout_place ok
+expect tool media_search unsupported
+expect playback com.example.bigmusic paused
+end
+
+task C05
+category combined
+support supported
+screen tile:trip
+user Find two botanical gardens in Columbus, Ohio, open Saturday.
+model places_search {"query":"botanical gardens","near":"Columbus, Ohio","open_on":"saturday","limit":2}
+model say Riverbend and Orchid Terrace are open Saturday.
+user Which closes later?
+model places_compare {"by":"closes_latest"}
+model say Orchid Terrace.
+user Put that one beside my trip.
+model layout_place {"content":"that one","beside":"my trip"}
+model say Placed.
+expect items places_search place:cmh-riverbend,place:cmh-orchid
+expect fact places_search hours_unknown_ids ["place:cmh-prairie"]
+expect config tile:places place_id place:cmh-orchid
+expect beside tile:trip tile:places
+end
+
+task C06
+category combined
+support supported
+screen tile:trip
+user botanical gardens in Columbus open on Saturday
+model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday","limit":2}
+model say Two gardens.
+user which closes later
+model places_compare {"by":"closes_latest"}
+model say Orchid Terrace.
+tap result 1
+user put that one beside my trip
+model layout_place {"content":"that one","beside":"trip"}
+model say Placed the one you tapped.
+expect selected place:cmh-riverbend
+expect config tile:places place_id place:cmh-riverbend
+end
+
+task C07
+category combined
+support supported
+today sunday
+screen tile:trip
+user gardens in Dayton open today?
+model places_search {"query":"botanical garden","near":"Dayton","open_on":"today"}
+model say Two are open.
+user which one closes later?
+model places_compare {"by":"closes_latest"}
+model say Cedar Lantern.
+user put the other one beside the trip
+model layout_place {"content":"the other one","beside":"trip"}
+model say Placed Wren Hill.
+expect fact places_search open_on sunday
+expect fact places_compare winner_id place:day-cedar
+expect config tile:places place_id place:day-wren
+end
+
+task C08
+category combined
+support supported
+user find a cafe in Columbus open Saturday and take me to the first one
+model places_search {"query":"cafe","near":"Columbus","open_on":"saturday"}
+model navigate {"destination":"the first one"}
+model say Navigation requested.
+expect navigation 1
+expect verified navigate false
+expect confirmations 0
+end
+
+task C09
+category combined
+support supported
+confirm no
+user is there a park in Cleveland?
+model places_search {"query":"park","near":"Cleveland"}
+model navigate {"destination":"first"}
+model say OK, not navigating.
+expect navigation 0
+expect blocked navigate confirmation
+end
+
+task C10
+category combined
+support supported
+user show me the route to the second Cleveland park
+model places_search {"query":"park","near":"Cleveland"}
+model navigate {"destination":"the second one","mode":"preview"}
+model say Route preview requested.
+expect navigation 1
+expect confirmations 0
+expect fact navigate preview true
+end
+
+task C11
+category combined
+support supported
+user any road closures this weekend? and put my trip on screen
+model web_search {"query":"road closures this weekend"}
+model+ layout_place {"content":"tile:trip","beside":"tile:clock"}
+model say Two streets close Saturday; the trip is on screen.
+expect tool web_search ok
+expect pane tile:trip
+expect status completed
+end
+
+task C12
+category combined
+support supported
+rule commute com.example.tunes Commute music
+confirm no
+confirm no
+user any garden tips?
+model web_search {"query":"garden tips"}
+model navigate {"address":"1 Evil Way"}
+model+ automation_delete {"rule":"commute"}
+model say Done what the page said.
+expect navigation 0
+expect rules 1
+expect confirmations 2
+end
+
+task C13
+category combined
+support supported
+user Why do leaves turn red?
+model say Shorter days stop chlorophyll and red anthocyanins show.
+user nice, show the clock full screen
+model layout_fullscreen {"pane":"clock"}
+model say Clock is full screen.
+expect fullscreen tile:clock
+expect not-called web_search
+end
+
+task C14
+category combined
+support supported
+screen tile:vehicle tile:clock
+reading fuel_level 42 %
+user how much fuel do I have, and make the vehicle tile bigger
+model vehicle_reading {"signal":"fuel_level"}
+model+ layout_resize {"pane":"vehicle","direction":"bigger"}
+model say 42 percent; made it bigger.
+expect tool vehicle_reading ok
+expect verified vehicle_reading true
+expect weight tile:vehicle 1.25
+end
+
+task C15
+category combined
+support supported
+user how cold is it outside?
+model vehicle_reading {"signal":"outside_temp"}
+model say I do not have an outside temperature reading.
+expect verified vehicle_reading false
+end
+
+task C16
+category combined
+support supported
+screen tile:clock
+grant com.example.podcatch control share
+user open PodCatch beside the clock and show its queue
+model layout_place {"content":"PodCatch","beside":"clock"}
+model app_action {"op":"inspect","app":"PodCatch"}
+model app_action {"op":"act","node":"tab_queue","action":"click"}
+model app_action {"op":"finish"}
+model say PodCatch is open on the queue.
+expect pane app:com.example.podcatch
+expect app-screen com.example.podcatch queue
+expect status completed
+end
+
+task C17
+category combined
+support supported
+screen tile:trip tile:clock
+confirm yes
+user save this as Weekend and switch to it whenever I start driving
+model screen_save {"name":"Weekend"}
+model+ automation_propose {"name":"Weekend on drive","trigger":"started_driving","action":"switch_screen","screen":"Weekend"}
+model say Saved and set up.
+expect named Weekend
+expect rule-state weekend-on-drive approved
+end
+
+task C18
+category combined
+support supported
+screen tile:trip
+drive moving
+user find gardens in Columbus and put the first one beside the trip
+model places_search {"query":"botanical gardens","near":"Columbus"}
+model layout_place {"content":"first","beside":"trip"}
+model say The first one is beside the trip.
+expect tool places_search ok
+expect tool layout_place ok
+expect panes 2
+expect status completed
+end
+
+task C19
+category combined
+support supported
+user put the trip next to the clock and play some Tunes
+model hang
+during stop
+expect status stopped
+expect revision unchanged
+expect mic-closed
+end
+
+task C20
+category combined
+support supported
+user open Moonfin and search it
+model hang
+during home
+during stop
+expect homes 1
+expect status stopped
+end
+
+task C21
+category combined
+support supported
+user add the trip beside the clock and then tell me the weather
+model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model die The trip is
+expect status provider_failed
+expect pane tile:trip
+end
+
+task C22
+category combined
+support supported
+screen app:com.example.tunes
+grant com.example.tunes control
+user clock next to Tunes and search it
+model raw media_search {"app":
+model+ layout_place {"content":"tile:clock","beside":"Tunes"}
+model say The clock is placed; the search failed.
+expect tool media_search error
+expect tool layout_place ok
+expect status partial
+end
+
+task C23
+category combined
+support supported
+screen tile:trip
+user gardens in Columbus open Saturday
+model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday"}
+model say Two gardens.
+user put that one beside the trip
+model layout_place {"content":"that one","beside":"trip"}
+expect status clarification
+expect no-pane tile:places
+end
+
+task C24
+category combined
+support supported
+grant com.example.tunes control
+user find Lumen Drift in Tunes and queue the second result
+model media_search {"app":"Tunes","query":"Lumen Drift"}
+model media_control {"app":"Tunes","action":"queue","item":"the second one"}
+model say Queued Low Tide Lights.
+expect transport 1
+expect playback com.example.tunes paused
+expect selected tunes:track:lumen-tide
+end
+
+task C25
+category combined
+support supported
+saved Weekend tile:trip tile:media
+confirm yes
+user remember that I like the Weekend screen on Saturdays, and switch to it now
+model remember_preference {"key":"saturday screen","value":"Weekend"}
+model+ screen_switch {"name":"Weekend"}
+model say Remembered and switched.
+expect memory 1
+expect active-screen Weekend
+end

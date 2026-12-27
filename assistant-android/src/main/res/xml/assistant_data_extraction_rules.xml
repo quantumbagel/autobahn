@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Backup exclusions for the assistant (Android 12+). Reference this file from the app's android:dataExtractionRules,
+  or copy its <exclude> lines into the app's own rules. Sealed keys and kept preferences live under
+  noBackupFilesDir/assistant, which Android never backs up; the Keystore keys that open them cannot leave the device.
+  The settings file below holds no secret, but per-app grants belong to this phone, so it stays out too.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="autobahn_assistant.xml" />
+        <exclude domain="root" path="no_backup/assistant" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="autobahn_assistant.xml" />
+        <exclude domain="root" path="no_backup/assistant" />
+    </device-transfer>
+</data-extraction-rules>

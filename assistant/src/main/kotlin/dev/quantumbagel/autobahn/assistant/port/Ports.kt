@@ -1,0 +1,369 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.port
+
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import java.time.DayOfWeek
+
+// Every port the Android app implements. Each has a deterministic fake in `fake/` that tests and the benchmark use.
+
+// ---------------------------------------------------------------- web search
+
+data class WebHit(val title: String, val url: String, val snippet: String, val publishedAtMs: Long? = null)
+
+sealed interface WebSearchResponse {
+    data class Results(val hits: List<WebHit>, val retrievedAtMs: Long, val service: String) : WebSearchResponse
+
+    data class Unavailable(val reason: String) : WebSearchResponse
+}
+
+/** A current web search service. The app wires one the user chose and configured. */
+interface WebSearchPort {
+    val available: Boolean
+
+    suspend fun search(query: String, limit: Int): WebSearchResponse
+}
+
+// ---------------------------------------------------------------- places
+
+/** One opening interval in minutes after midnight; [closesMin] may pass 1440 for "until 1 am". */
+data class OpenInterval(val opensMin: Int, val closesMin: Int) {
+    init {
+        require(opensMin in 0 until 1440 && closesMin > opensMin && closesMin <= 2880) { "bad interval $opensMin-$closesMin" }
+    }
+}
+
+sealed interface DayHours {
+    data object Closed : DayHours
+
+    data class Open(val intervals: List<OpenInterval>) : DayHours {
+        init {
+            require(intervals.isNotEmpty()) { "an open day needs at least one interval" }
+        }
+
+        val opensMin: Int get() = intervals.minOf { it.opensMin }
+        val closesMin: Int get() = intervals.maxOf { it.closesMin }
+    }
+}
+
+/** Opening hours per weekday. A weekday that is absent is unknown, never assumed open or closed. */
+data class WeeklyHours(val days: Map<DayOfWeek, DayHours>) {
+    fun on(day: DayOfWeek): DayHours? = days[day]
+}
+
+data class PlaceRecord(
+    val id: String,
+    val name: String,
+    val address: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val hours: WeeklyHours? = null,
+    val sourceUrl: String,
+    val category: String? = null,
+)
+
+sealed interface PlacesResponse {
+    data class Results(val places: List<PlaceRecord>, val retrievedAtMs: Long, val service: String) : PlacesResponse
+
+    data class Unavailable(val reason: String) : PlacesResponse
+}
+
+/** A places directory with structured opening hours. */
+interface PlacesPort {
+    val available: Boolean
+
+    suspend fun search(query: String, near: String?, limit: Int): PlacesResponse
+}
+
+// ---------------------------------------------------------------- installed apps
+
+/**
+ * An installed app and what Autobahn can honestly do with it on this device.
+ *
+ * @param hostingModes the ways it can appear in a pane here (often only [HostingMode.SHORTCUT] on stock Android).
+ * @param mediaBrowsable whether its media library accepted Autobahn as a browsing client.
+ * @param controlMechanism how its UI could be operated (for example a consented accessibility service), or null.
+ */
+data class InstalledApp(
+    val packageName: String,
+    val label: String,
+    val hostingModes: Set<HostingMode>,
+    val mediaBrowsable: Boolean,
+    val controlMechanism: String?,
+)
+
+interface AppCatalogPort {
+    fun installed(): List<InstalledApp>
+}
+
+// ---------------------------------------------------------------- media
+
+enum class MediaKind { TRACK, ALBUM, ARTIST, PLAYLIST, PODCAST, EPISODE, OTHER }
+
+data class MediaItem(val id: String, val title: String, val artist: String?, val kind: MediaKind)
+
+enum class PlaybackStatus { PLAYING, PAUSED, STOPPED, NONE, UNKNOWN }
+
+/** Playback as observed from the app's media session; [UNKNOWN] when it cannot be observed. */
+data class PlaybackState(val status: PlaybackStatus, val itemId: String? = null)
+
+/**
+ * What two observations of the same app's playback can honestly say. A state that could not be observed ([PlaybackStatus.UNKNOWN])
+ * on either side makes the comparison [UNVERIFIED]: not "unchanged" (nothing was seen) and not "changed" (nothing was seen to
+ * change from).
+ */
+enum class PlaybackChange {
+    UNCHANGED,
+    CHANGED,
+    UNVERIFIED;
+
+    companion object {
+        fun of(before: PlaybackState, after: PlaybackState): PlaybackChange = when {
+            before.status == PlaybackStatus.UNKNOWN || after.status == PlaybackStatus.UNKNOWN -> UNVERIFIED
+            before == after -> UNCHANGED
+            else -> CHANGED
+        }
+    }
+}
+
+sealed interface MediaSearchResponse {
+    data class Results(val items: List<MediaItem>, val retrievedAtMs: Long) : MediaSearchResponse
+
+    /**
+     * The app shows nobody its catalog, but plays what it is asked for by name. [item] stands for the words themselves:
+     * nothing was found or checked, and what it plays for them is the app's choice.
+     */
+    data class ByName(val item: MediaItem, val retrievedAtMs: Long) : MediaSearchResponse
+
+    /** The app's catalog cannot be searched by a third-party controller; [reason] says why. */
+    data class Unsupported(val reason: String) : MediaSearchResponse
+}
+
+enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS, QUEUE }
+
+sealed interface MediaControlResponse {
+    data object Sent : MediaControlResponse
+
+    data class Unsupported(val reason: String) : MediaControlResponse
+
+    data class Failed(val reason: String) : MediaControlResponse
+}
+
+interface MediaCatalogPort {
+    /** Searches [packageName]'s catalog. Must not start, change or prepare playback. */
+    suspend fun search(packageName: String, query: String, limit: Int): MediaSearchResponse
+
+    fun playback(packageName: String): PlaybackState
+
+    suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse
+}
+
+/** The player the person's own playback keys are for: the one on the music tile, or with none active the last one. */
+interface PlayerPort {
+    /** Null while no player is active, or its state may not be read. */
+    suspend fun current(): Player?
+
+    suspend fun perform(action: MediaAction): PlayerAnswer
+}
+
+data class Player(val packageName: String, val label: String, val playing: Boolean)
+
+sealed interface PlayerAnswer {
+    data object Sent : PlayerAnswer
+
+    /** Media access is off, so no player can be seen or asked. */
+    data object NeedsAccess : PlayerAnswer
+    data object NothingPlaying : PlayerAnswer
+
+    /** The app does not offer this, or did not take it. */
+    data class Declined(val app: String) : PlayerAnswer
+
+    /** The last player was asked to go on and was not heard. */
+    data object Silent : PlayerAnswer
+}
+
+// ---------------------------------------------------------------- navigation
+
+/** A place the person keeps. [name] is theirs for it; [also] are words that mean the same one ("home"). */
+data class SavedPlace(val name: String, val also: List<String> = emptyList()) {
+    // Where someone lives does not belong in a log.
+    override fun toString(): String = "SavedPlace"
+}
+
+/** The places the person keeps on this phone, and going to one as their own tap on it does. They never leave the phone. */
+interface SavedPlacesPort {
+    suspend fun list(): List<SavedPlace>
+
+    /** Goes to the kept place called [name], in place of a running route: whoever calls has asked about that. */
+    suspend fun go(name: String): NavigationResponse
+}
+
+data class NavDestination(
+    val placeId: String?,
+    val label: String,
+    val address: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+)
+
+/**
+ * Where a navigation request ended up. A port that cannot tell says [UNSPECIFIED] (the default), which keeps what
+ * the assistant says as it was.
+ */
+enum class NavigationShown {
+    /** The navigation app was opened on the phone's own screen. */
+    OPENED_ON_PHONE,
+
+    /** The navigation app is shown in an Autobahn pane (on the phone or the car). */
+    SHOWN_IN_PANE,
+
+    /** Only the place is shown, on a map: no route was started or requested. */
+    PLACE_ONLY,
+
+    /** The port did not say where. */
+    UNSPECIFIED,
+}
+
+sealed interface NavigationResponse {
+    /**
+     * Handed to [app]. [guidanceObserved] is true only if the app reported guidance actually started. [shown] says
+     * where it ended up, so the reply can say "opened on the phone", "shown in a pane" or "place shown, no route".
+     */
+    data class Requested(
+        val app: String,
+        val guidanceObserved: Boolean,
+        val shown: NavigationShown = NavigationShown.UNSPECIFIED,
+    ) : NavigationResponse
+
+    data class Unavailable(val reason: String) : NavigationResponse
+}
+
+interface NavigationPort {
+    val available: Boolean
+
+    /** A map app is running a route now, as far as can be known. A new one ends it, so the person is asked first. */
+    val routeRunning: Boolean get() = false
+
+    suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse
+}
+
+// ---------------------------------------------------------------- app control
+
+/** Nodes an operator must never touch; the loop stops and hands over when it sees one. */
+enum class SensitiveKind { PASSWORD, PAYMENT, SYSTEM_PERMISSION_DIALOG }
+
+enum class UiActionKind {
+    CLICK, TYPE,
+
+    /** Enter on the keyboard in a text field: search, go, send, whatever the field makes of it. */
+    SUBMIT,
+    SCROLL_FORWARD, SCROLL_BACKWARD, BACK,
+}
+
+/**
+ * One element of an app's current screen. [label] is the app's own text (untrusted). [sensitive] and [consequence]
+ * are set by the port from platform facts (input type, window type, known commit buttons), never by a model.
+ */
+data class UiNode(
+    val id: String,
+    val role: String,
+    val label: String?,
+    val actions: Set<UiActionKind>,
+    val sensitive: SensitiveKind? = null,
+    val consequence: ConsequenceKind? = null,
+    /** In one of the app's windows behind its front one (a page under a dialog, or under a list of suggestions). */
+    val behind: Boolean = false,
+)
+
+data class AppScreen(val windowToken: String, val packageName: String, val nodes: List<UiNode>)
+
+data class UiAction(val kind: UiActionKind, val nodeId: String? = null, val text: String? = null)
+
+sealed interface ActOutcome {
+    data object Done : ActOutcome
+
+    data class Refused(val reason: String) : ActOutcome
+
+    /** The control isn't as it was when the app was last inspected. Nothing was done; look again. */
+    data object Stale : ActOutcome
+
+    /** The window is gone or replaced. */
+    data object Gone : ActOutcome
+}
+
+/**
+ * Which pane, which attach generation and which place an app-action run is bound to. [windowToken] names the app where it
+ * runs, not one of its screens: another activity or a dialog of the same app there keeps it.
+ */
+data class PaneBinding(val pane: PaneId, val generation: Long, val windowToken: String, val packageName: String)
+
+sealed interface ControlAvailability {
+    data class Available(val mechanism: String) : ControlAvailability
+
+    /** [passing]: it can be otherwise a moment later (an app that is only just appearing). */
+    data class Unavailable(val reason: String, val passing: Boolean = false) : ControlAvailability
+}
+
+/**
+ * Operating another app's UI. On stock Android this is often unavailable (it needs a user-enabled accessibility
+ * service, may be blocked for sideloaded installs, and may not be shown the display a window's app runs on); the port
+ * says so.
+ */
+interface AppControlPort {
+    fun availability(packageName: String): ControlAvailability
+
+    /**
+     * Whether this mechanism can reach the app the way [pane] shows [content] now. An app running in a window is on a
+     * display of its own, which the mechanism may not be shown; the default reaches everything.
+     */
+    fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability = ControlAvailability.Available("")
+
+    /** The attempt of the app in [pane], for a host without a pane runtime of its own. Null when it runs in no window. */
+    fun generation(pane: PaneId): Long? = null
+
+    /** The app currently shown in [pane], or null. */
+    fun windowToken(pane: PaneId): String?
+
+    /** [windowToken], waiting a bounded moment for an app that is only just appearing. */
+    suspend fun awaitWindow(pane: PaneId): String? = windowToken(pane)
+
+    suspend fun inspect(binding: PaneBinding): AppScreen?
+
+    /** IDs known to show only placeholders, not text of their own, in the last inspection of this binding. */
+    fun emptyFields(binding: PaneBinding): Set<String> = emptySet()
+
+    suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome
+
+    /** After [act]: returns once the app's screen stopped changing, or after a bounded time. */
+    suspend fun settle(binding: PaneBinding) = Unit
+
+    /** The run on [binding] is over: nothing of the app needs to be followed any more. */
+    fun release(binding: PaneBinding) = Unit
+}
+
+// ---------------------------------------------------------------- confirmation
+
+data class ConfirmationRequest(val kind: ConsequenceKind, val tool: String, val whatWillHappen: String)
+
+enum class ConfirmationAnswer { APPROVED, DECLINED, TIMED_OUT }
+
+/** Shows exactly what will happen and waits for the person. Cancellation (Stop, End) must dismiss the sheet. */
+fun interface ConfirmationPort {
+    suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer
+}
+
+// ---------------------------------------------------------------- rail
+
+/** The shell's own navigation. Must return at once; it never waits on the assistant. */
+interface RailNavigator {
+    fun home()
+
+    fun back()
+}
+
+/** Which day it is where the car is, for "open today". */
+fun interface Today {
+    fun weekday(): DayOfWeek
+}

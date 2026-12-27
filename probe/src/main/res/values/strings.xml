@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="probe_name" translatable="false">Autobahn probe</string>
+    <string name="embeddable_label" translatable="false">probe (embeddable)</string>
+    <string name="plain_label" translatable="false">probe (plain)</string>
+</resources>

@@ -1,0 +1,1249 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.app
+
+import android.app.Application
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.res.Configuration
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import android.provider.Settings
+import android.text.format.DateFormat
+import dev.quantumbagel.autobahn.MainActivity
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.car.CarProjection
+import dev.quantumbagel.autobahn.car.CarProjectionConfig
+import dev.quantumbagel.autobahn.car.CarUi
+import dev.quantumbagel.autobahn.car.identity.AndroidIdentityVault
+import dev.quantumbagel.autobahn.car.identity.IdentityVault
+import dev.quantumbagel.autobahn.car.input.CarKeyListener
+import dev.quantumbagel.autobahn.car.input.MediaKey
+import dev.quantumbagel.autobahn.car.input.TalkEvent
+import dev.quantumbagel.autobahn.car.output.Load
+import dev.quantumbagel.autobahn.carlink.CarCoordinator
+import dev.quantumbagel.autobahn.carlink.CarKeyIntents
+import dev.quantumbagel.autobahn.carlink.CarLinkBridge
+import dev.quantumbagel.autobahn.carlink.CarLinkListener
+import dev.quantumbagel.autobahn.carlink.CarMediaKeys
+import dev.quantumbagel.autobahn.carlink.CarPictures
+import dev.quantumbagel.autobahn.carlink.CarPreferences
+import dev.quantumbagel.autobahn.carlink.CarSource
+import dev.quantumbagel.autobahn.carlink.SessionIds
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
+import dev.quantumbagel.autobahn.carlink.awaitOpened
+import dev.quantumbagel.autobahn.carlink.carLoad
+import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.mounted.OpenOnPower
+import dev.quantumbagel.autobahn.prefs.StartChoice
+import dev.quantumbagel.autobahn.ui.CarDashboard
+import dev.quantumbagel.autobahn.ui.CarPictureHost
+import dev.quantumbagel.autobahn.assistant.android.AssistantAndroid
+import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
+import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.talk.AppWindowsHosting
+import dev.quantumbagel.autobahn.talk.AssistantHost
+import dev.quantumbagel.autobahn.talk.AutomationPorts
+import dev.quantumbagel.autobahn.talk.CarAudioBridge
+import dev.quantumbagel.autobahn.talk.CarAudioLink
+import dev.quantumbagel.autobahn.talk.KeptPlaces
+import dev.quantumbagel.autobahn.talk.KeysPlayer
+import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
+import kotlinx.coroutines.flow.MutableStateFlow
+import dev.quantumbagel.autobahn.drive.GearSettings
+import dev.quantumbagel.autobahn.drive.LazyGearDeliveryStore
+import dev.quantumbagel.autobahn.link.message.AudioConfig
+import dev.quantumbagel.autobahn.car.service.CarAudioFormats
+import dev.quantumbagel.autobahn.vehicle.policy.FileGearDeliveryStore
+import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.provider.Verbosity
+import dev.quantumbagel.autobahn.profiles.AndroidAppKinds
+import dev.quantumbagel.autobahn.profiles.AssistantPreferencesPort
+import dev.quantumbagel.autobahn.profiles.AutomaticBackup
+import dev.quantumbagel.autobahn.profiles.DocumentBackupFolder
+import dev.quantumbagel.autobahn.profiles.SharedPreferencesAutomaticBackupStore
+import dev.quantumbagel.autobahn.profiles.LayoutShareSheet
+import dev.quantumbagel.autobahn.profiles.LayoutSharing
+import dev.quantumbagel.autobahn.profiles.PersonalSettings
+import dev.quantumbagel.autobahn.profiles.ProfileApp
+import dev.quantumbagel.autobahn.profiles.ProfilePlace
+import dev.quantumbagel.autobahn.profiles.ProfileAssistant
+import dev.quantumbagel.autobahn.profiles.exported
+import dev.quantumbagel.autobahn.profiles.import
+import dev.quantumbagel.autobahn.profiles.ProfileService
+import dev.quantumbagel.autobahn.profiles.ProfilesController
+import dev.quantumbagel.autobahn.theme.WallpaperStore
+import dev.quantumbagel.autobahn.theme.AndroidImages
+import dev.quantumbagel.autobahn.home.AppPaneIntent
+import dev.quantumbagel.autobahn.panes.AppPaneControllers
+import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
+import dev.quantumbagel.autobahn.banners.SpokenMessages
+import dev.quantumbagel.autobahn.banners.TalkActivity
+import dev.quantumbagel.autobahn.banners.VoiceTurn
+import dev.quantumbagel.autobahn.banners.androidMessageEar
+import dev.quantumbagel.autobahn.banners.androidMessageVoice
+import dev.quantumbagel.autobahn.banners.homeBanners
+import dev.quantumbagel.autobahn.banners.phoneCalls
+import dev.quantumbagel.autobahn.banners.talkActivity
+import dev.quantumbagel.autobahn.guest.GuestWindows
+import dev.quantumbagel.autobahn.ui.Workspace
+import dev.quantumbagel.autobahn.drive.InteractionPolicy
+import dev.quantumbagel.autobahn.panes.AppPaneTracker
+import dev.quantumbagel.autobahn.panes.KeptApps
+import dev.quantumbagel.autobahn.panes.PhoneLock
+import dev.quantumbagel.autobahn.panes.PhoneLockWatch
+import dev.quantumbagel.autobahn.panes.WindowTurnOn
+import dev.quantumbagel.autobahn.panes.WindowsAppPanes
+import dev.quantumbagel.autobahn.prefs.SettingsPage
+import dev.quantumbagel.autobahn.ui.AndroidPhone
+import dev.quantumbagel.autobahn.ui.PhonePages
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
+import dev.quantumbagel.autobahn.windows.ModeState
+import dev.quantumbagel.autobahn.windows.WindowHost
+import kotlinx.coroutines.withContext
+import dev.quantumbagel.autobahn.display.CarDisplays
+import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.display.UnitChoice
+import dev.quantumbagel.autobahn.display.SharedPreferencesCarDisplayStore
+import dev.quantumbagel.autobahn.clock.ClockFormat
+import dev.quantumbagel.autobahn.clock.ClockService
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.compat.CompatProfiles
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.geometry.FitValidator
+import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
+import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.core.tile.CounterState
+import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.drive.VehicleFeed
+import dev.quantumbagel.autobahn.home.AppCapabilityCheck
+import dev.quantumbagel.autobahn.home.CapabilityMessages
+import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.home.HomeController
+import dev.quantumbagel.autobahn.home.HomeEffect
+import dev.quantumbagel.autobahn.home.HomeIntent
+import dev.quantumbagel.autobahn.home.AppList
+import dev.quantumbagel.autobahn.home.InstalledPackages
+import dev.quantumbagel.autobahn.home.OpenedStore
+import dev.quantumbagel.autobahn.home.Storage
+import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
+import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
+import dev.quantumbagel.autobahn.render.DashboardEnvironment
+import dev.quantumbagel.autobahn.render.RailTalk
+import dev.quantumbagel.autobahn.ui.SheetEnvironment
+import dev.quantumbagel.autobahn.core.screen.StarterCapabilities
+import dev.quantumbagel.autobahn.core.screen.StarterLayouts
+import dev.quantumbagel.autobahn.theme.AccentChoice
+import dev.quantumbagel.autobahn.assistant.voice.MicState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.quantumbagel.autobahn.render.RenderModelMapper
+import dev.quantumbagel.autobahn.tiles.ClockTileRenderer
+import dev.quantumbagel.autobahn.tiles.CounterTileRenderer
+import dev.quantumbagel.autobahn.tiles.TripTileRenderer
+import dev.quantumbagel.autobahn.media.AndroidMediaSessions
+import dev.quantumbagel.autobahn.media.AndroidPhoneSound
+import dev.quantumbagel.autobahn.media.ConnectMusic
+import dev.quantumbagel.autobahn.media.LastMusic
+import dev.quantumbagel.autobahn.media.MediaConsent
+import dev.quantumbagel.autobahn.media.MediaConsentActions
+import dev.quantumbagel.autobahn.media.MediaFeed
+import dev.quantumbagel.autobahn.media.MediaSources
+import dev.quantumbagel.autobahn.media.MediaTileDefinition
+import dev.quantumbagel.autobahn.media.MusicOnConnect
+import dev.quantumbagel.autobahn.media.MusicPreferences
+import dev.quantumbagel.autobahn.media.MusicResume
+import dev.quantumbagel.autobahn.media.ResumeStage
+import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
+import dev.quantumbagel.autobahn.panes.MissingAppWindow
+import dev.quantumbagel.autobahn.core.edit.DividerSpans
+import dev.quantumbagel.autobahn.ui.temporaryControls
+import dev.quantumbagel.autobahn.places.MapApps
+import dev.quantumbagel.autobahn.places.NavOutcome
+import dev.quantumbagel.autobahn.places.PlacesService
+import dev.quantumbagel.autobahn.places.RouteWindows
+import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
+import dev.quantumbagel.autobahn.places.ShownWindows
+import dev.quantumbagel.autobahn.places.routeAhead
+import dev.quantumbagel.autobahn.places.shownWindows
+import dev.quantumbagel.autobahn.places.PlacesTileDefinition
+import dev.quantumbagel.autobahn.places.PlacesTileRenderer
+import dev.quantumbagel.autobahn.places.FilePlaces
+import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
+import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
+import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
+import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
+import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
+import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.home.OnDisplay
+import dev.quantumbagel.autobahn.home.ShellIntent
+import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
+import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.extensions.AutobahnExtension
+import dev.quantumbagel.autobahn.extensions.ExtensionContext
+import dev.quantumbagel.autobahn.extensions.Extensions
+import dev.quantumbagel.autobahn.home.Sheet
+import dev.quantumbagel.autobahn.tiles.TileRenderers
+import dev.quantumbagel.autobahn.tiles.UnknownTileRenderer
+import dev.quantumbagel.autobahn.tiles.VehicleTileRenderer
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
+import dev.quantumbagel.autobahn.vehicle.automation.BootClock
+import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
+import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
+import dev.quantumbagel.autobahn.drive.ElapsedRealtimeClock
+import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
+
+/**
+ * The application-scoped object graph, built by hand. Construction does no I/O: the screen store is opened by the
+ * controller on a worker thread, and optional services start only after the saved layout is published.
+ *
+ * The car: [carUi] is what `:car` composes on the car screen (the same dashboard at the car's profile); [car] follows
+ * the link ([carSources]) into the device's driving monitor and remembers per-car preferences; [identityVault] holds
+ * the projection identity. [installCar] hands all of it to `:car` from `Application.onCreate`.
+ */
+class AppContainer(
+    private val context: Context,
+    val recovery: Recovery,
+    developerFactory: (AppContainer) -> DeveloperTools?,
+) {
+    /**
+     * Uncaught failures in the application scope (and every scope built on it: the editor's worker, the car link, the
+     * assistant) are recorded as a non-sensitive notice instead of ending the process. Declared first: the scope uses it.
+     */
+    val problems: InternalProblems = InternalProblems(keep = ::keepProblem) { line -> android.util.Log.w("Autobahn", line) }
+        .also { InternalProblems.process = it }
+
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + problems)
+
+    private fun keepProblem(e: Throwable) {
+        scope.launch(Dispatchers.IO) { recovery.carriedOn(e) }
+    }
+
+    /** After two failed starts: the built-in layout, and no extensions, wallpaper, assistant or app windows. */
+    val safeStart: Boolean get() = recovery.safeStart
+
+    private val extensions: List<AutobahnExtension> = if (safeStart) emptyList() else Extensions.ALL
+
+    /** Watches whether this start lasts, so that the next one knows. */
+    fun watchStart() {
+        scope.launch(Dispatchers.IO) {
+            recovery.starts.running(RunningStart(android.os.Process.myPid(), System.currentTimeMillis()))
+            recovery.settle()
+        }
+    }
+
+    /** Leaves a safe start: Autobahn starts again, as usual. */
+    fun startNormally() {
+        scope.launch {
+            if (withContext(Dispatchers.IO) { recovery.starts.startNormally() }) Recovery.restart(context)
+            else controller.tell(context.getString(R.string.safe_start_not_stored), onCar = false)
+        }
+    }
+
+    /** Runs [use] on the assistant unless this start leaves it out. */
+    inline fun withAssistant(use: AssistantHost.() -> Unit) {
+        if (!safeStart) assistant.use()
+    }
+    val clock: Clock = Clock.SYSTEM
+
+    /** One counter state: the registry's counter tile, the renderer and the headless path all use it. */
+    val counters: CounterState = CounterState()
+
+    /** Media sessions through `:assistant-android`'s notification-access consent; nothing is read at construction. */
+    private val mediaSessions: AndroidMediaSessions by lazy { AndroidMediaSessions(context, mediaSources, lastMusic) }
+
+    /** The player chosen on the media tile, and the one that played last. */
+    private val mediaSources = MediaSources()
+    val musicPreferences: MusicPreferences = MusicPreferences {
+        context.getSharedPreferences(MusicPreferences.FILE, Context.MODE_PRIVATE)
+    }
+    private val lastMusic = LastMusic(musicPreferences)
+    private val phoneSound by lazy { AndroidPhoneSound(context) }
+    private val musicResume: MusicResume by lazy {
+        MusicResume(
+            mediaSessions, lastMusic, AndroidMediaBrowserGateway(context), { phoneSound.playKey() }, { mediaFeed.refresh() },
+            mediaSessions::installedLabel, scope, Dispatchers.IO,
+        )
+    }
+
+    /** Sends to the car's display ([onCar]) or the phone. Null while the car shows no picture. */
+    private fun sender(onCar: Boolean): ((HomeIntent) -> Unit)? {
+        if (!onCar) return controller::onIntent
+        val display = car.state.value.profile ?: return null
+        return { controller.onIntent(OnDisplay(display, it)) }
+    }
+
+    /** The player's window on the display that was tapped, as if its icon had been. */
+    private fun openPlayer(packageName: String, label: String): Boolean {
+        val onCar = controller.fromCar
+        val send = sender(onCar) ?: return false
+        if (lastMusic.stage == ResumeStage.FAILED) lastMusic.stage = ResumeStage.READY
+        scope.launch {
+            workspace(onCar).route(ShellIntent.OpenApp(packageName, label), displayPreferences, send)
+        }
+        return true
+    }
+
+    /** The library's own consent flow: its opt-in switch, then Android's notification-access screen for Autobahn. */
+    private val mediaConsent = object : MediaConsentActions {
+        override fun optIn() {
+            assistant.runtime.onSettingsIntent(SettingsIntent.SetMediaAccess(true))
+            // Android's switch for the notifications on the dashboard is enough for this too.
+            if (MediaAccess(context).allowedInAndroid()) mediaFeed.refresh() else openAndroidSwitch()
+        }
+
+        override fun openAndroidSwitch() = assistant.runtime.onSettingsIntent(SettingsIntent.OpenNotificationAccess)
+    }
+
+    /**
+     * `:core`'s tiles, with the app's tap handlers for the two tiles that have several controls (media, places): the
+     * same handler runs for a tap on the phone, on the car and in the headless tests.
+     */
+    /** What extensions ([Extensions.ALL]) may read; resolved when they draw or run, never while the graph is built. */
+    private val extensionContext = ExtensionContext({ deviceMonitor }, { vehicleFeed.frames })
+
+    val tileRegistry: TileRegistry = Extensions.tiles(
+        TileRegistry.of(
+            listOfNotNull(SafeStart.tile.takeIf { safeStart }) +
+            BuiltInTiles.definitions(counters).map { d ->
+                when (d.id) {
+                    BuiltInTiles.MEDIA -> MediaTileDefinition(
+                        snapshot = { mediaFeed.state.value },
+                        port = mediaSessions,
+                        consent = mediaConsent,
+                        decision = { deviceMonitor.recheck().decision },
+                        refreshed = { mediaFeed.refresh() },
+                        open = ::openPlayer,
+                        choose = { mediaSources.choose(it) },
+                        resume = { scope.launch { musicResume.resume() } },
+                    )
+
+                    BuiltInTiles.PLACES -> PlacesTileDefinition(
+                        service = { places },
+                        decision = { deviceMonitor.recheck().decision },
+                        openEntry = { sender(controller.fromCar)?.invoke(ShellIntent.OpenSheet(Sheet.Destination)) },
+                        onCar = { controller.fromCar },
+                        turn = { routeAhead.turn.value },
+                    )
+
+                    else -> d
+                }
+            },
+        ),
+        extensions,
+    )
+    val compat: CompatProfiles = CompatProfiles.builtIn()
+    val solver: LayoutSolver = LayoutSolver(compat)
+    val fitValidator: FitValidator = FitValidator(tileRegistry, solver)
+
+    val signalRegistry: SignalRegistry = Extensions.signals(SignalRegistry.standard(), extensions)
+
+    /**
+     * Per-car gear delivery (a person's setting and what was learned), in `:vehicle`'s file store. Opened on first use:
+     * the monitor reads it only once a car has identified itself, so building the graph reads no file.
+     */
+    val gearStore: LazyGearDeliveryStore = LazyGearDeliveryStore {
+        FileGearDeliveryStore.open(context.noBackupFilesDir.toPath().resolve(GEAR_DELIVERY_FILE))
+    }
+
+    /**
+     * The one clock of the car path: the monitor, its signal store, the car link and the automation engine. `:car`
+     * stamps head-unit messages on `SystemClock.elapsedRealtime()`, so this is that clock, not `:vehicle`'s
+     * `System.nanoTime`-based `MonotonicClock` (which stops in deep sleep and would then disagree with every receipt time).
+     */
+    val vehicleClock: VehicleClock = ElapsedRealtimeClock
+
+    /** This device's driving monitor. With no car session it decides off-trip; the car link feeds it. */
+    val deviceMonitor: DrivingMonitor = DrivingMonitor(
+        SignalStore(signalRegistry, vehicleClock),
+        vehicleClock,
+        gearDelivery = GearDeliveryResolver(gearStore),
+    )
+
+    /** The Car screen page's per-car gear setting and "Forget what was learned". */
+    val gearSettings: GearSettings = GearSettings(deviceMonitor)
+
+    /** True while a simulated drive or the debug bench feeds [deviceMonitor]; Home and the vehicle tile say so. */
+    val vehicleSimulated: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    /**
+     * The first-launch answer and driving restrictions. [preloadPrefs] reads both on a worker first thing in
+     * `Application.onCreate`, and the first frame waits for them without blocking the main thread.
+     */
+    val prefs: PreloadedAppPrefs = PreloadedAppPrefs {
+        SharedPreferencesAppPrefs { context.getSharedPreferences(SharedPreferencesAppPrefs.FILE, Context.MODE_PRIVATE) }
+    }
+
+    /** Reads [prefs] on a worker. Called first in `Application.onCreate`. */
+    fun preloadPrefs() {
+        scope.launch(Dispatchers.IO) { prefs.preload() }
+    }
+
+    val clockService: ClockService = ClockService(clock) { clockFormat() }
+    val vehicleFeed: VehicleFeed = VehicleFeed(deviceMonitor, vehicleSimulated)
+
+    /** Read only while a media tile is drawn. */
+    val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
+
+
+    /**
+     * Places, through the assistant library's `IntentNavigation` (public intents; the navigation app opens as its own
+     * app). The list file (and the preferences entry it replaced) is opened on the first load, when a Places tile is
+     * drawn, on the service's worker.
+     */
+    val places: PlacesService by lazy {
+        PlacesService(
+            FilePlaces(
+                pathOf = { context.filesDir.toPath().resolve(PLACES_FILE) },
+                legacy = SharedPreferencesLegacyPlaces {
+                    context.getSharedPreferences(SharedPreferencesLegacyPlaces.FILE, Context.MODE_PRIVATE)
+                },
+            ),
+            // The window is tried by the service, which knows the display that asked.
+            IntentNavigation(AndroidIntentLauncher(context), { MapHost(preferred = ::mapApp) }) {
+                if (car.state.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL
+            },
+            scope,
+            Dispatchers.IO,
+            maps = mapApps,
+            window = { to, onCar ->
+                // A window nobody looks at takes no route: with Autobahn behind another app the map opens as its own.
+                if (onCar || micPermission != null) routeWindows.open(to, preview = false, onCar) else null
+            },
+            routing = { routeAhead.running.value != null },
+        )
+    }
+
+    /** The person's choice, else the app that guides already: two of them talking at once help nobody. */
+    private fun mapApp(): String? = mapApps.look().chosen ?: routeAhead.running.value
+
+    private val mapApps: MapApps by lazy {
+        MapApps(AndroidIntentLauncher(context)::mapApps, SharedPreferencesMapChoice {
+            context.getSharedPreferences(SharedPreferencesMapChoice.FILE, Context.MODE_PRIVATE)
+        })
+    }
+
+    /** "Go" in the window that shows a map, for the Places tile and the assistant alike. */
+    private val routeWindows: RouteWindows by lazy {
+        RouteWindows(
+            shown = { onCar ->
+                combine(controller.stateOn(onCar), guests.state, phoneLock.state) { ui, guest, lock ->
+                    // Apps in windows neither draw nor start anything while the phone is locked.
+                    if (lock == PhoneLock.OPEN) shownWindows(ui, guest, onCar) else ShownWindows()
+                }
+            },
+            mapApps = { mapApps.look().installed },
+            preferred = { mapApps.state.value?.chosen ?: routeAhead.running.value },
+            open = windows::openLink,
+            restore = { pkg, onCar ->
+                workspace(onCar).window(pkg)?.let { sender(onCar)?.invoke(EditIntent.RestorePane(it)) }
+            },
+            main = Dispatchers.Main.immediate,
+        )
+    }
+
+    /** The car display shows a map in a window, which a place shared on the phone can go to. */
+    suspend fun mapOnCar(): Boolean = withContext(Dispatchers.IO) { routeWindows.shows(onCar = true) }
+
+    /** Units, per-app display settings and Home's bars. Reads its file on first use. */
+    private val displayPreferences get() = DisplayPreferences.get(context)
+
+    /** The tile renderers still take a restrictions flow; driving state restricts nothing. */
+    private val unrestricted = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    val tiles: TileRenderers = Extensions.renderers(
+        TileRenderers.of(
+            UnknownTileRenderer,
+            BuiltInTiles.CLOCK to ClockTileRenderer(clockService.reading),
+            BuiltInTiles.COUNTER to CounterTileRenderer(counters.all),
+            BuiltInTiles.VEHICLE to VehicleTileRenderer(vehicleFeed.frames) { displayPreferences.units },
+            BuiltInTiles.MEDIA to AdaptiveMusicTileRenderer(mediaFeed.state, vehicleFeed.frames, unrestricted),
+            BuiltInTiles.TRIP to TripTileRenderer(vehicleFeed.frames) { displayPreferences.units },
+            BuiltInTiles.PLACES to PlacesTileRenderer(places, vehicleFeed.frames, unrestricted, routeAhead.turn),
+        ).let { if (safeStart) it.with(SafeStart.TILE_ID, SafeStartTileRenderer(::startNormally)) else it },
+        extensionContext, extensions,
+    ).guardedBy(recovery.tiles)
+
+
+    /** App windows mode (`:windows`). Getting it starts nothing: the mode stays Off until the owner starts the companion. */
+    val windows: WindowHost get() = WindowHost.get(context)
+
+    /** The phone's lock, which stops apps in windows on every display. Followed from [installAppWindows] on. */
+    val phoneLock: PhoneLockWatch = PhoneLockWatch.of(context)
+
+    val homeApp: HomeApp = HomeApp(context)
+    private val phone = AndroidPhone(context, homeApp)
+
+    /** Opens Autobahn when charging starts, if the person turned that on. */
+    val openOnPower: OpenOnPower by lazy {
+        OpenOnPower(context.applicationContext as Application, scope, homeApp, phone, phone::offerDashboard)
+    }
+
+    /** Pages of the phone's settings asked for from elsewhere, the car display above all. */
+    val phonePages: PhonePages = PhonePages(scope, phone)
+
+    /** An app was opened on the phone. With Autobahn not in front there Android may have refused it without a word. */
+    fun openedOnPhone(packageName: String, label: String) {
+        if (micPermission == null) phone.offerApp(packageName, label)
+    }
+
+    /** Turn on in a window and on the App windows page. Built when one of them is first drawn; it starts nothing then. */
+    val windowTurnOn: WindowTurnOn by lazy {
+        WindowTurnOn(
+            ShizukuController(ShizukuClient(context), windows.guide.apkPath, scope), windows.mode, scope,
+            openPage = { phonePages.open(SettingsPage.APP_WINDOWS) },
+        )
+    }
+
+    /** App windows as the edit pipeline and the assistant both read it, live. */
+    private val appWindowsHosting = AppWindowsHosting(
+        home = { controller },
+        askedOnCar = { assistant.display == TalkSurfaceKind.CAR },
+        displayOf = { number, generation -> windows.displayOf(number, generation) },
+        sendBack = { appPaneControls.back(it.number) },
+        mode = { if (safeStart) ModeState.Off else windows.mode.value },
+    )
+
+    /** Asked by `:windows` at every event forwarded into a hosted app, on the phone and on the car picture. */
+    val appInteraction = InteractionPolicy({ deviceMonitor })
+
+    /** The composed app panes' controllers, for Back and keyboard focus. */
+    val appPaneControls: AppPaneControllers = AppPaneControllers()
+    internal val guests = GuestWindows(this)
+    internal val phoneWorkspace = Workspace(this, car = false)
+    internal val carWorkspace = Workspace(this, car = true)
+    private fun workspace(onCar: Boolean) = if (onCar) carWorkspace else phoneWorkspace
+
+    /** Picked wallpapers in app-private storage; the directory is touched only when a picture is picked or drawn. */
+    val wallpapers: WallpaperStore by lazy { WallpaperStore(context.filesDir.toPath().resolve(WALLPAPER_DIR)) }
+
+    /** Wallpaper pictures and pinned apps' icons for the renderer, loaded on demand off the main thread. */
+    val images: AndroidImages = AndroidImages(context) { wallpapers }
+
+    val environment: DashboardEnvironment = DashboardEnvironment(
+        RenderModelMapper(solver),
+        tiles,
+        MissingAppWindow(
+            { installed },
+            WindowsAppPanes(
+                appPaneControls,
+                helper = { windowTurnOn },
+                lock = phoneLock.state,
+                hasWindow = { number, generation ->
+                    controller.apps.value[number] == generation && !carLoad.value.fewerApps
+                },
+                onEvent = { controller.onIntent(AppPaneIntent.Event(it)) },
+                onNotice = { controller.onIntent(AppPaneIntent.Notice(it)) },
+                interactionGate = appInteraction::allowed,
+                restrictedSentence = appInteraction::restrictedSentence,
+            ),
+        ),
+        images = images,
+        clock = clockService.reading,
+        railTalk = { railTalk() },
+        dividers = DividerSpans(tileRegistry, compat),
+        fit = fitValidator,
+        tileRoom = { tileRegistry[it]?.minSize },
+    )
+
+    /** What the microphone is doing, for Talk on the rail: read where the rail is drawn, on either display. */
+    @androidx.compose.runtime.Composable
+    private fun railTalk(): RailTalk {
+        val a = assistant
+        // A reply being said has the microphone too, and the rail is where that is seen.
+        val dictating by spokenMessages.ear.microphone.collectAsStateWithLifecycle()
+        if (dictating != null) return RailTalk.LISTENING
+        val open by a.openOn.collectAsStateWithLifecycle()
+        if (open == null) return RailTalk.IDLE
+        val talk by a.runtime.talk.collectAsStateWithLifecycle()
+        return when {
+            talk.mic == MicState.LISTENING || talk.mic == MicState.HEARING_SPEECH -> RailTalk.LISTENING
+            talk.busy || talk.mic == MicState.REQUESTING -> RailTalk.BUSY
+            else -> RailTalk.IDLE
+        }
+    }
+
+    private val installed = InstalledPackages { pkg -> context.packageManager.getLaunchIntentForPackage(pkg) != null }
+
+    /** The launchable apps, for Home, the settings and the assistant alike. Read when one of them first asks. */
+    val apps: AppList = AppList(scope, Dispatchers.IO) { AppList.query(context) }
+
+    private val messages = object : CapabilityMessages {
+        override fun notInstalled(label: String) = context.getString(R.string.capability_not_installed, label)
+        override fun appPanesLater(label: String) = context.getString(R.string.capability_app_panes_later, label)
+        override fun needsAppWindows(label: String) = context.getString(R.string.capability_needs_app_windows, label)
+        override fun widgetsLater() = context.getString(R.string.capability_widgets_later)
+    }
+
+    /** What this build can show, live; the edit pipeline and the automations' hosting choice both ask it. */
+    val capability: AppCapabilityCheck = AppCapabilityCheck(installed, messages, appWindowsHosting::on)
+
+    /** The displays of the cars that have connected, to say when a layout gets too small for one. Read on first use, on the editor's worker. */
+    val carDisplays: CarDisplays = CarDisplays {
+        SharedPreferencesCarDisplayStore(
+            context.getSharedPreferences(SharedPreferencesCarDisplayStore.FILE, Context.MODE_PRIVATE),
+        )
+    }
+
+    val controller: HomeController = HomeController(
+        scope = scope,
+        worker = Dispatchers.IO.limitedParallelism(1),
+        io = Dispatchers.IO,
+        openStore = {
+            if (safeStart) OpenedStore(InMemoryScreenStore(SafeStart.layout(), clock), null)
+            else Storage.open(context.filesDir.toPath().resolve(SCREENS_DIR), clock, ::defaultScreen)
+        },
+        registry = tileRegistry,
+        compat = compat,
+        monitor = deviceMonitor,
+        prefs = prefs,
+        clock = clock,
+        capability = capability,
+        launchable = apps,
+        initialProfile = deviceProfile(),
+        defaults = { if (safeStart) SafeStart.layout() else defaultScreen() },
+        optionalServices = listOf(clockService, vehicleFeed),
+        carDisplay = { car.state.value.profile },
+        knownCarDisplays = { carDisplays.all() },
+        simulated = vehicleSimulated,
+        interactions = appInteraction,
+        appControl = appPaneControls,
+        appPanes = AppPaneTracker(clock, appsHidden = phoneLock::hidesApps),
+        failed = problems::record,
+    )
+
+    init {
+        problems.sink = controller::reportProblem
+    }
+
+    /**
+     * The clock follows a change of the time zone, the time, the 12/24-hour setting or the locale at once, also while Autobahn
+     * stays in front (a car crossing a time zone); a resume refreshes it too. Called once from `Application.onCreate`;
+     * registering reads no file.
+     */
+    fun installClockRefresh() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            // Also sent when the 12/24-hour setting changes.
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) = clockService.refresh()
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /** Keeps [apps] and the icons current while apps are installed, updated and removed. Called once at start. */
+    fun installAppList() {
+        AppList.follow(context) { packageName ->
+            installed.changed(packageName)
+            images.forgetIcon(packageName)
+            windows.appChanged(packageName)
+            apps.changed { withAssistant { onPackagesChanged() } }
+        }
+        scope.launchKept { apps.apps.collectKept { list -> list?.let { controller.onIntent(ShellIntent.AppsChanged(it)) } } }
+    }
+
+    /** Tells Home whenever App windows mode changes (panes start or fall back to their placeholder). */
+    fun installAppWindows() {
+        scope.launchKept {
+            controller.effects.collectKept {
+                when (it) {
+                    is HomeEffect.LaunchApp -> openedOnPhone(it.packageName, it.label)
+                    is HomeEffect.InstallApp -> if (micPermission == null) phone.offerStore(it.packageName, it.label)
+                }
+            }
+        }
+        if (safeStart) return
+        scope.launchKept {
+            windows.mode.collectKept { mode ->
+                controller.onIntent(AppPaneIntent.Mode(mode is ModeState.On))
+                if (mode !is ModeState.On && assistant.openOn.value != null) assistant.closeTalk()
+            }
+        }
+        val running = combine(controller.apps, guests.state) { apps, guest -> apps + guest?.pane().orEmpty() }
+        scope.launchKept { running.distinctUntilChanged().collectKept { windows.keepOnly(it) } }
+        val keptApps =
+            KeptApps(windows.keptOutOfSight, KeptApps.lowMemory(context), Dispatchers.IO, { windows.releaseKept() })
+        scope.launchKept { carLoad.collectKept { if (it.fewerApps) windows.releaseKept() } }
+        context.registerComponentCallbacks(keptApps.callbacks())
+        scope.launchKept { keptApps.watch() }
+        phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))
+        scope.launchKept { phoneLock.repairWindows(controller::onIntent) }
+        // The car picture's host reports its profile while it is composed: app panes run there meanwhile.
+        scope.launchKept {
+            car.state.map { it.profile }.distinctUntilChanged().collectKept { profile ->
+                controller.onIntent(AppPaneIntent.Host(onCar = profile != null))
+            }
+        }
+    }
+
+    /**
+     * What is remembered per car (screen, default screen, theme mode). Building it opens nothing: the preferences file
+     * is opened by the first read, on the worker that reads it (the car link, profile export), never on Main at start.
+     */
+    val carPreferences: CarPreferences = CarPreferences(
+        // In a safe start the built-in layout must not become what is remembered for a car.
+        if (safeStart) InMemoryCarPreferenceStore() else LazyCarPreferenceStore {
+            SharedPreferencesCarPreferenceStore(
+                context.getSharedPreferences(SharedPreferencesCarPreferenceStore.FILE, Context.MODE_PRIVATE),
+            )
+        },
+    )
+
+    /** How each car's picture and touch are corrected, and the four-corner check. Opens nothing until read. */
+    val carPictures: CarPictures = CarPictures(SharedPreferencesPictureStore(context))
+
+    /** Picked wallpapers, by name, in app-private storage. */
+
+    /** Profile export and import (Settings, Profiles). Built when the page first opens, never at launch. */
+    val profiles: ProfilesController by lazy {
+        var n = 0
+        val ids = { "import-${System.currentTimeMillis()}-${++n}" }
+        val service = ProfileService(
+            editor = { controller.editor },
+            cars = carPreferences,
+            assistant = object : AssistantPreferencesPort {
+                override fun read(): ProfileAssistant {
+                    val p = assistant.runtime.settings.value.settings.provider
+                    return ProfileAssistant(p.voice, p.verbosity.name)
+                }
+
+                override fun apply(preferences: ProfileAssistant) {
+                    val r = assistant.runtime
+                    r.onSettingsIntent(SettingsIntent.SetVoice(preferences.voice))
+                    Verbosity.entries.firstOrNull { it.name == preferences.verbosity }
+                        ?.let { r.onSettingsIntent(SettingsIntent.SetVerbosity(it)) }
+                }
+            },
+            personal = object : PersonalSettings {
+                override fun automations() = assistant.engine.rules()
+
+                override fun propose(rule: AutomationRule) =
+                    assistant.engine.propose(rule).also { assistant.refreshAutomations() }
+
+                override suspend fun places() = places.kept().map(ProfilePlace::of)
+
+                override suspend fun keepPlaces(more: List<ProfilePlace>) =
+                    places.keep(more.map { it.place() }).map(ProfilePlace::of)
+
+                override fun apps() = displayPreferences.exported()
+
+                override fun apply(app: ProfileApp) = displayPreferences.import(app)
+
+                override fun units() = displayPreferences.units.value
+
+                override fun apply(units: UnitChoice) = displayPreferences.setUnits(units)
+            },
+            installed = installed,
+            capability = capability,
+            fit = fitValidator,
+            displays = controller::fitProfiles,
+            wallpaperExists = wallpapers::exists,
+            backup = context.filesDir.toPath().resolve(PROFILE_BACKUP),
+            newRequestId = ids,
+        )
+        ProfilesController(
+            scope = scope,
+            worker = controller.editorDispatcher,
+            service = service,
+            gate = { appInteraction.check() },
+        )
+    }
+
+    /** The backup file again, by itself, in a folder the person picked. Off until then. */
+    val automaticBackup: AutomaticBackup by lazy {
+        AutomaticBackup(
+            scope = scope,
+            io = Dispatchers.IO.limitedParallelism(1),
+            store = SharedPreferencesAutomaticBackupStore {
+                context.getSharedPreferences(SharedPreferencesAutomaticBackupStore.FILE, Context.MODE_PRIVATE)
+            },
+            folderAt = { DocumentBackupFolder(context.contentResolver, it) },
+            export = { profiles.export() },
+            changes = merge(
+                controller.state.map { it.document to it.savedScreens }.distinctUntilChanged(),
+                displayPreferences.units, displayPreferences.profiles,
+                assistant.automations.map { it.rules }.distinctUntilChanged(),
+                places.state.map { it?.places }.distinctUntilChanged(),
+            ),
+            nowMillis = System::currentTimeMillis,
+            today = LocalDate::now,
+        )
+    }
+
+    /** Called once from `Application.onCreate`; does its first work after Home is on screen. */
+    fun installAutomaticBackup() {
+        // A backup of the built-in layout would replace the person's own.
+        if (safeStart) return
+        scope.launch(Dispatchers.IO) {
+            controller.state.first { it.ready }
+            automaticBackup.start()
+        }
+    }
+
+    /** One saved layout out to, or in from, another person (Settings, Layouts and Android's share sheet). */
+    val layoutSharing: LayoutSharing by lazy {
+        var n = 0
+        LayoutSharing(
+            scope = scope,
+            worker = controller.editorDispatcher,
+            editor = { controller.editor },
+            registry = tileRegistry,
+            installed = installed,
+            kinds = AndroidAppKinds(context, apps),
+            newRequestId = { "shared-${System.currentTimeMillis()}-${++n}" },
+        )
+    }
+
+    /** The projection identity. Opening it reads a file: call only off the main thread. */
+    val identityVault: IdentityVault by lazy { AndroidIdentityVault.create(context) }
+
+    /** Where the car link is read from; the debug bench can replace the USB service with itself. */
+    val carSources: MutableStateFlow<CarSource> = MutableStateFlow(
+        CarSource(
+            context.getString(R.string.car_source_usb),
+            CarProjection.state,
+            CarProjection.timedSensors,
+            CarProjection.lastHeardAtMs,
+            simulated = false,
+            lastCarDataAtMs = CarProjection.lastCarDataAtMs,
+            sensorChannel = CarProjection.sensorChannelEvents,
+            sensorStatus = CarProjection.sensorStatus,
+        ),
+    )
+
+    /** What is held back now because the phone is warm or short of memory while it makes the car's picture. */
+    internal val carLoad: StateFlow<Load> = carLoad(carSources, scope)
+
+    /**
+     * Car session ids, unique across attaches and process restarts: a counter in a private preferences file (read and
+     * written on the car link's worker, when a session starts) plus a random tag.
+     */
+    private val sessionIds: SessionIds = run {
+        val counter by lazy {
+            SharedPreferencesSessionCounter(
+                context.getSharedPreferences(SharedPreferencesSessionCounter.FILE, Context.MODE_PRIVATE),
+            )
+        }
+        SessionIds.of({ counter.next() })
+    }
+
+    val car: CarCoordinator = CarCoordinator(
+        scope = CoroutineScope(scope.coroutineContext + controller.editorDispatcher),
+        sources = carSources,
+        bridgeFactory = { listener -> CarLinkBridge({ deviceMonitor }, vehicleClock, listener, sessionIds) },
+        preferences = carPreferences,
+        home = controller.carState,
+        send = controller::onIntent,
+        gearStore = gearStore,
+        listener = object : CarLinkListener {
+            override fun onConnected(generation: Int) {
+                // A car (real or bench) replaces a simulated drive: one source of vehicle data at a time, so a
+                // simulation can never add its samples to a real car's session.
+                developer?.onCarConnected()
+                vehicleSimulated.value = carSources.value.simulated
+            }
+
+            override fun onDisconnected() {
+                withAssistant { onCarDisconnected() }
+                scope.launch {
+                    guests.reset()
+                    carWorkspace.reset()
+                    homeBanners.clearHistory()
+                }
+            }
+
+            override fun onReconnected() = withAssistant { onCarReconnected() }
+
+            override fun onReleased() {
+                vehicleSimulated.value = false
+                scope.launch {
+                    guests.reset()
+                    carWorkspace.reset()
+                    homeBanners.clearHistory()
+                }
+                withAssistant {
+                    // The car's Talk surface is gone with its picture.
+                    if (openOn.value == TalkSurfaceKind.CAR) closeTalk()
+                    onCarGone()
+                }
+            }
+        },
+    )
+
+    /** Shows Android's microphone prompt; set by the activity while it is in front, null otherwise. */
+    @Volatile
+    var micPermission: MicPermissionRequester? = null
+
+    private val carAudio = CarAudioBridge(
+        object : CarAudioLink {
+            override val formats get() = CarProjection.state.value.audioFormats ?: CarAudioFormats()
+
+            override fun microphone() = CarProjection.openMicrophone().map { it.pcm }
+
+            override fun canPlay(source: AudioConfig) = CarProjection.canPlayReply(source)
+
+            override suspend fun play(pcm: kotlinx.coroutines.flow.Flow<ByteArray>, source: AudioConfig) {
+                CarProjection.playReply(pcm, source)
+            }
+        },
+        scope,
+    )
+
+    /** What Talk's microphone and voice are doing. With Talk closed its runtime is not even asked for. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun talkActivity() = if (safeStart) flowOf(TalkActivity.NONE) else flow {
+        emitAll(assistant.openOn.flatMapLatest { open ->
+            if (open == null) flowOf(TalkActivity.NONE) else assistant.runtime.talk.map { talkActivity(it.mic) }
+        })
+    }.distinctUntilChanged()
+
+    /** Talk's own sounds, for a dictated reply too: one owner, so none of them lands in speech. */
+    private fun talkSounds(): TalkSounds = if (safeStart) TalkSounds.NONE else assistant.runtime.sounds()
+
+    /** Hears and answers messages by voice, through the car while it shows Autobahn. Talk and this never overlap. */
+    internal val spokenMessages: SpokenMessages by lazy {
+        val projecting = { car.state.value.projecting && !car.state.value.simulated }
+        SpokenMessages(
+            scope, homeBanners, VoiceTurn(talkActivity()) { withAssistant { quiet() } },
+            androidMessageVoice(context, ::talkSounds) { ProjectionSpeaker.takeIf { projecting() && it.present } },
+            androidMessageEar(context, scope, projecting, ::talkSounds) { micPermission },
+        )
+    }
+
+    /**
+     * The assistant. Off by default: then nothing network- or microphone-related exists, and Talk explains why. It
+     * runs on the editor's worker, with the device's driving monitor (the car link feeds it).
+     */
+    val assistant: AssistantHost by lazy {
+        AssistantHost(
+            editorScope = CoroutineScope(scope.coroutineContext + controller.editorDispatcher),
+            controller = controller,
+            registry = tileRegistry,
+            monitor = deviceMonitor,
+            signals = signalRegistry,
+            vehicleClock = vehicleClock,
+            clock = clock,
+            car = car.state,
+            carAudio = { if (car.state.value.projecting && !car.state.value.simulated) carAudio.seam() else null },
+            micPermission = { micPermission },
+            // Resolved when the automation stores are opened, on a worker: getNoBackupFilesDir() checks the disk.
+            dataDir = { context.noBackupFilesDir.toPath() },
+            create = { s, deps -> AssistantAndroid.create(context, s, deps) },
+            appPaneHosting = appWindowsHosting,
+            capability = capability,
+            extraTools = Extensions.tools(extensionContext, extensions),
+            unavailableWords = { app -> context.getString(R.string.automation_needs_app_windows, app) },
+            hostingWords = { app -> context.getString(R.string.automation_open_app_hosting, app) },
+            // Release builds have no developer tools and never simulate, so this is always true there.
+            automationsLive = { !vehicleSimulated.value || developer?.realAutomationsWhileSimulated == true },
+            boot = ::bootClock,
+            launcherApps = apps::list,
+            units = {
+                displayPreferences.units.value.units(Locale.getDefault()).copy(hour24 = DateFormat.is24HourFormat(context))
+            },
+            displayWords = {
+                context.getString(if (it == TalkSurfaceKind.CAR) R.string.display_car else R.string.display_phone)
+            },
+            automationPorts = automationPorts,
+            automationText = { id, args -> context.getString(id, *args.toTypedArray()) },
+            surroundings = {
+                val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                Surroundings(LocalDateTime.now(), dark = night == Configuration.UI_MODE_NIGHT_YES)
+            },
+            copyName = { context.getString(R.string.automation_copy_name, it) },
+            openAutomationEditor = { scope.launch { phonePages.open(SettingsPage.AUTOMATION_EDITOR) } },
+            savedPlaces = KeptPlaces(places) { assistant.display == TalkSurfaceKind.CAR && car.state.value.projecting },
+            player = KeysPlayer { mediaKeys },
+            ringing = { phoneCalls.ringing.value != null },
+            freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
+        )
+    }
+
+    /** Music, routes and notices for automations, through the owners a person's own tap goes to. */
+    private val automationPorts = object : AutomationPorts {
+        override suspend fun music(key: MediaKey) = mediaKeys.perform(key)
+
+        override fun musicAllowed() = mediaSessions.read().consent == MediaConsent.GRANTED
+
+        override suspend fun navigate(place: String, display: TalkSurfaceKind?): NavOutcome? {
+            // One that runs as the car connects waits for its layout, whose map window may take the route.
+            if (display != TalkSurfaceKind.PHONE) car.state.awaitOpened()
+            return places.navigate(place, onCar = display != TalkSurfaceKind.PHONE && car.state.value.projecting)
+        }
+
+        override fun canNavigate(): Boolean = navigationAvailable
+
+        override suspend fun notice(text: String): Boolean {
+            // A car's display starts afresh when its layout opens; one said before that would never be seen there.
+            car.state.awaitOpened()
+            controller.tell(text)
+            // Without a display to draw it on, the phone's own notifications are the only place left.
+            return micPermission != null || car.state.value.projecting || phone.tell(text)
+        }
+    }
+
+    /**
+     * This boot, for automation cooldowns across a reboot: Android's boot count (API 24+), the wall clock, and
+     * [vehicleClock] (`elapsedRealtime`), which reads 0 at boot. An unknown boot count leaves the boot unknown.
+     */
+    private fun bootClock(): BootClock {
+        val count = try {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
+        } catch (e: Settings.SettingNotFoundException) {
+            null
+        }
+        return BootClock(count?.let { "boot-$it" }, bootStartMs = 0, wall = System::currentTimeMillis)
+    }
+
+    init {
+        scope.launchKept { temporaryControls.follow(controller.state, car.state, controller.carState) }
+        if (!safeStart) scope.launchKept(controller.editorDispatcher) { car.state.collectKept(carDisplays::follow) }
+        scope.launchKept {
+            car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
+        }
+        // The phone rings: nothing of Autobahn's speaks or listens over it.
+        scope.launchKept {
+            phoneCalls.ringing.filterNotNull().collectKept {
+                spokenMessages.quiet()
+                withAssistant { if (openOn.value != null) closeTalk() }
+            }
+        }
+        if (!safeStart) scope.launchKept {
+            MusicOnConnect(
+                enabled = { withContext(Dispatchers.IO) { musicPreferences.onConnect } }, sound = phoneSound,
+                resume = { musicResume.resume() }, tell = ::explainMusic, now = SystemClock::elapsedRealtime,
+            ).follow(car.state.map { it.projecting && !it.simulated })
+        }
+    }
+
+    private fun talkSurface(onCar: Boolean) = if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
+
+    /** Connects rail Talk and pane taps to the assistant and starts it. Called once from `Application.onCreate`. */
+    fun installAssistant() {
+        if (safeStart) {
+            controller.talkHook = object : HomeController.TalkHook {
+                override fun talk(onCar: Boolean) = controller.tell(context.getString(R.string.safe_start_assistant), onCar)
+            }
+            return
+        }
+        val a = assistant
+        MapHost.current = MapHost(
+            preferred = ::mapApp,
+            window = { to, preview ->
+                routeWindows.open(to, preview, onCar = a.display == TalkSurfaceKind.CAR)?.response()
+            },
+            routeRunning = { routeAhead.running.value != null },
+        )
+        controller.talkHook = object : HomeController.TalkHook {
+            override fun talk(onCar: Boolean) = a.openTalk(talkSurface(onCar))
+
+            override fun paneTapped(pane: PaneId, onCar: Boolean) = a.onPaneTapped(pane, talkSurface(onCar))
+
+            override fun manualTakeover(pane: PaneId, onCar: Boolean) = a.onManualTakeover(pane, talkSurface(onCar))
+
+            override fun close(onCar: Boolean): Boolean {
+                val surface = talkSurface(onCar)
+                if (a.openOn.value != surface) return false
+                a.closeTalk()
+                return true
+            }
+        }
+        a.start()
+    }
+
+    /** The steering wheel's playback keys, on the session the media tile shows. */
+    private val mediaKeys by lazy {
+        CarMediaKeys(
+            mediaSessions, { mediaFeed.state.value }, mediaFeed::refresh, scope, Dispatchers.IO.limitedParallelism(1),
+            resume = musicResume::resume,
+        ) {
+            it.message(context.resources)?.let(controller::explain)
+        }
+    }
+
+    private fun explainMusic(why: ConnectMusic) = controller.explain(
+        context.getString(
+            when (why) {
+                ConnectMusic.NO_SPEAKER -> R.string.music_no_speaker
+                ConnectMusic.SILENT -> R.string.music_silent
+            },
+        ),
+    )
+
+    /** What `:car` shows on the car screen and where its keys go. */
+    val carUi: CarUi = CarUi(
+        content = { CarPictureHost(this) { CarDashboard(this) } },
+        keys = object : CarKeyListener {
+            override fun onHome() {
+                carPictures.endCheck()
+                scope.launch {
+                    val key = car.state.value.profile?.let(CarKeyIntents::home) ?: return@launch
+                    controller.onIntent(key.copy(intent = carWorkspace.navigation(key.intent)))
+                }
+            }
+
+            override fun onBackUnhandled() {
+                scope.launch {
+                    if (!carWorkspace.back()) car.state.value.profile?.let { controller.onIntent(CarKeyIntents.back(it)) }
+                }
+            }
+
+            override fun onMedia(key: MediaKey) = mediaKeys.press(key)
+
+            override fun onTalk(event: TalkEvent) {
+                val profile = car.state.value.profile ?: return
+                val key = CarKeyIntents.talk(profile, event) ?: return
+                scope.launch {
+                    if (car.state.value.profile == profile) {
+                        controller.onIntent(key.copy(intent = carWorkspace.navigation(key.intent)))
+                    }
+                }
+            }
+        },
+    )
+
+    /**
+     * Hands the car screen to `:car`. Called from `Application.onCreate`, so it is in place again after process death
+     * before the next cable attach. Does no I/O: the vault is opened only when a session asks for the identity. A car
+     * attach is ignored when the person chose "This device".
+     */
+    fun installCar() {
+        val open = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        CarProjection.install(
+            CarProjectionConfig(
+                ui = carUi,
+                session = CarProjectionConfig.DEFAULT_SESSION.copy(correctionFor = carPictures::forCar),
+                identitySource = { withContext(Dispatchers.IO) { identityVault.loadForSession() } },
+                carModeEnabled = { prefs.startChoice != StartChoice.THIS_DEVICE },
+                openApp = open,
+                onFailure = problems::record,
+                onPictureFailure = recovery::pictureFailed,
+            ),
+        )
+        car.start()
+    }
+
+    val developer: DeveloperTools? by lazy { developerFactory(this) }
+
+    /**
+     * The layout a fresh install opens with, and Reset returns to: the recommended starter for this device (navigation
+     * beside media when an app can start a route, else the clock beside media), from the tiles this build really
+     * draws, with the signature accent. Never the test counter, except under the acceptance tests
+     * ([DeveloperTools.testLayoutDefault]), which tap it.
+     */
+    fun defaultScreen(): ScreenDocument {
+        if (developer?.testLayoutDefault == true) return DefaultScreens.builtIn(builtTiles)
+        val starter = StarterLayouts.recommended(starterCapabilities(car = false, appWindows = false))
+        val doc = StarterLayouts.document(starter, builtTiles)
+        return doc.copy(theme = doc.theme.copy(accent = AccentChoice.SIGNAL.hex))
+    }
+
+    /** Whether an app on this device opens map locations, asked once (the Places tile's own check). */
+    private val navigationAvailable: Boolean by lazy {
+        try {
+            IntentNavigation(AndroidIntentLauncher(context)) { DisplayMode.LOCAL }.available
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** What starter layouts make sense on this device now. */
+    fun starterCapabilities(car: Boolean, appWindows: Boolean): StarterCapabilities =
+        StarterCapabilities(navigation = navigationAvailable, car = car, appWindows = appWindows)
+
+    /** What Home's sheets need, for a host that draws the dashboard on [profile]. */
+    fun sheetEnvironment(profile: DisplayProfile, appWindowsOn: Boolean, onCar: Boolean): SheetEnvironment =
+        SheetEnvironment(
+            registry = tileRegistry,
+            tiles = tiles,
+            images = images,
+            solver = solver,
+            profile = profile,
+            starters = starterCapabilities(
+                car = onCar || prefs.startChoice == StartChoice.CAR_SCREEN,
+                appWindows = appWindowsOn,
+            ),
+            developer = developer != null,
+            share = if (onCar) null else ({ name -> scope.launch { LayoutShareSheet.open(context, layoutSharing, name) } }),
+            places = places,
+            dictation = if (onCar) spokenMessages::dictation else null,
+        )
+
+    private val builtTiles: Set<String>
+        get() = tileRegistry.all.map { it.id }.filter { tiles.isReady(it) }.toSet()
+
+    fun deviceProfile(): DisplayProfile {
+        val m = context.resources.displayMetrics
+        return DisplayProfile(
+            context.getString(R.string.profile_this_device),
+            maxOf(1, m.widthPixels),
+            maxOf(1, m.heightPixels),
+            maxOf(1, m.densityDpi),
+        )
+    }
+
+    private fun clockFormat(): ClockFormat {
+        val locale = Locale.getDefault()
+        return ClockFormat(
+            use24Hour = DateFormat.is24HourFormat(context),
+            locale = locale,
+            zone = ZoneId.systemDefault(),
+            datePattern = DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"),
+        )
+    }
+
+    companion object {
+        /** Under the app's private files directory; `:core`'s FileScreenStore owns everything inside. */
+        const val SCREENS_DIR: String = "screens"
+
+        /** The profile as it was before the last import, so an import can be undone completely. */
+        const val PROFILE_BACKUP: String = "profiles/before-import.json"
+
+        const val WALLPAPER_DIR: String = "wallpapers"
+
+        /** The Places list (destinations entered and kept); private, not part of a profile, not backed up. */
+        const val PLACES_FILE: String = "places/places.json"
+
+        /** Under the no-backup directory: what was learned about a car belongs to this phone and that car. */
+        const val GEAR_DELIVERY_FILE: String = "vehicle/gear-delivery.json"
+    }
+}

@@ -1,0 +1,5 @@
+run1-mode-off.txt:OK (2 tests)
+run2-main.txt:OK (12 tests)
+run3-turn-off.txt:OK (1 test)
+run4-companion-lost.txt:OK (1 test)
+run5-outdated-companion.txt:OK (1 test)

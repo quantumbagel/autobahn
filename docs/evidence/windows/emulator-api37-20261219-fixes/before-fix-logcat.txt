@@ -1,0 +1,71 @@
+--------- beginning of main
+12-19 02:54:37.551 I/AutobahnWindows( 4426): starting companion 1.0.0 (uid 2000, pid 4426, Android API 37)
+12-19 02:54:37.605 I/AutobahnWindows( 4369): companion 1.0.0 connected (pid 4426): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:54:37.606 I/AutobahnWindows( 4426): connected
+12-19 02:54:37.606 I/AutobahnWindows( 4426): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:55:17.789 I/AutobahnWindows( 4426): stopping: autobahn asked the companion to stop
+12-19 02:55:17.790 I/AutobahnWindows( 4426): stopped
+12-19 02:55:17.790 I/AutobahnWindows( 4369): companion exiting: autobahn asked the companion to stop
+12-19 02:55:21.924 I/AutobahnWindows( 4519): starting companion 1.0.0 (uid 2000, pid 4519, Android API 37)
+12-19 02:55:21.980 I/AutobahnWindows( 4462): companion 1.0.0 connected (pid 4519): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:55:21.981 I/AutobahnWindows( 4519): connected
+12-19 02:55:21.981 I/AutobahnWindows( 4519): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:56:02.151 I/AutobahnWindows( 4519): stopping: autobahn asked the companion to stop
+12-19 02:56:02.151 I/AutobahnWindows( 4519): stopped
+12-19 02:56:02.151 I/AutobahnWindows( 4462): companion exiting: autobahn asked the companion to stop
+12-19 02:56:06.153 I/AutobahnWindows( 4614): starting companion 1.0.0 (uid 2000, pid 4614, Android API 37)
+12-19 02:56:06.204 I/AutobahnWindows( 4557): companion 1.0.0 connected (pid 4614): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:56:06.205 I/AutobahnWindows( 4614): connected
+12-19 02:56:06.205 I/AutobahnWindows( 4614): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:56:46.380 I/AutobahnWindows( 4614): stopping: autobahn asked the companion to stop
+12-19 02:56:46.380 I/AutobahnWindows( 4614): stopped
+12-19 02:56:46.381 I/AutobahnWindows( 4557): companion exiting: autobahn asked the companion to stop
+12-19 02:56:50.240 I/AutobahnWindows( 4706): starting companion 1.0.0 (uid 2000, pid 4706, Android API 37)
+12-19 02:56:50.292 I/AutobahnWindows( 4650): companion 1.0.0 connected (pid 4706): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:56:50.293 I/AutobahnWindows( 4706): connected
+12-19 02:56:50.293 I/AutobahnWindows( 4706): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:57:30.504 I/AutobahnWindows( 4706): stopping: autobahn asked the companion to stop
+12-19 02:57:30.504 I/AutobahnWindows( 4706): stopped
+12-19 02:57:30.508 I/AutobahnWindows( 4650): companion exiting: autobahn asked the companion to stop
+12-19 02:57:34.500 I/AutobahnWindows( 4800): starting companion 1.0.0 (uid 2000, pid 4800, Android API 37)
+12-19 02:57:34.550 I/AutobahnWindows( 4744): companion 1.0.0 connected (pid 4800): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:57:34.551 I/AutobahnWindows( 4800): connected
+12-19 02:57:34.551 I/AutobahnWindows( 4800): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:58:14.753 I/AutobahnWindows( 4800): stopping: autobahn asked the companion to stop
+12-19 02:58:14.753 I/AutobahnWindows( 4800): stopped
+12-19 02:58:14.753 I/AutobahnWindows( 4744): companion exiting: autobahn asked the companion to stop
+12-19 02:58:18.666 I/AutobahnWindows( 4896): starting companion 1.0.0 (uid 2000, pid 4896, Android API 37)
+12-19 02:58:18.712 I/AutobahnWindows( 4838): companion 1.0.0 connected (pid 4896): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:58:18.713 I/AutobahnWindows( 4896): connected
+12-19 02:58:18.713 I/AutobahnWindows( 4896): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:58:58.865 I/AutobahnWindows( 4896): stopping: autobahn asked the companion to stop
+12-19 02:58:58.865 I/AutobahnWindows( 4896): stopped
+12-19 02:58:58.865 I/AutobahnWindows( 4838): companion exiting: autobahn asked the companion to stop
+12-19 02:59:02.990 I/AutobahnWindows( 4993): starting companion 1.0.0 (uid 2000, pid 4993, Android API 37)
+12-19 02:59:03.043 I/AutobahnWindows( 4933): companion 1.0.0 connected (pid 4993): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:59:03.043 I/AutobahnWindows( 4993): connected
+12-19 02:59:03.043 I/AutobahnWindows( 4993): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 02:59:43.198 I/AutobahnWindows( 4993): stopping: autobahn asked the companion to stop
+12-19 02:59:43.199 I/AutobahnWindows( 4933): companion exiting: autobahn asked the companion to stop
+12-19 02:59:43.199 I/AutobahnWindows( 4993): stopped
+12-19 02:59:47.095 I/AutobahnWindows( 5088): starting companion 1.0.0 (uid 2000, pid 5088, Android API 37)
+12-19 02:59:47.145 I/AutobahnWindows( 5030): companion 1.0.0 connected (pid 5088): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 02:59:47.146 I/AutobahnWindows( 5088): connected
+12-19 02:59:47.146 I/AutobahnWindows( 5088): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:00:27.297 I/AutobahnWindows( 5088): stopping: autobahn asked the companion to stop
+12-19 03:00:27.297 I/AutobahnWindows( 5088): stopped
+12-19 03:00:27.297 I/AutobahnWindows( 5030): companion exiting: autobahn asked the companion to stop
+12-19 03:00:31.229 I/AutobahnWindows( 5181): starting companion 1.0.0 (uid 2000, pid 5181, Android API 37)
+12-19 03:00:31.281 I/AutobahnWindows( 5123): companion 1.0.0 connected (pid 5181): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:00:31.282 I/AutobahnWindows( 5181): connected
+12-19 03:00:31.282 I/AutobahnWindows( 5181): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:01:11.426 I/AutobahnWindows( 5181): stopping: autobahn asked the companion to stop
+12-19 03:01:11.426 I/AutobahnWindows( 5181): stopped
+12-19 03:01:11.426 I/AutobahnWindows( 5123): companion exiting: autobahn asked the companion to stop
+12-19 03:01:15.369 I/AutobahnWindows( 5274): starting companion 1.0.0 (uid 2000, pid 5274, Android API 37)
+12-19 03:01:15.420 I/AutobahnWindows( 5217): companion 1.0.0 connected (pid 5274): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]
+12-19 03:01:15.421 I/AutobahnWindows( 5274): connected
+12-19 03:01:15.421 I/AutobahnWindows( 5274): running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+12-19 03:01:55.574 I/AutobahnWindows( 5274): stopping: autobahn asked the companion to stop
+12-19 03:01:55.574 I/AutobahnWindows( 5274): stopped
+12-19 03:01:55.574 I/AutobahnWindows( 5217): companion exiting: autobahn asked the companion to stop

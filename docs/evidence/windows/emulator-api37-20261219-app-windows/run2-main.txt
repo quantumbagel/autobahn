@@ -1,0 +1,121 @@
+
+dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest:INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	mode	On(companionVersion=1.0.0, capabilities=[DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK])
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	companionProcess (UID PID PPID NAME)	2000  6421     1 autobahn-appwin
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	liveCounts	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	foreignCallerUid	99004
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	foreignCallerOutcomes	[SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test, SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	refusedCalls before/after	0/2
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockTopComponent	com.android.deskclock/com.android.deskclock.DeskClock
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockDisplayId	98
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockFirstFrameVariance	2405.59
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockStates	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockFrameLumaVariance	1869.15
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockTapChangedPictureAt	(0.875, 0.94) of the display
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	afterTap	top=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity pane=FrameSeen(displayId=98)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	appLeftEvents	[AppLeft(paneId=1, generation=1, nowOnTop=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	afterBack	top=com.android.deskclock/com.android.deskclock.DeskClock pane=Interactive(displayId=98, component=com.android.deskclock/com.android.deskclock.DeskClock)
+INSTRUMENTATION_STATUS_CODE: 2
+.
+dev.quantumbagel.autobahn.windows.C_ProbePaneTest:INSTRUMENTATION_STATUS: observation=C_ProbePane	tap center	asked=(264.0, 197.0) probeRaw=(264.0, 197.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tapRegionOnDisplay	left=0.0 top=24.0 right=528.0 bottom=370.0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap top-left	asked=(6.0, 30.0) probeRaw=(6.0, 30.0) count 1->2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap top-right	asked=(522.0, 30.0) probeRaw=(522.0, 30.0) count 2->3
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap bottom-left	asked=(6.0, 364.0) probeRaw=(6.0, 364.0) count 3->4
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap bottom-right	asked=(522.0, 364.0) probeRaw=(522.0, 364.0) count 4->5
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=C_ProbePane	boundsBefore	528x528 px = 480.0x480.0 dp, densityDpi 176
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	boundsAfter	528x526 px = 480.0x478.1818 dp, configChanges 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap center after resize	asked=(264.0, 197.0) probeRaw=(264.0, 197.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=C_ProbePane	editTextBoundsOnDisplay	[18,425][546,475]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterTapOnTextField	imeFocus=true imeActive=true imeVisible=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	inputMethodWindowListedByAccessibility	onPaneDisplay=false onPhoneScreen=false
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	inputMethodWindowDisplay (dumpsys window, observation only)	101
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	typedText	autobahn
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterFirstBack	imeVisible=false
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterSecondBack	probe lifecycle=destroyed topResumed=false pane=FrameSeen(displayId=101) top=null
+INSTRUMENTATION_STATUS_CODE: 2
+.
+dev.quantumbagel.autobahn.windows.D_TwoPaneTest:INSTRUMENTATION_STATUS: observation=D_TwoPane	displays clock/probe	102/103
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probeCount after probe tap and Clock tap	0 -> 1 -> 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probeAfterResize	count=1 restored=false lifecycle=resumed heightDp=360.0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probePaneAfterSwap	screen x=40 display=103
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	afterCloseClock	LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=D_TwoPane	afterMove	toTop=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity fromTop=null fromState=FrameSeen(displayId=104) probeDisplay=105
+INSTRUMENTATION_STATUS_CODE: 2
+.
+dev.quantumbagel.autobahn.windows.E_PresentationTest:INSTRUMENTATION_STATUS: observation=E_Presentation	probeColourInPaneRect	0.70
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	probeColourOutsidePaneRect	0.00
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	probeBounds	600x560 at 160 dpi
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	carTouch	car=(400.0, 280.0) probeRaw=(300.0, 220.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+.
+dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest:INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	staleEventsIgnored before/after	17/18
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	generation2States	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	generation2Top	com.android.deskclock/com.android.deskclock.DeskClock
+INSTRUMENTATION_STATUS_CODE: 2
+.INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	countsBefore	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	countsAfter20Cycles	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	twentyCyclesMs	12097
+INSTRUMENTATION_STATUS_CODE: 2
+.
+dev.quantumbagel.autobahn.windows.G_ObservationsTest:INSTRUMENTATION_STATUS: observation=G_Observations	screen on (before)	pane=Interactive(displayId=150, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	tone request	true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	toneRoute (probe in a pane)	routedDevice=BUILTIN_SPEAKER id=2 product=Android SDK built for arm64 head=6615/6615 outputs=[BUILTIN_SPEAKER,TELEPHONY]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen off after 3 s	pane=Suspended(displayId=150) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=paused topResumed=false counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen on after 1 s	pane=Interactive(displayId=150, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen on, waited up to 10 s for interactive (interactive=true)	pane=Interactive(displayId=150, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	tap after screen on	count 0 -> 1
+INSTRUMENTATION_STATUS_CODE: 2
+.
+
+Time: 56.874
+
+OK (12 tests)
+
+

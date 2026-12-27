@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.windows.pane
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import dev.quantumbagel.autobahn.windows.PaneTarget
+
+/** Lets the caller act on a composed [AppPane] (Back, focus, moving its task) and read its state. */
+class AppPaneController {
+    internal var view: AppPaneView? = null
+
+    val state: PaneState? get() = view?.paneState
+    val isShownElsewhere: Boolean get() = view?.isShownElsewhere == true
+    val displayId: Int get() = view?.displayId ?: -1
+
+    fun back() {
+        view?.back()
+    }
+
+    /** False when there is no app here to take it. See [AppPaneView.key]. */
+    fun key(event: android.view.KeyEvent): Boolean = view?.key(event) == true
+
+    fun focusApp() {
+        view?.focusApp()
+    }
+
+    fun moveTaskTo(other: AppPaneController) {
+        val to = other.view ?: return
+        view?.moveTaskTo(to)
+    }
+}
+
+@Composable
+fun rememberAppPaneController(): AppPaneController = remember { AppPaneController() }
+
+/**
+ * One app in the rectangle [modifier] gives this composable. [paneId] is the caller's stable id for the pane (not its
+ * position); bump [generation] to replace what the pane shows. The same [paneId] and [generation] composed in a second
+ * host (the car's presentation) is a handover: the app moves there without starting again, and back when that host
+ * lets go; [onNotice] reports it. See [AppPaneView] for states, touch rules and deadlines.
+ *
+ * Input to the app (touch, Back, key focus) is **denied unless the caller allows it**: pass
+ * [interactionAllowedProvider], a cheap live check asked at the moment of every forwarded event (when given it alone
+ * decides), or the fixed [interactionAllowed], which is false by default.
+ * Key the call with `key(paneId)` when panes are reordered, so moving a pane keeps its app.
+ *
+ * [keepWhenReleased] is asked when this leaves the composition: true keeps the app running out of sight for a while,
+ * for the next call with the same [paneId] and [generation]; false, the default, closes it.
+ *
+ * [cover] is what the host says over the pane instead of showing its app, with up to two buttons ([onCoverAction],
+ * [onCoverSecondAction]); [look] is how that and the pane's own words are drawn.
+ */
+@Composable
+fun AppPane(
+    paneId: Int,
+    generation: Int,
+    target: PaneTarget,
+    onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactionAllowed: Boolean = false,
+    displayParams: PaneDisplayParams = PaneDisplayParams(),
+    controller: AppPaneController? = null,
+    onEvent: (PaneEvent) -> Unit = {},
+    onNotice: (PaneNotice) -> Unit = {},
+    elsewhereLabel: String? = null,
+    look: PaneLook? = null,
+    cover: PaneCover? = null,
+    onCoverAction: () -> Unit = {},
+    onCoverSecondAction: () -> Unit = {},
+    keepWhenReleased: () -> Boolean = { false },
+    interactionAllowedProvider: (() -> Boolean)? = null,
+) {
+    val latestProvider by rememberUpdatedState(interactionAllowedProvider)
+    val hasProvider = interactionAllowedProvider != null
+    val latestEvent by rememberUpdatedState(onEvent)
+    val latestGuide by rememberUpdatedState(onOpenGuide)
+    val latestNotice by rememberUpdatedState(onNotice)
+    val latestAction by rememberUpdatedState(onCoverAction)
+    val latestSecond by rememberUpdatedState(onCoverSecondAction)
+    val latestKeep by rememberUpdatedState(keepWhenReleased)
+    AndroidView(
+        factory = { context ->
+            AppPaneView(context).apply {
+                this.onEvent = { latestEvent(it) }
+                this.onOpenGuide = { latestGuide() }
+                this.onNotice = { latestNotice(it) }
+                this.onCoverAction = { latestAction() }
+                this.onCoverSecondAction = { latestSecond() }
+                this.keepWhenReleased = { latestKeep() }
+            }
+        },
+        modifier = modifier,
+        update = { view ->
+            if (look != null) view.look = look
+            view.cover = cover
+            view.elsewhereLabel = elsewhereLabel
+            view.displayParams = displayParams
+            if (hasProvider) {
+                if (view.interactionPolicy == null) view.interactionPolicy = { latestProvider?.invoke() ?: false }
+                view.reevaluateInteraction()
+            } else {
+                view.interactionPolicy = null
+                view.interactionAllowed = interactionAllowed
+            }
+            view.bind(paneId, generation, target)
+            controller?.view = view
+        },
+        onRelease = { view ->
+            view.release()
+            if (controller?.view === view) controller.view = null
+        },
+    )
+}

@@ -1,0 +1,533 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Privacy and security
+
+What Autobahn can access, stores and sends, taken from the source, the merged release manifest and the module READMEs.
+**No phone and no car has run it.** Parts of App windows and the assistant ran on one tablet, the rest in JVM tests or
+on an emulator with a simulated head unit ([what has been observed](../STATUS.md#what-has-been-observed)). The app has a
+shorter version under **Settings → Privacy & security**.
+
+With the assistant off (the default) and no car setup or session, nothing leaves the device, with one exception: if you
+dictate a message reply, Android's speech recognition may send the audio to its own servers. There is no account, no
+analytics and no crash reporting, and Android backup and device transfer are off for every file Autobahn writes.
+
+## Permissions of the release build
+
+This table was compared on 2026-12-26 with the merged release manifest of `:app` built that day
+(`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`). The app itself declares
+only the battery permission; its libraries add the others. There is no background location, contacts, storage, camera or
+phone permission.
+
+| Permission | From | What it is for, and when it is first used |
+| --- | --- | --- |
+| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection. |
+| `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead; duplex Talk (experimental) does not run there at all. |
+| `MODIFY_AUDIO_SETTINGS` | `:assistant-android` | Call audio mode and the phone's speaker during duplex Talk, which is off by default. Android grants it at install without asking. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
+| `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
+| `ACCESS_NETWORK_STATE` | `:car` | Network availability and loss during wireless projection. |
+| `ACCESS_WIFI_STATE` | `:car` | Checks only whether Wi-Fi is on, to tell you before and after a wireless attempt. |
+| `BLUETOOTH` (API ≤30), `BLUETOOTH_CONNECT` (API 31+) | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery. |
+| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (API ≤32) | `:car` | Wireless setup requests both to join the car's Wi-Fi. You have to allow precise location; Autobahn does not read your location. |
+| `NEARBY_WIFI_DEVICES` (API 33+) | `:car` | Joins the car's Wi-Fi (`neverForLocation`). |
+| `ACCESS_LOCAL_NETWORK` (API 37+) | `:car` | Connects to the car's local TCP endpoint. |
+| `WAKE_LOCK` | `:car` | A partial wake lock (processor only) during a car session, so the picture and touches do not stop. Released when the session ends. |
+| `POST_NOTIFICATIONS` | `:car` | Optional. On Android 13+ the Car display page asks when you turn on the car display or look for a USB car. If you deny it, stop projection from that page instead of the notification. Tapping **Turn on** in a window or **Open on phone** on the car display also posts a notification when Autobahn is not in front on the phone. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `:app` | Lets Settings → Setup open Android's battery dialog when you tap **Allow** there. Nothing changes unless you accept, and you can undo it in Android's battery settings. |
+| `dev.quantumbagel.autobahn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | A signature-level permission AndroidX generates so that Autobahn's dynamic receivers are not exported. Only Autobahn holds it. |
+| `moe.shizuku.manager.permission.API_V23` | `:windows`, from Shizuku's library manifest | Shizuku's permission for apps that use its API. Nothing runs through Shizuku until it is installed and running and you allow Autobahn in Shizuku's dialog, which **Allow** on the App windows page opens. Used only to start App windows, which Autobahn requires. Starting it from a computer needs no Shizuku. |
+
+### Other manifest entries
+
+- **The USB accessory attach activity** (`:car`, exported): Android starts it when you plug in a car and have chosen
+  Autobahn. It shows nothing and starts the service. USB needs no permission in advance; Android asks when you plug in.
+- **The media listener and the accessibility service** (`:assistant-android`), both declared disabled: the listener
+  reads the playback state of other apps' media sessions and can play or pause them; the accessibility service is for
+  assisted control. Each needs two steps: turn on **Use notification access** or **Use assisted control** in Settings →
+  Assistant, which enables the component, then turn on **Autobahn media** or **Autobahn assisted control** in Android's
+  settings. Nothing else needs them.
+- **The Home banners listener** (`:app`, not exported), also declared disabled: see [notification
+  access](#notification-access-banners-calls-and-the-next-turn).
+- **Autobahn as the home app** (`:app`): an activity alias, declared disabled. **Use Autobahn as the home app** in
+  Settings → Dashboard enables it and then opens Android's own chooser; only Android can make Autobahn the home
+  app. It adds no permission.
+- **The charging job** (`:app`, not exported): scheduled only while **Open Autobahn when charging starts** is on. It
+  learns only that the device is charging, then opens Autobahn (if it is the home app) or leaves a notification.
+- **The layout import activity** (`:app`, `LayoutImportActivity`, exported): another app can hand Autobahn one JSON file
+  through Android's share sheet or Open with. It accepts only a `content` address, never a path or one of Autobahn's
+  own, and reads at most 64 KB. It shows nothing itself, and nothing is added until you check the preview and tap Add.
+- **The place sharing activity** (`:app`, `PlaceShareActivity`, exported): another app can hand Autobahn text or a
+  `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request, so for a
+  shortened map link it has only the words beside it. It shows what it found, and nothing is kept or opened until you
+  press Save or Go. Saved places hold the address or position, in `files/places/places.json` and in any backup you make.
+- **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one
+  layout file you share. It can reach only `cache/shared-layouts/`, which holds that file until the next share.
+- **The App windows provider** (`:windows`, exported): guarded by `INJECT_EVENTS`, a permission no installed app can
+  hold. See the [trust model](#app-windows-mode-trust-model-and-how-to-turn-it-off).
+- **The Shizuku provider** (`rikka.shizuku.ShizukuProvider`, from Shizuku's library, authority
+  `<applicationId>.shizuku`, exported): the Shizuku service uses it to hand the app its binder. It is guarded by
+  `android.permission.INTERACT_ACROSS_USERS_FULL`, which ordinary apps cannot hold. Every time the app starts, whether
+  or not you use Shizuku, its `onCreate` runs Shizuku's `Sui.init` probe: one binder lookup, inside Shizuku's library,
+  for Sui (a root implementation of the same API). The probe runs none of Autobahn's code, sends nothing off the phone
+  and starts nothing.
+- **`<queries>`** visibility declarations: launcher activities, media browser, speech and text-to-speech services,
+  `geo:` and navigation links, USB accessory, and the Shizuku app `moe.shizuku.privileged.api`, so the App windows page
+  can tell "not installed" from "not running". There is no `QUERY_ALL_PACKAGES`.
+- **The profile installer receiver** (AndroidX, exported): lets Android's own tools install the app's compilation
+  profile. It is guarded by `DUMP`, which ordinary apps cannot hold.
+- **Debug builds only:** the simulated head unit also uses `INTERNET` for loopback (127.0.0.1). Debug builds also declare
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION` for a playback capture test, and an exported receiver for adb commands, guarded by
+  `DUMP`.
+
+### Notification access: banners, calls and the next turn
+
+Three switches in **Settings → Notifications** share one listener: **Show banners on Home**, **Show calls on the car
+display** and **Show the next turn**. All are off by default, and turning one on does not turn on the others. You also
+have to allow **Autobahn Home banners** in Android's notification access settings. That grant is broad: Android lets the
+listener read all your notifications. What Autobahn does with them depends on the switches.
+
+Once **Autobahn Home banners** is allowed, Now playing uses that access too and you do not need to allow **Autobahn
+media** as well. Your media switch still decides whether Now playing uses it.
+
+Turning banners off resets the summary and car display choices. The listener is disabled when all three switches are
+off, but the Android grant stays until you revoke it in Android's settings.
+
+**Banners**
+
+- **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email,
+  social updates, events, reminders, alarms and missed calls. While another app is in front they are only listed. An app
+  that does not say what kind of alert it sends is left out until you turn it on under **Other apps**. Its package name
+  stays in that list until the listener ends; the apps you allow are saved in the `home_banners` preferences. Secret
+  notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
+- **What is shown.** By default, the app and alert type. **Show sender and message** adds the sender or title and a
+  bounded excerpt. **Include private messages** adds text that Android marks private, which can include
+  sensitive codes. **On the car display** is a separate choice: same as your phone (the default), app only, sender, or
+  sender and message. Passengers can see it.
+- **What is kept.** The banner lasts five seconds. The notification center keeps up to 40 current items in memory, with
+  grouping keys, display text and action tokens. The list survives opening a settings page but not lock
+  (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, in
+  memory only and for up to 200 notifications, the time of the newest message and a number computed from its text, never
+  the text. None of this is saved to disk, logged or sent to a model.
+- **While the phone is locked** in a car session, the list stays but loses its senders, text and actions, and new alerts
+  show only the app and alert type, on the car display only. After you unlock, Autobahn looks up the listed
+  notifications by key and restores the content of those still in Android's shade. **Also show while your phone is
+  locked** (off by default) keeps showing what you chose for the car display, so that text stays in memory. Nothing can
+  be opened or answered until you unlock.
+- **Opening one.** A tap checks interaction policy, access and lock state again. The action can wait up to 30 seconds
+  for handoff and runs only once. Autobahn sends the posting app's content intent to its confirmed pane, a new temporary
+  window or the phone. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so
+  nothing can be opened there. **There is no fallback:** if the intent is missing, canceled or refused, the open fails
+  and Autobahn does not start the app another way. Android can still redirect a launch it accepted.
+- **Dismissing one** clears it from both Autobahn displays, not from Android's notifications.
+- **Per app,** Silent skips banners and Muted skips the notification center too. These choices and the display profiles
+  are stored in the `display` preferences and included in a [backup you
+  make](#profile-export-what-is-in-it-and-what-is-not).
+
+**Hear it and Reply** run only when you tap them on an eligible preview.
+
+- **Hear it** reads the newest message, or all the unread ones in that conversation, up to 1,000 characters kept in
+  memory beside the preview. The text goes to the installed Android TTS engine, using a voice marked offline, in
+  whatever language it is written, and never to the assistant. While a car display runs, the engine writes the speech to
+  a file in the app's cache, which goes to the car and is deleted at once. People nearby may hear it. Stop, Talk or
+  another app taking the sound ends it.
+- **Reply** requires Android 12+, a visible sender or message on that display and a single supported free-form reply action. You can
+  say it, pick a short answer (the app's own, or three of Autobahn's) or type it on the phone.
+- **Saying a reply** opens the microphone for one sentence, with the same visible sign as Talk. It is the microphone
+  Talk would use: the car's while a car display runs, and never the phone's in its place. The audio goes to Android's
+  speech recognition, on the phone where possible, otherwise to the installed recognition service, which may use its own
+  servers. The assistant is not involved and does not need to be on. Dictating a destination on the car display works
+  the same way.
+- **Sending.** Nothing is sent until you review it and tap Send, and nothing is sent if the notification has since moved
+  to another conversation. Autobahn passes the draft to the posting app through Android RemoteInput; that app handles
+  delivery. Autobahn does not save drafts.
+
+**Calls.** Autobahn reads only a notification that says a phone is ringing (Android's incoming call style, or the call
+category with a full-screen request). It keeps the caller's name in memory until the call notification ends and shows it
+on the car display, also while the phone is locked. Answer and Decline press that notification's own call-style buttons
+and are absent when it has none. Autobahn is not a phone app, requests no phone permission and never touches the call's
+sound. Reading aloud, dictation and Talk stop when it rings.
+
+**Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
+distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
+displays, on the car display also while the phone is locked. They are never stored, logged or given to the assistant.
+While a route is running, Autobahn asks before the assistant or a tap on a place ends it.
+
+### Temporary windows and media
+
+- **Temporary windows** can launch a third-party app before the notification destination opens. Optional retention
+  leaves one dismissed app running offscreen without touch until it is replaced or released. The app is not suspended:
+  audio and other background activity may continue. Android can reclaim an app at any time.
+- **Media artwork.** With notification access, the Media tile can show the selected media session's embedded cover on
+  the dashboard, including on the car display. It keeps a thumbnail of at most 256 × 256 pixels, in memory only.
+  Autobahn does not fetch artwork URLs or send covers to the assistant.
+- **Resuming music.** With media access, Autobahn remembers the package name of the app that played last, never what it
+  played. Resume binds that app's media library service for up to half a minute and asks it to play, or sends one media
+  play key through Android, which picks the player. **Resume music when the car connects** (off by default) does this
+  once per connection. It checks the kinds of audio outputs in use, whether anything is playing and whether there is a
+  call, and stores none of it.
+
+## What is stored on the device, and where
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Screens: layout, rail, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | App-private. An unreadable file is moved aside, never deleted. Unsaved changes are never written. |
+| Your first-launch choice | Private preferences `autobahn-prefs` | One value. |
+| Per car: the saved screen and theme mode last used, keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size | Private preferences | The car's own text identifies the car; Autobahn does not log it. |
+| Per car: its current layout, pins and Undo history, under the same key | `screens/cars/<digest>/`, private files | The key is stored inside that directory; its name is a digest of it. |
+| Per car: the default screen it opens with | Private preferences | A screen name. |
+| Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Private preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it. Never exported, logged or shared. |
+| Per car: picture size, position and touch correction, under the same key or, for a car that says nothing, its screen | Private preferences `autobahn-car-pictures` | **Reset picture and touch** on the Car display page removes it. Never exported, logged or shared. |
+| The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask. |
+| Per car: how it reports its gear (your setting, and what Autobahn learned), and how long Park is kept without speed or driving-status data (10 s unless you change it) | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change. |
+| Per car: the size of its display and what it calls itself, so layouts keep fitting it | Private preferences `autobahn-car-displays` | You can see and remove them in Settings → Dashboard. Not in a backup. |
+| The folder for automatic backups and what was written there | Private preferences `autobahn-automatic-backup` | Only while automatic backup is on. |
+| Whether Autobahn opens when charging starts, and when it looks again | Private preferences `autobahn-mounted` | Two values. Only while it is or was on. |
+| A counter for car session ids | Private preferences `autobahn-car-sessions` | One number; the id also has a random tag. Neither identifies the car. |
+| Pictures you picked as a wallpaper | `files/wallpapers/` | App-private, downscaled JPEG, size-capped. Built-in backgrounds are drawn by code and store nothing. |
+| The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
+| Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
+| AI provider key, Gemini Live key, duplex Talk key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
+| Assistant settings, per-app grants, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
+| The last 20 failures of Autobahn itself: time, version, the exceptions' class names, up to 12 of Autobahn's own stack frames, and the tile being drawn | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
+| Failed starts in a row, the running start's process id and time, and tiles that were stopped | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
+| The app that played music last, and whether to resume it when the car connects | Private preferences `music` | A package name and one switch. Not in a backup. |
+| App windows | Nothing | The companion keeps no data and records nothing. |
+
+Autobahn writes outside app-private storage only when you export a **backup**, pick a folder for automatic backups or
+**share a layout**. (Developer experiments, `:labs` and the instrumented tests, write result files to the test app's own
+external files directory.) Uninstalling deletes everything Autobahn stored. Backup files you exported stay where you put
+them.
+
+### Profile export: what is in it and what is not
+
+Settings → Backup & restore writes one JSON document (`autobahn-profile`, schema 2) with:
+
+- the live screen (every arrangement, the rail with pinned shortcuts, the theme) and the saved screens
+- for each car, the remembered and default screen and theme mode, keyed by what the car calls itself or its picture size
+- the automations, the places you saved, how each app opens and its alerts, and the units
+- the assistant's voice and verbosity
+
+**The file is personal.** A saved place can be your home address, so keep the file where only you can read it.
+
+**Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
+places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, kept memory, notification
+access and recent places. An automation's approval and run times are left out too, so an imported automation does
+nothing until you approve it on this device. A wallpaper is named, never included. The format has no field for
+gear-delivery settings or known car displays.
+
+`ProfileTest` pins every field name that can be serialized. Schema 1 files can still be read; they have none of the
+newer parts and change none of them. `:app`'s `ProfileCodec` refuses files over 256 KB or nested deeper than 32 levels
+and says why (`ProfileCodecLimitsTest`). You see a preview before an import changes anything.
+
+**Automatic backup** is off until you pick a folder in Android's folder picker. Autobahn then writes the same file there
+about 30 seconds after something in it changes, one a day, and deletes its own files older than the last five days. It
+keeps access to that one folder until you choose another or turn automatic backup off; the files stay. If another app
+syncs or shares the folder, that app has them too. `AutomaticBackupTest` covers when it writes, using fakes. Writing
+through a real document provider is implemented but unverified.
+
+### Sharing one layout: what is in it and what is not
+
+**Share** on a saved layout writes one `autobahn-layout` file (schema 1): the layout's name, its windows (Autobahn's
+tiles with their settings, and apps by package and name), how they are arranged per display shape, and which of the apps
+are for maps or music. Anyone who gets the file can see the layout's name and its apps.
+
+**Never in it:** anything about a car, the rail and its pins, the theme or picture, other layouts, places, automations
+or settings. `LayoutSharingTest` pins the fields.
+
+## What can leave the device, to whom, after which action
+
+### To the car
+
+**Over USB or the Wi-Fi connection you selected,** the car gets the dashboard picture and assistant replies as audio. It
+sends back touches, keys, its microphone, and its speed, gear, parking brake, driving-restriction and night readings.
+
+**Wireless setup (optional).** Tap **Connect wirelessly**; Android then asks for the permissions it needs. The
+picker lists paired devices and cached service hints without scanning.
+
+- **Pairing.** **Pair a new car** temporarily publishes a Bluetooth service named `Autobahn Wireless` with the
+  wireless Android Auto UUID. Other devices that query the tablet's services can see it. Android handles discovery and
+  pairing in Settings and keeps the pairing until you forget it. Autobahn never accepts inbound sessions, and closes the
+  secure listening socket when you return, when you cancel or after two minutes. Pairing does not start projection.
+- **Connecting.** When you select a paired device, the car sends its WPA2-Personal credentials and private IPv4 endpoint
+  over Bluetooth RFCOMM (WPP). Android may ask you to approve a temporary local-only Wi-Fi connection. Only the
+  projection TCP socket uses that network; Autobahn does not redirect other traffic or fall back to the default network.
+  It does not save the credentials or include them in diagnostics. Stop releases the network request.
+- **Reconnecting.** Once a car has shown the dashboard over wireless, this phone keeps its Bluetooth address and name
+  for **Connect to** until you tap **Forget**. Nothing connects by itself.
+
+### Over the internet
+
+Nothing goes to a provider until you turn the assistant on or test the task connection yourself. For the Android
+permission or switch behind each step, see [what each setting and permission
+enables](../assistant-android/README.md#what-each-setting-and-permission-enables). This table lists what each one sends,
+and to whom.
+
+| Setting or permission | How you turn it on | What it enables | What leaves the phone |
+| --- | --- | --- | --- |
+| None (default) | Nothing to do | Home, screens, the car screen. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists. | Nothing. |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, the screen layout (with the app in each window), selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, media titles and artists, and web and place results. Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
+| Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
+| Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
+| Duplex Talk (experimental, off) | Voice → **Duplex Talk**: its own service, model and key, then **Stream this phone's audio continuously**, Talk and `RECORD_AUDIO`. Phone microphone and speaker only | Talking over replies and while a task runs | Everything the microphone hears while it listens, including passengers and the radio, also during replies and tasks, goes to Google or to the realtime server you entered. That service also gets the date, time zone and phone language, a status and one sentence per action without names of apps, places or layouts, and the kind of question that is waiting. **Share names and answers with Gemini** does not apply. Transcripts of delegated requests and task context go to the separate task provider. You can approve actions only by touch. |
+| Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
+| **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details. |
+| Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
+| Home banners | **Show banners on Home** in Settings → Notifications, then allow **Autobahn Home banners** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
+| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
+
+**App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
+provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
+phone. If you say no, it does not ask again in that conversation.
+
+**What requests contain.**
+
+- The provider gets only the fields each tool declares. Outside text (titles, snippets, names, addresses, app labels,
+  URLs) is passed as marked data, never as instructions. Password and payment fields are never operated or sent.
+- Search and places requests never contain the device's location.
+- What you say in a turn is part of that turn's request to your provider. Autobahn does not store transcripts,
+  conversations, recordings, screenshots, account data or location, and keeps them out of diagnostics. Voice transcripts
+  and results shown in Talk are in memory only.
+
+**Your saved places and your music.** Your provider can receive the name or address you say, type or explicitly select.
+If several saved places match, their labels stay on the phone: for that question the task model sees only numbered
+references. Choosing by reference requires you to confirm the actual name, and an old reference cannot select a new
+destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
+playing, never what. This uses the media access of the Now playing tile.
+
+**Providers and connections.**
+
+- Autobahn bundles no key. New setups suggest one service (Mach12, `api.mach12.net`), but nothing is sent to it until
+  you save a key for it.
+- Task requests use HTTPS (plain HTTP only to loopback, in debug builds). Gemini Live uses WSS to
+  `generativelanguage.googleapis.com`. Duplex Talk uses WSS only, to that Google address or the realtime server you
+  entered. Gemini Live and duplex Talk each send their own key in the upgrade header.
+- Autobahn never switches to another task provider by itself, and duplex Talk never switches to another service or voice
+  mode.
+- The task and voice providers may charge you and have their own retention and training policies.
+
+**What runs locally.** All Android modes handle exact English playback controls, undo, explicit named-layout switches
+and certain window edits on the phone. Those words can still be in the history sent with the next task request, and a
+cloud voice service hears whatever you say to it. Session usage counts task requests, timing and reported tokens in
+memory. It does not record what you said, estimate a price or make a network request.
+
+**Removing access.** If you turn off screen sharing or change a preference on the Memory page, Talk ends and drops
+previous task messages, including replies that might quote the removed data. A successful `forget_preference` tool also
+drops task history and is acknowledged locally. None of this retracts what a provider already received. **Forget
+everything** also removes the assistant's own damaged preference files set aside for recovery, not just the entries you
+can see.
+
+**Workflows.**
+
+- The last eligible task or an explicit multi-turn recording is kept as draft steps in memory. It is saved only after
+  you confirm the name and numbered steps.
+- Up to 50 workflows of 12 steps are stored in app-private `noBackupFilesDir/assistant/workflows.json` (not a credential
+  vault). This can include app packages, saved layout names and action types. No entered text, search query, UI node ID,
+  grant, confirmation or model output is saved as an action parameter.
+- The turns you used for teaching can still be in ordinary provider history. The workflow library and recognized
+  workflow commands are not added to task-model history. The voice service can hear the name and any fresh input;
+  Autobahn returns a short status instead of the workflow's details. A later task can still see the resulting layout.
+- Replaying text entry or search requires **Control this app** to be on and a new confirmation. A submitted query goes
+  to the target app, which may send it to its own service. The field and input are validated locally, also when screen
+  sharing is off. Autobahn does not submit a workflow through an ambiguous search field.
+- On the Memory page you can forget workflows or copy a readable Markdown version to the system clipboard. Markdown is
+  never executed.
+
+**Gemini duplex transcript check.** Besides the continuous Google stream, Autobahn passes a bounded copy of each
+utterance (up to 30 seconds) to Android's on-device recognizer through an in-memory pipe, never to a network recognition
+service. It stores no audio file and clears the clip on completion or cancellation. A recognizer that ignores the
+supplied audio might open its own microphone, so results without a complete pipe read are rejected. A partial transcript
+or a timeout never authorizes an action.
+
+**Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
+Separate local microphone checks discarded all samples. Only Gemini has been used live. Mach12 and the Realtime, search
+and places endpoints remain unverified. NVIDIA voice services are not supported.
+
+## How the credentials are stored
+
+**Projection identity.** This repository does not contain, bundle or download an Android Auto projection certificate or
+private key. You can add one on the Car display page in two ways:
+
+- **Create one on this phone** makes your own self-signed certificate, for receivers that accept one. It uses a new
+  RSA-2048 key and a fixed neutral subject that names nobody and cannot be changed. You can export only the certificate,
+  without its key.
+- Import one you are authorized to use: a PKCS#12 file, or a PEM certificate and key, picked with Android's file picker
+  (256 KiB cap).
+
+Autobahn validates the identity before keeping anything, then encrypts it with AES-256-GCM under a non-exportable
+Android Keystore key and atomically replaces any previous one. Input buffers are wiped. The page shows only metadata:
+subject, issuer, validity, a SHA-256 fingerprint and days left (a warning at 30 days). Removing it deletes the file and
+the key and checks that both are gone. Each session re-imports and validates the identity, and destroys its copy when it
+ends.
+
+**The tradeoff:** the Keystore key needs no user authentication and no unlocked device, because the USB link has to
+start while the phone is locked. Code running as this app can therefore use the identity, though not extract the key.
+
+You type the PKCS#12 passphrase into a secure text field, which hands it to `:car` as a `CharArray`. `:car` wipes the
+array, also when it rejects the import. The passphrase never becomes a `String` in Autobahn's code and is not put in
+saved instance state. The field and its undo history are cleared after every attempt and when the page closes. **The
+practical limit:** the characters reach the field through the keyboard's input connection, which makes `String`s in this
+process (and in the keyboard's). Clearing drops those references but cannot zero them, so they stay on the heap until
+collected.
+
+**AI credentials.** The task provider key, the Gemini Live key, the duplex Talk key, and the search and places keys and
+tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
+
+- **On screen,** settings show at most the last four characters and never more than a quarter of the value.
+- **In use,** a key is decrypted only for the duration of a request, and the buffer is wiped afterwards. It is sent only
+  to the endpoint you configured and redacted from request `toString`. A search or places request whose stored token
+  cannot be opened fails instead of being sent without it.
+- Changing or clearing a custom search or places address removes its access token first. If removal cannot be verified,
+  the old address stays in place.
+- **Removing one** destroys its Keystore key, reads back that it is gone, then overwrites and deletes the file. If any
+  step fails, Autobahn reports a typed failure. It never uses a removed key.
+- **Endpoints are not treated as secrets.** They are stored in plain private preferences. One with a user name or
+  password in it is refused, but a key placed in an endpoint's query string is accepted and stored there. The settings
+  page warns when a saved endpoint's query has a parameter that looks like a key (`key`, `api_key`, `token`, `sig`,
+  ...). Put keys in the key field.
+- **Duplex Talk** refuses a realtime address with a query. Changing its service or address turns duplex Talk off and
+  removes its key before the new address is saved.
+
+**Never in source control.** `.gitignore` blocks key and certificate file types, and `tools/secret-scan.py` fails on
+private keys, common API-key shapes, credential file names, certificate blocks outside an allowlist, and
+latitude/longitude pairs. Run it before every commit.
+
+## App windows mode: trust model, and how to turn it off
+
+[App windows is required](../DECISIONS.md#app-windows): until its companion is connected, the phone shows its setup
+instead of Home, and you cannot skip it. **It still starts only when you start it.** Android does not let an ordinary
+app put another app's window on a display it made, so a **companion** from Autobahn's own APK runs as the **adb shell
+user** (uid 2000). There are two ways to start it:
+
+- **On the phone, through Shizuku.** Install and start Shizuku, allow Autobahn in Shizuku's dialog, then tap **Turn on**
+  on the App windows page. A one-shot Shizuku service of Autobahn's runs the same `app_process` command as the shell
+  user and exits. If Shizuku runs as root, Autobahn does not start the companion.
+- **From a computer,** with USB debugging on, using the `adb` command under **Use a computer instead** on that page.
+
+Nothing is installed or pushed; the code is in the APK you already have.
+
+**Evidence.** The computer route ran on one emulator. The Shizuku route started the companion once on a retail tablet,
+with Shizuku 13.6.0 already allowed and running as the shell user
+([2026-12-20](evidence/windows/tab-s11-api37-20261220/README.md)). Shizuku's permission dialog, a denial and a rooted
+Shizuku were only simulated in JVM tests.
+
+What you are trusting:
+
+- **While it runs, a process with the shell user's privileges is on your phone.** It can do things an ordinary app
+  cannot: create trusted displays, start activities on them, inject touch into them, move and remove tasks, and set
+  focus. It runs until the phone restarts, you tap Turn off, or you run `adb shell pkill autobahn-appwin`. It never
+  starts by itself: you have to tap Turn on or run the command, and again after every reboot and every Autobahn update.
+- **It serves only the Autobahn app.** At start it records the installed package's uid and signing-certificate digests
+  and refuses a command naming an older APK. It connects through a provider that only the shell user can reach (guarded
+  by `INJECT_EVENTS`; no installed app can hold it) and checks package, uid and signer again. Every call is checked
+  against the app's uid; anything else is refused, logged and counted.
+- **It acts only on panes Autobahn created** (pane id and generation). There is no command passthrough. It changes no
+  settings, grants nothing and records nothing.
+- **It decides by itself what it opens** (target policy), so even a compromised Autobahn process cannot widen it. It
+  opens only a package's launcher entry or a named exported activity that needs no permission Autobahn lacks, never a
+  non-exported activity. It also hands a map link (`geo:` and the map apps' own schemes, no other) to the app a pane
+  already shows, under the same rules, and does not log it.
+- **It refuses a deny list of system surfaces,** resolved on the phone at start: Settings, app info, permission dialogs
+  and management, installers, autofill and credential-provider settings, device admin and provisioning, the
+  device-policy holder, system UI and the credential selector. It also refuses a fixed list of the usual AOSP and Google
+  names, and Autobahn itself. If a hosted app opens one of those (Clock's banner opens Settings), input into it is
+  refused and only Back works, so you can leave. You cannot change the list in settings; whether to replace it with a
+  narrower allowlist is [still open](../DECISIONS.md#5-target-policy).
+- **Other apps can reach a pane's display, briefly.** Pane displays are `PUBLIC`, because the keyboard cannot appear on
+  a private display. Any installed app can therefore see one and launch an activity onto it. The companion removes any
+  task whose app no pane intends within one poll (250 ms; measured on the emulator: visible for 131 ms before eviction).
+  A window without a task (an overlay) is not covered; that was not tested. See [public
+  displays](../DECISIONS.md#6-public-displays).
+- **It ends itself when Autobahn is updated, reinstalled or removed** (checked every second), so an old companion does
+  not stay resident.
+- **The lock screen.** With the display flags in the code, an app in a pane stopped drawing and taking input while the
+  phone was locked, on the phone and on the car stand-in, and a pane opened while locked never became usable (emulator
+  observation, [evidence](evidence/windows/emulator-api37-20261219-hardening/README.md)). So nobody at the car screen
+  could use your apps without unlocking the phone. Two further display flags would make them usable there. They are not
+  in the code; whether to add them is [still open](../DECISIONS.md#4-locked-phones).
+- **What it can show.** Other apps you chose, inside Autobahn's panes, on the phone and on the car screen. An app can
+  show anything there that it shows normally. Apps that mark a window secure (`FLAG_SECURE`) are expected to show black;
+  not yet tested. Autobahn never works around that. To tell you so instead of showing a black window, it looks at 32 by
+  32 pixels of its own window every 3 seconds, in memory only. When they are plain black, the companion reads that
+  window's flag.
+- **USB debugging and Shizuku each open a way in.**
+  - With USB debugging on, any computer you have authorized can run the same command, or any other adb command.
+  - Any app you allow in Shizuku's dialog gets Shizuku's identity (the shell user, when Shizuku was started with
+    wireless debugging or adb) and could start the companion. Autobahn itself starts it through its one-shot starter
+    service, which runs only the launcher from Autobahn's own installed APK.
+  - The companion answers only Autobahn, whichever way it was started. It is still an extra process with the shell
+    user's privileges that stays until reboot, and Autobahn cannot be used without it. If you do not accept that, do not
+    use Autobahn.
+  - When you are not using Autobahn, turn off App windows and USB debugging, and stop Shizuku or remove Autobahn's
+    permission in it.
+
+**To turn it off,** tap **Turn off** in Settings → Apps → App windows, restart the phone, or run `adb shell
+pkill autobahn-appwin`.
+
+**To keep it from being started again,** turn USB debugging off, so no computer can start it, and stop Shizuku. If you
+keep Shizuku running, remove Autobahn's permission in Shizuku's own app so that Autobahn's Turn on cannot start it, and
+remove any other app you do not trust with it.
+
+With App windows off, the phone shows its setup until you turn it on again, and a car display tells you to finish there.
+Stop still ends a car session. A safe start after repeated crashes opens without App windows. An automation that opens
+an app fails and places no shortcut.
+
+## The car link: an unauthenticated peer
+
+**The head unit is not authenticated to the phone.** Autobahn presents your projection identity to the car but accepts
+whatever certificate the head unit sends (`PeerCertificatePolicy.ACCEPT_ANY`, recording only its fingerprint for
+diagnostics). Bluetooth pairing and WPA2 do not authenticate the projection peer. Trust vehicle readings, touches, keys
+and the car's name only as far as you trust the connected USB accessory or selected wireless device and its endpoint.
+
+The link treats everything from that peer as untrusted and limits it:
+
+- a bounded inbox (64 messages; the reader stops when it is full)
+- at most 64 messages and 256 KiB before authentication completes
+- empty, out-of-order and excess fragments are refused, with caps on held fragments (2048) and declared bytes (2 MiB)
+- an event backlog capped at 1024, and a 256-frame microphone queue
+
+Every refusal ends the session with a typed protocol error. The exported USB attach activity acts only on Android's own
+attach for an accessory Android lists, and never replaces the accessory of a live session. Sensor-channel loss and
+car-data silence are reported and used when working out the [driving state](#driving-state-in-plain-language). All of
+this has been observed only in JVM tests and on an emulator against the simulated head unit.
+
+## What diagnostics contain
+
+- **Startup timeline** (`:link`): mark names and millisecond offsets only. No names, places, content or identifiers.
+- **Link diagnosis**: one of sixteen stable codes (L01 to L16) with a sentence, such as "Android never handed over the
+  accessory". The `:car` state also carries counts and resource counters.
+- **Assistant metrics**: counters and histograms of enums and numbers (turns, tool calls, gate blocks, cancellations,
+  latencies). No text. The connection test reports a typed result and never the key or the response body.
+- **App windows**: counters (refused calls, stale events, events dropped) and typed failures with a sentence. The
+  companion logs under two fixed tags. It names the package of the app a pane started and of the app on top, never which
+  of its screens. Apps holding `READ_LOGS` and bug reports can read that log. No screenshot or pixel of an app is saved.
+- **`:labs` and instrumented-test result files** (developer): device model, build fingerprint, Android version and the
+  package names of installed launcher apps and media services. Check such a file before attaching it to a report.
+
+## Driving state, in plain language
+
+**Autobahn restricts nothing because of driving** ([driving policy](../DECISIONS.md#driving-state)). Apps in panes,
+video, typing, layout editing, automations and assistant actions work the same whether the car is parked, moving or
+unknown, on the phone and on the car display. There is no setting for it. The launcher does not follow this yet: it
+hides app search and dragging an app onto the dashboard unless the car is parked or off trip ([open
+question](../DECISIONS.md#14-launcher)).
+
+The driver is responsible for safe and lawful use. Many places forbid video or typing within the driver's view while
+moving. The car or Android may still apply limits of their own.
+
+Autobahn still works out whether the car is parked, moving or unknown, from its speed, gear, parking brake and driving
+status. It uses that for:
+
+- **what it shows**: the vehicle tile and the Car display page
+- **automations that start when you park or drive.** Park needs fresh, trusted evidence; missing gear, old data or zero
+  speed never prove it. "Whenever I park" fires once, and only after real driving was seen
+- **rules approved with "only in Park".** They keep that condition because you approved it. Rules proposed since this
+  change do not have it
+
+Driving does not change app permissions, the screen-sharing switch, confirmations of consequential actions or the App
+windows target policy. See [vehicle/README.md](../vehicle/README.md) for how Park is worked out.
+
+## Reporting a vulnerability
+
+There's no private channel for security reports yet; this page will name it once there is. Don't post exploit details
+publicly, and never include real keys, certificates or locations in a report.

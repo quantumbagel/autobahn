@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="projection_retry">Try again</string>
+    <string name="projection_retry_car">Try %1$s again</string>
+    <string name="projection_refused">Android didn\'t start wireless projection. Unlock your phone, open Autobahn and check its permissions, then try again.</string>
+    <string name="projection_radio_lost">The Bluetooth setup connection closed. Check Bluetooth and turn on wireless projection in your car, then try again.</string>
+    <string name="projection_wifi_lost">Your car\'s Wi-Fi connection dropped. Stay near the car with Wi-Fi on, then try again.</string>
+    <string name="projection_timeout">This step timed out. %1$s</string>
+    <string name="projection_wireless_timing">From selection: %1$s</string>
+    <string name="projection_setup_end">Ended</string>
+    <string name="projection_ready_time">Version request to picture acknowledgement and input binding: %1$d ms</string>
+    <string name="projection_usb_wait">In the USB prompt on your phone, tap Allow within a minute.</string>
+    <string name="projection_touch">No touches received yet. Tap a button on the car display. If nothing happens, stop and connect again.</string>
+</resources>

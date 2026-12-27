@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Common actions, the rail, Home, windows, sheets and notices. -->
+<resources>
+    <string name="app_name" translatable="false">Autobahn</string>
+
+    <!-- Common actions -->
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_ok">OK</string>
+    <string name="action_save">Save</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_done">Done</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_restore">Undo change</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- The rail -->
+    <string name="rail_home">Home</string>
+    <string name="rail_talk">Talk</string>
+    <string name="rail_unpin">Unpin %1$s</string>
+    <string name="rail_pin_app">Pin to rail</string>
+    <string name="rail_state_listening">Microphone on</string>
+    <string name="rail_state_front">Open, full screen</string>
+    <string name="rail_state_in_window">Open in a window</string>
+    <string name="rail_state_unavailable">Not installed</string>
+
+    <!-- Windows -->
+    <string name="pane_empty">Empty window</string>
+    <string name="pane_empty_hint">Add an app or tile</string>
+    <string name="pane_external_body">This can\'t be shown here.</string>
+    <string name="app_pane_preview">Opens in this window</string>
+    <string name="app_pane_elsewhere">On your car display</string>
+    <string name="app_pane_simulator">On the simulator</string>
+    <string name="app_pane_starting">Starting…</string>
+    <string name="app_pane_open_on_phone">Open on phone</string>
+    <string name="app_pane_covered">This app opened another screen</string>
+    <string name="app_pane_covered_system">System screens can\'t be used here.</string>
+    <string name="app_pane_back">Back</string>
+    <string name="app_pane_declined_not_interactive">This app isn\'t ready yet.</string>
+    <string name="app_pane_declined_app_left">Waiting for the app. Press Back.</string>
+    <string name="app_pane_declined_denied_surface">System screens can\'t be used here. Press Back.</string>
+
+    <!-- Editing a layout -->
+    <string name="pane_replace">Change window content</string>
+    <string name="pane_replace_short">Change</string>
+    <string name="pane_swap">Swap with another window</string>
+    <string name="pane_swap_short">Swap</string>
+    <string name="pane_fullscreen">Full screen</string>
+    <string name="pane_restore">Return to layout</string>
+    <string name="pane_close">Close this window</string>
+    <string name="swap_cancel_hint">Cancel swap</string>
+    <string name="swap_here">Swap here</string>
+    <string name="divider_move_end">Move divider right</string>
+    <string name="divider_move_start">Move divider left</string>
+    <string name="divider_move_down">Move divider down</string>
+    <string name="divider_move_up">Move divider up</string>
+    <string name="edit_add_window">Add window</string>
+    <string name="edit_pin">Pin app</string>
+    <string name="edit_layouts">Layouts</string>
+    <string name="edit_for">Displays</string>
+    <string name="editing_for_title">Edit for another display</string>
+
+    <!-- The Home panel -->
+    <string name="menu_apps">Apps</string>
+    <string name="menu_apps_loading">Finding your apps…</string>
+    <string name="menu_apps_none">No apps found.</string>
+    <string name="menu_apps_windows_off">Turn on App windows to continue.</string>
+    <string name="menu_apps_windows_off_car">Turn on App windows on your phone to continue.</string>
+    <string name="menu_edit">Edit layout</string>
+
+    <string name="menu_settings">Autobahn settings</string>
+    <string name="menu_settings_on_phone">Open settings on your phone.</string>
+
+    <!-- Choosing what a window shows -->
+    <string name="picker_title">Show in this window</string>
+    <string name="picker_later">Coming later: %1$s</string>
+    <string name="picker_apps">Apps</string>
+    <string name="picker_apps_detail_off">Needs App windows</string>
+    <string name="picker_app_runs">Opens in this window</string>
+    <string name="picker_app_needs">Needs App windows</string>
+    <string name="picker_apps_on_phone">Turn on App windows on your phone.</string>
+    <string name="picker_developer">For testing</string>
+
+    <!-- Opening a pinned app -->
+    <string name="place_app_title">Open %1$s</string>
+    <string name="place_temporary_detail">Keep the current layout</string>
+    <string name="place_app_detail">Choose which window to replace.</string>
+    <string name="open_on_phone_title">Open %1$s on your phone?</string>
+    <string name="open_on_phone_detail">It won\'t show on this display.</string>
+    <string name="open_on_phone_confirm">Open on phone</string>
+
+    <!-- Layouts -->
+    <string name="screens_title">Layouts</string>
+    <string name="launcher_layouts_windows">Layouts and windows</string>
+    <string name="screens_none">No saved layouts yet.</string>
+    <string name="screens_start_from">Start from</string>
+    <string name="screens_active">Showing now</string>
+    <string name="screens_save_as">Save as new</string>
+    <string name="screens_rename_title">Rename %1$s</string>
+    <string name="screens_rename_confirm">Rename</string>
+    <string name="screens_delete_title">Delete %1$s?</string>
+    <string name="screens_delete_body">Your current screen stays as is. You can\'t undo this.</string>
+    <string name="screens_delete_confirm">Delete</string>
+    <string name="screens_more">More for %1$s</string>
+    <string name="save_as_title">Save as a new layout</string>
+    <string name="layout_name_taken">That name is taken.</string>
+    <string name="save_as_label">Name</string>
+    <plurals name="save_as_detail">
+        <item quantity="one">Up to %1$d character.</item>
+        <item quantity="other">Up to %1$d characters.</item>
+    </plurals>
+
+    <!-- Pinning an app to the rail -->
+    <string name="pin_title">Rail shortcuts</string>
+    <plurals name="pin_detail">
+        <item quantity="one">The rail holds %1$d app.</item>
+        <item quantity="other">Pin up to %1$d apps. Shorter rails show fewer shortcuts.</item>
+    </plurals>
+    <string name="pin_loading">Finding your apps…</string>
+    <string name="pin_none">No apps found.</string>
+    <string name="launch_missing">Couldn\'t open %1$s. It may be uninstalled.</string>
+    <string name="launch_refused">Couldn\'t open %1$s.</string>
+
+    <!-- Notices -->
+    <string name="notice_with_detail">%1$s. %2$s</string>
+    <string name="notice_fit_on">Doesn\'t fit on %1$s</string>
+    <string name="notice_fit">Doesn\'t fit</string>
+    <string name="notice_driving">Not while driving</string>
+    <string name="notice_capability">Not available</string>
+    <string name="notice_request">Couldn\'t do that</string>
+    <string name="notice_revision">The layout just changed. Try again</string>
+    <string name="notice_save_failed">Couldn\'t save</string>
+    <string name="notice_changed">Layout changed</string>
+    <string name="notice_saved">Saved</string>
+    <string name="notice_saved_as">Saved as %1$s</string>
+    <string name="notice_switched">Switched to %1$s</string>
+    <string name="notice_reset">Layout reset</string>
+    <string name="notice_renamed">Renamed to %1$s</string>
+    <string name="notice_deleted">Deleted %1$s</string>
+    <string name="notice_undone">Undone</string>
+    <string name="notice_restored">Change undone</string>
+    <string name="notice_pane_failed">%1$s didn\'t open</string>
+    <string name="notice_pane_retrying">Opening %1$s again</string>
+    <string name="pane_failure_no_surface">The window wasn\'t ready.</string>
+    <string name="pane_failure_not_attached">App windows couldn\'t set up the window.</string>
+    <string name="pane_failure_no_frame">The app window stayed blank.</string>
+    <string name="pane_failure_not_confirmed">The app stayed in the background.</string>
+    <string name="pane_failure_request_failed">App windows couldn\'t start the app.</string>
+    <string name="pane_failure_companion_gone">App windows stopped.</string>
+    <string name="pane_failure_other">The app couldn\'t be shown.</string>
+    <string name="notice_store_recovered">Couldn\'t read your saved layouts</string>
+    <string name="notice_store_unavailable">Storage isn\'t available. Changes won\'t be kept</string>
+    <string name="notice_internal_problem">Something went wrong. If it happens again, restart the app.</string>
+
+    <!-- Why something can't be added -->
+    <string name="capability_not_installed">%1$s isn\'t installed.</string>
+    <string name="capability_app_panes_later">%1$s can\'t run in a window yet. Pin it to the rail instead.</string>
+    <string name="capability_needs_app_windows">Turn on App windows to run %1$s here.</string>
+    <string name="capability_widgets_later">Widgets aren\'t supported yet.</string>
+</resources>

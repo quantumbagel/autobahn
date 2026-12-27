@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Signature-level permission defined by the probe app. Granted only if the probe is installed first and signed with the same key. -->
+    <uses-permission android:name="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
+
+    <!--
+        Package visibility (Android 11+). This is how the experiments see other apps, without the restricted
+        QUERY_ALL_PACKAGES permission:
+          - every launcher activity (MAIN/LAUNCHER) for the E1 census,
+          - the media-browser, Media3 and car-app service actions, to flag which apps offer them,
+          - the intents used to find a clock and a map app,
+          - the named packages the brief's targets are expected to use.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="androidx.media3.session.MediaLibraryService" />
+        </intent>
+        <intent>
+            <action android:name="androidx.media3.session.MediaSessionService" />
+        </intent>
+        <intent>
+            <action android:name="androidx.car.app.CarAppService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <package android:name="dev.quantumbagel.autobahn.probe" />
+        <package android:name="com.amazon.mp3" />
+        <package android:name="org.moonfin.androidtv" />
+        <package android:name="org.moonfin.androidtv.beta" />
+    </queries>
+
+    <application>
+        <!--
+            An activity of our own, put on the app-owned display first: Android only lets other apps' activities join
+            a display once the owner has a window there. Observed on the emulator: even the owner's own activity must
+            carry allowEmbedded="true" to be placed on an untrusted virtual display (see PlainOwnActivity below).
+        -->
+        <activity
+            android:name=".AnchorActivity"
+            android:allowEmbedded="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- Control: an own activity with no embedding opt-in. Used only to record that the platform refuses it on our own display. -->
+        <activity
+            android:name=".PlainOwnActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- Hosts a SurfaceView that shows the probe's SurfaceControlViewHost content. Opted in so it can sit on our own display. -->
+        <activity
+            android:name=".ScvhHostActivity"
+            android:allowEmbedded="true"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- Runs the whole suite from a normal (non-instrumented) launch and writes labs-ordinary.json. -->
+        <activity
+            android:name=".LabsRunnerActivity"
+            android:exported="true"
+            android:label="Autobahn labs"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+
+</manifest>

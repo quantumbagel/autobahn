@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Keep the exit ramp separated from both carriageways for the monochrome mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F1EFEA"
+        android:pathData="M44,34 Q45.2,31 48,31 H52 L46.8,53 Q39,56.5 33.4,61 Z
+                          M56,31 H60 Q62.8,31 64,34 L68.5,45 Q64,46 59.6,47.5 Z
+                          M63.4,62 Q68.5,60.2 74.2,59 L80,73 H66 Z" />
+    <path
+        android:fillColor="#2EB88F"
+        android:pathData="M28,73 C38,57 57,51 81,46 L77,55 C58,59 49,63 42,73 Z" />
+</vector>

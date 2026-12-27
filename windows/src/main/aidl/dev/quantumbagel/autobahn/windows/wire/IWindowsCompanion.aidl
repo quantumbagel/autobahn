@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.windows.wire;
+
+import android.os.Bundle;
+import android.view.Surface;
+
+/**
+ * What Autobahn may ask of the App windows companion. This is the whole interface: every call names a pane that
+ * Autobahn created (paneId + generation) and nothing else. The companion answers only the Autobahn app's uid.
+ * Status codes are Wire.OK / Wire.ERR_*; details of a failure also arrive as an EV_ERROR pane event.
+ */
+interface IWindowsCompanion {
+    /** Companion version, protocol, uid, pid, sdk and capabilities (Wire.KEY_*). */
+    Bundle info();
+
+    /**
+     * Creates the pane's virtual display, rendering into [surface] (width x height px at densityDpi), and starts
+     * [packageName]'s launcher activity on it, or [className] of that package when it is not null.
+     */
+    int openPane(int paneId, int generation, in Surface surface, int width, int height, int densityDpi,
+            String packageName, String className);
+
+    /** Points the pane's display at a new surface, or at none (null: the pane is suspended, its app keeps its task). */
+    int setSurface(int paneId, int generation, in Surface surface, int width, int height, int densityDpi);
+
+    /** New size and density of the pane's display. */
+    int resize(int paneId, int generation, int width, int height, int densityDpi);
+
+    /**
+     * One touch event inside the pane, in the display's pixels. [coords] holds x, y, pressure, size per pointer,
+     * in the order of [pointerIds]. Only touch actions are accepted.
+     */
+    oneway void touch(int paneId, int generation, int action, long downTime, long eventTime,
+            in int[] pointerIds, in float[] coords);
+
+    /** Gives the app shown in the pane key focus, so the on-screen keyboard opens for it inside the pane. */
+    int focus(int paneId, int generation);
+
+    /** Sends Back to the pane's app. */
+    int back(int paneId, int generation);
+
+    /**
+     * One edge of a key that moves the focus in the pane's app or presses what has it (Tab, the four directions, their
+     * centre, Enter; only Shift may be held). Every other key is refused (protocol 6).
+     */
+    int key(int paneId, int generation, int action, long downTime, long eventTime, int keyCode, int metaState);
+
+    /** Moves the task on top of one pane's display onto another pane's display. */
+    int moveTask(int fromPaneId, int fromGeneration, int toPaneId, int toGeneration);
+
+    /** Removes the pane's tasks and its display. */
+    int closePane(int paneId, int generation);
+
+    /** Live displays, panes and tasks of this companion, and how many calls it refused (Wire.KEY_*). */
+    Bundle liveCounts();
+
+    /** Releases every pane and ends the companion process. */
+    void exit();
+
+    /**
+     * The pane's picture is one plain dark colour. Answers with an EV_PICTURE event whether the app on top forbids being
+     * shown (its window is marked secure). Only reads the window list; changes nothing (protocol 4).
+     */
+    oneway void explainPicture(int paneId, int generation);
+
+    /**
+     * Hands [link], a map link (`geo:` and the map apps' own schemes, nothing else), to the app this pane was opened
+     * for, on the pane's display. ERR_UNSUPPORTED: that app does not take this kind of link (protocol 6).
+     */
+    int openLink(int paneId, int generation, String link);
+}

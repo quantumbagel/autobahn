@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Answering a waiting question, by touch or by voice. -->
+<resources>
+    <string name="assistant_answer_by_voice">Answer by voice</string>
+    <string name="assistant_answer_hint">Or tap the microphone and say yes or no.</string>
+    <string name="assistant_answer_touch">Answer on the screen.</string>
+    <string name="assistant_confirm_allow">Allow</string>
+    <string name="assistant_confirm_save">Save</string>
+    <string name="assistant_confirm_forget">Forget</string>
+    <!-- What a yes means beyond the step that is named. -->
+    <string name="assistant_confirm_cost">This may cost money.</string>
+    <string name="assistant_confirm_lasts">Stays allowed until you turn it off in Assistant settings, App permissions.</string>
+    <string name="assistant_confirm_shared">Your provider gets this with each request.</string>
+</resources>

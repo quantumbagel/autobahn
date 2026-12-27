@@ -1,0 +1,2 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Synthetic test fixture: a run ledger in the format written before bounded retention and boot stamps (schemaVersion 1). No real car, session or person.

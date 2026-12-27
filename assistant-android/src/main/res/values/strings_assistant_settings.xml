@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Assistant: states, choices and the short disclosures beside them. The long forms are in the feature files. -->
+<resources>
+    <!-- Main page -->
+    <string name="assistant_ui_provider_summary">%1$s · %2$s</string>
+    <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
+    <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
+    <string name="assistant_ui_live_summary">Gemini Live: Google hears you while Talk listens</string>
+    <string name="assistant_ui_duplex_summary">Duplex Talk: %1$s hears everything while Talk is open</string>
+    <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
+    <string name="assistant_ui_search_needs_setup">needs setup</string>
+    <string name="assistant_ui_access_waiting">On, but not allowed in Android yet</string>
+    <plurals name="assistant_ui_memory_summary">
+        <item quantity="one">%1$d thing remembered, and workflows</item>
+        <item quantity="other">%1$d things remembered, and workflows</item>
+    </plurals>
+
+    <!-- Provider and key -->
+    <string name="assistant_ui_no_key_page">Create the key on this provider’s own website.</string>
+    <string name="assistant_ui_paste_empty">There’s no text to paste. Copy the key first.</string>
+    <string name="assistant_ui_need_key">Enter a key to continue.</string>
+    <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. After that, your requests and what’s needed to answer them, like your layout and saved memories, go there too.</string>
+
+    <!-- Voice: each choice says who hears it before it is pressed -->
+    <string name="assistant_ui_voice_how">How Talk listens</string>
+    <string name="assistant_ui_voice_not_used">Not in use yet. Talk still uses: %1$s.</string>
+    <string name="assistant_ui_duplex_who">The service you choose hears everything while Talk is open. This phone’s microphone and speaker only.</string>
+    <string name="assistant_ui_use_android">Use Android speech</string>
+    <string name="assistant_ui_use_live">Use Gemini Live</string>
+    <string name="assistant_ui_use_live_first">Save a Google key first.</string>
+    <string name="assistant_ui_live_sends">Everything your microphone picks up while Talk listens goes to Google, including people and sounds around you.</string>
+    <string name="assistant_ui_live_resume">Google keeps the conversation for a time it decides, so that a dropped connection can continue.</string>
+    <string name="assistant_ui_model_and_voice">Model and voice</string>
+    <string name="assistant_ui_duplex_setup">Service, model and voice</string>
+    <string name="assistant_ui_not_saved">Not saved yet</string>
+    <string name="assistant_ui_replies">Replies</string>
+    <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
+    <string name="assistant_ui_voice_only_default">No other voices found yet.</string>
+
+    <!-- Search -->
+    <string name="assistant_ui_search_no_fallback">If a service fails, no other one is tried.</string>
+    <string name="assistant_ui_search_tavily">Tavily</string>
+    <string name="assistant_ui_search_google">Google Places</string>
+    <string name="assistant_ui_search_google_detail">Text Search (New), with regular opening hours</string>
+    <string name="assistant_ui_search_own">My own server</string>
+    <string name="assistant_ui_search_own_detail">Must use Autobahn’s JSON format</string>
+    <string name="assistant_ui_search_missing_address">Not working yet. Save an address.</string>
+    <string name="assistant_ui_search_missing_key">Not working yet. Save a key.</string>
+    <string name="assistant_ui_search_token_moves">The access token belongs to the saved address. Saving another address removes it.</string>
+    <string name="assistant_ui_search_token_stuck">The address wasn’t changed, because the old token may still be on this phone. Remove the token, then save again.</string>
+    <string name="assistant_ui_search_kept_key">Unused key: %1$s</string>
+
+    <!-- App permissions -->
+    <string name="assistant_ui_apps_find">Find an app</string>
+    <string name="assistant_ui_apps_no_match">No matching apps.</string>
+    <string name="assistant_ui_apps_control">Control allowed</string>
+    <string name="assistant_ui_apps_share">Screen sharing allowed, control off</string>
+    <string name="assistant_ui_apps_both">Control and screen sharing allowed</string>
+
+    <!-- Media access and assisted control -->
+    <string name="assistant_ui_media_window">The media window on your dashboard uses this too. Turning it off stops both.</string>
+    <string name="assistant_ui_assisted_more">Where it works</string>
+
+    <!-- Memory -->
+    <string name="assistant_ui_memory_sent">Your provider gets everything remembered here with each request.</string>
+    <string name="assistant_ui_memory_restart">Changing or forgetting something ends the current conversation.</string>
+    <string name="assistant_ui_memory_value_problem">Couldn’t make that change. Use 1 to 200 characters.</string>
+    <string name="assistant_ui_memory_storage_problem">Couldn’t save that change on this phone. Try again.</string>
+
+    <!-- Privacy: who gets what -->
+    <string name="assistant_ui_privacy_provider">Your provider</string>
+    <string name="assistant_ui_privacy_hears">Who hears you</string>
+    <string name="assistant_ui_privacy_services">Search and media apps</string>
+    <string name="assistant_ui_privacy_phone">On this phone</string>
+</resources>

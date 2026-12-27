@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Assistant on Home. -->
+<resources>
+    <!-- Not named assistant_off_*: :assistant-android owns those names, and an app string of the same name replaces the library one. -->
+    <string name="talk_off_sheet_title">The assistant is off</string>
+    <string name="talk_off_sheet_body">Go to Settings, then Assistant.</string>
+    <string name="talk_off_sheet_mic">Your microphone is off.</string>
+    <!-- Which microphone Talk listens with: a privacy fact, one quiet line in the Talk panel. -->
+    <string name="talk_mic_phone">Using your phone\'s microphone</string>
+    <string name="talk_mic_car">Using your car\'s microphone</string>
+</resources>

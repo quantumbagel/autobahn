@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Strings for the debug-only developer tools; release builds do not contain them. -->
+<resources>
+    <string name="dev_drive_title">Simulated drive</string>
+    <string name="dev_drive_detail">Parks, drives, stops at a light, parks again, then disconnects.</string>
+    <string name="dev_drive_refused">Stop the current car session first.</string>
+    <string name="dev_drive_idle">Not running.</string>
+    <string name="dev_drive_running">Phase %1$s, %2$s of %3$s s</string>
+    <string name="dev_drive_decision">Driving policy: %1$s</string>
+    <string name="dev_drive_start">Start drive</string>
+    <string name="dev_drive_stop">Stop</string>
+    <string name="dev_drive_automations_dry">Simulated drives and bench sessions only dry-run automations.</string>
+    <string name="dev_drive_automations_real">Simulated drives and bench sessions run approved automations for real.</string>
+    <string name="dev_drive_automations_toggle">Run approved automations for real</string>
+    <string name="dev_drive_automations_none">No approved automations to try.</string>
+    <string name="dev_profile_title">Display size</string>
+    <string name="dev_profile_detail">Shows Home at a reference size, letterboxed. Edits use that size too.</string>
+    <string name="dev_profile_row">%1$s (%2$s × %3$s dp)</string>
+    <string name="dev_bench_title">Simulated head unit</string>
+    <string name="dev_bench_detail">Runs the real car session, encoder, picture and touch input against a simulator in this app. The driving policy treats its sensors and connection like a car\'s. It doesn\'t prove a real car works.</string>
+    <string name="dev_bench_state">Phase %1$s, session %2$d</string>
+    <string name="dev_bench_refused">A USB car session is running. Stop it first.</string>
+    <string name="dev_bench_wide">Connect wide</string>
+    <string name="dev_bench_compact">Connect compact</string>
+    <string name="dev_bench_real_shaped">Connect real-shaped</string>
+    <string name="dev_bench_no_touch">Connect without touch</string>
+    <string name="dev_bench_unplug">Unplug</string>
+    <string name="dev_bench_stop">Stop</string>
+    <string name="dev_bench_explanation">%1$s: %2$s</string>
+    <string name="dev_bench_stats">Frames %1$d, keyframes %2$d, taps %3$d, resources held %4$d</string>
+    <string name="dev_bench_marks">Session timeline</string>
+    <string name="dev_bench_mark">%1$s at +%2$d ms (+%3$d)</string>
+    <string name="dev_bench_interval">%1$s to %2$s: %3$d ms</string>
+    <string name="dev_layout_title">Test layout</string>
+    <string name="dev_layout_detail">Replaces the Home layout. Undo restores it.</string>
+    <string name="dev_layout_apply">Use clock, counter and vehicle</string>
+</resources>

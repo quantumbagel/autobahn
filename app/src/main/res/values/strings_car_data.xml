@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What the car sends about itself. -->
+<resources>
+    <string name="signal_fuel_low">Low fuel</string>
+
+    <string name="car_offers_title">What your car offers</string>
+    <string name="car_offer_line">%1$s: %2$s</string>
+    <string name="car_offer_moving">Whether it\'s moving</string>
+    <string name="car_offer_night">Day or night</string>
+    <string name="car_offer_outside">Outside temperature</string>
+    <string name="car_offer_yes">Yes</string>
+    <string name="car_offer_no">No</string>
+    <string name="car_offer_asking">Asking</string>
+    <string name="car_offer_refused">Refused</string>
+    <string name="car_offer_silent">No answer</string>
+    <string name="car_offer_stopped">Stopped</string>
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The grouped settings list, Dashboard and the rail position page. -->
+<resources>
+    <string name="settings_section_dashboard">Your dashboard</string>
+    <string name="settings_section_car">Car, voice and alerts</string>
+    <string name="settings_section_system">Data and help</string>
+
+    <string name="settings_page_dashboard">Dashboard</string>
+    <string name="settings_page_apps">Apps</string>
+    <string name="settings_page_car">Car display</string>
+    <string name="settings_page_notifications">Notifications</string>
+    <string name="settings_page_privacy">Privacy &amp; security</string>
+    <string name="settings_page_backup">Backup &amp; restore</string>
+
+    <string name="settings_rail_position">Rail position</string>
+    <string name="settings_rail_hide">Hide the rail for full screen apps</string>
+    <string name="settings_rail_hide_detail">Tap or swipe its edge to show it. An app\'s own default comes first.</string>
+    <string name="settings_rail_auto_detail">On the side in landscape, at the bottom in portrait.</string>
+    <string name="settings_rail_car">Each car keeps its own rail position. Change it in Overview on the car display.</string>
+    <!-- Read by screen readers in place of the drawing. %1$s: Left, Right, Top or Bottom. -->
+    <string name="settings_miniature">Dashboard preview. Rail position: %1$s</string>
+
+    <string name="settings_banners_privacy">Off by default. Needs separate notification access, turned on in Settings, Notifications. Optional message previews appear on both your phone and the car display.</string>
+
+    <!-- Removing a car from Dashboard. %1$s: the car's name. -->
+    <string name="known_displays_connected">Connected now. Disconnect to remove it.</string>
+    <string name="known_displays_forget_title">Remove %1$s?</string>
+    <string name="known_displays_forget_body">This deletes the layout it had on its own display. Your saved layouts stay. You can\'t undo this.</string>
+    <string name="known_displays_forget_confirm">Remove</string>
+
+    <!-- Appearance and Rail position after two failed starts. -->
+    <string name="settings_safe_start_temporary">In safe start, changes here last only until you start normally.</string>
+
+    <!-- Spoken after a row whose content opens below it. -->
+    <string name="row_open">Open</string>
+    <string name="row_closed">Closed</string>
+</resources>

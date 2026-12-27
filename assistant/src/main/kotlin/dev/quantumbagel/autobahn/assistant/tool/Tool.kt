@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.tool
+
+import dev.quantumbagel.autobahn.assistant.json.bool
+import dev.quantumbagel.autobahn.assistant.json.double
+import dev.quantumbagel.autobahn.assistant.json.long
+import dev.quantumbagel.autobahn.assistant.json.str
+import dev.quantumbagel.autobahn.assistant.select.ResultSet
+import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.vehicle.policy.Capability
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"), NUMBER("number"), BOOLEAN("boolean") }
+
+/**
+ * Which symbolic references an argument accepts. The session resolves them in code before the tool runs, so a tool
+ * receives a concrete item, pane, content, app or size step and never parses "that one" itself.
+ */
+enum class RefKind(val accepts: String) {
+    NONE(""),
+    ITEM("an item id, 'that one', 'it', 'the other one', or an ordinal such as 'the second one'"),
+    PANE("a pane id, 'focused', 'that one', 'the other side', 'left'/'right'/'top'/'bottom', or 'tile:<id>'/'app:<package>' or a tile or app name"),
+    CONTENT("'tile:<id>', 'app:<package>', a tile or app name, or an item reference such as 'that one'"),
+    APP("a package, an app name, 'app:<package>', or a reference to an app pane or app item"),
+    SIZE_STEP("'smaller' or 'bigger'"),
+}
+
+data class Param(
+    val name: String,
+    val type: ParamType,
+    val description: String,
+    val required: Boolean = true,
+    val allowed: List<String> = emptyList(),
+    val ref: RefKind = RefKind.NONE,
+)
+
+/** What a tool needs from the device. Open-ended, so a new tool can name a new capability without editing a list. */
+@JvmInline
+value class ToolCapability(val id: String) {
+    companion object {
+        val WEB_SEARCH = ToolCapability("web_search")
+        val PLACES = ToolCapability("places")
+        val APP_CATALOG = ToolCapability("app_catalog")
+        val MEDIA_CATALOG = ToolCapability("media_catalog")
+        val MEDIA_CONTROL = ToolCapability("media_control")
+        val NAVIGATION = ToolCapability("navigation")
+        val VEHICLE_DATA = ToolCapability("vehicle_data")
+        val LAYOUT = ToolCapability("layout")
+        val AUTOMATION = ToolCapability("automation")
+        val APP_CONTROL = ToolCapability("app_control")
+        val MEMORY = ToolCapability("memory")
+    }
+}
+
+sealed interface Availability {
+    data object Available : Availability
+
+    data class Unavailable(val reason: String) : Availability
+}
+
+/** How much a call can change. Only [CONSEQUENTIAL] calls ask, and they always ask (see [Assessment.consequence]). */
+enum class Sensitivity { READ, CHANGE, CONSEQUENTIAL }
+
+/** The kinds of consequential action, for the confirmation sheet and the metrics. */
+enum class ConsequenceKind {
+    START_NAVIGATION,
+    START_PLAYBACK_UNASKED,
+
+    /** Letting the assistant use an app from now on, asked where it is first needed. */
+    ALLOW_APP,
+    APPROVE_AUTOMATION,
+    DELETE_NAMED_SCREEN,
+    DELETE_AUTOMATION,
+    SEND_MESSAGE,
+    SPEND_MONEY,
+    REMEMBER_PREFERENCE,
+
+    /** A call from inside an app ("Call", "Dial"). */
+    PLACE_CALL,
+
+    /** Deleting or clearing something inside an app. */
+    DELETE_CONTENT,
+
+    /** Confirming, submitting, allowing or saving something inside an app. */
+    SUBMIT_IN_APP,
+
+    /** A step inside an app that code could not classify as benign navigation: asked, never assumed harmless. */
+    UNCLASSIFIED_APP_ACTION,
+}
+
+/** Exactly what will happen, in words built by code from resolved data, shown before anything runs. */
+data class Consequence(val kind: ConsequenceKind, val whatWillHappen: String)
+
+/**
+ * A tool's description of one concrete call, for the gate: which app it touches, which grant it needs, which driving
+ * capability must still be permitted immediately before it runs, and whether it needs confirmation.
+ */
+data class Assessment(
+    val app: String? = null,
+    val needsControlGrant: Boolean = false,
+    /** The call works from what is on the app's screen, so asking to allow the app asks to share that too. */
+    val readsScreen: Boolean = false,
+    val driving: Capability? = null,
+    val consequence: Consequence? = null,
+)
+
+/** A reference resolved by the session. */
+sealed interface Resolved {
+    data class Item(val set: ResultSet, val item: ResultItem) : Resolved
+
+    data class Pane(val pane: PaneId) : Resolved
+
+    /** Content to place; [existingPane] is the pane that already has it, if any (it may be minimized). */
+    data class Content(val content: PaneContent, val existingPane: PaneId?, val item: ResultItem? = null) : Resolved
+
+    data class App(val packageName: String, val label: String) : Resolved
+
+    data class Step(val step: SizeStep) : Resolved
+}
+
+enum class SizeStep { SMALLER, BIGGER }
+
+/** A call's arguments: the raw JSON plus every reference argument already resolved. */
+class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> = emptyMap()) {
+    fun string(name: String): String? = raw.str(name)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun long(name: String): Long? = raw.long(name)
+
+    fun double(name: String): Double? = raw.double(name)
+
+    fun bool(name: String): Boolean? = raw.bool(name)
+
+    fun element(name: String): JsonElement? = raw[name]
+
+    fun resolved(name: String): Resolved? = resolved[name]
+
+    fun item(name: String): Resolved.Item? = resolved[name] as? Resolved.Item
+
+    fun pane(name: String): PaneId? = (resolved[name] as? Resolved.Pane)?.pane
+
+    fun content(name: String): Resolved.Content? = resolved[name] as? Resolved.Content
+
+    fun app(name: String): Resolved.App? = resolved[name] as? Resolved.App
+
+    fun step(name: String): SizeStep? = (resolved[name] as? Resolved.Step)?.step
+}
+
+/** Grants as a tool may read them. */
+interface PermissionView {
+    fun controlGranted(packageName: String): Boolean
+
+    fun shareGranted(packageName: String): Boolean
+}
+
+/** What a running tool may use from the session. */
+interface ToolContext {
+    val callId: String
+
+    /** Stable for this call; layout edits pass it to `:core` so a retried call never applies twice. */
+    val requestId: String
+    val nowMs: Long
+
+    /** The person's words for this turn, for checks such as "did they ask to play". Never sent anywhere by tools. */
+    val userText: String
+    val selection: SelectionView
+    val permissions: PermissionView
+
+    fun newResultId(): String
+
+    /** False once the task was stopped, ended, disconnected or replaced; a tool must not act after that. */
+    fun isCurrent(): Boolean
+
+    /** Asks the person through the confirmation port. False for no, a timeout or a cancelled task. */
+    suspend fun confirm(consequence: Consequence): Boolean
+
+    /**
+     * The call's change is already in effect ([message] and [facts] say what, for example the committed revision), but
+     * the tool still waits for something (panes to appear). If the task is stopped before the tool returns, this is what
+     * the provider and the turn's report are told instead of "cancelled", so a committed edit is never redone.
+     */
+    fun committed(message: String, facts: Map<String, JsonElement>) = Unit
+}
+
+/**
+ * A tool that has to know what the person's requests changed, whichever tool did it (undo). Called on the session's
+ * dispatcher once for every call that changed something, as soon as it took effect; [turn] is the same for all calls of
+ * one request.
+ */
+interface ChangeAware {
+    fun onChanged(turn: Long, result: ToolResult)
+}
+
+/**
+ * One assistant capability. Register it in a [ToolRegistry]; the declaration the provider sees, the prompt's tool
+ * list, reference resolution and the gate are all derived from these properties, so adding a tool edits neither the
+ * session nor the prompt builder.
+ */
+interface Tool {
+    /** `[a-z][a-z0-9_]*`, unique in a registry. */
+    val name: String
+    val description: String
+    val params: List<Param>
+    val capability: ToolCapability
+    val sensitivity: Sensitivity
+
+    /** Item fields a provider may see. Null means all fields. */
+    val disclosedFields: Set<String>? get() = null
+
+    /** Optional extra sentence for the prompt about how to use this tool. */
+    val guidance: String? get() = null
+
+    /**
+     * False (the default) means an identical call that already succeeded in the same task is not executed again and
+     * is reported as a duplicate. Tools whose identical calls are distinct steps ("next", "click") set true and
+     * bound repetition themselves.
+     */
+    val repeatable: Boolean get() = false
+
+    /**
+     * True for a tool that shows a state (an app's screen, the layout): once it is called again, the model keeps only
+     * the outcome of its earlier results in this conversation, not the items they listed.
+     */
+    val latestOnly: Boolean get() = false
+
+    fun availability(): Availability = Availability.Available
+
+    fun assess(args: ToolArgs, ctx: ToolContext): Assessment = Assessment()
+
+    suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult
+}
+
+/** Shorthand for building results inside tools. */
+fun ToolContext.result(
+    tool: Tool,
+    status: ResultStatus,
+    message: String,
+    verified: Boolean = true,
+    unverifiedReason: String? = null,
+    items: List<ResultItem> = emptyList(),
+    facts: Map<String, JsonElement> = emptyMap(),
+    dataFacts: Map<String, JsonElement> = emptyMap(),
+    sources: List<SourceLink> = emptyList(),
+    selectable: Boolean = false,
+    select: String? = null,
+    clarification: List<Candidate> = emptyList(),
+): ToolResult = ToolResult(
+    newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
+    selectable, select, clarification,
+)

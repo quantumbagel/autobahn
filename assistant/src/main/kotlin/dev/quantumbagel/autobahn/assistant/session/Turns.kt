@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.session
+
+import dev.quantumbagel.autobahn.assistant.gate.GateStage
+import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
+import dev.quantumbagel.autobahn.assistant.provider.FailureKind
+import dev.quantumbagel.autobahn.assistant.provider.InputMode
+import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import kotlinx.serialization.json.JsonObject
+
+/** A turn from the person. Speech and typed text are handled identically from here on. */
+sealed interface UserInput {
+    val text: String
+    val mode: InputMode
+
+    data class Speech(override val text: String) : UserInput {
+        override val mode: InputMode get() = InputMode.SPEECH
+    }
+
+    data class Typed(override val text: String) : UserInput {
+        override val mode: InputMode get() = InputMode.TYPED
+    }
+}
+
+/** How a turn ended. */
+enum class TurnStatus {
+    /** Answered; every action that ran succeeded (or there were none). */
+    COMPLETED,
+
+    /** Some actions succeeded and others did not; [TurnOutcome.report] says which. */
+    PARTIAL,
+
+    /** Actions were attempted and none succeeded. */
+    NOT_DONE,
+
+    /** A reference was ambiguous or stale; the assistant asked. */
+    CLARIFICATION,
+    STOPPED,
+    ENDED,
+    DISCONNECTED,
+
+    /** New input, Talk, or a policy change replaced the task. */
+    INTERRUPTED,
+    PROVIDER_FAILED,
+    TIMED_OUT,
+
+    /** The tool-call loop reached its bound. */
+    BOUNDED,
+}
+
+/** One tool call and what came of it. [blockedAt] is the gate stage that stopped it, if one did. */
+data class ToolExecution(
+    val callId: String,
+    val tool: String,
+    val arguments: JsonObject?,
+    val result: ToolResult,
+    val blockedAt: GateStage? = null,
+)
+
+/** Why a turn's provider request failed ([TurnStatus.PROVIDER_FAILED], [TurnStatus.TIMED_OUT]). */
+data class TurnFailure(
+    val kind: FailureKind,
+    val httpStatus: Int? = null,
+    /** A rate limit arrived after an action. Repeating the request could repeat or undo it. */
+    val changedBeforeFailure: Boolean = false,
+)
+
+data class Clarification(val question: String, val candidates: List<Candidate>, val tool: String, val stale: Boolean)
+
+/**
+ * The result of one turn. [reply] is the model's text; [report] is built by code from tool results (one line per
+ * call, no outside text), so the UI can show honestly what happened whatever the model said.
+ */
+data class TurnOutcome(
+    val turnId: Long,
+    val generation: Long,
+    val mode: InputMode,
+    val status: TurnStatus,
+    val reply: String,
+    val report: List<String>,
+    val executions: List<ToolExecution>,
+    val clarification: Clarification? = null,
+    val cancelCause: CancelCause? = null,
+    /** Set when the provider request failed (or the turn's time bound ended it): what failed, typed. */
+    val failure: TurnFailure? = null,
+    /** Safe to send back to a voice service instead of a local workflow's name, input or actions. */
+    val workflowNotice: String? = null,
+)
+
+/**
+ * Bounds of one session, so that a model that goes round in circles ends, and says so.
+ *
+ * @param maxHistoryMessages messages kept for the provider (oldest whole turns are dropped first).
+ * @param maxToolRounds provider round trips per turn (each may carry several tool calls).
+ * @param maxToolCallsPerTurn tool calls per turn across all rounds.
+ * @param maxAppRounds round trips in which an app is operated. They count here and not in [maxToolRounds], because using
+ *   an app takes one per step; the run itself is bounded too (`AppActionBounds`).
+ * @param maxAppCallsPerTurn calls that operate an app, counted apart from [maxToolCallsPerTurn] for the same reason.
+ *   When any of these is used up the model gets one last request, to answer from what it has and call nothing.
+ * @param providerTimeoutMs one provider round, whole: from the request to its end of turn. Longer than the transport's
+ *   own read timeout (silence between bytes, `HttpLimits.readTimeoutMs` on Android), so a slow first token is the
+ *   transport's typed timeout and a stream that keeps trickling is still bounded here.
+ * @param toolTimeoutMs one tool call. Time spent waiting for the person to answer a confirmation is not counted: the
+ *   confirmation has its own bound (the port's, 60 s in the app), so a dialog is never cut short by the tool's.
+ * @param turnTimeoutMs the whole turn: every round and tool call together, again not counting confirmation waits.
+ *   A turn that reaches it ends `TIMED_OUT` with a `TIMEOUT` failure, and anything still running is cancelled.
+ * @param appTurnExtraMs what a turn that operated an app gets on top of [turnTimeoutMs].
+ */
+data class SessionLimits(
+    val maxHistoryMessages: Int = 40,
+    val maxToolRounds: Int = 6,
+    val maxToolCallsPerTurn: Int = 12,
+    val maxAppRounds: Int = 24,
+    val maxAppCallsPerTurn: Int = 30,
+    val providerTimeoutMs: Long = 60_000,
+    val toolTimeoutMs: Long = 20_000,
+    val turnTimeoutMs: Long = 120_000,
+    val appTurnExtraMs: Long = 120_000,
+)

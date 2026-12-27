@@ -1,0 +1,54 @@
+{
+  "catalogs": [
+    {
+      "package": "com.example.tunes",
+      "searchable": true,
+      "playback": "paused",
+      "playing_item": "tunes:track:old-song",
+      "items": [
+        { "id": "tunes:artist:top", "title": "Twenty One Pilots", "kind": "artist" },
+        { "id": "tunes:album:trench", "title": "Trench", "artist": "Twenty One Pilots", "kind": "album" },
+        { "id": "tunes:track:chlorine", "title": "Chlorine", "artist": "Twenty One Pilots", "kind": "track" },
+        { "id": "tunes:track:heathens", "title": "Heathens", "artist": "Twenty One Pilots", "kind": "track" },
+        { "id": "tunes:artist:lumen", "title": "Lumen Drift", "kind": "artist" },
+        { "id": "tunes:track:lumen-tide", "title": "Low Tide Lights", "artist": "Lumen Drift", "kind": "track" },
+        { "id": "tunes:track:lumen-glass", "title": "Glass Harbour", "artist": "Lumen Drift", "kind": "track" },
+        { "id": "tunes:track:old-song", "title": "Morning Static", "artist": "The Placeholders", "kind": "track" }
+      ]
+    },
+    {
+      "package": "com.example.bigmusic",
+      "searchable": false,
+      "reason": "BigMusic's media library only accepts allow-listed callers (package and signing certificate), and Autobahn is not on its list",
+      "playback": "paused"
+    },
+    {
+      "package": "com.example.moonfin",
+      "searchable": true,
+      "playback": "stopped",
+      "items": [
+        { "id": "moonfin:album:northern", "title": "Northern Static", "artist": "Velvet Compass", "kind": "album" },
+        { "id": "moonfin:track:compass", "title": "Compass Rose", "artist": "Velvet Compass", "kind": "track" },
+        { "id": "moonfin:track:ember", "title": "Ember Road", "artist": "Kite Season", "kind": "track" }
+      ]
+    },
+    {
+      "package": "com.example.podcatch",
+      "searchable": true,
+      "playback": "paused",
+      "items": [
+        { "id": "pod:show:roadwise", "title": "Roadwise", "artist": "Synthetic Radio", "kind": "podcast" },
+        { "id": "pod:ep:roadwise-12", "title": "Roadwise 12: Winter tyres", "artist": "Synthetic Radio", "kind": "episode" },
+        { "id": "pod:show:garden", "title": "The Garden Hour", "artist": "Fixture FM", "kind": "podcast" }
+      ]
+    },
+    {
+      "package": "com.example.probe",
+      "searchable": true,
+      "playback": "paused",
+      "items": [
+        { "id": "probe:track:tone-a", "title": "Test Tone A", "artist": "Autobahn Probe", "kind": "track" }
+      ]
+    }
+  ]
+}

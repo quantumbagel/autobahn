@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Hearing and answering a message from its notification, on both displays. -->
+<resources>
+    <string name="message_hear">Hear it</string>
+    <string name="message_stop">Stop reading</string>
+    <!-- Spoken after a message that is too long to read in full. -->
+    <string name="message_rest_on_phone">The rest is on your phone.</string>
+    <string name="message_no_voice">Your phone has no offline voice.</string>
+    <string name="message_sound_busy">Another app is using audio.</string>
+    <string name="message_car_refused">Couldn’t play it through your car.</string>
+    <string name="message_read_failed">Couldn’t read it aloud.</string>
+
+    <string name="message_say">Say your reply</string>
+    <string name="message_listening">Listening…</string>
+    <string name="message_go_on">Hearing you…</string>
+    <string name="message_done">Done</string>
+    <string name="message_again">Try again</string>
+    <string name="message_nothing_heard">Didn’t hear anything.</string>
+    <string name="message_check">Check your reply</string>
+    <!-- Android accepted the reply; whether it arrives is up to the app. -->
+    <string name="message_handed">Reply passed to %1$s.</string>
+    <string name="message_mic_denied">Allow the microphone in Android settings.</string>
+    <string name="message_mic_on_phone">Allow the microphone on your phone first.</string>
+    <string name="message_no_recognizer">Your phone has no speech recognition.</string>
+    <string name="message_needs_android_13">Your car’s microphone needs Android 13 or later.</string>
+    <string name="message_mic_failed">Couldn’t use the microphone.</string>
+    <string name="message_no_network">Speech recognition needs an internet connection.</string>
+    <string name="message_hear_failed">Couldn’t hear you.</string>
+
+    <!-- The car display while the phone is locked. -->
+    <string name="message_unlock_first">Unlock your phone to open this.</string>
+    <string name="message_locked_reply">Phone locked. Your reply wasn’t sent.</string>
+
+    <!-- Settings, Notifications: what the car display shows. -->
+    <string name="banner_car_title">On the car display</string>
+    <string name="banner_car_same">Same as your phone</string>
+    <string name="banner_car_app">App only</string>
+    <string name="banner_car_sender">Sender only</string>
+    <string name="banner_car_text">Sender and message</string>
+    <string name="banner_car_locked">Also show while your phone is locked</string>
+    <string name="banner_car_locked_detail">Otherwise only the app and type of alert. You still unlock your phone to open or reply.</string>
+    <string name="banner_car_locked_app">While your phone is locked, only the app and type of alert are shown.</string>
+
+    <string name="banner_unsorted_title">Other apps</string>
+    <string name="banner_unsorted_detail">These apps don’t say what kind of alert they send. Turn on the ones you want to see.</string>
+    <string name="banner_unsorted_none">Apps that don’t identify the alert type appear here after their next alert.</string>
+    <string name="banner_alarm">Alarm</string>
+    <string name="banner_missed_call">Missed call</string>
+
+    <!-- Short answers, offered when the app that posted the message has none of its own. -->
+    <string-array name="message_short_answers">
+        <item>OK</item>
+        <item>On my way</item>
+        <item>I’ll call you later</item>
+    </string-array>
+</resources>

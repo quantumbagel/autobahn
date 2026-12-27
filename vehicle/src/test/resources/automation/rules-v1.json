@@ -1,0 +1,95 @@
+{
+    "schemaVersion": 1,
+    "rules": [
+        {
+            "id": "on-park",
+            "name": "Weekend screen when I park",
+            "trigger": {
+                "type": "became_parked",
+                "dwellMs": 1000
+            },
+            "conditions": [],
+            "actions": [
+                {
+                    "command": "switch_screen",
+                    "parameters": {
+                        "name": "Weekend"
+                    },
+                    "allowance": "VERIFIED_PARK_ONLY"
+                }
+            ],
+            "limits": {
+                "cooldownMs": 60000,
+                "oncePerTrip": false
+            },
+            "revision": 1,
+            "paused": false,
+            "approval": {
+                "fingerprint": "d74ed0d35344d3a5a4dbb571f0070d44a83aea01931dc025120b3e0a3a68b9d3",
+                "approvedAtMs": 100000,
+                "approvedBy": "user"
+            }
+        },
+        {
+            "id": "fuel-low",
+            "name": "Maps when fuel is low",
+            "trigger": {
+                "type": "signal_crossed",
+                "signal": "fuel_level",
+                "direction": "BELOW",
+                "threshold": 15.0
+            },
+            "conditions": [
+                {
+                    "type": "expr",
+                    "text": "speed < 5 km/h"
+                }
+            ],
+            "actions": [
+                {
+                    "command": "open_app",
+                    "parameters": {
+                        "package": "com.example.maps"
+                    },
+                    "allowance": "VERIFIED_PARK_ONLY"
+                }
+            ],
+            "limits": {
+                "cooldownMs": 600000,
+                "oncePerTrip": true
+            },
+            "revision": 2,
+            "paused": true,
+            "approval": {
+                "fingerprint": "0edaad20d014f529d03178659f568795e7fbd0dc3c17e0272cfa22b043f919fe",
+                "approvedAtMs": 200000,
+                "approvedBy": "user"
+            }
+        },
+        {
+            "id": "draft",
+            "name": "Not yet approved",
+            "trigger": {
+                "type": "started_driving",
+                "parkedDwellMs": 1000
+            },
+            "conditions": [],
+            "actions": [
+                {
+                    "command": "switch_screen",
+                    "parameters": {
+                        "name": "Drive"
+                    },
+                    "allowance": "ANY_STATE"
+                }
+            ],
+            "limits": {
+                "cooldownMs": 60000,
+                "oncePerTrip": false
+            },
+            "revision": 1,
+            "paused": false,
+            "approval": null
+        }
+    ]
+}

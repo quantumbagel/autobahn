@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Arranging windows on the dashboard: dividers, dragging a window, the selected window's menu. -->
+<resources>
+    <string name="arrange_divider">Divider between %1$s and %2$s</string>
+    <string name="arrange_divider_buttons">Show resize buttons</string>
+    <string name="arrange_divider_close">Close resize buttons</string>
+    <string name="arrange_balance">Make both sides equal</string>
+    <string name="arrange_ratio">%1$d : %2$d</string>
+    <string name="arrange_ratio_sides">Left %1$d percent, right %2$d percent</string>
+    <string name="arrange_ratio_stacked">Top %1$d percent, bottom %2$d percent</string>
+
+    <string name="arrange_more">More window actions</string>
+    <string name="arrange_more_short">More</string>
+    <string name="arrange_less">Fewer window actions</string>
+    <string name="arrange_less_short">Less</string>
+    <string name="arrange_swap_with">Swap with %1$s</string>
+    <string name="arrange_dock_left">Dock left</string>
+    <string name="arrange_dock_right">Dock right</string>
+    <string name="arrange_dock_top">Dock top</string>
+    <string name="arrange_dock_bottom">Dock bottom</string>
+    <string name="arrange_minimize">Minimize</string>
+    <string name="arrange_restore">Restore %1$s</string>
+
+    <string name="arrange_drop_cancel">Release to cancel</string>
+    <string name="arrange_drop_refused">Not enough room there</string>
+
+    <string name="arrange_state_minimized">Open, minimized</string>
+</resources>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Guards the probe's state provider and embed service. Signature level: only apps signed with the same
+        key as the probe (the lab, built from this repository) can use them.
+    -->
+    <permission
+        android:name="dev.quantumbagel.autobahn.probe.permission.CONTROL"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/probe_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!-- Opted in: another app's display may host it, and it is resizable. -->
+        <activity
+            android:name=".EmbeddableActivity"
+            android:allowEmbedded="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|keyboardHidden"
+            android:exported="true"
+            android:label="@string/embeddable_label"
+            android:resizeableActivity="true"
+            android:taskAffinity="dev.quantumbagel.autobahn.probe.embeddable"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Control: no embedding opt-in; recreated on size changes. -->
+        <activity
+            android:name=".PlainActivity"
+            android:exported="true"
+            android:label="@string/plain_label"
+            android:taskAffinity="dev.quantumbagel.autobahn.probe.plain"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name=".ProbeStateProvider"
+            android:authorities="dev.quantumbagel.autobahn.probe.state"
+            android:exported="true"
+            android:permission="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
+
+        <!-- Cooperating route: renders the probe panel into a SurfaceControlViewHost it owns. -->
+        <service
+            android:name=".EmbedService"
+            android:exported="true"
+            android:permission="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
+
+        <!-- Control case for media browsing. Accepts any caller, on purpose. -->
+        <service
+            android:name=".ProbeMediaService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>
