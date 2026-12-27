@@ -1,0 +1,123 @@
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.R_EnduranceTest:
+INSTRUMENTATION_STATUS: test=t1_wide1744x720
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide start	host 1744x720 @ 240 dpi, panes 807x634; counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0, eventsDropped=0); javaHeapKb=3546 nativeHeapKb=16883 pssKb=51659
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 1 framePacing	frames 71 gapMs median 35 p95 84 max 125; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 1	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 3 javaHeapKb=3518 nativeHeapKb=17487 pssKb=52709 elapsedMs 6604
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 10 framePacing	frames 78 gapMs median 21 p95 89 max 111; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 10	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 30 javaHeapKb=3750 nativeHeapKb=17559 pssKb=54485 elapsedMs 28665
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 20 framePacing	frames 69 gapMs median 36 p95 75 max 93; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 20	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 60 javaHeapKb=3542 nativeHeapKb=17595 pssKb=53251 elapsedMs 55448
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 30 framePacing	frames 72 gapMs median 37 p95 84 max 108; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 30	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 90 javaHeapKb=3570 nativeHeapKb=17604 pssKb=53358 elapsedMs 80618
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 40 framePacing	frames 79 gapMs median 30 p95 85 max 105; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 40	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 120 javaHeapKb=3586 nativeHeapKb=17609 pssKb=53457 elapsedMs 107750
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 50 framePacing	frames 80 gapMs median 32 p95 71 max 117; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 50	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 150 javaHeapKb=3638 nativeHeapKb=17617 pssKb=53501 elapsedMs 130516
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 60 framePacing	frames 74 gapMs median 21 p95 86 max 87; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 60	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 180 javaHeapKb=3686 nativeHeapKb=17617 pssKb=53609 elapsedMs 154134
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 70 framePacing	frames 77 gapMs median 30 p95 86 max 89; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 70	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 210 javaHeapKb=3722 nativeHeapKb=17640 pssKb=53676 elapsedMs 177090
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 80 framePacing	frames 73 gapMs median 33 p95 72 max 100; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 80	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 240 javaHeapKb=3754 nativeHeapKb=17640 pssKb=53759 elapsedMs 200618
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 90 framePacing	frames 80 gapMs median 32 p95 69 max 85; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 90	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 270 javaHeapKb=3778 nativeHeapKb=17641 pssKb=53727 elapsedMs 223760
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 100 framePacing	frames 76 gapMs median 33 p95 71 max 105; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 100	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 300 javaHeapKb=3798 nativeHeapKb=17647 pssKb=53936 elapsedMs 248308
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide summary	cycles 100 in 249017 ms; failures 0 by type {}; automatic retries 0 by type {}; end counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0, eventsDropped=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_wide1744x720
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_compact800x480dp
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact start	host 800x480 @ 160 dpi, panes 370x440; counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0, eventsDropped=0); javaHeapKb=4157 nativeHeapKb=18328 pssKb=55030
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 1 framePacing	frames 92 gapMs median 31 p95 67 max 70; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 1	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 303 javaHeapKb=3907 nativeHeapKb=18078 pssKb=55201 elapsedMs 5407
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 10 framePacing	frames 88 gapMs median 17 p95 85 max 88; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 10	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 330 javaHeapKb=3811 nativeHeapKb=17740 pssKb=55885 elapsedMs 26199
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 20 framePacing	frames 92 gapMs median 30 p95 68 max 70; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 20	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 360 javaHeapKb=3602 nativeHeapKb=17693 pssKb=54849 elapsedMs 48958
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: timed out after 10000 ms waiting for: compact 30 probe on its display
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.Harness.await$default(Harness.kt:69)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:245)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t2_compact800x480dp(R_EnduranceTest.kt:136)
+
+INSTRUMENTATION_STATUS: stream=
+Error in t2_compact800x480dp(dev.quantumbagel.autobahn.windows.R_EnduranceTest):
+java.lang.AssertionError: timed out after 10000 ms waiting for: compact 30 probe on its display
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.Harness.await$default(Harness.kt:69)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:245)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t2_compact800x480dp(R_EnduranceTest.kt:136)
+
+INSTRUMENTATION_STATUS: test=t2_compact800x480dp
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 329.312
+There was 1 failure:
+1) t2_compact800x480dp(dev.quantumbagel.autobahn.windows.R_EnduranceTest)
+java.lang.AssertionError: timed out after 10000 ms waiting for: compact 30 probe on its display
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.Harness.await$default(Harness.kt:69)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:245)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t2_compact800x480dp(R_EnduranceTest.kt:136)
+
+FAILURES!!!
+Tests run: 2,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

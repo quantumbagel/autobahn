@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.it
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.banners.homeBanners
+import dev.quantumbagel.autobahn.car.service.SurfacePhase
+import dev.quantumbagel.autobahn.carlink.CarLinkPhase
+import dev.quantumbagel.autobahn.core.pane.PaneState
+import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
+import dev.quantumbagel.autobahn.link.message.SensorBatch
+import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Opt in on an unlocked device with a saved app layout. No edits, third-party input or listener grant. */
+@RunWith(AndroidJUnit4::class)
+class S18_SimulatorHomeTest {
+    @Test
+    fun labelsInteractionAndSyntheticBannersWhileTheSimulatedCarDrives() {
+        assumeTrue(Args.flag("simulatorHome"))
+        DeviceLock.requireUnlocked()
+        Device.launch().use {
+            val app = Device.container
+            val bench = Device.developer.bench
+            val destination = Device.string(R.string.app_pane_simulator)
+            val generic = Device.string(R.string.home_banner_new)
+            val message = "Synthetic dashboard check"
+            fun banner(previews: Boolean) = Device.onMain {
+                homeBanners.post("fixture", Probe.PACKAGE, previews = previews) { message }
+            }
+            Device.await("dashboard ready") { Device.home.ready && Device.onMain { homeBanners.hasHome } }
+            assertEquals(CarLinkPhase.NONE, app.car.state.value.phase)
+            val expected = Args.string("panes")?.toInt() ?: 2
+            fun interactive() = Device.home.appPanes.values.count { it.state == PaneState.INTERACTIVE }
+            Device.await("$expected interactive apps before handover", 30_000) { interactive() == expected }
+            val original = Device.home.document!!.layout
+            val generations = Device.home.appPanes.mapValues { it.value.generation }
+            try {
+                Device.forgetCarLayouts()
+                assertTrue(bench.connect(HeadUnitProfile.WIDE))
+                val session = checkNotNull(bench.active)
+                Device.await("simulator showing", 30_000) {
+                    session.host.state.value.surface.phase == SurfacePhase.SHOWING && Device.home.appsOnCar &&
+                            app.car.state.value.simulated && (session.sim?.record()?.acksSent ?: 0) > 0
+                }
+                Device.await("$expected matching simulator labels", 20_000) {
+                    Device.texts().count { it == destination } == expected && interactive() == expected
+                }
+                assertFalse(Device.string(R.string.app_pane_elsewhere) in Device.texts())
+                Device.observe("S18", "matching simulator labels", expected)
+                runBlocking {
+                    session.sim!!.sendSensors(
+                        SensorBatch(
+                            speedE3 = listOf(14_000),
+                            gear = listOf(SensorBatch.GEAR_DRIVE)
+                        )
+                    )
+                }
+                Device.await("Drive, reported by Home") {
+                    app.deviceMonitor.decision.value is DrivingDecision.Driving && Device.home.drive.restricted
+                }
+                assertFalse(Device.home.drive.homeRestricted)
+                assertTrue(Device.home.appInteraction && app.appInteraction.allowed())
+                Device.observe("S18", "raw restricted, interaction allowed", true)
+                // With previews off the text stays private. A clickable Surface may merge the app, message and dismiss
+                // semantics into one node.
+                Device.await("generic notification", 4_000) {
+                    banner(previews = false)
+                    Device.texts().any { generic in it }
+                }
+                assertTrue(Device.texts().none { message in it })
+                Device.onMain { homeBanners.clear() }
+                Device.await("banner cleared") { Device.texts().none { generic in it } }
+
+                Device.await("synthetic preview while driving", 4_000) {
+                    banner(previews = true)
+                    Device.texts().any { message in it }
+                }
+                assertTrue(Device.home.drive.restricted)
+                Device.await("banner expires", 6_000) {
+                    Device.onMain { homeBanners.visible.value == null } && Device.texts().none { message in it }
+                }
+                Device.observe("S18", "generic, preview, expiry", true)
+            } finally {
+                Device.onMain { homeBanners.clear() }
+                bench.stop()
+                Device.await("receiver released", 15_000) {
+                    app.car.state.value.phase == CarLinkPhase.NONE && !Device.home.appsOnCar
+                }
+            }
+            Device.await(
+                "apps back on local Home",
+                30_000
+            ) { interactive() == expected && destination !in Device.texts() }
+            assertEquals(generations, Device.home.appPanes.mapValues { it.value.generation })
+            assertEquals(original, Device.home.document!!.layout)
+            Device.observe("S18", "layout and generations preserved", true)
+        }
+    }
+}

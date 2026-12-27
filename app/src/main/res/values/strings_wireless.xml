@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What stands in the way of a wireless connection, and the buttons that open the setting. -->
+<resources>
+    <string name="wireless_bluetooth_off">Bluetooth is off. Turn it on, then try again.</string>
+    <string name="wireless_wifi_off">Wi-Fi is off. Turn it on, then try again.</string>
+    <string name="wireless_open_bluetooth">Open Bluetooth settings</string>
+    <string name="wireless_open_wifi">Open Wi-Fi settings</string>
+    <string name="wireless_open_permissions">Open app permissions</string>
+</resources>

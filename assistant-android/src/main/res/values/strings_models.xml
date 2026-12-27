@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="assistant_models_switch_detail">When off, Talk doesn’t listen. Only “Save, test and turn on” can send a request.</string>
+    <string name="assistant_task_title">Provider and key</string>
+    <string name="assistant_task_missing">Not set up</string>
+    <string name="assistant_task_context">Your provider gets what you type or say, the assistant’s instructions and what a task needs, such as the date, time zone and language, your layout, selection, saved memories and tool results.</string>
+    <string name="assistant_model_cost">Charges may apply. Check each provider’s billing page for costs.</string>
+    <string name="assistant_task_example">Claude Sonnet (Example)</string>
+    <string name="assistant_task_claude">Claude (Anthropic)</string>
+    <string name="assistant_task_openai">OpenAI</string>
+    <string name="assistant_task_gemini">Gemini chat (Google)</string>
+    <string name="assistant_task_openrouter">OpenRouter</string>
+    <string name="assistant_task_custom">My own server</string>
+    <string name="assistant_task_suggestions">Choose a suggestion or enter a model ID. Your account may not include every model listed.</string>
+
+    <string name="assistant_android_mode">Android speech</string>
+    <string name="assistant_android_short">Your phone or its speech service hears you. Your provider gets the text and may charge you.</string>
+    <string name="assistant_android_explained">Android speech uses your phone or its speech service to transcribe your words. Your provider gets the text. Android reads replies aloud.</string>
+    <string name="assistant_live_mode">Gemini Live voice (Google)</string>
+    <string name="assistant_live_short">Google gets mic audio while Talk listens, and short action summaries. Google and your provider may each charge you. If Google can’t be reached, Talk uses Android speech for a minute.</string>
+    <string name="assistant_ui_data_and_costs">More about data and costs</string>
+    <string name="assistant_live_disclosure">Gemini Live streams mic audio to Google while listening, along with the date, time zone, language, action summaries and approval types. App, place and layout names are excluded unless you enable “Share names and answers with Gemini”. Your provider handles typed messages and tasks you give Gemini with their context. If Gemini is unreachable, Talk tells you and uses Android speech for a minute. It won’t switch providers.</string>
+    <string name="assistant_live_setup">Gemini Live and your provider each need an API key and may bill separately. Check their billing pages for costs.</string>
+    <string name="assistant_live_missing">Gemini Live needs a Google key, model ID and voice.</string>
+    <string name="assistant_live_needs_task">Gemini Live is set up. Finish Provider and key too.</string>
+    <string name="assistant_live_configured">Gemini Live and your provider are set up. The Gemini Live connection isn’t tested here.</string>
+    <string name="assistant_live_key">Google API key for Gemini Live</string>
+    <string name="assistant_live_model">Gemini Live model ID</string>
+    <string name="assistant_live_invalid">Enter a model ID without spaces or a URL. The models/ prefix is optional.</string>
+    <string name="assistant_live_voice">Gemini Live voice</string>
+    <string name="assistant_live_research">Share names and answers with Gemini</string>
+    <string name="assistant_live_research_detail">Share app, place and layout names and up to 800 characters of your provider’s final web or places answer with Google. This may include personal details, but never app screen content.</string>
+    <string name="assistant_live_follow_ups">Follow-ups</string>
+    <string name="assistant_live_turns">Gemini Live listens only during your turn. The mic indicator shows when audio is streaming, and silence or a time limit ends listening. Press Talk to interrupt a reply.</string>
+    <string name="assistant_live_manual">Manual: press Talk for each turn</string>
+    <string name="assistant_live_automatic">Automatic: the mic reopens after each spoken reply</string>
+</resources>

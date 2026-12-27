@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- First launch and setup. -->
+<resources>
+    <!-- "2 of 3": where a setup step is in the flow. -->
+    <string name="setup_step">%1$d of %2$d</string>
+    <string name="setup_step_description">Step %1$d of %2$d</string>
+
+    <string name="windows_required_title">App windows required</string>
+    <string name="windows_required_android">App windows needs Android 12 or later. This device isn\'t supported.</string>
+    <string name="windows_required_on_phone">Open Autobahn on your phone to continue.</string>
+    <string name="windows_required_home">Change home app</string>
+
+    <!-- Step 1: where. -->
+    <string name="first_title">Where will you use Autobahn?</string>
+    <string name="first_device">This device</string>
+    <string name="first_car">Car display</string>
+    <string name="first_car_detail">Requires a certificate.</string>
+    <string name="first_changeable">You can change this later in Settings.</string>
+
+    <!-- Step 2: the car. -->
+    <string name="car_setup_title">Set up your car</string>
+    <string name="car_setup_intro">You’ll need an Android Auto certificate. Import one you’re allowed to use or create one for your own receiver.</string>
+    <string name="car_setup_ready">Plug your phone into your car\'s USB port.</string>
+    <string name="car_setup_continue">Continue</string>
+    <string name="car_setup_skip">Skip for now</string>
+    <string name="car_setup_more">More car settings</string>
+    <string name="car_setup_untested">Experimental. Not yet tested in a real car.</string>
+
+    <!-- Step 3: a starting layout. -->
+    <string name="layout_step_title">Pick a starting layout</string>
+    <string name="layout_step_home">Open Home</string>
+    <!-- Optional pages; Back returns to this step with the choice kept. -->
+    <string name="layout_step_assistant">Set up assistant</string>
+    <string name="layout_step_more">More options</string>
+    <string name="layout_keep">Keep my current layout</string>
+    <string name="starter_navigation_media">Navigation and media</string>
+    <string name="starter_navigation_media_detail">Destinations beside what\'s playing</string>
+    <string name="starter_clock_media">Clock and media</string>
+    <string name="starter_media_vehicle">Media and vehicle</string>
+    <string name="starter_media_vehicle_detail">What\'s playing, speed and trip</string>
+    <string name="starter_two_apps">Two apps</string>
+    <string name="starter_one_app">One app</string>
+    <string name="starter_custom">Custom</string>
+    <string name="starter_custom_detail">Start in the layout editor</string>
+</resources>

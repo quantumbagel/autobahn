@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Test fixture only. Never request or change a grant from the probe. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <activity android:name=".FixtureThreadActivity" android:exported="false"
+            android:allowEmbedded="true" android:resizeableActivity="true"
+            android:taskAffinity="dev.quantumbagel.autobahn.probe.embeddable" />
+    </application>
+</manifest>

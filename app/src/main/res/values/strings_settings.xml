@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings_title">Settings</string>
+    <string name="settings_details">Details</string>
+    <string name="settings_hide_details">Hide details</string>
+
+    <!-- The settings list. -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_assistant">Assistant</string>
+    <string name="settings_automations">Automations</string>
+
+    <string name="settings_about">About</string>
+
+    <!-- Appearance. -->
+    <string name="display_theme">Theme</string>
+    <string name="theme_auto">Follow system</string>
+    <string name="theme_auto_detail">The car display follows the car.</string>
+    <string name="theme_day">Day</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_high_contrast">High contrast</string>
+    <string name="display_accent">Accent color</string>
+    <string name="display_accent_chosen">Accent color: %1$s</string>
+    <string name="accent_signal">Signal green</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_magenta">Magenta</string>
+    <string name="display_text_size">Text size</string>
+    <string name="display_text_size_detail">For the dashboard here and in the car, on top of Android\'s font size. A size that doesn\'t fit your layout isn\'t used.</string>
+    <string name="display_icon_size">Icon size</string>
+    <string name="size_small">Small</string>
+    <string name="size_standard">Standard</string>
+    <string name="size_large">Large</string>
+    <string name="size_larger">Larger</string>
+    <string name="size_largest">Largest</string>
+    <string name="display_background">Background</string>
+    <string name="background_none">Plain</string>
+    <string name="background_dusk">Horizon</string>
+    <string name="background_grid">Grid</string>
+    <string name="background_contours">Rings</string>
+    <string name="background_picture">Your photo</string>
+    <string name="background_pick">Choose one photo. Autobahn only sees that one and keeps a smaller copy on this device.</string>
+    <string name="background_missing">Your photo is missing. Choose it again.</string>
+    <string name="background_safe_start">Off in safe start. Your choice and your photo are kept.</string>
+    <string name="background_high_contrast">High contrast uses a plain background. Other themes use your choice.</string>
+    <string name="background_failed">Couldn\'t use that photo. Try another one.</string>
+
+    <!-- Dashboard. -->
+    <string name="dashboard_use_on">Where you use it</string>
+    <string name="start_device">This device</string>
+    <string name="start_device_note">Doesn\'t start when you plug in a car.</string>
+    <string name="start_car">Car display</string>
+    <string name="dashboard_layouts">Layouts</string>
+    <string name="display_dock">Rail position</string>
+    <string name="dock_auto">Automatic</string>
+    <string name="dock_start">Left</string>
+    <string name="dock_end">Right</string>
+    <string name="dock_top">Top</string>
+    <string name="dock_bottom">Bottom</string>
+
+    <!-- Apps. -->
+    <string name="settings_app_windows">App windows</string>
+    <string name="apps_windows_detail">Runs apps inside Autobahn</string>
+    <string name="apps_state_off">Off</string>
+    <string name="apps_state_connecting">Starting</string>
+    <string name="apps_state_on">On</string>
+    <string name="apps_state_needs_restart">Turn it on again</string>
+    <string name="apps_state_unsupported">Not supported</string>
+
+    <!-- The tools on the Health page. -->
+    <string name="settings_preview">Preview at car sizes</string>
+    <string name="settings_developer">Developer tools</string>
+    <string name="developer_absent">Developer tools are only in debug builds.</string>
+    <!-- "dpi" is a unit symbol, not a counted noun, so it does not change with the number. -->
+    <string name="preview_dimensions" tools:ignore="PluralsCandidate">%1$d × %2$d px at %3$d dpi, %4$s × %5$s dp</string>
+    <string name="preview_fits">Fits this display.</string>
+    <string name="profile_this_device">This device</string>
+    <string name="profile_wide_car">Wide car</string>
+    <string name="profile_compact_car">Compact car</string>
+    <string name="profile_tablet">Tablet</string>
+    <string name="profile_portrait_phone">Portrait phone</string>
+
+    <!-- Privacy. -->
+    <string name="privacy_stored_title">Stored on this device</string>
+    <string name="privacy_stored_layouts_title">Layouts</string>
+    <string name="privacy_stored_layouts">Your layouts, rail and theme, with up to 50 earlier versions for Undo and one backup copy.</string>
+    <string name="privacy_stored_certificate_title">Certificate</string>
+    <string name="privacy_stored_certificate">If you add one, it\'s encrypted with a key that never leaves this device.</string>
+    <string name="privacy_stored_car_title">Your cars</string>
+    <string name="privacy_stored_assistant_title">Assistant</string>
+    <string name="privacy_stored_assistant">Only if you set it up. Conversations, recordings and transcripts are never stored.</string>
+    <string name="privacy_stored_assistant_more">Kept: its settings, your provider key (encrypted with a key that never leaves this device), what you chose it should remember, and your automations with when each ran.</string>
+    <string name="privacy_stored_places_title">Places</string>
+    <string name="privacy_stored_places">Places and addresses you enter, go to or share with Autobahn. Saved places are included in backups.</string>
+    <string name="privacy_stored_wallpaper_title">Background photo</string>
+    <string name="privacy_stored_wallpaper">If you choose one, a smaller copy (at most 1920 pixels and 2 MB). Never sent. Backups include its name, not the photo.</string>
+    <string name="privacy_stored_profiles_title">Backups</string>
+    <string name="privacy_stored_windows_title">App windows</string>
+    <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>
+    <string name="privacy_stored_windows_more">Once you turn it on with Shizuku or a computer, its helper runs as the debugging (shell) user until you turn it off or restart the phone.</string>
+    <string name="privacy_leaves_title">Leaves this device</string>
+    <string name="privacy_leaves_offline">No account or analytics. Android backup and device transfer are off for all of the app\'s data. Home and the car display work offline.</string>
+    <string name="privacy_leaves_car_title">With a car connected</string>
+    <string name="privacy_leaves_car">The car gets the dashboard picture and assistant replies over USB or, if you choose wireless, over Wi-Fi.</string>
+    <string name="privacy_leaves_car_more">The car sends back touches, keys, its microphone, and its speed, gear, parking brake and night readings.</string>
+    <string name="privacy_leaves_assistant_title">With the assistant on</string>
+    <string name="privacy_leaves_assistant">Your words, your layout and what you chose to keep go to the provider you entered.</string>
+    <string name="privacy_leaves_assistant_more">Searches go to the search and places services you entered. See Assistant for each one.</string>
+    <string name="privacy_perm_fgs_title">Connected device service</string>
+    <string name="privacy_perm_fgs">Keeps your car connection running and shows a notification with Stop. Only while a car is connected.</string>
+    <string name="privacy_perm_network_title">Change network state</string>
+    <string name="privacy_perm_network">Used for the connected device service and to request a temporary Wi-Fi connection to your car.</string>
+    <string name="privacy_perm_wake_title">Keep awake</string>
+    <string name="privacy_perm_wake">Keeps the phone running while a car is connected, so the picture and touches don\'t stop. Released when the car disconnects.</string>
+    <string name="privacy_perm_battery_title">Battery limits (optional)</string>
+    <string name="privacy_perm_battery">Lets Setup ask Android to keep Autobahn running in the background. Asked only when you tap Allow there. You can undo it in Android\'s battery settings.</string>
+    <string name="privacy_perm_notifications_title">Notifications (optional)</string>
+    <string name="privacy_perm_notifications">Shows the car connection notification with Stop. Without it, the connection still works and Stop stays in the app.</string>
+    <string name="privacy_perm_usb_title">USB</string>
+    <string name="privacy_perm_usb">Nothing in advance. Android asks when you plug in your car.</string>
+    <string name="privacy_perm_internet_title">Internet</string>
+    <string name="privacy_perm_internet">Used for the local wireless connection to your car and for the assistant once you turn it on and set up a provider.</string>
+    <string name="privacy_perm_mic_title">Microphone</string>
+    <string name="privacy_perm_debug_title">Debug builds only</string>
+
+    <!-- About. -->
+    <string name="about_version">Version %1$s</string>
+    <string name="about_license_title">License</string>
+    <string name="about_license_body">Free software under the GNU General Public License, version 3 or later. No warranty.</string>
+    <string name="about_source_title">Source code</string>
+    <string name="about_source">See LICENSE in the source repository.</string>
+    <string name="about_third_party_title">Third-party software</string>
+    <string name="about_third_party_body">Full notices come with the first release.</string>
+    <string name="thirdparty_androidx">AndroidX Core, Activity and Lifecycle</string>
+    <string name="thirdparty_compose">Jetpack Compose and Material 3</string>
+    <string name="thirdparty_kotlin">Kotlin standard library</string>
+    <string name="thirdparty_coroutines">kotlinx.coroutines</string>
+    <string name="thirdparty_serialization">kotlinx.serialization</string>
+    <string name="thirdparty_apache">Apache License 2.0</string>
+    <string name="thirdparty_shizuku">Shizuku API</string>
+    <string name="thirdparty_mit">MIT License</string>
+
+    <!-- Used by Home: the arrange bar while editing, and the fit notice. -->
+    <string name="arrange_phone">This device</string>
+    <string name="arrange_wide_car">Wide car</string>
+    <string name="arrange_compact_car">Compact car</string>
+    <string name="arrange_preset">%1$s, %2$s × %3$s dp. Save as keeps the layouts for every display under one name.</string>
+    <string name="arrange_wide_own">Wide displays always have their own layout.</string>
+    <string name="arrange_own">This display has its own %1$s layout. Changes here stay here.</string>
+    <string name="arrange_shared">This display uses the %1$s layout, so changes here change that one too.</string>
+    <string name="arrange_make_own">Use a separate layout</string>
+    <string name="arrange_share_again">Use the shared layout</string>
+    <string name="arrange_fits">Fits this display.</string>
+    <string name="arrange_problems">Doesn\'t fit this display yet</string>
+    <string name="shape_wide">wide</string>
+    <string name="shape_compact">compact</string>
+    <string name="shape_portrait">portrait</string>
+    <string name="display_too_small">This layout doesn\'t fit this display. %1$s</string>
+    <string name="display_too_small_edit">Edit</string>
+</resources>

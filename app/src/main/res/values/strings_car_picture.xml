@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Per-car picture and touch correction, and the four-corner check on the car display. -->
+<resources>
+    <string name="picture_title">Picture and touch</string>
+    <string name="picture_hint">If taps are off or an edge is cut off</string>
+    <string name="picture_adjusted">Adjusted for this car</string>
+    <string name="picture_check">Check the four corners</string>
+    <string name="picture_check_detail">Tap each mark on the car display. Touch is corrected if it\'s off.</string>
+    <string name="picture_check_unavailable">Available while Autobahn is on the car display.</string>
+    <string name="picture_check_stop">Stop the check</string>
+    <string name="picture_check_running">Follow the marks on the car display.</string>
+    <string name="picture_check_look">Shows a white frame, to see whether an edge is cut off.</string>
+    <string name="picture_touch_shown">Touch covers the picture</string>
+    <string name="picture_touch_shown_detail">Fits most cars</string>
+    <string name="picture_touch_frame">Touch covers the black edges too</string>
+    <string name="picture_touch_frame_detail">For cars where taps land off target</string>
+    <string name="picture_size">Picture size</string>
+    <string name="picture_size_auto">Automatic</string>
+    <string name="picture_size_auto_detail">The car\'s first choice</string>
+    <string name="picture_size_value">%1$d × %2$d</string>
+    <string name="picture_shift">Move the picture by one pixel</string>
+    <string name="picture_shift_detail">If a thin line shows along an edge</string>
+    <string name="picture_next_time">Size and position changes apply the next time this car connects.</string>
+    <string name="picture_reset">Reset picture and touch</string>
+    <string name="picture_unnamed">This car didn\'t share its name, so settings here apply to every unnamed car with the same display.</string>
+
+    <string name="corner_top_left">Tap the mark at the top left</string>
+    <string name="corner_top_right">Tap the mark at the top right</string>
+    <string name="corner_bottom_right">Tap the mark at the bottom right</string>
+    <string name="corner_bottom_left">Tap the mark at the bottom left</string>
+    <string name="corner_progress">%1$d of %2$d</string>
+    <string name="corner_look">Look at the edges</string>
+    <string name="corner_fits">Touch lines up</string>
+    <string name="corner_corrected">Touch was off. It\'s corrected for this car.</string>
+    <string name="corner_off">Taps were too far from the marks. Nothing changed.</string>
+    <string name="corner_frame">Is the white frame whole? If not, adjust the picture on your phone.</string>
+    <string name="corner_frame_fixed">Is the white frame whole? If not, check your car\'s display settings.</string>
+    <string name="corner_done">Done</string>
+    <string name="corner_again">Check again</string>
+    <string name="corner_reset">Reset</string>
+</resources>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+    Merged into the app. Everything here is an ordinary-app declaration: no signature or privileged permission,
+    no boot receiver, no exported service. An app that wants local mode only can remove the attach activity
+    with tools:node="remove".
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature
+        android:name="android.hardware.usb.accessory"
+        android:required="false" />
+
+    <!-- Optional, user-initiated wireless connection. No discovery or background location. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Only to say "Wi-Fi is off" instead of failing later. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!--
+        A normal permission listed by Android 14+ as one of the prerequisites for the connectedDevice
+        foreground-service type. Also needed to request the car Wi-Fi network.
+    -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- Keeps the CPU (link, encoder, input) running while a session is live; released at teardown. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Optional. The link works when it is denied; only the notification is hidden. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        So the pre-flight check and "Look for a connected car" can name the other apps that may take the car's USB
+        connection: apps declaring the accessory intent, and Google's Android Auto by name (it may not be listed when
+        its activity is disabled). No QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+        </intent>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
+    <application>
+        <!--
+            No-UI trampoline: Android starts it when the car (accessory) is attached and the user picked Autobahn,
+            which also grants USB permission for that accessory. It starts the foreground service and finishes in
+            onCreate. showWhenLocked lets it run under the lock screen; it never draws anything.
+        -->
+        <activity
+            android:name=".usb.AccessoryAttachActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/car_accessory_filter" />
+        </activity>
+
+        <service
+            android:name=".service.CarProjectionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+    </application>
+
+</manifest>

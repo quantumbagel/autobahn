@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Talk panel: its state, what its icons do, and who hears the microphone. No icon is called "Talk" in a sentence. -->
+<resources>
+    <string name="assistant_talk_idle">Tap the microphone to talk</string>
+    <string name="assistant_talk_answer">Needs your answer</string>
+
+    <!-- What a screen reader says for the icons, by what a press does at that moment. -->
+    <string name="assistant_stop_speaking">Stop speaking</string>
+    <string name="assistant_done_speaking">Done speaking</string>
+    <string name="assistant_cancel_request">Cancel this request</string>
+    <string name="assistant_stop_declines">Stop and answer no</string>
+
+    <!-- Privacy facts. "on" only while the microphone is open. -->
+    <string name="assistant_hears_phone">Phone microphone on.</string>
+    <string name="assistant_hears_car">Car microphone on.</string>
+    <string name="assistant_hears_phone_device">Phone microphone on. Recognized on this phone.</string>
+    <string name="assistant_hears_car_device">Car microphone on. Recognized on your phone.</string>
+    <string name="assistant_hears_phone_service">Phone microphone on. Your speech service hears it.</string>
+    <string name="assistant_hears_car_service">Car microphone on. Your phone’s speech service hears it.</string>
+    <string name="assistant_hears_service_later">Your phone’s speech service hears you when you talk.</string>
+    <string name="assistant_mic_waits">Paused until the car connection is back.</string>
+    <string name="assistant_voice_details">Details</string>
+    <string name="assistant_voice_details_hide">Hide details</string>
+
+    <string name="assistant_problem_recognizer_failed">Speech recognition failed.</string>
+    <string name="assistant_allow_microphone">Open Android settings</string>
+    <!-- After a sentence about the key, the address or the service, on the car. -->
+    <string name="assistant_on_your_phone">Check Assistant settings on your phone.</string>
+    <string name="assistant_duplex_no_car">Duplex Talk can’t use your car’s microphone.</string>
+
+    <!-- A result was tapped, which only chooses it. -->
+    <string name="assistant_row_chosen">Chosen. Say or type what to do with it.</string>
+    <string name="assistant_row_chosen_car">Chosen. Now say what to do with it.</string>
+</resources>

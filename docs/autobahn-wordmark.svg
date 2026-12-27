@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -2.5 288 48" width="432" height="72" fill="#15171A">
+  <title>Autobahn</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill: #F1EFEA; } }</style>
+  <g transform="translate(-28 -31)">
+    <path d="M44,34 Q45.2,31 48,31 H52 L46.8,53 Q39,56.5 33.4,61 Z
+             M56,31 H60 Q62.8,31 64,34 L68.5,45 Q64,46 59.6,47.5 Z
+             M63.4,62 Q68.5,60.2 74.2,59 L80,73 H66 Z"/>
+    <path fill="#2EB88F" d="M28,73 C38,57 57,51 81,46 L77,55 C58,59 49,63 42,73 Z"/>
+  </g>
+  <g fill-rule="evenodd">
+    <path transform="translate(56 0)" d="M0 11H9V29.5Q9 35 14 35Q20 35 20 28V11H29V42H20.5V38.5Q17 42.6 10.5 42.6Q0 42.6 0 30.5Z"/>
+    <path transform="translate(88.5 0)" d="M0 11H5V4L14 1V11H22L19 18H14V31Q14 35 18 35H22V42H15Q5 42 5 32V18H0Z"/>
+    <path transform="translate(113.5 0)" d="M15.5 10.4Q31 10.4 31 26.5Q31 42.6 15.5 42.6Q0 42.6 0 26.5Q0 10.4 15.5 10.4Z M15.5 17.6Q9 17.6 9 26.5Q9 35.4 15.5 35.4Q22 35.4 22 26.5Q22 17.6 15.5 17.6Z"/>
+    <path transform="translate(148.5 0)" d="M0 0H9V14Q12 10.4 18 10.4Q31 10.4 31 26.5Q31 42.6 18 42.6Q11.5 42.6 8.5 38.5V42H0Z M15.3 17.8Q8.8 17.8 8.8 26.5Q8.8 35.2 15.3 35.2Q22 35.2 22 26.5Q22 17.8 15.3 17.8Z"/>
+    <path transform="translate(183 0)" d="M0 26.5Q0 10.4 13 10.4Q19 10.4 22.5 14.5V11H31V42H22.5V38.5Q19 42.6 13 42.6Q0 42.6 0 26.5Z M15.7 17.8Q9 17.8 9 26.5Q9 35.2 15.7 35.2Q22.2 35.2 22.2 26.5Q22.2 17.8 15.7 17.8Z"/>
+    <path transform="translate(219 0)" d="M0 0H9V14.5Q12 10.4 18.5 10.4Q29 10.4 29 22.5V42H20V23.5Q20 18 15 18Q9 18 9 25V42H0Z"/>
+    <path transform="translate(253 0)" d="M0 11H8.5V14.5Q12 10.4 18.5 10.4Q29 10.4 29 22.5V42H20V23.5Q20 18 15 18Q9 18 9 25V42H0Z"/>
+  </g>
+</svg>

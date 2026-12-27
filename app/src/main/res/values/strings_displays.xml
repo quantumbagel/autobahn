@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- A layout per display -->
+    <string name="notice_too_small_for">It\'s too small for %1$s.</string>
+    <string name="display_phone">your phone</string>
+    <string name="display_car">your car display</string>
+    <string name="rail_position">Rail position</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Debug builds only: plain http to this device (localhost, 127.0.0.1) for a provider or mock endpoint while
+     developing. Release builds have no such config and refuse plain http entirely (Android's default since API 28). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/assistant_network_security_config" />
+</manifest>

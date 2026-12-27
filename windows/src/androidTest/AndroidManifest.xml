@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Signature-level permission of :probe (same debug key): read its tap count, bounds and keyboard state. -->
+    <uses-permission android:name="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
+
+    <!-- What an app using App windows declares: visibility of the apps it shows in panes. -->
+    <queries>
+        <package android:name="dev.quantumbagel.autobahn.probe" />
+        <package android:name="com.android.deskclock" />
+        <!-- The Clock of any device (Samsung's is not DeskClock), and any launcher app named in -e packages. -->
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application>
+        <activity
+            android:name="dev.quantumbagel.autobahn.windows.PaneTestActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
+        <!--
+            Runs in an isolated process, which has a uid of its own: the test hands it the companion's binder to show
+            that a caller other than the app is refused and counted.
+        -->
+        <service
+            android:name="dev.quantumbagel.autobahn.windows.ForeignCallerService"
+            android:exported="false"
+            android:isolatedProcess="true" />
+    </application>
+
+</manifest>

@@ -1,0 +1,1155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.windows.companion
+
+import android.content.ComponentName
+import android.hardware.display.VirtualDisplay
+import android.os.Binder
+import android.os.Bundle
+import android.os.Parcel
+import android.os.Process
+import android.os.RemoteException
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.Surface
+import dev.quantumbagel.autobahn.windows.lane.SerialLane
+import dev.quantumbagel.autobahn.windows.pane.DeclineReason
+import dev.quantumbagel.autobahn.windows.pane.GestureRules
+import dev.quantumbagel.autobahn.windows.wire.IWindowsCompanion
+import dev.quantumbagel.autobahn.windows.wire.IWindowsHostEvents
+import dev.quantumbagel.autobahn.windows.wire.Wire
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/**
+ * The companion's side of the wire. Serves only the Autobahn app's uid ([gate]); acts only on panes that app created.
+ *
+ * Threads: binder calls arrive on the binder pool; the monitor runs on its own thread; each pane's input runs on that
+ * pane's lane ([PaneInput], threads of [lanes]), and so do the pane's two-way calls that input depends on (resize, new
+ * surface, focus, move, close), so a touch never overtakes the resize before it and one pane never delays another.
+ * A one-way `touch` only queues and returns. Pane records are guarded by [lock].
+ */
+internal class CompanionServer(
+    private val platform: Platform,
+    private val app: InstalledApp,
+    private val apkPath: String,
+    private val log: (String) -> Unit,
+    private val onExit: (String) -> Unit,
+    /** The diagnostic capture of `dumpsys input` shapes (tag `AutobahnWindowsDiag`; package names only). */
+    private val diag: (String) -> Unit = log,
+) : IWindowsCompanion.Stub() {
+    val gate = SingleUidGate()
+
+    /**
+     * What may be opened, resolved once at start from this device's package manager plus a fallback list; enforced
+     * here, so the app cannot widen it (see the README's "What the companion opens").
+     */
+    val policy: TargetPolicy = TargetPolicy.build(
+        try {
+            platform.resolveDeniedSurfaces()
+        } catch (e: Exception) {
+            log("could not resolve the denied surfaces ($e); using the fallback list")
+            emptyMap()
+        },
+        app.packageName,
+    ).also { p -> log("target policy: denied ${p.denied.keys.sorted().joinToString()}") }
+
+    @Volatile
+    private var refusals = 0
+
+    private val lock = Any()
+    private val panes = HashMap<Int, Pane>()
+
+    /** The current pane's input by pane id: read without [lock] by the one-way `touch`. */
+    private val inputs = ConcurrentHashMap<Int, PaneInput>()
+
+    /** Gesture accounting per pane id (across its generations), for the last [LEDGERS] pane ids. */
+    private val ledgers: MutableMap<Int, InputLedger> =
+        Collections.synchronizedMap(object : LinkedHashMap<Int, InputLedger>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, InputLedger>?) = size > LEDGERS
+        })
+
+    private val lanes = Executors.newCachedThreadPool { r -> Thread(r, "windows-pane-input").apply { isDaemon = true } }
+    private val dumps = DumpsysSource(platform::dumpsysInput, SystemClock::uptimeMillis)
+
+    /** Every task id seen on one of our displays, to check later that none is left behind (trimmed to live tasks). */
+    private val seenTasks = HashSet<Int>()
+
+    /** Foreign tasks on our displays: removed, retried, given up (monitor thread). */
+    private val evictions = Evictions()
+    private var evictionFailures = 0
+    private var stale = 0
+    private var polls = 0
+
+    @Volatile
+    private var relayouts = 0
+
+    /** Events that had nowhere to go (no app connected): each one is logged, and counted here. */
+    @Volatile
+    private var dropped = 0
+
+    @Volatile
+    private var events: IWindowsHostEvents? = null
+
+    @Volatile
+    private var stopping = false
+
+    private inner class Pane(val id: Int, val generation: Int) {
+        var display: VirtualDisplay? = null
+        var displayId = -1
+
+        @Volatile
+        var surface: Surface? = null
+
+        @Volatile
+        var width = 0
+
+        @Volatile
+        var height = 0
+
+        @Volatile
+        var dpi = 0
+        var packageName: String? = null
+        var lastTop: String? = null
+
+        /** The package on top of the display, as last seen (poll, or a fresh look at a touch-down). */
+        @Volatile
+        var topPackage: String? = null
+
+        /** A look at the window list ([explainPicture]) is under way. */
+        val explaining = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Whether the app's window may be shown was looked at before the pane first counted as running it (monitor thread). */
+        var firstLookDone = false
+
+        /** The first touch-down of this pane was reported ([Wire.EV_FIRST_TOUCH]); later ones are not. */
+        var firstTouchReported = false
+
+        val readiness = PaneReadiness(SystemClock::uptimeMillis)
+
+        /** Wanted looks at `dumpsys input` at the last poll (the monitor then polls faster). */
+        @Volatile
+        var wantsLooks = false
+        var diagnosed = false
+        var unknownDiagnosed = false
+
+        /** After a task moved here from [relayoutFrom]: check whether input still lists it there (monitor thread). */
+        var relayoutFrom = -1
+        var relayoutPackage: String? = null
+        var relayoutCheckAt = -1L
+        var relayoutRestoreAt = -1L
+
+        val input = PaneInput(
+            paneId = id,
+            generation = generation,
+            lane = SerialLane(lanes, GestureRules.COMPANION_QUEUE) { e -> log("pane $id/$generation: input: $e") },
+            port = MotionPort(this),
+            now = SystemClock::uptimeMillis,
+            displayId = { displayId },
+            unavailable = { if (surface == null) "the pane is suspended (no surface)" else null },
+            settling = { readiness.settlingReason },
+            refusal = { inputRefusal(this, fresh = true) },
+            declined = { reason, why -> inputDeclined(this, reason, why) },
+            ledger = ledgerOf(id),
+            firstDown = { delivered -> reportFirstTouch(this, delivered) },
+            log = log,
+        )
+    }
+
+    /** Builds the MotionEvent for one [TouchIn], clamped into the pane's display. */
+    private inner class MotionPort(private val pane: Pane) : InputPort {
+        override fun inject(displayId: Int, event: TouchIn, confirm: Boolean): Boolean {
+            val w = pane.width
+            val h = pane.height
+            val ids = event.ids
+            val values = event.coords
+            val props = Array(ids.size) { i ->
+                MotionEvent.PointerProperties().apply {
+                    id = ids[i]
+                    toolType = MotionEvent.TOOL_TYPE_FINGER
+                }
+            }
+            val pointerCoords = Array(ids.size) { i ->
+                MotionEvent.PointerCoords().apply {
+                    x = values[i * 4].coerceIn(0f, w - 1f)
+                    y = values[i * 4 + 1].coerceIn(0f, h - 1f)
+                    pressure = values[i * 4 + 2].coerceIn(0f, 1f)
+                    size = values[i * 4 + 3].coerceIn(0f, 1f)
+                }
+            }
+            val e = MotionEvent.obtain(
+                event.downTime, event.eventTime, event.action, ids.size, props, pointerCoords,
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+            )
+            return try {
+                if (confirm) platform.injectAndConfirm(e, displayId) else platform.inject(
+                    e,
+                    displayId,
+                    waitForFinish = false
+                )
+            } finally {
+                e.recycle()
+            }
+        }
+    }
+
+    private fun ledgerOf(paneId: Int): InputLedger =
+        synchronized(ledgers) { ledgers.getOrPut(paneId) { InputLedger() } }
+
+    val isConnected: Boolean get() = events?.asBinder()?.isBinderAlive == true
+
+    // ------------------------------------------------------------------------------------------------ connection
+
+    /** The hello's fields. */
+    fun hello(): Bundle = Bundle().apply {
+        putInt(Wire.KEY_PROTOCOL, Wire.PROTOCOL)
+        putString(Wire.KEY_VERSION, Wire.COMPANION_VERSION)
+        putString(Wire.KEY_APK, apkPath)
+        putInt(Wire.KEY_PID, Process.myPid())
+        putInt(Wire.KEY_UID, Process.myUid())
+        putInt(Wire.KEY_SDK, platform.sdk)
+        putStringArray(Wire.KEY_CAPABILITIES, platform.capabilities.map { it.name }.toTypedArray())
+        putStringArray(Wire.KEY_MISSING, platform.missing.keys.map { it.name }.toTypedArray())
+        putStringArray(Wire.KEY_MISSING_REASONS, platform.missing.values.toTypedArray())
+        putBinder(Wire.KEY_COMPANION, this@CompanionServer)
+    }
+
+    sealed interface ConnectResult {
+        data object Connected : ConnectResult
+        data class Refused(val reason: String, val exit: Boolean) : ConnectResult
+        data class Failed(val reason: String) : ConnectResult
+    }
+
+    /**
+     * Introduces itself to the app. Before calling, confirms that the installed package still has the signing
+     * certificate of the APK this companion was started from; the provider's owner is checked by [Platform].
+     */
+    fun connect(expectedDigests: Set<String>): ConnectResult {
+        val installed = platform.installedApp(app.packageName)
+            ?: return ConnectResult.Refused("${app.packageName} is not installed any more", exit = true)
+        if (installed.uid != app.uid) return ConnectResult.Refused(
+            "${app.packageName} has a new uid; it was reinstalled",
+            exit = true
+        )
+        if (installed.signerDigests != expectedDigests) {
+            return ConnectResult.Refused("${app.packageName} is now signed with another certificate", exit = true)
+        }
+        val reply = try {
+            platform.callProvider(installed, app.packageName + Wire.AUTHORITY_SUFFIX, Wire.METHOD_HELLO, hello())
+        } catch (e: SecurityException) {
+            return ConnectResult.Refused(e.message ?: "provider check failed", exit = true)
+        } catch (e: Exception) {
+            return ConnectResult.Failed("$e")
+        } ?: return ConnectResult.Failed("no answer")
+        val error = reply.getString(Wire.KEY_ERROR)
+        val binder = reply.getBinder(Wire.KEY_EVENTS)
+        if (!reply.getBoolean(Wire.KEY_ACCEPTED) || binder == null) {
+            return ConnectResult.Refused(error ?: "refused", reply.getBoolean(Wire.KEY_EXIT))
+        }
+        val host = IWindowsHostEvents.Stub.asInterface(binder)
+        // In this order: somewhere to send events, then calls admitted, then the app told it may call. A call admitted
+        // before [events] was set could make a display whose "attached" event went nowhere.
+        events = host
+        try {
+            binder.linkToDeath({ hostLost(binder) }, 0)
+        } catch (_: RemoteException) {
+            events = null
+            return ConnectResult.Failed("the app ended during the handshake")
+        }
+        gate.allow(app.uid)
+        try {
+            host.onCompanionReady()
+        } catch (_: RemoteException) {
+            // Its death notification follows.
+        }
+        return ConnectResult.Connected
+    }
+
+    /**
+     * The app's process whose event channel is [dead] ended: its surfaces went with it, so every pane is released. The
+     * companion waits for it. A late death notice of an earlier process is ignored, so it cannot close the gate of a
+     * connection made after it (security review N1; it failed closed, as a spurious `Lost`).
+     */
+    private fun hostLost(dead: android.os.IBinder) {
+        if (!DeathNotices.isCurrent(events?.asBinder(), dead)) {
+            log("a late death notice of an earlier ${app.packageName} process was ignored")
+            return
+        }
+        log("${app.packageName} ended; releasing all panes and waiting for it to start again")
+        // A new process of the app is admitted only once its own handshake is done.
+        gate.clear()
+        events = null
+        releaseAll(notify = false)
+    }
+
+    // ------------------------------------------------------------------------------------------------ caller check
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        if (code == INTERFACE_TRANSACTION) return super.onTransact(code, data, reply, flags)
+        val uid = Binder.getCallingUid()
+        if (!gate.admit(uid)) {
+            log("ignored call $code from uid $uid (serves only ${app.packageName}, uid ${app.uid}); refused so far: ${gate.refused}")
+            reply?.writeException(SecurityException("this companion serves only ${app.packageName}"))
+            return true
+        }
+        return super.onTransact(code, data, reply, flags)
+    }
+// ------------------------------------------------------------------------------------------------ the interface
+
+    override fun info(): Bundle = hello().apply { remove(Wire.KEY_COMPANION) }
+
+    override fun openPane(
+        paneId: Int,
+        generation: Int,
+        surface: Surface?,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+        packageName: String?,
+        className: String?,
+    ): Int {
+        val bad = RequestRules.checkPane(paneId, generation)
+            ?: RequestRules.checkSize(width, height, densityDpi)
+            ?: RequestRules.checkTarget(packageName, className)
+            ?: if (surface == null || !surface.isValid) "surface" else null
+        if (bad != null) {
+            surface?.release()
+            return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $bad")
+        }
+        // What may be opened is decided before anything is made for it.
+        val component = when (val d = decideTarget(packageName!!, className)) {
+            is TargetDecision.Allowed -> ComponentName(d.packageName, d.className)
+            is TargetDecision.Refused -> {
+                surface!!.release()
+                return refused(paneId, generation, d.refusal, "open refused: ${d.detail}")
+            }
+        }
+        val pane: Pane
+        synchronized(lock) {
+            val existing = panes[paneId]
+            if (existing != null && existing.generation >= generation) {
+                surface!!.release()
+                return if (existing.generation == generation) {
+                    error(
+                        paneId,
+                        generation,
+                        Wire.ERR_BAD_REQUEST,
+                        "pane $paneId generation $generation is already open"
+                    )
+                } else {
+                    stale++
+                    error(paneId, generation, Wire.ERR_STALE, "pane $paneId is at generation ${existing.generation}")
+                }
+            }
+            if (existing != null) closeLocked(existing)
+            if (panes.size >= Wire.MAX_PANES) {
+                surface!!.release()
+                return error(paneId, generation, Wire.ERR_LIMIT, "at most ${Wire.MAX_PANES} panes")
+            }
+            pane = Pane(paneId, generation)
+            val display = try {
+                platform.createDisplay("autobahn-pane-$paneId", width, height, densityDpi, surface!!)
+            } catch (e: Exception) {
+                pane.input.close()
+                surface!!.release()
+                return error(paneId, generation, Wire.ERR_FAILED, "could not create the display: $e")
+            }
+            pane.display = display
+            pane.displayId = display.display.displayId
+            pane.surface = surface
+            pane.width = width
+            pane.height = height
+            pane.dpi = densityDpi
+            pane.packageName = packageName
+            panes[paneId] = pane
+            inputs[paneId] = pane.input
+        }
+        log("pane $paneId/$generation: display ${pane.displayId} ${width}x$height @ $densityDpi dpi")
+        send(pane, Wire.EV_ATTACHED) { putInt(Wire.KEY_DISPLAY_ID, pane.displayId) }
+        val keyboardInPane = platform.keepKeyboardOnDisplay(pane.displayId, log)
+        log("pane $paneId/$generation: keyboard on display ${pane.displayId}: $keyboardInPane")
+        return launch(pane, component)
+    }
+
+    private fun decideTarget(packageName: String, className: String?): TargetDecision = try {
+        val named = className?.let {
+            platform.activityFacts(ComponentName(packageName, RequestRules.fullClassName(packageName, it)))
+        }
+        policy.decide(packageName, className, platform.launcherActivities(packageName), named) { perm ->
+            platform.holds(app.packageName, perm)
+        }
+    } catch (e: Exception) {
+        TargetDecision.Refused(TargetRefusal.NOT_FOUND, "could not look up $packageName: $e")
+    }
+
+    /** Null when input may go to [pane]'s display now, else why not: a denied surface is on top of it. */
+    private fun inputRefusal(pane: Pane, fresh: Boolean): String? {
+        val top = if (fresh) topTask(pane.displayId)?.topActivity?.packageName.also { pane.topPackage = it }
+        else pane.topPackage
+        return if (policy.isDenied(top)) "$top (${policy.denied[top]}) is on top of the pane; left to the user" else null
+    }
+
+    private fun refused(
+        paneId: Int,
+        generation: Int,
+        refusal: TargetRefusal,
+        message: String,
+        input: String? = null,
+    ): Int {
+        refusals++
+        return error(paneId, generation, Wire.ERR_REFUSED, message, refusal.name, input)
+    }
+
+    /** A gesture [PaneInput] declined or abandoned: told to the app once (a denied surface as a refusal, as before). */
+    private fun inputDeclined(pane: Pane, reason: DeclineReason, why: String) {
+        if (reason == DeclineReason.DENIED_SURFACE) {
+            refused(pane.id, pane.generation, TargetRefusal.DENIED_SURFACE, "touch refused: $why", "touch")
+            return
+        }
+        log("pane ${pane.id}/${pane.generation}: touch declined ($reason): $why")
+        send(pane, Wire.EV_INPUT_DECLINED) {
+            putString(Wire.KEY_INPUT, "touch")
+            putString(Wire.KEY_DECLINE, reason.name)
+            putString(Wire.KEY_MESSAGE, why)
+        }
+    }
+
+    private fun launch(pane: Pane, component: ComponentName): Int {
+        // Package names only in the log and in error texts (which are logged), never activity names: the log is
+        // readable by READ_LOGS holders and in bug reports (security review N2).
+        val result = try {
+            platform.startOnDisplay(component, pane.displayId)
+        } catch (e: UnsupportedOperationException) {
+            return error(
+                pane.id,
+                pane.generation,
+                Wire.ERR_UNSUPPORTED,
+                "could not start ${component.packageName}: ${e.message}"
+            )
+        } catch (e: Exception) {
+            return error(pane.id, pane.generation, Wire.ERR_FAILED, "could not start ${component.packageName}: $e")
+        }
+        if (result < 0) return error(
+            pane.id,
+            pane.generation,
+            Wire.ERR_FAILED,
+            "Android refused to start ${component.packageName} (result $result)"
+        )
+        log("pane ${pane.id}/${pane.generation}: started ${component.packageName} on display ${pane.displayId} (result $result)")
+        send(pane, Wire.EV_LAUNCHED) { putString(Wire.KEY_COMPONENT, component.flattenToString()) }
+        return Wire.OK
+    }
+
+    /**
+     * Gives [pane]'s display a new size, on its input lane: the gesture in progress is cancelled, and the pane is
+     * settling (touch-downs declined) until the monitor sees the app's window settled on the new size.
+     */
+    private fun applySize(pane: Pane, width: Int, height: Int, dpi: Int, why: String): Boolean {
+        pane.readiness.resized(why)
+        synchronized(lock) {
+            val display = pane.display ?: return false
+            display.resize(width, height, dpi)
+            pane.width = width
+            pane.height = height
+            pane.dpi = dpi
+            pane.lastTop = null
+        }
+        pane.input.cancelGesture(why)
+        return true
+    }
+
+    override fun setSurface(
+        paneId: Int,
+        generation: Int,
+        surface: Surface?,
+        width: Int,
+        height: Int,
+        densityDpi: Int
+    ): Int {
+        if (surface != null) {
+            RequestRules.checkSize(width, height, densityDpi)?.let {
+                surface.release()
+                return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $it")
+            }
+        }
+        val pane = synchronized(lock) {
+            current(paneId, generation) ?: run {
+                surface?.release()
+                return status(paneId, generation)
+            }
+        }
+        val resized = pane.input.onLane(GestureRules.LANE_CALL_MS) {
+            val resize = surface != null && (width != pane.width || height != pane.height || densityDpi != pane.dpi)
+            if (resize) applySize(pane, width, height, densityDpi, "the pane got a surface of another size")
+            if (surface == null) pane.input.cancelGesture("the pane was suspended")
+            synchronized(lock) {
+                val display = pane.display ?: return@onLane null
+                display.surface = surface
+                if (pane.surface !== surface) pane.surface?.release()
+                pane.surface = surface
+            }
+            resize
+        } ?: run {
+            if (synchronized(lock) { pane.display } == null) surface?.release()
+            return error(paneId, generation, Wire.ERR_FAILED, "the pane's input did not take the new surface in time")
+        }
+        send(pane, if (surface == null) Wire.EV_SUSPENDED else Wire.EV_RESUMED) {
+            putInt(Wire.KEY_WIDTH, pane.width)
+            putInt(Wire.KEY_HEIGHT, pane.height)
+            putInt(Wire.KEY_DPI, pane.dpi)
+            if (resized) putBoolean(Wire.KEY_SETTLING, true)
+        }
+        return Wire.OK
+    }
+
+    override fun resize(paneId: Int, generation: Int, width: Int, height: Int, densityDpi: Int): Int {
+        RequestRules.checkSize(width, height, densityDpi)?.let {
+            return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $it")
+        }
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        val done = pane.input.onLane(GestureRules.LANE_CALL_MS) {
+            applySize(pane, width, height, densityDpi, "the display is being resized")
+        } ?: return error(paneId, generation, Wire.ERR_FAILED, "the pane's input did not take the resize in time")
+        if (!done) return status(paneId, generation)
+        send(pane, Wire.EV_RESIZED) {
+            putInt(Wire.KEY_WIDTH, width)
+            putInt(Wire.KEY_HEIGHT, height)
+            putInt(Wire.KEY_DPI, densityDpi)
+            putBoolean(Wire.KEY_SETTLING, true)
+        }
+        return Wire.OK
+    }
+
+    override fun touch(
+        paneId: Int,
+        generation: Int,
+        action: Int,
+        downTime: Long,
+        eventTime: Long,
+        pointerIds: IntArray?,
+        coords: FloatArray?,
+    ) {
+        val ids = pointerIds ?: return
+        val values = coords ?: return
+        (RequestRules.checkTouch(action, ids.size, values.size) ?: RequestRules.checkCoords(values))?.let {
+            error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad touch: $it")
+            return
+        }
+        // Never blocks: this is a one-way call, and every pane's one-way calls arrive here one after another.
+        val input = inputs[paneId]
+        if (input == null || input.generation != generation) {
+            if ((action and 0xff) == MotionEvent.ACTION_DOWN) ledgerOf(paneId).apply {
+                received()
+                declined(DeclineReason.NOT_INTERACTIVE)
+            }
+            return
+        }
+        input.offer(TouchIn(action, downTime, eventTime, ids, values))
+    }
+
+    override fun focus(paneId: Int, generation: Int): Int {
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        return pane.input.onLane(GestureRules.LANE_CALL_MS) { focusOnLane(pane) }
+            ?: error(paneId, generation, Wire.ERR_FAILED, "focus: the pane's input is busy")
+    }
+
+    private fun focusOnLane(pane: Pane): Int {
+        val displayId = pane.displayId
+        inputRefusal(pane, fresh = true)?.let {
+            return refused(pane.id, pane.generation, TargetRefusal.DENIED_SURFACE, "focus refused: $it", "focus")
+        }
+        return try {
+            // Focus already on this display's task: nothing to move (one focus request per gesture at most).
+            if (platform.focusedDisplay() == displayId) return Wire.OK
+            val top = topTask(displayId)
+                ?: return error(pane.id, pane.generation, Wire.ERR_FAILED, "nothing to focus on display $displayId")
+            platform.focusTask(top.taskId)
+            Wire.OK
+        } catch (e: UnsupportedOperationException) {
+            error(pane.id, pane.generation, Wire.ERR_UNSUPPORTED, "focus: ${e.message}")
+        } catch (e: Exception) {
+            error(pane.id, pane.generation, Wire.ERR_FAILED, "focus: $e")
+        }
+    }
+
+    override fun back(paneId: Int, generation: Int): Int {
+        // Not refused over a denied surface: Back only leaves, and it is how the user gets out of one.
+        val displayId =
+            synchronized(lock) { current(paneId, generation)?.displayId } ?: return status(paneId, generation)
+        val now = SystemClock.uptimeMillis()
+        return try {
+            for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                val event = KeyEvent(
+                    now, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_BACK, 0, 0,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD,
+                )
+                platform.inject(event, displayId, waitForFinish = true)
+            }
+            Wire.OK
+        } catch (e: UnsupportedOperationException) {
+            error(paneId, generation, Wire.ERR_UNSUPPORTED, "back: ${e.message}")
+        } catch (e: Exception) {
+            error(paneId, generation, Wire.ERR_FAILED, "back: $e")
+        }
+    }
+
+    override fun key(
+        paneId: Int, generation: Int, action: Int, downTime: Long, eventTime: Long, keyCode: Int, metaState: Int,
+    ): Int {
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        PaneKeys.refusal(action, keyCode, metaState)?.let {
+            return error(paneId, generation, Wire.ERR_BAD_REQUEST, "key refused: $it")
+        }
+        // A release is always let through: the press it ends got in before the surface changed.
+        if (action == KeyEvent.ACTION_DOWN) inputRefusal(pane, fresh = true)?.let {
+            return refused(paneId, generation, TargetRefusal.DENIED_SURFACE, "key refused: $it", "key")
+        }
+        return try {
+            val event = KeyEvent(
+                downTime, eventTime, action, keyCode, 0, metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD,
+            )
+            platform.inject(event, pane.displayId, waitForFinish = false)
+            Wire.OK
+        } catch (e: UnsupportedOperationException) {
+            error(paneId, generation, Wire.ERR_UNSUPPORTED, "key: ${e.message}")
+        } catch (e: Exception) {
+            error(paneId, generation, Wire.ERR_FAILED, "key: $e")
+        }
+    }
+
+    override fun moveTask(fromPaneId: Int, fromGeneration: Int, toPaneId: Int, toGeneration: Int): Int {
+        val (from, to) = synchronized(lock) {
+            val from = current(fromPaneId, fromGeneration) ?: return status(fromPaneId, fromGeneration)
+            val to = current(toPaneId, toGeneration) ?: return status(toPaneId, toGeneration)
+            if (from === to) return error(
+                fromPaneId,
+                fromGeneration,
+                Wire.ERR_BAD_REQUEST,
+                "a task cannot move to its own pane"
+            )
+            from to to
+        }
+        return from.input.onLane(GestureRules.LANE_CALL_MS) { moveOnLane(from, to) }
+            ?: error(fromPaneId, fromGeneration, Wire.ERR_FAILED, "move: the pane's input is busy")
+    }
+
+    private fun moveOnLane(from: Pane, to: Pane): Int {
+        val task = topTask(from.displayId)
+            ?: return error(from.id, from.generation, Wire.ERR_FAILED, "no task on pane ${from.id}")
+        val movedPackage = (task.baseActivity ?: task.topActivity)?.packageName
+        if (policy.isDenied(movedPackage) || policy.isDenied(task.topActivity?.packageName)) {
+            return refused(
+                from.id, from.generation, TargetRefusal.DENIED_SURFACE,
+                "move refused: ${task.topActivity?.packageName} is a denied surface",
+                "move",
+            )
+        }
+        return try {
+            from.input.cancelGesture("its task moved to another pane")
+            to.input.cancelGesture("a task moved onto it")
+            to.readiness.resized("a task moved onto the display")
+            from.readiness.resized("its task moved away")
+            platform.moveTask(task.taskId, to.displayId)
+            val pkg = movedPackage
+            synchronized(lock) {
+                to.packageName = pkg
+                if (from.packageName == pkg) from.packageName = null
+                to.lastTop = null
+                from.lastTop = null
+                // The 1 px relayout is decided by the monitor, from what the dispatcher lists (see poll).
+                to.relayoutFrom = from.displayId
+                to.relayoutPackage = pkg
+                to.relayoutCheckAt = SystemClock.uptimeMillis() + RELAYOUT_CHECK_MS
+            }
+            log("moved task ${task.taskId} ($pkg) from pane ${from.id} to pane ${to.id}")
+            for (pane in listOf(from, to)) {
+                send(pane, Wire.EV_TASK_MOVED) {
+                    putInt(Wire.KEY_TASK_ID, task.taskId)
+                    putString(Wire.KEY_PACKAGE, pkg)
+                    putInt(Wire.KEY_DISPLAY_ID, to.displayId)
+                    putBoolean(Wire.KEY_SETTLING, true)
+                }
+            }
+            Wire.OK
+        } catch (e: UnsupportedOperationException) {
+            error(from.id, from.generation, Wire.ERR_UNSUPPORTED, "move: ${e.message}")
+        } catch (e: Exception) {
+            error(from.id, from.generation, Wire.ERR_FAILED, "move: $e")
+        }
+    }
+
+    /**
+     * Observed on one API 37 emulator: after moveRootTaskToDisplay the input dispatcher still listed the moved windows
+     * on the old display ("Found window ... in display A, but it should belong to display B") and dropped touches on
+     * the new one until the app laid out again. A display 1 px shorter for a moment makes it lay out, at the cost of
+     * two size changes (an app that does not handle them is recreated twice). So it is applied only when the
+     * dispatcher still lists the moved app on the old display, or its text cannot tell; [relayouts] counts it.
+     * Monitor thread.
+     */
+    private fun relayoutIfNeeded(pane: Pane, now: Long) {
+        val (restoreAt, checkAt) = synchronized(lock) { pane.relayoutRestoreAt to pane.relayoutCheckAt }
+        if (restoreAt in 0..now) {
+            synchronized(lock) { pane.relayoutRestoreAt = -1 }
+            applySize(pane, pane.width, pane.height, pane.dpi, "the display is laid out again after a task move")
+            return
+        }
+        if (checkAt < 0 || now < checkAt) return
+        val (old, pkg) = synchronized(lock) {
+            pane.relayoutCheckAt = -1
+            pane.relayoutFrom to pane.relayoutPackage
+        }
+        if (pkg == null) return
+        val listed = TouchDiagnostics.listedOn(dumps.read() ?: "", old, pkg)
+        if (listed == false) {
+            log("pane ${pane.id}/${pane.generation}: $pkg is no longer listed on display $old; no relayout needed")
+            return
+        }
+        relayouts++
+        pane.readiness.resized("the display is laid out again after a task move")
+        synchronized(lock) {
+            val d = pane.display ?: return
+            d.resize(pane.width, pane.height - 1, pane.dpi)
+            pane.relayoutRestoreAt = now + RELAYOUT_MS
+            pane.lastTop = null
+        }
+        pane.input.cancelGesture("the display is laid out again after a task move")
+        log("pane ${pane.id}/${pane.generation}: display ${pane.displayId} resized 1 px for a moment so the moved app lays out (${if (listed == null) "input text unreadable" else "$pkg still listed on display $old"}; $relayouts so far)")
+    }
+
+    override fun closePane(paneId: Int, generation: Int): Int {
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        // A finger still down in the app gets its cancel before the display goes.
+        pane.input.cancelGesture("the pane closed")
+        pane.input.onLane(CLOSE_CANCEL_MS) { }
+        synchronized(lock) {
+            if (current(paneId, generation) === pane) closeLocked(pane)
+        }
+        return Wire.OK
+    }
+
+    override fun liveCounts(): Bundle {
+        val displayIds =
+            synchronized(lock) { panes.values.mapNotNull { p -> p.displayId.takeIf { p.display != null } } }
+        var onDisplays = 0
+        for (id in displayIds) onDisplays += safeTasks(id).size
+        val alive = try {
+            platform.allRootTasks()?.map { it.taskId }?.toSet()
+        } catch (e: Exception) {
+            null
+        }
+        val launchedAlive = synchronized(lock) {
+            if (alive != null) seenTasks.retainAll(alive)
+            seenTasks.size
+        }
+        val input = Bundle()
+        synchronized(ledgers) { ledgers.toMap() }.forEach { (id, ledger) ->
+            val s = ledger.snapshot()
+            input.putBundle(id.toString(), Bundle().apply {
+                putInt(Wire.KEY_FORWARDED, s.forwarded)
+                putInt(Wire.KEY_DELIVERED, s.delivered)
+                putInt(Wire.KEY_ABANDONED, s.abandoned)
+                putInt(Wire.KEY_IN_FLIGHT, s.inFlight)
+                for ((reason, n) in s.declined) putInt(Wire.KEY_DECLINED_PREFIX + reason.name, n)
+            })
+        }
+        return Bundle().apply {
+            putInt(Wire.KEY_DISPLAYS, displayIds.size)
+            putInt(Wire.KEY_PANES, synchronized(lock) { panes.size })
+            putInt(Wire.KEY_TASKS_ON_DISPLAYS, onDisplays)
+            putInt(Wire.KEY_LAUNCHED_TASKS_ALIVE, if (alive == null) -1 else launchedAlive)
+            putInt(Wire.KEY_REFUSED_CALLS, gate.refused)
+            putInt(Wire.KEY_STALE_REQUESTS, synchronized(lock) { stale })
+            putInt(Wire.KEY_EVENTS_DROPPED, dropped)
+            putInt(Wire.KEY_REFUSED_TARGETS, refusals)
+            putInt(Wire.KEY_RELAYOUTS, relayouts)
+            synchronized(dumps) {
+                putInt(Wire.KEY_DUMPS, dumps.runs)
+                putInt(Wire.KEY_DUMP_FAILURES, dumps.failures)
+            }
+            putInt(Wire.KEY_EVICTION_FAILURES, synchronized(lock) { evictionFailures })
+            putBundle(Wire.KEY_INPUT_COUNTS, input)
+        }
+    }
+
+    /** One look at a time per pane, on a thread of its own: the window list takes 100 to 300 ms to print. */
+    override fun explainPicture(paneId: Int, generation: Int) {
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return
+        if (!pane.explaining.compareAndSet(false, true)) return
+        Thread({
+            try {
+                val top = topTask(pane.displayId)?.topActivity?.packageName
+                tellPicture(pane, top, isSecure(pane, top) == true)
+            } finally {
+                pane.explaining.set(false)
+            }
+        }, "windows-picture").start()
+    }
+
+    /** A place or a route for the map app of this pane. The link names where someone goes, so it is never logged. */
+    override fun openLink(paneId: Int, generation: Int, link: String?): Int {
+        val bad = RequestRules.checkPane(paneId, generation) ?: RequestRules.checkLink(link)
+        if (bad != null) return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $bad")
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        val packageName = pane.packageName ?: return Wire.ERR_NO_PANE
+        val result = try {
+            val takers = platform.linkActivities(packageName, link!!)
+            if (takers.isEmpty()) return Wire.ERR_UNSUPPORTED
+            val component = when (val d = policy.decide(packageName, null, takers, null) { platform.holds(app.packageName, it) }) {
+                is TargetDecision.Allowed -> ComponentName(d.packageName, d.className)
+                is TargetDecision.Refused -> return refused(paneId, generation, d.refusal, "link refused: ${d.refusal}")
+            }
+            platform.openOnDisplay(component, link, pane.displayId)
+        } catch (e: Exception) {
+            return error(paneId, generation, Wire.ERR_FAILED, "could not open a link in $packageName: ${e.javaClass.simpleName}")
+        }
+        if (result < 0) {
+            return error(paneId, generation, Wire.ERR_FAILED, "Android refused a link for $packageName (result $result)")
+        }
+        log("pane $paneId/$generation: opened a link in $packageName (result $result)")
+        return Wire.OK
+    }
+
+    /** Whether the window of [packageName] on top of [pane] is marked secure; null when the window list cannot tell. */
+    private fun isSecure(pane: Pane, packageName: String?): Boolean? {
+        val secure = packageName?.let { SecureWindows.look(platform.dumpsysWindows() ?: "", pane.displayId, it) }
+        val why = if (secure == null) "cannot tell" else if (secure) "yes" else "no"
+        log("pane ${pane.id}/${pane.generation}: window of ${packageName ?: "nothing"} on top marked secure: $why")
+        return secure
+    }
+
+    private fun tellPicture(pane: Pane, packageName: String?, secure: Boolean) = send(pane, Wire.EV_PICTURE) {
+        putBoolean(Wire.KEY_PROTECTED, secure)
+        putString(Wire.KEY_PACKAGE, packageName)
+    }
+
+    override fun exit() {
+        Thread({
+            SystemClock.sleep(50)
+            onExit("Autobahn asked the companion to stop")
+        }, "windows-exit").start()
+    }
+
+    /**
+     * The first injected touch-down of a pane generation: what the platform showed when it was injected (task resumed
+     * and focused, the dispatcher's focused window on the display, the app window's input state, a starting window),
+     * sent as [Wire.EV_FIRST_TOUCH] so a touch that does not land explains itself. The task is read on the pane's lane;
+     * the dumps on a thread of their own, never on a binder thread or a lane.
+     */
+    private fun reportFirstTouch(pane: Pane, delivered: Boolean) {
+        synchronized(lock) {
+            if (panes[pane.id] !== pane || pane.firstTouchReported) return
+            pane.firstTouchReported = true
+        }
+        val displayId = pane.displayId
+        val task = topTask(displayId)
+        Thread({
+            val diag = platform.inputDiagnostics(displayId, pane.packageName, dumps.read())
+            send(pane, Wire.EV_FIRST_TOUCH) {
+                putBoolean(Wire.KEY_DELIVERED, delivered)
+                putString(Wire.KEY_COMPONENT, task?.topActivity?.flattenToString())
+                putBoolean(Wire.KEY_VISIBLE, task?.visible == true)
+                task?.focused?.let { putBoolean(Wire.KEY_TASK_FOCUSED, it) }
+                task?.running?.let { putBoolean(Wire.KEY_TASK_RUNNING, it) }
+                diag?.first?.focusedWindow?.let { putString(Wire.KEY_INPUT_FOCUS, it) }
+                diag?.first?.focusRequest?.let { putString(Wire.KEY_FOCUS_REQUEST, it) }
+                diag?.first?.appWindow?.let { putString(Wire.KEY_APP_WINDOW, it) }
+                diag?.second?.let { putString(Wire.KEY_STARTING_WINDOW, it) }
+                putBoolean(Wire.KEY_DIAGNOSED, diag != null)
+            }
+        }, "windows-first-touch").start()
+    }
+
+// ------------------------------------------------------------------------------------------------ monitoring
+
+    /** How long the monitor sleeps before the next [poll]: shorter while a pane waits for its window to be ready. */
+    fun pollIntervalMs(): Long =
+        if (synchronized(lock) { panes.values.any { it.wantsLooks } }) POLL_FAST_MS else POLL_MS
+
+    /** Reports the top activity of each pane's display when it changes. Called by the monitor thread. */
+    fun poll() {
+        val list = synchronized(lock) { panes.values.filter { it.display != null }.toList() }
+        val intended = synchronized(lock) { panes.values.mapNotNull { it.packageName }.toSet() }
+        val now = SystemClock.uptimeMillis()
+        if (++polls % TRIM_EVERY_POLLS == 0) trimTasks()
+        for (pane in list) {
+            relayoutIfNeeded(pane, now)
+            val epochAtStart = pane.readiness.epoch
+            val tasks = safeTasks(pane.displayId)
+            synchronized(lock) { tasks.forEach { seenTasks += it.taskId } }
+            evictForeign(pane, tasks, intended)
+            val top = tasks.firstOrNull()
+            pane.topPackage = top?.topActivity?.packageName
+            val component = top?.topActivity?.flattenToString()
+            val visible = top?.visible == true
+            // "On top and visible" is true while the app's starting window still covers it, while its window is not
+            // visible to input, while it still moves, and right after a resize. Ready for input only once the
+            // dispatcher's list says so (TouchDiagnostics.readiness); re-armed by every size change (settling).
+            // Text that cannot tell never holds a pane back: the older rule applies.
+            var inputReady = true
+            var inputReason: String? = null
+            var settling = false
+            val pkg = top?.topActivity?.packageName
+            val readyKey = "$component#${top?.taskId}"
+            val look = visible && pkg != null && component != null && pane.readiness.needsLook(readyKey)
+            pane.wantsLooks = look
+            if (look) {
+                val epoch = pane.readiness.epoch
+                val dump = dumps.read() ?: ""
+                val r = TouchDiagnostics.readiness(
+                    dump,
+                    pane.displayId,
+                    pkg!!,
+                    pane.width,
+                    pane.height,
+                    pane.readiness.previousFrame()
+                )
+                val v = pane.readiness.record(readyKey, epoch, r) ?: continue // resized meanwhile: look again
+                // Once per pane, and before it is said to be ready: a splash screen is a picture too, so without this a
+                // secure app would count as running for a moment.
+                if (v.ready && !pane.firstLookDone && pkg == synchronized(lock) { pane.packageName }) {
+                    pane.firstLookDone = true
+                    if (isSecure(pane, pkg) == true) tellPicture(pane, pkg, secure = true)
+                }
+                inputReady = v.ready
+                settling = v.settling
+                if (!v.ready) inputReason = v.reason
+                diagnose(pane, dump, pkg, v)
+            }
+            // Whether the hosted app is still there under what is on top: covered (Back returns to it) or gone.
+            val intendedPkg = synchronized(lock) { pane.packageName }
+            val intendedTask = intendedPkg != null && tasks.any { t ->
+                (t.baseActivity
+                    ?: t.topActivity)?.packageName == intendedPkg || t.topActivity?.packageName == intendedPkg
+            }
+            val topDenied = policy.isDenied(pkg)
+            val key = "$component|$visible|${top?.taskId}|$inputReady|$settling|$intendedTask|$topDenied"
+            val changed = synchronized(lock) {
+                // A resize during this look: its own EV_RESIZED said settling; this older picture is not reported.
+                if (panes[pane.id] !== pane || pane.lastTop == key || pane.readiness.epoch != epochAtStart) false else {
+                    pane.lastTop = key
+                    true
+                }
+            }
+            if (changed) {
+                log("pane ${pane.id}/${pane.generation}: top ${LogText.packageOf(component) ?: "nothing"} (visible $visible, input ${if (inputReady) "ready" else "not ready${if (settling) ", settling" else ""}: $inputReason"}, intended app's task ${if (intendedTask) "present" else "gone"}${if (topDenied) ", top is a denied surface" else ""})")
+                send(pane, Wire.EV_TOP) {
+                    putString(Wire.KEY_COMPONENT, component)
+                    putBoolean(Wire.KEY_VISIBLE, visible)
+                    putInt(Wire.KEY_TASK_ID, top?.taskId ?: -1)
+                    putBoolean(Wire.KEY_INPUT_READY, inputReady)
+                    inputReason?.let { putString(Wire.KEY_INPUT_REASON, it) }
+                    putBoolean(Wire.KEY_SETTLING, settling)
+                    putBoolean(Wire.KEY_INTENDED_TASK, intendedTask)
+                    putBoolean(Wire.KEY_TOP_DENIED, topDenied)
+                }
+            }
+        }
+    }
+
+    /**
+     * The diagnostic capture: once per pane generation at its first look, and once when the text could not tell, what
+     * the parser matched for the pane's display (field names, input states, frames; names reduced to packages).
+     */
+    private fun diagnose(pane: Pane, dump: String, pkg: String, v: PaneReadiness.Verdict) {
+        val first = !pane.diagnosed
+        val unknown = v.unknown && !pane.unknownDiagnosed
+        if (!first && !unknown) return
+        pane.diagnosed = true
+        if (v.unknown) {
+            pane.unknownDiagnosed = true
+            log("pane ${pane.id}/${pane.generation}: input readiness not readable (${TouchDiagnostics.reduceText(v.reason.orEmpty())}); the older rule applies")
+        }
+        diag(
+            "pane ${pane.id}/${pane.generation} ${if (unknown) "unknown" else "first look"}: ${
+                TouchDiagnostics.capture(
+                    dump,
+                    pane.displayId,
+                    pkg
+                )
+            }"
+        )
+    }
+
+    private fun trimTasks() {
+        val alive = try {
+            platform.allRootTasks()?.map { it.taskId }?.toSet()
+        } catch (e: Exception) {
+            null
+        } ?: return
+        synchronized(lock) {
+            seenTasks.retainAll(alive)
+            evictions.retain(alive)
+        }
+    }
+
+    /**
+     * The pane displays are public (the keyboard needs it), so another app may launch onto one. A task whose app is not
+     * one any pane intends (a pane's own app, or one moved there from another pane) is removed and reported; a failed
+     * removal is tried again on the next polls ([Evictions]). The hosted app's own task is never touched, also when it
+     * shows another app's activity on top, and neither is a denied surface the hosted app opened (Clock's
+     * notification settings): that is reported as the app left, and input into it is refused until the user goes Back.
+     */
+    private fun evictForeign(pane: Pane, tasks: List<TaskSnapshot>, intended: Set<String>) {
+        val candidates = synchronized(lock) {
+            evictions.candidates(
+                tasks.map { it.taskId to (it.baseActivity ?: it.topActivity)?.packageName },
+                intended
+            ) {
+                policy.isDenied(it)
+            }
+        }
+        for ((taskId, pkg) in candidates) {
+            val removed = try {
+                platform.removeTask(taskId)
+            } catch (e: Exception) {
+                log("pane ${pane.id}: task $taskId of $pkg not removed: $e")
+                false
+            }
+            val outcome = synchronized(lock) {
+                evictions.result(taskId, removed).also { if (it == Evictions.Outcome.GAVE_UP) evictionFailures++ }
+            }
+            val where = "task $taskId of $pkg appeared on the pane's display ${pane.displayId}"
+            when (outcome) {
+                Evictions.Outcome.EVICTED -> refused(
+                    pane.id,
+                    pane.generation,
+                    TargetRefusal.FOREIGN_TASK,
+                    "$where; evicted"
+                )
+
+                Evictions.Outcome.GAVE_UP -> refused(
+                    pane.id,
+                    pane.generation,
+                    TargetRefusal.FOREIGN_TASK,
+                    "$where; could not be removed"
+                )
+
+                Evictions.Outcome.RETRY -> log("pane ${pane.id}: $where; removal failed, tried again at the next poll")
+            }
+        }
+    }
+
+    /** Releases every pane, tells the app (if connected) that the companion ends. */
+    fun shutdown(reason: String) {
+        if (stopping) return
+        stopping = true
+        releaseAll(notify = true)
+        try {
+            events?.onCompanionExiting(reason)
+        } catch (_: RemoteException) {
+            // The app is gone already.
+        }
+    }
+
+// ------------------------------------------------------------------------------------------------ helpers
+
+    private fun releaseAll(notify: Boolean) {
+        synchronized(lock) {
+            for (pane in panes.values.toList()) {
+                try {
+                    if (notify) closeLocked(pane) else releaseLocked(pane, removeTasks = true)
+                } catch (e: Exception) {
+                    log("pane ${pane.id}: could not release: $e")
+                }
+            }
+            panes.clear()
+        }
+    }
+
+    private fun closeLocked(pane: Pane) {
+        releaseLocked(pane, removeTasks = true)
+        send(pane, Wire.EV_CLOSED) {}
+    }
+
+    private fun releaseLocked(pane: Pane, removeTasks: Boolean) {
+        if (panes[pane.id] === pane) panes.remove(pane.id)
+        inputs.remove(pane.id, pane.input)
+        pane.input.close()
+        val display = pane.display ?: return
+        val tasks = if (removeTasks) safeTasks(pane.displayId).map { it.taskId } else emptyList()
+        PaneRelease.release("pane ${pane.id}", tasks, platform::removeTask, { display.release() }, log)
+        pane.display = null
+        pane.surface?.release()
+        pane.surface = null
+        log("pane ${pane.id}/${pane.generation}: display ${pane.displayId} released")
+    }
+
+    private fun current(paneId: Int, generation: Int): Pane? {
+        val pane = panes[paneId] ?: return null
+        return pane.takeIf { it.generation == generation && it.display != null }
+    }
+
+    /** The status for a call on a pane that is not current: stale (counted) or unknown. */
+    private fun status(paneId: Int, generation: Int): Int = synchronized(lock) {
+        val pane = panes[paneId]
+        if (pane != null && pane.generation != generation) {
+            stale++
+            Wire.ERR_STALE
+        } else {
+            Wire.ERR_NO_PANE
+        }
+    }
+
+    private fun topTask(displayId: Int) = safeTasks(displayId).firstOrNull()
+
+    private fun safeTasks(displayId: Int) = try {
+        platform.rootTasks(displayId)
+    } catch (e: Exception) {
+        log("could not read the tasks on display $displayId: $e")
+        emptyList()
+    }
+
+    private fun error(
+        paneId: Int,
+        generation: Int,
+        code: Int,
+        message: String,
+        refusal: String? = null,
+        input: String? = null,
+    ): Int {
+        log("pane $paneId/$generation: ${Wire.statusName(code)}: $message")
+        val host = events ?: run {
+            dropped++
+            log("pane $paneId/$generation: no app connected; the error event was dropped")
+            return code
+        }
+        try {
+            host.onPaneEvent(paneId, generation, Wire.EV_ERROR, Bundle().apply {
+                putInt(Wire.KEY_CODE, code)
+                putString(Wire.KEY_MESSAGE, message)
+                refusal?.let { putString(Wire.KEY_REFUSAL, it) }
+                input?.let { putString(Wire.KEY_INPUT, it) }
+            })
+        } catch (_: RemoteException) {
+            // The app is gone; its death handler releases the panes.
+        }
+        return code
+    }
+
+    private companion object {
+        const val RELAYOUT_MS = 250L
+        const val RELAYOUT_CHECK_MS = 200L
+        const val CLOSE_CANCEL_MS = 500L
+        const val POLL_MS = 250L
+        const val POLL_FAST_MS = 100L
+        const val TRIM_EVERY_POLLS = 20
+        const val LEDGERS = 32
+    }
+
+    private inline fun send(pane: Pane, kind: Int, fill: Bundle.() -> Unit) {
+        val host = events ?: run {
+            dropped++
+            log("pane ${pane.id}/${pane.generation}: no app connected; event $kind dropped")
+            return
+        }
+        try {
+            host.onPaneEvent(pane.id, pane.generation, kind, Bundle().apply(fill))
+        } catch (_: RemoteException) {
+            // As above.
+        }
+    }
+}

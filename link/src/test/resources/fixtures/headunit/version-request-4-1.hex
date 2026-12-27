@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version request for protocol 4.1 (not protobuf: two big-endian u16).
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+00 01  # message id 0x0001
+00 04  # major 4
+00 01  # minor 1

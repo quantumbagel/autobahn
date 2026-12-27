@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What can be done with one app, from Apps, Recent apps or its window, and where it can go. -->
+<resources>
+    <string name="app_options">App options</string>
+    <string name="app_options_for">Options for %1$s</string>
+    <string name="app_options_choose">Choose an app to see its options.</string>
+    <string name="app_more_ways">More ways to open</string>
+
+    <string name="app_restore_window">Restore window</string>
+    <string name="app_show_window">Show in its window</string>
+    <string name="app_full_detail">The rail stays</string>
+    <string name="app_full_no_rail">Full screen, hide rail</string>
+    <string name="app_full_no_rail_detail">Tap or swipe the rail\'s edge to show it</string>
+    <string name="app_runs_on_car">Apps run on your car display while it\'s connected.</string>
+
+    <string name="app_pin_full">The rail is full. Unpin an app first.</string>
+    <string name="app_pin_hidden">Another pin won\'t show on this rail.</string>
+    <string name="app_pin_not_shown">Doesn\'t fit on this rail</string>
+    <string name="app_drag_rail_full">Drop %1$s on a window. The rail is full.</string>
+
+    <string name="app_pick_swap">Swap windows</string>
+</resources>

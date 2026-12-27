@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings → Dashboard, for a tablet that stays in the car: Autobahn as the home app, and opening it with the power. -->
+<resources>
+    <string name="mounted_title">Open by itself</string>
+    <string name="mounted_off">Off</string>
+    <string name="mounted_on">On</string>
+    <string name="mounted_unfinished">Not finished</string>
+    <string name="mounted_home">Use Autobahn as the home app</string>
+    <string name="mounted_home_off">Android\'s Home button and a restart then open Autobahn. Your other apps are in Home on the rail.</string>
+    <string name="mounted_home_offered">Not finished. Choose Autobahn in Android\'s settings.</string>
+    <string name="mounted_home_choose">Choose the home app</string>
+    <string name="mounted_home_none">This device has no setting for the home app.</string>
+    <string name="mounted_power">Open Autobahn when charging starts</string>
+    <string name="mounted_power_home">A locked device stays locked.</string>
+    <string name="mounted_power_notification">You get a notification to tap. To open by itself, Autobahn must be the home app. After a restart, open Autobahn once.</string>
+    <string name="mounted_power_none">Can\'t open yet. Turn on notifications, or make Autobahn the home app.</string>
+    <string name="mounted_notifications">Turn on notifications</string>
+
+    <!-- The notification itself. -->
+    <string name="power_open_title">Charging started</string>
+    <string name="power_open_text">Tap to open Autobahn.</string>
+</resources>

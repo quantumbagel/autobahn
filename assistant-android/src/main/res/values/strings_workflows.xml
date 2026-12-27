@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Memory: workflows, and forgetting everything. The quoted phrases are the ones Talk understands. -->
+<resources>
+    <string name="assistant_workflows">Workflows</string>
+    <string name="assistant_workflows_intro">Record up to 12 steps to open apps and arrange windows, including one search or text entry. Review before saving. If a step can’t be verified, the recording is discarded.</string>
+    <string name="assistant_workflows_help">How to use workflows</string>
+    <string name="assistant_workflows_remember">To save what the assistant just did, say “Remember that as Workbench”.</string>
+    <string name="assistant_workflows_record">To save several steps, say “Start recording workflow Morning drive”. Ask for each step, then say “Finish recording”.</string>
+    <string name="assistant_workflows_run">To use one, say “Run Workbench”.</string>
+    <string name="assistant_workflows_run_text">For text or a search, say “Run Library lookup with Interstellar”.</string>
+    <string name="assistant_workflows_alias">For a nickname, say “Remember app Calculator as My abacus” or “Remember layout Desk as Workbench”.</string>
+    <string name="assistant_workflows_cancel">Say “Cancel recording” to discard the steps. Changes already made stay in place.</string>
+    <string name="assistant_workflows_local">Workflows stay on this phone. You confirm before typing or submitting. The text isn’t saved.</string>
+    <string name="assistant_workflows_voice">If you use a cloud voice service, it hears workflow names and any text you dictate.</string>
+    <string name="assistant_workflows_none">No workflows saved.</string>
+    <string name="assistant_workflows_unreadable">Saved workflows can’t be read, so you can’t use or add any. The file hasn’t been changed. To start again, choose “Forget everything”, which deletes the file and everything remembered.</string>
+
+    <plurals name="assistant_workflow_steps">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <plurals name="assistant_workflow_steps_text">
+        <item quantity="one">%1$d step, needs new text each time</item>
+        <item quantity="other">%1$d steps, needs new text each time</item>
+    </plurals>
+    <string name="assistant_workflow_open">Show steps</string>
+    <string name="assistant_workflow_close">Hide steps</string>
+    <string name="assistant_workflow_opened">Expanded</string>
+    <string name="assistant_workflow_closed">Collapsed</string>
+    <string name="assistant_workflow_references">“app:” comes before an app’s Android name, “tile:” before an Autobahn tile.</string>
+
+    <string name="assistant_workflow_name">Name</string>
+    <string name="assistant_workflow_name_hint">Up to 40 letters, digits and spaces. It can’t start with a command, like “Open”.</string>
+    <string name="assistant_workflow_rename">Rename</string>
+
+    <string name="assistant_workflow_markdown">View as Markdown</string>
+    <string name="assistant_workflow_markdown_hide">Hide Markdown</string>
+    <string name="assistant_workflow_markdown_note">For you to read or keep. Autobahn never runs it or reads it back. If you copy it, other apps may be able to read the clipboard.</string>
+    <string name="assistant_workflow_copy">Copy</string>
+    <string name="assistant_workflow_copied">Copied.</string>
+    <string name="assistant_workflow_copy_failed">Couldn’t copy it.</string>
+    <string name="assistant_workflow_clip">Autobahn workflow</string>
+
+    <string name="assistant_workflow_forget_named">Forget %1$s</string>
+    <string name="assistant_workflow_forget_title">Forget “%1$s”?</string>
+    <string name="assistant_workflow_forget_body">Its steps are deleted from this phone. This can’t be undone.</string>
+    <string name="assistant_forget_all_title">Forget everything?</string>
+    <string name="assistant_forget_all_body">Everything remembered and all workflows are deleted from this phone. This can’t be undone.</string>
+    <string name="assistant_forget_all_failed">Couldn’t forget everything. Try again.</string>
+    <string name="assistant_forget_cancel">Cancel</string>
+</resources>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+    Merged into the app. Two providers and one package query.
+
+    1. The provider where the App windows companion introduces itself.
+       Who can reach it: the provider is guarded by android.permission.INJECT_EVENTS, a signature permission that the
+       adb shell user holds and that no installed app can be granted, so Android refuses every ordinary app before
+       call() runs. call() then accepts only the shell uid (2000) and answers one method ("hello"). The provider stores
+       nothing and has no data; query, insert, update and delete do nothing.
+
+    2. Shizuku's provider (rikka.shizuku.ShizukuProvider, from dev.rikka.shizuku:provider), declared as Shizuku's
+       documentation requires. It is how the Shizuku service hands its binder to the app ("sendBinder"), and how a
+       second process of the app could fetch it ("getBinder"; the app has one process). It must be exported so the
+       Shizuku service, which is not the app, can call it.
+       Who can reach it: it is guarded by android.permission.INTERACT_ACROSS_USERS_FULL (signature|installer in AOSP),
+       which an ordinary installed app cannot be granted; the system, some built-in system apps, the adb shell user and
+       root hold it. So in practice the Shizuku service (running as the shell user or root) calls it, and anything
+       already running with those identities could. The provider then accepts any binder handed to it (Shizuku's
+       code, not ours), which grants the sender nothing it did not already have. A binder it receives lets the app talk to that service; nothing starts because of it. The helper is
+       started only when the person taps Turn on on the App windows page, through a Shizuku UserService
+       (companion/HelperStarterService) that ends itself after one start. The library's own manifest also adds
+       uses-permission moe.shizuku.manager.permission.API_V23 (Shizuku's permission for apps that use it).
+
+    3. <queries> for the Shizuku app's package, so the page can tell "not installed" from "not running" and open it.
+
+    The app adds the <queries> it needs to show the icon and name of the apps it puts in panes.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
+    <application>
+        <provider
+            android:name="dev.quantumbagel.autobahn.windows.CompanionProvider"
+            android:authorities="${applicationId}.windows.companion"
+            android:exported="true"
+            android:permission="android.permission.INJECT_EVENTS" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    </application>
+
+</manifest>

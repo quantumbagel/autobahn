@@ -1,0 +1,29 @@
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.L_OutdatedCompanionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.L_OutdatedCompanionTest:
+INSTRUMENTATION_STATUS: test=companionFromBeforeAnUpdateIsDetected
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=L_OutdatedCompanion	mode	Lost(reason=CompanionOutdated(companionVersion=1.1.0, detail=the companion was started from /data/app/~~jM4PTAdKXjWEPFr8poLjUg==/dev.quantumbagel.autobahn.windows.test-fNwBj0vzrnxUk6vIQObtTw==/base.apk, but the app is now installed at /data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk (the app was updated or reinstalled)))
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=L_OutdatedCompanion	companionRunning	false
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=L_OutdatedCompanion	guideCommandToRunNow	adb shell CLASSPATH=/data/app/~~C_mZDPvKWBBiEJZ9BhFnHA==/dev.quantumbagel.autobahn.windows.test-2aUjR55Y9kNdrD3klReUtQ==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.L_OutdatedCompanionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=companionFromBeforeAnUpdateIsDetected
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.819
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

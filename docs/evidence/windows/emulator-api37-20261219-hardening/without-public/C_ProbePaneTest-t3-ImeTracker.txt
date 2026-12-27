@@ -1,0 +1,4 @@
+12-19 07:40:26.083 I/ImeTracker(  616): dev.quantumbagel.autobahn.probe:58d48467: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 224
+12-19 07:40:26.085 I/ImeTracker(10053): dev.quantumbagel.autobahn.probe:58d48467: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-19 07:40:26.783 I/ImeTracker(10053): dev.quantumbagel.autobahn.probe:93d86af3: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser true userId 0 displayId 224
+12-19 07:40:26.784 I/ImeTracker(  616): dev.quantumbagel.autobahn.probe:93d86af3: onFailed at PHASE_SERVER_SET_REMOTE_TARGET_IME_VISIBILITY

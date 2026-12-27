@@ -1,0 +1,67 @@
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.T_TargetPolicyTest:
+INSTRUMENTATION_STATUS: test=anOrdinaryAppStillOpens
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=anOrdinaryAppStillOpens
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=aClassThatIsNotAnExportedActivityOfThePackageIsRefused
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.DoesNotExist	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); NOT_FOUND: open refused: dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.DoesNotExist is not an activity
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.ProbeStateProvider	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); NOT_FOUND: open refused: dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.ProbeStateProvider is not an activity
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aClassThatIsNotAnExportedActivityOfThePackageIsRefused
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=systemSurfacesAndAutobahnItselfAreRefused
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.settings/null	Failed(reason=open refused: com.android.settings is the Settings app; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.settings is the Settings app; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.google.android.permissioncontroller/null	Failed(reason=open refused: com.google.android.permissioncontroller is the permission controller; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.google.android.permissioncontroller is the permission controller; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.permissioncontroller/null	Failed(reason=open refused: com.android.permissioncontroller is the permission controller; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.permissioncontroller is the permission controller; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.google.android.packageinstaller/null	Failed(reason=open refused: com.google.android.packageinstaller is the package installer; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.google.android.packageinstaller is the package installer; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.systemui/null	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.systemui is system UI; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.windows.test/null	Failed(reason=open refused: dev.quantumbagel.autobahn.windows.test is autobahn itself; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: dev.quantumbagel.autobahn.windows.test is autobahn itself; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=systemSurfacesAndAutobahnItselfAreRefused
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 13.165
+
+OK (3 tests)
+
+
+INSTRUMENTATION_CODE: -1

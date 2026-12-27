@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="car_channel_name">Car display</string>
+    <string name="car_channel_description">Shows your car connection and lets you disconnect.</string>
+    <string name="car_notification_title">Car display</string>
+    <string name="car_action_stop">Disconnect</string>
+    <string name="car_status_waiting">Looking for your car</string>
+    <string name="car_status_permission">Allow access on your phone</string>
+    <string name="car_status_connecting">Connecting</string>
+    <string name="car_status_projecting">Showing on your car display</string>
+    <string name="car_status_car_shows_own_screen">Connected. Waiting for your car to switch back.</string>
+    <string name="car_status_reconnecting">Reconnecting</string>
+    <string name="car_status_reconnected">Reconnected. Showing on your car display.</string>
+    <string name="car_action_cable">Switch to USB</string>
+    <string name="car_status_stopping">Disconnecting</string>
+    <string name="car_setup_radio">Connecting to your car over Bluetooth</string>
+    <string name="car_setup_offer">Getting connection details from your car</string>
+    <string name="car_setup_wifi">Joining your car\'s Wi-Fi. Approve it on your phone if asked.</string>
+</resources>

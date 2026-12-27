@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.car.input
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import androidx.annotation.MainThread
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import dev.quantumbagel.autobahn.car.output.CarScreen
+
+/**
+ * How the person is using the car picture: with a finger, or with the knob, the pad and keys. Compose lets controls take
+ * focus only in the second, so a touch never leaves anything lit. This stands in for Android's own touch mode in the car
+ * screen: the car's input goes straight into our views and Android never hears of it. Main thread.
+ */
+class CarInputMode : InputModeManager {
+    override var inputMode: InputMode by mutableStateOf(InputMode.Touch)
+        private set
+
+    /** The screen's content says whether any control of it has focus. */
+    var hasFocus: Boolean = false
+
+    /** Counts the keys that came while nothing had focus. Each asks the content to give it to something. */
+    var asked: Int by mutableIntStateOf(0)
+
+    override fun requestInputMode(inputMode: InputMode): Boolean {
+        this.inputMode = inputMode
+        return true
+    }
+}
+
+/**
+ * The car's knob, pad and Enter into **our own** view hierarchy, as [CarInput] does with touches: no injection and no
+ * permission. The first of them after a touch only shows where the focus is.
+ */
+class CarFocusInput(private val screen: () -> CarScreen?) {
+    private val keys = FocusKeys { SystemClock.uptimeMillis() }
+    private val handler = Handler(Looper.getMainLooper())
+    private val expire = Runnable { send(keys.expired()) }
+
+    @MainThread
+    fun onTurn(steps: Int) = send(keys.turn(steps))
+
+    @MainThread
+    fun onKey(keycode: Int, down: Boolean) {
+        send(keys.key(keycode, down))
+        handler.removeCallbacks(expire)
+        if (keys.holding) handler.postDelayed(expire, KeyRouter.HOLD_LIMIT_MILLIS)
+    }
+
+    /** The car took its screen back, or the session ended: nothing stays pressed or lit. */
+    @MainThread
+    fun cancel() {
+        handler.removeCallbacks(expire)
+        keys.cancel()
+        screen()?.inputMode?.requestInputMode(InputMode.Touch)
+    }
+
+    private fun send(events: List<ViewKey>) {
+        val s = screen()?.takeIf { it.isShowing } ?: return
+        events.forEach { s.dispatch(it.toKeyEvent()) }
+    }
+
+    private fun ViewKey.toKeyEvent() = KeyEvent(
+        downTime, time, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0,
+        if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0,
+        KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
+    )
+}

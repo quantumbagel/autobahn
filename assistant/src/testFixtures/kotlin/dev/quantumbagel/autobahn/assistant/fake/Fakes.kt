@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.fake
+
+import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
+import dev.quantumbagel.autobahn.assistant.port.ActOutcome
+import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.port.AppScreen
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
+import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
+import dev.quantumbagel.autobahn.assistant.port.InstalledApp
+import dev.quantumbagel.autobahn.assistant.port.MediaAction
+import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.assistant.port.MediaItem
+import dev.quantumbagel.autobahn.assistant.port.MediaKind
+import dev.quantumbagel.autobahn.assistant.port.MediaSearchResponse
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
+import dev.quantumbagel.autobahn.assistant.port.NavigationPort
+import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
+import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.PaneBinding
+import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
+import dev.quantumbagel.autobahn.assistant.port.PlacesPort
+import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.port.Player
+import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
+import dev.quantumbagel.autobahn.assistant.port.PlayerPort
+import dev.quantumbagel.autobahn.assistant.port.RailNavigator
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
+import dev.quantumbagel.autobahn.assistant.port.Today
+import dev.quantumbagel.autobahn.assistant.port.UiAction
+import dev.quantumbagel.autobahn.assistant.port.UiActionKind
+import dev.quantumbagel.autobahn.assistant.port.UiNode
+import dev.quantumbagel.autobahn.assistant.port.WebHit
+import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
+import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
+import dev.quantumbagel.autobahn.assistant.voice.AudioPort
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.edit.EditOutcome
+import dev.quantumbagel.autobahn.core.edit.ScreenEditor
+import dev.quantumbagel.autobahn.core.pane.ContentIdentity
+import dev.quantumbagel.autobahn.core.pane.PaneObservation
+import dev.quantumbagel.autobahn.core.pane.PaneRuntime
+import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import java.time.DayOfWeek
+
+// Deterministic fakes of every port, driven by synthetic corpora. Used by the tests, the benchmark and a simulated
+// drive. They never touch the network, a clock other than the injected one, or real apps.
+
+private fun terms(query: String): List<String> =
+    query.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 && it !in STOP }
+
+private val STOP = setOf("the", "and", "for", "near", "with", "open", "what", "why", "how", "are", "does")
+
+class FakeWebSearch(private val pages: List<WebHit>, private val clock: Clock, private val latencyMs: Long = 120) :
+    WebSearchPort {
+    override var available: Boolean = true
+    val queries = ArrayList<String>()
+
+    override suspend fun search(query: String, limit: Int): WebSearchResponse {
+        queries += query
+        if (!available) return WebSearchResponse.Unavailable("offline")
+        delay(latencyMs)
+        val t = terms(query)
+        val ranked = pages.map { p -> p to t.count { (p.title + " " + p.snippet).lowercase().contains(it) } }
+            .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+        return WebSearchResponse.Results(ranked.take(limit), clock.nowMillis(), "fake-web")
+    }
+}
+
+class FakePlaces(private val places: List<PlaceRecord>, private val clock: Clock, private val latencyMs: Long = 150) :
+    PlacesPort {
+    override var available: Boolean = true
+    val queries = ArrayList<Pair<String, String?>>()
+
+    override suspend fun search(query: String, near: String?, limit: Int): PlacesResponse {
+        queries += query to near
+        if (!available) return PlacesResponse.Unavailable("offline")
+        delay(latencyMs)
+        val t = terms(query)
+        val area = near?.lowercase()?.split(',')?.first()?.trim()
+        val found = places.filter { p ->
+            val text = "${p.name} ${p.category.orEmpty()}".lowercase()
+            t.any { text.contains(it.removeSuffix("s")) } && (area == null || p.address.lowercase().contains(area))
+        }
+        return PlacesResponse.Results(found.take(limit), clock.nowMillis(), "fake-places")
+    }
+}
+
+class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {
+    private val all = apps.toMutableList()
+
+    override fun installed(): List<InstalledApp> = all.toList()
+
+    fun uninstall(packageName: String) = all.removeAll { it.packageName == packageName }
+
+    fun install(app: InstalledApp) {
+        uninstall(app.packageName)
+        all += app
+    }
+}
+
+/** One app's media catalog. [searchable] false models an app whose browser service rejects third-party callers. */
+class FakeMediaApp(
+    val packageName: String,
+    val searchable: Boolean,
+    val unsupportedReason: String = "its media library does not accept Autobahn as a browsing client",
+    val items: List<MediaItem> = emptyList(),
+    var playback: PlaybackState = PlaybackState(PlaybackStatus.PAUSED),
+    /** With [searchable] false: it still plays what it is asked for by name, as such apps say of themselves. */
+    var byName: Boolean = false,
+)
+
+class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, private val latencyMs: Long = 200) :
+    MediaCatalogPort {
+    private val byPackage = apps.associateBy { it.packageName }
+    val controlCalls = ArrayList<Triple<String, MediaAction, String?>>()
+    val searches = ArrayList<Pair<String, String>>()
+
+    fun app(packageName: String): FakeMediaApp? = byPackage[packageName]
+
+    override suspend fun search(packageName: String, query: String, limit: Int): MediaSearchResponse {
+        searches += packageName to query
+        val app = byPackage[packageName]
+            ?: return MediaSearchResponse.Unsupported("this app has no media library Autobahn can reach")
+        if (!app.searchable) return if (app.byName) {
+            MediaSearchResponse.ByName(MediaItem("by-name:$query", query, null, MediaKind.OTHER), clock.nowMillis())
+        } else MediaSearchResponse.Unsupported(app.unsupportedReason)
+        delay(latencyMs)
+        val q = query.lowercase().trim()
+        val t = terms(query)
+        val found = app.items.filter { item ->
+            val text = "${item.title} ${item.artist.orEmpty()}".lowercase()
+            text.contains(q) || (t.isNotEmpty() && t.all { text.contains(it) })
+        }
+        return MediaSearchResponse.Results(found.take(limit), clock.nowMillis())
+    }
+
+    override fun playback(packageName: String): PlaybackState =
+        byPackage[packageName]?.playback ?: PlaybackState(PlaybackStatus.UNKNOWN)
+
+    override suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse {
+        controlCalls += Triple(packageName, action, itemId)
+        val app = byPackage[packageName] ?: return MediaControlResponse.Unsupported("no media session")
+        app.playback = when (action) {
+            MediaAction.PLAY -> PlaybackState(PlaybackStatus.PLAYING, itemId ?: app.playback.itemId)
+            MediaAction.PAUSE -> app.playback.copy(status = PlaybackStatus.PAUSED)
+            MediaAction.NEXT, MediaAction.PREVIOUS, MediaAction.QUEUE -> app.playback
+        }
+        return MediaControlResponse.Sent
+    }
+}
+
+/** The player the playback keys go to: the app of [media] that plays, else the one [last] on the music tile. */
+class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatalogPort) : PlayerPort {
+    var last: String? = null
+    var access = true
+    val presses = ArrayList<MediaAction>()
+
+    private fun app(): FakeMediaApp? = apps.installed().mapNotNull { media.app(it.packageName) }
+        .firstOrNull { it.playback.status == PlaybackStatus.PLAYING } ?: last?.let(media::app)
+
+    override suspend fun current(): Player? = app()?.takeIf { access }?.let { app ->
+        Player(
+            app.packageName, apps.installed().first { it.packageName == app.packageName }.label,
+            app.playback.status == PlaybackStatus.PLAYING,
+        )
+    }
+
+    override suspend fun perform(action: MediaAction): PlayerAnswer {
+        if (!access) return PlayerAnswer.NeedsAccess
+        val app = app() ?: return PlayerAnswer.NothingPlaying
+        presses += action
+        when (action) {
+            MediaAction.PLAY -> app.playback = app.playback.copy(status = PlaybackStatus.PLAYING)
+            MediaAction.PAUSE -> app.playback = app.playback.copy(status = PlaybackStatus.PAUSED)
+            else -> {}
+        }
+        last = app.packageName
+        return PlayerAnswer.Sent
+    }
+}
+
+/** The person's kept places. Going to one asks [navigation] for its name, as a place without an address does. */
+class FakeSavedPlaces(private val kept: List<SavedPlace>, private val navigation: NavigationPort) : SavedPlacesPort {
+    override suspend fun list(): List<SavedPlace> = kept
+
+    override suspend fun go(name: String): NavigationResponse =
+        navigation.navigate(NavDestination(null, kept.first { it.name == name }.name, null, null, null), preview = false)
+}
+
+class FakeNavigation(private val app: String = "Maps") : NavigationPort {
+    override var available: Boolean = true
+    val requests = ArrayList<Pair<NavDestination, Boolean>>()
+
+    /** A map app is running a route. */
+    override var routeRunning: Boolean = false
+
+    /** Where the fake says the request ended up (the default says nothing, as ports written before this field did). */
+    var shown: NavigationShown = NavigationShown.UNSPECIFIED
+
+    override suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse {
+        requests += destination to preview
+        return NavigationResponse.Requested(app, guidanceObserved = false, shown = shown)
+    }
+}
+
+/**
+ * A fake app UI: screens of nodes and where each action leads. Windows have tokens per pane; [replaceWindow] models
+ * the app being swapped out under a run.
+ */
+class FakeAppUi(
+    val packageName: String,
+    val available: Boolean,
+    val unavailableReason: String,
+    val screens: Map<String, List<UiNode>>,
+    val transitions: Map<String, String>,
+    start: String,
+    val refuse: Set<String> = emptySet(),
+) {
+    var screen: String = start
+}
+
+class FakeAppControl(
+    apps: List<FakeAppUi>,
+    private val embedded: (PaneId) -> Boolean = { false },
+    private val panePackage: (PaneId) -> String?,
+) : AppControlPort {
+    private val byPackage = apps.associateBy { it.packageName }
+    private val windows = HashMap<PaneId, Int>()
+    val acts = ArrayList<Pair<PaneBinding, UiAction>>()
+
+    /** Runs the tool said are over. */
+    val released = ArrayList<PaneBinding>()
+
+    /** The next acts find that the control changed since it was read. */
+    var staleActs = 0
+
+    /** Called while the tool waits for the screen to settle after an act. */
+    var onSettle: (PaneBinding) -> Unit = {}
+
+    /** Called by a test when an act should be observed as happening late or the window changes. */
+    var beforeAct: (PaneBinding, UiAction) -> Unit = { _, _ -> }
+
+    fun ui(packageName: String): FakeAppUi? = byPackage[packageName]
+
+    fun replaceWindow(pane: PaneId) {
+        windows[pane] = (windows[pane] ?: 0) + 1
+    }
+
+    override fun availability(packageName: String): ControlAvailability {
+        val ui = byPackage[packageName]
+            ?: return ControlAvailability.Unavailable("operating other apps needs an accessibility service, which is not enabled for Autobahn")
+        return if (ui.available) ControlAvailability.Available("accessibility (user-enabled)") else ControlAvailability.Unavailable(
+            ui.unavailableReason
+        )
+    }
+
+    /** Why the display an app in a window runs on cannot be seen, as a phone that does not report it says; null: it is. */
+    var windowsUnseen: String? = null
+
+    override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability =
+        windowsUnseen?.takeIf { content.mode == HostingMode.EMBEDDED }?.let { ControlAvailability.Unavailable(it) }
+            ?: ControlAvailability.Available("accessibility (user-enabled)")
+
+    override fun windowToken(pane: PaneId): String? {
+        val pkg = panePackage(pane) ?: return null
+        if (byPackage[pkg] == null || (windowsUnseen != null && embedded(pane))) return null
+        return "win-${pane.value}-${windows[pane] ?: 0}"
+    }
+
+    override suspend fun inspect(binding: PaneBinding): AppScreen? {
+        if (windowToken(binding.pane) != binding.windowToken) return null
+        val ui = byPackage[binding.packageName] ?: return null
+        return AppScreen(binding.windowToken, binding.packageName, ui.screens[ui.screen].orEmpty())
+    }
+
+    override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome {
+        beforeAct(binding, action)
+        if (staleActs > 0) {
+            staleActs--
+            return ActOutcome.Stale
+        }
+        acts += binding to action
+        if (windowToken(binding.pane) != binding.windowToken) return ActOutcome.Gone
+        val ui = byPackage[binding.packageName] ?: return ActOutcome.Gone
+        val key = "${ui.screen}/${action.nodeId ?: "-"}/${action.kind.name.lowercase()}"
+        if (key in ui.refuse) return ActOutcome.Refused("the control did not respond")
+        val to = ui.transitions[key] ?: ui.transitions["${ui.screen}/-/${action.kind.name.lowercase()}"]
+        if (to != null) ui.screen = to
+        else if (action.kind == UiActionKind.TYPE) {
+            // Typing is observed as the field's new text.
+            val nodes = ui.screens[ui.screen].orEmpty()
+            (ui.screens as? MutableMap)?.set(
+                ui.screen,
+                nodes.map { if (it.id == action.nodeId) it.copy(label = action.text) else it })
+        }
+        return ActOutcome.Done
+    }
+
+    override suspend fun settle(binding: PaneBinding) = onSettle(binding)
+
+    override fun release(binding: PaneBinding) {
+        released += binding
+    }
+}
+
+/** Answers confirmations from a queue (then [default]); [hold] makes the next one wait until [release]. */
+class ScriptedConfirmations(
+    vararg answers: ConfirmationAnswer,
+    private val default: ConfirmationAnswer = ConfirmationAnswer.DECLINED
+) : ConfirmationPort {
+    private val queue = ArrayDeque(answers.toList())
+    val asked = ArrayList<ConfirmationRequest>()
+    var hold: Boolean = false
+    private var waiting: CompletableDeferred<ConfirmationAnswer>? = null
+
+    fun answer(vararg answers: ConfirmationAnswer) = queue.addAll(answers)
+
+    fun release(answer: ConfirmationAnswer) {
+        waiting?.complete(answer)
+    }
+
+    override suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer {
+        asked += request
+        if (hold) {
+            val d = CompletableDeferred<ConfirmationAnswer>()
+            waiting = d
+            return d.await()
+        }
+        return queue.removeFirstOrNull() ?: default
+    }
+}
+
+/** Records audio calls; [captureOpen] is the truth the stranded-microphone tests check. */
+class FakeAudio : AudioPort {
+    var captureOpen = false
+        private set
+    var speaking = false
+        private set
+    val log = ArrayList<String>()
+    var permissionRequests = 0
+        private set
+    val spoken = ArrayList<String>()
+    val voices = ArrayList<String?>()
+
+    override fun requestPermission() {
+        permissionRequests++
+        log += "request"
+    }
+
+    override fun openCapture() {
+        captureOpen = true
+        log += "open"
+    }
+
+    override fun closeCapture() {
+        captureOpen = false
+        log += "close"
+    }
+
+    override fun finishUtterance() {
+        log += "finish"
+    }
+
+    override fun speak(text: String, voice: String?) {
+        speaking = true
+        spoken += text
+        voices += voice
+        log += "speak"
+    }
+
+    override fun stopSpeaking() {
+        speaking = false
+        log += "stop-speaking"
+    }
+}
+
+class FakeRailNavigator : RailNavigator {
+    var homes = 0
+        private set
+    var backs = 0
+        private set
+
+    override fun home() {
+        homes++
+    }
+
+    override fun back() {
+        backs++
+    }
+}
+
+class FixedToday(var day: DayOfWeek) : Today {
+    override fun weekday(): DayOfWeek = day
+}
+
+/**
+ * The renderer as far as the assistant can tell: when an edit's panes are awaited it "shows" them, reporting each to
+ * the editor as appeared, or failed when the pane's app is not installed (or listed in [failing]). With a
+ * [PaneRuntime] it also walks each shown pane to interactive, so pane generations are real.
+ */
+class SimulatedPaneHost(
+    private val installed: () -> Set<String>,
+    private val runtime: PaneRuntime? = null,
+    private val labels: (String) -> String = { it },
+) : OutcomeWatcher {
+    val failing = HashSet<String>()
+    var leavePending = false
+
+    /** When true, the wait for panes never ends (only cancellation ends it): a renderer that never reports. */
+    var hang = false
+
+    override suspend fun await(editor: ScreenEditor, requestId: String, panes: Set<PaneId>): EditOutcome? {
+        if (hang) kotlinx.coroutines.awaitCancellation()
+        if (leavePending) return editor.outcome(requestId)
+        for (pane in panes) {
+            val content = editor.live.layout.content(pane) ?: continue
+            val pkg = (content as? PaneContent.App)?.packageName
+            if (pkg != null && (pkg !in installed() || pkg in failing)) {
+                runtime?.let { r -> r.failed(pane, r.request(pane, content), "not installed") }
+                editor.report(requestId, pane, PaneObservation.Failed("${labels(pkg)} is not installed on this phone."))
+            } else {
+                show(pane, content)
+                editor.report(requestId, pane, PaneObservation.Appeared)
+            }
+        }
+        return editor.outcome(requestId)
+    }
+
+    /** Requests [content] in [pane] and walks it to interactive. */
+    fun show(pane: PaneId, content: PaneContent) {
+        val r = runtime ?: return
+        val g = r.request(pane, content)
+        r.attached(pane, g)
+        r.frameObserved(pane, g)
+        r.identityObserved(pane, g, ContentIdentity.expectedFor(content))
+    }
+}

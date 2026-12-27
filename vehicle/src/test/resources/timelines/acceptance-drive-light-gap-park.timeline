@@ -1,0 +1,29 @@
+# Synthetic data only. Format: see vehicle/README.md ("Fixture format").
+@format autobahn-timeline 1
+@name acceptance: drive, stop at a light, sensor gap, verified Park, repeated Park samples
+
+0 link up s1
+
+# Phase 1, 0-9 s: driving. Marks: driving
+0-9000/1000 gear drive car
+0-9000/1000 speed 50 car
+9000 mark driving
+
+# Phase 2, 10-19 s: stopped at a light. Speed is zero, the gear is still Drive. Marks: light
+10000-19000/1000 gear drive car
+10000-19000/1000 speed 0 car
+19000 mark light
+
+# Phase 3, 20-24 s: sensor gap. Nothing is sent; the last sample is from 19 s. Marks: gap
+23000 mark gap
+
+# Phase 4, from 25 s: Park, speed zero, parking brake on, one sample per second.
+# Verified Park first holds at 25 s; with the default 1 s dwell the rule fires at 26 s. Marks: dwell, fired
+25000-30000/1000 gear park car
+25000-30000/1000 speed 0 car
+25000-30000/1000 parking_brake on car
+25500 mark dwell
+26000 mark fired
+
+# Phase 5: repeated Park samples after the edge. Marks: repeated
+30000 mark repeated

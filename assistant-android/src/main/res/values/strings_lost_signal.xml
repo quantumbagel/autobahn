@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="assistant_notice_live_unreachable">Couldn’t reach Gemini. Talk is using this phone’s speech recognition for now.</string>
+    <string name="assistant_notice_live_reconnecting">Reconnecting to Gemini. Any running task continues.</string>
+    <string name="assistant_notice_live_resumed">The connection dropped. Please say that again.</string>
+</resources>

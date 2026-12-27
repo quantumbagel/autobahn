@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="assistant_live_voice_short">Google hears the microphone while it’s on.</string>
+    <string name="assistant_live_voice_detail">Gemini Live streams mic audio to Google while listening. Google also gets the result of each action, without names unless you share them. Your own provider gets typed messages and the tasks you ask for.</string>
+    <string name="assistant_live_streaming">Phone microphone on. Google hears it.</string>
+    <string name="assistant_live_streaming_car">Car microphone on. Google hears it.</string>
+    <string name="assistant_live_agent_working">Also working on your task</string>
+    <string name="assistant_live_interject">Tap the microphone to add something.</string>
+
+    <!-- Shared by Gemini Live and duplex Talk, so these name neither. -->
+    <string name="assistant_notice_live_setup">Finish setting up Talk in Assistant settings.</string>
+    <string name="assistant_notice_live_setup_car">Finish setting up Talk on your phone.</string>
+    <string name="assistant_notice_live_connection">Couldn’t connect to the voice service. Check your connection.</string>
+    <string name="assistant_notice_live_audio">Talk’s audio isn’t working.</string>
+    <string name="assistant_notice_live_no_speech">Didn’t hear anything.</string>
+    <string name="assistant_notice_live_timed_out">That took too long.</string>
+</resources>

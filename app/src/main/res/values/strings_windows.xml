@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- What a window says when it can't show its app. The app's name is above it. -->
+    <string name="window_failed">Couldn\'t start this app</string>
+    <!-- The app marked its screen as not to be shown on other displays. -->
+    <string name="window_protected">This app can\'t be shown in a window</string>
+    <string name="pane_failure_protected">The app doesn\'t allow it.</string>
+
+    <!-- On the car display while the phone's lock or its dark screen keeps apps in windows from running. -->
+    <string name="window_phone_locked">Unlock your phone</string>
+    <string name="window_phone_asleep">Turn on your phone\'s screen</string>
+
+    <!-- On the car display after Turn on, when only the phone can go on: one sentence. -->
+    <string name="window_phone_install">Install Shizuku on your phone first.</string>
+    <string name="window_phone_start">Start Shizuku on your phone, then tap Turn on.</string>
+    <string name="window_phone_update">Update Shizuku on your phone first.</string>
+    <string name="window_phone_allow">Allow Autobahn in Shizuku on your phone, then tap Turn on.</string>
+    <string name="window_phone_restart">Restart Shizuku on your phone with wireless debugging.</string>
+    <string name="window_phone_failed">App windows didn\'t start. Check your phone.</string>
+
+    <!-- The notification that opens a page the car display asked for. -->
+    <string name="phone_page_channel">Steps to finish on this phone</string>
+    <string name="phone_page_windows_title">Turn on App windows</string>
+    <string name="phone_page_windows_text">Tap to finish setup.</string>
+    <!-- Open on phone pressed on the car display while Android keeps Autobahn from opening it. %1$s: the app -->
+    <string name="phone_app_title">Open %1$s</string>
+    <string name="phone_app_text">Tap to open it on this phone.</string>
+    <string name="phone_store_title">Install %1$s</string>
+    <string name="phone_store_text">Tap to open it in your app store.</string>
+</resources>

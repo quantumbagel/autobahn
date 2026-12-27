@@ -1,0 +1,533 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package dev.quantumbagel.autobahn.talk
+
+import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
+import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
+import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
+import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.voice.MicState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * The Talk lifecycle as the app drives it ([AssistantHost]: open, Close, Back, the car link), over the real runtime
+ * and audio ports with recording fakes of the platform. Close is Stop: the running turn is cancelled, a spoken reply
+ * stops, capture is released at once, and the conversation stays.
+ */
+class TalkLifecycleTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun TestScope.rig() = TalkRig(this, temp.newFolder().toPath()).ready()
+
+    /** Talk opened on [surface] and listening on whichever microphone the route chose. */
+    private fun TalkRig.listening(surface: TalkSurfaceKind) {
+        host.openTalk(surface)
+        step()
+        if (carPorts.isNotEmpty() && car.value.projecting) carRecognizer.ready() else phoneRecognizer.ready()
+        step()
+        assertEquals(MicState.LISTENING, runtime.talk.value.mic)
+        assertTrue("a microphone is open", capturing)
+    }
+
+    /** Listening, then an utterance: the turn is at the provider, which has not answered. */
+    private fun TalkRig.thinking(surface: TalkSurfaceKind, words: String = "find a charger") {
+        endpoint.gate = CompletableDeferred()
+        listening(surface)
+        if (car.value.projecting) carRecognizer.result(words) else phoneRecognizer.result(words)
+        step()
+        assertEquals(MicState.THINKING, runtime.talk.value.mic)
+        assertEquals(1, endpoint.requests.size)
+        assertTrue(runtime.session!!.busy)
+    }
+
+    private fun TalkRig.assertClosedAndIdle(how: String) {
+        assertNull("$how: Talk is closed", host.openOn.value)
+        assertIdle(how)
+    }
+
+    private fun TalkRig.assertIdle(how: String, mic: MicState = MicState.OFF) {
+        assertFalse("$how: the phone's recognizer is open", phoneCapturing)
+        assertFalse("$how: the car's microphone is open", carCapturing)
+        assertTrue("$how: the port reports capture closed", runtime.audioClosed)
+        assertEquals("$how: indicator", mic, runtime.talk.value.mic)
+        assertFalse("$how: the task still runs", runtime.session!!.busy)
+    }
+
+    /** Listening, then an utterance answered at once: the reply is being spoken. */
+    private fun TalkRig.speaking(surface: TalkSurfaceKind) {
+        listening(surface)
+        if (car.value.projecting) carRecognizer.result("what time is it") else phoneRecognizer.result("what time is it")
+        step()
+    }
+
+    private fun TalkRig.said(): List<String> =
+        runtime.session!!.messages.filterIsInstance<ModelMessage.User>().map { it.text }
+
+    @Test
+    fun closingPhoneTalkWhileListeningReleasesTheMicrophoneAtOnce() = runTest {
+        val r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.host.closeTalk()
+        r.step()
+        r.assertClosedAndIdle("close while listening")
+    }
+
+    @Test
+    fun closingCarTalkWhileListeningReleasesTheCarMicrophoneAtOnce() = runTest {
+        val r = rig()
+        r.projectRealCar()
+        r.listening(TalkSurfaceKind.CAR)
+        assertTrue("the car's microphone is the one open", r.carMic.isOpen)
+        r.host.closeTalk()
+        r.step()
+        r.assertClosedAndIdle("close on the car")
+        assertEquals("the car microphone channel was closed", r.carMic.opens, r.carMic.closes)
+    }
+
+    @Test
+    fun closingTalkCancelsTheRunningTurnAndKeepsTheConversation() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.thinking(surface)
+            r.host.closeTalk()
+            r.step()
+            r.assertClosedAndIdle("close while thinking on $surface")
+            // A provider that answers after Close: dropped, nothing spoken, the microphone stays closed.
+            r.endpoint.gate!!.complete(Unit)
+            r.step()
+            assertTrue("$surface: spoken after Close: ${r.voice.spoken}", r.voice.spoken.isEmpty())
+            r.assertClosedAndIdle("late provider answer on $surface")
+            val said = r.runtime.session!!.messages.filterIsInstance<ModelMessage.User>().map { it.text }
+            assertEquals("$surface: history kept", listOf("find a charger"), said)
+            assertTrue(
+                "$surface: the conversation is still on the surface",
+                r.runtime.talk.value.entries.any { it is ConversationEntry.You },
+            )
+        }
+    }
+
+    @Test
+    fun closingTalkWhileAReplyIsSpokenStopsTheSpeech() = runTest {
+        val r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.phoneRecognizer.result("what time is it")
+        r.step()
+        assertEquals(MicState.SPEAKING, r.runtime.talk.value.mic)
+        assertTrue(r.voice.speaking)
+        r.host.closeTalk()
+        r.step()
+        assertFalse("a spoken reply continues after Close", r.voice.speaking)
+        r.assertClosedAndIdle("close while speaking")
+        // The engine's late "done" for the stopped reply changes nothing and re-arms nothing.
+        r.voice.completions.forEach { it() }
+        r.step()
+        r.assertClosedAndIdle("late speech completion")
+        assertEquals(1, r.phoneRecognizer.starts)
+    }
+
+    @Test
+    fun aCarMicrophoneProblemIsShownOnTheTalkSurface() = runTest {
+        val r = rig()
+        r.projectRealCar()
+        r.carRecognizer.support = SuppliedAudioSupport.Unavailable("needs Android 13")
+        r.host.openTalk(TalkSurfaceKind.CAR)
+        r.step()
+        assertEquals(MicState.ERROR, r.runtime.talk.value.mic)
+        assertEquals(AudioProblem.CAR_RECOGNITION_UNAVAILABLE, r.runtime.talk.value.micProblem)
+        assertFalse(r.capturing)
+    }
+
+    // ------------------------------------------------------------------------------------------- Stop, End
+
+    @Test
+    fun stopCancelsTheTaskReleasesCaptureAndKeepsTheConversationWithTalkOpen() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.listening(surface)
+            r.runtime.onTalkIntent(TalkIntent.Stop)
+            r.step()
+            r.assertIdle("stop while listening on $surface")
+
+            r.thinking(surface)
+            r.runtime.onTalkIntent(TalkIntent.Stop)
+            r.step()
+            r.assertIdle("stop while thinking on $surface")
+            assertEquals("$surface: Talk stays open after Stop", surface, r.host.openOn.value)
+            r.endpoint.gate!!.complete(Unit)
+            r.step()
+            r.assertIdle("late provider answer after Stop on $surface")
+            assertEquals("$surface: history kept", listOf("find a charger"), r.said())
+        }
+    }
+
+    @Test
+    fun endAlsoClearsTheConversationsTransientContext() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.thinking(surface)
+            r.runtime.onTalkIntent(TalkIntent.End)
+            r.step()
+            r.assertIdle("end on $surface")
+            r.endpoint.gate!!.complete(Unit)
+            r.step()
+            assertTrue("$surface: history cleared", r.runtime.session!!.messages.isEmpty())
+            assertTrue("$surface: conversation cleared on the surface", r.runtime.talk.value.entries.isEmpty())
+            assertNull(r.runtime.session!!.pendingClarification)
+            r.assertIdle("late answer after End on $surface")
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------- the car link
+
+    @Test
+    fun aDisconnectCancelsOutstandingWorkAndReleasesTheMicrophones() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            r.projectRealCar()
+            r.listening(surface)
+            r.host.onCarDisconnected()
+            r.step()
+            r.assertIdle("disconnect while listening (Talk on $surface)")
+            assertEquals("the car microphone channel is closed", r.carMic.opens, r.carMic.closes)
+
+            r.thinking(surface)
+            r.host.onCarDisconnected()
+            r.step()
+            r.assertIdle("disconnect while thinking (Talk on $surface)")
+            r.endpoint.gate!!.complete(Unit)
+            r.step()
+            r.assertIdle("late answer after disconnect (Talk on $surface)")
+        }
+        // Talk on the phone's own microphone: a car link that drops releases it too.
+        val r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.host.onCarDisconnected()
+        r.step()
+        r.assertIdle("disconnect while the phone listens")
+    }
+
+    @Test
+    fun reconnectingNeverRestartsCaptureOnTheSameOrANewCarSession() = runTest {
+        for (newSession in listOf(false, true)) {
+            val r = rig()
+            r.projectRealCar()
+            r.listening(TalkSurfaceKind.CAR)
+            val stale = r.carRecognizer.listeners.last()
+            r.host.onCarDisconnected()
+            r.step()
+            if (newSession) {
+                // The old session's picture went away; a new session (a new id) projects again.
+                r.host.onSurfaceShown(TalkSurfaceKind.CAR, false)
+                r.car.value = dev.quantumbagel.autobahn.carlink.CarStatus()
+                r.step()
+                r.projectRealCar()
+            }
+            r.host.onCarReconnected()
+            r.step()
+            stale.onReady()
+            r.step()
+            r.testScheduler.advanceTimeBy(60_000)
+            r.step()
+            val how = if (newSession) "new session" else "same session"
+            r.assertIdle("reconnect, $how")
+            assertEquals("$how: the car recognizer restarted", 1, r.carRecognizer.starts)
+            assertEquals("$how: the phone recognizer started", 0, r.phoneRecognizer.starts)
+            assertEquals("$how: the car microphone reopened", 1, r.carMic.opens)
+            assertEquals("$how: Talk is still open on the car", TalkSurfaceKind.CAR, r.host.openOn.value)
+        }
+    }
+
+    @Test
+    fun theCarSurfaceGoingAwayClosesItsTalk() = runTest {
+        val r = rig()
+        r.projectRealCar()
+        r.thinking(TalkSurfaceKind.CAR)
+        // What AppContainer's car listener does: disconnect, then the released surface closes the car's Talk.
+        r.host.onCarDisconnected()
+        r.host.onSurfaceShown(TalkSurfaceKind.CAR, false)
+        r.host.closeTalk()
+        r.car.value = dev.quantumbagel.autobahn.carlink.CarStatus()
+        r.step()
+        r.assertClosedAndIdle("car released")
+    }
+
+    // ------------------------------------------------------------------------------------------- permission
+
+    @Test
+    fun losingTheMicrophonePermissionDuringCaptureEndsItCleanlyWithAPlainMessageAndNoRetry() = runTest {
+        val ways = mapOf<String, TalkRig.() -> Unit>(
+            "the recognizer reports it" to { phoneRecognizer.error(dev.quantumbagel.autobahn.assistant.android.audio.SpeechError.PERMISSION) },
+            "the app sees it on resume" to {
+                permission.isGranted = false
+                runtime.onMicPermissionRevoked()
+            },
+        )
+        for ((how, lose) in ways) {
+            val r = rig()
+            r.listening(TalkSurfaceKind.PHONE)
+            r.lose()
+            r.step()
+            r.testScheduler.advanceTimeBy(60_000)
+            r.step()
+            r.assertIdle(how, MicState.ERROR)
+            assertEquals(how, AudioProblem.PERMISSION_REVOKED, r.runtime.talk.value.micProblem)
+            assertEquals("$how: retried", 1, r.phoneRecognizer.starts)
+        }
+
+        // The recognizer refuses to record when it starts (SecurityException on the main thread).
+        val r = rig()
+        var attempts = 0
+        r.phoneRecognizer.failStart = { attempts++; SecurityException("not allowed to record") }
+        r.host.openTalk(TalkSurfaceKind.PHONE)
+        r.step()
+        r.testScheduler.advanceTimeBy(60_000)
+        r.step()
+        r.assertIdle("SecurityException on start", MicState.ERROR)
+        assertEquals(AudioProblem.PERMISSION_REVOKED, r.runtime.talk.value.micProblem)
+        assertEquals("no retry loop", 1, attempts)
+
+        // The car's recognizer reports the permission gone.
+        val c = rig()
+        c.projectRealCar()
+        c.listening(TalkSurfaceKind.CAR)
+        c.carRecognizer.listeners.last()
+            .onError(dev.quantumbagel.autobahn.assistant.android.audio.SpeechError.PERMISSION)
+        c.step()
+        c.assertIdle("car recognizer permission error", MicState.ERROR)
+        assertEquals(AudioProblem.PERMISSION_REVOKED, c.runtime.talk.value.micProblem)
+    }
+
+    // ------------------------------------------------------------------------------------------- late callbacks
+
+    private val releases: Map<String, TalkRig.() -> Unit> = mapOf(
+        "close" to { host.closeTalk() },
+        "stop" to { runtime.onTalkIntent(TalkIntent.Stop) },
+        "end" to { runtime.onTalkIntent(TalkIntent.End) },
+        "disconnect" to { host.onCarDisconnected() },
+    )
+
+    /** A late path: brings the rig to the point where something is pending, then [late] delivers it after a release. */
+    private class Late(val surface: TalkSurfaceKind, val prepare: TalkRig.() -> Unit, val late: TalkRig.() -> Unit)
+
+    private val lates: Map<String, Late> = mapOf(
+        "permission answer" to Late(TalkSurfaceKind.PHONE, {
+            permission.isGranted = false
+            host.openTalk(TalkSurfaceKind.PHONE)
+            step()
+            assertEquals(MicState.REQUESTING, runtime.talk.value.mic)
+        }, { permission.prompts.forEach { it(true) } }),
+        "recognizer start queued for the main thread" to Late(TalkSurfaceKind.PHONE, {
+            host.openTalk(TalkSurfaceKind.PHONE)
+            scope.testScheduler.runCurrent()
+            assertEquals(1, main.pending)
+        }, { main.run() }),
+        "recognizer callbacks" to Late(TalkSurfaceKind.PHONE, { listening(TalkSurfaceKind.PHONE) }, {
+            val l = phoneRecognizer.listeners.last()
+            l.onReady(); l.onSpeechBegin(); l.onResult("late words"); l.onNoSpeech()
+        }),
+        "utterance whose turn is queued" to Late(TalkSurfaceKind.PHONE, {
+            listening(TalkSurfaceKind.PHONE)
+            phoneRecognizer.result("late words")
+        }, { }),
+        "provider stream completion" to Late(TalkSurfaceKind.PHONE, { thinking(TalkSurfaceKind.PHONE) }, {
+            endpoint.gate!!.complete(Unit)
+        }),
+        "speech completion that would re-arm" to Late(TalkSurfaceKind.PHONE, { speaking(TalkSurfaceKind.PHONE) }, {
+            voice.completions.forEach { it() }
+        }),
+        "car recognizer start (car microphone open) queued" to Late(TalkSurfaceKind.CAR, {
+            projectRealCar()
+            host.openTalk(TalkSurfaceKind.CAR)
+            scope.testScheduler.runCurrent()
+            assertEquals(1, main.pending)
+        }, { main.run() }),
+        "car recognizer callbacks" to Late(TalkSurfaceKind.CAR, {
+            projectRealCar()
+            listening(TalkSurfaceKind.CAR)
+        }, {
+            val l = carRecognizer.listeners.last()
+            l.onReady(); l.onSpeechBegin(); l.onResult("late words")
+        }),
+    )
+
+    @Test
+    fun everyLateCallbackAfterCloseStopEndOrDisconnectIsIgnored() = runTest {
+        for ((what, path) in lates) for ((how, release) in releases) {
+            val r = rig()
+            r.endpoint.gate = null
+            path.prepare(r)
+            val requests = r.endpoint.requests.size
+            val phoneStarts = r.phoneRecognizer.starts
+            val carStarts = r.carRecognizer.starts
+            val carOpens = r.carMic.opens
+            val spoken = r.voice.spoken.size
+            r.release()
+            r.step()
+            path.late(r)
+            r.step()
+            r.testScheduler.advanceTimeBy(60_000)
+            r.step()
+            val case = "$what after $how"
+            r.assertIdle(case)
+            assertTrue("$case: queued work sent to the provider", r.endpoint.requests.size <= requests)
+            assertTrue("$case: the phone recognizer started again", r.phoneRecognizer.starts <= phoneStarts)
+            assertTrue("$case: the car recognizer started again", r.carRecognizer.starts <= carStarts)
+            assertTrue("$case: the car microphone opened again", r.carMic.opens <= carOpens)
+            assertEquals("$case: spoken", spoken, r.voice.spoken.size)
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------- off screen
+
+    @Test
+    fun rotationOrRecreationWhileListeningReleasesCaptureKeepsTalkOpenAndReopensNothing() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.listening(surface)
+            // The old activity (or the car's picture) goes, then comes back.
+            r.host.onSurfaceShown(surface, false)
+            r.step()
+            r.assertIdle("$surface off screen while listening")
+            assertEquals("$surface: Talk stays open", surface, r.host.openOn.value)
+            r.host.onSurfaceShown(surface, true)
+            r.step()
+            r.testScheduler.advanceTimeBy(60_000)
+            r.step()
+            r.assertIdle("$surface back on screen")
+            assertEquals(
+                "$surface: recreation restarted capture",
+                1,
+                if (surface == TalkSurfaceKind.CAR) r.carRecognizer.starts else r.phoneRecognizer.starts
+            )
+        }
+    }
+
+    @Test
+    fun talkWhileTheSurfaceIsOffScreenIsRefusedAndAPromptAnsweredAfterRecreationOpensNothing() = runTest {
+        val r = rig()
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, false)
+        r.host.openTalk(TalkSurfaceKind.PHONE)
+        r.step()
+        r.assertIdle("talk while off screen")
+        assertEquals(0, r.permission.prompts.size)
+
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, true)
+        r.permission.isGranted = false
+        r.host.openTalk(TalkSurfaceKind.PHONE)
+        r.step()
+        assertEquals(MicState.REQUESTING, r.runtime.talk.value.mic)
+        // Recreated while the prompt is up: the old activity's answer arrives once the new one is there.
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, false)
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, true)
+        r.permission.prompts.single().invoke(true)
+        r.step()
+        r.assertIdle("prompt answered across recreation")
+        assertEquals(0, r.phoneRecognizer.starts)
+    }
+
+    @Test
+    fun aNewHostAttachingBeforeTheOldOneLeavesKeepsOneCaptureWithItsIndicator() = runTest {
+        val r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, true)
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, false)
+        r.step()
+        assertEquals(MicState.LISTENING, r.runtime.talk.value.mic)
+        assertEquals("one capture", 1, r.phoneRecognizer.starts)
+        assertTrue(r.phoneCapturing)
+    }
+
+    @Test
+    fun aTurnInProgressContinuesWhileTheSurfaceIsOffScreen() = runTest {
+        val r = rig()
+        r.thinking(TalkSurfaceKind.PHONE)
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, false)
+        r.step()
+        assertTrue("the turn is kept", r.runtime.session!!.busy)
+        r.endpoint.gate!!.complete(Unit)
+        r.step()
+        assertFalse(r.runtime.session!!.busy)
+        assertFalse("no capture off screen", r.capturing)
+        assertEquals(1, r.phoneRecognizer.starts)
+    }
+
+    // ------------------------------------------------------------------------------------------- failures
+
+    @Test
+    fun providerRecognizerSpeechAndCarMicrophoneFailuresEndInACleanIdleState() = runTest {
+        // The provider stream fails mid-turn.
+        var r = rig()
+        r.endpoint.fail = true
+        r.listening(TalkSurfaceKind.PHONE)
+        r.phoneRecognizer.result("find a charger")
+        r.step()
+        // A failed voice turn says briefly what failed (F-08), then ends idle like any reply.
+        assertEquals("the failure line only", 1, r.voice.spoken.size)
+        r.voice.completions.removeAt(r.voice.completions.size - 1).invoke()
+        r.step()
+        r.assertIdle("provider error")
+
+        // The provider does not answer within its timeout.
+        r = rig()
+        r.thinking(TalkSurfaceKind.PHONE)
+        r.testScheduler.advanceTimeBy(61_000) // past the 60 s round bound
+        r.step()
+        assertEquals("the timeout is said", 1, r.voice.spoken.size)
+        r.voice.completions.removeAt(r.voice.completions.size - 1).invoke()
+        r.step()
+        r.assertIdle("provider timeout")
+
+        // The recognizer fails.
+        r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.phoneRecognizer.error(dev.quantumbagel.autobahn.assistant.android.audio.SpeechError.NETWORK)
+        r.step()
+        r.assertIdle("recognizer error", MicState.ERROR)
+        assertEquals(AudioProblem.RECOGNIZER_ERROR, r.runtime.talk.value.micProblem)
+
+        // No speech engine: the reply is shown, the indicator does not stay on speaking.
+        r = rig()
+        r.voice.available = false
+        r.speaking(TalkSurfaceKind.PHONE)
+        r.assertIdle("speech engine unavailable")
+
+        // The speech engine throws when asked to speak (on the main thread).
+        r = rig()
+        r.voice.failSpeak = true
+        r.speaking(TalkSurfaceKind.PHONE)
+        r.assertIdle("speech engine failure")
+        assertEquals(
+            "the reply is still shown",
+            "Done.",
+            (r.runtime.talk.value.entries.last { it is ConversationEntry.Reply } as ConversationEntry.Reply).text)
+
+        // The car refuses its microphone.
+        r = rig()
+        r.projectRealCar()
+        r.carMic.refuse = true
+        r.host.openTalk(TalkSurfaceKind.CAR)
+        r.step()
+        r.testScheduler.advanceTimeBy(60_000)
+        r.step()
+        r.assertIdle("car microphone refused", MicState.ERROR)
+        assertEquals(AudioProblem.CAR_MICROPHONE_REFUSED, r.runtime.talk.value.micProblem)
+        assertEquals("no retry loop", 1, r.carRecognizer.starts)
+    }
+}

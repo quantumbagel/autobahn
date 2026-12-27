@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.scenario
+
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.support.call
+import dev.quantumbagel.autobahn.assistant.support.exec
+import dev.quantumbagel.autobahn.assistant.support.rig
+import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tools.LayoutResizeTool
+import dev.quantumbagel.autobahn.core.edit.EditOp
+import dev.quantumbagel.autobahn.core.edit.EditRequest
+import dev.quantumbagel.autobahn.core.edit.EditResult
+import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.SizeClass
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * Personalization: "make the trip smaller", "save this as <name>"; the same by touch-style edit requests; reopen from
+ * a file store; wide and compact; Undo; and recovery when a saved screen names an app that is not installed.
+ */
+class PersonalizationTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val start = listOf("tile:trip", "tile:clock", "tile:media")
+
+    private fun weights(r: AssistantRig): List<Double> =
+        (r.editor.live.layout.wide as LayoutNode.Split).children.map { it.weight }
+
+    private fun voiceScript(paneRef: String, name: String) = ScriptedProvider(
+        listOf(
+            step(call("layout_resize", "pane" to paneRef, "direction" to "smaller")), say("Smaller."),
+            step(call("screen_save", "name" to name)), say("Saved."),
+        ),
+    )
+
+    @Test
+    fun voiceAndTouchMakeEqualScreensThatSurviveARestartAndBothSizesAndUndo() = runTest {
+        val dir = folder.root.toPath().resolve("voice")
+        val r = rig(screen = start, provider = voiceScript("my trip", "Weekend"), storeDir = dir)
+        r.park()
+
+        val smaller = r.session.submit(UserInput.Speech("Make the trip smaller."))
+        assertEquals(TurnStatus.COMPLETED, smaller.status)
+        assertEquals(listOf(LayoutResizeTool.SMALLER_FACTOR, 1.0, 1.0), weights(r))
+        assertEquals(
+            JsonPrimitive(LayoutResizeTool.SMALLER_FACTOR),
+            smaller.exec("layout_resize").result.facts["step_factor"]
+        )
+        val saved = r.session.submit(UserInput.Speech("Save this as Weekend."))
+        assertEquals(ResultStatus.OK, saved.exec("screen_save").result.status)
+        assertEquals(listOf("Weekend"), r.editor.namedScreens)
+        assertEquals("Weekend", r.editor.live.activeScreen)
+
+        // The same edits as touch-style requests on a second, independent store.
+        val touch = rig(screen = start, storeDir = folder.root.toPath().resolve("touch"))
+        touch.park()
+        val e = touch.editor
+        assertTrue(
+            e.submit(
+                EditRequest(
+                    "t1",
+                    EditSource.TOUCH,
+                    e.live.revision,
+                    EditOp.SetWeights(emptyList(), listOf(0.8, 1.0, 1.0))
+                )
+            ) is EditResult.Committed
+        )
+        assertTrue(
+            e.submit(
+                EditRequest(
+                    "t2",
+                    EditSource.TOUCH,
+                    e.live.revision,
+                    EditOp.SaveAs("Weekend")
+                )
+            ) is EditResult.Committed
+        )
+        assertEquals(e.live.layout, r.editor.live.layout)
+        assertTrue(e.live.sameContentAs(r.editor.live))
+
+        // Process death: a new rig over the same directory, no in-memory state.
+        val reopened = rig(screen = listOf("tile:clock"), storeDir = dir)
+        reopened.park()
+        assertEquals(r.editor.live, reopened.editor.live)
+        assertEquals(listOf("Weekend"), reopened.editor.namedScreens)
+
+        // Wide and compact: the same document, solved for each display; compact names what no longer fits.
+        reopened.profile = DisplayProfiles.COMPACT
+        assertEquals(SizeClass.COMPACT, reopened.dashboard.view().sizeClass)
+        val compactTooSmall = reopened.editor.liveProblems().mapNotNull { it.pane }.toSet()
+        reopened.profile = DisplayProfiles.WIDE_CAR
+        assertEquals(SizeClass.WIDE, reopened.dashboard.view().sizeClass)
+        assertTrue(reopened.editor.liveProblems().isEmpty())
+        assertTrue(
+            "the trip pane is the narrowest on compact",
+            compactTooSmall.isEmpty() || reopened.editor.live.layout.ids.first() in compactTooSmall
+        )
+
+        // Undo by voice after the restart, through the same tool and the same editor rules.
+        val undo = ScriptedProvider(
+            listOf(
+                step(call("layout_undo")),
+                say("Undone."),
+                step(call("layout_undo")),
+                say("Undone.")
+            )
+        )
+        val u = rig(screen = listOf("tile:clock"), storeDir = dir, provider = undo)
+        u.park()
+        u.session.submit(UserInput.Speech("undo"))
+        u.session.submit(UserInput.Speech("undo that too"))
+        assertEquals(listOf(1.0, 1.0, 1.0), weights(u))
+    }
+
+    @Test
+    fun variantAnotherScreenNameAndThePaneFoundByPosition() = runTest {
+        val r = rig(screen = listOf("tile:clock", "tile:trip"), provider = voiceScript("right", "Commute"))
+        r.park()
+        r.session.submit(UserInput.Typed("make the right one smaller"))
+        r.session.submit(UserInput.Typed("save as Commute"))
+        assertEquals(listOf(1.0, LayoutResizeTool.SMALLER_FACTOR), weights(r))
+        assertEquals(listOf("Commute"), r.editor.namedScreens)
+    }
+
+    @Test
+    fun whileDrivingTheResizeIsAppliedAndSavedAsUsual() = runTest {
+        val r = rig(screen = start, provider = voiceScript("trip", "Weekend"))
+        r.drive()
+        val out = r.session.submit(UserInput.Speech("make the trip smaller"))
+        assertEquals(ResultStatus.OK, out.exec("layout_resize").result.status)
+        assertEquals(listOf(LayoutResizeTool.SMALLER_FACTOR, 1.0, 1.0), weights(r))
+        r.session.submit(UserInput.Speech("save it as Weekend"))
+        assertEquals(listOf("Weekend"), r.editor.namedScreens)
+        assertTrue(r.monitor.recheck().decision.restricted)
+    }
+
+    @Test
+    fun aSavedScreenWithAMissingAppNamesTheFailedPaneAndOffersRetryAndRestore() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("screen_switch", "name" to "Road")), say("Switched, but Moonfin did not open."),
+                step(call("layout_recover", "action" to "restore")), say("Put back."),
+            ),
+        )
+        val r = rig(screen = listOf("tile:clock", "tile:media"), provider = provider)
+        r.park()
+        val e = r.editor
+        val home = e.live
+        // A screen saved earlier with Moonfin in it; then Moonfin is uninstalled.
+        e.submit(
+            EditRequest(
+                "s1",
+                EditSource.TOUCH,
+                e.live.revision,
+                EditOp.ReplaceScreen(
+                    dev.quantumbagel.autobahn.assistant.fake.Screens.row(
+                        listOf(
+                            "app:com.example.moonfin",
+                            "tile:clock"
+                        ), r.apps
+                    ).layout
+                )
+            )
+        )
+        e.submit(EditRequest("s2", EditSource.TOUCH, e.live.revision, EditOp.SaveAs("Road")))
+        e.submit(EditRequest("s3", EditSource.TOUCH, e.live.revision, EditOp.ReplaceScreen(home.layout)))
+        r.apps.uninstall("com.example.moonfin")
+        val before = e.live
+
+        val out = r.session.submit(UserInput.Speech("Switch to Road"))
+
+        assertEquals(TurnStatus.PARTIAL, out.status)
+        val switched = out.exec("screen_switch").result
+        assertEquals(ResultStatus.PARTIAL, switched.status)
+        val failures = switched.facts["failures"] as JsonArray
+        val failedPane = (failures.single() as JsonObject)["pane"]
+        assertEquals(JsonPrimitive("p1"), failedPane)
+        assertTrue((failures.single() as JsonObject)["reason"].toString().contains("not installed"))
+        val recovery = (switched.facts["recovery"] as JsonArray).map { (it as JsonObject)["action"] }
+        assertEquals(listOf(JsonPrimitive("retry"), JsonPrimitive("restore")), recovery)
+        assertNotEquals(before.layout, e.live.layout)
+
+        val restored = r.session.submit(UserInput.Speech("Put it back the way it was"))
+        assertEquals(ResultStatus.OK, restored.exec("layout_recover").result.status)
+        assertTrue(e.live.sameContentAs(before))
+        assertTrue(e.live.layout.panes.none { (it.content as? PaneContent.App)?.packageName == "com.example.moonfin" })
+    }
+
+    @Test
+    fun retryAfterReinstallingShowsThePane() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("screen_switch", "name" to "Road")), say("Moonfin failed."),
+                step(call("layout_recover", "action" to "retry")), say("It is there now."),
+            ),
+        )
+        val r = rig(screen = listOf("tile:clock"), provider = provider)
+        r.park()
+        val e = r.editor
+        e.submit(
+            EditRequest(
+                "s1",
+                EditSource.TOUCH,
+                e.live.revision,
+                EditOp.ReplaceScreen(
+                    dev.quantumbagel.autobahn.assistant.fake.Screens.row(
+                        listOf(
+                            "app:com.example.moonfin",
+                            "tile:trip"
+                        ), r.apps
+                    ).layout
+                )
+            )
+        )
+        e.submit(EditRequest("s2", EditSource.TOUCH, e.live.revision, EditOp.SaveAs("Road")))
+        e.submit(EditRequest("s3", EditSource.TOUCH, e.live.revision, EditOp.Reset))
+        val moonfin = r.apps.installed().single { it.packageName == "com.example.moonfin" }
+        r.apps.uninstall("com.example.moonfin")
+        r.session.submit(UserInput.Speech("switch to Road"))
+        r.apps.install(moonfin)
+
+        val out = r.session.submit(UserInput.Speech("try again"))
+        assertEquals(ResultStatus.OK, out.exec("layout_recover").result.status)
+        assertEquals("Road", e.live.activeScreen)
+    }
+}

@@ -1,0 +1,4 @@
+autobahn-appwin: starting companion 1.3.0 (uid 2000, pid 12096, Android API 37)
+autobahn-appwin: target policy: denied android, com.android.credentialmanager, com.android.devicelockcontroller, com.android.managedprovisioning, com.android.packageinstaller, com.android.permissioncontroller, com.android.settings, com.android.systemui, com.google.android.packageinstaller, com.google.android.permissioncontroller, dev.quantumbagel.autobahn
+autobahn-appwin: waiting for dev.quantumbagel.autobahn to start; open it and its App windows status turns on
+autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn, uid 10162)

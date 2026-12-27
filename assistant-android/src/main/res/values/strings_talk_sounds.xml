@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="assistant_talk_sounds">Talk sounds</string>
+    <string name="assistant_talk_sounds_detail">Play a short sound when Talk or a spoken message reply starts listening, stops or fails. In the car, sounds use the car\'s speakers.</string>
+</resources>

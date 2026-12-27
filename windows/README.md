@@ -1,0 +1,583 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# `:windows`: App windows mode
+
+**What we've seen work, and where.** Anything not listed here is **simulated** (JVM tests) or **implemented but
+unverified**. The sections below say which.
+
+- **One retail tablet**, a Samsung Galaxy Tab S11 (SM-X730, Android 17):
+  [2026-12-20](../docs/evidence/windows/tab-s11-api37-20261220/README.md) Amazon Music, Moonfin and Google Maps started,
+  resized, ran in pairs and went to a simulated receiver and back. Nothing was tapped, typed or played in them.
+  [2026-12-25](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks), companion 1.7.0: Samsung
+  Calculator and Clock were arranged beside the probe, and text was typed into the probe.
+- **One Android 17 `userdebug` emulator**: the [first suite](../docs/evidence/windows/emulator-api37-20261219-app-windows/README.md),
+  [handover and deadlines](../docs/evidence/windows/emulator-api37-20261219-fixes/README.md), and the
+  [latest run](../docs/evidence/app/emulator-api37-20261224/README.md): 49 passed, 2 skipped and 1 failed (`D_TwoPaneTest`,
+  a tap lost in the instant the neighbouring window closes, cause unknown). `:app`'s `S15_RotationKeepsPaneAppTest` passed.
+- **Not observed anywhere:** phones, other manufacturers, Android below 17, a car, secure windows, the knob's keys and map
+  links in a pane, and `Y_RecreationKeepsAppTest` since the grace-timer fix described under recreation below.
+
+## What it is, and what it is not
+
+`:windows` runs other installed apps (a clock, a map, a music app) live in Autobahn's panes, side by side, much like
+scrcpy's virtual-display mode. Android won't let an ordinary app put another app's window on a display it created
+([`docs/COMPATIBILITY.md`](../docs/COMPATIBILITY.md)), so a small **companion** from Autobahn's own APK does it as the adb
+shell user. You start it on the phone through Shizuku, or from a computer.
+
+[Autobahn requires it](../DECISIONS.md#app-windows): until the mode is `On`, `:app` shows the turn-on page instead of the
+first question or Home ([rules](../app/README.md#app-windows-comes-first)). You need USB or wireless debugging, since
+Shizuku itself is started with one of them. A Shizuku running as root is refused (see below). The companion works only on
+Autobahn's own panes; it isn't a general remote-control tool.
+
+## Turning it on
+
+Both routes start the **same launcher** (`CompanionMain` without arguments) as the shell user. It never starts by itself:
+tap **Turn on** or run the command each time, including after a restart.
+
+### On the phone, with Shizuku
+
+1. Install [Shizuku](https://shizuku.rikka.app) and start it with wireless debugging or adb, not as root.
+2. Open Autobahn's App windows page, tap **Allow**, and accept Shizuku's dialog.
+3. Tap **Turn on**.
+
+This has run once on hardware: Shizuku 13.6.0, already allowed and running as the shell user, started the companion on the
+Tab S11 (2026-12-20, above). First permission, denial, an outdated or rooted Shizuku, and every failure below are
+**simulated**.
+
+Shizuku (client `dev.rikka.shizuku:api` and `:provider` 13.1.5, MIT) runs code for apps you've allowed, using its own
+identity: the shell user when it was started with wireless debugging or adb, root on a rooted phone. The App windows page
+shows one state and one action at a time (`shizuku/ShizukuState.kt`, `ShizukuController`, a fake-able `ShizukuGateway`; the
+real one is `ShizukuClient`):
+
+| State | When | Sentence and action |
+| --- | --- | --- |
+| `NotInstalled` | no Shizuku binder and package `moe.shizuku.privileged.api` missing | Install Shizuku, then come back. / Get Shizuku |
+| `NotRunning` | installed, no live binder | Open Shizuku and start it. / Open Shizuku |
+| `TooOld` | `isPreV11()` or server version below 13 (UserService with a `Context` constructor) | Update Shizuku, then come back. / Update Shizuku |
+| `RunsAsRoot`, `OtherIdentity` | `getUid()` is 0, or anything but 2000; decided before the permission | start Shizuku with wireless debugging / Open Shizuku |
+| `NeedsPermission`, `Denied` | `checkSelfPermission()` not granted; `Denied(canAskAgain = false)` once `shouldShowRequestPermissionRationale()` | Allow (Shizuku's dialog), or Open Shizuku |
+| `Ready` | shell user, allowed | Turn on |
+| `Starting`, `Started`, `Failed` | after Turn on | progress; `Failed(StartFailure)` / Try again |
+
+When you tap Turn on, Autobahn checks Shizuku again. Only if it's `Ready` does it bind a **UserService**
+(`companion/HelperStarterService`, AIDL `wire/IHelperStarter`: `Bundle start(String apkPath) = 1`,
+`void destroy() = 16777114`) with `Shizuku.bindUserService` (tag `autobahn-helper-starter`, version = the app's
+version code, `daemon(false)`). It calls `start` once off the main thread and unbinds with `remove = true`. Shizuku creates
+the service by class name in a separate process.
+
+Before it runs anything, `start` checks (`StarterRules`) that:
+
+- the caller has the app's uid;
+- it's running as the shell user, which refuses a rooted Shizuku a second time;
+- the path passes the same check as the computer command (`EnableGuide.isInstalledApkPath`: absolute, `.apk`, no quote, `:`
+  or control character);
+- the path **is the APK the service itself was loaded from** (`applicationInfo.sourceDir`), so no caller can make the shell
+  user run another file.
+
+It then runs `EnableGuide.deviceCommand(apk)`, `CLASSPATH=<apk> app_process / CompanionMain`, with a `ProcessBuilder` (no
+shell; `LaunchRunner`). It collects the launcher's lines (at most 40, 300 characters each) and exit status within 30 s,
+returns them, and ends its own process 3 s later (or at `destroy`). The companion is detached (`setsid`) and keeps running.
+It's the same companion as on the computer route, with the same uid check, `CallerGate` and provider handshake.
+
+If the launcher ends with a non-zero status, the state is `Failed(HelperExited(status, lines))` and the lines are under the
+page's Details. If it reports success but the mode doesn't change within 20 s, the state is `Failed(NotConnected)`.
+
+The controller listens to Shizuku (binder received and dead, permission results) only while the page, or a window you asked
+to turn on, follows it (`attach(who)`, `detach(who)`). It checks again when you come back to the page, and never starts
+anything from a listener. Get Shizuku and Update Shizuku open the store's page (`market://details`), or shizuku.rikka.app on
+a phone without a store. If neither opens, the page shows the address.
+
+**Turn on in a window.** A host can share one controller between the page and its windows, as Autobahn does
+(`panes/WindowTurnOn.kt` in `:app`). If Shizuku is running and allowed, Turn on in a window starts the helper right there, on
+the phone or the car display. Otherwise the App windows page opens on the phone, and the car display says in one sentence
+what's left to do there. Android can refuse to bring a background app to the front. In that case the page waits behind a
+notification (if allowed) and opens the next time Autobahn does. Simulated only: JVM tests with a fake Shizuku.
+
+The manifest adds:
+
+- Shizuku's `rikka.shizuku.ShizukuProvider` (`${applicationId}.shizuku`), which the Shizuku service uses to hand the app its
+  binder. It's exported but guarded by `INTERACT_ACROSS_USERS_FULL`, which ordinary apps can't hold.
+- a `<queries>` entry for `moe.shizuku.privileged.api`.
+- `uses-permission moe.shizuku.manager.permission.API_V23`, from Shizuku's own library manifest.
+
+`ShizukuProvider.onCreate` also calls `Sui.init` every time the app's process starts (Shizuku's default since 12.1.0). To
+find Sui, a root implementation of the same API, Shizuku's library makes one binder transaction to the activity service
+through `ServiceManager` by reflection. None of Autobahn's code runs then. A Sui found that way runs as root, so it's
+`RunsAsRoot`.
+
+### From a computer
+
+```sh
+adb shell CLASSPATH=<Autobahn's installed APK> app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
+```
+
+On the App windows page, tap **Use a computer instead** to get this command with the real path filled in (`EnableGuide`,
+`applicationInfo.sourceDir`). It starts the companion as a background process of the shell user (`setsid`, process name
+`autobahn-appwin`), prints what happened and returns. You can then unplug the cable.
+
+The companion runs until the phone restarts, you tap Autobahn's **Turn off**, or you run `adb shell pkill autobahn-appwin`.
+Nothing installs or persists it, so start it again after every reboot. Running the command again replaces a companion
+that's already running.
+
+An Autobahn update changes the APK path, so you need the new command. The companion checks every second that the installed
+app is still the APK it was started from (same `sourceDir`, uid and signer, `InstallCheck`) and ends itself when it isn't,
+even if you don't open the app. If the app starts in the second before that check, it detects the old companion and tells you
+to run the new command.
+
+## Who it serves
+
+- At start it reads the APK it was loaded from, finds the installed package with that exact `sourceDir`, and records the
+  package's uid and SHA-256 signing-certificate digests. A command naming an older APK is refused.
+- It rechecks package, uid, signer and that the provider belongs to that package, then connects by calling the app's
+  provider `<package>.windows.companion`. `INJECT_EVENTS` guards the provider, so ordinary apps can't reach it.
+- On every call, `Binder.getCallingUid()` must be the app's uid. Any other call isn't executed: it gets a
+  `SecurityException`, and is logged and counted (`liveCounts().refusedCalls`).
+- It acts only on panes Autobahn created (pane id + generation), has no command passthrough, changes no settings, and grants
+  nothing. If the app's process ends, it releases every pane and waits for the app to start again. A late death notice of an
+  earlier process is ignored, so it can't drop a newer connection (`DeathNotices`).
+- **Only the device's main user (user 0) works.** Starting activities, the provider look-up and the package checks all name
+  user 0 (`Platform.USER_OWNER`). An Autobahn installed in a work profile or a secondary user is refused.
+- **Its log names packages, never activities** (tag `AutobahnWindows`): which app a pane started and which app is on top, but
+  not which of its screens. That includes error texts: a failed start names the package, and the app's first-touch problem
+  line names the package of the focused window. Component names travel only in typed event fields (`EV_TOP`, `EV_LAUNCHED`,
+  `EV_FIRST_TOUCH`). The diagnostic capture (tag `AutobahnWindowsDiag`, below) reduces every window name to a package or a
+  kind. Apps holding `READ_LOGS` can read the log, and it appears in bug reports.
+- Touch coordinates must be finite numbers; any other value is refused (`RequestRules.checkCoords`).
+
+## What the companion opens (target policy, 2026-12-19)
+
+The caller check covers _who_ is asking. The companion also decides _what_ it opens (`companion/TargetPolicy.kt`), so a
+compromised Autobahn process can't widen it:
+
+- **Only launcher entries or a named exported activity of the requested package.** If you don't name a class, it opens the
+  package's first launcher activity that is exported, enabled and not protected by a permission Autobahn lacks. If you do,
+  it must be an activity of that same package, exported and not permission-protected (checked against Autobahn's own
+  permissions, never the shell's). Refusals: `NO_LAUNCHER_ACTIVITY`, `NOT_FOUND`, `NOT_EXPORTED`, `PERMISSION_REQUIRED`.
+- **Sensitive system surfaces are denied by default** (`DENIED_SURFACE`). The companion builds the list on the device when it
+  starts, and logs it:
+  - the system packages that handle the Settings, app-info, permission-request, permission-management, install, uninstall,
+    autofill-settings, credential-provider-settings, add-device-admin and managed-provisioning intents;
+  - the device-policy role holder;
+  - the packages the framework's configuration names for system UI and the credential selector
+    (`config_systemUIServiceComponent`, `config_credentialManagerDialogComponent`);
+  - a fixed fallback with the AOSP and Google names (`android`, `com.android.settings`,
+    `com.android.permissioncontroller`, `com.google.android.permissioncontroller`, `com.android.packageinstaller`,
+    `com.google.android.packageinstaller`, `com.android.systemui`, `com.android.credentialmanager`,
+    `com.android.managedprovisioning`, `com.android.devicelockcontroller`);
+  - Autobahn itself.
+
+  The list is a code constant plus what the device reports. It isn't a setting, and the app can't widen it. See
+  [target policy](../DECISIONS.md#5-target-policy).
+- **Input goes only into its own displays, never into a denied surface.** Touches, Back and key focus go only to displays the
+  companion made for this app (by pane id and generation), and a task moves only between two of them. If the hosted app opens
+  a denied surface on its display (Clock's button into Settings), the pane reports `AppLeft` as before and the app stops
+  forwarding. The companion refuses touch-downs, focus and moves on that display while the denied surface is on top. Back
+  still works, so you can leave the surface.
+- **No other app's task stays on a pane display.** The displays have to be public (see "Display flags" below), so any app can
+  launch onto one. A task whose app no pane intends is removed at the next poll (every 100–250 ms) and reported as
+  `FOREIGN_TASK`. If removal fails, it's tried again on the next polls, at most 3 times, then reported as "could not be
+  removed" and counted (`LiveCounts.evictionFailures`). Remembered ids are trimmed to tasks that still exist. The hosted
+  app's own task is never touched, and a denied surface (which gets no input) is left for you to go Back from, as above.
+
+You get a refusal as `PaneEvent.Error(code = Wire.ERR_REFUSED, refusal = "DENIED_SURFACE" | …)`. A refused open ends the
+pane in `Failed(failure = REQUEST_FAILED)` before a display or task is made, and is counted in `LiveCounts.refusedTargets`.
+`TargetPolicyTest` (JVM) covers each refusal; `T_TargetPolicyTest` runs them through the real companion.
+
+## The interface (`IWindowsCompanion.aidl`), call by call
+
+| Call | What it does | Platform capability it relies on (held by the shell user) |
+| --- | --- | --- |
+| `info` | version, protocol, uid, pid, API level, capabilities | none |
+| `openPane` | trusted virtual display rendering into the app's `Surface`; keyboard policy local; starts the launcher activity or named component | `createVirtualDisplay` with `TRUSTED` (`ADD_TRUSTED_DISPLAY`); `IWindowManager.setDisplayImePolicy` (`INTERNAL_SYSTEM_WINDOW`); `IActivityManager.startActivityAsUserWithFeature` + `ActivityOptions.setLaunchDisplayId` (launch on another display) |
+| `setSurface` | new surface, or none (suspended) | `VirtualDisplay.setSurface` (display owner) |
+| `explainPicture` | whether the window on top of a pane that went dark is marked secure (`EV_PICTURE`); reads the window list, changes nothing | `dumpsys window windows` (`DUMP`) |
+| `resize` | size and density | `VirtualDisplay.resize` (display owner) |
+| `touch` (one-way) | one touch event, display pixels, touch actions only | `InputManager.injectInputEvent` + `InputEvent.setDisplayId` (`INJECT_EVENTS`) |
+| `focus` | key focus to the pane's top task | `IActivityTaskManager.setFocusedTask` (`MANAGE_ACTIVITY_TASKS`) |
+| `back` | Back into the pane | as `touch` |
+| `key` | one edge of a key that moves or presses focus: Tab, the directions, their centre, Enter, with or without Shift (protocol 6) | as `touch` |
+| `openLink` | a place or a route to the map app the pane was opened for, on the pane's display (protocol 6) | `IActivityTaskManager` start on the display, as `openPane` |
+| `moveTask` | top task of one pane onto another pane's display | `IActivityTaskManager.moveRootTaskToDisplay` (`MANAGE_ACTIVITY_TASKS`) |
+| `closePane` | removes the pane's tasks, then its display | `IActivityTaskManager.removeTask`; display flag `DESTROY_CONTENT_ON_REMOVAL` |
+| `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
+| `exit` | releases everything and ends the process | none |
+
+Since companion 1.4.0, `touch` only queues the event on the pane's input lane and returns. `resize`, and a `setSurface` with
+another size, make the pane settle. `focus` is skipped when the pane's display already has focus
+(`getFocusedRootTaskInfo`). `liveCounts` also carries per-pane gesture counts, the move relayouts and the `dumpsys` runs
+(see "Input delivery").
+
+**Polling and `dumpsys input`.** The companion polls `getAllRootTaskInfosOnDisplay` for the activity on top every 250 ms, or
+every 100 ms while a pane waits for its window. To find out whether that window takes touches yet, it reads `dumpsys input`
+as the shell user (read only), and only while a pane waits for a new top activity or settles. It runs at most once per 100 ms,
+by one caller at a time, from the monitor thread or a diagnostics thread, never from a binder thread or an input lane. The
+process is killed after 2 s (`DumpsysSource`, `Platform.dumpsys`). These bounds matter because each run holds the input
+dispatcher's lock while it prints (an inference from AOSP's `InputDispatcher::dump`).
+
+**Connecting** uses `IActivityManager.getContentProviderExternal` (`ACCESS_CONTENT_PROVIDERS_EXTERNALLY`) and
+`getRunningAppProcesses`.
+
+**Display flags:** `PUBLIC | OWN_CONTENT_ONLY | TRUSTED | SUPPORTS_TOUCH | DESTROY_CONTENT_ON_REMOVAL |
+TOUCH_FEEDBACK_DISABLED | OWN_FOCUS`. `ALWAYS_UNLOCKED` and `OWN_DISPLAY_GROUP` are left out on purpose, so panes don't show
+over the lock screen and follow the phone screen's power state (lock-screen observations:
+`docs/evidence/windows/emulator-api37-20261219-hardening/`).
+
+We tried dropping `PUBLIC` on 2026-12-19 (security review M2). An unrelated app could no longer see the pane display or launch
+onto it, and launch, frames, touch and the handover still worked. The keyboard didn't: the input method's window can't go on
+a private display, so a text field got focus and the keyboard never showed (`C_ProbePaneTest.t3`). So the flag stays, and the
+companion evicts foreign tasks instead (above).
+
+**Events** (`IWindowsHostEvents.aidl`, one-way) carry pane id and generation: attached, launched, top, resized, suspended,
+resumed, task moved, error, closed, first touch, input declined (protocol 3), picture (protocol 4); plus "companion exiting"
+and "companion ready". "Top" also says whether the app's window takes touches yet and why not. The app drops events of any
+generation other than the pane's current attempt. On the wire, the app's generation `g` is sent as `2g` (first attempt) and
+`2g + 1` (its one automatic retry), so a retry is newer to the companion and `g + 1` is newer than both. The app's API only
+ever shows `g`.
+
+**Keys into an app (companion 1.7.0, protocol 6; simulated, not run on a device).** `AppPaneView.key` and
+`AppPaneController.key` send the car's knob input to the app in a pane, behind the same interaction gate as a touch.
+`PaneKeys` accepts only keys that move the focus or press what has it: nothing that types, and none of Android's own keys. A
+denied surface on top refuses a press, but its release always goes through. An app that draws its own controls without
+Android focus can't be operated with the knob.
+
+**Handshake (protocol 2, now 6: companion 1.7.0).** The app answers the companion's hello, but reports the mode as `On` only
+after `onCompanionReady`. The companion sends that once it has the app's event channel and admits its calls (in that order).
+If no ready arrives, the app retries `info` (answered only once the companion admits it) for up to 10 s, then shows
+`Lost(HandshakeFailed)`. When the app's process ends, the companion closes its gate again, so a new process has to complete
+its own handshake. An event with nowhere to go is logged and counted (`liveCounts().eventsDropped`).
+
+**Platform differences.** All version-specific calls are looked up once in `companion/Platform.kt`, the only file with
+reflection on platform internals (lint's private-API checks are suppressed there, with the reason). A failed lookup names the
+capability and the reason. If an essential one is missing, the app shows `Unsupported` with that text.
+
+A call can also match by name and count but have a different signature on some build (`IllegalArgumentException` from
+`invoke`, or a `LinkageError` such as `NoSuchMethodError` from inside the framework). That becomes a typed `PlatformMismatch`
+(`ERR_UNSUPPORTED` to the app; `HiddenCalls`). The keyboard policy then reports itself unavailable instead of throwing, a lane
+or the monitor logs it and goes on, and closing a pane releases its display even when removing its task throws
+(`PaneRelease`).
+
+An app of protocol 3 refuses a protocol 2 companion left running from an older install (`Lost(CompanionOutdated)`): run the
+new command. The APK-path check refuses it as well.
+
+## Pane states
+
+`Requested → Attached → FrameSeen → AppConfirmed → Interactive ⇄ Settling`, then `Suspended`, `Failed(reason, failure)`
+or `Closed`.
+
+```mermaid
+stateDiagram-v2
+    Requested --> Attached
+    Attached --> FrameSeen
+    FrameSeen --> AppConfirmed
+    AppConfirmed --> Interactive
+    Interactive --> Settling: resize, a surface of another size, a task moved here
+    Settling --> Interactive: the window settled on the new size
+    Settling --> Failed: NOT_SETTLED, after one retry
+    Interactive --> FrameSeen: the app left
+    Interactive --> Suspended: no surface
+    Suspended --> Attached: a surface again
+```
+
+A frame counts when the pane's own surface (PixelCopy of Autobahn's `SurfaceView`) isn't one uniform color. The app is
+confirmed when the companion reports the intended package's activity on top and visible. Touch is forwarded only in
+`Interactive` and while the interaction gate allows it. Another app on top (`AppLeft`) drops the pane back to `FrameSeen`.
+
+**`AppLeft` says covered or gone (2026-12-19).** Check `PaneEvent.AppLeft.reason` before you reopen an app:
+
+- `CLOSED`: nothing of the intended app is left on the pane's display (left with Back, finished, replaced). This is the only
+  reason to open the app again.
+- `COVERED`: another screen is on top of its task.
+- `DENIED_SURFACE`: that screen is a denied surface (Settings, a permission dialog).
+
+For the last two the task is still there. Back returns to it, and the pane becomes `Interactive` again by itself in the same
+generation. Stock Clock showed why this matters: its notification banner opens Settings' notification page inside the pane.
+The app treated that `AppLeft` as a closed app and started a new generation, which restarted Clock (`W_ClockLeavesTest`). The
+companion never removes a task of the intended package; eviction only removes other apps' tasks, and never a denied surface.
+
+**Declined input is reported (2026-12-19).** Input that doesn't reach the app comes back as
+`PaneNotice.InputDeclined(paneId, generation, input, reason, suppressed)`, on `AppPaneView.onNotice`,
+`AppPane(onNotice = …)` and `WindowHost.notices`. `input` is `touch`, `back`, `focus` or `move`. `reason` is one of:
+
+- `INTERACTION_GATE`: the caller's gate said no.
+- `NOT_INTERACTIVE`: starting, or no surface.
+- `APP_LEFT`: the intended app is covered or gone.
+- `DENIED_SURFACE`: the companion refused input into a denied surface.
+- `SETTLING` (since protocol 3): the pane is `Settling`.
+- `NO_TARGET` (since protocol 3): the input dispatcher found no window for the touch-down, or the end of a delivered gesture
+  was lost.
+- `BACKLOG` (since protocol 3): a pane's input queue was full, or the touch-down was more than 300 ms old when it was about
+  to be injected.
+
+Touches outside the app's area (insets) aren't reported. You get at most one notice a second per pane id. Declines in between
+are added to the next notice's `suppressed` count, or to a trailing notice once the second has passed, so the notices plus
+their `suppressed` count every decline exactly once (`DeclineLimiter`; `WindowHost.inputsDeclined` counts them all).
+
+**The interaction gate fails closed and is live (2026-12-19).** Every touch event, Back and key-focus request to the hosted
+app is **denied until you allow it**: `AppPaneView.interactionAllowed` is false until set, and
+`AppPane(interactionAllowed = …)` defaults to false.
+
+Prefer a live check: `AppPane(interactionAllowedProvider = { policy.permits(monitor.decision.value) })` (or
+`AppPaneView.interactionPolicy`). It's asked at the moment of every forwarded event, and once a frame while a gesture is being
+forwarded, so a change needs no recomposition. If you set it, it alone decides, and if it throws the answer is "deny".
+
+When it turns false mid-gesture, the app gets `ACTION_CANCEL` at once and nothing more of that gesture. If you already know the
+condition changed, call `AppPaneView.reevaluateInteraction()` to cancel immediately. Declined touches, Backs and focus
+requests are reported as `PaneNotice.InputDeclined(reason = INTERACTION_GATE)` (above). `S_InteractionGateTest` flips the gate
+mid-drag (with and without a following move) and taps, Backs and focuses while it denies.
+
+**Interactive means a touch will land (fixed 2026-12-19).** "Intended app on top and visible" is already true while the app's
+starting window (splash) covers it, while its own window is still `NOT_VISIBLE` to input, and while the opening animation
+still moves it. The activity's input sink takes a touch at that point, and the injection reports no error. On the emulator, a
+touch handed to the pane view as the next main-thread task after `Interactive` was lost in **200 of 200** launches
+(`Q_FirstTapStressTest`, route `view`). A finger injected from a test thread arrived late enough to land, which is why
+`C_ProbePaneTest` saw it only once.
+
+The companion now confirms the app only when the input dispatcher lists its window as touchable, no starting window is on the
+display, and the window is at rest (its frame is the whole display or unchanged since the previous look). Afterwards 800 of
+800 first taps landed (200 + 200 at the earliest instant and 0–50 ms later, on both routes). The wait held the pane back by a
+median 0.52 s (p95 0.80 s). If the dispatcher's text can't tell, the older rule applies (intended app on top and visible, a
+frame seen) and the companion logs it. See "The `dumpsys input` parser" below; until companion 1.3.1 this held only for text
+with no `inputConfig` at all.
+
+To debug a lost first tap, read `PaneNotice.FirstTouch(TouchReport)` (`AppPaneView.firstTouch`), sent for every pane's first
+touch-down. It has: delivered, time after `Interactive`, task focused and running, the dispatcher's focused window and last
+focus request, the app window's input state and frame, a starting window, and `problem(…)`, the first reason the touch may not
+have landed (also logged).
+
+**Input delivery (companion 1.4.0, protocol 3; simulated, implemented but unverified on a device).** Until companion 1.3.1,
+the fix for a tap after a resize held a touch-down on the binder thread for up to 1.5 s and re-sent an undelivered one for up
+to 1.5 s more. All panes' one-way `touch` calls arrive on one binder node one after another, so that hold delayed every later
+touch of every pane, and the backlog then went in at once with its old timestamps. Up and move were injected without waiting
+for a verdict, so a lost up was invisible.
+
+That matches the signature of the 15-of-30 endurance failure
+([evidence, note 1](../docs/evidence/app/emulator-api37-20261219-d/README.md)), and the JVM test
+`PaneInputTest.noStaleTimestampBurstAfterAResize` reproduces it against the old logic. We previously blamed a transition
+snapshot with no input channel for dropping the first tap. That run contradicted it (taps landed through two listed
+snapshots), so that explanation is withdrawn. Now:
+
+- **Settling is a pane state.** Every size change (a resize, a surface of another size, a task moved onto the display, the
+  move relayout) re-arms readiness. The companion reports `inputReady = false, settling = true` until the existing rule
+  (touchable, no starting window, nothing without an input channel above it, at rest) holds again on the new size. The pane is
+  `PaneState.Settling` meanwhile, and a touch-down is **declined and reported** (`SETTLING`), never held or delivered late.
+  The pane returns to `Interactive` by itself. If it doesn't within `PaneDeadlines.settleMillis` (5 s), the surface is sent
+  once more, then the pane fails with `PaneFailure.NOT_SETTLED`.
+- **One ordered lane per pane, on both sides** (`SerialLane`). In the app, a pane's two-way calls and its touches go out in the
+  order made, so a touch never overtakes the resize before it. One pane's slow call (an open that waits for the keyboard
+  policy) never delays another pane. In the companion the one-way `touch` only queues and returns; the pane's events and its
+  resize, surface, focus, move and close run on the pane's own lane. Both queues are bounded (64 events). An overflow drops
+  the whole gesture, reported once as `BACKLOG`, with a cancel when its down was already sent. The app counts what it dropped
+  in `WindowHost.gesturesDroppedHere`.
+- **A gesture is delivered whole or not at all** (`PaneInput`). The touch-down and the final up or cancel wait for the
+  dispatcher's verdict (`INJECT_WAIT_FOR_RESULT`); moves don't. A down that no window took drops the rest of the gesture,
+  reported once (`NO_TARGET`), and is never re-sent. A gesture that can't finish (a resize, a suspend or a close mid-gesture, a
+  lost up, a new down before the up) ends with a confirmed `ACTION_CANCEL`, so the app is never left with a pointer down. When
+  the interaction gate closes between down and up, the pane view sends the cancel and the companion injects it confirmed.
+- **One focus request per gesture**, from the pane view, right after the down on the same lane (Home no longer sends a second
+  one). The companion skips it when the focused root task is already on the pane's display.
+- **Accounting.** For every pane id the companion counts the gestures it received (`forwarded`), `delivered` (down and up
+  confirmed), `declined` by reason, `abandoned` (the down reached the app, the gesture ended with a cancel) and `inFlight`.
+  `delivered + declined + abandoned + inFlight == forwarded` always holds (`InputCounts.isConsistent`). Read them with
+  `WindowHost.inputCounts(paneId)` or `LiveCounts.input`; to measure a test window, subtract two readings. A touch for a pane
+  generation that isn't current is counted as declined `NOT_INTERACTIVE`. The pane view's `gesturesForwarded` equals the
+  companion's `forwarded` plus `WindowHost.gesturesDroppedHere`.
+
+**The `dumpsys input` parser and its fallback (protocol 3; simulated).** Until companion 1.3.1, only a dump without
+`", inputConfig="` counted as unreadable. A window line with one more field, or with quoted names as AOSP 13 and 14 print
+them, matched nothing, so the pane stayed "no window listed" and failed at `NOT_CONFIRMED` instead of using the fallback.
+
+`TouchDiagnostics` now reads any `N: name=…` line that carries a `displayId=N` field anywhere (quoted or not, a token hash or
+`Window{… u0 …}` around the name, fields in any order or added, AOSP 13's `visible=`/`flags=` instead of `inputConfig`). When no
+line of the pane's display can be read, the answer is **unknown** and the older rule applies. "No window of the app is listed"
+for 3 s also counts as unknown. `TouchDiagnosticsTest` covers AOSP 13, 14, 15 and 17 styles, an extra field, `Window{}` names
+and a Samsung-like dump with launcher, `SplitRoot` and `Desk` windows on display 0. We haven't seen the exact One UI 9 text.
+
+To capture what the parser sees, run `adb logcat -s AutobahnWindowsDiag:I`. It logs once per pane generation at its first look,
+and once whenever the text couldn't tell. For the pane's display you get the sections found, how many lines name the display,
+and per window line its field names, input state and frame. Every window name is reduced to a package (`pkg/…`) or a kind
+(`transition snapshot`, `<other window>`).
+
+**The 1 px relayout after a task move (changed in companion 1.4.0).** On one API 37 emulator, input still listed a moved app's
+windows on the old display and dropped touches on the new one until the app laid out again. The companion used to resize the
+target display 1 px and back on every move: two size changes, so two recreations of an app that doesn't handle them. Now it
+does that only when, about 200 ms after the move, `dumpsys input` still lists the moved app on the old display or can't tell,
+and counts it (`LiveCounts.relayouts`). We haven't measured whether retail builds need it at all.
+
+**A recreated host activity keeps its panes (simulated).** If a pane view is released because its activity is being recreated
+(`isChangingConfigurations`: rotation, a window resize or dark mode in an activity that doesn't handle them,
+`Activity.recreate()`), the pane is suspended, not closed. The companion keeps the display and the app's task. The new
+activity's view takes the pane back with its new surface when it binds the same pane id and generation
+(`PaneNotice.Reattached`, `WindowHost.reattached`). The app isn't started again and keeps its state.
+
+If no view takes it within `PaneDeadlines.reattachMillis` (5 s), it's closed like any other release
+(`WindowHost.reattachExpired`): the companion releases the display and removes the app's task. A view that binds the same pane
+id and generation later opens a new pane. If the mode isn't on, a release closes the pane at once instead of parking it.
+
+Every park has its own grace timer (a token from `PaneOwnership.park`), and only that timer can close it. A park that ends
+another way (taken back, replaced by a newer generation, discarded, released) cancels it; parking again while parked keeps the
+first deadline. A parked pane that ends by itself is forgotten at once and its timer cancelled. When the companion goes away,
+it stays `Failed` with `COMPANION_GONE` (it isn't counted as expired and nothing is sent to a later companion).
+
+Before the grace-timer fix, the timer of an earlier park could end a later park of the same pane id and generation. After a second
+rotation within 5 s, it closed the pane before its own grace ran out. After the pane was closed and opened again, it closed
+only the earlier, already closed session, and the later pane's display and task stayed open on the companion until Autobahn's
+process ended (seen on the Galaxy Tab S11 run above). Before parking existed, every such recreation closed the pane and the
+companion removed the app's task.
+
+When Autobahn's process ends, the companion still releases every display and removes the panes' tasks (the death notice of its
+event channel, `releaseAll`). A removal that throws no longer keeps the display.
+
+**A pane the host still has a place for is kept, too (simulated).** `AppPane(keepWhenReleased = { … })` is asked when the pane
+leaves the composition. Return true (with an activity that isn't finishing) to park the pane the same way for
+`PaneDeadlines.keepMillis` (10 min). A stand-in replaces the released view (`ParkedOwner`), so no window is held for it. The
+display has no surface meanwhile, and the app is stopped like one in the background.
+
+Then tell the host what you still need: `WindowHost.keepOnly(id to generation)` closes a kept pane whose window was closed in
+the meantime, and `releaseKept()` closes them all to give memory back. `keptOutOfSight` counts them.
+
+Autobahn keeps apps this way while Settings or the car companion page is open and when the car display goes away. It lets them
+go when Android reports memory pressure or `MemoryInfo.lowMemory` is set. It checks that every 15 s while any is kept
+(`panes/KeptApps.kt` in `:app`), because Android 14 and later no longer report it to an app in front. When a layout change
+shows the same app in another window, Autobahn binds that window with the app's old pane id and generation (`AppPaneTracker`),
+so it's a handover.
+
+Android hides an app whose display has no surface. So from the suspend until the app is seen again, `PaneMachine` doesn't treat
+"not visible" as the app leaving; its task being gone still counts. An app that doesn't come back within the confirm deadline
+fails with `NOT_CONFIRMED`. An app that ends underneath another screen is now reported as `CLOSED` after `COVERED`; before, you
+only got `COVERED`.
+
+**A place or a route in the pane (companion 1.7.0, protocol 6; simulated, not run on a device).**
+`WindowHost.openLink(paneId, generation, links)` hands the pane's app the first link it accepts, on the pane's display, and
+says which one Android started. The companion (`openLink`) takes only `geo:`, `google.navigation:`, `waze:`, `om:` and
+`osmand.api:` links of at most 2,000 characters without spaces or control characters (`RequestRules.checkLink`), only for the
+app the pane was opened for, and only through an exported activity the target policy allows. It never logs the link. A refusal
+opens nothing, and Autobahn then uses the phone.
+
+**An app that may not be shown says so (companion 1.5.0, protocol 4; simulated, not run on a device).** An app can mark a
+window secure (`FLAG_SECURE`: banking, private tabs, some players). Android draws black in its place on every display that
+isn't secure, including a pane's. This module can't show those windows; it only detects them:
+
+- Before a pane first counts as ready, the companion looks once at `dumpsys window windows` (read only) for the topmost shown
+  window of the app on the pane's display and its `fl=` flags (`SecureWindows`). That adds one dump (100 to 300 ms) to each
+  start.
+- After that, the pane view copies 32 by 32 pixels of its own surface every 3 s. Only when they're one plain dark color does it
+  ask the companion why (`explainPicture`, answered by `EV_PICTURE`), at most every 30 s while it stays dark (`PictureRules`).
+  The answer comes from the window's flag, never from the darkness, so a dark app keeps working. Text the parser doesn't know,
+  or no answer, counts as "not secure".
+- An app that is secure from the start fails with `PaneFailure.PROTECTED` and is closed. One that shows a secure screen later
+  keeps running, and the pane reports `PaneEvent.Protected(on)` until something can be seen again. Autobahn then says "This app
+  can't be shown in a window" with Open on phone, and Back or Try again.
+
+Not covered: a player that protects only its video surface and leaves the window itself unmarked (the rest of the app
+shows, the video is black), and the exact text of manufacturers' dumps.
+
+**Every stage has a deadline** (`WindowHost.paneDeadlines`, `PaneDeadlines`):
+
+| Stage | Deadline | Failure |
+| --- | --- | --- |
+| On screen and laid out, but no drawing surface | 5 s | `NO_SURFACE` |
+| Requested, but not attached | 5 s | `NOT_ATTACHED` |
+| Attached, but no real frame | 8 s | `NO_FRAME` |
+| A frame, but the intended app never confirmed on top | 10 s | `NOT_CONFIRMED` |
+
+The first missed deadline of a generation triggers **one** automatic retry, reported as `PaneNotice.Retrying(failure, reason)`
+and counted in `AppPaneView.retries` and `WindowHost.automaticRetries`. Before the app was ever confirmed, that's a new
+attempt; after that only the surface is sent again, and the app is never restarted. The second miss ends in `Failed` with that
+`PaneFailure` and the sentence, and whatever the attempt made on the companion is closed.
+
+So no pane stays in `Requested`, `Attached` or `FrameSeen` by itself. The lasting states are `Interactive`, `Suspended` (no
+surface: off screen, screen off) and `FrameSeen` after you open another app in the pane. A view that isn't on screen hasn't
+asked for anything yet and has no deadline. `PaneState.Failed(reason)` keeps compiling; `failure` defaults to `OTHER`.
+
+**Two views, one pane id** (the phone's window and the car's `Presentation`): binding never throws, on any thread.
+
+| A view binds … | Result |
+| --- | --- |
+| a newer generation than the one shown elsewhere | it replaces the older one (closed; its app task goes); the older one's view shows "Showing on another display"; `PaneNotice.Replaced` |
+| the same generation shown by another view | **handover**: the app's display is pointed at the new view's surface (`setSurface`), the app is not started again and keeps its state; the earlier view shows "Showing on another display"; `PaneNotice.HandedOver` |
+| (the newer view lets go: `release()`, or a bind to something else) | the pane goes back to the earlier view if it is still bound to it (`PaneNotice.HandedBack`); otherwise it is closed |
+| an older generation than the one shown | ignored and counted (`WindowHost.olderGenerationsIgnored`); that view shows "Showing on another display"; `PaneNotice.OlderGenerationIgnored` |
+| a negative pane id or a generation above 1073741823 | ignored; `PaneNotice.InvalidBinding` |
+
+Binding the same values again does nothing, so two composed hosts never pull a pane back and forth. To take it back, call
+`AppPaneView.claim()`. Notices go to `AppPaneView.onNotice`, `AppPane(onNotice = …)` and `WindowHost.notices`. A handover keeps
+the companion's display, so the app is resized to the new view's size. As on any resize, Android recreates an app that doesn't
+handle the configuration change itself.
+
+**Why a pane could stay `Requested` (fixed 2026-12-19).** `AppPaneView` shows its `SurfaceView` when the mode turns on. Inside a
+Compose `AndroidView`, the `SurfaceView` got its size in a layout pass that ran during the window's draw, after the pre-draw in
+which a `SurfaceView` creates its surface. With nothing else changing on screen, no further frame came: no surface, no
+`surfaceChanged`, and the pane was never requested (`launchRequests` stayed 0). On the emulator this happened in 10 of 10 runs
+when the companion was started while a pane was already on a still screen. It also happened some of the time in the app, where
+other drawing often hid it.
+
+The view now asks for one more frame when its `SurfaceView` is laid out without a surface (10 of 10 interactive afterwards,
+`M_FirstPaneAfterConnectTest`), and the `NO_SURFACE` deadline covers anything else that keeps a surface from appearing. We also
+fixed the mode turning `On` before the companion had finished its side of the handshake (see above).
+
+## Using it from the app
+
+```kotlin
+val host = WindowHost.get(context)              // one per process
+host.mode                                       // StateFlow<ModeState>: Off, Connecting, On(version, caps), Lost(reason), Unsupported(reason)
+host.stopCompanion()                            // Turn off
+host.guide                                      // EnableGuide: command, steps, turnOff, description, stopCommand
+
+AppPane(paneId = 1, generation = 1, target = PaneTarget("com.android.deskclock"),
+    onOpenGuide = { /* show TurnOnAppWindowsPage */ }, modifier = Modifier.size(480.dp),
+    interactionAllowedProvider = { policy.allowsAppInput() },   // asked per event; default: denied
+    displayParams = PaneDisplayParams(densityDpi = null),
+    controller = rememberAppPaneController(), onEvent = { e -> /* PaneEvent */ },
+    onNotice = { n -> /* PaneNotice: handed over / back, replaced, ignored, retrying */ },
+    look = PaneLook(/* colours, px */), cover = PaneCover("Couldn't start this app", action = "Try again"),
+    onCoverAction = { /* bump the generation */ })
+host.paneDeadlines = PaneDeadlines()             // the stage deadlines, settling and the re-attach grace (main thread)
+host.inputCounts(paneId)                         // InputCounts (blocks): delivered + declined + abandoned + inFlight == forwarded
+AppWindowsChip(mode, onClick = { /* open the page */ })
+appWindowsStateWord(mode)                       // "On", "Off", "Starting", "Needs restart", "Not supported"
+TurnOnAppWindowsPage(host.guide, mode, onTurnOff = host::stopCompanion)   // shizuku = rememberShizukuController(apk) by default
+ShizukuController(gateway, apkPath, scope)      // state: StateFlow<ShizukuState>; attach, detach, refresh, onMode, allow, turnOn, openShizuku
+```
+
+`WindowHost.displayOf(paneId, generation)` tells you which display a pane's app runs on. You can call it from any thread. It
+has an answer once the app was seen there, until it's out of sight, ended or replaced. The assistant uses it to read and
+operate an app in its window.
+
+`AppPaneView` is the same pane as a `View` (`bind`, `back`, `focusApp`, `moveTaskTo`, `release`, `claim`, `isShownElsewhere`,
+`retries`). You can use it in an `Activity` and in a `Presentation` on a `VirtualDisplay` Autobahn owns. The app's pixels are
+then part of that display's output, and a touch dispatched to the presentation in that display's coordinates reaches the app.
+
+**What a pane says when its app is not on screen (`PaneSays`).** The pane shows the app's real icon and name, one line, and up to
+two buttons. The line says that the app is starting (until its first picture), that it failed, that App windows is off (with
+Turn on), or that the pane is on another display.
+
+To show your own message, use `AppPane(cover = PaneCover(…))`. It replaces the pane's own words and can also cover a running app
+without affecting it. Autobahn uses it for Try again in a failed window (`panes/WindowCover.kt` in `:app`). Set your colors and
+sizes with `look = PaneLook(…)`; Autobahn's buttons are 56 dp on a phone and 76 dp on a car display. The cover takes every touch
+on it.
+
+**While the phone is locked**, apps in panes neither draw nor take touches (seen on the emulator, see
+`docs/evidence/windows/emulator-api37-20261219-hardening/`), and this module doesn't change that. Autobahn
+(`panes/PhoneLock.kt` in `:app`) shows "Unlock your phone" in the car display's windows meanwhile, and doesn't count an app that
+only went out of sight as closed. When you unlock the phone, it retries the panes that failed meanwhile, and after 3 s those
+whose app hasn't come back. Simulated only: JVM tests with a fake lock.
+
+The interface calls the companion "the helper"; code and logs keep the name. App icons and names come from the package manager,
+read off the main thread because it hits the disk, and cached for the last 32 packages (`IdentityCache`; an app that isn't
+installed is asked again next time). Until it answers, the placeholder shows no icon and the document's label or the package
+name.
+
+The library's manifest adds the companion's provider, Shizuku's provider and a `<queries>` entry for the Shizuku app (above). Add
+`<queries>` to your app's manifest for the apps it shows.
+
+## Android versions
+
+| API | Status |
+| --- | --- |
+| 37 (Android 17) | Observed on the emulator and one retail tablet |
+| 31–36 (Android 12–16) | Untested. The calls used exist from Android 12 by name; behaviour may differ |
+| 29–30 (Android 10–11) | Untested and **not supported yet**: top-activity reporting, moving tasks and the keyboard policy use Android 12+ calls; the companion reports them missing and the app shows `Unsupported`. The APK installs (`minSdk` 29), but Autobahn cannot get past App windows setup |
+
+## Possible future work (not built)
+
+A keyboard that types into panes without the system keyboard.

@@ -1,0 +1,14 @@
+# Synthetic data only. The link drops in the middle of a drive and stays silent. The car surface is released only
+# at 120 s, by an explicit event: silence alone never ends a session.
+@format autobahn-timeline 1
+@name disconnect mid-drive
+
+0 link up s1
+0-5000/1000 gear drive car
+0-5000/1000 speed 50 car
+5000 link down s1
+5000 mark dropped
+12000 mark silent
+60000 mark a-minute-later
+120000 link released s1
+120000 mark released

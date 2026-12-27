@@ -1,0 +1,11 @@
+# Synthetic data only. A sensor gap in the middle of a drive, then data resumes while still driving: nothing may fire.
+@format autobahn-timeline 1
+@name gap then data resumes while still driving
+
+0 link up s1
+0-5000/1000 gear drive car
+0-5000/1000 speed 40 car
+12000 mark gap
+15000-20000/1000 gear drive car
+15000-20000/1000 speed 40 car
+20000 mark resumed

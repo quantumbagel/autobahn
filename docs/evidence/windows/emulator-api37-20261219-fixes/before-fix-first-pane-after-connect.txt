@@ -1,0 +1,580 @@
+===== run 1
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4426, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20037
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40072
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.531
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 2
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4519, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20042
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40080
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.431
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 3
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4614, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20040
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40070
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.282
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 4
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4706, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20043
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40085
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.325
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 5
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4800, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20044
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40095
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.299
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 6
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4896, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20030
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40030
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.334
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 7
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 4993, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20055
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40064
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.265
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 8
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 5088, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20037
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40047
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.257
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 9
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 5181, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20044
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40055
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.264
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+
+===== run 10
+companion start: autobahn-appwin: starting companion 1.0.0 (uid 2000, pid 5274, Android API 37) | autobahn-appwin: connected | autobahn-appwin: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn.windows.test, uid 10159)
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest:
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	READY	Off
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	states	[Requested]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	final	Requested
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToLeavingRequested	20047
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	msFromOnToInteractive	40047
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	launchRequests	0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=M_FirstPaneAfterConnect	errors	[]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: stream=
+Error in aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest):
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+INSTRUMENTATION_STATUS: test=aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 42.298
+There was 1 failure:
+1) aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest)
+java.lang.AssertionError: the pane left Requested: [Requested]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.quantumbagel.autobahn.windows.M_FirstPaneAfterConnectTest.aPaneOnScreenWhenTheCompanionConnectsIsAttachedWithoutAnyRetry(M_FirstPaneAfterConnectTest.kt:58)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+

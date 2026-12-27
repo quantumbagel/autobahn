@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Permissions, and why:
+  - INTERNET: requests to the AI provider, search and places endpoints the person entered. With the assistant off,
+    or before a provider is set up, no request is made; Home and projection work fully offline.
+  - RECORD_AUDIO: speech input. Asked at run time only when the person first presses Talk; denying it leaves typed
+    conversation working.
+  - MODIFY_AUDIO_SETTINGS: communication mode and speaker routing during opt-in duplex Talk.
+  The <queries> entries are package-visibility declarations (no QUERY_ALL_PACKAGES): launcher activities and media
+  browser services for the app catalog, the speech recognizer and text-to-speech services, and map apps for geo: and
+  navigation links.
+  Both services are declared disabled. Autobahn enables a component only when the person opts in on its own settings
+  page; the person then grants it in Android's settings. Neither is needed for anything else.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Media sessions of other apps (play, pause, observe). Never reads notifications. Off until opted in. -->
+        <service
+            android:name=".ports.MediaAccessListenerService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/media_access_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Assisted control: operates apps the person granted control for, on the phone's display and in windows. Off until opted in. -->
+        <service
+            android:name=".control.AssistedControlService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/assisted_control_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/assisted_control_service" />
+        </service>
+    </application>
+
+</manifest>

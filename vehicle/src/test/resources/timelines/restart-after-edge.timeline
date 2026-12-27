@@ -1,0 +1,24 @@
+# Synthetic data only. The rule fires at 5 s. The process restarts at 8.5 s (in-memory state is lost, the run ledger
+# survives) and the link layer re-announces the same session. Repeated Park samples must not run it again; a genuine
+# second drive-then-park afterwards must (edge 2 of the same session).
+@format autobahn-timeline 1
+@name process restart between the edge and repeated samples
+
+0 link up s1
+0-3000/1000 gear drive car
+0-3000/1000 speed 40 car
+4000-8000/1000 gear park car
+4000-8000/1000 speed 0 car
+5000 mark fired
+
+8500 restart
+8500 link up s1
+9000-14000/1000 gear park car
+9000-14000/1000 speed 0 car
+14000 mark repeated
+
+15000-17000/1000 gear drive car
+15000-17000/1000 speed 40 car
+18000-22000/1000 gear park car
+18000-22000/1000 speed 0 car
+22000 mark second-edge

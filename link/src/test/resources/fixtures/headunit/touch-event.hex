@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Input report: one finger down.
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+80 01  # message id 0x8001
+08 95 9a ef 3a  # 1 varint 123456789: timestamp (head unit units)
+1a 0e  # 3 message (14 bytes): touch event
+  0a 08  # 1 message (8 bytes): pointer
+    08 e8 06  # 1 varint 872: x
+    10 e8 02  # 2 varint 360: y
+    18 00  # 3 varint 0: pointer id
+  10 00  # 2 varint 0: action index
+  18 00  # 3 varint 0: action: down

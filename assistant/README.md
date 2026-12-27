@@ -1,0 +1,501 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# `:assistant`: one conversation for speech and typed text
+
+Pure Kotlin/JVM, with no Android and no HTTP client. It depends on `:core`, `:vehicle`, coroutines and
+kotlinx-serialization. Layout edits go through `:core`'s `ScreenEditor`; driving checks and automations go through
+`:vehicle`. Anything networked or Android-specific is a port with a deterministic fake, so the whole module runs on
+virtual time.
+
+Test with `./gradlew --offline :assistant:test`. Benchmark with `./gradlew --offline :assistant:benchmark`.
+
+## Package map (`dev.quantumbagel.autobahn.assistant`)
+
+| Package | Main types | Role |
+| --- | --- | --- |
+| `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
+| `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
+| `tool` | `Tool`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
+| `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
+| `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "smaller", taps. |
+| `gate` | `Gate`, `GateStage`, `AppPermissions`, `Grant` | Deterministic checks outside the model. |
+| `prompt` | `PromptBuilder`, `Disclosure` | Instructions built from the registry, and what a provider may see. |
+| `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
+| `dashboard` | `DashboardHost`, `ScreenView`, `OutcomeWatcher` (`fromEditor`) | The live screen (by display shape) of the display the request came from, and its editor. |
+| `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |
+| `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
+| `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
+| `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant. |
+| `port` | all port interfaces | What the Android app implements. |
+| `fake` (in `src/testFixtures`) | fakes of every port, `FixtureCorpus`, `AssistantRig` | Deterministic doubles for the benchmark and for the tests here and in `:assistant-android`. Never in a release build. |
+| `bench` (in `src/testFixtures`) | `BenchmarkFormat`, `BenchmarkRunner`, `LiveBenchmark` | The Autobahn assistant benchmark. |
+
+## One call, in order
+
+1. **Parse.** An unknown tool or malformed JSON returns `ERROR` and nothing runs. Required, typed and enum arguments are
+   checked here.
+2. **Resolve** reference arguments (`RefKind`) in code. An ambiguous or stale reference returns `NEEDS_CLARIFICATION`
+   and the turn ends with a question and candidates. Voice never picks an unverified result.
+3. **Check for duplicates.** If this task already made an identical change, the call returns `DUPLICATE` and doesn't run
+   again.
+4. **Gate** (`Gate.check`). The first failure wins:
+   - `AVAILABILITY`: the capability is switched on and its port is present.
+   - `APP_PERMISSION`: the per-app control grant. Denied by default, asked for once at the point of need (see below).
+   - `CONFIRMATION`: consequential calls go through `ConfirmationPort`, with text built in code that says exactly what
+     will happen. The user answers by touch or a spoken yes or no; the model can't answer. Pressing Talk doesn't cancel
+     a waiting confirmation.
+   - Availability and the grant are then checked again, since confirming takes time.
+5. **Execute** through `DrivingMonitor.guarded`, bounded by `toolTimeoutMs`. Driving state blocks nothing today:
+   `:vehicle` permits every capability in every state. Layout tools submit `EditRequest`s with the call's request id and
+   a base revision, so `:core` runs its own capability, driving, fit and revision stages and never applies a request
+   twice.
+6. **Drop late results.** If the task was stopped, ended, disconnected or replaced, its result is counted and dropped.
+7. **Disclose.** The result is filtered to declared fields. Outside text goes only into `data` envelopes, and app screen
+   text is withheld unless that app's `SHARE_SCREEN` grant is on.
+
+**What needs confirmation:**
+
+- starting or previewing navigation the user didn't ask for (a preview also opens a map app)
+- starting any route that would end one already running
+- starting playback the user didn't ask for
+- approving or deleting an automation, or deleting a named screen
+- sending a message or spending money
+- remembering a preference
+
+"Asked for" is a conservative check of the user's own words in this turn (`tools/PersonWords.kt`: English, plus the
+plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address
+made of words the user said. Words it doesn't recognize lead to a question, never an action.
+
+Inside an app (`InAppActions`), opening a tab, a list row or the app's search doesn't ask, and neither does closing a
+popup. Menu and dialog entries, switches, and any label with a word for money, messages, calls, deletion or an account
+do. Enter (`submit`) runs without asking only in a search field. Password, payment and system-permission nodes are never
+operated: the app-action run ends and hands over to the user.
+
+**Allowing an app.** The question (`ConsequenceKind.ALLOW_APP`) comes up when an app is first needed, and only if the
+app can be operated at all. A yes is the grant itself; it is saved and shown in settings. For `app_action` it also
+covers sharing that app's screen with the provider, and the question says so. If an app was allowed without its screen,
+say to search its library, `app_action` asks once more when it needs to read the screen. A no at that point only leaves
+the screen text out. A no, or a grant revoked mid-conversation, holds until the conversation ends.
+
+**Spoken answers.** `SpokenAnswer` matches the whole utterance in code as yes, no or neither. On neither, the question
+stays open and says so. The answer never becomes a message to the model. If the turn was spoken, the question is read
+aloud. Only Talk opens the microphone for the answer (`Microphone.talkForAnswer`).
+
+**"Without playing".** When the user says this (`PlayIntent.forbidden`), `PlaybackWatch` checks after every step of the
+turn and before its reply. An app that started playing is paused if it may be controlled, and the result says so either
+way. If playback can't be observed, the result says that once and doesn't claim silence.
+
+## Ports the Android app implements
+
+`ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`,
+`PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
+`OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+
+`CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
+them. If a port is missing, `StandardTools.registry` leaves its tools out.
+
+## What the Android port needs from the session and the ports
+
+- **Listeners.** `onTurn` and `onReplyText` are single slots: assigning replaces the listener, and they are called
+  first. `addTurnListener` and `addReplyTextListener` add more, each returning a `Subscription` (`close()` to leave). If
+  a listener throws, the others still run, then the first failure is rethrown.
+- **Transcript.** `addTranscriptListener` gets the recognized words of each _spoken_ turn (the microphone's utterance,
+  or `submit(UserInput.Speech)`), before the model sees them and before the turn can be cancelled. Typed text doesn't
+  come here. Show the transcript, but don't log it.
+- **Manual takeover.** `session.manualTakeover(pane)` stops automation bound to the pane and leaves the selection alone.
+  `tapPane(pane)` does that and also selects the pane.
+- **Navigation.** `NavigationResponse.Requested(app, guidanceObserved, shown)`: `shown` is `OPENED_ON_PHONE`,
+  `SHOWN_IN_PANE`, `PLACE_ONLY` (the place on a map with no route started; the reply says so and never claims guidance)
+  or `UNSPECIFIED` (the default, which leaves the reply unchanged). The result's facts carry `shown`.
+- **Permissions.** `AppPermissions(store: GrantStore = InMemoryGrantStore())` writes grants through and reads them back
+  when it is built. An unreadable store grants nothing, and a grant that can't be saved isn't made. A revoke always
+  takes effect and notifies first; then any storage error reaches the caller.
+- **Media search.** `playback_change` is `unchanged`, `changed` or `unverified`. If the app's playback state is
+  `UNKNOWN` before or after, it is **unverified**: `playback_unchanged` is null and the reply says so.
+- **Opening hours** (`PlaceHours.fromJson`) are read one weekday at a time. A day that is missing or has an unreadable
+  interval is unknown; the other days survive.
+
+## Adding a tool
+
+Implement `Tool`: name, description, `params` with `RefKind` for references, `capability`, `sensitivity`, optional
+`assess` for app/grant/driving/consequence, and `execute` returning a `ToolResult`. Register it with
+`StandardTools.registry(...).with(MyTool())`. The declaration, prompt line, resolution, gate and disclosure all come
+from the registry, so you don't touch the session or the prompt builder. `unit/ExtensibilityTest` shows this with
+`examples/TripCostTool`.
+
+## The dashboard by voice, and one Undo
+
+Besides placing, sizing, swapping and closing windows, full screen and saved layouts, you can ask to move a window along
+an edge (`layout_dock`), minimize or restore one (`layout_minimize`), pin or unpin an app (`rail_pin`), move the rail
+(`rail_position`), change the theme's mode (`theme_set`) and rename a saved layout (`screen_rename`). Each is one
+`:core` edit. Accent colour, text and icon size, the background and divider dragging are touch only.
+
+`layout_undo` takes back everything the last request changed, however many tools it used. Call it again for the request
+before that. The session tells each `ChangeAware` tool about every change as it takes effect, along with its turn.
+
+- The screen goes back through the editor's own Undo steps, so on-screen Undo continues from there. Where that would
+  lose an unsaved arrangement, the earlier revision is restored instead.
+- A renamed layout gets its old name back. Playback that was started, paused or skipped is put back.
+- Actions inside an app, a route already handed over, saved or deleted layouts and automations stay, and the reply names
+  them.
+- After a manual change, only that change is undone, and the reply says so.
+
+Gemini Live has it as the direct control `undo`. **Simulated** (`scenario/VoiceParityTest`).
+
+Each display has its own layout, so requests are remembered per display. "Undo that" works from either display and names
+the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed stays as it was and the reply says so.
+`theme_set` and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
+`set_theme` does. **Simulated** (`scenario/UndoOnEveryDisplayTest`).
+
+## The user's own player and places
+
+`media_control` without an app goes to `PlayerPort`, the player the user's playback keys control. No app has to be
+allowed for it. A player that won't show its library but can play by name answers a search with
+`MediaSearchResponse.ByName`; `media_search` then says nothing was found or checked, and the result isn't verified.
+
+`navigate` accepts the name of a saved place (`SavedPlacesPort`). `tools/SavedPlaces` matches it on the phone, for the
+model's calls and for commands handled without a model. If a route is running (`NavigationPort.routeRunning`), starting
+a new one always asks first.
+
+When several saved places match, the user sees the names and the model gets references scoped to that question. Choosing
+by reference always asks for confirmation. End, a disconnect, another such question or successful navigation retires the
+references. A tapped label still counts as the user's input. **Simulated** (`scenario/OwnPlayerAndPlacesTest`,
+`scenario/SavedPlaceChoiceTest`).
+
+## Without the model
+
+If the provider can't be reached (`FailureKind.NETWORK` or `TIMEOUT`, before anything was done), `session/LocalCommands`
+tries the sentence. It is English only and knows: open, put beside (or left, right, above, below), swap, close, full
+screen, switch layout, play, pause, next, previous, undo, and go to a saved place.
+
+These become ordinary tool calls, so names, grants, questions and "without playing" work as usual. Joined commands
+("open Maps and pause") run in order up to the first one it doesn't know, and the reply says the rest needs the
+assistant. Everything else fails as before, with a message about what still works. For a minute after a failure, known
+commands run right away without waiting for the provider to fail again. The reply mentions the simple-commands limit
+once per outage.
+
+The model isn't told later which places you named in the meantime. Its history gets one of `PlainResults`' sentences
+instead. **Simulated** (`scenario/WithoutModelTest`). Speech still needs a recognizer that works offline.
+
+## Local first
+
+With `AssistantSession.localFirst` (off by default in the library, on in the Android app), exact English commands for
+playback, undo, saved layouts and windows run without a task-model request. Examples: “Switch to my Desk layout”, “Swap
+the two windows”, “Make Calculator wider” and “Exit full screen”. A name must resolve to one visible pane, and a resize
+must match its split axis. This applies to typed, spoken and delegated turns. Saved workflows always run locally.
+
+With two sibling windows, “Swap the windows and make Clock bigger” and “Swap the two windows, then show Clock full
+screen” can also run locally, optionally after an explicit “Exit full screen, then …”. `LocalWindows` checks the entire
+sequence first, then `WorkflowRunner` verifies each edit before the next. One Undo covers all of them. This path never
+opens or closes anything, guesses a label or runs arbitrary compound commands. See `LocalWindowsTest` and
+`AssistantEfficiencyTest`. The savings are in [request counts and sizes](../docs/ASSISTANT_EFFICIENCY.md).
+
+Everything else goes to the model whole:
+
+- unresolved compounds, unfinished sentences and questions
+- anything that might answer a pending question
+- "play NAME", and "play" or "next" while something is chosen or listed
+- undo after a request that was cut short
+- an app name that isn't exactly one installed app seen to play media
+
+Local commands use the same gate, grants and tools as a model's call. If one fails, the model isn't asked to repeat it.
+The words and a `PlainResults` sentence stay in the history, so the provider sees them with its next request.
+**Simulated** (`scenario/LocalFirstTest`).
+
+## Remembering a workflow
+
+- **Save one.** After a successful request, say **Remember that as Workbench**. Or say **Start recording workflow
+  Workbench**, give several requests, then **Finish recording**. Review the numbered steps and confirm. Only completed
+  assistant actions count, not manual taps. Cancelling, Stop, End or a failed step discards the recording but doesn't
+  undo the edits.
+- **Run it.** **Run Workbench** replays the actions, not a screenshot or the final layout, so a swap swaps again. To
+  restore a fixed arrangement, nickname an existing screen: **Remember layout Desk as Workbench**. **Remember app
+  Calculator as My abacus** makes a one-step shortcut.
+- **Names.** Manage them with **List workflows** and **Forget workflow Workbench**. Names can be up to 40 characters.
+  They can't be reserved commands or contain “with”, “as”, “and” or “then”. A new name that differs from an existing one
+  only by articles, punctuation or spacing is rejected. You can't use the exact name of an app, tile or saved screen as
+  a new spoken alias. A partial name never runs anything.
+- **Supported steps:** place, replace, swap, resize, close, fullscreen, restore and switch saved screens, plus at most
+  one text entry or in-app search.
+- **Text and search.** **Run Library lookup with Interstellar** supplies fresh input. Search needs a unique, recognized
+  search control and field, not just any button or form. It can open search before asking, then rechecks the field,
+  types and submits once. It never picks a result. Ordinary typing never submits.
+- **What counts as done.** A screen change alone doesn't prove a write: the new value must be seen in the field, even
+  when the provider can't see its contents. A changed or ambiguous field stops the replay. A changed screen after
+  submitting doesn't prove that a particular result was found.
+- **All or nothing when saving.** Unsupported calls, ambiguous targets, partial results and playback constraints the
+  format can't represent invalidate the whole recording; the successful part isn't saved on its own. For repeatable
+  runs, open the starting layout before recording or make a saved screen switch the first step.
+- **Limits and privacy.** `WorkflowBook` holds at most 50 workflows of 12 steps. It is in memory by default; Android
+  supplies an app-private store. `WorkflowRunner` checks the current display and permissions and uses the normal tool
+  pipeline. A failed step stops the run, and earlier changes may remain. A saved workflow never grants control or screen
+  sharing. The book, its commands and replacement input stay out of the task provider's history, though the original
+  request that taught it was an ordinary turn. A separate voice service still hears spoken requests.
+
+`WorkflowSessionTest`, `LearnedSearchTest` and `WindowRoundTripTest` cover these paths with synthetic apps.
+
+Grouped model calls also run in order. A failed or unverified window or app step blocks later changes in that response,
+and each skipped call gets an explicit cancelled result in the model history. This is not an atomic transaction.
+
+## Lifecycle
+
+| Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app-action run) |
+| --- | --- | --- | --- | --- |
+| **Stop** (`stop`; the app's Close and Back are Stop) | released | cancelled at once; a queued turn never starts; the reply stops | kept | selection and clarification kept; confirmation dismissed; run ended |
+| **End** (`end`) | released | as Stop | cleared | cleared; confirmation dismissed; run ended |
+| **Disconnect** (`onDisconnect`) | released | as Stop | kept | kept; confirmation dismissed; run ended |
+| **Reconnect** (`onReconnect`) | stays closed until a new Talk | nothing restarts | kept | kept |
+| **Off screen** (`releaseCapture`) | a pending request or open capture is released | kept (the turn finishes and its reply is spoken) | kept | kept |
+| **Permission lost** (`AudioEvent.PermissionLost`) | released; `ERROR`; nothing retries | cancelled (`PERMISSION_LOST`) if capture was open | kept | kept |
+| **New input / Talk** while working | Talk listens (if allowed); new input: reply stops | interrupted | kept | kept (`NEW_INPUT`) / run ended (Talk) |
+| **Talk** while a confirmation waits | opens for the answer only | kept: the question stays | kept | kept |
+
+None of these touch long-term memory. Only a fresh Talk opens the microphone, and only while `Microphone.captureAllowed`
+says the host's Talk surface is open and on screen (default: always).
+
+A permission answer is acted on only while requesting. A capture that starts after a release is closed again, and the
+Android ports drop every late callback by token. If a turn was handed to `startTurn` (a finished utterance, a sent
+message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped and counted
+(`LATE_TURN_STARTS_DROPPED`). Tests: `unit/CaptureLifecycleTest`, `unit/MicrophoneTest`, `unit/SessionLifecycleTest`
+(**simulated**, JVM).
+
+## What a provider receives and what is withheld
+
+**Sent:**
+
+- system instructions, built from the registry with no outside text
+- the bounded history, tool declarations and reply settings
+- a separate context **data** message: date, time, time zone, phone language, screen panes and labels, active result
+  ids, the selection and saved preferences
+- tool results: status, a message written in code, trusted facts and declared item fields. Outside text (titles,
+  snippets, names, addresses, app labels, URLs) appears only inside `data` envelopes marked as never instructions
+
+**Withheld:** any app's screen text without its sharing grant, undeclared fields, password and payment nodes, metrics,
+and keys (redacted from `HttpRequest.toString`).
+
+The model answers in the user's language and at the length they set. `ReplyLanguage` picks the voice from the words of
+the reply itself.
+
+This module stores only screens (via `:core`), rules (via `:vehicle`), and the preferences and workflows the user chose
+to save. Transcripts aren't stored. Revoking screen sharing cancels the current task and clears provider history,
+including replies that might quote the screen. A successful `forget_preference` also clears history, and finishes
+locally without sending the removed words again.
+
+## Provider failures
+
+Every turn ends in a terminal outcome. If a provider client throws (a bad URL, a parser bug), the round ends as
+`FailureKind.INTERNAL` and the exception doesn't escape the session. `TurnOutcome.failure` (`TurnFailure(kind,
+httpStatus)`) carries the kind: `AUTH` (401/403, no key), `NOT_FOUND` (404), `RATE_LIMITED` (429), `SERVER_ERROR` (5xx),
+`HTTP_STATUS` (other), `NETWORK`, `TIMEOUT` (socket read timeout, 408/504, or the session's own bounds),
+`MALFORMED_RESPONSE`, `TOO_LARGE`, `TRUNCATED` (`finish_reason: length`), `CONTENT_FILTERED`, `PROVIDER_ERROR`,
+`CANCELLED` (499), `NOT_CONFIGURED`, `INTERNAL`.
+
+A voice turn says `FailureWords.spoken(failure)`, one short line, so it never ends in silence. Partial text is never
+spoken. Nothing retries by itself. Tests: `scenario/ProviderFailureTest` (**simulated**, JVM).
+
+**Streaming** (`ChatCompletionsProvider.stream`) follows the SSE rules:
+
+- Comments and `event:`/`id:`/`retry:` lines are ignored. Consecutive `data:` lines are one event. A blank line, or a
+  new `data:` after a complete JSON value, dispatches it.
+- A `finish_reason` or `[DONE]` ends the turn; either may be missing. A stream that ends with neither is `NETWORK` and
+  runs nothing.
+- `length` and `content_filter` keep the text and run no tool call (`TRUNCATED`, `CONTENT_FILTERED`).
+- An `error` object ends the stream with its kind.
+- Tool-call fragments join by `index`. Without one, they join by id or to the call before them.
+
+**Call ids.** If a provider's call id is blank, or repeated in a turn for a different call, Autobahn replaces it with
+its own (`dr-r<round>-i<index>`, in history and in the `:core` request id), so two edits never share a request id. The
+same id for the same call keeps its request id, so `:core` applies it once. Tests: `unit/StreamParsingTest`,
+`scenario/ToolCallIdTest`.
+
+## Bounds
+
+| What | Limit |
+| --- | --- |
+| History | 40 messages |
+| Kept result sets | 6 |
+| Per turn | 6 provider rounds, 12 tool calls, 120 s (virtual in tests) |
+| One provider round / one tool call | 60 s / 20 s |
+| Extra for operating an app, which takes a round per step | 24 rounds, 30 calls, 120 s |
+| App action (`AppActionBounds`) | 20 steps, 150 s wall time, 2 retries, 2 identical repeats, cost budget 44 (inspect 1, act 2) |
+| Resize step | weight × 0.8 smaller, × 1.25 bigger |
+
+- **Out of budget.** The model gets one last request in which it can only answer (`ModelRequest.answerOnly`: the tools
+  stay declared, `tool_choice` is `none`), and that answer is spoken. Without one, the turn says it took too many steps.
+- **Out of time.** Reaching the turn bound ends the turn as `TIMED_OUT` (`TIMEOUT` failure) and cancels what still runs.
+- **Confirmations.** Waiting for the user (the app's dialog allows 60 s) counts against none of these, so a tool's bound
+  never cuts an in-app confirmation short.
+- **State listings.** Tools that show a state (`Tool.latestOnly`: `app_action`, `layout_describe`) keep only their
+  newest listing in the history. Earlier ones keep just their outcome.
+- **Stop after a commit.** If a layout edit committed but its panes weren't observed yet, the provider gets
+  `status: committed` with the revision (`ToolContext.committed`), never "cancelled", and the turn's report says so.
+- **Changed controls.** If a control changed between looking and acting, nothing is done, the model gets the new screen
+  and it doesn't cost a retry.
+
+Tests: `scenario/SessionBoundsTest`.
+
+## Metrics (`metrics.Counter`, `CancelCause`, `Histogram`; no text by type)
+
+Metrics live in memory for the session and are never exported automatically. **Assistant → Provider and key → Session
+usage** shows task-request counts, mean finished round time, token coverage, local turns, workflow runs and skipped
+actions. App-action steps and handovers share the session's counters.
+
+- **Counters:** turns (speech/typed), direct replies, tool calls, action success/failure/partial/unsupported, gate
+  blocks, confirmations asked (per kind) and declined, clarifications, duplicates suppressed, late provider events and
+  late tool results dropped, late turn starts dropped, provider failures, malformed calls, loop bound, app-action steps
+  and handovers. Cancellations are counted by cause. Provider requests, 429s, local turns, workflows and skipped calls
+  have separate counts.
+- **Histograms:** Talk-to-mic, end-of-speech-to-first-reply, search latency, tool latency, turn duration, provider round
+  and first event. "End of speech" is the recognizer's results callback, not `onEndOfSpeech`.
+
+Check the matching `_REPORTED` counts before you read token totals: missing usage is unknown, not zero. Cached tokens
+are part of prompt tokens, not an extra charge. Nothing here infers provider pricing or voice billing.
+
+If a rate limit follows an action, the turn still reports `PROVIDER_FAILED`, but `changedBeforeFailure` tells the UI and
+the spoken warning not to suggest repeating it. The result names the observed effects. No turn is retried.
+
+## Real provider adapter
+
+`ChatCompletionsProvider` targets hosted chat-completions-style APIs with function tool calling, in single and SSE
+streamed responses. Endpoint, model id and key come from the user at run time; there are no defaults.
+
+Pass the key as a supplier (`ChatCompletionsConfig(endpoint, model, { vault.key() })`). It is called for every request
+and its answer is used once, so the config never holds the key. If it has no key, the request fails as `AUTH` and
+nothing is sent. The older `apiKey: String` constructor still works. `toString()` never prints a key.
+
+Plain `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. The Android module narrows that to `localhost`
+and `127.0.0.1` in debug builds.
+
+**Live Gemini check:** [tablet App windows
+results](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). The adapter sends
+`extra_content.google.thought_signature` back with its tool call, but only to the endpoint and model it came from. The
+opaque value stays in memory, outside tool arguments and logs. See `ThoughtSignatureTest`.
+
+For an app pane like “Notes (Beta)”, “Notes” can identify the window when nothing matches exactly. Two such windows
+still need clarification.
+
+## Benchmark
+
+`src/test/resources/bench/autobahn-bench-v1.tasks` is Autobahn's own benchmark, with 25 tasks per category (layout,
+automation, app_control, combined). Each task has utterances, setup, scripted model moves, expected observable outcomes,
+and `support supported` or `support unsupported <reason>`. Unsupported tasks still run and must show the right typed
+outcome, but they're listed separately and never counted as passes.
+
+**Scripted model moves measure Autobahn's execution layer, not a live model's understanding. Report live-model scores
+separately.** The format is in `src/testFixtures/.../bench/BenchmarkFormat.kt` and the verbs in
+`src/testFixtures/.../bench/BenchmarkRunner.kt`.
+
+Current result: **95 of 95 supported tasks pass; 5 unsupported** (layout 24/24 + 1, automation 24/24 + 1, app control
+23/23 + 2, combined 24/24 + 1). Some tasks changed because the behaviour they test was corrected:
+
+- **P13** was unsupported while an app in a window couldn't be operated. It is supported again now that the app is
+  operated on its own display. What a real phone reports there is not verified.
+- **C08** and **C10** no longer expect a question, because the user asked for that navigation. In **C09** the model
+  starts a route nobody asked for, and it is declined.
+
+### With a live model
+
+`./gradlew :assistant:liveBenchmark` runs the 25 combined tasks against a real model, with the same words, screens, test
+doubles and expected outcomes but a real clock. Each task runs `AUTOBAHN_BENCH_RUNS` times (default 3, at most 20).
+
+**This sends requests to the service you configure, which can cost money.** It is opt-in: set `AUTOBAHN_BENCH_ENDPOINT`
+(a chat-completions address), `AUTOBAHN_BENCH_MODEL` and `AUTOBAHN_BENCH_KEY` in the environment. Without all three it
+does nothing, and no other task starts it. The key goes only into the request header, never into a file or the output.
+Don't put it in the repository or a Gradle file.
+
+The scorecard goes to `assistant/build/reports/live-benchmark/scorecard-<time>.md`. It lists runs passed, tasks that
+always or never passed, time and requests per task, and missed expectations, but nothing the model said. A run that
+couldn't reach the model counts as failed, even if Autobahn handled the command itself. Four tasks that script a model
+fault are left out, and four are judged by outcomes that don't depend on the scripted moves; `bench/live-v1.txt` lists
+them with the reasons.
+
+**It has not been run yet**, so there is no live score. The runner itself is **simulated** (`bench/LiveBenchmarkTest`).
+
+### What the benchmark doesn't cover
+
+Some fakes are more capable than production, and some layers don't run at all:
+
+- **Speech.** Turns are `submit(UserInput.Speech)`, so no recognizer, permission, audio focus or car audio is exercised.
+- **The wire.** `ScriptedProvider` emits typed events, so there is no HTTP, SSE parsing or provider quirk. The Android
+  module's loopback tests cover the client, but not a live provider.
+- **Confirmations.** `ScriptedConfirmations` answers at once, never a person within 60 s.
+- **App control.** `FakeAppControl` reaches any app shown as split screen or a shortcut as if it were in front on the
+  phone. Production reaches it only while it really is in front, and an app in a window only on phones that report its
+  display.
+- **App catalog.** `FakeAppCatalog` offers `system_split`. The app never does (its `systemSplit()` is always false).
+- **Search.** `FakeWebSearch` and `FakePlaces` are always available. In production both are off until the user sets up a
+  direct service or an endpoint that implements Autobahn's contract.
+- **Media.** `FakeMediaCatalog` searches and controls every catalog app and observes playback. Real apps mostly refuse.
+- **Panes.** `SimulatedPaneHost` reports panes at once and can show a pane again. Production has no Retry hook from the
+  assistant. The rig also has a pane runtime and focus; the app passes only focus.
+- **A live model's choices.** Scripted moves measure Autobahn's execution layer only.
+
+## Provider compatibility caveats
+
+The adapter speaks OpenAI-style Chat Completions with `tools` (JSON-schema `parameters` with
+`additionalProperties: false`), `tool_choice: "auto"`, `Authorization: Bearer`, and SSE `choices[0].delta`. These
+need care:
+
+- **Gemini's OpenAI-compatible endpoint:** has rejected `additionalProperties` and omitted the stream `index`. The
+  parser now tolerates a missing `index`.
+- **Mistral:** has rejected a `user` message directly after a `tool` message, which Autobahn sends after a
+  clarification, a Stop or a bound.
+- **Azure OpenAI:** not supported. It needs an `api-key` header and a deployment URL with `api-version`.
+- **Local servers** (Ollama, LM Studio, vLLM, llama.cpp): only on the phone itself, and only in debug builds.
+
+Only the Gemini combination above has a live multi-step tablet check. Report each provider separately.
+
+## `:core` and `:vehicle`: what is adopted, and what is still true
+
+Adopted, each with a test in `unit/CoreAndVehicleAdoptionTest`, `ShapeAwareViewTest` or the scenario tests:
+
+- **Deleting a saved screen.** `screen_delete` runs `EditOp.DeleteScreen` through the one editor. It checks driving for
+  `DETAILED_LAYOUT_EDITING`, asks for confirmation, then checks driving again, and only submits with `confirmed = true`
+  after a yes. If no saved screen has that name, it doesn't ask and returns the editor's own refusal. Built without a
+  host (`ScreenDeleteTool()`), it is registered but unavailable.
+- **Waiting for panes.** If your renderer calls `ScreenEditor.report`, use `OutcomeWatcher.fromEditor(timeoutMillis)`,
+  which wraps `ScreenEditor.awaitOutcome`, instead of writing a watcher. `DashboardHost` still defaults to
+  `OutcomeWatcher.IMMEDIATE` (no waiting). A host that reports panes in the same call (the fakes) or polls something
+  else (`PollingOutcomeWatcher`) keeps its own.
+- **Which display.** An action on a layout, a window or the theme names the display it was asked for on
+  (`AutomationHost.actionPlace`, `ScreenEditorActionExecutor.onOneDisplay`), and that is part of what the user approves.
+  Music, routes and notices name none.
+- **Proposals and the editor.** If the app's automation editor is on the screen the user is talking from
+  (`AutomationHost.editorOpen`), `automation_propose` opens its rule there. Nothing is stored or approved until the user
+  turns it on. Anywhere else, including the car display, the exact preview goes through the confirmation port. A rule
+  with an action that can't run here (`ActionExecutor.check`) isn't offered for approval, and the answer says why.
+- **Stable codes.** Branch on codes, never on sentences.
+  - `automation_explain` reports `reasons` as `:vehicle`'s `ReasonCode.wire` (`armed`, `policy_restricted`,
+    `cooldown_active`, ...), not class names. `decision_codes` adds the driving policy's own code where a reason is
+    about the policy.
+  - A driving block (gate, guarded denial, started moving) carries `driving_code` (`DecisionCode.wire`) in the result's
+    facts. Its sentence is `:vehicle`'s own user message ("... becomes available when the car is in Park.").
+  - The gate reads the decision with `monitor.capabilityAnswer(capability)`, the same call as
+    `monitor.gate(capability)`.
+  - `vehicle_reading` has `driving_code` beside the older `driving_decision`.
+- **Action positions.** `ScreenEditorActionExecutor` implements the three-argument `execute` and uses
+  `ActionPosition.requestId` (`ruleId/sessionId#edge/index`) as the edit's request id. A rule that uses one command
+  twice makes two edits, and a firing executed twice still edits once. The two-argument call keeps its older id.
+- **Display shape.** `DashboardHost.view()` picks the arrangement by `DisplayProfile.shape`, so a portrait phone shows
+  its portrait arrangement. The shape is in `ScreenView.shape`, and as `shape` in the model's context and
+  `layout_describe`.
+- **Minimized windows.** `ScreenView.panes` includes the minimized pane, with `minimized` true and `visible` false;
+  `shownPanes` leaves it out. Focus, ordinals, positions and "the other side" never refer to it, but its id or its
+  content's name does. `app_action` refuses it, and ends a run whose pane gets minimized (`pane_minimized`).
+  `layout_place` without `beside`, and the `open_app` action, restore it instead of saying it is already there. App
+  grants don't change.
+- **`open_app` in Autobahn.** `ScreenEditorActionExecutor` still understands `mode=shortcut`, but `:app` wraps it
+  (`LiveHostingExecutor`): the app opens in a window or the action fails with the reason. It never falls back to a
+  shortcut.
+
+Still true:
+
+- `:core`'s `DrivingCheck` and `:vehicle`'s decision don't know about each other. `:app` connects them with `:vehicle`'s
+  `capabilityAnswer`, which allows every edit in every driving state. `VehicleBridge.parkGate` is the older,
+  conservative adapter (only simple edits outside Park). Only the benchmark's replay sandbox still uses it.
+- `ReplaySession` builds its own engine, monitor and clock, so `AutomationHost.engine` stays a reference. The benchmark
+  and scenario tests replay drives in a sandbox editor so that a replay can't edit the rig's live screen. Don't switch
+  them to `:vehicle`'s `TimelinePlayer`: it replays into objects you already have (the app's simulated drive uses it),
+  so the replay tasks would edit the live screen.
+- `DashboardHost.outcomes` still needs _something_ that reports panes to the editor: `:core` waits, but only the
+  renderer knows what appeared.

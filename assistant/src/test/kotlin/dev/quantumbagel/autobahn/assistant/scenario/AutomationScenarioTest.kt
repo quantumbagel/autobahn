@@ -1,0 +1,410 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.scenario
+
+import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
+import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
+import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.fake.Screens
+import dev.quantumbagel.autobahn.assistant.fake.SimulatedPaneHost
+import dev.quantumbagel.autobahn.assistant.gate.GateStage
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.support.call
+import dev.quantumbagel.autobahn.assistant.support.exec
+import dev.quantumbagel.autobahn.assistant.support.corpus
+import dev.quantumbagel.autobahn.assistant.support.rig
+import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.support.timeline
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
+import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
+import dev.quantumbagel.autobahn.core.edit.ScreenEditor
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
+import dev.quantumbagel.autobahn.vehicle.automation.Allowance
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
+import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
+import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
+import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+
+/**
+ * Automation: "open <app> whenever I park" is proposed, approved only through the confirmation port, then a synthetic
+ * drive is replayed through `:vehicle` and the executor opens the app pane through a `ScreenEditor`.
+ */
+class AutomationScenarioTest {
+    /** A dashboard the replayed engine acts on: its own editor, whose driving check reads the replay's monitor. */
+    private class ReplayDashboard(rig: AssistantRig, replay: () -> ReplaySession) {
+        private val clock = Clock { replay().clock.nowMs() }
+        val store by lazy { InMemoryScreenStore(Screens.row(listOf("tile:clock", "tile:trip"), rig.apps), clock) }
+        val host by lazy {
+            val editor = ScreenEditor(
+                store,
+                rig.tiles,
+                clock,
+                { DisplayProfiles.WIDE_CAR },
+                VehicleBridge.parkGate { replay().monitor },
+                // This test's own "every content can be shown"; the editor's default refuses apps.
+                CapabilityCheck { CapabilityVerdict.Supported })
+            DashboardHost(
+                editor,
+                rig.tiles,
+                { DisplayProfiles.WIDE_CAR },
+                outcomes = SimulatedPaneHost({ rig.apps.installed().map { it.packageName }.toSet() })
+            )
+        }
+    }
+
+    private fun explain(rule: String): List<ScriptStep> =
+        listOf(step(call("automation_explain", "rule" to rule)), say("Here is why."))
+
+    private fun ReplaySession.executed(): Int =
+        outcomes.filterIsInstance<RunOutcome.Finished>().count { it.record.status.carriedOut }
+
+    private fun reasons(out: dev.quantumbagel.autobahn.assistant.session.TurnOutcome): List<String> =
+        (out.exec("automation_explain").result.facts["reasons"] as JsonArray).map { (it as JsonPrimitive).content }
+
+    @Test
+    fun openMoonfinWheneverIParkNeedsApprovalAndFiresExactlyOnceOverDriveLightGapParkRepeatedPark() = runTest {
+        val name = "Open Moonfin when parked"
+        val provider = ScriptedProvider(
+            listOf(
+                step(
+                    call(
+                        "automation_propose",
+                        "name" to name,
+                        "trigger" to "became_parked",
+                        "action" to "open_app",
+                        "app" to "Moonfin"
+                    )
+                ),
+                say("It will run after you approve it."),
+            ) + explain(name) + explain(name) + explain(name) + explain(name) + explain(name),
+        )
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED)
+        val r = rig(screen = listOf("tile:clock", "tile:trip"), provider = provider, confirmations = confirmations)
+        r.park()
+
+        val proposed = r.session.submit(UserInput.Speech("Open Moonfin whenever I park."))
+        val asked = confirmations.asked.single()
+        assertEquals(ConsequenceKind.APPROVE_AUTOMATION, asked.kind)
+        assertTrue(asked.whatWillHappen.contains("\nWhen you park\n"))
+        assertTrue(asked.whatWillHappen.contains("pen Moonfin in a new window"))
+        assertFalse(asked.whatWillHappen.contains(", only in Park"))
+        assertEquals(ResultStatus.OK, proposed.exec("automation_propose").result.status)
+        val rule = r.engine.rules().single()
+        assertTrue(rule.isApproved)
+        assertEquals("com.example.moonfin", rule.actions.single().parameters["package"])
+
+        lateinit var replay: ReplaySession
+        val dash = ReplayDashboard(r) { replay }
+        replay = ReplaySession(
+            timeline("drive-light-gap-park"), r.signals, rules = r.engine.rules(), ledger = InMemoryRunLedger(),
+            executor = ScreenEditorActionExecutor { dash.host },
+        )
+        r.engine = replay.engine
+
+        replay.runTo("driving")
+        val driving = r.session.submit(UserInput.Speech("Why hasn't it opened Moonfin?"))
+        assertEquals("it waits for its trigger, not for the driving policy", listOf("armed"), reasons(driving))
+        assertEquals(0, replay.executed())
+
+        replay.runTo("light")
+        assertTrue(reasons(r.session.submit(UserInput.Speech("And now?"))).contains("armed"))
+        assertEquals(0, replay.executed())
+
+        replay.runTo("gap")
+        assertTrue(reasons(r.session.submit(UserInput.Speech("Why not now?"))).contains("signal_unknown"))
+        assertEquals(0, replay.executed())
+
+        replay.runTo("parked")
+        assertEquals(1, replay.executed())
+        val ran = r.session.submit(UserInput.Speech("Did it run?"))
+        // open_app without a mode places a shortcut pane (the app is not running in it), so the run is reduced.
+        assertEquals(JsonPrimitive("ran_reduced"), ran.exec("automation_explain").result.facts["outcome"])
+
+        replay.runTo("repeated")
+        assertEquals(1, replay.executed())
+        assertEquals(
+            "it fired and re-arms only when the opposite state is seen",
+            true,
+            reasons(r.session.submit(UserInput.Speech("Will it run again?"))).contains("already_fired"),
+        )
+
+        val panes = dash.host.editor.live.layout.panes
+        assertEquals(1, panes.count { (it.content as? PaneContent.App)?.packageName == "com.example.moonfin" })
+        assertEquals("exactly one edit was committed", 1, dash.store.commits)
+    }
+
+    /** What the person approved said "only in Park", so the rule keeps to it although new proposals no longer say so. */
+    @Test
+    fun aRuleApprovedForParkOnlyIsStillHeldToParkAndTheExplanationCarriesThePolicysCode() = runTest {
+        val r = rig(provider = ScriptedProvider(explain("on-park") + explain("on-park")))
+        val rule = AutomationRule(
+            "on-park", "Moonfin on park", Trigger.BecameParked(),
+            actions = listOf(
+                ActionSpec(
+                    ScreenEditorActionExecutor.OPEN_APP,
+                    mapOf("package" to "com.example.moonfin", "label" to "Moonfin", "mode" to "shortcut"),
+                    Allowance.VERIFIED_PARK_ONLY,
+                )
+            ),
+        ).let { it.approvedAs("user", 0) }
+        lateinit var replay: ReplaySession
+        val dash = ReplayDashboard(r) { replay }
+        replay = ReplaySession(
+            timeline("drive-light-gap-park"), r.signals, rules = listOf(rule),
+            executor = ScreenEditorActionExecutor { dash.host },
+        )
+        r.engine = replay.engine
+
+        replay.runTo("driving")
+        val driving = r.session.submit(UserInput.Speech("Why hasn't it opened Moonfin?"))
+        assertTrue(reasons(driving).containsAll(listOf("armed", "policy_restricted")))
+        val decisionCodes = (driving.exec("automation_explain").result.facts["decision_codes"] as JsonArray)
+            .map { (it as JsonPrimitive).content }
+        assertEquals("the driving policy's own stable code rides along", listOf("driving_speed"), decisionCodes)
+        assertEquals(0, replay.executed())
+
+        replay.runTo("parked")
+        assertEquals(1, replay.executed())
+        assertFalse(reasons(r.session.submit(UserInput.Speech("And now?"))).contains("policy_restricted"))
+    }
+
+    /** A rule file that cannot be written: a pause or delete holds for now and is never reported as done. */
+    @Test
+    fun aPauseOrDeleteThatCannotBeSavedIsNotReportedAsDone() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("automation_pause", "rule" to "on-park", "paused" to true)), say("Paused."),
+                step(call("automation_delete", "rule" to "on-park")), say("Deleted."),
+            ),
+        )
+        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
+        r.park()
+        val rule = AutomationRule(
+            "on-park", "Moonfin on park", Trigger.BecameParked(),
+            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Main"))),
+        ).let { it.approvedAs("user", 0) }
+        r.engine = AutomationEngine(r.signals, r.monitor, r.ledger, r.executor, r.vehicleClock, listOf(rule)) {
+            throw IOException("write failed: ENOSPC (No space left on device)")
+        }
+
+        val paused = r.session.submit(UserInput.Speech("Pause it")).exec("automation_pause").result
+        assertEquals(ResultStatus.PARTIAL, paused.status)
+        assertTrue(paused.message, paused.message.contains("not saved"))
+        assertTrue("paused for now", r.engine.rule("on-park")!!.paused)
+
+        val deleted = r.session.submit(UserInput.Speech("Delete it")).exec("automation_delete").result
+        assertEquals(ResultStatus.PARTIAL, deleted.status)
+        assertTrue(deleted.message, deleted.message.contains("comes back when the app restarts"))
+        assertTrue(r.engine.rules().isEmpty())
+    }
+
+    @Test
+    fun declinedApprovalStoresNothing() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(
+                    call(
+                        "automation_propose",
+                        "name" to "Moonfin on park",
+                        "trigger" to "became_parked",
+                        "action" to "open_app",
+                        "app" to "Moonfin"
+                    )
+                ), say("OK.")
+            ),
+        )
+        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED))
+        r.park()
+        val out = r.session.submit(UserInput.Speech("Open Moonfin whenever I park"))
+        assertEquals(ResultStatus.DECLINED, out.exec("automation_propose").result.status)
+        assertEquals(GateStage.CONFIRMATION, out.exec("automation_propose").blockedAt)
+        assertTrue(r.engine.rules().isEmpty())
+    }
+
+    @Test
+    fun whileDrivingAnAutomationCanBeProposedAndIsStoredOnlyOnceApproved() = runTest {
+        val propose = step(
+            call(
+                "automation_propose",
+                "name" to "x",
+                "trigger" to "became_parked",
+                "action" to "open_app",
+                "app" to "Moonfin"
+            )
+        )
+        val provider = ScriptedProvider(listOf(propose, say("Not saved."), propose, say("It's on.")))
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED)
+        val r = rig(provider = provider, confirmations = confirmations)
+        r.drive()
+        val declined = r.session.submit(UserInput.Speech("Open Moonfin whenever I park"))
+        assertEquals(GateStage.CONFIRMATION, declined.exec("automation_propose").blockedAt)
+        assertEquals(ConsequenceKind.APPROVE_AUTOMATION, confirmations.asked.single().kind)
+        assertTrue(r.engine.rules().isEmpty())
+
+        confirmations.answer(ConfirmationAnswer.APPROVED)
+        val approved = r.session.submit(UserInput.Speech("Open Moonfin whenever I park"))
+        assertEquals(ResultStatus.OK, approved.exec("automation_propose").result.status)
+        assertEquals("asked again, not remembered", 2, confirmations.asked.size)
+        assertTrue(r.engine.rules().single().isApproved)
+        assertTrue(r.monitor.recheck().decision.restricted)
+    }
+
+    @Test
+    fun variantAnotherAppTwoParksAndADryRun() = runTest {
+        val name = "PodCatch after parking"
+        val provider = ScriptedProvider(
+            listOf(
+                step(
+                    call(
+                        "automation_propose",
+                        "name" to name,
+                        "trigger" to "became_parked",
+                        "action" to "open_app",
+                        "app" to "PodCatch"
+                    )
+                ),
+                say("Approved."),
+                step(call("automation_dry_run", "rule" to name, "timeline" to "drive-light-gap-park")),
+                say("It would run once."),
+                step(call("automation_dry_run", "rule" to name, "timeline" to "connect-parked")),
+                say("It would not run."),
+            ),
+        )
+        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
+        r.park()
+        r.session.submit(UserInput.Typed("open PodCatch whenever I park"))
+        val dry = r.session.submit(UserInput.Typed("what would happen on my usual drive?"))
+        assertEquals(JsonPrimitive(1), dry.exec("automation_dry_run").result.facts["would_run_count"])
+        val none = r.session.submit(UserInput.Typed("and if I connect already parked?"))
+        assertEquals(JsonPrimitive(0), none.exec("automation_dry_run").result.facts["would_run_count"])
+
+        lateinit var replay: ReplaySession
+        val dash = ReplayDashboard(r) { replay }
+        replay = ReplaySession(
+            timeline("two-parks"),
+            r.signals,
+            rules = r.engine.rules(),
+            executor = ScreenEditorActionExecutor { dash.host })
+        replay.runToEnd()
+        assertEquals("both parks after driving fire", 2, replay.executed())
+        assertEquals(
+            "the first opens a shortcut (reduced); the second finds the app already on screen (nothing left to do)",
+            listOf(RunStatus.EXECUTED_REDUCED, RunStatus.EXECUTED),
+            replay.ledger.records().map { it.status },
+        )
+        assertEquals("the second run finds PodCatch already open and edits nothing", 1, dash.store.commits)
+    }
+
+    /** On the phone the person has the editor in front of them: the proposal is theirs to change and turn on there. */
+    @Test
+    fun whereTheEditorIsOnScreenAProposalOpensThereAndNothingIsStoredOrAsked() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(
+                    call(
+                        "automation_propose", "name" to "Podcasts", "trigger" to "started_driving",
+                        "action" to "open_app", "app" to "PodCatch",
+                    ),
+                ),
+                say("Have a look."),
+            ),
+        )
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED)
+        val opened = ArrayList<AutomationRule>()
+        val r = AssistantRig(
+            { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider, confirmations = confirmations,
+            ruleEditor = { opened += it },
+        )
+        val out = r.session.submit(UserInput.Typed("open PodCatch when I drive"))
+        val result = out.exec("automation_propose").result
+        assertEquals("$result", ResultStatus.OK, result.status)
+        assertEquals(JsonPrimitive("in_editor"), result.facts["state"])
+        assertTrue(confirmations.asked.isEmpty())
+        assertTrue(r.engine.rules().isEmpty())
+        assertEquals("PodCatch", opened.single().actions.single().parameters["label"])
+        assertFalse(opened.single().isApproved)
+    }
+
+    /** Proposes with [args] where the editor is on screen, and gives back the rule it wrote, or null and why. */
+    private suspend fun kotlinx.coroutines.test.TestScope.written(
+        vararg args: Pair<String, Any?>, place: Map<String, String> = emptyMap(),
+    ): Pair<AutomationRule?, String> {
+        val opened = ArrayList<AutomationRule>()
+        val provider = ScriptedProvider(listOf(step(call("automation_propose", "name" to "R", *args)), say("Done.")))
+        val r = AssistantRig(
+            { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider, ruleEditor = { opened += it },
+            actionPlace = place,
+        )
+        val out = r.session.submit(UserInput.Typed("make it so"))
+        return opened.singleOrNull() to out.exec("automation_propose").result.message
+    }
+
+    /** A layout or a theme belongs to the display the person asked on. Music, a route and a notice belong to none. */
+    @Test
+    fun onlyAnActionAboutOneDisplaySaysWhich() = runTest {
+        val car = mapOf("display" to "car")
+        suspend fun parameters(vararg action: Pair<String, Any?>) =
+            written("trigger" to "car_connected", *action, place = car).first!!.actions.single().parameters
+        for (action in listOf(
+            arrayOf<Pair<String, Any?>>("action" to "open_app", "app" to "PodCatch"),
+            arrayOf<Pair<String, Any?>>("action" to "full_screen", "app" to "PodCatch"),
+            arrayOf<Pair<String, Any?>>("action" to "switch_screen", "screen" to "Weekend"),
+            arrayOf<Pair<String, Any?>>("action" to "previous_screen"),
+            arrayOf<Pair<String, Any?>>("action" to "exit_full_screen"),
+            arrayOf<Pair<String, Any?>>("action" to "set_theme", "theme" to "night"),
+        )) assertEquals("${action.first()}", "car", parameters(*action)["display"])
+        for (action in listOf(
+            arrayOf<Pair<String, Any?>>("action" to "play_music"),
+            arrayOf<Pair<String, Any?>>("action" to "pause_music"),
+            arrayOf<Pair<String, Any?>>("action" to "navigate", "place" to "Work"),
+            arrayOf<Pair<String, Any?>>("action" to "show_notice", "text" to "Bring the charger"),
+        )) assertFalse("${action.first()}", "display" in parameters(*action))
+    }
+
+    @Test
+    fun theNewTriggersAndActionsAreWrittenAsTheEditorWouldWriteThem() = runTest {
+        val route = written("trigger" to "time_of_day", "time" to "7:30", "days" to "mon, wed", "action" to "navigate", "place" to "Work")
+        assertEquals(Trigger.TimeOfDay(450, listOf(1, 3)), route.first!!.trigger)
+        assertEquals("navigate", route.first!!.actions.single().command)
+        assertEquals(mapOf("place" to "Work"), route.first!!.actions.single().parameters)
+
+        val theme = written("trigger" to "gets_dark", "action" to "set_theme", "theme" to "night").first!!
+        assertEquals(Trigger.LightChanged(dark = true), theme.trigger)
+        assertEquals("night", theme.actions.single().parameters["mode"])
+
+        val brake = written("trigger" to "signal_off", "signal" to "parking_brake", "action" to "pause_music").first!!
+        assertEquals(Trigger.SignalSwitched("parking_brake", on = false), brake.trigger)
+
+        for (bad in listOf(
+            arrayOf<Pair<String, Any?>>("trigger" to "time_of_day", "time" to "half past seven", "action" to "play_music"),
+            arrayOf<Pair<String, Any?>>("trigger" to "time_of_day", "time" to "07:30", "days" to "someday", "action" to "play_music"),
+            arrayOf<Pair<String, Any?>>("trigger" to "car_connected", "action" to "navigate"),
+        )) {
+            val (rule, said) = written(*bad)
+            assertEquals(null, rule)
+            assertTrue(said, said.contains("missing something"))
+        }
+    }
+}

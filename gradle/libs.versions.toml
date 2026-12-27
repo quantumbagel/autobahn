@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Versions known to build together.
+[versions]
+agp = "9.3.3"
+kotlin = "2.4.21"
+# 2026.11.01 (Compose 1.13.0) is newer but requires compileSdk 37.1; only android-37.0 is assumed.
+composeBom = "2026.09.00"
+activityCompose = "1.13.0"
+# Declared so AndroidX lifecycle resolves at this version rather than the older one Compose pulls in.
+lifecycle = "2.11.1"
+coreKtx = "1.19.1"
+coroutines = "1.11.0"
+serialization = "1.13.0"
+junit = "4.13.2"
+# AndroidX test versions as in the sibling project's catalog (checked to be in the Gradle cache).
+androidxTestExtJunit = "1.3.0"
+androidxTestRunner = "1.7.0"
+# androidx.media carries MediaBrowserServiceCompat/MediaBrowserCompat, the only public media-browse API with search.
+androidxMedia = "1.7.1"
+# Shizuku's client API and its provider (MIT), for starting the App windows helper on the phone in :windows.
+shizuku = "13.1.5"
+# Only for a constraint in :windows: what AndroidX already resolves androidx.annotation to (Shizuku asks for 1.3.0).
+androidxAnnotation = "1.10.0"
+# Only for constraints in :assistant-android, :labs and :probe.
+androidxCollection = "1.6.0"
+okhttp = "5.5.1"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+# Used in dependency constraints only.
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityCompose" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
+androidx-collection = { group = "androidx.collection", name = "collection", version.ref = "androidxCollection" }
+kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "serialization" }
+
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+# Dispatchers.Main for :car (already in the offline Gradle cache at the catalog's coroutines version).
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+androidx-media = { group = "androidx.media", name = "media", version.ref = "androidxMedia" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# The JVM modules are plain Kotlin/JVM beside the apps' AGP built-in Kotlin, at the same Kotlin version.
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

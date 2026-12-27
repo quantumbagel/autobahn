@@ -1,0 +1,141 @@
+S1 | permission android.permission.RECORD_AUDIO granted = false
+S1 | permission android.permission.POST_NOTIFICATIONS granted = false
+S1 | first-launch texts = [Where will you use autobahn?, Both work offline and without an account., This device, Use autobahn on this phone or tablet, Car screen, Show autobahn on your car's built-in display, You can change this later in Settings., Optional for developers: App windows shows other apps inside panes. Learn more]
+S1 | profile = DisplayProfile(name=This device, widthPx=1280, heightPx=504, densityDpi=176)
+S1 | rail dock = START
+S1 | rail 'Home' on screen = Rect(0, 26 - 123, 114)
+S1 | rail 'Talk' on screen = Rect(0, 114 - 123, 202)
+S1 | rail Home solved vs drawn = Rect(0, 26 - 123, 114) vs Rect(0, 26 - 123, 114)
+S1 | panes = [p1=Tile(tileId=clock, config={format=system}), p2=Tile(tileId=counter, config={}), p3=Tile(tileId=vehicle, config={reading=speed})]
+S1 | counter after one tap = 1
+S1 | talk availability = OFF
+S1 | texts with Talk open = [[Home], Home, [Talk], Talk, 4:07, AM, Saturday, December 19, Counter, 1, Tap anywhere to add one, No car connected, Speed, Unknown, No reading received, Gear, Unknown, Listening uses this phone's microphone., [Close], Assistant is off, Turn it on in Settings, Assistant. Home, your screens and the car screen work without it, and nothing is sent anywhere while it is off.]
+S1 | resumed activity = topResumedActivity=ActivityRecord{89433191 u0 dev.quantumbagel.autobahn/.MainActivity t78}
+S2 | after replace = [p1=Empty, p2=Tile(tileId=counter, config={}), p3=Tile(tileId=vehicle, config={reading=speed})]
+S2 | divider = DividerRef(splitPath=[], index=0) axis=ROW at Rect(697, 26 - 706, 530)
+S2 | pane p1 px before/after drag = RectPx(left=123, top=0, right=697, bottom=504) -> RectPx(left=123, top=0, right=805, bottom=504)
+S2 | after undo equals before resize = true
+S2 | named screens = [Trip]
+S2 | relaunched activity restored = true
+S2b | process id = 2397
+S2b | active screen = Trip
+S2b | named screens = [Trip]
+S2b | connectivity = Active default network: 101
+S3 | decision while driving = The car is moving.
+S3 | refusal shown = Editing the layout is unavailable because the car is moving. It becomes available when the car is in Park.
+S3 | decision after the drive = The car is in Park.
+S3 | edit mode after verified Park = true
+S4 | car profile = DisplayProfile(name=Car screen, widthPx=1744, heightPx=720, densityDpi=240)
+S4 | frames received = 2
+S4 | car key / name = testmark/wide sedan/2026 / Testmark Wide Sedan 2026
+S4 | counter from car tap at frame (1441, 357) = 0 -> 1
+S4 | keys = HOME -> HomeMenu, BACK -> closed, SEARCH -> Talk on car
+S4 | speed reading while driving = Numeric(amount=29.998800000000003, unit=KM_PER_H) from SignalSource(provider=head-unit, trusted=true, simulated=true)
+S4 | vehicle tile texts with a unit = [30 km/h]
+S4 | vehicle pane = p3
+S4 | Automatic, 4 s after the last gear report = HELD / Gear last reported Park 4 s ago; this car has not been seen repeating its gear; the car link is live. / It is not yet known whether this car reports its gear only when it changes, so that is assumed until it is seen repeating it. / null
+S4 | surface events and off-trip, in order = [RELEASING, RELEASED, OFF_TRIP]
+S5a | guide command = adb shell CLASSPATH=/data/app/~~9Fo8vLodcQ2qmBAQdq3Ukw==/dev.quantumbagel.autobahn-Re_massrREFLOc2lvNmidA==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
+S5a | applicationInfo.sourceDir = /data/app/~~9Fo8vLodcQ2qmBAQdq3Ukw==/dev.quantumbagel.autobahn-Re_massrREFLOc2lvNmidA==/base.apk
+S5a | pm path = package:/data/app/~~9Fo8vLodcQ2qmBAQdq3Ukw==/dev.quantumbagel.autobahn-Re_massrREFLOc2lvNmidA==/base.apk
+S5a | apps section texts = [Apps, [Close], App windows: off, Calendar, Needs App windows, Camera, Needs App windows, Clock, Needs App windows, Contacts, Needs App windows, Files, Needs App windows]
+S5a | turn-on page texts (top) = [[Back], App windows, Turn on app windows, App windows: off, Off. No companion is running., App windows lets autobahn show other apps you have installed inside its panes, and operate them: what you touch in a pane goes to the app shown there. Android allows this only through its developer bridge (adb). To turn it on, you start a small companion program that comes inside autobahn, from a computer. It then runs with the developer bridge's permissions until the phone restarts or you turn it off. It takes requests only from autobahn, acts only on panes autobahn made, and changes no settings. Apps in panes become part of autobahn's picture, also on the car screen. Intended for your own phone. Everything else in autobahn works without it., Steps, 1. Turn on Developer options: in Settings, open About phone and tap Build number seven times., 2. In Settings, open Developer options and turn on USB debugging., 3. Connect the phone by USB to a computer that has adb (Android SDK Platform Tools). Allow the computer when the phone asks., 4. On the computer, run this command. Within a few seconds this page shows App windows: on, and you can unplug the cable.]
+S5a | command on the page at = Rect(31, 233 - 1249, 269)
+S5a | turn-on page texts (command visible) = [[Back], App windows, 2. In Settings, open Developer options and turn on USB debugging., 3. Connect the phone by USB to a computer that has adb (Android SDK Platform Tools). Allow the computer when the phone asks., 4. On the computer, run this command. Within a few seconds this page shows App windows: on, and you can unplug the cable., Command, adb shell CLASSPATH=/data/app/~~9Fo8vLodcQ2qmBAQdq3Ukw==/dev.quantumbagel.autobahn-Re_massrREFLOc2lvNmidA==/base.apk app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain, Copy command, 5. Run the command again after every restart of the phone, and after every update of autobahn., Turning it off, • Tap Turn off on this page., • Or restart the phone: the companion never starts by itself., • Or, from the computer: adb shell pkill autobahn-appwin, • To keep any computer from starting it again, turn off USB debugging.]
+S6 | on the phone: generation / Clock pid = 1 / 2704
+S6 | on the car: slot / Clock pid / phone views = AppPaneSlot(pane=p3, number=1, generation=1, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) / 2704 / [elsewhere=true null]
+S6 | texts on the phone while on the car = [[Home], Home, [Talk], Talk, 4:08, AM, Saturday, December 19, Counter, 0, Tap anywhere to add one, Clock, Shown on another screen. It comes back here when that screen lets go of it., Layout changed, Undo]
+S6 | back on the phone: slot / Clock pid / notices = AppPaneSlot(pane=p3, number=1, generation=1, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) / 2704 / [HandedOver, HandedBack]
+S6 | launch 1 = interactive=true in 0 ms; generation=3 state=INTERACTIVE failure=null
+S6 | launch 2 = interactive=true in 0 ms; generation=4 state=INTERACTIVE failure=null
+S6 | launch 3 = interactive=true in 0 ms; generation=5 state=INTERACTIVE failure=null
+S6 | launch 4 = interactive=true in 0 ms; generation=6 state=INTERACTIVE failure=null
+S6 | launch 5 = interactive=true in 0 ms; generation=7 state=INTERACTIVE failure=null
+S6 | launch 6 = interactive=true in 0 ms; generation=8 state=INTERACTIVE failure=null
+S6 | launch 7 = interactive=true in 1 ms; generation=9 state=INTERACTIVE failure=null
+S6 | launch 8 = interactive=true in 0 ms; generation=10 state=INTERACTIVE failure=null
+S6 | launch 9 = interactive=true in 0 ms; generation=11 state=INTERACTIVE failure=null
+S6 | launch 10 = interactive=true in 0 ms; generation=12 state=INTERACTIVE failure=null
+S6 | launch 11 = interactive=true in 0 ms; generation=13 state=INTERACTIVE failure=null
+S6 | launch 12 = interactive=true in 0 ms; generation=14 state=INTERACTIVE failure=null
+S6 | launch 13 = interactive=true in 1 ms; generation=15 state=INTERACTIVE failure=null
+S6 | launch 14 = interactive=true in 0 ms; generation=16 state=INTERACTIVE failure=null
+S6 | launch 15 = interactive=true in 0 ms; generation=17 state=INTERACTIVE failure=null
+S6 | launch 16 = interactive=true in 0 ms; generation=18 state=INTERACTIVE failure=null
+S6 | launch 17 = interactive=true in 0 ms; generation=19 state=INTERACTIVE failure=null
+S6 | launch 18 = interactive=true in 0 ms; generation=20 state=INTERACTIVE failure=null
+S6 | launch 19 = interactive=true in 0 ms; generation=21 state=INTERACTIVE failure=null
+S6 | launch 20 = interactive=true in 0 ms; generation=22 state=INTERACTIVE failure=null
+S6 | launches reaching Interactive / library automatic retries = 20 of 20 / 0
+S6 | launch 1 = interactive=false in 30999 ms; generation=2 state=INTERACTIVE failure=null
+S6 | launch 2 = interactive=true in 992 ms; generation=3 state=INTERACTIVE failure=null
+S6 | launch 3 = interactive=true in 938 ms; generation=4 state=INTERACTIVE failure=null
+S6 | launch 4 = interactive=true in 1032 ms; generation=5 state=INTERACTIVE failure=null
+S6 | launch 5 = interactive=true in 1099 ms; generation=6 state=INTERACTIVE failure=null
+S6 | launch 6 = interactive=true in 1052 ms; generation=7 state=INTERACTIVE failure=null
+S6 | launch 7 = interactive=true in 976 ms; generation=8 state=INTERACTIVE failure=null
+S6 | launch 8 = interactive=true in 711 ms; generation=9 state=INTERACTIVE failure=null
+S6 | launch 9 = interactive=true in 882 ms; generation=10 state=INTERACTIVE failure=null
+S6 | launch 10 = interactive=true in 958 ms; generation=11 state=INTERACTIVE failure=null
+S6 | launch 11 = interactive=true in 768 ms; generation=12 state=INTERACTIVE failure=null
+S6 | launch 12 = interactive=true in 1056 ms; generation=13 state=INTERACTIVE failure=null
+S6 | launch 13 = interactive=true in 949 ms; generation=14 state=INTERACTIVE failure=null
+S6 | launch 14 = interactive=true in 714 ms; generation=15 state=INTERACTIVE failure=null
+S6 | launch 15 = interactive=true in 1225 ms; generation=16 state=INTERACTIVE failure=null
+S6 | launch 16 = interactive=true in 1000 ms; generation=17 state=INTERACTIVE failure=null
+S6 | launch 17 = interactive=true in 972 ms; generation=18 state=INTERACTIVE failure=null
+S6 | launch 18 = interactive=true in 704 ms; generation=19 state=INTERACTIVE failure=null
+S6 | launch 19 = interactive=true in 709 ms; generation=20 state=INTERACTIVE failure=null
+S6 | launch 20 = interactive=true in 711 ms; generation=21 state=INTERACTIVE failure=null
+S6 | launches reaching Interactive / library automatic retries = 19 of 20 / 0
+S6 | on the phone: generation / Clock pid = 2 / 4929
+S6 | on the car: slot / Clock pid / phone views = AppPaneSlot(pane=p3, number=1, generation=2, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) / 4929 / [elsewhere=true null]
+S6 | texts on the phone while on the car = [[Home], Home, [Talk], Talk, 4:11, AM, Saturday, December 19, Counter, 0, Tap anywhere to add one, Clock, Shown on another screen. It comes back here when that screen lets go of it., Layout changed, Undo]
+S6 | back on the phone: slot / Clock pid / notices = AppPaneSlot(pane=p3, number=1, generation=2, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) / 4929 / [HandedOver, HandedBack]
+S6 | launch 1 = interactive=true in 1008 ms; generation=4 state=INTERACTIVE failure=null
+S6 | launch 2 = interactive=true in 1018 ms; generation=5 state=INTERACTIVE failure=null
+S6 | launch 3 = interactive=true in 1176 ms; generation=6 state=INTERACTIVE failure=null
+S6 | launch 4 = interactive=true in 639 ms; generation=7 state=INTERACTIVE failure=null
+S6 | launch 5 = interactive=true in 721 ms; generation=8 state=INTERACTIVE failure=null
+S6 | launch 6 = interactive=true in 938 ms; generation=9 state=INTERACTIVE failure=null
+S6 | launch 7 = interactive=true in 1096 ms; generation=10 state=INTERACTIVE failure=null
+S6 | launch 8 = interactive=true in 892 ms; generation=11 state=INTERACTIVE failure=null
+S6 | launch 9 = interactive=true in 924 ms; generation=12 state=INTERACTIVE failure=null
+S6 | launch 10 = interactive=true in 985 ms; generation=13 state=INTERACTIVE failure=null
+S6 | launch 11 = interactive=true in 718 ms; generation=14 state=INTERACTIVE failure=null
+S6 | launch 12 = interactive=true in 672 ms; generation=15 state=INTERACTIVE failure=null
+S6 | launch 13 = interactive=true in 1124 ms; generation=16 state=INTERACTIVE failure=null
+S6 | launch 14 = interactive=true in 955 ms; generation=17 state=INTERACTIVE failure=null
+S6 | launch 15 = interactive=true in 723 ms; generation=18 state=INTERACTIVE failure=null
+S6 | launch 16 = interactive=true in 1034 ms; generation=19 state=INTERACTIVE failure=null
+S6 | launch 17 = interactive=true in 734 ms; generation=20 state=INTERACTIVE failure=null
+S6 | launch 18 = interactive=true in 1019 ms; generation=21 state=INTERACTIVE failure=null
+S6 | launch 19 = interactive=true in 900 ms; generation=22 state=INTERACTIVE failure=null
+S6 | launch 20 = interactive=true in 717 ms; generation=23 state=INTERACTIVE failure=null
+S6 | launches reaching Interactive / library automatic retries = 20 of 20 / 0
+S5b | mode = On(companionVersion=1.1.0, capabilities=[DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK])
+S5b | pane content = App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock)
+S5b | slot = AppPaneSlot(pane=p3, number=1, generation=2, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null)
+S5b | activity manager lines for Clock = [* Task{fe095c9 #290 type=standard A=10117:com.android.deskclock U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}, topResumedActivity=ActivityRecord{97731024 u0 com.android.deskclock/.DeskClock t290}, * Hist  #0: ActivityRecord{97731024 u0 com.android.deskclock/.DeskClock t290}, packageName=com.android.deskclock processName=com.android.deskclock]
+S5b | surface views = 1
+S5b | max luma variance of pane surfaces = 3851.370771259255
+S5b | app surface after drag = RectPx(left=706, top=256, right=1280, bottom=504) -> RectPx(left=706, top=284, right=1280, bottom=504)
+S5b | after swap = RectPx(left=123, top=0, right=697, bottom=504)
+S5b | active screen on the bench car = null
+S5b | phone texts while the car runs the app = [[Home], Home, [Talk], Talk, Clock, Shown on another screen. It comes back here when that screen lets go of it., Counter, 1, Tap anywhere to add one, 4:11, AM, Saturday, December 19, Layout changed, Undo]
+S5b | car keyframe sizes with Clock / without = [77066, 77066] / [77066, 55030]
+S5b | t2 start: mode / appWindowsOn / slots / car profile = On(companionVersion=1.1.0, capabilities=[DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK]) / true / {p3=AppPaneSlot(pane=p3, number=1, generation=4, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null)} / null
+S5b | t2 start: surfaces / texts = [574x504 vis=0 shown=true] / [[Home], Home, [Talk], Talk, Counter, 1, Tap anywhere to add one, 4:12, AM, Saturday, December 19, Layout changed, Undo]
+S5b | t2 start: pane views = [AppPaneView attached=true shown=true 574x504 state=Interactive(displayId=75, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5b | t2 start: power = [mWakefulness=Awake, Display Power: com.android.server.power.PowerManagerService$1@3403b41, mWakefulness=1]
+S5b | placeholder texts = [[Home], Home, [Talk], Talk, Clock, App windows are off, TURN ON APP WINDOWS, Open on this phone instead, Counter, 1, Tap anywhere to add one, 4:12, AM, Saturday, December 19]
+S5b | companion running after Turn off = false
+S5c | launch 1 = interactive=true slot=AppPaneSlot(pane=p3, number=1, generation=1, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) views=[attached=true shown=true 574x504 state=Interactive(displayId=76, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5c | launch 2 = interactive=true slot=AppPaneSlot(pane=p3, number=1, generation=2, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) views=[attached=true shown=true 574x504 state=Interactive(displayId=77, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5c | launch 3 = interactive=true slot=AppPaneSlot(pane=p3, number=1, generation=3, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) views=[attached=true shown=true 574x504 state=Interactive(displayId=78, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5c | launch 4 = interactive=true slot=AppPaneSlot(pane=p3, number=1, generation=4, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) views=[attached=true shown=true 574x504 state=Interactive(displayId=79, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5c | launch 5 = interactive=true slot=AppPaneSlot(pane=p3, number=1, generation=5, content=App(packageName=com.android.deskclock, mode=EMBEDDED, label=Clock), state=INTERACTIVE, reason=null, failure=null) views=[attached=true shown=true 574x504 state=Interactive(displayId=80, component=com.android.deskclock/com.android.deskclock.DeskClock)]
+S5c | launches reaching Interactive = 5 of 5
+S5c | stop command shown = adb shell pkill autobahn-appwin
+S5c | mode after the stop = Lost(reason=CompanionStopped(detail=the companion process ended))
+S5c | placeholder texts = [[Home], Home, [Talk], Talk, Clock, App windows need a restart, TURN ON APP WINDOWS, Open on this phone instead, Counter, 0, Tap anywhere to add one, 4:12, AM, Saturday, December 19]

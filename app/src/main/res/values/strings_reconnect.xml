@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A connection that dropped and came back, and a cable plugged in while wireless runs. -->
+<resources>
+    <string name="connection_reconnected">Reconnected after a brief drop.</string>
+    <string name="connection_cable">Your car is plugged in.</string>
+    <string name="connection_use_cable">Switch to USB</string>
+</resources>

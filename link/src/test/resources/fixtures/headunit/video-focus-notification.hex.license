@@ -1,0 +1,2 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Synthetic fixture written for Autobahn tests: hand-encoded protocol bytes, not a capture of any car.

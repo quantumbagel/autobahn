@@ -1,0 +1,716 @@
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest:
+INSTRUMENTATION_STATUS: test=t1_connectSucceedsForThisApp
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	mode	On(companionVersion=1.3.1, capabilities=[DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK])
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	companionProcess (UID PID PPID NAME)	2000  6837     1 autobahn-appwin
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	liveCounts	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=0, staleRequests=0, eventsDropped=0, refusedTargets=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_connectSucceedsForThisApp
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_anotherUidIsRefusedAndCounted
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	foreignCallerUid	99000
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	foreignCallerOutcomes	[SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test, SecurityException: this companion serves only dev.quantumbagel.autobahn.windows.test]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	refusedCalls before/after	0/2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_anotherUidIsRefusedAndCounted
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t3_clockInAPane
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockTopComponent	com.android.deskclock/com.android.deskclock.DeskClock
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockDisplayId	162
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockFirstFrameVariance	1139.02
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockStates	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockFrameLumaVariance	938.76
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	clockTapChangedPictureAt	(0.875, 0.94) of the display
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	afterTap	top=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity pane=FrameSeen(displayId=162)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	appLeftEvents	[AppLeft(paneId=1, generation=1, nowOnTop=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity, reason=DENIED_SURFACE)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=B_ConnectAndClock	afterBack	top=com.android.deskclock/com.android.deskclock.DeskClock pane=Interactive(displayId=162, component=com.android.deskclock/com.android.deskclock.DeskClock)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.B_ConnectAndClockTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t3_clockInAPane
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.C_ProbePaneTest:
+INSTRUMENTATION_STATUS: test=t1_tapCountsOnceAtTheRightPointAndCornersMap
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap center	asked=(264.0, 197.0) probeRaw=(264.0, 197.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tapRegionOnDisplay	left=0.0 top=24.0 right=528.0 bottom=370.0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap top-left	asked=(6.0, 30.0) probeRaw=(6.0, 30.0) count 1->2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap top-right	asked=(522.0, 30.0) probeRaw=(522.0, 30.0) count 2->3
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap bottom-left	asked=(6.0, 364.0) probeRaw=(6.0, 364.0) count 3->4
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap bottom-right	asked=(522.0, 364.0) probeRaw=(522.0, 364.0) count 4->5
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_tapCountsOnceAtTheRightPointAndCornersMap
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_resizeReportsNewBoundsIncluding480To478dp
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=C_ProbePane	boundsBefore	528x528 px = 480.0x480.0 dp, densityDpi 176
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	boundsAfter	528x526 px = 480.0x478.1818 dp, configChanges 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	tap center after resize	asked=(264.0, 197.0) probeRaw=(264.0, 197.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_resizeReportsNewBoundsIncluding480To478dp
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t3_textFieldGetsTheKeyboardAndTypedTextArrives_thenBack
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=C_ProbePane	editTextBoundsOnDisplay	[0,425][528,475]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterTapOnTextField	imeFocus=true imeActive=true imeVisible=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	inputMethodWindowListedByAccessibility	onPaneDisplay=false onPhoneScreen=false
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	inputMethodWindowDisplay (dumpsys window, observation only)	165
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	typedText	autobahn
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterFirstBack	imeVisible=false
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=C_ProbePane	afterSecondBack	probe lifecycle=destroyed topResumed=false pane=FrameSeen(displayId=165) top=null
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.C_ProbePaneTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t3_textFieldGetsTheKeyboardAndTypedTextArrives_thenBack
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.D_TwoPaneTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.D_TwoPaneTest:
+INSTRUMENTATION_STATUS: test=t1_sideBySide_isolation_resize_swap_close
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=D_TwoPane	displays clock/probe	166/167
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probeCount after probe tap and Clock tap	0 -> 1 -> 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probeAfterResize	count=1 restored=false lifecycle=resumed heightDp=360.0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	probePaneAfterSwap	screen x=40 display=167
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=D_TwoPane	afterCloseClock	LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=0)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.D_TwoPaneTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_sideBySide_isolation_resize_swap_close
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.D_TwoPaneTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_moveTaskBetweenPanes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=D_TwoPane	afterMove	toTop=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity fromTop=null fromState=FrameSeen(displayId=168) probeDisplay=169
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.D_TwoPaneTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_moveTaskBetweenPanes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.E_PresentationTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.E_PresentationTest:
+INSTRUMENTATION_STATUS: test=paneInsideAPresentationOnAnAppOwnedVirtualDisplay
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=E_Presentation	probeColourInPaneRect	0.70
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	probeColourOutsidePaneRect	0.00
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	probeBounds	600x560 at 160 dpi
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=E_Presentation	carTouch	car=(400.0, 280.0) probeRaw=(300.0, 220.0) count 0->1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.E_PresentationTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=paneInsideAPresentationOnAnAppOwnedVirtualDisplay
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest:
+INSTRUMENTATION_STATUS: test=t1_lateEventFromAReplacedGenerationIsIgnored
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	staleEventsIgnored before/after	17/18
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	generation2States	[Requested, Attached, FrameSeen, AppConfirmed, Interactive]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	generation2Top	com.android.deskclock/com.android.deskclock.DeskClock
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_lateEventFromAReplacedGenerationIsIgnored
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_twentyCyclesLeaveNoDisplaysOrTasks
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	countsBefore	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	countsAfter20Cycles	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=F_GenerationAndCycles	twentyCyclesMs	23098
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.F_GenerationAndCyclesTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_twentyCyclesLeaveNoDisplaysOrTasks
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.G_ObservationsTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.G_ObservationsTest:
+INSTRUMENTATION_STATUS: test=screenOffAndOnAndToneRoute
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=G_Observations	screen on (before)	pane=Interactive(displayId=214, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	tone request	true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	toneRoute (probe in a pane)	routedDevice=BUILTIN_SPEAKER id=2 product=Android SDK built for arm64 head=6615/6615 outputs=[BUILTIN_SPEAKER,TELEPHONY]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen off after 3 s	pane=Suspended(displayId=214) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=paused topResumed=false counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen on after 1 s	pane=Interactive(displayId=214, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	screen on, waited up to 10 s for interactive (interactive=true)	pane=Interactive(displayId=214, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity probeLifecycle=resumed topResumed=true counts=LiveCounts(displays=1, panes=1, tasksOnDisplays=1, launchedTasksAlive=1, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=G_Observations	tap after screen on	count 0 -> 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.G_ObservationsTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=screenOffAndOnAndToneRoute
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.N_HandoverTest:
+INSTRUMENTATION_STATUS: test=t1_handoverToAPresentationAndBackKeepsTheAppItsStateAndItsCount
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=N_Handover	start	count 0 pid 7480 display 215
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	phoneWhileOnTheCar	shownElsewhere=true state=null placeholder=Shown on another screen. It comes back here when that screen lets go of it.
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	probeOnTheCar	count 3 pid 7480 display 215 restored false bounds 600x560
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	carProbeFrames	3
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	notices	[FirstTouch(paneId=30, generation=1, report=TouchReport(delivered=true, msAfterInteractive=81, topComponent=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity, topVisible=true, taskFocused=true, taskRunning=true, inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity, focusRequest=OK, appWindow=0x0 [0,0][528,440], startingWindow=null, diagnosed=true)), HandedOver(paneId=30, generation=1), HandedOver(paneId=30, generation=1)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	probeBackOnThePhone	count 3 pid 7480 display 215 restored false phoneFrameVariance 734.89
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=N_Handover	carProbeFrames	at the handback 3, when the phone had frames again 6, 1.5 s later 6
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_handoverToAPresentationAndBackKeepsTheAppItsStateAndItsCount
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_aNewerGenerationInAnotherViewReplacesTheOlderOne
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=N_Handover	replaced	generation 1 states [Requested, Attached, FrameSeen, AppConfirmed, Interactive, Closed]; phone shownElsewhere true; display 217 -> 219
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_aNewerGenerationInAnotherViewReplacesTheOlderOne
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t3_anOlderGenerationBoundLateIsIgnoredAndCounted
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=N_Handover	olderIgnored	count 1; notices [OlderGenerationIgnored(paneId=30, generation=4, currentGeneration=5)]; phone Interactive(displayId=220, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity); car shownElsewhere true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.N_HandoverTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t3_anOlderGenerationBoundLateIsIgnoredAndCounted
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.O_LaunchSeriesTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.O_LaunchSeriesTest:
+INSTRUMENTATION_STATUS: test=t1_fortyProbeLaunches
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	probe summary	launches 40, interactive on the first attempt 40, after the one automatic retry 0, failed 0 []
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	probe msBindToInteractive	median 692, min 411, p90 726, max 943, all [411, 416, 426, 435, 442, 444, 446, 446, 447, 447, 449, 453, 465, 468, 681, 683, 684, 686, 689, 690, 694, 695, 696, 700, 700, 700, 703, 705, 706, 708, 708, 715, 717, 722, 725, 726, 845, 935, 942, 943]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	probe countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.O_LaunchSeriesTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_fortyProbeLaunches
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.O_LaunchSeriesTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_twentyClockLaunches
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	clock summary	launches 20, interactive on the first attempt 20, after the one automatic retry 0, failed 0 []
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	clock msBindToInteractive	median 691, min 416, p90 947, max 991, all [416, 423, 431, 440, 459, 673, 683, 685, 689, 689, 693, 693, 693, 707, 723, 937, 945, 947, 955, 991]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=O_LaunchSeries	clock countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.O_LaunchSeriesTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_twentyClockLaunches
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.P_DeadlineTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.P_DeadlineTest:
+INSTRUMENTATION_STATUS: test=aMissedDeadlineRetriesOnceThenFailsWithItsTypeAndReleasesEverything
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=P_Deadline	states	[Requested, Requested, Failed]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=P_Deadline	retries	[Retrying(paneId=50, generation=1, failure=NOT_ATTACHED, reason=the companion did not make the pane's display within 1 ms)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=P_Deadline	failed	Failed(reason=the companion did not make the pane's display within 1 ms, failure=NOT_ATTACHED)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=P_Deadline	countsAfter	LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.P_DeadlineTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aMissedDeadlineRetriesOnceThenFailsWithItsTypeAndReleasesEverything
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.Q_FirstTapStressTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.Q_FirstTapStressTest:
+INSTRUMENTATION_STATUS: test=firstTapAtTheEarliestInstantLands
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=1 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2222.30 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=284 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=2 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=153.44 lib.delivered=true lib.msAfterInteractive=1 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=285 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=3 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2170.43 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=286 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=4 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=575.91 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=287 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=5 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=1942.80 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=288 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=6 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2111.95 lib.delivered=true lib.msAfterInteractive=1 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=289 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=7 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=575.91 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=290 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=8 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=1894.76 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=291 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=9 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=1894.76 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=292 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=10 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2222.30 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=293 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=11 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=575.91 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=294 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=12 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2101.20 lib.delivered=true lib.msAfterInteractive=1 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=295 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=13 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2120.21 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=296 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=14 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=153.44 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=297 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=15 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2170.43 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=298 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=16 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=575.91 lib.delivered=true lib.msAfterInteractive=1 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=299 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=17 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=2111.95 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=300 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=18 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=575.91 lib.delivered=true lib.msAfterInteractive=1 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE | NOT_TOUCHABLE [0,0][0,0]} | RotationLayer#11192{NO_INPUT_CHANNEL [0,0][528,440]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=301 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=19 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=1894.85 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=302 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	tap	n=20 msInteractiveToDown=0 counted=true probeCount=1 probeLastAction=ACTION_UP forwarded=1 top=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity frameVariance=1932.06 lib.delivered=true lib.msAfterInteractive=0 lib.taskFocused=true lib.inputFocus=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity lib.focusRequest=OK lib.appWindow=0x0_[0,0][528,440] lib.startingWindow=null lib.problem=null inputFocused=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity focusRequest=OK inputWindows=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity{0x0 [0,0][528,440]} | ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity{NO_INPUT_CHANNEL | NOT_FOCUSABLE [0,0][0,0]} activityInput=0x0 [0,0][528,440] splashOnDisplay=false probeDisplay=303 probeLifecycle=resumed probeTopResumed=true
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=Q_FirstTap	summary	route view delayMax 0ms taps 20 counted 20 missed 0 []; ms Interactive->down median 0 max 0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.Q_FirstTapStressTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=firstTapAtTheEarliestInstantLands
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.R_EnduranceTest:
+INSTRUMENTATION_STATUS: test=t1_wide1744x720
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide start	host 1744x720 @ 240 dpi, panes 807x634; counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1); javaHeapKb=4382 nativeHeapKb=19552 pssKb=63653
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 1 framePacing	frames 76 gapMs median 32 p95 68 max 162; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	wide 1	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 276 javaHeapKb=4051 nativeHeapKb=18812 pssKb=63165 elapsedMs 5994
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: timed out after 3000 ms waiting for: taps counted (seen 60 forwarded 60 declined 0 state Interactive(displayId=333, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) at (446.0, 269.0) in 43,43 807x634; input at the start transition snapshot: Display{#333 state=ON size=807x634 ROTATION_0}#12382, id=12382, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | PointerEventDispatcherOverlay333, id=12360, displayId=333, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SPY | DO_NOT_PILFER, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=PointerEventDispatcherOverlay333, applicationInfo.token=<null>, touchab | transition snapshot: Display{#333 state=ON size=807x475 ROTATION_0}#12379, id=12379, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=0.755371, frame=[0,0][807,634], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | d2855ef dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity, id=12368, displayId=333, inputConfig=0x0, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=ActivityRecord{200490075 u0 dev.quantumbagel.autobahn.probe | 398ff6a ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity, id=12374, displayId=333, inputConfig=NO_INPUT_CHANNEL | NOT_FOCUSABLE | NOT_TOUCHABLE, alpha=1, frame=[0,0][0,0], globalScale=0, applicationInfo.name=, applicationInfo.token=<; count over time -100ms:0 116ms:1 164ms:2 249ms:3 349ms:4 435ms:5 547ms:6 695ms:7 745ms:8 1051ms:9 2627ms:11 2651ms:15; probe ACTION_DOWN count 15 from 0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.framePacing(R_EnduranceTest.kt:204)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:265)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t1_wide1744x720(R_EnduranceTest.kt:134)
+
+INSTRUMENTATION_STATUS: stream=
+Error in t1_wide1744x720(dev.quantumbagel.autobahn.windows.R_EnduranceTest):
+java.lang.AssertionError: timed out after 3000 ms waiting for: taps counted (seen 60 forwarded 60 declined 0 state Interactive(displayId=333, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) at (446.0, 269.0) in 43,43 807x634; input at the start transition snapshot: Display{#333 state=ON size=807x634 ROTATION_0}#12382, id=12382, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | PointerEventDispatcherOverlay333, id=12360, displayId=333, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SPY | DO_NOT_PILFER, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=PointerEventDispatcherOverlay333, applicationInfo.token=<null>, touchab | transition snapshot: Display{#333 state=ON size=807x475 ROTATION_0}#12379, id=12379, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=0.755371, frame=[0,0][807,634], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | d2855ef dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity, id=12368, displayId=333, inputConfig=0x0, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=ActivityRecord{200490075 u0 dev.quantumbagel.autobahn.probe | 398ff6a ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity, id=12374, displayId=333, inputConfig=NO_INPUT_CHANNEL | NOT_FOCUSABLE | NOT_TOUCHABLE, alpha=1, frame=[0,0][0,0], globalScale=0, applicationInfo.name=, applicationInfo.token=<; count over time -100ms:0 116ms:1 164ms:2 249ms:3 349ms:4 435ms:5 547ms:6 695ms:7 745ms:8 1051ms:9 2627ms:11 2651ms:15; probe ACTION_DOWN count 15 from 0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.framePacing(R_EnduranceTest.kt:204)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:265)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t1_wide1744x720(R_EnduranceTest.kt:134)
+
+INSTRUMENTATION_STATUS: test=t1_wide1744x720
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_compact800x480dp
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact start	host 800x480 @ 160 dpi, panes 370x440; counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1); javaHeapKb=4154 nativeHeapKb=18727 pssKb=63569
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 1 framePacing	frames 84 gapMs median 32 p95 69 max 71; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 1	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 305 javaHeapKb=3900 nativeHeapKb=18383 pssKb=62569 elapsedMs 6550
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 10 framePacing	frames 89 gapMs median 31 p95 68 max 70; taps 30 counted 30
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact 10	displays 0 panes 0 tasksOnDisplays 0 launchedTasksAlive 0 eventsDropped 0 staleEventsIgnored 332 javaHeapKb=4059 nativeHeapKb=18340 pssKb=63500 elapsedMs 28423
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=R_Endurance	compact summary	cycles 10 in 28492 ms; failures 0 by type {}; automatic retries 0 by type {}; end counts LiveCounts(displays=0, panes=0, tasksOnDisplays=0, launchedTasksAlive=0, refusedCalls=2, staleRequests=0, eventsDropped=0, refusedTargets=1)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.R_EnduranceTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_compact800x480dp
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.S_InteractionGateTest:
+INSTRUMENTATION_STATUS: test=t1_gateFlippedMidDragWithTheNextMoveCancelsAndStopsMoves
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	flipThenMove	cancel seen after 70 ms (poll granularity included); lastAction=ACTION_CANCEL lastRawX 282.0 (moved to 282.0 before the flip)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_gateFlippedMidDragWithTheNextMoveCancelsAndStopsMoves
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_gateFlippedWhileTheFingerIsStillCancelsWithinAFrameOrTwo
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	flipStill	cancel seen after 64 ms (poll granularity included); lastAction=ACTION_CANCEL lastRawX 282.0 (moved to 282.0 before the flip)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_gateFlippedWhileTheFingerIsStillCancelsWithinAFrameOrTwo
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t3_tapsBackAndFocusWhileDeniedNeverArriveAndALiveGateLetsThemThroughAgain
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	denied	count 0 -> 0, lastAction none -> none, declined gestures +5, inputs declined [touch+0, touch+2, focus+2], pane Interactive(displayId=367, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t3_tapsBackAndFocusWhileDeniedNeverArriveAndALiveGateLetsThemThroughAgain
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.T_TargetPolicyTest:
+INSTRUMENTATION_STATUS: test=anOrdinaryAppStillOpens
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=anOrdinaryAppStillOpens
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=aClassThatIsNotAnExportedActivityOfThePackageIsRefused
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.DoesNotExist	Failed(reason=open refused: dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.DoesNotExist is not an activity, failure=REQUEST_FAILED); NOT_FOUND: open refused: dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.DoesNotExist is not an activity
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.ProbeStateProvider	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); NOT_FOUND: open refused: dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.ProbeStateProvider is not an activity
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aClassThatIsNotAnExportedActivityOfThePackageIsRefused
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=systemSurfacesAndAutobahnItselfAreRefused
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.settings/null	Failed(reason=open refused: com.android.settings is the Settings app; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.settings is the Settings app; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.google.android.permissioncontroller/null	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.google.android.permissioncontroller is the permission controller; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.permissioncontroller/null	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.permissioncontroller is the permission controller; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.google.android.packageinstaller/null	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.google.android.packageinstaller is the package installer; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	com.android.systemui/null	Failed(reason=open: refused by the companion's target policy, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: com.android.systemui is system UI; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=T_TargetPolicy	dev.quantumbagel.autobahn.windows.test/null	Failed(reason=open refused: dev.quantumbagel.autobahn.windows.test is autobahn itself; left to the user, failure=REQUEST_FAILED); DENIED_SURFACE: open refused: dev.quantumbagel.autobahn.windows.test is autobahn itself; left to the user
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.T_TargetPolicyTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=systemSurfacesAndAutobahnItselfAreRefused
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.U_ForeignAppAccessTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.U_ForeignAppAccessTest:
+INSTRUMENTATION_STATUS: test=holdAPaneWhileAnotherAppTriesItsDisplay
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.U_ForeignAppAccessTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stack=org.junit.AssumptionViolatedException: run with -e foreignHoldMillis N
+	at org.junit.Assume.assumeTrue(Assume.java:68)
+	at dev.quantumbagel.autobahn.windows.U_ForeignAppAccessTest.holdAPaneWhileAnotherAppTriesItsDisplay(U_ForeignAppAccessTest.kt:29)
+
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.U_ForeignAppAccessTest:
+INSTRUMENTATION_STATUS: test=holdAPaneWhileAnotherAppTriesItsDisplay
+INSTRUMENTATION_STATUS_CODE: -4
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.W_ClockLeavesTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.W_ClockLeavesTest:
+INSTRUMENTATION_STATUS: test=t1_theAppsRuleRelaunchesClockWhenItOpensSettings
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	appRule left	[AppLeft(paneId=81, generation=1, nowOnTop=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity, reason=DENIED_SURFACE)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	appRule displays	[369, 370]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	appRule generation	2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.W_ClockLeavesTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_theAppsRuleRelaunchesClockWhenItOpensSettings
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.W_ClockLeavesTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_relaunchingOnlyWhenClosedKeepsClockAndBackReturnsToIt
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	kept left	[AppLeft(paneId=81, generation=1, nowOnTop=com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity, reason=DENIED_SURFACE)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	kept top	com.android.settings/com.android.settings.Settings$AppNotificationSettingsActivity
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	declined notices	[InputDeclined(paneId=81, generation=1, input=touch, reason=APP_LEFT, suppressed=0), InputDeclined(paneId=81, generation=1, input=touch, reason=APP_LEFT, suppressed=3), InputDeclined(paneId=81, generation=1, input=touch, reason=APP_LEFT, suppressed=0)]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	declined notice gaps ms	[1000, 1006]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: observation=W_ClockLeaves	kept after Back	top com.android.deskclock/com.android.deskclock.DeskClock display 371
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.W_ClockLeavesTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=30
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_relaunchingOnlyWhenClosedKeepsClockAndBackReturnsToIt
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 251.114
+There was 1 failure:
+1) t1_wide1744x720(dev.quantumbagel.autobahn.windows.R_EnduranceTest)
+java.lang.AssertionError: timed out after 3000 ms waiting for: taps counted (seen 60 forwarded 60 declined 0 state Interactive(displayId=333, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity) at (446.0, 269.0) in 43,43 807x634; input at the start transition snapshot: Display{#333 state=ON size=807x634 ROTATION_0}#12382, id=12382, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | PointerEventDispatcherOverlay333, id=12360, displayId=333, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SPY | DO_NOT_PILFER, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=PointerEventDispatcherOverlay333, applicationInfo.token=<null>, touchab | transition snapshot: Display{#333 state=ON size=807x475 ROTATION_0}#12379, id=12379, displayId=333, inputConfig=NO_INPUT_CHANNEL, alpha=0.755371, frame=[0,0][807,634], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty> | d2855ef dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity, id=12368, displayId=333, inputConfig=0x0, alpha=1, frame=[0,0][807,475], globalScale=1, applicationInfo.name=ActivityRecord{200490075 u0 dev.quantumbagel.autobahn.probe | 398ff6a ActivityRecordInputSink dev.quantumbagel.autobahn.probe/.EmbeddableActivity, id=12374, displayId=333, inputConfig=NO_INPUT_CHANNEL | NOT_FOCUSABLE | NOT_TOUCHABLE, alpha=1, frame=[0,0][0,0], globalScale=0, applicationInfo.name=, applicationInfo.token=<; count over time -100ms:0 116ms:1 164ms:2 249ms:3 349ms:4 435ms:5 547ms:6 695ms:7 745ms:8 1051ms:9 2627ms:11 2651ms:15; probe ACTION_DOWN count 15 from 0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.quantumbagel.autobahn.windows.Harness.await(Harness.kt:75)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.framePacing(R_EnduranceTest.kt:204)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.endurance(R_EnduranceTest.kt:265)
+	at dev.quantumbagel.autobahn.windows.R_EnduranceTest.t1_wide1744x720(R_EnduranceTest.kt:134)
+
+FAILURES!!!
+Tests run: 30,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

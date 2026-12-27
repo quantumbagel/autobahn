@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Debug builds only: the Application subclass that adds the developer tools. Release builds keep the plain one. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <queries>
+        <package android:name="com.amazon.mp3" />
+    </queries>
+
+    <application
+        android:name=".developer.DebugAutobahnApplication"
+        tools:replace="android:name">
+        <service
+            android:name=".developer.MusicProbeService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="mediaProjection" />
+        <!-- Explicit ADB broadcasts only. Ordinary installed apps cannot send these commands. -->
+        <receiver
+            android:name=".developer.DeskReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+
+</manifest>

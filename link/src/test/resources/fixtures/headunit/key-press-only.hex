@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Input report: the Talk key (SEARCH) pressed, with no release ever sent.
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+80 01  # message id 0x8001
+08 a0 b3 ef 3a  # 1 varint 123460000: timestamp
+22 0a  # 4 message (10 bytes): key event
+  0a 08  # 1 message (8 bytes): key
+    08 54  # 1 varint 84: key code: SEARCH
+    10 01  # 2 varint 1: down
+    18 00  # 3 varint 0: meta state
+    20 00  # 4 varint 0: not long

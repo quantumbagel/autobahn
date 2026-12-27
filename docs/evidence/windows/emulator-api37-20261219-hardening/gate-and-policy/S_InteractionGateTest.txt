@@ -1,0 +1,57 @@
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+dev.quantumbagel.autobahn.windows.S_InteractionGateTest:
+INSTRUMENTATION_STATUS: test=t1_gateFlippedMidDragWithTheNextMoveCancelsAndStopsMoves
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	flipThenMove	cancel seen after 63 ms (poll granularity included); lastAction=ACTION_CANCEL lastRawX 282.0 (moved to 282.0 before the flip)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t1_gateFlippedMidDragWithTheNextMoveCancelsAndStopsMoves
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t2_gateFlippedWhileTheFingerIsStillCancelsWithinAFrameOrTwo
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	flipStill	cancel seen after 52 ms (poll granularity included); lastAction=ACTION_CANCEL lastRawX 282.0 (moved to 282.0 before the flip)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t2_gateFlippedWhileTheFingerIsStillCancelsWithinAFrameOrTwo
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t3_tapsBackAndFocusWhileDeniedNeverArriveAndALiveGateLetsThemThroughAgain
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: observation=S_InteractionGate	denied	count 0 -> 0, lastAction none -> none, declined gestures +5, inputs declined [back, focus], pane Interactive(displayId=8, component=dev.quantumbagel.autobahn.probe/dev.quantumbagel.autobahn.probe.EmbeddableActivity)
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=dev.quantumbagel.autobahn.windows.S_InteractionGateTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=t3_tapsBackAndFocusWhileDeniedNeverArriveAndALiveGateLetsThemThroughAgain
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 11.851
+
+OK (3 tests)
+
+
+INSTRUMENTATION_CODE: -1

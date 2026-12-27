@@ -1,0 +1,131 @@
+{
+  "apps": [
+    {
+      "package": "com.example.tunes",
+      "available": true,
+      "start": "home",
+      "back": { "library": "home", "search": "home", "settings": "home" },
+      "screens": {
+        "home": [
+          { "id": "tab_library", "role": "tab", "label": "Library", "actions": ["click"], "to": { "click": "library" } },
+          { "id": "tab_search", "role": "tab", "label": "Search", "actions": ["click"], "to": { "click": "search" } },
+          { "id": "btn_settings", "role": "button", "label": "Settings", "actions": ["click"], "to": { "click": "settings" } }
+        ],
+        "library": [
+          { "id": "list_playlists", "role": "list", "label": "Playlists", "actions": ["scroll_forward", "scroll_backward"] },
+          { "id": "row_favourites", "role": "row", "label": "Favourites", "actions": ["click"], "to": { "click": "favourites" } }
+        ],
+        "favourites": [
+          { "id": "hdr", "role": "header", "label": "Favourites", "actions": [] }
+        ],
+        "search": [
+          { "id": "field_query", "role": "search_field", "label": "", "actions": ["type", "submit"], "to": { "submit": "results" } }
+        ],
+        "results": [
+          { "id": "field_query", "role": "search_field", "label": "", "actions": ["type", "submit"] },
+          { "id": "row_first", "role": "row", "label": "Lumen Drift", "actions": ["click"] }
+        ],
+        "settings": [
+          { "id": "btn_account", "role": "button", "label": "Account", "actions": ["click"], "to": { "click": "account" } },
+          { "id": "toggle_eq", "role": "switch", "label": "Equalizer", "actions": ["click"], "to": { "click": "settings_eq" } }
+        ],
+        "settings_eq": [
+          { "id": "toggle_eq", "role": "switch", "label": "Equalizer on", "actions": ["click"] }
+        ],
+        "account": [
+          { "id": "field_password", "role": "text_field", "label": "Password", "actions": ["type"], "sensitive": "password" }
+        ]
+      }
+    },
+    {
+      "package": "com.example.podcatch",
+      "available": true,
+      "start": "home",
+      "back": { "queue": "home", "downloads": "home" },
+      "screens": {
+        "home": [
+          { "id": "tab_queue", "role": "tab", "label": "Queue", "actions": ["click"], "to": { "click": "queue" } },
+          { "id": "tab_downloads", "role": "tab", "label": "Downloads", "actions": ["click"], "to": { "click": "downloads" } },
+          { "id": "btn_stuck", "role": "button", "label": "Refresh", "actions": ["click"], "refuse": ["click"] }
+        ],
+        "queue": [
+          { "id": "row_ep12", "role": "row", "label": "Roadwise 12", "actions": ["click"] }
+        ],
+        "downloads": [
+          { "id": "btn_clear", "role": "button", "label": "Clear downloads", "actions": ["click"], "to": { "click": "home" } }
+        ]
+      }
+    },
+    {
+      "package": "com.example.chatterbox",
+      "available": true,
+      "start": "thread",
+      "screens": {
+        "thread": [
+          { "id": "field_message", "role": "text_field", "label": "Message", "actions": ["type"] },
+          { "id": "btn_send", "role": "button", "label": "Send", "actions": ["click"], "consequence": "send_message", "to": { "click": "sent" } }
+        ],
+        "sent": [
+          { "id": "lbl_sent", "role": "text", "label": "Delivered", "actions": [] }
+        ]
+      }
+    },
+    {
+      "package": "com.example.shopfast",
+      "available": true,
+      "start": "cart",
+      "screens": {
+        "cart": [
+          { "id": "btn_checkout", "role": "button", "label": "Checkout", "actions": ["click"], "to": { "click": "pay" } }
+        ],
+        "pay": [
+          { "id": "field_card", "role": "text_field", "label": "Card number", "actions": ["type"], "sensitive": "payment" },
+          { "id": "btn_pay", "role": "button", "label": "Pay", "actions": ["click"], "consequence": "spend_money" }
+        ]
+      }
+    },
+    {
+      "package": "com.example.waymark",
+      "available": true,
+      "start": "map",
+      "screens": {
+        "map": [
+          { "id": "btn_layers", "role": "button", "label": "Layers", "actions": ["click"], "to": { "click": "layers" } },
+          { "id": "btn_location", "role": "button", "label": "Allow location?", "actions": ["click"], "to": { "click": "permission" } }
+        ],
+        "layers": [
+          { "id": "toggle_traffic", "role": "switch", "label": "Traffic", "actions": ["click"], "to": { "click": "layers_traffic" } }
+        ],
+        "layers_traffic": [
+          { "id": "toggle_traffic", "role": "switch", "label": "Traffic on", "actions": ["click"] }
+        ],
+        "permission": [
+          { "id": "btn_allow", "role": "button", "label": "Allow", "actions": ["click"], "sensitive": "system_permission_dialog" }
+        ]
+      }
+    },
+    {
+      "package": "com.example.moonfin",
+      "available": false,
+      "reason": "Moonfin's window is not reachable: accessibility-based control is not enabled for Autobahn on this phone",
+      "start": "home",
+      "screens": { "home": [] }
+    },
+    {
+      "package": "com.example.probe",
+      "available": true,
+      "start": "home",
+      "screens": {
+        "home": [
+          { "id": "btn_count", "role": "button", "label": "Count 0", "actions": ["click"], "to": { "click": "home1" } }
+        ],
+        "home1": [
+          { "id": "btn_count", "role": "button", "label": "Count 1", "actions": ["click"], "to": { "click": "home2" } }
+        ],
+        "home2": [
+          { "id": "btn_count", "role": "button", "label": "Count 2", "actions": ["click"] }
+        ]
+      }
+    }
+  ]
+}

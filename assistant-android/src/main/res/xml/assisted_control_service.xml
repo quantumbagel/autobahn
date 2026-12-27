@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Events only from apps the person granted control for: the service starts deaf (a package that cannot exist) and
+  Autobahn widens the list at run time to exactly the granted packages. While it operates one of them it also asks for
+  window state and content changes, to know when the app's screen has settled. No gestures, no screenshots.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewClicked|typeViewLongClicked|typeViewScrolled|typeViewTextChanged|typeTouchInteractionStart"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/assisted_control_service_description"
+    android:notificationTimeout="100"
+    android:packageNames="dev.quantumbagel.autobahn.none" />

@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Windows scripts are checked out with CRLF whatever core.autocrlf says (Gradle's own convention for gradlew.bat).
+*.bat text eol=crlf

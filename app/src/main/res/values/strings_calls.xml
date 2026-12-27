@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The card for an incoming call on the car display. -->
+<resources>
+    <string name="call_incoming">Incoming call · %1$s</string>
+    <string name="call_unknown">Incoming call</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_hide">Hide this call</string>
+    <string name="call_on_phone">Answer on your phone.</string>
+    <string name="call_working">One moment…</string>
+    <string name="call_failed">That didn’t work. Use your phone.</string>
+
+    <string name="call_setting">Show calls on the car display</string>
+    <string name="call_setting_detail">Caller names appear even when locked. Answer or decline if supported. Calls interrupt Talk and readouts. Audio stays on your phone or car Bluetooth.</string>
+</resources>

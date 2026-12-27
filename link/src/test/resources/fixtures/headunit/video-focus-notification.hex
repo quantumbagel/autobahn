@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Video focus notification: projected, unasked.
+# Synthetic: hand-built by link/src/test/fixtures/make_headunit_fixtures.py from documented field numbers.
+# Not a capture, and no value in it came from one. Hex pairs; "#" to the end of a line is a comment.
+80 08  # message id 0x8008
+08 01  # 1 varint 1: focus: projected
+10 01  # 2 varint 1: unsolicited

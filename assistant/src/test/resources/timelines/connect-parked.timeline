@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Synthetic data only. The car is already parked when the session starts: not a parking event.
+@format autobahn-timeline 1
+@name connect while already parked
+
+0 link up car-1
+0-8000/1000 gear park car
+0-8000/1000 speed 0 car
+0-8000/1000 parking_brake on car
+8000 mark end

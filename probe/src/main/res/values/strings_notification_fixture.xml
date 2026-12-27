@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="fixture_schedule">Post test message in 8 seconds</string>
+    <string name="fixture_disabled">Test message unavailable. Check probe notification access.</string>
+    <string name="fixture_scheduled">Test message queued. Return to Autobahn Home.</string>
+    <string name="fixture_title">Probe thread 42</string>
+    <string name="fixture_body">Local test message</string>
+    <string name="fixture_marker">Thread 42 · display %1$d\nTap to return</string>
+</resources>

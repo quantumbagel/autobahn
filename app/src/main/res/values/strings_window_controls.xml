@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="window_handle">Window controls for %1$s</string>
+    <string name="window_handle_open">Show window actions</string>
+</resources>

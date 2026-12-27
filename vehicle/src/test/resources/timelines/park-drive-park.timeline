@@ -1,0 +1,26 @@
+# Synthetic data only. Connect parked (no fire), drive, park (fires), drive, park (fires again).
+# The rule used with it has a 5 s cooldown, shorter than the 10 s between the two edges.
+@format autobahn-timeline 1
+@name park, drive, park, drive, park
+
+0 link up s1
+0-3000/1000 gear park car
+0-3000/1000 speed 0 car
+3000 mark connected-parked
+
+4000-8000/1000 gear drive car
+4000-8000/1000 speed 40 car
+8000 mark drove
+
+9000-14000/1000 gear park car
+9000-14000/1000 speed 0 car
+10000 mark first-park
+14000 mark first-park-settled
+
+15000-18000/1000 gear drive car
+15000-18000/1000 speed 40 car
+18000 mark drove-again
+
+19000-24000/1000 gear park car
+19000-24000/1000 speed 0 car
+24000 mark second-park

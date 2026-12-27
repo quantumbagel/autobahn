@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The last attempts to connect to a car, under Connection details. -->
+<resources>
+    <string name="history_title">Recent connections</string>
+    <string name="history_empty">None yet.</string>
+    <string name="history_usb">%1$s, USB</string>
+    <string name="history_wireless">%1$s, wireless</string>
+    <string name="history_ended">Lasted %1$s. %2$s</string>
+    <string name="history_failed">%1$s after %2$s. %3$s</string>
+    <string name="history_setup">Setup, %1$s. %2$s</string>
+    <string name="history_all">Show all %1$d</string>
+
+    <string name="history_clear">Clear this list</string>
+    <string name="history_preview_title">Check before you share</string>
+    <string name="history_preview_note">This is everything that\'s copied or shared. It has no addresses, serial numbers, network details, certificates or places.</string>
+    <string name="history_include_car">Include my car\'s make, model and year</string>
+    <string name="history_copy">Copy</string>
+    <string name="history_share">Share</string>
+    <string name="history_copied">Copied.</string>
+    <string name="history_no_app">No app on this phone can receive it. Copy it instead.</string>
+    <string name="history_too_long">This is too long to copy or share. Open one connection and try again.</string>
+</resources>

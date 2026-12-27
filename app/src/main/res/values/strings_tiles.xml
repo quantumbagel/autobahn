@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tiles. -->
+<resources>
+    <string name="tile_clock">Clock</string>
+    <string name="tile_counter">Counter</string>
+    <string name="tile_vehicle">Vehicle</string>
+    <string name="tile_media">Media</string>
+    <string name="tile_trip">Trip</string>
+    <string name="tile_places">Navigation</string>
+    <string name="tile_unknown">Not available</string>
+    <string name="tile_unknown_body">This needs a newer version of the app.</string>
+    <string name="counter_hint">Tap to add one</string>
+    <!-- %1$s: the tile. Never "Vehicle stopped": in a car that says something else. -->
+    <string name="tile_failed">The %1$s tile failed</string>
+    <string name="tile_failed_retry">Tap to try again.</string>
+
+    <!-- Vehicle -->
+    <string name="vehicle_no_car">No car connected</string>
+    <string name="vehicle_link_lost">Connection lost</string>
+    <string name="vehicle_sensors_lost">Car data stopped</string>
+    <string name="vehicle_reconnect">Reconnect your car to get it back.</string>
+    <string name="vehicle_simulated">Simulated drive</string>
+    <!-- Spoken: what is measured, then its value or why there is none. -->
+    <string name="reading_spoken">%1$s, %2$s</string>
+    <string name="reading_fuel_range">Fuel range</string>
+    <string name="reading_trip_distance">Trip distance</string>
+    <string name="signal_speed">Speed</string>
+    <string name="signal_gear">Gear</string>
+    <string name="value_with_unit">%1$s %2$s</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+    <string name="value_unknown">Unknown</string>
+    <string name="value_none">–</string>
+    <string name="gear_park">Park</string>
+    <string name="gear_reverse">Reverse</string>
+    <string name="gear_neutral">Neutral</string>
+    <string name="gear_drive">Drive</string>
+    <string name="unknown_missing">No data yet</string>
+    <string name="unknown_now">No data now</string>
+    <string name="unknown_not_reported">Not sent by this car</string>
+
+    <!-- Media -->
+    <string name="media_access_title">See what\'s playing</string>
+    <string name="media_access_optin">Tap to allow. Media access only shows and controls what’s playing. It doesn’t enable Home banners.</string>
+    <string name="media_access_android">Tap, then turn on Autobahn media in notification access.</string>
+    <string name="media_access_blocked_title">Media isn\'t set up</string>
+    <string name="media_access_blocked">Park to set it up.</string>
+    <string name="media_nothing">Nothing playing</string>
+    <string name="media_unread">Can\'t see what\'s playing</string>
+    <string name="media_unread_detail">Trying again.</string>
+    <!-- On the car display: Android's settings open on the phone. -->
+    <string name="media_setup_on_phone">Set up on phone</string>
+    <string name="media_finish_on_phone">Finish on phone</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="media_previous">Previous</string>
+
+    <!-- Trip -->
+    <string name="trip_distance">Trip</string>
+    <string name="trip_odometer">Odometer</string>
+    <!-- The car sends neither a trip distance nor its odometer. -->
+    <string name="trip_not_sent">No trip data</string>
+    <!-- Spoken. %1$s: "1 hour 5 minutes". -->
+    <string name="trip_connected_for">Connected for %1$s</string>
+    <string name="trip_hours_minutes">%1$s %2$s</string>
+    <plurals name="trip_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="trip_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <!-- Navigation (the Places tile) -->
+    <string name="places_enter">Where to?</string>
+    <string name="places_enter_parked">Park to enter a destination</string>
+    <string name="places_no_app">No navigation app found. Install one to start routes here.</string>
+    <!-- The same in the tile, in two parts. -->
+    <string name="places_no_app_title">No navigation app</string>
+    <string name="places_no_app_detail">Install one to start routes here.</string>
+    <string name="places_no_app_detail_car">Install one on your phone to start routes here.</string>
+    <string name="places_none">No recent destinations.</string>
+    <string name="places_opens_own_app">Routes open in your map window or on your phone.</string>
+    <string name="places_opened">Opened %2$s in %1$s on your phone.</string>
+    <string name="places_opened_place_only">Showing %2$s in %1$s on your phone.</string>
+    <string name="places_failed">Couldn\'t start a route to %1$s.</string>
+    <string name="places_entry_title">Where to?</string>
+    <string name="places_entry_label">Place or address</string>
+    <string name="places_go">Go</string>
+    <string name="places_save">Save</string>
+    <string name="places_unsave">Unsave</string>
+    <string name="places_remove">Remove</string>
+    <string name="places_private">Your navigation app receives the destination. Backups include saved places.</string>
+    <string name="places_kept_aside">Couldn\'t read your places. A copy was kept.</string>
+    <string name="places_unreadable">Couldn\'t read your places. Changes won\'t be saved.</string>
+    <string name="places_not_saved">Couldn\'t save that change.</string>
+
+    <!-- Example extension: tire pressure -->
+    <string name="example_tire_title">Tire pressure</string>
+    <string name="example_tire_value">%1$s %2$s</string>
+    <string name="example_tire_source">Lowest tire, from %1$s, %2$s s ago</string>
+    <string name="example_tire_unknown">No tire pressure from your car yet.</string>
+</resources>

@@ -1,0 +1,12 @@
+{
+  "id": "synthetic-2",
+  "object": "chat.completion",
+  "model": "user-chosen-model",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": { "role": "assistant", "content": "Leaves turn red when they make anthocyanins as chlorophyll fades." }
+    }
+  ]
+}

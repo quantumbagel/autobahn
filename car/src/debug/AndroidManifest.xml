@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Debug builds only: the in-process bench. Release builds contain neither this activity nor the simulator. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only for the bench's optional loopback TCP mode (127.0.0.1, debug builds). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Not exported: the app's own debug screen opens it with CarBench.launchIntent(context). -->
+        <activity
+            android:name=".bench.CarBenchActivity"
+            android:exported="false"
+            android:label="@string/car_bench_title"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+
+</manifest>
