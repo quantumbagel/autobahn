@@ -6,7 +6,6 @@
     <string name="assistant_task_missing">Not set up</string>
     <string name="assistant_task_context">Your provider gets what you type or say, the assistant’s instructions and what a task needs, such as the date, time zone and language, your layout, selection, saved memories and tool results.</string>
     <string name="assistant_model_cost">Charges may apply. Check each provider’s billing page for costs.</string>
-    <string name="assistant_task_example">Claude Sonnet (Example)</string>
     <string name="assistant_task_claude">Claude (Anthropic)</string>
     <string name="assistant_task_openai">OpenAI</string>
     <string name="assistant_task_gemini">Gemini chat (Google)</string>

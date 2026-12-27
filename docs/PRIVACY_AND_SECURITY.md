@@ -294,8 +294,8 @@ playing, never what. This uses the media access of the Now playing tile.
 
 **Providers and connections.**
 
-- Autobahn bundles no key. New setups suggest one service (Example, `llm.example.com`), but nothing is sent to it until
-  you save a key for it.
+- Autobahn bundles no key. New setups suggest one service (Gemini chat, from Google), but nothing is sent to it
+  until you save a key for it.
 - Task requests use HTTPS (plain HTTP only to loopback, in debug builds). Gemini Live uses WSS to
   `generativelanguage.googleapis.com`. Duplex Talk uses WSS only, to that Google address or the realtime server you
   entered. Gemini Live and duplex Talk each send their own key in the upgrade header.
@@ -337,8 +337,8 @@ supplied audio might open its own microphone, so results without a complete pipe
 or a timeout never authorizes an action.
 
 **Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
-Separate local microphone checks discarded all samples. Only Gemini has been used live. Example and the Realtime, search
-and places endpoints remain unverified. NVIDIA voice services are not supported.
+Separate local microphone checks discarded all samples. Only Gemini has been used live. The other task providers and the
+Realtime, search and places endpoints remain unverified. NVIDIA voice services are not supported.
 
 ## How the credentials are stored
 

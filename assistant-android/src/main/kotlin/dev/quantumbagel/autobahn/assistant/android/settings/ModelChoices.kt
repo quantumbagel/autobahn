@@ -15,10 +15,6 @@ internal enum class TaskPreset(
     /** Where the provider's own site makes a key; null where only the person knows. */
     val keyPage: String? = null,
 ) {
-    EXAMPLE(
-        "https://llm.example.com/v1/chat/completions",
-        listOf("claude-sonnet-5-6"),
-    ),
     CLAUDE(
         "https://api.anthropic.com/v1/chat/completions",
         listOf("claude-sonnet-4-6", "claude-haiku-4-5"),
@@ -42,7 +38,7 @@ internal enum class TaskPreset(
     CUSTOM(null, listOf("qwen3:8b", "llama3.1:8b"));
 
     companion object {
-        fun forEndpoint(endpoint: String): TaskPreset = if (endpoint.isBlank()) EXAMPLE
+        fun forEndpoint(endpoint: String): TaskPreset = if (endpoint.isBlank()) GEMINI
             else entries.firstOrNull { it.endpoint == endpoint } ?: CUSTOM
     }
 }

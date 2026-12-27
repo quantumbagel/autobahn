@@ -83,11 +83,7 @@ class S27_LiveWindowTasksTest {
     private fun provider(): ModelProvider {
         val platform = AndroidAssistantPlatform(Device.instrumentation.targetContext)
         val target = checkNotNull(runtime.settings.value.settings.provider.target())
-        if (Args.flag("example")) {
-            check(target.endpoint == "https://llm.example.com/v1/chat/completions" && target.model == "claude-sonnet-5-6")
-        } else {
-            check(target.endpoint == GOOGLE && target.model == "gemini-3.5-flash-lite")
-        }
+        check(target.endpoint == GOOGLE && target.model == "gemini-3.5-flash-lite")
         val key = platform.vault(CredentialField.PROVIDER_KEY)
         check(key.isConfigured)
         val real = VaultChatProvider(platform.http(), { target }, key)

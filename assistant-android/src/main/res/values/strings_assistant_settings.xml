@@ -17,7 +17,6 @@
     </plurals>
 
     <!-- Provider and key -->
-    <string name="assistant_ui_no_key_page">Create the key on this provider’s own website.</string>
     <string name="assistant_ui_paste_empty">There’s no text to paste. Copy the key first.</string>
     <string name="assistant_ui_need_key">Enter a key to continue.</string>
     <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. After that, your requests and what’s needed to answer them, like your layout and saved memories, go there too.</string>

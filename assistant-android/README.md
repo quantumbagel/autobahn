@@ -37,11 +37,10 @@ provider connections and credentials; [device tests](src/androidTest/) exercise 
    account. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
    address changes, and you have to enter a new one.
 
-   New setups suggest **Claude Sonnet (Example)**: `claude-sonnet-5-6` at
-   `https://llm.example.com/v1/chat/completions`. To switch from Flash Lite, open **Provider and key**, select that
-   service, enter a Example API key and choose **Save and test**. This replaces the old task key; the Gemini Live voice
-   and its separate key stay in place. After saving, test tool calling under Advanced. To run the opt-in, billable
-   `S27_LiveWindowTasksTest` with this endpoint and model, add `-e example true` to the [tablet test
+   New setups suggest **Gemini chat (Google)** with `gemini-3.5-flash-lite`. To switch to another service, open **Provider
+   and key**, select it, enter its API key and choose **Save and test**. This replaces the old task key; the Gemini Live
+   voice and its separate key stay in place. After saving, test tool calling under Advanced. The opt-in, billable
+   `S27_LiveWindowTasksTest` needs that suggested service and model; see the [tablet test
    command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
 
    A failed test stays on the main page and on **Provider and key** until a test passes or the setup changes. It is kept

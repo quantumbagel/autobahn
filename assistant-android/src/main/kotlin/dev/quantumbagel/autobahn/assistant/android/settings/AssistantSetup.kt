@@ -184,7 +184,6 @@ private fun KeyEntry(
     var nothingToPaste by remember(preset) { mutableStateOf(false) }
     val page = preset.keyPage
     if (page != null) KeyPage(page)
-    else if (preset != TaskPreset.CUSTOM) Note(stringResource(R.string.assistant_ui_no_key_page))
     OutlinedTextField(
         value = draft,
         onValueChange = {

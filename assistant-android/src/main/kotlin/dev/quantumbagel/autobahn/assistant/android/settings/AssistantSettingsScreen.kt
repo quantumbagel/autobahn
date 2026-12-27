@@ -604,7 +604,6 @@ private fun searchLabel(kind: SearchKind, mode: SearchMode): Int = when (mode) {
 }
 
 internal fun TaskPreset.label(): Int = when (this) {
-    TaskPreset.EXAMPLE -> R.string.assistant_task_example
     TaskPreset.CLAUDE -> R.string.assistant_task_claude
     TaskPreset.OPENAI -> R.string.assistant_task_openai
     TaskPreset.GEMINI -> R.string.assistant_task_gemini
