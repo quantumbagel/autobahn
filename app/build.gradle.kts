@@ -8,7 +8,7 @@ plugins {
 
 // tools/release.py passes both for a release; any other build is a development build with these.
 val releaseVersionCode = providers.gradleProperty("autobahn.versionCode").map { it.toInt() }.getOrElse(1)
-val releaseVersionName = providers.gradleProperty("autobahn.versionName").getOrElse("0.1.0")
+val releaseVersionName = providers.gradleProperty("autobahn.versionName").getOrElse("dev")
 
 android {
     namespace = "dev.quantumbagel.autobahn"

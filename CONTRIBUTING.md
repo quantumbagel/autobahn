@@ -135,6 +135,23 @@ commands, what each file is, the results with their evidence level, anywhere adb
 caveats. Keep raw output exactly as the device wrote it, and generate summaries with a script. Record which credentials were
 present or absent, never their values.
 
+## Branches and pull requests
+
+- `main` should always build and pass `tools/check.sh`. Work on a short-lived branch and open a pull request.
+- GitHub runs `tools/check.sh` on every pull request and on `main`. Merge once it passes.
+- Pull requests are squashed into one commit, so write the title like a commit message.
+- If people who install Autobahn will notice the change, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
+
+## Versions
+
+Versions are `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH` on `main`. Until 1.0.0:
+
+- **Minor** (0.1.0 to 0.2.0): new features, or anything that changes how existing setups behave.
+- **Patch** (0.1.0 to 0.1.1): fixes only.
+
+From 1.0.0, a major version means an update needs something from the user, such as setting up again or a backup that no longer
+imports. Development builds call themselves `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the release steps.
+
 ## Commits
 
 - Keep commits small: one logical step each, with the relevant tests passing.
