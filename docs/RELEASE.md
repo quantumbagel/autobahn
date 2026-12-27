@@ -19,12 +19,12 @@ nobody can update. Keep two copies of the keystore in different places, and its 
 
 Tell the script where the key is through environment variables or `keystore.properties`. Environment variables take precedence.
 
-| Environment | `keystore.properties` | What |
-| --- | --- | --- |
-| `AUTOBAHN_KEYSTORE` | `storeFile` | The keystore's path, best outside the repository |
-| `AUTOBAHN_KEYSTORE_PASSWORD` | `storePassword` | Its password |
-| `AUTOBAHN_KEY_ALIAS` | `keyAlias` | The name of the key in it |
-| `AUTOBAHN_KEY_PASSWORD` | `keyPassword` | Key password. Defaults to the keystore password. |
+| Environment                  | `keystore.properties` | What                                             |
+| ---------------------------- | --------------------- | ------------------------------------------------ |
+| `AUTOBAHN_KEYSTORE`          | `storeFile`           | The keystore's path, best outside the repository |
+| `AUTOBAHN_KEYSTORE_PASSWORD` | `storePassword`       | Its password                                     |
+| `AUTOBAHN_KEY_ALIAS`         | `keyAlias`            | The name of the key in it                        |
+| `AUTOBAHN_KEY_PASSWORD`      | `keyPassword`         | Key password. Defaults to the keystore password. |
 
 `keystore.properties` goes in the repository root, one `name=value` per line. Git ignores it, and the script stops if that
 ever changes. Make it readable only by you (`chmod 600 keystore.properties`). Passwords reach Android's `apksigner` through
@@ -32,19 +32,29 @@ its environment. They're never put on a command line, passed to Gradle or printe
 
 ## Each release
 
-1. Check out the commit you're releasing, with nothing uncommitted, and run `tools/check.sh`.
-2. Run `tools/release.py 0.2.0` (add `--offline` to build from the local Gradle cache).
-3. Rewrite `build/release/0.2.0/CHANGELOG.md` for the people who'll install it. It starts as one line per commit since the
-   last `vX.Y.Z` tag; `--since <commit>` starts it elsewhere.
+1. In a pull request, rename **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) to the version and date, and add a new, empty
+   **Unreleased** above it. Merge it.
+2. Check out that commit on `main`, with nothing uncommitted, and run `tools/check.sh`.
+3. Run `tools/release.py 0.2.0` (add `--offline` to build from the local Gradle cache). It writes
+   `build/release/0.2.0/CHANGELOG.md` with one line per commit since the last `vX.Y.Z` tag (`--since <commit>` starts it
+   elsewhere). Check that nothing is missing from the version's section, then replace the file's contents with that section.
 4. Install the APK over the previous release on a phone (Android 12 or later) and try what changed. The update ends the App
    windows companion, so setup should come back first; turn it on again. Check that layouts, automations and the
    assistant's settings survived.
-5. Tag the commit with the command the script printed, and publish the APK, `SHA256SUMS` and `CHANGELOG.md` together. People
-   can check the download with `shasum -a 256 -c SHA256SUMS`.
+5. Tag the commit with the command the script printed, push the tag and publish the files as a GitHub release. Leave out
+   `--prerelease` from 1.0.0 on.
 
-The version is `MAJOR.MINOR.PATCH`. The version code is derived from it (1.2.3 is 1002003), so it grows with each version;
+   ```sh
+   git push origin v0.2.0
+   cd build/release/0.2.0
+   gh release create v0.2.0 autobahn-0.2.0.apk SHA256SUMS --verify-tag --prerelease --title "Autobahn 0.2.0" --notes-file CHANGELOG.md
+   ```
+
+   People can check the download with `shasum -a 256 -c SHA256SUMS`.
+
+[CONTRIBUTING.md](../CONTRIBUTING.md#versions) says which number to raise. The version code is derived from it (1.2.3 is 1002003), so it grows with each version;
 `--version-code` overrides it. The script won't rebuild a version that is tagged or already in `build/release/`. Any other
-build is a development build and says 0.1.0 (1).
+build is a development build and says dev (1).
 
 ## What is checked
 
