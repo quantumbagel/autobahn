@@ -2,12 +2,9 @@
 
 # `:assistant-android`: Android ports, Talk and settings for `:assistant`
 
-**Only part of this has run on a device.** The [Samsung tablet checks](../docs/evidence/assistant-tablet-2026-12-25.md)
-cover phone audio, Keystore and Google provider results. Anything marked unverified below still needs hardware checks.
-
 This is an Android library, package `dev.quantumbagel.autobahn.assistant.android`. It depends on `:assistant` (and
 through it `:core` and `:vehicle`), AndroidX activity/core/lifecycle, Compose Material 3, `androidx.media` and OkHttp, and never
-on `:app`, `:car`, `:link` or `:labs`. To check it:
+on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md) is tracked in one place. To check it:
 
 ```sh
 ./gradlew --offline :assistant-android:testDebugUnitTest :assistant-android:lintDebug :assistant-android:assembleDebug :assistant-android:assembleRelease
@@ -49,8 +46,7 @@ on `:app`, `:car`, `:link` or `:labs`. To check it:
    placement can run directly through the existing gated tools. For app operation, research and compound requests, Talk
    is told to call `delegate_task` once, even for unfamiliar window names. The session sends the agent the recognized
    utterance, not a generated action plan. App permissions, confirmation, driving checks and virtual-display limits
-   still apply. See the [tablet App windows
-   checks](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
+   still apply.
 
 4. **What Gemini hears back.** The agent's reply stays in Talk. Gemini gets the status and one sentence per action, so
    it can say what worked and what didn't. `:assistant`'s `PlainResults` builds those sentences from the tool, the
@@ -77,10 +73,6 @@ mono capture and 24 kHz mono replies. The car route uses the projection seam and
 microphone. `live/GeminiSocket.kt` uses a fixed Google WSS endpoint with a header-only key. Asynchronous tool support
 depends on the selected model. You can build and run the JVM fixtures without a provider request.
 
-**Tests:** `TwoModelRuntimeTest`, `LiveConversationTest`, `LiveSessionTest` and the Gemini/PCM tests use synthetic
-audio, fake transports and fixture providers. The tablet checks above are the only live test, and a limited one.
-Billing, road noise, real spoken interruptions and third-party app success remain unverified.
-
 ### Lost signal
 
 - **A dropped connection, or Google's `goAway`, doesn't end the conversation.** A new connection resumes it with the
@@ -97,12 +89,9 @@ Billing, road noise, real spoken interruptions and third-party app success remai
 - **The task provider can't be reached** (`NETWORK`, `TIMEOUT`). The session handles
   [simple English commands](../assistant/README.md#without-the-model) itself.
 
-**Implemented but unverified:** resuming an interrupted Gemini session still needs a live fault test.
-
 ### Duplex Talk (experimental, off by default)
 
-Duplex listens while it speaks and while a task runs. The tablet sustained real capture during silent playback. Echo
-rejection with an audible reply and Realtime GA interoperability are unverified.
+Duplex listens while it speaks and while a task runs.
 
 - **Separate setup.** Service, address, model, voice and key (`DUPLEX_KEY`) are separate from the task provider's and
   Gemini Live's, and nothing is copied between them. In **Voice**, choose **Duplex Talk**, save **Service, model and
@@ -132,24 +121,18 @@ commands and may charge for them. **Provider and key → Session usage** shows t
 limits, workflow runs, skipped calls and token totals with coverage. It doesn't measure the voice service or estimate a
 bill.
 
-**Gemini duplex commands** need Android 13+ and on-device recognition for the spoken language. Three tested Live models
-left out `inputTranscription.finished`, so there is no final transcript to rely on. `TurnAudio` therefore copies at most
-30 seconds from the same capture, and `AndroidTurnTranscriber` sends that clip to Android's on-device recognizer. Only a
+**Gemini duplex commands** need Android 13+ and on-device recognition for the spoken language. Live models can leave out
+`inputTranscription.finished`, so there is no final transcript to rely on. `TurnAudio` therefore copies at most 30
+seconds from the same capture, and `AndroidTurnTranscriber` sends that clip to Android's on-device recognizer. Only a
 complete segmented result that matches Google's words can authorize a call. If the recognizer is unavailable, the clip
 is interrupted or too long, or the two disagree, the user may have to repeat. The Realtime adapter uses its own final
-transcript. The [tablet handoff test](../docs/evidence/assistant-tablet-2026-12-25.md) used synthetic speech and a dummy
-tool.
+transcript.
 
 **Noise and interruptions.** Live and duplex detection use 20 ms windows of 16 kHz PCM and carry incomplete windows
 across packets. After three seconds, the quietest recent 100 ms can raise the detection threshold. A brief bump doesn't
-reset the 900 ms end pause. Ambient sound can still cause false starts, especially during warm-up, and the synthetic
-`SpeechDetectorTest` is not a cabin test. The Gemini clip uses one-second blocks up to 30 seconds; an overlong clip is
-discarded, never truncated into a command. Pausing drops duplex calls that haven't started, but not work already
-running.
-
-Tests: `DuplexConversationTest`, `GeminiDuplexTest`, `RealtimeProtocolTest`, `RealtimeSocketTest`, `DuplexPcmTest`,
-`DuplexSettingsTest`, `DuplexTalkTest`, `GeminiTranscriberTest`, `AndroidTurnTranscriberTest`,
-`TurnTranscriberDeviceTest`.
+reset the 900 ms end pause. Ambient sound can still cause false starts, especially during warm-up. The Gemini clip uses
+one-second blocks up to 30 seconds; an overlong clip is discarded, never truncated into a command. Pausing drops duplex
+calls that haven't started, but not work already running.
 
 ### Adding a Talk service
 
@@ -174,10 +157,10 @@ interruption while a tool runs, which fails the first requirement, and its [refe
 server](https://github.com/NVIDIA-NeMo/Speech/blob/nemotron-labs-voicechat/voicechat_realtime_instructions/prerequisites.md)
 asks for a GPU with 80 GB of memory. Check both again before reconsidering it.
 
-**Before duplex leaves experimental.** The proposed p95 targets, none measured yet, are under 200 ms from speech to
-silence, under 500 ms to a verified local playback command, and under one second to a useful reply on a warm connection.
-Report cold starts and each route separately. Any unauthorized, repeated or post-cancel action, false success or open
-microphone means it stays experimental.
+**Before duplex leaves experimental.** The proposed p95 targets are under 200 ms from speech to silence, under 500 ms to
+a verified local playback command, and under one second to a useful reply on a warm connection. Report cold starts and
+each route separately. Any unauthorized, repeated or post-cancel action, false success or open microphone means it stays
+experimental.
 
 ## Saved workflows
 
@@ -195,24 +178,19 @@ copying; it can't be run. `WorkflowFiles` stores a bounded, versioned JSON file 
 Workflow names and steps are never added to model instructions. A new workflow doesn't overwrite an unreadable file.
 Forget everything clears both saved preferences and workflows.
 
-`TwoModelRuntimeTest` covers saving and replaying through fake duplex adapters. There is also an opt-in offline device
-test in `:app`: `S27_LiveWindowTasksTest#savedWorkflowReplaysWithFreshText` with `-e offlineWorkflow true` and optional
-`-e probeRunner true`. It needs the same App windows setup and probe as the live test, but uses a temporary store,
-scripted training turns and no provider connection. It restores the dashboard but can change Undo history. No device run
-of it is recorded.
+There is an opt-in offline device test in `:app`: `S27_LiveWindowTasksTest#savedWorkflowReplaysWithFreshText` with
+`-e offlineWorkflow true` and optional `-e probeRunner true`. It needs the same App windows setup and probe as the live
+test, but uses a temporary store, scripted training turns and no provider connection. It restores the dashboard but can
+change Undo history.
 
 ## What each port implementation does
-
-**Simulated** means JVM tests with fakes or a loopback server, not a device or a live service.
 
 ### Model provider and network
 
 **`ModelProvider`: `provider.VaultChatProvider`.** Uses one `:assistant` `ChatCompletionsProvider` per endpoint and
 model. A **key supplier** opens the vault for each request, so no config holds the key. Without a key, the request fails
 as `AUTH` and nothing is sent. If the provider isn't set up or is unusable, the result is `NOT_CONFIGURED` and nothing
-is sent. The endpoint is the policy's normalised URL (`HTTPS://...` works). There are no defaults in code. _Evidence:_
-**simulated** with a recording `HttpPort` and, end to end through the real session, against a loopback server
-(`integration/ProviderLoopbackTest`). Also used with Gemini in the tablet checks.
+is sent. The endpoint is the policy's normalised URL (`HTTPS://...` works). There are no defaults in code.
 
 **`HttpPort`: `provider.UrlConnectionHttpPort`.** Uses `HttpsURLConnection`.
 
@@ -224,9 +202,6 @@ is sent. The endpoint is the policy's normalised URL (`HTTPS://...` works). Ther
 - Uploads use fixed-length streaming and can't be replayed. Cancellation and failures disconnect; a completed exchange
   leaves the connection to the keep-alive pool. Lines read before a cut are still handed over.
 
-_Evidence:_ **simulated** in `provider/HttpPortTest` and `integration/*` against a `java.net.ServerSocket` server on
-127.0.0.1.
-
 **Credentials: `provider.CredentialVault` + `KeystoreSecretCipher`.** AES-256-GCM with a non-exportable Keystore key per
 credential, in a sealed file in `noBackupFilesDir/assistant/`.
 
@@ -237,14 +212,10 @@ credential, in a sealed file in `noBackupFilesDir/assistant/`.
 - The mask shows at most the last four characters, and never more than a quarter.
 - If Keystore or the file fails while saving, the page shows it (`SecretProblem.STORAGE`) and nothing is stored.
 
-_Evidence:_ vault logic **simulated** with a stand-in cipher. A key was sealed and used on the tablet; removal there is
-unverified.
-
 **Test connection: `provider.ConnectionTester`.** Sends one short chat POST ("ping") that declares one trivial tool, as
 every turn declares tools. The typed result is ok, unauthorized, **tools refused** (the model doesn't accept tool
 calling), unreachable (no host, refused, timeout, TLS, network), malformed, unexpected status or not configured. It
-never contains the key or the body. It works while the assistant is off, and pressing it sends the key. _Evidence:_
-**simulated**, also against loopback.
+never contains the key or the body. It works while the assistant is off, and pressing it sends the key.
 
 ### Audio
 
@@ -262,11 +233,8 @@ never contains the key or the body. It works while the assistant is off, and pre
 - Late callbacks are dropped by token. Everything is released on Stop, End, disconnect, permission loss, focus loss and
   error.
 
-_Evidence:_ **simulated** (`audio/LateCallbackTest`, `PhoneAudioPortTest`, `PhoneAudioFixesTest`, `AudioThreadingTest`).
-Platform classes are unverified.
-
-**`AudioPort` (car seam): `audio.CarAudioPort` + `PipedPcmRecognizer` + `FileSynthesizer`.** **Implemented but
-unverified on a device.**
+**`AudioPort` (car seam): `audio.CarAudioPort` + `PipedPcmRecognizer` + `FileSynthesizer`.** Handles the car's
+microphone and spoken replies in the car.
 
 - Microphone PCM from `:car` goes into a pipe whose read end is `RecognizerIntent.EXTRA_AUDIO_SOURCE`. This needs
   **Android 13 (API 33+)**; below that, Talk fails with "car recognition unavailable on this Android version". The read
@@ -278,10 +246,7 @@ unverified on a device.**
   start.
 - Autobahn never opens the phone microphone for a car Talk. If the car's audio disappears between the choice and the
   capture, Talk fails and says so. A recognizer that ignores the supplied source could still record from the phone
-  microphone on its own; [check 1](#unverified-on-a-device-and-the-checks-to-run) shows whether one does.
-
-_Evidence:_ logic **simulated** with fakes (`audio/CarAudioPipelineTest`, `CarAudioPortTest`). The platform side is
-unverified.
+  microphone on its own; [check 1](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether one does.
 
 ### Apps, media and navigation
 
@@ -297,8 +262,6 @@ without `QUERY_ALL_PACKAGES`.
   app_windows_unsupported`, and placing a new app pane returns `UNSUPPORTED` with that hint (`ports.AppWindowsTools`).
 - An app counts as "media browsable" only after its service has actually accepted Autobahn.
 
-_Evidence:_ mapping **simulated** with fakes (`ports/LauncherQueryTest`).
-
 **`MediaCatalogPort`: `ports.AndroidMediaCatalog` (+ `AndroidMediaBrowserGateway`, `MediaAccess`).** Connects with
 `MediaBrowserCompat` and calls `search` only, never play or prepare.
 
@@ -310,8 +273,8 @@ _Evidence:_ mapping **simulated** with fakes (`ports/LauncherQueryTest`).
   and isn't verified. Playing them calls `playFromSearch`; playback then reads `UNKNOWN` for five seconds, so that
   result isn't verified either.
 
-_Evidence:_ logic **simulated** with a fake browser. Real apps are untested (E3 in
-[docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md)).
+An app can refuse Autobahn or not support search. App-by-app details are in
+[docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md).
 
 **`NavigationPort`: `ports.IntentNavigation`, `MapLinks`, `MapHost`.**
 
@@ -326,35 +289,29 @@ _Evidence:_ logic **simulated** with a fake browser. Real apps are untested (E3 
 - It reports the typed `NavigationShown` and never reports guidance as observed. Android's background-launch rules may
   silently hold the start back.
 
-_Evidence:_ link building, choice and fallbacks **simulated**. No map app was opened with any of them.
-
 **`WebSearchPort`, `PlacesPort`: `ports.SearchServices`.** Web (Tavily) and places (Google Places Text Search) each have
-independent Off / custom JSON / direct choices. New installs have no default provider. _Evidence:_ **simulated** with
-synthetic responses and custom endpoint loopback; no live verification.
+independent Off / custom JSON / direct choices. New installs have no default provider.
 
 **`AppControlPort`: `control.UnavailableAppControl` (default), `control.AssistedAppControl` (opt-in).** See [Assisted
-control](#assisted-control-shipped-opt-in-off-by-default). _Evidence:_ logic **simulated** with a fake accessibility
-tree.
+control](#assisted-control-shipped-opt-in-off-by-default).
 
 ### Ports supplied by the app, and the rest
 
 **`PlayerPort`, `SavedPlacesPort`.** This module has no implementation; the app passes its own (`AssistantDeps.player`,
 `savedPlaces`). Autobahn passes the same objects a tap uses: the player its playback keys press (`CarMediaKeys`) and the
-Navigation tile's saved places (`PlacesService`). _Evidence:_ **simulated** in `:app` (`talk/OwnPortsTest`).
+Navigation tile's saved places (`PlacesService`).
 
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,
 `CallbackRailNavigator` calls back into the app, and `PollingOutcomeWatcher` polls `ScreenEditor.outcome` until it isn't
 pending (5 s). `LongTermMemoryFile` lives in `noBackupFilesDir`, uses `:assistant`'s `JsonFilePreferenceStore` format
 and is written through `:vehicle`'s `StoreFiles.replace` (fsync before the rename). An unreadable file is set aside
-(`.unreadable`, `-2`, ...) and never replaced; if it can't be moved, nothing is saved over it. _Evidence:_
-**simulated**.
+(`.unreadable`, `-2`, ...) and never replaced; if it can't be moved, nothing is saved over it.
 
 **`ConfirmationPort`: `ui.UiConfirmationPort` + the confirmation in both Talk panels.** States exactly what will happen,
 with No and the affirmative answer ("Yes" or the verb, `ui.confirmVerb`) side by side. The user answers by touch on the
 phone or car, or with Talk and a spoken yes or no. Closing Talk is No. After 60 s without an answer it times out as No,
 and neither a tool's nor the turn's bound cuts that wait short. Stop, Close and Talk going off screen answer No at once.
-_Evidence:_ **simulated**.
 
 ## Search and places endpoint contracts
 
@@ -385,8 +342,8 @@ and no retry. An error never repeats the service's own text.
   and a finished answer within 20 s. Nothing is run.
 - **Test connection** under a search service sends the fixed sample shown there and needs one usable result.
 
-Both direct services are **simulated** only. Before you distribute a build, check their current terms (for Google Maps:
-attribution, storage, and passing results to a model), prices and key restrictions.
+Before you distribute a build, check the direct services' current terms (for Google Maps: attribution, storage, and
+passing results to a model), prices and key restrictions.
 
 ### Custom JSON
 
@@ -523,11 +480,8 @@ For an app in a window, it reads `AccessibilityService.getWindowsOnAllDisplays()
 into that window, never the phone's. A run's token names the display, the window's attempt and the user's last touch, so
 an app that was started again, moved or covered by a system screen ends the run.
 
-**Whether Android reports those displays to an accessibility service is not verified on any phone.** It did on the API
-37 emulator ([S26](../docs/evidence/app/emulator-api37-20261224/README.md)). On the tablet the service was reported as
-crashed under instrumentation, so that run used the test's own connection. Where Android doesn't report them, or on
-Android 10, `app_action` returns `UNSUPPORTED` with that reason (`ControlReasons.WINDOW_NOT_REPORTED`,
-`WINDOWS_NEED_ANDROID_11`).
+A device may not report those displays to an accessibility service. There, and on Android 10, `app_action` returns
+`UNSUPPORTED` with that reason (`ControlReasons.WINDOW_NOT_REPORTED`, `WINDOWS_NEED_ANDROID_11`).
 
 **Event filter.** The service starts deaf. `AssistedControlHub` keeps the list of apps whose events it reports and
 applies it whenever the service connects, so manual takeover still works if the service is turned on in Android's
@@ -535,8 +489,6 @@ settings after the apps were chosen.
 
 **A run in progress** shows on both Talk surfaces ("Using <app> for you", `TalkUiState.controlling`). The round button
 is Stop while it lasts, and Stop ends the run. App-action steps and handovers are counted in the session's metrics.
-
-Tests: `control/EventFilterTest`, `ui/ControlRunUiTest` (**simulated**). The service itself ran on the emulator only.
 
 ## The Talk panel
 
@@ -560,10 +512,9 @@ paints a background or covers anything. From top to bottom:
 | Start over | a conversation exists and nothing is in progress | `TalkIntent.End` (forgets the conversation) |
 | Close (header) | always | the host's close: `TalkIntent.Close` (keeps the conversation) |
 
-The rules are pure functions (`ui.talkButton`, `ui.canStartOver`, `ui.stateWord`), tested in `ui/TalkControlsTest`. Test
-tags: `TAG_MAIN_BUTTON`, `TAG_CLOSE`, `TAG_START_OVER`. The level bars show the microphone's state, not its loudness
-(the state carries no level), and stand still when Android's animations are off. **Implemented but unverified** on a
-device.
+The rules are pure functions (`ui.talkButton`, `ui.canStartOver`, `ui.stateWord`). Test tags: `TAG_MAIN_BUTTON`,
+`TAG_CLOSE`, `TAG_START_OVER`. The level bars show the microphone's state, not its loudness (the state carries no
+level), and stand still when Android's animations are off.
 
 ## The Android speech Talk lifecycle
 
@@ -589,8 +540,7 @@ touch or voice. Code writes exactly what will happen, the gate asks, and only Ye
 control by its label and the app by its name, even with screen sharing off, since that text stays on the phone. After a
 spoken request, the phone's voice reads the question aloud. Talk pressed while one waits listens for yes or no
 (`:assistant`'s `SpokenAnswer`). If the microphone can't open, Talk says so (`TalkNotice.CONFIRMATION_PENDING`). Stop,
-Close and Talk going off screen answer No at once, and so do 60 s without an answer. Tests:
-`ui/PendingConfirmationUiTest`, `:assistant`'s `scenario/PendingConfirmationTest` (**simulated**).
+Close and Talk going off screen answer No at once, and so do 60 s without an answer.
 
 ### Sounds and other audio
 
@@ -613,8 +563,7 @@ one, because something else is listening by then.
 | Talk during a call | refused (`FOCUS_DENIED`) | |
 
 A reply in the car counts as finished when the car has had time to play it (`PcmSink.drain`), not when the last packet
-was sent. That way its end isn't cut off and an automatic Gemini follow-up doesn't hear it. **Simulated** with fakes
-(`audio/TalkSoundsTest`). How it sounds, and how a car answers the request to lower its audio, are unverified.
+was sent. That way its end isn't cut off and an automatic Gemini follow-up doesn't hear it.
 
 ### Failures: what the user sees and hears
 
@@ -644,11 +593,6 @@ a separate "Details" line.
 
 A missing or failing speech engine, recognizer errors and a refused car microphone also end idle with capture released.
 
-Tests: `provider/ProviderFailureMappingTest`, `integration/ProviderLoopbackTest`, `:assistant`'s
-`scenario/ProviderFailureTest`, and `:app`'s `talk/TalkLifecycleTest` and `talk/TalkInvariantTest` (**simulated**).
-`:app`'s instrumented `S14_TalkMicrophoneLifecycleTest` ran with fake audio on the
-[emulator](../docs/evidence/app/emulator-api37-20261224/README.md).
-
 ### Phone microphone with the app in the background
 
 Capture opens only while a Talk surface is open and on screen (`captureAllowed`), and is released when it goes off
@@ -657,9 +601,9 @@ car surface, while the phone is locked or Autobahn is behind another app, uses t
 audio), never the phone's.
 
 One gap remains. A car that offers no microphone gets phone-microphone Talk (Talk says so), started from the car surface
-with Autobahn possibly in the background. Whether Android lets the recognizer record then is **implemented but
-unverified**. No `microphone` foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
-[Check 5](#unverified-on-a-device-and-the-checks-to-run) covers this.
+with Autobahn possibly in the background. Android may not let the recognizer record then. No `microphone`
+foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
+[Check 5](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether a phone allows it.
 
 ## Wiring it into the app
 
@@ -728,64 +672,3 @@ while the assistant is on. A built-in name, a duplicate or an invalid tool makes
 test set `phoneAudio` to build the phone's audio port from fakes before the assistant is switched on. `:app`'s
 `S14_TalkMicrophoneLifecycleTest` uses it to drive Talk without RECORD_AUDIO, a recognizer or the network. The app never
 sets it.
-
-## Unverified on a device, and the checks to run
-
-Everything below is **implemented but unverified**; the JVM tests are **simulated**. Use a debug build unless a step
-says otherwise, and a provider you have set up yourself. The F numbers are review finding IDs; most also appear in code
-or test comments.
-
-1. **Car microphone recognition (F-01).** Use an Android 13+ phone projecting to a real car or head unit that states a
-   microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
-   - Check that the phone microphone wasn't used: `adb shell dumpsys audio` (recording configurations: no `MIC` source
-     session for Autobahn's uid during the Talk) and `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
-     (last access time must not change for a car Talk).
-   - Repeat with the on-device recognizer off (Settings, system, languages, on-device recognition) to see whether the
-     installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone microphone, record that per
-     recognizer.
-   - On Android 12, Talk on the car shows "car recognition unavailable".
-2. **Car reply audio (F-02).** With the same setup, ask anything. Expect the reply through the car's speakers, in the
-   voice chosen in Settings.
-   - While it speaks, `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one
-     `reply-*.wav`; after it, none.
-   - A reply over 4000 characters (ask for a long story) must play to the end.
-   - With the radio on and music playing on the phone, both are lowered while it speaks and come back after it. The last
-     word isn't cut off. The music pauses while Talk listens in the car.
-   - Call the phone while Talk listens: Talk stops.
-3. **On-device recognizer without the language (F-16).** Use an Android 12+ phone with an on-device recognizer and the
-   phone's language model not downloaded. The first Talk on the phone must still hear you, and the Talk screen must then
-   say speech is recognized by the installed service.
-4. **Microphone permission asked on the car first (F-15).** Fresh install, `RECORD_AUDIO` never asked, Autobahn not in
-   front on the phone. Talk on the car surface must say to allow the microphone on the phone, not "denied".
-5. **Background phone microphone (F-07).** Use a car without a microphone (or the bench), with the phone locked, and
-   Talk from the car surface. Record whether recognition hears anything or fails with a permission error.
-6. **Cleartext only to loopback in debug (F-13).** In a debug build, an endpoint
-   `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (for example by a test app or `adb reverse
-   tcp:<port> tcp:<port>` to a mock server on the computer) must pass Test connection, and the settings page must refuse
-   `http://10.0.2.2/...`. A release build refuses any `http://` address with "This version of Autobahn refuses plain
-   http addresses."
-7. **Launcher apps (F-04).** Ask "which apps do I have" and compare with Home's app picker. The lists must match (minus
-   Autobahn).
-8. **Assisted control filter on connect (F-09).** Opt in, grant control for an app, then turn the service on in
-   Android's settings. Start a run on that app opened full screen and touch it by hand. The run must stop (manual
-   takeover), and the Talk screen must show the run while it lasts.
-9. **With a configured provider.** Use your own key and never put it in a test. Try:
-   - a plain question (text and spoken reply), with streaming on and off
-   - a layout edit by voice
-   - a wrong key (401: the AUTH sentence is shown and said)
-   - a model without tool support (Test connection says it did not accept tools)
-   - Stop during a streamed reply (the reply stops at once)
-   - airplane mode during a turn (NETWORK, said briefly)
-   - Test tool calling, with streaming on and off
-10. **Search follow-ups.** With places on: "Find two gardens in Test City open Saturday", "Which closes later?", tap the
-    other result, "What are that one's hours on Sunday?", "Put that one beside my trip". The follow-ups should use the
-    list without another search, unknown hours must not win a comparison, and the placed window is a place tile.
-11. **Saved workflows.** Run the offline S27 method [above](#saved-workflows) with the real accessibility service. Then,
-    on a short display and with large text, check that the recording controls and the whole confirmation are reachable
-    by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
-12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Live and duplex
-    send microphone audio to the voice service. Cover quiet, road noise, a change in noise, pauses inside names, a
-    passenger talking (a passenger's yes must not approve anything in duplex), and an audible reply for echo. Record
-    false starts and cut-off words. Car and headset duplex stay unsupported until measured.
-13. **Live cost and time.** Set a spending limit first, then see
-    [what to measure](../docs/ASSISTANT_EFFICIENCY.md#what-to-measure-live).

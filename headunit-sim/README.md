@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # `:headunit-sim` — a simulated head unit
 
-> **Nothing here has been run against a real head unit, and a simulator pass is not evidence of car compatibility.**
-> Everything below is **simulated**. The bench-like behaviour implements the receiver side from the same notes the phone
-> side was written from, so the two agree by construction. The real-shaped behaviour is derived from the earlier
-> project's evidence about **one** car (structure and behaviour only, every value synthetic; `../link/PROVENANCE.md`).
-> It is not a car, and other cars differ in ways neither behaviour can show. Debug builds only; never in a release.
+[What has been tested](../docs/TESTED.md) is tracked in one place.
+
+The simulator is for debug builds and tests only, never a release. It has two behaviours. Bench-like implements the
+receiver side from the same notes the phone side was written from, so it cannot show a mistake the two share.
+Real-shaped is derived from the earlier project's evidence about one car (structure and behaviour only, every value
+synthetic; [sources](../link/PROVENANCE.md)). Other cars differ in ways neither can show.
 
 `SimulatedHeadUnit` speaks the real wire protocol (framing, TLS 1.2 client, every message `:link` uses) over any
 `LinkTransport`, so input reaches the phone through the real session. Its TLS identity is a throwaway self-signed
 certificate generated in memory at start-up (`SimIdentity`). It accepts any phone certificate unless told to refuse.
 
 The generator itself, `ThrowawayIdentity` (`@TestingOnly`), lives in this module so that no release build contains it.
-It keeps the package name it had in `:link`, `dev.quantumbagel.autobahn.link.testing`. `:link`'s tests keep a copy in
-`link/src/test`, and `ThrowawayIdentitySyncTest` fails when the two differ.
+It keeps the package name it had in `:link`, `dev.quantumbagel.autobahn.link.testing`.
 
 ## Run the loopback TCP runner
 
@@ -30,8 +30,8 @@ Options: `--profile wide|compact|wide-no-home|wide-no-touch|real-shaped`, `--con
 `--stream-seconds`, `--hold-ms`, `--no-tap`, and faults `--silent-from STAGE`, `--reject-identity tls|auth`,
 `--no-focus`, `--no-ack`, `--no-key-binding`.
 
-A debug build on a phone reaches it through `adb reverse tcp:5277 tcp:5277` and a `StreamTransport.of(Socket("127.0.0.1", 5277))`.
-A JVM test connects the same way (`TcpRunnerTest`).
+A debug build on a phone reaches it through `adb reverse tcp:5277 tcp:5277` and a
+`StreamTransport.of(Socket("127.0.0.1", 5277))`.
 
 ## Profiles
 
@@ -39,7 +39,7 @@ A JVM test connects the same way (`TcpRunnerTest`).
 | --- | --- | --- | --- | --- | --- | --- |
 | `WIDE` | 1920×1080 | 176 / 360 | 1744×720 at +88+180 | 1744×720 | 240 | BACK, HOME, SEARCH, media, MEDIA, NAVIGATION |
 | `COMPACT` | 800×480 | 0 / 0 | 800×480 | 800×480 | 160 | same |
-| `WIDE_NO_HOME` | as `WIDE` | | | | | the Accord-like list from the notes: no HOME |
+| `WIDE_NO_HOME` | as `WIDE` | | | | | the key list from the notes, which has no HOME |
 | `WIDE_NO_TOUCH` | as `WIDE` | | | none | | a knob (`ROTARY_CONTROLLER`), its four tilts and its press, BACK, HOME, SEARCH, next, previous |
 
 `WIDE_NO_TOUCH` is a guess at a head unit without a touchscreen, not taken from one. `sim.turn(2)` turns its knob two
@@ -51,7 +51,7 @@ with a different model per preset, so tests can tell two simulated cars apart an
 HeadUnitIdentity()` is a head unit that says nothing.
 
 `SensorTimeline` scripts a drive's readings, including fuel, odometer and outside temperature. All are synthetic and in
-the layout `:link` assumes, so a pass says nothing about a real car's layout.
+the layout `:link` assumes, which a real car may not use.
 
 Everything is a `HeadUnitProfile` field (ack window, protocol version, audio sinks, microphone format, sensors, service
 ids, touch convention, behaviour), so `WIDE.copy(ackWindow = 1)` gives you a new head unit.
@@ -84,10 +84,9 @@ play while the car lowers its own audio differently from the others.
 Every option is a `HeadUnitBehavior` field and can be set alone (`BENCH_LIKE.copy(ackCodecConfig = false)`).
 `acceptsEveryFormat` is off in both; it accepts all the offered formats, so the phone chooses.
 
-The session suites that do not depend on one behaviour run against both (`SimFlavor`, JUnit `Parameterized`):
-`CounterRoundTripTest`, `DiagnosisFaultsTest`, `KeysTest`, `LivenessTest`, `ReceiptTimeTest`, `ReconnectCyclesTest`,
-`RecoveryTest`, `SensorChannelTest`, `SessionTimelineTest`, `SimulatorFeaturesTest`. `RealShapedProfileTest` runs one
-session through all of the real-shaped behaviour at once.
+A session test that does not depend on one behaviour should run against both, with `SimFlavor` and JUnit's
+`Parameterized`, as `CounterRoundTripTest` does. `RealShapedProfileTest` runs one session through all of the real-shaped
+behaviour at once.
 
 ## Write a scripted scenario (in-process, virtual time)
 

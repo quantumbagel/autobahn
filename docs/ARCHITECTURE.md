@@ -3,7 +3,7 @@
 # Architecture
 
 How the modules fit together. [DECISIONS.md](../DECISIONS.md#architecture) explains why the boundaries are where they are,
-the module READMEs cover the implementation, and [STATUS.md](../STATUS.md) lists what's been tested.
+the module READMEs cover the implementation, and [TESTED.md](TESTED.md) tracks what has been tested.
 
 ## Modules and dependencies
 
@@ -131,14 +131,11 @@ counts as a loss. A failed movement sensor is declared unavailable, and `:vehicl
 Link up, down and "released" move the monitor's link state. Each session gets an id that's unique across attaches and
 process restarts.
 
-The head unit is **not authenticated** (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the
+The head unit is not authenticated (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the
 cable or the wireless device you chose.
 
 Wireless replaces steps 1 and 2 with Bluetooth and Wi-Fi setup
 ([car/README.md](../car/README.md#startup-sequence-and-timeline-marks)).
-
-Steps 3 to 9 have only run against the simulated head unit over an in-memory link: all of them on an emulator, and sending
-the picture (7 and 8) also on one retail tablet. USB, wireless and a real car are untested.
 
 ## App windows
 
@@ -181,15 +178,13 @@ grants and confirmations in `:assistant`, and the target policy in `:windows`.
 ## What is debug-only
 
 - `:headunit-sim` is `debugImplementation` in `:app` and `:car`, and a test dependency elsewhere, so it's never in a release
-  build. That also keeps out the throwaway test identity generator (`ThrowawayIdentity`, `@TestingOnly`). `:link`'s tests
-  keep a copy of it under `src/test`, and a `:headunit-sim` test fails if the two differ. The production generator is
-  `:link`'s `SelfMadeIdentity`, which makes the user's own certificate with one fixed subject.
+  build. That also keeps out the throwaway test identity generator (`ThrowawayIdentity`, `@TestingOnly`). The production
+  generator is `:link`'s `SelfMadeIdentity`, which makes the user's own certificate with one fixed subject.
 - `:app` `src/debug` has the debug Application subclass and the Developer tools page: simulated drive, forced display size,
   the simulated head unit, and a switch that lets simulated sessions run automations for real (they're dry runs by default).
-  Release builds have no implementation of these; listing the release classes shows no `developer`, bench or `headunit`
-  class.
-- `:car` `src/debug` has the in-process bench (`CarBenchActivity`, `CarBench`), with an optional loopback TCP mode.
-  `car/README.md` records a check that the release AAR contains no bench or simulator class.
+  Release builds have no implementation of these.
+- `:car` `src/debug` has the in-process bench (`CarBenchActivity`, `CarBench`), with an optional loopback TCP mode. Release
+  builds don't contain it.
 - `:assistant`'s fakes, test rig and benchmark runner are test fixtures (`src/testFixtures`), used by its own tests and
   `:assistant-android`'s. Release builds don't contain them.
 - `:probe` and `:labs` don't ship in the product APK.

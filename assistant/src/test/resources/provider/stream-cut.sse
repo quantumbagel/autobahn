@@ -1,6 +1,0 @@
-: SPDX-License-Identifier: GPL-3.0-or-later
-: Synthetic stream that dies mid-way: no finish and no [DONE].
-
-data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"Let me "}}]}
-
-data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_c1","type":"function","function":{"name":"navigate","arguments":"{\"addr"}}]}}]}

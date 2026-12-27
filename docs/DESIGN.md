@@ -5,8 +5,7 @@
 How Autobahn looks, behaves and words things, and what to follow when you add a screen or a sentence. For exact values, read
 the code: `app/.../theme/AutobahnTheme.kt`, `ThemeResolver.kt` and `ui/Common.kt`.
 
-None of this has been tried in a moving car. Sizes were checked on an emulator at the two car reference shapes and on a
-tablet; [STATUS.md](../STATUS.md#what-has-been-observed) says what was observed where.
+[What has been tested](TESTED.md) is tracked in one place.
 
 ## The idea: ink, paper, one signal
 
@@ -67,8 +66,7 @@ window has room (`TextScaling.inWindow`). Don't drop or cut off a label to make 
 Colours are a `Palette` (`ThemeResolver`): `background` (the field), `surface`, `surfaceRaised`, `onSurface`,
 `onSurfaceMuted`, `outline` (hairlines), `control` (the edge of a field or of a switch that is off), `rail`, `onRail`,
 `accent`, `onAccent`, `warning`. Every accent is darkened or lightened until it reaches 4.5:1 as text on windows, pages and
-raised rows, and 3:1 as a mark on the field and the rail. `control` is 3:1 everywhere. `ThemeResolverTest` computes this for
-every theme and accent. Material components read the same palette (`colorScheme`), with every container role mapped so that
+raised rows, and 3:1 as a mark on the field and the rail. `control` is 3:1 everywhere. Material components read the same palette (`colorScheme`), with every container role mapped so that
 no library default colour shows through.
 
 **Spoken names.** A window says its name before its content, a sheet or full-screen view says its title when it opens
@@ -156,8 +154,7 @@ display's own, also in right-to-left languages, for the rail, the windows, divid
 
 The side rail is 96 dp wide and the bar rail 76 dp, whatever the windows show. While an app runs in a window, the window area
 starts 112 dp (side) or 88 dp (bar) from the edge, because the Amazon Music compatibility profile was measured in that area.
-The strip in between belongs to the rail and does nothing. Our own tiles and app shortcuts use the full room (`LayoutSolver`,
-`RailGeometryTest`, `AmazonMusicLayoutTest`).
+The strip in between belongs to the rail and does nothing. Our own tiles and app shortcuts use the full room (`LayoutSolver`).
 
 ## The knob, the pad and a keyboard
 

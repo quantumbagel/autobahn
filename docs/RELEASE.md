@@ -5,7 +5,7 @@
 `tools/release.py` builds the release APK of a commit, signs it, checks what's in it, and writes the APK, its checksum and
 the list of changes to `build/release/<version>/`. It doesn't tag, push or upload anything.
 
-**Signing is implemented but unverified.** It has never run with a real key. The content checks have run on this
+Signing hasn't been tried with a real key yet. The content checks have run on this
 repository's unsigned release APK, which passes, and its debug APK, which fails as it should.
 
 The application ID is `dev.quantumbagel.autobahn`. Release automation uses `AUTOBAHN_*` and the

@@ -72,19 +72,21 @@ so.
 - Keep logic testable on the JVM. `:core`, `:vehicle`, `:link` and `:assistant` can't see Android; keep it that way.
 - Keep each feature in one module. Don’t bypass `:core`'s edit pipeline or
   `:vehicle`'s driving policy. Where two modules meet, write an adapter in the module that sees both.
-- Tests use injected clocks, synthetic sessions and fixtures, never real time, accounts, keys or positions. Add the
-  regression test before replacing working behavior.
+- Prefer a few tests that run the product end to end over many that check one class. `ProductTest` in `:app` is the place to
+  start: the real Home, layouts on disk, assistant, automations and car link, with a simulated car. Write a narrow test only
+  for security, hostile input, or files a user could lose.
+- Tests use injected clocks, synthetic sessions and fixtures, never real time, accounts, keys or positions.
 - Follow the [driving policy](DECISIONS.md#driving-state) and [App windows requirement](DECISIONS.md#app-windows).
   Keep capability and layout checks, app permissions, opt-ins and confirmations in place. Don’t add an “allow all for
   testing” path to a `main` source set. Test-only code lives in `src/test`, `src/debug` or `src/androidTest`.
-- When you change what a module does, update its README in the same commit. Don't claim more than the evidence shows.
+- When you change what a module does, update its README in the same commit.
 
 ## Repository hygiene
 
 - Record project decisions **only in [DECISIONS.md](DECISIONS.md)**, with the reason, the date if known and what changed.
   Unsettled ones go under [open questions](DECISIONS.md#open-questions). Keep their numbers when you resolve them.
-- Evidence, blockers and remaining checks go in [STATUS.md](STATUS.md). Module READMEs explain the implementation and link
-  to decisions instead of repeating them. Run `python3 tools/check-docs.py` after changing links.
+- What has been tested, and where, goes **only in [docs/TESTED.md](docs/TESTED.md)**. Module READMEs explain how the code works
+  and link to decisions instead of repeating them. Run `python3 tools/check-docs.py` after changing links.
 - When you remove superseded code, remove its unused resources too. Keep experiments and fixtures out of production source
   sets.
 - Put routine logs and drafts in `.scratch/`. Keep evidence for distinct observations, regressions and reproducible
@@ -114,26 +116,12 @@ is still uncertain. If you're not sure of a source's license, say so there.
 A new dependency, font or asset needs a license you can name. Add it to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) in
 the same commit, and to the in-app notices if it ships in the APK. If you're unsure of the license, ask before adding it.
 
-## Evidence vocabulary
+## Recording a test on a device
 
-Use these six terms exactly, in code comments, docs and commit messages:
-
-| Word                           | Means                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| **verified on hardware**       | Observed on a real device, and a real car where the claim is about a car. Stock settings. |
-| **verified on bench**          | Observed on physical bench hardware, for example a head unit on a desk.                   |
-| **simulated**                  | Observed in JVM tests, on an emulator or against the simulated head unit. Say which.      |
-| **implemented but unverified** | The code exists; it has not been observed doing the thing.                                |
-| **blocked**                    | Needs a capability or permission an ordinary app cannot get. Name the capability.         |
-| **deferred**                   | Not built or not tested yet, and not blocked.                                             |
-
-Passing on a simulator doesn't prove car compatibility, and an emulator isn't hardware. Don't write "works" about anything
-that isn't **verified on hardware**.
-
-Put evidence under `docs/evidence/<topic>/<device>-<api>-<yyyymmdd>/`. Its `README.md` gives the device properties, the exact
-commands, what each file is, the results with their evidence level, anywhere adb or a shell touched the device, and the
-caveats. Keep raw output exactly as the device wrote it, and generate summaries with a script. Record which credentials were
-present or absent, never their values.
+Put the raw output under `docs/evidence/<topic>/<device>-<api>-<yyyymmdd>/` with a short `README.md`: the device, the exact
+commands, the results and anything adb changed on the device. Keep raw output as the device wrote it. Never record credentials
+or device identifiers. Then update the tables in [docs/TESTED.md](docs/TESTED.md), and say "simulated car" when it wasn't a real
+one.
 
 ## Branches and pull requests
 

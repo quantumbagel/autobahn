@@ -75,7 +75,7 @@ class AssistantWiringTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    /** Records every creation of something network-, microphone- or optional-service-related (also [StartupOrderTest]). */
+    /** Records every creation of something network-, microphone- or optional-service-related. */
     internal class CountingPlatform(scope: CoroutineScope) : AssistantPlatform {
         val created = ArrayList<String>()
         override val ownPackage = "dev.quantumbagel.autobahn"

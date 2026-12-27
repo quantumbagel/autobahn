@@ -1,24 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # `:link` — the car link
 
-> **Nothing here has been run against a real head unit.** Every session test runs against `:headunit-sim` and is
-> **simulated**, in two behaviours. *Bench-like* was written from the same notes as this module, so the two agree by
-> construction. *Real-shaped* is derived from the earlier project's evidence about **one** car (structure and behaviour
-> only, every value synthetic); it is not a car. A simulator pass is **not** evidence that any car accepts this code.
-> USB and TLS against a real head unit are **implemented but unverified**. A production head unit also needs an
-> authorized projection identity, which an ordinary app cannot make (**blocked** without it). See [transport and the
-> conditions for JNI](../DECISIONS.md#transport), [protocol sources](PROVENANCE.md) and the [release
-> blockers](../STATUS.md#release-blockers).
->
-> **Changed after the projection review (2026-12, all simulated):** versions 1 to 4 are accepted (the car sent 4.1). A
-> display that names its codec only on each format is found. Service lists are read leniently, with the head-unit info
-> block. Codec configuration is outside the acknowledgement window and timer, and acknowledgement session numbers are
-> not checked. There is no deadline for the car's video focus. The microphone is acknowledged under the car's number. An
-> encrypted auth complete is never refused. Guidance-only audio focus is not taken for media. The car's text is kept out
-> of `toString()`.
+[What has been tested](../docs/TESTED.md) is tracked in one place.
 
 Pure Kotlin/JVM (no Android imports, no JNI; runs on Android 10+). It depends only on kotlinx-coroutines. Run the tests
-with `./gradlew --offline :link:test :headunit-sim:test`.
+with `./gradlew --offline :link:test :headunit-sim:test`; the session tests are in `:headunit-sim`. See also [transport
+and the conditions for JNI](../DECISIONS.md#transport) and the [protocol sources](PROVENANCE.md).
 
 The protocol tests run the production decoders on independent byte-level fixtures, so encoder and decoder cannot agree
 by construction. The fixtures (`src/test/resources/fixtures/headunit/*.hex`) are annotated hex written from the
@@ -27,14 +14,12 @@ synthetic.
 
 **No test identity in this module's main code.** The self-signed certificate generator `ThrowawayIdentity`
 (`@TestingOnly`) lives in `:headunit-sim` (debug builds only) and keeps its original package,
-`dev.quantumbagel.autobahn.link.testing`. A release build of the app therefore cannot contain it. This module's tests
-carry a copy in `src/test`, and a `:headunit-sim` test fails if the two differ.
+`dev.quantumbagel.autobahn.link.testing`. A release build of the app therefore cannot contain it.
 
-**A self-made certificate** for the user comes from `secure/SelfMadeIdentity` (simulated: `SelfMadeIdentityTest`, and a
-whole session in `SessionFactsTest`): RSA-2048, X.509 v3, SHA-256, not a CA, valid ten years, with the fixed subject and
-issuer `CN=Self-made phone certificate`. The subject is deliberately not a parameter. Both generators share the small
-encoder `secure/Der`. No production car is known to accept such a certificate; whether a given receiver does is
-**implemented but unverified**.
+**A self-made certificate** for the user comes from `secure/SelfMadeIdentity`: RSA-2048, X.509 v3, SHA-256, not a CA,
+valid ten years, with the fixed subject and issuer `CN=Self-made phone certificate`. The subject is deliberately not a
+parameter. Both generators share the small encoder `secure/Der`. A production head unit needs a certificate and key that
+it accepts, and none is known to accept a self-made one.
 
 ## Package map (`dev.quantumbagel.autobahn.link`)
 
@@ -52,9 +37,9 @@ encoder `secure/Der`. No production car is known to accept such a certificate; w
 
 ## Wireless setup (WPP, before `CarSession`)
 
-**Simulated** with synthetic JVM byte streams in `WirelessSetupTest`, not `:headunit-sim` or a vehicle. Factory
-wireless compatibility, including the 2026 Accord, is **deferred**. WPP and the projection session use different
-framing, message ids and versions. This package does not pair, join Wi-Fi, connect TCP or start projection.
+WPP and the projection session use different framing, message ids and versions. This package does not pair, join Wi-Fi,
+connect TCP or start projection. It is written from public projects, not a specification, so a factory receiver may need
+something it does not do ([what is uncertain](PROVENANCE.md#phone-side-wireless-setup-wpp-2026-12-20)).
 
 1. Give `WirelessSetup(input, output)` the connected Bluetooth streams for one attempt. Call `negotiate()` once on
    a blocking reader. It answers optional version requests (majors 1, 4, 5, 6; minor 0–65535; legacy empty request
@@ -98,7 +83,7 @@ on-link or trusted. The caller must restrict routing to the selected local netwo
 | 8a | video started, no focus yet (or focus taken away): no deadline, no picture, pings as in 9; `CarSession.awaitingVideoFocus` is true | its own screen (reverse camera, radio) | stays `DISPLAY` (or `STREAMING` with `videoFocused = false`) |
 | 9 | pings after 10 s silence (`SessionTimeouts.keepaliveSilence`; `SessionTimeouts.withLivenessKeepalive()` makes it 0.5 s); `ByeByeRequest` on stop (2 s wait) | answers / may say goodbye itself | ended |
 
-**What does not end a session** (simulated: `HealthySessionTest`).
+**What does not end a session:**
 
 - **A missing ping answer while anything else arrives.** The ping is sent again after the next silence.
 - **A gap in the acknowledgements.** After 5 s (`SessionTimeouts.videoAck`) the outstanding pictures are forgotten and
@@ -113,11 +98,10 @@ receiver order still choose the geometry. Among identical frame dimensions, marg
 advertised frame rate wins. A 30 fps receiver is never promoted to 60. The sender still obeys the receiver's
 acknowledgement window; `:car` paces the encoded pictures before offering them.
 
-**Per-car correction** (simulated: `PictureCorrectionTest`). `SessionConfig.correctionFor` is asked once, with the
-service list, before the format is chosen. Its `PictureCorrection` replaces `touchConvention`, `marginSplit` and the
-preferred size for that car. A size the car does not accept is ignored, and a lookup that throws loses only the
-correction. `CarSession.useTouch` changes the touch reading while the picture is up. `CarSession.videoChoices` lists the
-formats the car accepted.
+**Per-car correction.** `SessionConfig.correctionFor` is asked once, with the service list, before the format is chosen.
+Its `PictureCorrection` replaces `touchConvention`, `marginSplit` and the preferred size for that car. A size the car
+does not accept is ignored, and a lookup that throws loses only the correction. `CarSession.useTouch` changes the touch
+reading while the picture is up. `CarSession.videoChoices` lists the formats the car accepted.
 
 ## Diagnosis codes
 
@@ -158,8 +142,8 @@ varint) is skipped like an unknown field, so it reads as absent. In the service 
 - `Diagnosis.cause`: a fixed word and at most two protocol numbers.
 
 `ServiceDiscoveryResponse.shape()` is the list without any text; for fields this code does not read, it gives only their
-numbers (simulated: `SessionFactsTest`). Without a certificate, the session still answers the version request and waits
-up to 3 s for the car's first TLS message to record what it offers, then ends as L06.
+numbers. Without a certificate, the session still answers the version request and waits up to 3 s for the car's first
+TLS message to record what it offers, then ends as L06.
 
 ## What an untrusted peer can make the session hold
 
@@ -170,13 +154,10 @@ bytes has a limit. Going past one ends the session as `PROTOCOL_ERROR` (`WireErr
 | Where | Bound (defaults) | On overflow |
 | --- | --- | --- |
 | Frame decoder | one frame (≤ 65 543 bytes) plus one transport read | (cannot overflow: two-byte length) |
-| Reassembly (`FrameLimits`, unchanged: the largest inbound message in the earlier project's evidence is a service list of about 1 KB, and no real unit's inbound fragmenting is known) | 1 MiB per message, 2 MiB declared across unfinished messages, 2048 fragments held; empty fragments, a fragmented first fragment that already holds the whole total, and fragments out of order are refused | `PROTOCOL_ERROR` |
+| Reassembly (`FrameLimits`; the largest inbound message in the earlier project's evidence is a service list of about 1 KB, and how real units fragment is not known) | 1 MiB per message, 2 MiB declared across unfinished messages, 2048 fragments held; empty fragments, a fragmented first fragment that already holds the whole total, and fragments out of order are refused | `PROTOCOL_ERROR` |
 | Messages read, not yet handled (`QueueLimits.inboxMessages`) | 64 | the reader stops reading (the transport holds the peer back); nothing is dropped |
 | Before auth-complete (`QueueLimits.messagesBeforeAuth`, `bytesBeforeAuth`) | 64 messages, 256 KiB | `PROTOCOL_ERROR` |
 | Events waiting for the app's collector (`QueueLimits.pendingEvents`) | 1024 | further events dropped and counted in `ignored.eventsDropped`; `Ended` always delivered |
-
-`HostileFrameTest` (random and adversarial frame streams against the reassembler) and `HostilePeerTest` (floods, empty
-fragments and 150 random streams through a real session) test these limits.
 
 ## Sensors: per-type fate and car-data liveness
 
@@ -228,11 +209,10 @@ when (val r = IdentityImporter().fromPkcs12(bytes, passphrase)) {
 }
 ```
 
-**Reconnecting.** `ReconnectPolicy` (simulated: `ReconnectAfterDropTest`): after a drop of a connection that was up,
-`LinkController` closes everything, waits, calls `AccessoryPort.reopen()` and starts a new `CarSession`, at most
-`maxAttempts` times. `LinkState.isReconnecting` holds from the drop to the next picture; `Ended.attempts` says how many
-were tried, with the original drop as the diagnosis. Call `detached()` only for a detach the platform reported: that
-always ends the link.
+**Reconnecting (`ReconnectPolicy`).** After a drop of a connection that was up, `LinkController` closes everything,
+waits, calls `AccessoryPort.reopen()` and starts a new `CarSession`, at most `maxAttempts` times.
+`LinkState.isReconnecting` holds from the drop to the next picture; `Ended.attempts` says how many were tried, with the
+original drop as the diagnosis. Call `detached()` only for a detach the platform reported: that always ends the link.
 
 **Lifecycle.** Implement `AccessoryPort` (permission + open) and drive `LinkController` from the USB broadcasts:
 
@@ -262,12 +242,12 @@ taken for a configuration rather than counted stale). The session number in a vi
 
 **Input sink.** `CarEvent.Touch` carries `uiX/uiY` already mapped to UI pixels (`outside` = beyond the picture:
 ignore it) plus the raw car units; `CarEvent.Key` carries a typed `CarKey` (BACK, HOME, VOICE, MEDIA, NAVIGATION).
-A car without HOME (the 2023 Accord) reaches Home through the rail.
+In a car without a HOME key, the user reaches Home through the rail.
 
 **Audio and microphone.** Call `startAudio()`, then `offerAudio(pcm, ts)`, then `stopAudio()`. The car is asked for
-transient focus that lets it lower its own audio (3). If it answers with a state in which media may not play, it is
-asked once more to pause its audio (2). `stopAudio()` gives the focus back. How a real unit answers a request to lower
-its audio is unverified.
+transient focus that lets it lower its own audio (3). If it answers with a state in which media may not play, such as
+guidance only (7), it is asked once more to pause its audio (2). `stopAudio()` gives the focus back. How real units
+answer a request to lower their audio is not known.
 
 Call `openMicrophone()` only when the user asks, and `closeMicrophone()` when done. Audio arrives as
 `CarEvent.MicrophoneAudio`. The session acknowledges each piece under the stream number the head unit named in its

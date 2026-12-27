@@ -21,7 +21,7 @@ Sources:
 | Service channels | channel 0 = control, others = service ids; channel open/close ids and fields; media ids 0x0000–0x800B and their bodies; input ids and the touch/key/relative report layout; touch actions; sensor ids, batch field tags, request order, gear and speed encodings |
 | Sequence | head unit speaks first with its version (1.7 in the notes, which is the Mac bench's value: the car sent 4.1, see "Real-car behaviour" below); phone echoes the version with status 0; phone is the TLS 1.2 server, handshake records in clear `EncapsulatedSsl`, frames decrypted only when flagged; auth complete then discovery; channel opens in order display, input, media audio, microphone, sensors; setup → config → start, video only after focus 1 or 4; window = `max_unacked` (missing or 0 ⇒ 1), counted per message; key binding sent even when empty, retried once empty after a refusal; microphone opened with no setup (`08 01 20 01`); audio focus before audio start |
 | Behaviour | the phone requests but does not judge the head unit's certificate; keepalive: ping after 10 s silence, give up after another 10 s only if a ping was answered before; goodbye wait 2 s; key list bound and the Accord's list without HOME; Accord touchscreen/frame shapes |
-| Geometry | visible rectangle, margin split, `fit_centred`, touch mapping with one half-up rounding and clamping, SHOWN_AREA vs FULL_FRAME conventions, and the 1744×720-in-1920×1080 worked example and corner vectors used as tests |
+| Geometry | visible rectangle, margin split, `fit_centred`, touch mapping with one half-up rounding and clamping, SHOWN_AREA vs FULL_FRAME conventions, and the 1744×720-in-1920×1080 worked example and corner vectors |
 | Instrumentation | the startup marks to record and how the earlier project's 5.34 s / 1.34 s figures were measured |
 
 ## Details checked against the Rust sources (R)
@@ -76,16 +76,16 @@ Don't commit real captures, even redacted ones. The fixtures in
 ## Autobahn's own choices (not from any source)
 
 Diagnosis codes and sentences; stage timeouts (10 s), ack timeout (5 s), lost-touch hint (20 s), write-failure grace
-(250 ms); reconnect policy; the `LinkController`; `ThrowawayIdentity` (in `:headunit-sim`, with a test copy in `:link`), `SelfMadeIdentity` and the DER encoder they share
-(written from X.690 and RFC 5280); the simulator's design,
-fault set and TCP runner; the SEI-carried state used by tests.
+(250 ms); reconnect policy; the `LinkController`; `ThrowawayIdentity` (in `:headunit-sim`), `SelfMadeIdentity` and the
+DER encoder they share (written from X.690 and RFC 5280); the simulator's design, fault set and TCP runner; the
+SEI-carried state used by tests.
 
 ## Uncertain — only a real head unit can settle these
 
 1. Navigation focus field layout (`type` in field 1, 1 projected / 2 native): from general knowledge of the public
-   aasdk definitions; **not confirmed** in the notes or R (the earlier project does not handle nav focus).
+   aasdk definitions; not confirmed in the notes or R (the earlier project does not handle nav focus).
 2. Whether Android's TLS stack (Conscrypt) accepts the X.509 v1 identities cars expect as a TLS 1.2 server
-   certificate (tested only on the desktop JDK here), and which cipher suites real head units offer.
+   certificate, and which cipher suites real head units offer.
 3. Touch convention (shown area vs full frame) and touch/key timestamp units per car.
 4. Whether a car expects `MediaStop`/`MediaStart` (or a new session id) around video focus changes; Autobahn keeps
    session id 1 and only stops/starts sending.
@@ -96,8 +96,8 @@ fault set and TCP runner; the SEI-carried state used by tests.
 7. Every service-list shape beyond the synthetic presets.
 8. The fuel, odometer and environment readings (sensor types 6, 5 and 11, added 2026-12-24). N-a records the type
    numbers and that fuel carries a level (percent, marked uncertain there), a range in the car's own unit and a low-fuel
-   warning, but **no field numbers**, and nothing about the other two. The rest is from general knowledge of the public
-   aasdk definitions and **not confirmed** by any source above: fuel level 1, range 2, low-fuel warning 3; odometer total
+   warning, but no field numbers, and nothing about the other two. The rest is from general knowledge of the public
+   aasdk definitions and not confirmed by any source above: fuel level 1, range 2, low-fuel warning 3; odometer total
    1 and trip 2 in km × 10; environment temperature 1 in °C × 1000. So `:link` reads every field as optional and drops a
    message it cannot read without the rest of its batch, and `:app` (`CarSignals`) shows a value only when a real car
    could report it (0 to 100 %, more than 0 and at most two million km, a trip no longer than the odometer, -60 to 60 °C
@@ -114,8 +114,8 @@ fault set and TCP runner; the SEI-carried state used by tests.
 
 Neither the notes nor the evidence of the earlier project mention field 6. Autobahn reads it as the driver's position: 0
 left, 1 right, 2 middle, 3 unknown. The public schema of opencardev/aasdk (`main`, read 2026-12-24) numbers it the same
-way (`DriverPosition`); **this has not been checked on a car**. Only 1 has an effect: the rail starts on the right until
-the user moves it.
+way (`DriverPosition`); no car data backs it up. Only 1 has an effect: the rail starts on the right until the user moves
+it.
 
 Older receivers built on earlier public schemas call the same field "left-hand-drive vehicle" (a flag) and would send 1
 for a driver on the **left**. The rail is then on the wrong side until it is moved once in Overview. The connection
@@ -134,9 +134,8 @@ code, schemas or test vectors were copied, and the tests use synthetic streams.
 | [AARE expanded tables](https://github.com/prototux/AARE/tree/641432555605df0f00dc1f5af25329965b5cd5dc/aap/src/main/proto/aap_protobuf/aaw), [behavior notes](https://github.com/prototux/AARE/blob/641432555605df0f00dc1f5af25329965b5cd5dc/aap/src/main/kotlin/net/prototux/aare/aap/wireless/WirelessBootstrap.kt#L92-L109), [version discussion](https://github.com/prototux/AARE/pull/232), [ordering](https://github.com/prototux/AARE/pull/252), [restart report](https://github.com/prototux/AARE/pull/395) | Version tags 1/2, channel type 3 → 5, status 4; older 1.0 default; reported compatible major families; ping 8/9 timestamp 1, rejection 10; unsolicited info, factory-oriented post-join 7 then 6, setup restart risk | [GPLv3](https://github.com/prototux/AARE/blob/641432555605df0f00dc1f5af25329965b5cd5dc/LICENSE); see also [schema attribution](https://github.com/prototux/AARE/blob/641432555605df0f00dc1f5af25329965b5cd5dc/aap/src/main/proto/NOTICE.md) |
 
 The [wireless bootstrap choices](../DECISIONS.md#projection) are Autobahn's own. See the [README](README.md) for the
-bounded field view, duplicate and truncation checks, frame limits, redaction and synthetic tests.
+bounded field view, duplicate and truncation checks, frame limits and redaction.
 
-**Uncertain:** there is no 2026 Accord transcript, so the versions, channel policy, identity fields, timing and ordering
-it requires are unknown. Autobahn has no proactive pings, phone-originated start, alternative adapter order, setup
-extensions or network fallback; a receiver requiring any of these may not proceed. None of this has been
-tested on hardware.
+**Uncertain:** we have no transcript of this setup from a car, so the versions, channel policy, identity fields, timing
+and ordering a car requires are unknown. Autobahn has no proactive pings, phone-originated start, alternative adapter
+order, setup extensions or network fallback; a receiver requiring any of these may not proceed.

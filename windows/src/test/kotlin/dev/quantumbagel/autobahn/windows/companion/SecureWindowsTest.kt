@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The secure flag in `dumpsys window windows`. The header lines follow the API 37 excerpt in [TouchDiagnosticsTest]; the
+ * The secure flag in `dumpsys window windows`. The header lines follow Android 17's output; the
  * `fl=` lines are synthetic, after AOSP's `WindowManager.LayoutParams.toString` (names since Android 9, a number before).
  */
 class SecureWindowsTest {

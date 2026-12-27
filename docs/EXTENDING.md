@@ -32,9 +32,9 @@ The sections below cover each part at the library level.
 
 | You add | Where it is registered | Test that nothing else changes |
 | --- | --- | --- |
-| A tile | `TileRegistry` (`:core`) and its renderer, both through `Extensions.ALL` | `core/.../tile/TileRegistryTest.kt`; in the app, `ExtensionWiringTest` |
-| A signal | `SignalRegistry` (`:vehicle`), through `Extensions.ALL` in the app | `vehicle/.../automation/ExtensibilityTest.kt` |
-| A theme | Not an extension point yet; [see below](#a-theme) | None; contrast tests cover every accent and appearance |
+| A tile | `TileRegistry` (`:core`) and its renderer, both through `Extensions.ALL` | `app/.../extensions/ExtensionWiringTest.kt` |
+| A signal | `SignalRegistry` (`:vehicle`), through `Extensions.ALL` in the app | `app/.../extensions/ExtensionWiringTest.kt` |
+| A theme | Not an extension point yet; [see below](#a-theme) | None |
 | An assistant tool | `ToolRegistry` (`:assistant`); in the app, `AssistantDeps.extraTools` | `assistant/.../unit/ExtensibilityTest.kt`, with `assistant/.../examples/TripCostTool.kt` |
 
 ## A tile
@@ -56,17 +56,8 @@ If your tile has options, store the choice in its `config` and describe it in th
 and have `settings()` list each config key with its values in words. The picker then asks before placing the tile, and the
 window's menu offers **Tile settings**, on both the phone and the car.
 
-**Tests.** `TileRegistryTest` declares a `ParkingTimerTile` inside the test and registers it, with no other change:
-
-- `aNewTileIsPlacedSizedAndTappedWithoutChangingAnythingElse` adds it through the edit path and taps it through
-  `HeadlessDashboard`.
-- `fitValidationUsesTheNewTilesMinimumSize` checks that a layout too small for it is rejected.
-- `aNewDistractingTileIsParkOnly` checks that the driving check applies.
-- `anUnknownTileIsRejectedAsUnsupported` and `tileIdsAreUnique` cover the failure cases.
-
-In `:app`, `ExtensionWiringTest` registers the tire-pressure renderer through `Extensions.renderers` and checks that it's
-ready. No test draws it through the dashboard; the third emulator run drew it on the bench
-([evidence](evidence/app/emulator-api37-20261219-c/README.md), S9 t3).
+**Tests.** In `:app`, `ExtensionWiringTest` registers the tire-pressure renderer through `Extensions.renderers` and checks that it's
+ready.
 
 ## A signal
 
@@ -90,14 +81,7 @@ Vehicle tile can show any registered signal through its `reading` setting, which
 under the descriptor's own label. Replay fixtures use the
 [timeline format](../vehicle/README.md#fixture-format-srctestresourcestimelinestimeline), with synthetic data only.
 
-**Tests.** `ExtensibilityTest` in `:vehicle` adds `coolant_temp` without editing the store, policy, evaluator or engine:
-
-- `theStoreAgesAndReportsTheNewSignal`: the store ages and reports it.
-- `theStandardRegistryStillRejectsIt`: the standard registry doesn't know it.
-- `expressionsCanReadItByNameWithUnits`: expressions read it with units and go unknown when it's stale.
-- `rulesCanBeValidatedPreviewedAndFiredOnIt`: a rule using it validates, previews and fires in a replay.
-- `theTimelineParserOnlyKnowsTheSignalWhenItIsRegistered`: the parser knows it only once it's registered.
-- `theSafetyDecisionIsUnchangedByTheExtraSignal`: the Park decision doesn't change.
+**Tests.** `ExtensionWiringTest` in `:app` registers the example's signal and follows it through `:vehicle`.
 
 ## A theme
 
@@ -106,13 +90,11 @@ scale). The rest is in `:app`'s `theme/ThemeResolver.kt`:
 
 - **A new accent colour:** add an entry to `AccentChoice` (a hex string). `settings/SettingsScreen.kt` maps each accent to a
   label with an exhaustive `when`, so add a string and a branch there too.
-  `ThemeResolverTest.everyAccentStandsOutAndCarriesReadableText` loops over `AccentChoice.entries` and every appearance, so
-  it checks the new accent's contrast automatically.
+  `ThemeResolver` darkens or lightens it until it's readable in every appearance.
 - **A new appearance (a new palette):** add a `Palette` and an `Appearance`, handle them in `ThemeResolver.appearance` and
   `palette`, and offer it on the settings page. You also need a `ThemeMode` in `:core`'s `ScreenDocument.kt` with a stable
   `@SerialName`. That changes the stored document, so work out the migration first.
-  `ThemeResolverTest.textHasAdequateContrastInEveryAppearance` loops over `Appearance.entries`, so it checks the new
-  palette's text contrast.
+  Check the palette's text contrast yourself (4.5:1).
 
 Palettes could become registry entries like tiles and signals, but that hasn't been built.
 

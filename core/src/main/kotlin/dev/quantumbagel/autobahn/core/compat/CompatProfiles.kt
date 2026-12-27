@@ -119,7 +119,7 @@ class CompatProfiles(profiles: List<CompatProfile>) : SurfaceQuirks {
 
         /**
          * The built-in table, as code. It was a JSON classpath resource; on Android reading one opens the APK as a jar
-         * on the calling thread, which at app start is the main thread. A test pins it to the table as recorded.
+         * on the calling thread, which at app start is the main thread.
          */
         private val BUILT_IN: CompatProfiles = CompatProfiles(
             listOf(

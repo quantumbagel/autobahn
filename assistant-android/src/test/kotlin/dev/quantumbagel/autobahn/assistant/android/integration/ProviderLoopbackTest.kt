@@ -54,7 +54,7 @@ import java.util.concurrent.TimeUnit
  * The production provider path end to end on this machine only: `VaultChatProvider` over `ChatCompletionsProvider` over
  * `UrlConnectionHttpPort`, against [LoopbackServer] on 127.0.0.1, inside the real session, tools, `:core` and `:vehicle`
  * of `:assistant`'s rig. The fakes are limited to the Android ports a JVM cannot have (audio, packages, intents). Real
- * time with small bounds (as `HttpPortTest`), because the waits are real socket I/O; every wait is bounded.
+ * time with small bounds, because the waits are real socket I/O; every wait is bounded.
  *
  * Not covered here, because the JVM cannot host it: Android's cleartext policy (it applies on a device only; the
  * debug config is checked by `CleartextPolicyTest` and on a device by the README's check) and TLS to a real provider.
