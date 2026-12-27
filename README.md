@@ -127,7 +127,8 @@ path.
 
 - [DECISIONS.md](DECISIONS.md): what we decided and why, plus [open questions](DECISIONS.md#open-questions)
 - [STATUS.md](STATUS.md): what has been tested, release blockers, acceptance tests and next checks
-- [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits and evidence
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits, versions and evidence
 - [Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [extending Autobahn](docs/EXTENDING.md)
 - [Privacy and security](docs/PRIVACY_AND_SECURITY.md) and [app compatibility](docs/COMPATIBILITY.md)
 - [Assistant request counts](docs/ASSISTANT_EFFICIENCY.md) and [making a release](docs/RELEASE.md)
