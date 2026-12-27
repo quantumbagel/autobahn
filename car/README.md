@@ -16,6 +16,12 @@ app can make a self-signed certificate, but no production car is known to accept
 runs against `:headunit-sim` and takes `-e headUnit bench|real`; its commands are
 [below](#bench-like-and-real-shaped-simulated-head-units). The emulator has no USB accessory support.
 
+## Package map
+
+The [main package](src/main/kotlin/dev/quantumbagel/autobahn/car/) implements projection on Android. [Local tests](src/test/)
+cover identity storage, link cycles and wireless attempts. [Instrumented tests](src/androidTest/) exercise the Android
+session with the simulator; the [debug bench](src/debug/) lets the app run it interactively.
+
 | Package | Owns |
 | --- | --- |
 | `identity` | Vault: SAF import, validation (`:link` `IdentityImporter`), AES-GCM with a Keystore key, replace, expiry, remove, `ProjectionIdentitySource` |

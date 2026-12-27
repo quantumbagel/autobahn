@@ -16,6 +16,21 @@ first question or Home ([rules](../app/README.md#app-windows-comes-first)). You 
 Shizuku itself is started with one of them. A Shizuku running as root is refused (see below). The companion works only on
 Autobahn's own panes; it isn't a general remote-control tool.
 
+## Where to look
+
+Start with `WindowHost` and `PaneSession` in the [main package](src/main/kotlin/dev/quantumbagel/autobahn/windows/).
+The package boundaries follow the two processes:
+
+- `ui/` and `shizuku/` handle setup and the on-device start route.
+- `pane/` hosts the app view, tracks its lifecycle and decides when it can accept input. `lane/` serializes work.
+- [src/main/aidl/](src/main/aidl/) defines the Binder interfaces between host and companion. `wire/` holds shared
+  protocol definitions.
+- `companion/` contains `CompanionMain`, the server, caller and target checks, and the platform calls for displays and input.
+
+[Local tests](src/test/) check caller, target and secure-window rules. [Device tests](src/androidTest/) exercise
+connection, lifecycle, input and compatibility. The required companion state varies by test; see
+[tools/check.sh](../tools/check.sh) for the order.
+
 ## Turning it on
 
 Both routes start the **same launcher** (`CompanionMain` without arguments) as the shell user. It never starts by itself:

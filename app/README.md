@@ -11,6 +11,28 @@ Run the JVM tests with `./gradlew --offline :app:testDebugUnitTest`. Instrumente
 the header of [`tools/check.sh`](../tools/check.sh) before running them. The last full run was on an
 [emulator, 2026-12-24](../docs/evidence/app/emulator-api37-20261224/README.md).
 
+## Where to look
+
+Start in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/) with `AutobahnApplication` and `MainActivity`.
+For a dashboard interaction, follow the intent through `home/` to [the editor](../core/README.md), then look in
+`render/` for what the phone, car and preview draw.
+
+| Packages                                          | What they own                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `app/`, `home/`                                   | Startup, service wiring, recovery, Home state and intent handling             |
+| `ui/`, `render/`, `theme/`                        | Screens and panels, the shared dashboard surface and its input, appearance    |
+| `panes/`, `guest/`, `banners/`                    | Hosted apps, temporary windows, notifications and replies                     |
+| `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals and policy adapters, display preferences |
+| `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
+| `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
+| `profiles/`                                       | Layout sharing, backups and restore                                           |
+| `tiles/`, `extensions/`, `examples/tirepressure/` | Tile renderers, extension registration and a worked example                   |
+
+[res/](src/main/res/) holds icons, strings, themes and Android XML configuration. [src/debug/](src/debug/) adds
+Developer tools. [src/test/](src/test/) contains local tests and reusable fixtures; [src/testDebug/](src/testDebug/)
+adds simulated-car flows including [ProductTest](src/testDebug/kotlin/dev/quantumbagel/autobahn/ProductTest.kt).
+The [device scenarios](src/androidTest/) are separate.
+
 ## App windows comes first
 
 Home and the dashboard stay behind setup until [App windows is on](../DECISIONS.md#app-windows).

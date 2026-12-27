@@ -9,6 +9,10 @@ screen and _whether_ a change may happen. Run its tests with `./gradlew --offlin
 
 ## Package map (`dev.quantumbagel.autobahn.core`)
 
+Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/).
+[Local tests](src/test/kotlin/dev/quantumbagel/autobahn/core/) cover layout compatibility, editing and persistence.
+The permissive gates in [src/testFixtures/](src/testFixtures/) are for tests only.
+
 | Package | Main types | Role |
 | --- | --- | --- |
 | `screen` | `ScreenDocument`, `ScreenLayout`, `LayoutNode`, `Pane`, `PaneId`, `PaneContent`, `HostingMode`, `RailConfig`, `ThemeRef`, `ScreenCodec`, `ScreenRules` | The versioned, typed, JSON document (schema 1). Panes have ids independent of position. |

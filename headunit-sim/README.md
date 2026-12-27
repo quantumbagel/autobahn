@@ -15,6 +15,14 @@ certificate generated in memory at start-up (`SimIdentity`). It accepts any phon
 The generator itself, `ThrowawayIdentity` (`@TestingOnly`), lives in this module so that no release build contains it.
 It keeps the package name it had in `:link`, `dev.quantumbagel.autobahn.link.testing`.
 
+## Where to look
+
+- [headunit/](src/main/kotlin/dev/quantumbagel/autobahn/headunit/) contains the receiver, its profiles, fault behavior,
+  sensor timelines and `TcpRunner`. The phone side lives in [`:link`](../link/README.md).
+- [link/testing/](src/main/kotlin/dev/quantumbagel/autobahn/link/testing/) contains only the throwaway identity generator.
+- [src/test/](src/test/kotlin/dev/quantumbagel/autobahn/headunit/) exercises both ends of the session, including
+  reconnects, hostile peers and a dashboard tap round trip. Run `./gradlew :headunit-sim:test` from the root.
+
 ## Run the loopback TCP runner
 
 ```sh

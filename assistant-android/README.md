@@ -10,6 +10,22 @@ on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md)
 ./gradlew --offline :assistant-android:testDebugUnitTest :assistant-android:lintDebug :assistant-android:assembleDebug :assistant-android:assembleRelease
 ```
 
+## Where to look
+
+[The Android package](src/main/kotlin/dev/quantumbagel/autobahn/assistant/android/) starts with `AssistantAndroid` and
+`AssistantRuntime`. Conversation rules and tool definitions live in [the JVM assistant](../assistant/README.md).
+
+| Packages | What they own |
+| --- | --- |
+| `ui/`, `settings/` | Talk surface, controller, setup, model choices and saved preferences |
+| `audio/`, `live/` | Phone and car audio, transcription, streaming conversations and provider protocols |
+| `provider/` | Credentials, endpoint policy and HTTP connections |
+| `ports/`, `control/` | Android adapters for apps, media, navigation and storage; opt-in assisted control |
+
+[src/main/res/](src/main/res/) holds strings, icons, backup rules and service configuration. [Debug](src/debug/) and
+[release](src/release/) supply different build policies and platform implementations. [Local tests](src/test/) cover
+provider connections and credentials; [device tests](src/androidTest/) exercise audio and live conversation paths.
+
 ## Two-model Talk (opt in)
 
 1. **Set up the task provider.** In **Settings → Assistant**, choose the service and paste its key. **Get a key** opens

@@ -12,6 +12,10 @@ Test with `./gradlew --offline :assistant:test`. Benchmark with `./gradlew --off
 
 ## Package map (`dev.quantumbagel.autobahn.assistant`)
 
+Browse [production code](src/main/kotlin/dev/quantumbagel/autobahn/assistant/), [conversation scenarios](src/test/kotlin/dev/quantumbagel/autobahn/assistant/scenario/)
+or the [shared test rigs](src/testFixtures/kotlin/dev/quantumbagel/autobahn/assistant/). [Test resources](src/test/resources/)
+are grouped by benchmark, corpus, provider and timeline.
+
 | Package | Main types | Role |
 | --- | --- | --- |
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
@@ -21,6 +25,8 @@ Test with `./gradlew --offline :assistant:test`. Benchmark with `./gradlew --off
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "smaller", taps. |
 | `gate` | `Gate`, `GateStage`, `AppPermissions`, `Grant` | Deterministic checks outside the model. |
 | `prompt` | `PromptBuilder`, `Disclosure` | Instructions built from the registry, and what a provider may see. |
+| `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
+| `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
 | `dashboard` | `DashboardHost`, `ScreenView`, `OutcomeWatcher` (`fromEditor`) | The live screen (by display shape) of the display the request came from, and its editor. |
 | `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |

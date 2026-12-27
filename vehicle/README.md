@@ -10,6 +10,10 @@ Android, and the only dependencies are coroutines and kotlinx-serialization-json
 
 ## Package map (`dev.quantumbagel.autobahn.vehicle`)
 
+In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/vehicle/), follow a reading from `signals/` through
+`policy/` to `automation/`. For a parking trigger, start with [ParkEdgeReplayTest](src/test/kotlin/dev/quantumbagel/autobahn/vehicle/automation/ParkEdgeReplayTest.kt)
+and its [synthetic drive timelines](src/test/resources/timelines/).
+
 | Package | What it holds |
 | --- | --- |
 | `time` | `VehicleClock` (the only "now"), `ManualClock`, `MonotonicClock`. |

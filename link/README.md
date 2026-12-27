@@ -23,6 +23,10 @@ it accepts, and none is known to accept a self-made one.
 
 ## Package map (`dev.quantumbagel.autobahn.link`)
 
+Browse [the protocol implementation](src/main/kotlin/dev/quantumbagel/autobahn/link/), [decoder and wireless tests](src/test/kotlin/dev/quantumbagel/autobahn/link/)
+or the [independent fixtures](src/test/resources/fixtures/headunit/). For both ends of a connection, see the
+[simulator's session tests](../headunit-sim/src/test/kotlin/dev/quantumbagel/autobahn/headunit/).
+
 | Package | Main types | Role |
 | --- | --- | --- |
 | `wire` | `Frame`, `FrameDecoder`, `Fragmenter`, `Reassembler`, `FrameLimits`, `ProtoWriter`, `ProtoReader`, `WireError` | Frame header and flags, fragmentation/reassembly with caps, minimal protobuf |

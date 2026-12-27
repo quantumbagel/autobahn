@@ -1,0 +1,52 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Working on Autobahn
+
+This guide applies to the whole repository. Start with the [module index](README.md#modules), then read the owning
+module's README and the relevant sections of [CONTRIBUTING.md](CONTRIBUTING.md). Check [DECISIONS.md](DECISIONS.md)
+before changing product behavior or module boundaries.
+
+## Where to make a change
+
+- Follow the [dependency graph](docs/ARCHITECTURE.md#modules-and-dependencies). Keep `:core`, `:vehicle`, `:link`,
+  `:assistant` and `:headunit-sim` Android-free. Put adapters in the module that already sees both sides, usually `:app`.
+- Route layout changes through `:core`'s `ScreenEditor.submit`. Phone, car and preview share `DashboardSurface` and
+  `LayoutSolver`. Don't add a second edit, rendering or hit-testing path.
+- Use `:vehicle` for driving decisions and automation policy. Unknown is not Park. Preserve the App windows setup
+  requirement, assistant opt-ins, permissions, confirmations and capability checks. Keep test bypasses out of `src/main`.
+
+## Keep tests lean and preserve existing coverage
+
+- **Read before writing.** Find the scenario that exercises the behavior and run it unchanged first when possible.
+  If it already catches the bug or covers the requested behavior, use it. No new test is needed for a refactor,
+  a documentation edit or a change that existing tests already cover.
+- **Don't overwrite tests to get green.** Treat failures as evidence. Check the intended behavior and fix the
+  implementation first. Don't delete cases, relax assertions, regenerate expected output, skip tests or change fixtures
+  to match a failure. If the requested behavior explicitly changes a contract, update only the affected expectations,
+  preserve unrelated checks and explain why. If the contract is unclear, ask before changing the test.
+- **Fill the smallest real gap.** Name the regression that would otherwise slip through. Prefer one assertion or case
+  in the closest scenario over another file, mock layer or suite. For a bug, check that it fails before the fix and
+  passes after it when practical. Don't repeat the same check at every layer or test private implementation details.
+- Start with [ProductTest](app/src/testDebug/kotlin/dev/quantumbagel/autobahn/ProductTest.kt) for cross-module flows,
+  [assistant scenarios](assistant/src/test/kotlin/dev/quantumbagel/autobahn/assistant/scenario/) for conversations and
+  [ParkEdgeReplayTest](vehicle/src/test/kotlin/dev/quantumbagel/autobahn/vehicle/automation/ParkEdgeReplayTest.kt)
+  for parking triggers. Reuse the existing rigs, synthetic fixtures and injected clocks. Reserve isolated unit tests
+  for security boundaries, hostile input or data a user could lose.
+
+## Verify the change
+
+Run commands from the repository root. See [prerequisites](README.md#prerequisites) and the [tool guide](tools/README.md).
+
+- Markdown: `python3 tools/check-docs.py`.
+- JVM module: `./gradlew :core:test`. Android unit tests: `./gradlew :app:testDebugUnitTest`. Substitute the owning module.
+- Before committing cross-module changes: `tools/check.sh` (`--offline` with a populated cache). Don't weaken the checks.
+- Device tests are separate and may replace app data. Get approval before running them and follow the order and
+  precautions in [tools/check.sh](tools/check.sh). Report what ran, what failed and what remains unverified.
+
+## Keep the repository safe
+
+- Preserve unrelated work. Don't stage or commit unless asked. Follow the [commit rules](CONTRIBUTING.md#commits).
+- Follow the [license header](CONTRIBUTING.md#license-headers) and [provenance rules](CONTRIBUTING.md#using-other-projects).
+  Never commit secrets, personal data or captures of third-party apps. Put routine logs and drafts in `.scratch/`.
+- Update the owning README when behavior changes. Record decisions in [DECISIONS.md](DECISIONS.md), test status in
+  [docs/TESTED.md](docs/TESTED.md) and user-visible changes in [CHANGELOG.md](CHANGELOG.md). Don't rewrite raw evidence.
