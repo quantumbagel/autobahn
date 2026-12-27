@@ -29,7 +29,7 @@ enum class AppKind {
 /**
  * One layout to give to someone: its [name], its windows and how they are arranged on each display shape, and the [kinds]
  * of the apps in them by package name. **Never in it**: anything about a car, a person or this phone (the rail and its
- * pins, the theme and its picture, other layouts, places, settings of the app). `LayoutSharingTest` pins every field.
+ * pins, the theme and its picture, other layouts, places, settings of the app).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

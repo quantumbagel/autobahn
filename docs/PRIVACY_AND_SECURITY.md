@@ -3,9 +3,7 @@
 # Privacy and security
 
 What Autobahn can access, stores and sends, taken from the source, the merged release manifest and the module READMEs.
-**No phone and no car has run it.** Parts of App windows and the assistant ran on one tablet, the rest in JVM tests or
-on an emulator with a simulated head unit ([what has been observed](../STATUS.md#what-has-been-observed)). The app has a
-shorter version under **Settings → Privacy & security**.
+[What has been tested](TESTED.md) is tracked in one place. The app has a shorter version under **Settings → Privacy & security**.
 
 With the assistant off (the default) and no car setup or session, nothing leaves the device, with one exception: if you
 dictate a message reply, Android's speech recognition may send the audio to its own servers. There is no account, no
@@ -218,13 +216,12 @@ gear-delivery settings or known car displays.
 
 `ProfileTest` pins every field name that can be serialized. Schema 1 files can still be read; they have none of the
 newer parts and change none of them. `:app`'s `ProfileCodec` refuses files over 256 KB or nested deeper than 32 levels
-and says why (`ProfileCodecLimitsTest`). You see a preview before an import changes anything.
+and says why. You see a preview before an import changes anything.
 
 **Automatic backup** is off until you pick a folder in Android's folder picker. Autobahn then writes the same file there
 about 30 seconds after something in it changes, one a day, and deletes its own files older than the last five days. It
 keeps access to that one folder until you choose another or turn automatic backup off; the files stay. If another app
-syncs or shares the folder, that app has them too. `AutomaticBackupTest` covers when it writes, using fakes. Writing
-through a real document provider is implemented but unverified.
+syncs or shares the folder, that app has them too.
 
 ### Sharing one layout: what is in it and what is not
 
@@ -233,7 +230,7 @@ tiles with their settings, and apps by package and name), how they are arranged 
 are for maps or music. Anyone who gets the file can see the layout's name and its apps.
 
 **Never in it:** anything about a car, the rail and its pins, the theme or picture, other layouts, places, automations
-or settings. `LayoutSharingTest` pins the fields.
+or settings.
 
 ## What can leave the device, to whom, after which action
 

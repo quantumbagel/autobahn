@@ -1,0 +1,247 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Checks to run on real devices
+
+Steps for the things automated tests can't cover. Put the results in [TESTED.md](TESTED.md). For each run, record the build,
+Android version, device, steps and times, but never credentials or identifiers.
+
+- [Phone](#phone) · [Car over USB](#car-over-usb) · [Car over wireless](#car-over-wireless) · [Gear reports](#gear-reports)
+- [Home and app windows](#home-and-app-windows) · [Automations](#automations) · [Assistant and voice](#assistant-and-voice)
+- [Android without App windows](#android-without-app-windows)
+
+## Phone
+
+1. Debug build, bench wide, compact and real-shaped: picture stats, counter taps, Back/Home/Talk (real-shaped: Talk
+   opens once per press with no release), 10 connect/stop cycles, resource counters back at 0.
+2. Instrumented suite on the phone, twice: `-e headUnit bench` and `-e headUnit real`. Record which encoder was chosen
+   (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
+   and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
+3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on.
+4. Kill the process mid-session: notification gone, microphone not reopened, next attach starts cleanly.
+5. Notifications: the prompt appears only on the Car screen page (turn on, or Connect via USB); deny it: the page
+   says notifications are off and offers to turn them on, "Connect via USB" still starts the service, **Stop car
+   display** works.
+6. Car screen page with stock Android Auto installed and no cable: the page says to plug in, and "Connection help" names
+   Android Auto and how to clear its default. "Connect via USB" in there ends as "No car found". With Android Auto set as
+   default for a desk unit, "Connection help" and the L01 after a look say the same.
+7. With a desk USB head unit: chooser text, Always, L01 (declined), L02 (denied; and unanswered for a minute: "No one
+   answered the USB prompt"), L03 (silent). After an L02, "Connect via USB" asks again without a replug. After **Stop
+   car display** with the cable still in, the page says to unplug first, and "Connect via USB" under "Connection help"
+   ends as "Plug in again". Detach during the permission prompt (no L02, nothing left registered), 10 replugs.
+
+## Car over USB
+
+Turn on App windows first. These are the points where a USB connection is most likely to fail, in order.
+
+1. **Which app Android hands the car to.** On a stock phone Google's Android Auto declares the same accessory; if it is
+   the default ("Always") Autobahn never gets the car (L01; the pre-flight names it before the drive).
+2. **Starting the service from the attach activity** while the phone is locked or asleep (Android 12+, OEM rules): a
+   refusal shows as an L01 "Android didn't let Autobahn start" instead of a crash.
+3. **USB permission** (normally granted by choosing Autobahn in the chooser): L02, or "No one answered" after a minute.
+4. **The car starting the protocol** on the opened accessory (projection enabled in the car): L03.
+5. **The certificate.** None set up: L06. One the car doesn't accept: L05.
+6. After the handshake (not reachable without 5): the car may show its own screen first ("Connected. Waiting for your
+   car to switch back.", no deadline); the phone's hardware encoder must give a Baseline stream at 1920x1080 that the
+   car decodes (L09 when the phone's stream is refused before sending; L10 when the car never acknowledges); touch, keys
+   (Talk as a press only is handled), microphone (acknowledged under the car's session number) and reply audio.
+
+Steps:
+
+1. Stock settings, Android Auto installed: open the Car screen page first and record the pre-flight (Connection details,
+   Checks); plug in; record which app opens, every prompt, the code shown.
+2. Choose Autobahn (Always): record the explanation code and marks; without a certificate the car accepts, expect L06 or L05.
+3. With a certificate the car accepts: does a picture appear, after the car's own screen if it starts there? Car page, the
+   car's row, **Picture and touch**, **Check the four corners**: is the white frame whole, and what does the check say? A
+   car without a touchscreen shows only the frame. Then counter taps; Back; Home (use the rail if the car has no
+   Home key); Talk (a press with no release must act once; a second press two seconds later acts
+   again).
+4. Reply audio and microphone, including Talk during a reply; Stop releases both.
+5. Stop from notification and app; unplug during startup and during the USB prompt; 10 replugs.
+6. PIN-locked phone in a pocket, screen off, during projection.
+7. Reboot, unlock, plug in.
+8. Ten reconnects per phone, car and transport, one of them after a reboot.
+9. Timing, once the steps above pass: 30 cold (fresh process) and 30 warm sessions per configuration. Measure from the
+   version request to the later of the first acknowledged picture and input bound, then check a counter tap. The targets
+   for p95 are under 3 s cold and 1.5 s warm. Report failures apart from the median and p95. `ATTACH` is when the app saw
+   the cable, not when it was plugged in, and an acknowledgement proves neither a decoded picture nor a working touch.
+
+For every run record the build, Android version, phone and car model, receiver firmware, prompts, transport, stage or
+code, and times. Leave out identifiers, credentials, audio and screenshots. Without a certificate the car accepts, stop at the
+first blocker: L06 when none is set up, L05 when the car rejects it. Repeat with a second phone family and a second car.
+
+## Car over wireless
+
+Turn on App windows first. Stay in Park with the phone unlocked and USB unplugged.
+
+1. Turn on Bluetooth and Wi-Fi, stop any other projection and enable wireless Android Auto on the car if available.
+   In **Settings → Car display**, turn the car display on and import a certificate the car accepts under **Certificate**. Tap
+   **Connect wirelessly** (**Other wireless options**, then **Another car**, once a car has worked before) and grant the
+   requested permissions: precise location up to Android 12L, nearby devices from Android 13.
+2. If the car is already paired, select it directly first. If it only offers audio, compare a fresh pairing. This loses
+   the saved pairing, so do it only if that is acceptable: forget it on both sides, put the car in Add phone mode and
+   tap **Pair a new car** in Autobahn. Confirm the matching codes in Bluetooth settings, check what the car offers
+   and return within two minutes. The temporary SDP record is a [compatibility experiment](../car/PROVENANCE.md), not a change
+   to the tablet's Bluetooth device class or hands-free profile. The picker reports Android's cached view of the
+   **car**, not the reverse. Select the car even if it is under **Other paired devices**, and approve its Wi-Fi if
+   prompted.
+3. In **Connection details**, note the last stage or error code, not device names, addresses or credentials.
+   If the dashboard appears, try a counter tap and Back.
+4. Tap **Stop car display**. Check that projection ends and stays off until you select the car again. Retry with
+   **Connect to** and the car's name. Also stop during setup, where the button says **Cancel connection**. Stop before
+   plugging in for the USB check.
+5. Under **Other wireless options**, forget the car: it asks first, and **Connect to** is gone afterwards. Remove the
+   certificate and check that connecting, pairing and forgetting are still offered, and that the page asks for a
+   certificate.
+
+Then run each of these once, still parked:
+
+- **Refusals and Stop.** Cancel the picker, deny each permission, decline the Wi-Fi. Stop during Bluetooth, the offer,
+  the approval, TCP and streaming, from the app and from the notification, and once with notifications denied. After each,
+  the phone's own network returns and no prompt, notification, audio or microphone is left after 100 s.
+- **Losses.** Drop Bluetooth before and after the phone joins the car's Wi-Fi: only the first may end the attempt. Drop
+  Wi-Fi while streaming: at most three reconnects, then "Connection lost", with the microphone closed throughout.
+- **Changing over.** Plug in a cable during setup and during streaming: wireless goes on until **Switch to USB** is
+  tapped. While USB is connected or asking for permission, no wireless session may start.
+
+The check fails if two sessions ever hold the connection, anything starts late, a resource is left behind, or wireless
+starts without a user action.
+
+## Gear reports
+
+Park the car, connect, and log with timestamps taken at receipt. Replace the values with synthetic data in anything you commit.
+Record:
+
+1. Which sensors the head unit offers and accepts, especially **speed** and **driving status**. The movement rule needs one.
+2. Every gear message, including **none at connect**.
+3. Every other sensor message (speed, restriction flag, anything else) and its interval, plus the interval of the link's own
+   traffic.
+4. A shift to Drive and back to Park: exactly when each gear message arrives, whether it **repeats**, and for how long.
+5. What arrives while parked for ten minutes, in particular whether **speed or driving status keeps arriving, and at what
+   interval**. That decides whether the 10 s movement-data limit keeps its Park.
+6. What `monitor.recheck().gear` says at each step.
+
+This confirms or refutes `on_change` and gives us a fixture to replay. It also shows whether the car's other traffic is
+frequent enough for the learner, the 2 s liveness window and the movement-data limit.
+
+## Home and app windows
+
+Use a parked, unlocked test device with a layout you can throw away. Install the debug app and the probe, and start the
+companion. Don't use real accounts or messages. Record sizes in dp, display numbers, generations and counters, not
+screenshots or text.
+
+1. **Sizes.** Try about 360 × 640, 800 × 360 and 1024 × 600 dp with every rail position, no pins and four, and large text.
+   Status, Back, Home and the pins must never overlap, and you must be able to reach the last recent app. In immersive,
+   the controls come back from the rail edge and hide after 4 s without a new generation or display size. Touches on a
+   handle must not reach the app under it.
+2. **Switching leaves the layout alone.** Note the revision, pins and Undo. Switch between two embedded apps and a
+   temporary one from Overview, the rail and the expanded view. Check that the document and Undo haven't changed, and that
+   each app has one row and one display.
+3. **Focus and keep-alive.** Turn keep alive on, count probe taps, close it and reopen it. The display, generation and counter
+   should be the same. Type one character into each of two apps. Cover the probe with its own app info, then tap Back to
+   app. Repeat with keep alive off, after another temporary app, and after the companion is gone.
+4. **Session cleanup.** Pause Home, lock, change user, disconnect and restart the process, one at a time. No old history or action
+   should come back. Then lock the device or turn off notification access during a touch, a switch and a pending
+   notification. Nothing should open late.
+5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, turn on **Show banners on Home**;
+   in Android's Notification access settings, allow **Autobahn Home banners**. In the probe, tap **Post test message in 8
+   seconds**, return to Home, and open the notification within 60 s. The marker must say **Thread 42** and the display
+   number of the intended window, or 0 for the phone. Repeat with the probe already in a window, with only tiles, and with
+   a kept window. Then dismiss, repost, mute, turn off access and lock while it starts. Put the permissions and layout back
+   when you're done.
+6. **Endurance.** Do 100 rounds of open, resize, swap, close and restore at each size, then leave it connected for hours.
+   Every tenth round and at rest, record memory, threads, open files, frame gaps, heat and failures. The acceptance
+   scenarios are in [STATUS.md](../STATUS.md#acceptance-tests).
+
+## Automations
+
+Use rules you can throw away.
+
+1. Approve a rule that runs when you park. Drive, stop at a light, lose the signal, park and stay parked. It should run once.
+2. End the app just before and just after a rule runs, reboot during a cooldown, fill the storage, take away a permission and
+   unplug while connecting. No rule may run twice or open something in the wrong window, and the Automations page should say
+   what happened.
+
+## Assistant and voice
+
+Use a debug build unless a step says otherwise, and a provider you have set up yourself.
+
+1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
+   microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
+   - Check that the phone microphone wasn't used: `adb shell dumpsys audio` (recording configurations: no `MIC` source
+     session for Autobahn's uid during the Talk) and `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
+     (last access time must not change for a car Talk).
+   - Repeat with the on-device recognizer off (Settings, system, languages, on-device recognition) to see whether the
+     installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone microphone, record that per
+     recognizer.
+   - On Android 12, Talk on the car shows "car recognition unavailable".
+2. **Car reply audio.** With the same setup, ask anything. Expect the reply through the car's speakers, in the
+   voice chosen in Settings.
+   - While it speaks, `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one
+     `reply-*.wav`; after it, none.
+   - A reply over 4000 characters (ask for a long story) must play to the end.
+   - With the radio on and music playing on the phone, both are lowered while it speaks and come back after it. The last
+     word isn't cut off. The music pauses while Talk listens in the car.
+   - Call the phone while Talk listens: Talk stops.
+3. **On-device recognizer without the language.** Use an Android 12+ phone with an on-device recognizer and the
+   phone's language model not downloaded. The first Talk on the phone must still hear you, and the Talk screen must then
+   say speech is recognized by the installed service.
+4. **Microphone permission asked on the car first.** Fresh install, `RECORD_AUDIO` never asked, Autobahn not in
+   front on the phone. Talk on the car surface must say to allow the microphone on the phone, not "denied".
+5. **Background phone microphone.** Use a car without a microphone (or the bench), with the phone locked, and
+   Talk from the car surface. Record whether recognition hears anything or fails with a permission error.
+6. **Cleartext only to loopback in debug.** In a debug build, an endpoint
+   `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (for example by a test app or `adb reverse
+   tcp:<port> tcp:<port>` to a mock server on the computer) must pass Test connection, and the settings page must refuse
+   `http://10.0.2.2/...`. A release build refuses any `http://` address with "This version of Autobahn refuses plain
+   http addresses."
+7. **Launcher apps.** Ask "which apps do I have" and compare with Home's app picker. The lists must match (minus
+   Autobahn).
+8. **Assisted control filter on connect.** Opt in, grant control for an app, then turn the service on in
+   Android's settings. Start a run on that app opened full screen and touch it by hand. The run must stop (manual
+   takeover), and the Talk screen must show the run while it lasts.
+9. **With a configured provider.** Use your own key and never put it in a test. Try:
+   - a plain question (text and spoken reply), with streaming on and off
+   - a layout edit by voice
+   - a wrong key (401: the AUTH sentence is shown and said)
+   - a model without tool support (Test connection says it did not accept tools)
+   - Stop during a streamed reply (the reply stops at once)
+   - airplane mode during a turn (NETWORK, said briefly)
+   - Test tool calling, with streaming on and off
+10. **Search follow-ups.** With places on: "Find two gardens in Test City open Saturday", "Which closes later?", tap the
+    other result, "What are that one's hours on Sunday?", "Put that one beside my trip". The follow-ups should use the
+    list without another search, unknown hours must not win a comparison, and the placed window is a place tile.
+11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
+    on a short display and with large text, check that the recording controls and the whole confirmation are reachable
+    by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
+12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Live and duplex
+    send microphone audio to the voice service. Cover quiet, road noise, a change in noise, pauses inside names, a
+    passenger talking (a passenger's yes must not approve anything in duplex), and an audible reply for echo. Record
+    false starts and cut-off words. Car and headset duplex stay unsupported until measured.
+13. **Live cost and time.** Set a spending limit first, then see
+    [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
+
+## Android without App windows
+
+This covers what Android allows without App windows. Repeat on at least two stock retail phone families (for example one Pixel-class and one other-OEM skin) and on Android 10, 13,
+15 and 16 or later where available, with the real targets installed: a clock, Google Maps or Organic Maps, Amazon Music, Moonfin
+(`org.moonfin.androidtv`).
+
+Highest value first:
+
+1. `E2/own-display-presence` and `E2/clock/*`: does the "first window is refused" result hold on retail builds, and on Android 10 to 12?
+2. `E2c-scvh/direct-default-display`: a real finger on a real touchscreen over the cooperating pane; then keyboard in the pane.
+3. `E3/amazon-music`, `E3/moonfin`: does the real app accept our `MediaBrowser`, and does `search` return results with playback left alone?
+4. `E4/*` for each installed target on phone and tablet: does the system split, and how does the device vendor treat `FLAG_ACTIVITY_LAUNCH_ADJACENT`?
+5. `E5`: Android's widget approval dialog and what the bound widget does when tapped.
+6. Lock-screen behaviour of everything (not tested even on the emulator), voice operation, process-death restoration.
+
+**How.** `:labs` is not part of the app. Its test package holds `LabsRunnerActivity`, which runs the suite as a normal app but
+has no launcher icon, so starting it takes `adb`:
+
+1. Build and install `:probe` and the `:labs` test APK ([Reproducing](COMPATIBILITY.md#reproducing)), both from the same checkout: the probe's
+   control permission is `signature` level, so they need the same key. Install the real target apps from their store.
+2. Unlock the phone and run
+   `adb shell am start -n dev.quantumbagel.autobahn.labs.test/dev.quantumbagel.autobahn.labs.LabsRunnerActivity`. Leave it alone
+   for about two minutes, and tap the large blue counter panel once when it fills the screen.
+3. Pull `labs-ordinary.json` from that package's external files directory (`files/labs/`). Keep it with the Android version,
+   build fingerprint and device model.

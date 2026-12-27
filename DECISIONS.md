@@ -3,7 +3,7 @@
 # Autobahn decisions
 
 Project choices, the reasons for them and the [questions still open](#open-questions). A decision says what we intend, not
-what has been tested; [STATUS.md](STATUS.md) covers evidence, release blockers and acceptance tests.
+what has been tested; that's in [docs/TESTED.md](docs/TESTED.md).
 
 - [Product and scope](#product-and-scope) · [App windows](#app-windows) · [Dashboard](#dashboard)
 - [Architecture](#architecture) · [Transport](#transport) · [Projection](#projection)
@@ -155,8 +155,7 @@ with this. Test interactions only in simulation or parked.
 - Reference displays: 1744 × 720 at 240 dpi, 800 × 480 dp, tablets and portrait phones. Keep the Amazon Music
   480 / 478 dp regression case. Target p95 under 3 s cold and 1.5 s warm from version request to usable Home over 30
   sessions of each kind on the same hardware, and touch feedback within 100 ms. A splash screen doesn't count.
-- Keep [evidence levels](CONTRIBUTING.md#evidence-vocabulary) distinct. A simulated head unit can't prove car support. Keep
-  raw outputs unchanged, apart from one [name replacement](docs/evidence/README.md). The assistant benchmark is our own; its
+- A simulated head unit can't prove car support. Keep raw outputs unchanged, apart from one [name replacement](docs/evidence/README.md). The assistant benchmark is our own; its
   scripted model moves measure execution, not model quality. Report live trials and hardware timings separately.
 
 ## Open questions
@@ -170,11 +169,10 @@ the date, outcome, reason and anything it supersedes here.
 **Open.** Keep the always-on 10 s default for held Park? The per-car range is 3 s to 10 min. Longer risks stale Park;
 shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residual-risks).
 
-### 2. Accord gear delivery
+### 2. Gear reports
 
-**Needs observation.** The 2023 Honda Accord's on-change entry comes from our notes, not a log. Record gear at
-connect and after shifts, plus speed and driving-status cadence while parked, using the
-[observation protocol](vehicle/README.md#what-a-first-real-car-observation-of-the-accord-should-record).
+**Open.** The built-in setting for the 2023 Honda Accord comes from notes, not a recorded drive. Settle it with the
+[observation protocol](docs/DEVICE_CHECKS.md#gear-reports).
 
 ### 3. Phone settings
 

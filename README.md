@@ -6,9 +6,8 @@ Autobahn is an open-source Android desktop for car screens. You can put maps nex
 the layout. A rail keeps shortcuts, status, Back and Home in reach. The same APK runs on a phone or tablet and supports
 projection to a car display.
 
-**Pre-alpha.** We've tested app windows and parts of the assistant on one Samsung tablet. So far we've only tested USB
-and wireless projection with a simulated head unit. We haven't tested on a physical phone or in a car. See
-[status and release blockers](STATUS.md) and [project decisions](DECISIONS.md).
+**Pre-alpha.** App windows and the assistant run on a tablet. The car display runs against a simulated car, but not in a real
+one yet. [What has been tested](docs/TESTED.md) has the details.
 
 ## Prerequisites
 
@@ -18,7 +17,7 @@ and wireless projection with a simulated head unit. We haven't tested on a physi
 
 The first build needs network access. Once the Gradle cache is full, `--offline` works.
 
-Autobahn requires App windows, which needs Android 12 or later and has only run on Android 17. The APK also installs on
+Autobahn requires App windows, which needs Android 12 or later. The APK also installs on
 Android 10 (API 29) and 11, but you can't get past App windows setup there.
 
 ## Build and test
@@ -75,12 +74,12 @@ the phone and a connected car display tells you to finish there. More in
 The assistant is off until you choose a provider and enter your own key under Settings → Assistant. Requests can cost money.
 See [assistant-android/README.md](assistant-android/README.md) for setup, voice modes and limits.
 
-### A real car (unverified)
+### In a car
 
 Projection needs a certificate and key the car accepts. Autobahn doesn't include them, and a production car may refuse a
 pair you make yourself. Only try it parked, with the phone unlocked: follow the
-[USB steps](car/README.md#first-parked-car-test-in-order) or the
-[wireless steps](car/README.md#parked-2026-accord-wireless-check). Wireless never starts by itself.
+[USB steps](docs/DEVICE_CHECKS.md#car-over-usb) or the
+[wireless steps](docs/DEVICE_CHECKS.md#car-over-wireless). Wireless never starts by itself.
 
 ## Developer tools
 
@@ -126,7 +125,8 @@ path.
 ## Documents
 
 - [DECISIONS.md](DECISIONS.md): what we decided and why, plus [open questions](DECISIONS.md#open-questions)
-- [STATUS.md](STATUS.md): what has been tested, release blockers, acceptance tests and next checks
+- [What has been tested](docs/TESTED.md), and the [checks to run on real devices](docs/DEVICE_CHECKS.md)
+- [STATUS.md](STATUS.md): release blockers, known defects and acceptance tests
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits, versions and evidence
 - [Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [extending Autobahn](docs/EXTENDING.md)

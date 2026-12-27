@@ -8,6 +8,7 @@ kotlinx-serialization. Layout edits go through `:core`'s `ScreenEditor`; driving
 virtual time.
 
 Test with `./gradlew --offline :assistant:test`. Benchmark with `./gradlew --offline :assistant:benchmark`.
+[What has been tested](../docs/TESTED.md) is tracked in one place.
 
 ## Package map (`dev.quantumbagel.autobahn.assistant`)
 
@@ -140,12 +141,12 @@ before that. The session tells each `ChangeAware` tool about every change as it 
   them.
 - After a manual change, only that change is undone, and the reply says so.
 
-Gemini Live has it as the direct control `undo`. **Simulated** (`scenario/VoiceParityTest`).
+Gemini Live has it as the direct control `undo`.
 
 Each display has its own layout, so requests are remembered per display. "Undo that" works from either display and names
 the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed stays as it was and the reply says so.
 `theme_set` and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
-`set_theme` does. **Simulated** (`scenario/UndoOnEveryDisplayTest`).
+`set_theme` does.
 
 ## The user's own player and places
 
@@ -159,8 +160,7 @@ a new one always asks first.
 
 When several saved places match, the user sees the names and the model gets references scoped to that question. Choosing
 by reference always asks for confirmation. End, a disconnect, another such question or successful navigation retires the
-references. A tapped label still counts as the user's input. **Simulated** (`scenario/OwnPlayerAndPlacesTest`,
-`scenario/SavedPlaceChoiceTest`).
+references. A tapped label still counts as the user's input.
 
 ## Without the model
 
@@ -175,7 +175,7 @@ commands run right away without waiting for the provider to fail again. The repl
 once per outage.
 
 The model isn't told later which places you named in the meantime. Its history gets one of `PlainResults`' sentences
-instead. **Simulated** (`scenario/WithoutModelTest`). Speech still needs a recognizer that works offline.
+instead. Speech still needs a recognizer that works offline.
 
 ## Local first
 
@@ -187,8 +187,8 @@ must match its split axis. This applies to typed, spoken and delegated turns. Sa
 With two sibling windows, “Swap the windows and make Clock bigger” and “Swap the two windows, then show Clock full
 screen” can also run locally, optionally after an explicit “Exit full screen, then …”. `LocalWindows` checks the entire
 sequence first, then `WorkflowRunner` verifies each edit before the next. One Undo covers all of them. This path never
-opens or closes anything, guesses a label or runs arbitrary compound commands. See `LocalWindowsTest` and
-`AssistantEfficiencyTest`. The savings are in [request counts and sizes](../docs/ASSISTANT_EFFICIENCY.md).
+opens or closes anything, guesses a label or runs arbitrary compound commands. The savings are in [request counts and
+sizes](../docs/ASSISTANT_EFFICIENCY.md).
 
 Everything else goes to the model whole:
 
@@ -200,7 +200,6 @@ Everything else goes to the model whole:
 
 Local commands use the same gate, grants and tools as a model's call. If one fails, the model isn't asked to repeat it.
 The words and a `PlainResults` sentence stay in the history, so the provider sees them with its next request.
-**Simulated** (`scenario/LocalFirstTest`).
 
 ## Remembering a workflow
 
@@ -232,8 +231,6 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   sharing. The book, its commands and replacement input stay out of the task provider's history, though the original
   request that taught it was an ordinary turn. A separate voice service still hears spoken requests.
 
-`WorkflowSessionTest`, `LearnedSearchTest` and `WindowRoundTripTest` cover these paths with synthetic apps.
-
 Grouped model calls also run in order. A failed or unverified window or app step blocks later changes in that response,
 and each skipped call gets an explicit cancelled result in the model history. This is not an atomic transaction.
 
@@ -256,8 +253,7 @@ says the host's Talk surface is open and on screen (default: always).
 A permission answer is acted on only while requesting. A capture that starts after a release is closed again, and the
 Android ports drop every late callback by token. If a turn was handed to `startTurn` (a finished utterance, a sent
 message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped and counted
-(`LATE_TURN_STARTS_DROPPED`). Tests: `unit/CaptureLifecycleTest`, `unit/MicrophoneTest`, `unit/SessionLifecycleTest`
-(**simulated**, JVM).
+(`LATE_TURN_STARTS_DROPPED`).
 
 ## What a provider receives and what is withheld
 
@@ -291,7 +287,7 @@ httpStatus)`) carries the kind: `AUTH` (401/403, no key), `NOT_FOUND` (404), `RA
 `CANCELLED` (499), `NOT_CONFIGURED`, `INTERNAL`.
 
 A voice turn says `FailureWords.spoken(failure)`, one short line, so it never ends in silence. Partial text is never
-spoken. Nothing retries by itself. Tests: `scenario/ProviderFailureTest` (**simulated**, JVM).
+spoken. Nothing retries by itself.
 
 **Streaming** (`ChatCompletionsProvider.stream`) follows the SSE rules:
 
@@ -305,8 +301,7 @@ spoken. Nothing retries by itself. Tests: `scenario/ProviderFailureTest` (**simu
 
 **Call ids.** If a provider's call id is blank, or repeated in a turn for a different call, Autobahn replaces it with
 its own (`dr-r<round>-i<index>`, in history and in the `:core` request id), so two edits never share a request id. The
-same id for the same call keeps its request id, so `:core` applies it once. Tests: `unit/StreamParsingTest`,
-`scenario/ToolCallIdTest`.
+same id for the same call keeps its request id, so `:core` applies it once.
 
 ## Bounds
 
@@ -331,8 +326,6 @@ same id for the same call keeps its request id, so `:core` applies it once. Test
   `status: committed` with the revision (`ToolContext.committed`), never "cancelled", and the turn's report says so.
 - **Changed controls.** If a control changed between looking and acting, nothing is done, the model gets the new screen
   and it doesn't cost a retry.
-
-Tests: `scenario/SessionBoundsTest`.
 
 ## Metrics (`metrics.Counter`, `CancelCause`, `Histogram`; no text by type)
 
@@ -366,10 +359,8 @@ nothing is sent. The older `apiKey: String` constructor still works. `toString()
 Plain `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. The Android module narrows that to `localhost`
 and `127.0.0.1` in debug builds.
 
-**Live Gemini check:** [tablet App windows
-results](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). The adapter sends
-`extra_content.google.thought_signature` back with its tool call, but only to the endpoint and model it came from. The
-opaque value stays in memory, outside tool arguments and logs. See `ThoughtSignatureTest`.
+For Gemini, the adapter sends `extra_content.google.thought_signature` back with its tool call, but only to the endpoint
+and model it came from. The opaque value stays in memory, outside tool arguments and logs.
 
 For an app pane like “Notes (Beta)”, “Notes” can identify the window when nothing matches exactly. Two such windows
 still need clarification.
@@ -381,24 +372,20 @@ automation, app_control, combined). Each task has utterances, setup, scripted mo
 and `support supported` or `support unsupported <reason>`. Unsupported tasks still run and must show the right typed
 outcome, but they're listed separately and never counted as passes.
 
-**Scripted model moves measure Autobahn's execution layer, not a live model's understanding. Report live-model scores
-separately.** The format is in `src/testFixtures/.../bench/BenchmarkFormat.kt` and the verbs in
+Scripted model moves measure Autobahn's execution layer, not a live model's understanding. Report live-model scores
+separately. The format is in `src/testFixtures/.../bench/BenchmarkFormat.kt` and the verbs in
 `src/testFixtures/.../bench/BenchmarkRunner.kt`.
 
-Current result: **95 of 95 supported tasks pass; 5 unsupported** (layout 24/24 + 1, automation 24/24 + 1, app control
-23/23 + 2, combined 24/24 + 1). Some tasks changed because the behaviour they test was corrected:
-
-- **P13** was unsupported while an app in a window couldn't be operated. It is supported again now that the app is
-  operated on its own display. What a real phone reports there is not verified.
-- **C08** and **C10** no longer expect a question, because the user asked for that navigation. In **C09** the model
-  starts a route nobody asked for, and it is declined.
+Five tasks are unsupported: one each in layout, automation and combined, and two in app control. C08 and C10 expect no
+question, because the user asked for that navigation. In C09 the model starts a route nobody asked for, and it is
+declined.
 
 ### With a live model
 
 `./gradlew :assistant:liveBenchmark` runs the 25 combined tasks against a real model, with the same words, screens, test
 doubles and expected outcomes but a real clock. Each task runs `AUTOBAHN_BENCH_RUNS` times (default 3, at most 20).
 
-**This sends requests to the service you configure, which can cost money.** It is opt-in: set `AUTOBAHN_BENCH_ENDPOINT`
+This sends requests to the service you configure, which can cost money. It is opt-in: set `AUTOBAHN_BENCH_ENDPOINT`
 (a chat-completions address), `AUTOBAHN_BENCH_MODEL` and `AUTOBAHN_BENCH_KEY` in the environment. Without all three it
 does nothing, and no other task starts it. The key goes only into the request header, never into a file or the output.
 Don't put it in the repository or a Gradle file.
@@ -409,15 +396,12 @@ couldn't reach the model counts as failed, even if Autobahn handled the command 
 fault are left out, and four are judged by outcomes that don't depend on the scripted moves; `bench/live-v1.txt` lists
 them with the reasons.
 
-**It has not been run yet**, so there is no live score. The runner itself is **simulated** (`bench/LiveBenchmarkTest`).
-
 ### What the benchmark doesn't cover
 
 Some fakes are more capable than production, and some layers don't run at all:
 
 - **Speech.** Turns are `submit(UserInput.Speech)`, so no recognizer, permission, audio focus or car audio is exercised.
-- **The wire.** `ScriptedProvider` emits typed events, so there is no HTTP, SSE parsing or provider quirk. The Android
-  module's loopback tests cover the client, but not a live provider.
+- **The wire.** `ScriptedProvider` emits typed events, so there is no HTTP, SSE parsing or provider quirk.
 - **Confirmations.** `ScriptedConfirmations` answers at once, never a person within 60 s.
 - **App control.** `FakeAppControl` reaches any app shown as split screen or a shortcut as if it were in front on the
   phone. Production reaches it only while it really is in front, and an app in a window only on phones that report its
@@ -443,11 +427,9 @@ need care:
 - **Azure OpenAI:** not supported. It needs an `api-key` header and a deployment URL with `api-version`.
 - **Local servers** (Ollama, LM Studio, vLLM, llama.cpp): only on the phone itself, and only in debug builds.
 
-Only the Gemini combination above has a live multi-step tablet check. Report each provider separately.
-
 ## `:core` and `:vehicle`: what is adopted, and what is still true
 
-Adopted, each with a test in `unit/CoreAndVehicleAdoptionTest`, `ShapeAwareViewTest` or the scenario tests:
+Adopted:
 
 - **Deleting a saved screen.** `screen_delete` runs `EditOp.DeleteScreen` through the one editor. It checks driving for
   `DETAILED_LAYOUT_EDITING`, asks for confirmation, then checks driving again, and only submits with `confirmed = true`

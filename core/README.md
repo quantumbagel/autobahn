@@ -5,13 +5,15 @@
 Pure Kotlin/JVM, with no Android imports. The renderer, the car link and the assistant use it to decide _what_ is on
 screen and _whether_ a change may happen. Run its tests with `./gradlew --offline :core:test`.
 
+[What has been tested](../docs/TESTED.md) is tracked in one place.
+
 ## Package map (`dev.quantumbagel.autobahn.core`)
 
 | Package | Main types | Role |
 | --- | --- | --- |
 | `screen` | `ScreenDocument`, `ScreenLayout`, `LayoutNode`, `Pane`, `PaneId`, `PaneContent`, `HostingMode`, `RailConfig`, `ThemeRef`, `ScreenCodec`, `ScreenRules` | The versioned, typed, JSON document (schema 1). Panes have ids independent of position. |
 | `geometry` | `DisplayProfile`, `DisplayProfiles`, `LayoutSolver`, `SolvedLayout`, `HitTarget`, `FitValidator`, `PaneMinimums` | Document + display → rects in dp and px, hit-testing, fit problems in words. |
-| `compat` | `CompatProfiles`, `CompatProfile` (the built-in table is code: `CompatProfiles.builtIn()` reads nothing; a test pins it to the table as it was recorded in JSON) | Per-app quirks as data, applied only by the solver: surface insets and density (`SurfaceQuirks.adjust`) and a preferred width beside companions (`LayoutSolver.pairedWeights`, which the add-pane edit writes into the weights of every row the new pane lands in, wherever the app sits in it). |
+| `compat` | `CompatProfiles`, `CompatProfile` (the built-in table is code: `CompatProfiles.builtIn()` reads nothing) | Per-app quirks as data, applied only by the solver: surface insets and density (`SurfaceQuirks.adjust`) and a preferred width beside companions (`LayoutSolver.pairedWeights`, which the add-pane edit writes into the weights of every row the new pane lands in, wherever the app sits in it). |
 | `tile` | `TileRegistry`, `TileDefinition`, `CounterTile`, `CounterState` | Autobahn's own tiles: size, Park-only flag, default config, tap handler. |
 | `pane` | `PaneRuntime`, `PaneState`, `Generation`, `ContentIdentity`, `InputPermit` | Per-pane runtime state machine. |
 | `edit` | `ScreenEditor` (with `snapshots`/`liveDocument`/`savedDocument`), `EditRequest`, `EditOp`, `EditResult`, `EditOutcome`, `CapabilityCheck`, `DrivingCheck`, `ParkGate` | The one edit path. |
@@ -43,7 +45,7 @@ temporary)`. The stages run in this order, and the first failure returns `EditRe
    registered. Without a check of its own, an editor uses `CapabilityCheck.OWN_CONTENT_ONLY`, which refuses all app
    content. `:app` passes its own check. Edits that bring back a whole layout (`EditOp.keepsMissingApps`: `SwitchTo`,
    `Undo`, `RestoreRevision`, and an import's `ReplaceScreen`) keep the windows and pins of apps that can't run here now.
-   The host shows why and offers a way on. Pinned by `MissingAppTest`.
+   The host shows why and offers a way on.
 3. **DRIVING** — `DrivingCheck` gets the `EditKind` (SIMPLE / DETAILED), new app packages and new Park-only tiles.
    The default gate, `ParkGate`, allows everything when Park is verified or off-trip. Otherwise it allows only SIMPLE edits
    that add no app, widget or distracting tile. `UNKNOWN` drive state counts as moving.
@@ -76,13 +78,13 @@ Submit a completed request id again and the editor returns the recorded result w
 ids for a limited window. While the editor lives, that's the last 256 ids (committed or rejected). Across a restart, it's
 committed ids whose revision is still in the retained history (50). **Rejected** ids and temporary changes are _not_ kept
 across a restart. A rejected request did nothing, so replaying it is safe: it's judged again against the current screen and
-car. An id older than both windows counts as a new request. Pinned by `RestartMemoryTest`.
+car. An id older than both windows counts as a new request.
 
 **Revision numbers of unsaved changes.** Temporary changes get revision numbers like any other content, but are lost with
 the process. The editor reserves numbers in the store before using them (`ScreenStore.reserveRevisions`, in blocks of 64),
-so a restart never reuses the number of a lost screen. A request prepared against that screen is rejected as stale; before
-this, it could be applied to unrelated content. The cost is a gap in the numbers after such a restart. `screens.json`
-stores the reservation as the optional `revisionFloor` (older files read as 0).
+so a restart never reuses the number of a lost screen. A request prepared against that screen is rejected as stale instead
+of being applied to unrelated content. The cost is a gap in the numbers after such a restart. `screens.json` stores the
+reservation as the optional `revisionFloor` (older files read as 0).
 
 **Save / temporary / Undo / Reset / named screens.** `temporary = true` changes only the live screen; `Save` writes it.
 `Undo` discards unsaved changes if there are any. Otherwise it writes a new revision with the head's undo target.
@@ -124,7 +126,7 @@ next. `ReplaceContent` moves the sizes the same way when the new content is larg
 specific one, it's never put elsewhere.
 
 If there's truly no room, the edit is refused at `FIT` with the display and the window to close: "No room for another window
-on Acme Roadster. Close Clock first." `AddWindowTest` runs every starter on every reference display up to four windows.
+on Acme Roadster. Close Clock first."
 
 ## A current layout per display (`edit.DisplayScreens`)
 
@@ -144,7 +146,7 @@ phone's layout as it was.
   the layout the host names for it, or with the phone's.
 
 `:app`'s `HomeController` owns the one instance. It opens a car's screen when the car's picture appears and closes it when
-the session ends. Pinned by `DisplayScreensTest` here and `TwoDisplaysHomeTest` in `:app`.
+the session ends.
 
 ## Following the screen (`ScreenEditor.snapshots`, `liveDocument`, `savedDocument`)
 
@@ -169,8 +171,7 @@ its observed outcome:
 
 Rejected requests, replayed request ids and pane `report`s publish nothing. There's one exception: if a save loses a race
 with another writer of the same store, it's rejected at `REVISION`, but the editor re-reads the store and publishes the
-saved screen it now shows once. Pinned by `ChangeNotificationTest`, which also checks that a mixed run publishes exactly one
-snapshot per accepted edit.
+saved screen it now shows once.
 
 ## Connecting the driving check to `:vehicle` (adapter)
 
@@ -210,7 +211,7 @@ Width alone (`DisplayProfile.sizeClass`, unchanged) can't tell the 800 × 480 dp
   hardware key.
 - **Window area.** The rail is 96 dp (side) or 76 dp (bar) on every display. While a shown pane runs an app (any
   `HostingMode` but `SHORTCUT`), `contentDp` starts 112 or 88 dp from the edge, the area hosted apps were measured in. The
-  strip between hit-tests as `RailBackground`. A minimized app doesn't count. Pinned by `RailGeometryTest`.
+  strip between hit-tests as `RailBackground`. A minimized app doesn't count.
 - **One resolution.** Only `LayoutSolver` resolves the arrangement and rail edge from a profile. Hit-testing,
   `FitValidator` (which judges rail crowding on the edge the solver drew) and edit planning (a divider drag, pairing, move,
   swap) all read the solver, so a drag planned for a portrait phone uses the portrait geometry's dp.
@@ -261,8 +262,7 @@ the default, is used. `loadReport` tells you when that happened. Temporary chang
 **More than the first limits.** Builds before 2026-12-24 refuse a whole file if it has more than four windows or pins. So a
 larger layout is written in a form they accept, with the first four windows on screen and the full layout beside it in
 `whole`. Extra pins go in `moreShortcuts` and extra minimized windows in `alsoMinimized` (`StoredForms.kt`). An older build
-opens the four and, **once it saves, keeps only those**. A file within the old limits is written as before. Pinned by
-`LargerLimitsTest`.
+opens the four and, **once it saves, keeps only those**. A file within the old limits is written as before.
 
 ## Default screens
 
@@ -279,8 +279,7 @@ display shape that fits all four reference displays, and an automatic rail (bott
 1. Implement `TileDefinition` (id, title, `minSize`, `distracting`, `defaultConfig`, optional `onTap`).
 2. Register it: `TileRegistry.builtIn().with(MyTile())` where the app builds its registry.
 
-That's all: the solver, `FitValidator`, the driving check, the edit pipeline and `HeadlessDashboard` read the registry. For
-an example, `tile/TileRegistryTest.kt` registers a new tile and places, sizes and taps it.
+That's all: the solver, `FitValidator`, the driving check, the edit pipeline and `HeadlessDashboard` read the registry.
 
 If your tile has several controls (play/pause/next, a list of places), use the tap's position and the pane's size in
 `onTap` to tell them apart. `TileTap.widthDp`/`heightDp` give the size on the display the tap came from.

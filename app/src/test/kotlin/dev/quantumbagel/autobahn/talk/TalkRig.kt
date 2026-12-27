@@ -404,6 +404,7 @@ class TalkRig(
     val host: AssistantHost = AssistantHost(
         editorScope = editorScope,
         controller = home.controller,
+        capability = home.capability,
         registry = home.registry,
         monitor = home.localMonitor,
         signals = SignalRegistry.standard(),

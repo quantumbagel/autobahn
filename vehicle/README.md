@@ -6,6 +6,8 @@ Read-only vehicle signals, the driving policy, the expression language and appro
 Android, and the only dependencies are coroutines and kotlinx-serialization-json. Run the tests with
 `./gradlew --offline :vehicle:test`. Everything runs on an injected clock; nothing sleeps.
 
+[What has been tested](../docs/TESTED.md) is tracked in one place.
+
 ## Package map (`dev.quantumbagel.autobahn.vehicle`)
 
 | Package | What it holds |
@@ -76,8 +78,7 @@ code. Never parse the sentences; they can be reworded between releases.
 the older developer string and begins with the enum name, so show `userMessage` instead.
 
 **The codes are part of the public contract**: `DecisionCode`, `ReasonCode` and `Capability.wire` names are never renamed or
-reused, though new ones may be added. Tests pin them, and another test checks that no user-facing sentence contains an enum
-constant name or a snake-case identifier.
+reused, though new ones may be added. Keep enum constant names and snake-case identifiers out of user-facing sentences.
 
 ## Asking "may I?" from another module (the adapter)
 
@@ -103,9 +104,9 @@ This snippet isn't compiled here, because neither module can see the other.
 
 ## Gear delivery: periodic cars, on-change cars, and what "held" means
 
-Some cars send the gear **once, when it changes**, and never at connect. Our notes record this for the 2023 Honda
-Accord. With a 2 s freshness window, verified Park would lapse 2 s after shifting into Park. Other cars repeat the gear.
-Autobahn works out which kind a car is and keeps a trusted Park report only for the first kind.
+Some cars send the gear **once, when it changes**, and never at connect. With a 2 s freshness window, verified Park would
+lapse 2 s after shifting into Park. Other cars repeat the gear. Autobahn works out which kind a car is and keeps a trusted
+Park report only for the first kind.
 
 The default is **automatic**. A car that isn't known to repeat its gear (an _undetermined_ car) keeps a trusted Park report
 under the conditions below, and stops as soon as it's seen repeating its gear. The hold needs the caller to report the link
@@ -120,11 +121,11 @@ Keepalives alone never keep Park. Cars set to `periodic`, and cars seen repeatin
    else an explicit profile entry (`VehicleProfile.withPeriodicGear()` / `withOnChangeGear()`): source `user_setting`.
 2. **What was learned** about this car and stored under its key (periodic or on-change): source `learned`. It changes only on
    strong contrary evidence (below), and every change is kept with its reason.
-3. **The built-in table** (`BuiltInCars.STANDARD`): `on_change`, source `built_in`. It lists only cars whose gear behaviour is
-   in the project's notes. Today that's the **2023 Honda Accord** (`honda/accord/2023`), from our note that it
-   "sends its gear only when it changes, never when it connects" (first drive 2026-12-05). **No log of it is in this
-   repository.** The 2016 Ford Expedition is **not** listed: the notes have no gear behaviour and no log for it. The table is
-   a _prior_, and the learner overrides it on the same strong contrary evidence as any other verdict.
+3. **The built-in table** (`BuiltInCars.STANDARD`): source `built_in`. It lists only cars whose gear behaviour is in the
+   project's notes. Today that's one car, the 2023 Honda Accord (`honda/accord/2023`), listed as `on_change`. Our notes from
+   its first drive (2026-12-05) say it sends its gear only when it changes, never when it connects, and never sends the
+   parking brake. There's no log of that drive in this repository. The entry is only a starting point: the learner overrides
+   it on the same strong contrary evidence as any other verdict.
 4. Otherwise **undetermined**, source `assumed_undetermined`: treated like on-change until the car is seen repeating.
 
 ### The car key (`CarKeys`)
@@ -138,7 +139,7 @@ val key = CarKeys.of(identity.make, identity.model, identity.year, identity.head
 Each part is cleaned: control characters and `/ ; =` become spaces, white space collapses, and the result is trimmed,
 lower-cased and cut to 64 characters. An empty part counts as missing. The key is then:
 
-- **`make/model/year`** (`honda/accord/2023`) when make and model are both present; a missing year is `unknown`.
+- **`make/model/year`** (`acme/roadster/2023`) when make and model are both present; a missing year is `unknown`.
 - Otherwise **`partial:make=..;model=..;year=..;hu-make=..;hu-model=..`**, with only the parts that exist, in that order.
 - Otherwise **null**: the car isn't identified and nothing is remembered.
 
@@ -163,9 +164,9 @@ All times are the arrival times the app stamps.
 | On change: evidence throughout the silence | link alive **and** other trusted readings arriving, no gap over **3 s** (2 s window + 1 s) | Silence only means something if the car was talking and the link was up. Evidence is merged into spans, so late or reordered ticks don't matter. |
 | On change: then | a trusted report of a **different** value | The car speaks up when the gear changes. A run that looked periodic never qualifies. |
 
-Anything else is no finding: the car stays undetermined and is held like an on-change car (see below). For example, the
-simulated head unit's short drive (Park, Drive after 1 s, Park after 5 s) is never classified, however it's delivered. A real
-drive that sits in Drive for over 30 s with other readings flowing, then reaches Park, classifies an on-change car.
+Anything else is no finding: the car stays undetermined and is held like an on-change car (see below). For example, a short
+drive (Park, Drive after 1 s, Park after 5 s) is never classified, however it's delivered. A drive that sits in Drive for
+over 30 s with other readings flowing, then reaches Park, classifies an on-change car.
 
 **A verdict is sticky.** The first finding about a car sets its verdict. A finding that **disagrees** with the current verdict
 (learned or built in) only counts towards a change. The verdict changes after **two confirmations**: a periodic run is one at
@@ -184,8 +185,7 @@ Verdicts are written to the `GearDeliveryStore` under the car key: `InMemoryGear
 
 An unreadable or newer file is kept aside as `.unreadable` (then `-2`, `-3`; an earlier copy is never replaced), and the store
 starts empty (see `loadProblem`). If the file can't be moved aside, every write is refused so nothing overwrites it. The
-evidence and history fields are optional, so older files still load. **Simulated**: JVM tests with injected write, fsync and
-rename failures.
+evidence and history fields are optional, so older files still load.
 
 ### What is held, and what is not
 
@@ -228,15 +228,14 @@ is `MonotonicClock`, based on `nanoTime`. The app gives the monitor, its store a
 `SystemClock.elapsedRealtime()` clock, the same one `:car` stamps receipts on.
 
 **Stamp on the receiving thread, at receipt**, and pass that time along. If you stamp when you get round to processing, a hold
-lasts as long as your backlog (measured: a worker busy for S ms stretched a hold from 2 s to S + 2 s). The defaults (`now`)
-are for callers that really are the receiver.
+lasts as long as your backlog: a worker busy for S ms stretches a hold from 2 s to S + 2 s. The defaults (`now`) are for
+callers that really are the receiver.
 
 For every input:
 
 - A time in the **future** is refused and changes nothing. It's never clamped, so a bug can't lengthen a hold. Link and loss
   events always apply, with their time clamped.
-- A time older than one already seen changes nothing. **The latest receipt wins**, so arrival order doesn't matter (tested
-  with shuffled orders).
+- A time older than one already seen changes nothing. **The latest receipt wins**, so arrival order doesn't matter.
 - A sample older than one the store already has from that provider isn't stored. Its receipt still counts for the movement
   latch and as a movement reading, so processing order can't change a decision.
 - A trusted reading dated before the current connection is never Park evidence, even while fresh. It never shows that movement
@@ -288,8 +287,9 @@ most the limit after the report.
 - Cars whose speed and status stop arriving while parked are held for the limit, then not.
 
 The monitor can't tell either from a car whose speed channel is dead. If the app doesn't call the declaration inputs, a car is
-judged on delivered readings only. Our notes don't say whether the 2023 Accord sends speed, or how often while
-parked; [a first real-car observation](#what-a-first-real-car-observation-of-the-accord-should-record) has to record it.
+judged on delivered readings only. We don't know yet whether a car that reports its gear only when it changes keeps sending
+speed or driving status while parked, or how often. [Gear reports](../docs/DEVICE_CHECKS.md#gear-reports) lists what to
+record.
 
 **A movement sensor that fails stops counting.** Availability is judged per sensor. `onSensorAvailability(SPEED, false)` (or
 `DRIVING_STATUS`) forgets that the sensor ever delivered. Then:
@@ -346,8 +346,7 @@ unchanged. Their values (1 s to 1 h before) are clamped into the range, and `nul
 `GearExplanation.movementRequiredWithinMs` and `movementDataAgeMs` give the limit and the age of the newest reading.
 
 **The tradeoff.** A car that sends **neither speed nor driving status while parked** loses its held Park after the limit. It gets
-it back only when it reports Park again, which for an on-change car means after a shift. We don't know yet whether the Accord
-sends speed while parked.
+it back only when it reports Park again, which for an on-change car means after a shift.
 
 **Car data, for display only.** `onCarDataAlive` and trusted readings give `carDataAgeMs` and `noCarDataYet`, which the app shows
 ("Last data from your car 3 s ago."). With a limit above 30 s, `carDataQuiet` is true once the car has sent nothing for over
@@ -371,40 +370,37 @@ As above, branch on the codes: they're part of the public contract, and the sent
 
 ### Residual risks
 
-These measurements feed the open questions on the [movement timeout](../DECISIONS.md#1-movement-timeout),
-[Accord gear delivery](../DECISIONS.md#2-accord-gear-delivery) and [slow receivers](../DECISIONS.md#12-slow-receivers).
+The bounds below feed the open questions on the [movement timeout](../DECISIONS.md#1-movement-timeout),
+[on-change gear reports](../DECISIONS.md#2-gear-reports) and [slow receivers](../DECISIONS.md#12-slow-receivers).
 
 W is the car's movement-data limit: **10 s by default**, 3 s to 10 min per car, never off. Durations are for a **wrong**
 `VerifiedPark`, measured from the moment the car starts moving. Every action rechecks at once.
 
 The published decision flow can lag by up to 0.5 s more while a car link is up, because `CarCoordinator` refreshes the monitor
 every 0.5 s for as long as a link exists. The automation engine's 0.25 s step runs only in a car session with an active rule,
-and the vehicle tile's 1 s frame only while a tile is drawn in a session, so neither sets this bound. `TickerGatingTest` in
-`:app` shows a time-only lapse published within 0.5 s with both of them off.
-
-The tests named in the table are all JVM tests (**simulated**).
+and the vehicle tile's 1 s frame only while a tile is drawn in a session, so neither sets this bound.
 
 | # | Risk | Concrete sample sequence | Wrong `VerifiedPark` lasts | Bounded by |
 | --- | --- | --- | --- | --- |
-| 1 | **Sensor channel stalls silently**, projection alive, nobody calls `onSensorChannelLost` | gear Park, speed 0 every second until t=60 s; then only ping answers and video acks; the car drives from t=60 s | **at most W after the last speed or status reading** (t=70 s here); keepalives never extend it | W (`ParkInvalidationTest.residualRisk1_...`); earlier if the link dies or the app reports the loss |
-| 2 | **Sensor channel closed or refused**, and the app reports it | as 1, plus `onSensorChannelLost(channel_closed)` at t=20 s | **0 ms** (`Unknown(SENSORS_LOST)` at once) | the app wires it (`CarVehicleLink`; on the emulator bench 51 to 56 ms from the simulated head unit closing the channel to a restricted screen). A channel that stalls without closing is row 1 |
-| 3 | **Channel alive, speed and status stalled**, other data keeps arriving | gear Park, speed 0 and status off at t=0; then night-mode batches every second; the car drives; speed never changes | **at most W after the last speed or status reading** (other traffic never counts) | W (`residualRisk3_...`) |
+| 1 | **Sensor channel stalls silently**, projection alive, nobody calls `onSensorChannelLost` | gear Park, speed 0 every second until t=60 s; then only ping answers and video acks; the car drives from t=60 s | **at most W after the last speed or status reading** (t=70 s here); keepalives never extend it | W; earlier if the link dies or the app reports the loss |
+| 2 | **Sensor channel closed or refused**, and the app reports it | as 1, plus `onSensorChannelLost(channel_closed)` at t=20 s | **0 ms** (`Unknown(SENSORS_LOST)` at once) | the app wires it (`CarVehicleLink`). A channel that stalls without closing is row 1 |
+| 3 | **Channel alive, speed and status stalled**, other data keeps arriving | gear Park, speed 0 and status off at t=0; then night-mode batches every second; the car drives; speed never changes | **at most W after the last speed or status reading** (other traffic never counts) | W |
 | 4 | **No movement signal at all** | gear Park once; speed and status never delivered or declared | **at most 2 s**: the Park report's own freshness; never held | by construction |
 | 5 | **Periodic car not yet classified** | connect; Park at 1 Hz from t=0.1 s; Drive at t=3 s, that one report lost | until the next Drive repeat: **at most one cadence (1 s here)**, or a speed > 0 reading | the cadence; the car is called periodic (hold off) at t=7.1 s |
 | 6 | **Slow or irregular periodic car** (a report slower than every 15 s is never called periodic) | 30 s cadence; Park at 0; Drive at 5 s waits for the 30 s repeat | until a speed > 0 reading, the next Drive report, or W after the last speed or status reading, whichever is first: **at most W** when speed stalls, moments when it reports the motion | speed; W |
 | 7 | **Gear change never delivered, car stationary** | on-change car in Park; Drive selected at standstill; that report lost; the car pulls away | until a **speed > 0 or restriction reading arrives**: moments if the car reports speed while moving; if those stall too, at most W | speed delivery; W (row 1 or 3) |
-| 8 | **A busy consumer** (M2) | last real message at t; the app's worker is busy S ms, then handles the buffered liveness and batch | **2 s** after t, whatever S is: `:car` stamps every message at receipt and the app passes those times (`SensorChannelWiringTest.aSlowWorkerDoesNotExtendAHold`) | the 2 s liveness window, and W on the readings' receipt times. Not covered: time a message waits before `:link`'s reader reads and stamps it; an inference from the code, not measured |
-| 9 | **Stale batch across a reconnect** | connection N's last Park batch handled after N+1's `LinkUp` | **0 ms**: Park evidence received before the current connection never counts, fresh or held | receipt-time stamps (`SensorSafetyTest.aStaleBatchFromAnEarlierConnection...`, `ParkInvalidationTest.invariant7_...`) |
+| 8 | **A busy consumer** | last real message at t; the app's worker is busy S ms, then handles the buffered liveness and batch | **2 s** after t, whatever S is: `:car` stamps every message at receipt and the app passes those times | the 2 s liveness window, and W on the readings' receipt times. Not covered: time a message waits before `:link`'s reader reads and stamps it |
+| 9 | **Stale batch across a reconnect** | connection N's last Park batch handled after N+1's `LinkUp` | **0 ms**: Park evidence received before the current connection never counts, fresh or held | receipt-time stamps |
 | 10 | **Learner wrong** | a car called periodic that is not, or on-change that is not | periodic wrongly: hold off, Park lapses after 2 s (the safe direction). On-change wrongly: held exactly as an undetermined car is, so rows 1, 3, 6 and 7 apply | W |
-| 11 | **Movement seen, then aged out** (the defect fixed on 2026-12-19) | gear Park at 0; speed 8 at t=4 s; the reading expires at 6 s; keepalives continue | **0 ms**: the Park report never counts again (`not_held_moved_since_park`) until a new one is received after the movement | the movement latch, from any source (`ParkInvalidationTest.reproduction_...`, `invariant1_`..`invariant3_`) |
-| 12 | **Every movement sensor reported unavailable**, and the app reports it | held Park; `onSensorAvailability(SPEED, false)` and `(DRIVING_STATUS, false)` at t=20 s; the car drives | **0 ms** for the hold (`not_held_movement_lost`); a Park report still fresh (under 2 s) lapses within 2 s. Does not resume on an old gear report | the app passes each sensor's failure with its receipt time (`SensorChannelWiringTest`). A sensor that stops without being reported is row 1 or 3 |
-| 13 | **One movement sensor reported unavailable; the other is only declared** | opened with gear, speed and driving status; speed fails at t=10 s; driving status never sends; the car drives at 60 s | **at most W after the last speed reading** (t=19 s here) | W (`residualRisk13_...`) |
+| 11 | **Movement seen, then aged out** | gear Park at 0; speed 8 at t=4 s; the reading expires at 6 s; keepalives continue | **0 ms**: the Park report never counts again (`not_held_moved_since_park`) until a new one is received after the movement | the movement latch, from any source |
+| 12 | **Every movement sensor reported unavailable**, and the app reports it | held Park; `onSensorAvailability(SPEED, false)` and `(DRIVING_STATUS, false)` at t=20 s; the car drives | **0 ms** for the hold (`not_held_movement_lost`); a Park report still fresh (under 2 s) lapses within 2 s. Does not resume on an old gear report | the app passes each sensor's failure with its receipt time. A sensor that stops without being reported is row 1 or 3 |
+| 13 | **One movement sensor reported unavailable; the other is only declared** | opened with gear, speed and driving status; speed fails at t=10 s; driving status never sends; the car drives at 60 s | **at most W after the last speed reading** (t=19 s here) | W |
 | 14 | **Untrusted contrary data** | trusted Park, then a phone-sourced Drive, speed > 0 or restriction | none: the hold ends, and the Park report never counts again | contrary evidence is taken from any source |
 
 Within W of its last reading, a channel that has silently stalled looks the same as a parked car that's simply quiet. If the
 car starts moving in that window, Park is wrong for the rest of it (rows 1, 3, 13). W can't be 0 for an on-change car: it
 doesn't repeat its gear, so it needs the hold. A shorter W narrows the window but makes a quiet parked car lose its Park
-sooner. The bounds were last derived on 2026-12-19.
+sooner.
 
 The other side of that tradeoff affects availability, not safety: **a car that sends neither speed nor driving status while
 parked** loses its held Park W after its last reading and regains it only on a new Park report. Whether 10 s is the right
@@ -412,36 +408,18 @@ default is [still open](../DECISIONS.md#1-movement-timeout).
 
 Other, smaller points:
 
-- **A car that never reports its gear at connect** (the Accord, per the notes) has no Park to hold until the first shift;
-  connecting parked is `Unknown` until then. The brake path (row 8) does not help: the Accord never sends the brake.
-- **The built-in Accord entry comes from our notes, not a log.** If that car does repeat its gear, the learner
-  overrides the table, but only after two confirmations (a regular run of 4 repeats, then of 10).
+- **A car that never reports its gear at connect** has no Park to hold until the first shift; connecting parked is `Unknown`
+  until then. The brake path (row 8 of [the Park rule](#the-park-rule)) doesn't help if the car never sends its parking brake.
+- **A built-in entry can be wrong.** If a car listed as on-change does repeat its gear, the learner overrides the table, but
+  only after two confirmations (a regular run of 4 repeats, then of 10).
 - **A real drive may be too short to learn from.** On change needs 30 s of silence about the gear with other readings
   flowing; a shorter drive teaches nothing (the car stays undetermined, which is held).
 - **Learning needs traffic.** A car that sends nothing but its gear is never learned on-change; it stays undetermined.
 - **Timestamps are whatever the caller passes.** Receipt times give exact behaviour. Late stamps give a late hold: S + 2 s for a
-  stall of S, measured at 4.4 s before the app passed receipt times (row 8). A stalled transport that delivers everything at
-  once looks like a burst, which is counted once and falls in the settling time. It also looks like a silent stretch with no
-  other evidence, which proves nothing.
+  stall of S (row 8). A stalled transport that delivers everything at once looks like a burst, which is counted once and
+  falls in the settling time. It also looks like a silent stretch with no other evidence, which proves nothing.
 - **Speed below zero is not movement here.** `:car`'s mapping gives the policy the absolute speed, so a reversing car reads
   above zero; a source that passes a negative number is not treated as moving (neither by the policy table nor the latch).
-
-### What a first real-car observation of the Accord should record
-
-Park the car, connect, and log with timestamps taken at receipt. Replace the values with synthetic data in anything you commit.
-Record:
-
-1. Which sensors the head unit offers and accepts, especially **speed** and **driving status**. The movement rule needs one.
-2. Every gear message, including **none at connect**.
-3. Every other sensor message (speed, restriction flag, anything else) and its interval, plus the interval of the link's own
-   traffic.
-4. A shift to Drive and back to Park: exactly when each gear message arrives, whether it **repeats**, and for how long.
-5. What arrives while parked for ten minutes, in particular whether **speed or driving status keeps arriving, and at what
-   interval**. That decides whether the 10 s movement-data limit keeps its Park.
-6. What `monitor.recheck().gear` says at each step.
-
-This confirms or refutes `on_change` and gives us a fixture to replay. It also shows whether the Accord's other traffic is
-frequent enough for the learner, the 2 s liveness window and the movement-data limit.
 
 ## Triggers and arming
 
@@ -608,9 +586,6 @@ change. We apply a failed pause or delete anyway because dropping it would leave
 decoded, it's moved aside to `rules.json.unreadable` (then `-2`, `-3`; an earlier copy is never replaced) and the app starts with
 no rules. If it can't be moved, every save is refused (`UnreadableStoreException`) so nothing overwrites it.
 
-All of this is **simulated**: JVM tests with injected write, fsync, rename and read failures, and a rebuild from disk after each.
-None of it is verified on hardware.
-
 **An unreadable run ledger** is never deleted or guessed at. `FileRunLedger.open` keeps its bytes as
 `ledger.json.unreadable` (then `-2`, ...) and replaces the file with an empty ledger that records a `HistoryLoss`: when, why and
 where the copy is. It returns `LedgerOpen.Recovered`, and the app's Automations page says so. Invalid UTF-8, duplicate keys and
@@ -628,7 +603,7 @@ After **durable** recovery:
 
 Interrupted `CLAIMED` becomes `HELD_BACK`; interrupted `EXECUTING` becomes `FAILED` because actions may already
 have happened. Both carry `INTERRUPTED` and neither retries. A failed interruption blocks further writes until
-`interruptUnfinished` succeeds or a fresh engine recovers the ledger. **Simulated** (`LedgerRecoveryTest`).
+`interruptUnfinished` succeeds or a fresh engine recovers the ledger.
 
 **Bounded history** (`RunRetention`). On load and after changes, the ledger keeps the last 50 records and all unfinished ones. Per
 rule id it also keeps the latest five plus three witnesses: the latest finished counted run, the first finished counted run this
@@ -640,8 +615,7 @@ recreated rules.
 
 Above 1,024 retained records, default retention refuses new claims so that it never discards required state. The active file is
 rewritten whole and capped at 8 MiB; quarantine copies are separate. Dry-run reports come from ordered replay events, not the
-retained tail. **Simulated** (`RetentionTest`, `LedgerSizeTest`, `LedgerEnduranceTest`): these count retained records and file
-bytes. They don't measure heap, power loss or storage wear.
+retained tail.
 
 **Rules for callers.**
 
@@ -660,6 +634,8 @@ bytes. They don't measure heap, power loss or storage wear.
    put a `.tmp` in place of the file: only a file that was renamed into place counts.
 2. `HELD_BACK` with `INTERRUPTED` never began. `FAILED` with `INTERRUPTED` may have acted, so check what happened.
 3. A copy named `ledger.json.unreadable` (or `-2`, ...) is the original. Keep it, and do not salvage single records.
+   Unreadable copies are private, like everything under `noBackupFilesDir/automations/`, so keep them out of backups, logs
+   and shared evidence. Whether they should ever expire is [still open](../DECISIONS.md#13-cooldowns-and-retention).
 4. If the file stayed where it was (unreadable storage, over 8 MiB, or a failed recovery write), every claim is refused.
    Fix the storage and reopen. If it is over the size or record limit and finishing runs does not shrink it, leave
    automations stopped: that needs a reviewed migration.
@@ -686,23 +662,7 @@ At file open, a record with no boot id and a stamp that isn't in the future adop
 missing and an uptime origin, a future stamp is marked `EARLIER_BOOT` so it can't restart the cooldown when uptime catches up.
 This also covers `HistoryLoss`. Adoption is stored immediately or on the next successful write.
 
-If there's no trustworthy elapsed time, the rule waits. Once per trip still uses the unique session id. See the **simulated** JVM
-cases in `CooldownAcrossBootsTest`.
-
-### Automation storage checks
-
-```sh
-./gradlew --offline :vehicle:test --tests 'dev.quantumbagel.autobahn.vehicle.automation.*' --tests 'dev.quantumbagel.autobahn.vehicle.replay.*'
-```
-
-Unreadable copies are private, like everything under `noBackupFilesDir/automations/`. Keep them out of backups, logs
-and shared evidence. See [cooldowns and retention](../DECISIONS.md#13-cooldowns-and-retention) for the open policy questions.
-
-Still to run on a device, with disposable synthetic rules:
-
-- approve a rule, then a stop at a light, a signal gap, verified Park and repeated Park samples: exactly one run;
-- end the process before and after `begin`; start a cooldown and reboot; fill the storage; revoke a permission; unplug
-  during startup; deliver a late result. No run may repeat or reach the wrong window, and the page must say what happened.
+If there's no trustworthy elapsed time, the rule waits. Once per trip still uses the unique session id.
 
 ## Adding a signal
 

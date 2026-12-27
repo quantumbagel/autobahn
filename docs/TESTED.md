@@ -1,0 +1,75 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# What has been tested, and where
+
+This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-27.
+
+## Devices
+
+| Where | What it is | Used for |
+| --- | --- | --- |
+| Automated tests | JVM tests, including whole car sessions against our simulated head unit | Every pull request |
+| Emulator | Android 17 (API 37) | App, car display and App windows suites, with the simulated head unit |
+| Tablet | Samsung Galaxy Tab S11 (SM-X730), Android 17 | App windows, the video encoder, the assistant |
+| Phone | None yet | |
+| Car or desk head unit | None yet | |
+
+Android 12 to 16 and other manufacturers haven't been tried either.
+
+## Features
+
+**Yes** means it worked there. A blank cell means it hasn't been tried there.
+
+| Feature | Automated | Emulator | Tablet | Phone | Car |
+| --- | --- | --- | --- | --- | --- |
+| First launch and App windows setup | | [Yes][e26] | | | |
+| Starting the companion from a computer | | [Yes][ewin] | | | |
+| Starting the companion with Shizuku | | | [Yes][twin], already allowed | | |
+| Editing, saving and restoring layouts | Yes | [Yes][e24] | | | |
+| Backup and import | Yes | [Yes][e24] | | | |
+| Keeping a layout and its automations after a restart | Yes | | | | |
+| Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] | | |
+| Tapping in an app window | | [Clock, our test app][ewin] | | | |
+| Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
+| Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
+| Car picture | Yes | [Yes][e24], simulated car | [1080p at 30 and 60 fps][tpace], simulated car | | |
+| Car touch, keys, knob, microphone and sensors | Yes, except the knob | [Yes][e24], simulated car | | | |
+| Reconnecting after a drop | Yes | | | | |
+| USB connection to a car | | | | | |
+| Wireless connection to a car | Setup messages | | | | |
+| Park detection and automations | Yes, whole simulated drives | [Yes][e24], simulated drive | | | |
+| Assistant tasks | Yes, scripted model | [Yes][e24], scripted model | [Five window tasks][tai], live Gemini, typed | | |
+| Assistant by voice | | | [Synthesized speech][tai], live Gemini | | |
+| Pausing and resuming a music app | | [Fossify Music Player][e26] | | | |
+
+Not tried on any device: calls, message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
+Autobahn as the home app, secure apps in a window, and signing a release with a real key.
+
+## Results worth knowing
+
+- **App windows on the tablet.** All three apps opened 3 out of 3 times. Moonfin and Google Maps restarted when closed and
+  reopened; Amazon Music kept running. Nobody tapped, typed or played anything in them.
+- **Assistant by voice.** Nine turns on the tablet mostly missed their goal, and some replies claimed work that hadn't
+  happened. We've changed it since but haven't repeated those turns; they're the [baseline][e26].
+- **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
+  It worked on the emulator, with some timeouts.
+- **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.
+  One failed: a tap was lost just as the neighboring window closed. The rest were skipped on purpose.
+- **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
+- **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
+  hasn't been tried.
+- **AI services.** Only Gemini has been used live: `gemini-3.5-flash-lite` for tasks and `gemini-3.8-live` for voice.
+
+## Adding a result
+
+Put the raw output and a short `README.md` in [`docs/evidence/`](evidence/README.md), then update the tables above. The steps for
+phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app details are in
+[COMPATIBILITY.md](COMPATIBILITY.md).
+
+[e24]: evidence/app/emulator-api37-20261224/README.md
+[e26]: evidence/assistant-emulator-2026-12-26.md
+[e19b]: evidence/app/emulator-api37-20261219-b/README.md
+[ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
+[twin]: evidence/windows/tab-s11-api37-20261220/README.md
+[tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md
+[tai]: evidence/assistant-tablet-2026-12-25.md
