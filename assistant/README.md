@@ -133,9 +133,9 @@ from the registry, so you don't touch the session or the prompt builder. `unit/E
 ## The dashboard by voice, and one Undo
 
 Besides placing, sizing, swapping and closing windows, full screen and saved layouts, you can ask to move a window along
-an edge (`layout_dock`), minimize or restore one (`layout_minimize`), pin or unpin an app (`rail_pin`), move the rail
+an edge (`layout_dock`), put one away or bring it back (`layout_minimize`), have an app come first in Apps (`rail_pin`), move the edge
 (`rail_position`), change the theme's mode (`theme_set`) and rename a saved layout (`screen_rename`). Each is one
-`:core` edit. Accent colour, text and icon size, the background and divider dragging are touch only.
+`:core` edit. Accent colour, text and icon size and dragging a line are touch only. An app that is open in another set is gone to, not opened again.
 
 `layout_undo` takes back everything the last request changed, however many tools it used. Call it again for the request
 before that. The session tells each `ChangeAware` tool about every change as it takes effect, along with its turn.

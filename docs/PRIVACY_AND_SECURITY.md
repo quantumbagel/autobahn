@@ -45,7 +45,7 @@ phone permission.
   Assistant, which enables the component, then turn on **Autobahn media** or **Autobahn assisted control** in Android's
   settings. Nothing else needs them.
 - **The Home banners listener** (`:app`, not exported), also declared disabled: see [notification
-  access](#notification-access-banners-calls-and-the-next-turn).
+  access](#notification-access-alerts-calls-and-the-next-turn).
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. **Use Autobahn as the home app** in
   Settings → Dashboard enables it and then opens Android's own chooser; only Android can make Autobahn the home
   app. It adds no permission.
@@ -77,9 +77,9 @@ phone permission.
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` for a playback capture test, and an exported receiver for adb commands, guarded by
   `DUMP`.
 
-### Notification access: banners, calls and the next turn
+### Notification access: alerts, calls and the next turn
 
-Three switches in **Settings → Notifications** share one listener: **Show banners on Home**, **Show calls on the car
+Three switches in **Settings → Notifications** share one listener: **Show notifications in Autobahn**, **Show calls on the car
 display** and **Show the next turn**. All are off by default, and turning one on does not turn on the others. You also
 have to allow **Autobahn Home banners** in Android's notification access settings. That grant is broad: Android lets the
 listener read all your notifications. What Autobahn does with them depends on the switches.
@@ -87,13 +87,14 @@ listener read all your notifications. What Autobahn does with them depends on th
 Once **Autobahn Home banners** is allowed, Now playing uses that access too and you do not need to allow **Autobahn
 media** as well. Your media switch still decides whether Now playing uses it.
 
-Turning banners off resets the summary and car display choices. The listener is disabled when all three switches are
+Turning notifications off resets the summary and car display choices. The listener is disabled when all three switches are
 off, but the Android grant stays until you revoke it in Android's settings.
 
-**Banners**
+**Notifications**
 
 - **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email,
-  social updates, events, reminders, alarms and missed calls. While another app is in front they are only listed. An app
+  social updates, events, reminders, alarms and missed calls. The edge shows the icon of the app that has something new; the page behind
+  the time lists them. An app
   that does not say what kind of alert it sends is left out until you turn it on under **Other apps**. Its package name
   stays in that list until the listener ends; the apps you allow are saved in the `home_banners` preferences. Secret
   notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
@@ -101,23 +102,22 @@ off, but the Android grant stays until you revoke it in Android's settings.
   bounded excerpt. **Include private messages** adds text that Android marks private, which can include
   sensitive codes. **On the car display** is a separate choice: same as your phone (the default), app only, sender, or
   sender and message. Passengers can see it.
-- **What is kept.** The banner lasts five seconds. The notification center keeps up to 40 current items in memory, with
+- **What is kept.** The page keeps up to 40 current items in memory, with
   grouping keys, display text and action tokens. The list survives opening a settings page but not lock
   (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, in
   memory only and for up to 200 notifications, the time of the newest message and a number computed from its text, never
   the text. None of this is saved to disk, logged or sent to a model.
-- **While the phone is locked** in a car session, the list stays but loses its senders, text and actions, and new alerts
-  show only the app and alert type, on the car display only. After you unlock, Autobahn looks up the listed
-  notifications by key and restores the content of those still in Android's shade. **Also show while your phone is
-  locked** (off by default) keeps showing what you chose for the car display, so that text stays in memory. Nothing can
-  be opened or answered until you unlock.
+- **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in
+  memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and alert type; after you
+  unlock, Autobahn then looks up the listed notifications by key and restores the content of those still in Android's shade. Either way
+  the phone shows nothing, actions are gone, and nothing can be opened or answered until you unlock. The pictures of apps in the set view
+  are dropped as well.
 - **Opening one.** A tap checks interaction policy, access and lock state again. The action can wait up to 30 seconds
-  for handoff and runs only once. Autobahn sends the posting app's content intent to its confirmed pane, a new temporary
-  window or the phone. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so
+  for handoff and runs only once. Autobahn sends the posting app's content intent to its confirmed pane or the phone. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so
   nothing can be opened there. **There is no fallback:** if the intent is missing, canceled or refused, the open fails
   and Autobahn does not start the app another way. Android can still redirect a launch it accepted.
 - **Dismissing one** clears it from both Autobahn displays, not from Android's notifications.
-- **Per app,** Silent skips banners and Muted skips the notification center too. These choices and the display profiles
+- **Per app,** Silent shows no icon on the edge and Muted skips the page too. These choices and the display profiles
   are stored in the `display` preferences and included in a [backup you
   make](#profile-export-what-is-in-it-and-what-is-not).
 
@@ -181,7 +181,6 @@ While a route is running, Autobahn asks before the assistant or a tap on a place
 | The folder for automatic backups and what was written there | Private preferences `autobahn-automatic-backup` | Only while automatic backup is on. |
 | Whether Autobahn opens when charging starts, and when it looks again | Private preferences `autobahn-mounted` | Two values. Only while it is or was on. |
 | A counter for car session ids | Private preferences `autobahn-car-sessions` | One number; the id also has a random tag. Neither identifies the car. |
-| Pictures you picked as a wallpaper | `files/wallpapers/` | App-private, downscaled JPEG, size-capped. Built-in backgrounds are drawn by code and store nothing. |
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | AI provider key, Gemini Live key, duplex Talk key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
@@ -211,7 +210,7 @@ Settings → Backup & restore writes one JSON document (`autobahn-profile`, sche
 **Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
 places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, kept memory, notification
 access and recent places. An automation's approval and run times are left out too, so an imported automation does
-nothing until you approve it on this device. A wallpaper is named, never included. The format has no field for
+nothing until you approve it on this device. The format has no field for
 gear-delivery settings or known car displays.
 
 `ProfileTest` pins every field name that can be serialized. Schema 1 files can still be read; they have none of the
@@ -270,7 +269,7 @@ and to whom.
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
 | **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
-| Home banners | **Show banners on Home** in Settings → Notifications, then allow **Autobahn Home banners** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
+| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn Home banners** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
@@ -505,9 +504,7 @@ this has been observed only in JVM tests and on an emulator against the simulate
 
 **Autobahn restricts nothing because of driving** ([driving policy](../DECISIONS.md#driving-state)). Apps in panes,
 video, typing, layout editing, automations and assistant actions work the same whether the car is parked, moving or
-unknown, on the phone and on the car display. There is no setting for it. The launcher does not follow this yet: it
-hides app search and dragging an app onto the dashboard unless the car is parked or off trip ([open
-question](../DECISIONS.md#14-launcher)).
+unknown, on the phone and on the car display. There is no setting for it.
 
 The driver is responsible for safe and lawful use. Many places forbid video or typing within the driver's view while
 moving. The car or Android may still apply limits of their own.

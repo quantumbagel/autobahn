@@ -3,8 +3,8 @@
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
 Autobahn is an open-source Android desktop for cars. You can open maps next to music, resize the windows and save your
-setup. A rail keeps shortcuts, status indicators, Back and Home within easy reach. The same APK runs on your phone or
-tablet and supports projection to a car display.
+setup. One narrow edge keeps the time, the next turn, what's playing and your apps within reach. The same APK runs on your
+phone or tablet and supports projection to a car display.
 
 > [!WARNING]
 > Autobahn is in pre-alpha. Expect things to change or break. Projection has been tested with a simulated car, not a
@@ -42,17 +42,13 @@ Release builds are unsigned. See [the release guide](docs/RELEASE.md) for signin
 
 You don't need a car, an account or a key. [Turn on App windows](#app-windows-required) first, then choose **This device**.
 
-- **Get around.** Tap the grid at the end of the rail to open or close Apps. If the assistant is on, hold the grid for
-  Talk. When there's room, the rail also shows Overview next to Back and a shortcut for Talk if enabled. Back takes you
-  up one level. Close dismisses the whole panel. Tap the clock or bell to open Control Center.
-- **Pick an app.** Tap an app to choose where to put it or open it in a temporary window. On a tablet with enough space,
-  you can drag an icon sideways onto a window to open it there, or onto the rail to pin it. With 16 or more apps, you can
-  search by name or package while parked or off-trip. For more options, hold the icon or tap **App options**, then the app.
-- **Arrange.** Drag a divider to resize the windows, double-tap to make them equal or tap to resize in steps. Drag the
-  handle at the top of a hosted app to swap or dock it. Tap the handle for controls, or double-tap to expand the app
-  and again to restore it. To move any window, go to Apps → Overview → **Edit layout**.
-- **Save.** Tap **Done** to leave the editor. In Overview, choose **Update layout** to change the saved layout,
-  **Save as new** to keep a separate copy or **Discard changes** to restore the saved version.
+- **Open apps.** Tap the grid at the end of the edge, then an app. It opens beside what's there. Tap the grid again to go back.
+- **Arrange.** Drag the line between two windows, or throw it. Push a window into the edge to put it away, and pull the line at the edge to
+  bring it back. Tap a line to see every size.
+- **Use sets.** Windows that stand together are a set. In Apps, tap **New set**, then an app. Tap the small icons on the edge to go to the last
+  set and back, or swipe along the edge. In Apps, hold an app and drag it onto a set to put it there.
+- **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
+- **Save.** Settings (Apps → Autobahn) → Dashboard → Layouts keeps a set under a name.
 - **Back up.** Settings → Backup & restore lets you export layouts, automations, places and other settings without
   your keys or credentials. Imported automations need your approval before they run.
 

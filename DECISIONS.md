@@ -46,12 +46,20 @@ arbitrary apps this way, so the companion is a prerequisite.
 - Divider trial, 2026-12-27: keep the live surfaces at their committed size while dragging and settling. Defer the
   edit until rest so a catch doesn't save a passing position. Cover only the resize, because a display can show
   incomplete frames while changing size. This doesn't choose a new window model.
-- The rail stays put; the rest of the dashboard is for windows. Use one accent for active choices, flat surfaces and readable
-  controls. Status opens Control Center, Home leads to Apps, and Overview owns layout management. Credentials and deep
-  configuration belong on the phone. Every gesture needs a button, menu or key alternative. Back closes one level at a time.
-- Phone and car each own their live layout, pins, rail position, Undo and open panels. Saved layouts are shared. A car
-  resumes its last layout unless an opening layout is configured. A temporary app must not replace a saved pane. Keep
-  missing apps in saved layouts and offer a repair; don't silently change the layout.
+- **Still, 2026-12-29.** One shell for car, tablet and phone: apps that stand still, a narrow edge with six places, and sets of windows
+  that keep themselves. It replaces the rail, the Apps grid, Overview, edit mode, window handles and temporary windows. Every gesture has a
+  button, a press on a line or a key that does the same. Back closes one level at a time.
+- An app is one app, whichever sets it is in. Closing it closes it everywhere; nothing else closes an app.
+- A new installation opens nothing. No starter layout.
+- Control Center is gone. The time opens notifications and Exit. Day or night, connection and credentials are in Settings on the phone, and
+  the edge only shows a sign when the connection has a problem.
+- Clock, Media and Counter are no longer windows: the edge says what they said. Our other tiles are apps like any other. No widgets in the
+  first version, and no small video window yet.
+- Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
+- Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
+  unless an opening layout is configured. Keep missing apps in saved layouts and offer a repair; don't silently change the layout.
+- **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is
+  locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked, and pictures of apps are dropped.
 - Talk acts on the display where it was opened. Make automation targets explicit. Keep phone and car input separate even
   when they share a renderer. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
 
@@ -102,8 +110,8 @@ Reconsider JNI only if **all** of the following hold:
 
 **Decided 2026-12-23; motion clarified 2026-12-24.** Driving state informs displays and automations. It must not restrict
 anything the user asks for, including settings, app launches, touch, video, typing, editing, assistant output and motion.
-We still check permissions, opt-ins, confirmations, device lock, layout fit and allowed targets. The [launcher](#14-launcher) currently conflicts
-with this. Test interactions only in simulation or parked.
+We still check permissions, opt-ins, confirmations, device lock, layout fit and allowed targets. Test interactions only in
+simulation or parked.
 
 - Never assume Park on connection, stale data, missing gear or zero speed alone. Accept positive evidence only from a
   trusted source, and contrary evidence from any source. A dropped link is not off-trip; wait for surface release.
@@ -232,11 +240,11 @@ distinct known boots; moving the clock forward can end a cooldown early. Also co
 (50 recent records plus required witnesses, 1,024 retained records and 8 MiB maximum) and whether to expire private
 unreadable copies, currently kept indefinitely.
 
-### 14. Launcher
+### 14. Back in the car
 
-**Open.** `canSearchApps` and `canPlaceLive` hide search and drag-to-place while driving or unknown, which conflicts with the
-[driving state](#driving-state) decision. Either remove these `drive.restricted` checks or make this an explicit exception.
-Until then, the current behavior isn't policy.
+**Open.** On a car's touchscreen Back has the place that Last set has on a phone or tablet, because some app screens have no way back of
+their own. Sets are changed by swiping the edge or from Apps. Decide once it has been used in a car or on the simulated display: if Back is
+rarely needed, Last set stays there and Back gets a quieter place.
 
 ### 15. Predictive Back
 
@@ -251,3 +259,4 @@ Until then, the current behavior isn't policy.
 | 2026-12-26 | Required App windows. The earlier optional mode, post-reboot dashboard without a helper and automatic shortcut fallback no longer apply. |
 | 2026-12-26 | Dropped the older names of the backup, shared layout and replay timeline formats.                                                        |
 | 2026-12-26 | Replaced former names in recorded evidence, once. See [evidence](docs/evidence/README.md).                                               |
+| 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |

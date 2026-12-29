@@ -40,7 +40,7 @@ graph TD
   - `talk/` implements the assistant's ports. Its `AppWindowsHosting` tells both the assistant and the edit pipeline
     whether App windows can run apps.
   - `panes/` connects `:core`'s pane runtime to `:windows`' pane view and its interaction gate.
-  - `guest/` and `banners/` handle the temporary window and notifications (see [app/README.md](../app/README.md)).
+  - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
   - `drive/` turns `:vehicle`'s decision into `:core`'s driving check.
   - `profiles/` exports and imports backups.
   - `extensions/` holds `Extensions.ALL`, which is folded into the tile, renderer, signal and tool registries (see
@@ -160,8 +160,7 @@ generation.
 
 `:vehicle` works out one decision: `VerifiedPark`, `OffTrip`, `Driving` or `Unknown`. **It doesn't restrict anything you ask
 for** ([driving policy](../DECISIONS.md#driving-state)). `CapabilityPolicy.permits` answers yes in every state, so edits,
-app input, typing, assistant tools and opening a car's own layout never wait for Park. App search and drag-to-place in the
-launcher still do; that [conflict](../DECISIONS.md#14-launcher) is open.
+app input, typing, assistant tools and opening a car's own layout never wait for Park.
 
 The decision is used for:
 

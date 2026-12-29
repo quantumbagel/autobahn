@@ -52,8 +52,8 @@ Steps:
 2. Choose Autobahn (Always): record the explanation code and marks; without a certificate the car accepts, expect L06 or L05.
 3. With a certificate the car accepts: does a picture appear, after the car's own screen if it starts there? Car page, the
    car's row, **Picture and touch**, **Check the four corners**: is the white frame whole, and what does the check say? A
-   car without a touchscreen shows only the frame. Then counter taps; Back; Home (use the rail if the car has no
-   Home key); Talk (a press with no release must act once; a second press two seconds later acts
+   car without a touchscreen shows only the frame. Then taps in an app; Back; Home (press Apps if the car has no
+   Home key); is Back on the edge needed, and is Last set missed ([open question](../DECISIONS.md#14-back-in-the-car)); Talk (a press with no release must act once; a second press two seconds later acts
    again).
 4. Reply audio and microphone, including Talk during a reply; Stop releases both.
 5. Stop from notification and app; unplug during startup and during the USB prompt; 10 replugs.
@@ -129,24 +129,21 @@ Use a parked, unlocked test device with a layout you can throw away. Install the
 companion. Don't use real accounts or messages. Record sizes in dp, display numbers, generations and counters, not
 screenshots or text.
 
-1. **Sizes.** Try about 360 × 640, 800 × 360 and 1024 × 600 dp with every rail position, no pins and four, and large text.
-   Status, Back, Home and the pins must never overlap, and you must be able to reach the last recent app. In immersive,
-   the controls come back from the rail edge and hide after 4 s without a new generation or display size. Touches on a
-   handle must not reach the app under it.
-2. **Switching leaves the layout alone.** Note the revision, pins and Undo. Switch between two embedded apps and a
-   temporary one from Overview, the rail and the expanded view. Check that the document and Undo haven't changed, and that
-   each app has one row and one display.
-3. **Focus and keep-alive.** Turn keep alive on, count probe taps, close it and reopen it. The display, generation and counter
-   should be the same. Type one character into each of two apps. Cover the probe with its own app info, then tap Back to
-   app. Repeat with keep alive off, after another temporary app, and after the companion is gone.
+1. **Sizes.** Try about 360 × 640, 800 × 360 and 1024 × 600 dp with the edge on every side, with a turn, a song and a message on it, and
+   large text. The six places must never overlap or move, and every app and set must be in reach.
+2. **Going back and forth leaves the sets alone.** Note the revision and Undo. Go between two sets with Last set, along the edge and in Apps.
+   Check that Undo hasn't changed, and that an app that is in both has one display.
+3. **Sleep.** Count probe taps, go through two other sets and come back. The task and counter should be the same, and the window should show
+   the probe's last picture until it draws. Type one character into each of two apps. Cover the probe with its own app info, then tap Back
+   to app. Close the probe in Apps and check that its task goes once Undo is gone.
 4. **Session cleanup.** Pause Home, lock, change user, disconnect and restart the process, one at a time. No old history or action
    should come back. Then lock the device or turn off notification access during a touch, a switch and a pending
    notification. Nothing should open late.
-5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, turn on **Show banners on Home**;
+5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, turn on **Show notifications in Autobahn**;
    in Android's Notification access settings, allow **Autobahn Home banners**. In the probe, tap **Post test message in 8
    seconds**, return to Home, and open the notification within 60 s. The marker must say **Thread 42** and the display
-   number of the intended window, or 0 for the phone. Repeat with the probe already in a window, with only tiles, and with
-   a kept window. Then dismiss, repost, mute, turn off access and lock while it starts. Put the permissions and layout back
+   number of the intended window, or 0 for the phone. Repeat with the probe already on screen, in another set and
+   closed. Then dismiss, repost, mute, turn off access and lock while it starts. Put the permissions and layout back
    when you're done.
 6. **Endurance.** Do 100 rounds of open, resize, swap, close and restore at each size, then leave it connected for hours.
    Every tenth round and at rest, record memory, threads, open files, frame gaps, heat and failures. The acceptance

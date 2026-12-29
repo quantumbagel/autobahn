@@ -7,58 +7,53 @@ the code: `app/.../theme/AutobahnTheme.kt`, `ThemeResolver.kt` and `ui/Common.kt
 
 [What has been tested](TESTED.md) is tracked in one place.
 
-## The idea: ink, paper, one signal
+## The idea: apps, and an edge that says little
 
 Autobahn is a desktop for a car screen. It should look like part of the car.
 
-- **The rail is ink.** It's a dark strip with light icons, the same in the day and night themes. Its layout stays put so you
-  can learn it by hand.
-- **Windows are paper** (day) or **graphite** (night): flat panels that fill their cell, separated by 8 dp of field. No
-  borders, shadows or cards inside cards. Running apps and our own tiles get the same frame.
-- **One signal colour** (the accent) marks what's live or chosen: an open microphone, the selected row, the main button, a
-  divider you can drag. Text is never the accent. Warnings are amber.
-- **Three tones** (field, surface, raised) separate the layers. No gradients, glass, glows or badges. Icons are plain
-  outlines, never on a coloured blob.
+- **The apps are the interface.** They fill the display and stand still. Autobahn itself is one narrow **edge** with six places that
+  never move, and a line between windows.
+- **The edge is quiet.** It has the tone of the field behind the windows, icons, and words only for what no icon can say: the time, the
+  street, the song, who is on the line. The only filled things on it are an open microphone and Undo.
+- **Windows** are flat panels on the field, 8 dp apart, with round corners. No borders, shadows, title bars or handles.
+- **One signal colour** (the accent) marks what's chosen in settings and where the knob is. Text is never the accent. Warnings are amber.
+- **Three tones** (field, surface, raised) separate the layers. No gradients, glass, glows or badges. Icons are plain outlines. Only an app
+  of our own stands on a square, as other apps' icons do.
 
 ## Where things belong
 
-The two ends of the rail are landmarks: **Status shows what's happening now, Home shows what you can do next.** Put a new
-feature in one of the places below. Don't give it a slot of its own.
-
 | Place | Holds | Never holds |
 | --- | --- | --- |
-| Dashboard | Windows, their dividers, a hosted window's handle | Setup notes, a toolbar on every window |
-| Status → Control Center | The connection and Stop, overrides for now, microphone, notifications | Credentials, pairing, settings pages |
-| Home → Apps | Apps, Talk, Overview, and Settings on this device | Layout management, notifications, developer tools |
-| Apps → Overview | Layouts, open windows, recent apps, the way into Edit layout | Installing apps, provider setup |
-| Edit layout | One selected window's actions, Undo, Tools, Done | A second way to save |
-| Settings, on the phone | Defaults, permissions, integrations, backup, health | A copy of editing or of the connection's state |
+| Windows | Apps, ours among them | Setup notes, buttons of the shell |
+| The edge | Time and new notifications, next turn, what plays, last set, Talk, Apps | A seventh place |
+| The time → notifications | Notifications, what is wrong with the connection, Exit | Settings, switches |
+| Apps → sets and apps | Every set and every app | Notifications, developer tools |
+| Settings, on the phone | Defaults, saved layouts, permissions, integrations, backup, health | A copy of what the windows show |
 
-- **No action is gesture-only.** Every drag or hold has a button, a menu entry or a key that does the same.
-- **One step at a time.** Back undoes one level. Home closes what's on top, and that same tap never opens Apps. Control Center
-  and Apps replace each other. A tap that closes a panel doesn't reach what's under it.
-- **Each display has its own open panels and Back history.** Both displays share one assistant.
+- **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
+- **One step at a time.** Back undoes one level. A tap that closes a page doesn't reach what's under it.
+- **Each display has its own sets, open pages and Back history.** Both displays share one assistant.
 
 ## Tokens
 
 | Token | Value | Use |
 | --- | --- | --- |
 | Spacing | 4, 8, 12, 16, 24, 32 dp (`Dash.space1` to `8`) | Nothing in between |
-| Corners | 12 dp windows, 14 dp rows and buttons, 20 dp sheets | No other radius |
+| Corners | 16 dp windows and pages out of the edge, 14 dp rows and buttons, 20 dp sheets | No other radius |
 | Touch target | 56 dp on phone and tablet pages (`Dash.TARGET`) | Rows, buttons, icon buttons |
 | Touch target | 76 dp on the dashboard and in the car picture (`Dash.CAR_TARGET`) | Window controls, car sheets, Talk |
-| Rail item | 64 to 80 dp along the rail, its full thickness across | Status, pinned apps, Back, Home |
+| A place on the edge | Up to 96 dp along it, its full thickness across | The six places |
 | Reading column | 640 dp (`Dash.pageWidth`) | Pages centre their content at this width |
-| Scrim | black at 55 % | Behind a sheet; the rail is never dimmed |
-| Motion | 140 to 260 ms, for something arriving or changing place | Never looping, never decorative. See [Motion](#motion) |
+| Scrim | black at 55 % | Behind a sheet. Pages out of the edge have none |
+| Motion | Springs of 180 to 420 ms | Never looping, never decorative. See [Motion](#motion) |
 
 Type is the system font on one scale (`DashTypography`): 56/44 light and 36 regular for numerals, 28/24/22 medium for
 titles, 18 and 16 regular for text, and 14 for captions on pages only. On the dashboard and in the car picture, nothing is
-smaller than 16 and the thing you glance at is at least 22. The one exception is the rail's status mark, which fits its time
-and unread count to the slot.
+smaller than 16 and the thing you glance at is at least 22. The exception is the edge, where a street or a song is as large as fits
+its place without breaking a word.
 
 **Text size** (Settings, Appearance) multiplies Android's own font size, up to 200 % for both together (`TextScaling`). It
-applies to everything on Home and in the car picture (windows, Apps, Control Center, Overview, Talk, the edit bar, notices)
+applies to everything on Home and in the car picture (our own windows, sets and apps, notifications, Talk, notices)
 and to the previews in settings. Settings pages follow Android's size alone. Above 130 %, a name goes under its icon or
 takes a second line, and a name in a fixed square is as large as still fits whole. A tile's text grows only as far as its
 window has room (`TextScaling.inWindow`). Don't drop or cut off a label to make text larger.
@@ -82,21 +77,20 @@ style. Don't use emoji or text glyphs as icons.
   a check. Use it for every list; don't invent a card.
 - `PrimaryButton`: one per screen or sheet. `SecondaryButton`: everything else.
 - `IconAction`: icon only, with a content description and a full-size target.
-- `SheetFrame`: a sheet over the dashboard. It opens from the Home end of the rail, is as tall as its content and never
-  covers the rail. Overview and the tablet app grid fill the area beside the rail.
+- `EdgePage`: a page that comes out of the edge over the window beside it, as high as the windows are.
+- `SheetFrame`: a question over the dashboard, as tall as its content. It never covers the edge.
 - `Page`, `PlainPage`, `SectionTitle`, `Body`, `StatusRow`. An empty list says so in a `Body` line.
 - `LocalDashSurface` says whether you're drawing for the `PHONE` or the `CAR`. Components size themselves from it.
 
 ## Three situations
 
-1. **Driving** (the car moves, or we can't tell). Follow the [driving policy](../DECISIONS.md#driving-state), and see the
-   [launcher discrepancy](../DECISIONS.md#14-launcher) before you change search or placement. Design the car display for a
+1. **Driving** (the car moves, or we can't tell). Follow the [driving policy](../DECISIONS.md#driving-state). Design the car display for a
    glance: large targets, few words. Never show "parked" when the state is unknown.
 2. **Parked** (verified Park, or no car). The same controls.
 3. **Phone configuration.** Anything with credentials, long text or more than one level of navigation. The car picture
    never shows a settings page; it says "Open settings on your phone." You can say short words there (a destination, a
    layout's name) or type them on Autobahn's own keyboard (`CarKeyboard`), because Android's can't appear on the car
-   display. Ten keys across are 70 dp wide on an 800 dp display with a side rail, with no gaps between them. That's the one
+   display. Ten keys across are 70 dp wide on an 800 dp display with the edge at its side, with no gaps between them. That's the one
    car target below 76 dp.
 
 Both surfaces share the dashboard renderer. They differ in target sizes, text size, where a sheet sits and which actions are
@@ -106,88 +100,73 @@ offered.
 artist, then the cover and the progress. The breakpoints are in `tiles/AdaptiveLayout.kt`. This only applies to our own
 tiles; an app in a window lays itself out.
 
-## Arranging windows
+## Windows and lines
 
-The dashboard doesn't shrink when you start arranging it. The tools go in the middle of the rail and the windows stay where
-they are.
+A set holds up to four windows on a car or a phone and more on a large display. There is no edit mode: windows are arranged where they are.
 
-- **Dividers** can be dragged without entering Edit layout. A drag holds lightly at a third, two fifths, half, three fifths
-  and two thirds where the windows fit, and shows the shares as you go. Tap for steps of five points and an equal split;
-  double-tap for the equal split. Arrow keys do the same, Shift moves one point, and Home and End go to the limits.
-- **Windows** in Edit layout can be dragged onto each other to swap, or to an edge to dock. You see the result before you let
-  go. If the layout wouldn't fit, or you're outside any target, letting go does nothing. For a swap without dragging, choose Swap and then the other window. Docking choices stay in the menu.
-- **One gesture is one Undo.** An interrupted gesture changes nothing.
-- Take the limits from the solver, never from numbers of the screen's own. That keeps Amazon Music's 480 / 478 dp case
-  covered.
+- **A line between two windows** can be dragged, thrown, caught on its way and turned round. It rests at a few places: narrow, even, wide.
+  Pushed past the narrow one, the window beside it goes into the edge, and the line at the edge brings it back. Nothing is closed by a line.
+- **A press on a line** shows a drawing of every place it can rest, with words. That is also the knob's way.
+- **While you drag** the apps keep their size and only their windows move. Each app gets its new size once, when the line rests, behind a
+  picture of itself that stays exactly where it was.
+- **One gesture is one step for Undo**, and a cancelled one changes nothing. Resizing and going to another set offer no Undo, because doing
+  it again the other way is as quick.
+- The rules are in `:core` (`arrange/Arranger`). The hand, the drawings, the knob, the assistant and the pictures of sets all use them. Take
+  limits from there, never from numbers of the screen's own.
 
-## The rail
+## The edge
 
-Top to bottom on a side rail (left to right on a bar rail): status, your pinned apps, then Back and Home at the far end.
-Status, Back and Home never move. Pinned apps are centred between status and Back.
+Six places in two groups. The first three only show when they have something to say. None of them ever moves.
 
-- **Status** shows the time, the alerts bell and the unread count, even when a clock tile is visible. It opens Control
-  Center. A large clock tile has a minute scale, with a longer mark at the current minute.
-- **Back** is always there, and dims when there's nothing to go back to.
-- **Home** returns to the dashboard from anywhere. On the dashboard it opens Apps. Its icon shows which of the two a tap
-  does. With the assistant enabled, hold it for Talk; a line grows under the icon while you hold.
-- **Spare slots** just before Back offer Overview. With the assistant enabled, Talk gets the first slot and Overview the
-  second. These shortcuts don't move your pins, and they step aside while a panel is open or you're editing the dashboard.
-- **Talk** is also in Apps when enabled, and the car's Talk key works independently of the shortcuts. While Talk is in use, a
-  microphone sits beside the Home icon: filled with the accent while the microphone is open, outlined while the assistant
-  works or speaks. The rail stays visible for as long as Talk is open, so you can always see an open microphone.
-- **The Talk bar** opens at the Home end of the rail and grows from that corner. Tap the middle to expand the conversation.
-  The down arrow minimizes it without stopping the task or discarding a draft. Close stops the task and the microphone.
-  Confirmations show the full panel until resolved.
-- **The accent mark** follows the outside edge of the rail. A short mark is an app in a window and a long mark is the active
-  destination. A minimized app keeps the short mark without the accent. Setup and Appearance use the same mark and solved
-  geometry in non-interactive previews.
-- A rail too short for every pinned app shows fewer of them. The rest stay saved for a longer rail.
-- **Edit tools** (Undo, Tools, Done) replace the pinned apps while you edit, so the windows keep their height. If three full
-  touch targets don't fit there, an edit bar appears over the windows: along the top when the rail is at the bottom, along
-  the bottom otherwise.
-- **Full screen** can hide the rail behind an app. Tap or swipe the handle on its edge to bring it back for four seconds. It
-  also comes back while Talk, a sheet, Control Center or Edit layout is open. "Hide the rail for full screen apps" (Settings, Dashboard) is the default for apps without a setting of their own.
+| Place | Shows | A press | Pulled out |
+| --- | --- | --- | --- |
+| Time | The time, under it the app with something new | Notifications and Exit | The app with the message, as a window |
+| Turn | Distance and street of a running route | Goes to the map, wherever it is | The map |
+| Playing | The cover with play or pause, and the title. A call instead while there is one | Play or pause. To a call | The player |
+| Last set | The apps of the set before this one | Goes there. Again comes back | |
+| Talk | A microphone | Talk | What was said |
+| Apps | A grid, or a cross while it is open | Sets and apps | |
 
-Until you place the rail, it goes on the driver's side: the left, or the right in a car that says its driver sits there. On
-a tall display it goes at the bottom. A choice in Overview or Settings overrides that everywhere. Left and right are the
-display's own, also in right-to-left languages, for the rail, the windows, dividers and docking.
+- **A short line beside a place** means it can be pulled out into a window: as far as the window will be wide it comes beside what is there,
+  much further it has the display to itself. Things without a line are plain buttons.
+- **What can be seen isn't said twice.** A turn or a song isn't on the edge while its app is on screen.
+- **Undo** takes the first empty one of the first three places, for five seconds after something opened, closed or changed place, and for
+  eight when the knob was used.
+- **In the car, Last set is Back**, because a car's touchscreen has no other. On a phone or tablet Android's own Back reaches the app. This
+  is [still to be tried in a car](../DECISIONS.md#14-back-in-the-car).
+- **Swiping along the edge** goes from set to set.
+- **Trouble with the connection** is a sign under the time. The words are with the notifications.
+- The edge is on the driver's side, or at the foot of a tall display, until you choose otherwise in Settings, Dashboard.
 
-The side rail is 96 dp wide and the bar rail 76 dp, whatever the windows show. While an app runs in a window, the window area
-starts 112 dp (side) or 88 dp (bar) from the edge, because the Amazon Music compatibility profile was measured in that area.
-The strip in between belongs to the rail and does nothing. Our own tiles and app shortcuts use the full room (`LayoutSolver`).
+The side edge is 96 dp wide and the one at the foot 76 dp. While an app runs in a window, the window area starts 112 dp (side) or 88 dp
+(foot) from the display's edge, because the Amazon Music compatibility profile was measured in that area (`LayoutSolver`).
 
 ## The knob, the pad and a keyboard
 
-You can reach everything on the car display without touching it: windows and the tiles' own buttons, the rail, dividers, edit
-mode, sheets, Overview, Control Center and Talk, in that order. Turning moves, tilting moves in a direction, pressing presses.
+You can reach everything on the car display without touching it. Turning moves, tilting moves in a direction, pressing presses.
 
-- **A two-tone ring** marks the focus (`RingIndication`, `focusRing`), on the rail and over any window. Touching the screen
-  hides it, so nothing stays lit under a finger.
-- **Something always has the focus** once you use the knob. The first key only shows where it is. A sheet takes the focus
-  when it opens and gives it back to the control it was on, or to Home on the rail if there's nothing to go back to. When
-  Talk asks something, a key already on its way can't answer: the next one only lights a control.
-- **Hold the knob on a window to open its menu**: edit mode with that window chosen and everything you can do with it. On a
-  pinned app or an app in the list, holding opens that app's options, as a long touch does.
-- **An app in a window** gets the knob when you press its window (a thick accent ring, and one line that says so). Back comes
-  out. Apps that draw their own controls without Android's focus can't be operated this way.
-- **A window with one thing to do** takes the press itself. Pressing a stopped tile's window tries it again.
-- **The media tile's bar** is held first: press it, turn or tilt to move, press to go there. Back lets go.
-- **Things that open by themselves** (a call, a question about the route) take the focus as Talk's questions do: the next key
-  only lights a control. The car keyboard is keys like any others, one step per key.
-- Dimmed areas behind a panel are never in the order, because you couldn't see the focus there. Close and Back do the same.
+- **A ring** marks the focus (`keyboardPress`, `focusRing`). Touching the screen hides it, so nothing stays lit under a finger.
+- **Something always has the focus** once you use the knob. The first turn only shows where it is. A page takes the focus when it opens and
+  gives it back when it goes. In the set view it starts on the set you are in, and what it lands on scrolls into sight.
+- **Each button is one stop.** The finger's press and the knob's are one control (`touchPress` beside `keyboardPress`).
+- **Holding the knob is holding a finger.** On an app it takes the app up: turn through the sets, press one to put it there, Back puts it
+  back. On a set it moves the set one place on.
+- **An app in a window** gets the knob when you press its window (a thick ring, and one line that says so). Back comes out. Apps that draw
+  their own controls without Android's focus can't be operated this way.
+- **Things that open by themselves** (a call, a question about the route or from Talk) can't be answered by a key that is already on its
+  way: the next one only lights a control.
 
-On the phone, a keyboard uses the same ring and the same hold. Touch a hosted app to send the keyboard to it.
+On the phone, a keyboard uses the same ring. Touch a hosted app to send the keyboard to it.
 
-## Control Center
+## Notifications and Exit
 
-A panel at the status end of the rail, over the dimmed dashboard. It has the car connection with its Stop, Night and Banners,
-which microphone is open, and notifications. The connection doesn't scroll, so Stop stays in place.
+The time opens a page out of the edge, over the window beside it: the notifications, and at the bottom **Exit**, which ends the car display.
 
-- **A warm phone** gets one line here while something is held back for it (`loadLine`): what runs slower or was closed. Don't
-  use a banner or a notice for this. The connection history keeps each step.
-- **Night and Banners are temporary.** They apply to both displays, live in memory only and never write the saved theme,
-  banner settings or notification access. Night ends when the saved theme mode changes, and both end with the car session.
-  High contrast is never overridden. Paused banners still arrive in the list.
+- **Exit** is there for as long as there is a connection, also one that is only being made, and is never disabled.
+- **What is wrong** gets one line above the notifications: with the connection, or what is held back on a warm phone (`loadLine`). There is
+  no pop-up for either, and none for a notification.
+- Day or night, the connection and everything else are in Settings on the phone.
+- A page can be pushed back into the edge. A press beside it closes it.
 
 ## App windows first
 
@@ -197,28 +176,28 @@ car display to the phone. See [crash recovery](#when-something-fails).
 
 ## Setup
 
-On first launch, choose where to use Autobahn, configure the car if needed, then choose a layout. The layout step
-has links to optional setup and the assistant. One app opens Home; Custom starts with the same window in Edit layout.
+On first launch, choose where to use Autobahn, and configure the car if you chose one. Then Home opens with nothing in it but **Open an
+app**.
 
 In Settings, Setup lists items that need attention first, optional features next and completed steps behind a disclosure.
 App windows has its own required page and stays reachable from Settings → Apps. Show the next step, not the whole guide.
 
 - Apart from App windows, something that's just off isn't a problem. Use amber only for what you turned on and Android or a
   restart is holding back. That includes notifications when Autobahn should open with the power but isn't the home app.
-- Group banners, messages, calls and the next turn under one Android access request. Show their separate choices and
-  explain that turning on messages also enables banners.
+- Group notifications, messages, calls and the next turn under one Android access request. Show their separate choices and
+  explain that turning on messages also turns on notifications.
 - Android's restricted settings get a step of their own, for installs that didn't come from a store.
 - The assistant is one screen: the service, where to make its key, the key, and one button that saves, tests and turns it on.
   Model and address are under Advanced.
 
 ## When something fails
 
-Losing the App windows helper brings back its [setup page](#app-windows-first). No other failure may block input or the rail.
+Losing the App windows helper brings back its [setup page](#app-windows-first). No other failure may block input or the edge.
 Background work carries on with its next step, and Home says once that something failed. A tile that closed Autobahn becomes a
 window naming the failed tile with one tap to try it again. The other windows stay as they are.
 
-After two failed starts in a row, Home opens in **Safe start**: a built-in layout with the clock and a window that says what
-happened, that your saved layouts and settings are safe, and how to go back. It leaves out the wallpaper, app windows,
+After two failed starts in a row, Home opens in **Safe start**: a window that says what
+happened, that your saved layouts and settings are safe, and how to go back. It leaves out app windows,
 extensions, the assistant and automations, and doesn't wait for App windows. It lasts until you choose Start normally or
 update Autobahn. Settings pages for the parts that are left out say so and don't open.
 
@@ -228,15 +207,15 @@ or share it. Preview at car sizes is here too, and Developer tools in debug buil
 
 ## Sharing a layout
 
-Share is behind More on a saved layout, on the phone. Before you add a shared layout you see a preview of it on this display,
+Share is on a saved layout (Settings, Dashboard, Layouts), on the phone. Before you add a shared layout you see a preview of it on this display,
 with a line for every app that isn't installed. A missing maps or music app is replaced by the one you have; any other keeps
 its window. The layout is sized for the displays here and gets the next free name. It never replaces a saved layout or what's
 on screen.
 
 ## Units
 
-One setting (Settings, Dashboard & rail): Automatic from the phone's region, Metric, US or UK. It covers speed, distance and
-temperature on tiles, in automations and in what the assistant says. Speeds are whole numbers and everything else has at most
+One setting (Settings, Dashboard): Automatic from the phone's region, Metric, US or UK. It covers speed, distance and
+temperature in our own windows, in automations and in what the assistant says. Speeds are whole numbers and everything else has at most
 one decimal, in the locale's own digits and separators. A rule made in miles is read back in miles.
 
 ## A window whose app can't run
@@ -246,56 +225,42 @@ it for a car. The window says why in one line and offers Install and Choose anot
 the phone and the window says so. The layout is also kept while App windows is off, but its [setup page](#app-windows-first)
 stands in front of Home.
 
-## A layout for the phone and one for each car
+## Sets for the phone and for each car
 
-The phone and every car have their own current layout, pins, rail position and Undo. Connecting and disconnecting changes
-nothing on the phone. Saved layouts and the look are shared, but a car keeps its own day or night until you choose on the
-phone again.
+The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts
+and the look are shared, but a car keeps its own day or night until you choose on the phone again.
 
-- **A car opens as you left it**, including unsaved changes. A layout chosen for it (Car display) comes first, once per
-  session. A new car starts with the phone's layout, or with the starting layout if that's too tight.
-- **Answer where you were asked.** A sheet, edit mode or notice belongs to the display it was opened on. The companion page
-  edits the car's layout and says so on the phone. Only one display can edit the car's layout at a time.
-- **The assistant changes the display Talk was opened on** and names it when there are two: "Layout changed on your car
-  display." An automation keeps the display it was asked for on. If it names none, it runs on the car display.
-- **A hand-written automation** has a display choice on every step about a layout, a window or the theme, once a car has been
-  used: Automatic (the car display while there is one, else the phone), Car display or Phone. Its day or night and its
-  "previous layout" are that display's alone. Music, routes and notices have no display choice. A rule that runs as the car
-  connects waits for the car's layout to open; one that runs as the car leaves is about the phone.
-- **An app in both layouts runs once**, on the car display while there is one. The phone's window says where it is. When one
-  window closes, the app goes on in the other. An app that only the car's layout has closes when the session is over.
-- **The number of windows depends on room.** Phones and usual car displays get four windows and four pins; a tablet or a large
-  car display gets up to eight of each. The minimum sizes are the same everywhere. You can minimize any window but the last
-  one shown, and get it back from Overview, the window menu or Apps.
-- **Rail position** is in Settings for the phone and in Overview for a car: on the car display, or on the phone while you
-  arrange it.
-- **A layout must fit its own display.** The phone's isn't refused because of a car. If it gets too small for a car that
-  connected before (listed under Settings, Dashboard & rail) or for a car preset, Home says so once and still makes the
-  change.
+- **A car opens as you left it.** A layout chosen for it (Car display) comes first, once per session. A new car starts with those of the
+  phone's sets that have room on its display, and with nothing if none has.
+- **Answer where you were asked.** A page or notice belongs to the display it was opened on.
+- **The assistant changes the display Talk was opened on** and names it when there are two: "Layout changed on your car display." An
+  automation keeps the display it was asked for on. If it names none, it runs on the car display.
+- **A hand-written automation** has a display choice on every step about a layout, a window or the theme, once a car has been used: Automatic
+  (the car display while there is one, else the phone), Car display or Phone. Music, routes and notices have no display choice. A rule that
+  runs as the car connects waits for the car's sets to open; one that runs as the car leaves is about the phone.
+- **An app is live on one display at a time**, on the car's while there is one. The phone's window says where it is.
+- **A layout must fit its own display.** The phone's isn't refused because of a car. If it gets too small for a car that connected before
+  (listed under Settings, Dashboard) or for a car preset, Home says so once and still makes the change.
 
-## Apps and Overview
+## Sets and apps
 
-- **Apps** has Overview, App options, Talk when enabled and, locally, Settings beside or above the grid, pinned apps first. These actions stay put
-  while the grid scrolls, unless that would crowd out the apps. The local grid offers search from 16 apps when parked or off
-  trip. An underline marks a running app. Apps with the same name also show a package hint.
-- **App options** followed by a tap on an app opens the same menu as holding the app. Cancel returns to ordinary launching.
-- **Placement** uses the live dashboard on a local tablet when the windows and toolbar fit. Drag an app sideways to place it,
-  or drop it on the rail to pin it. Vertical movement scrolls. Tapping offers the same windows, and a temporary window when
-  available. Compact and projected displays use the layout map.
-- **Back** goes up one level on this display, including through Recent apps and window options. Close ends the entire flow.
-  Returning to Apps restores search and scroll position.
-- **Overview** holds the layouts, with the current one marked, the open windows, the layouts to start from and Edit layout. On
-  the car display, Save is one tap and names the layout after its windows ("Maps and Music", then "Maps and Music 2"); Rename
-  there opens the car keyboard. The phone fills in that name for you to accept or change. Once a layout is saved,
-  **Start a new layout** reveals the starters.
-- **Never lose changes to a saved layout silently.** When the screen no longer matches the saved layout, Overview, the
-  companion page and Settings offer Update layout and Discard changes. Saving as new needs an unused name. Minimizing a
-  window doesn't count as a change, and tapping the current layout only goes to it.
-- **Switching away** says whose changes weren't saved, with Undo beside it. This also applies on the car, and when a car's own
-  layout opens on connecting. Update has its own Undo, which brings back the old saved copy. On the car display the sentence
-  goes after ten seconds. Its Undo stays until the next change, with a way to hide it.
-- A layout's picture is the solver's rectangles for this display with an icon per window. It never shows what an app or tile
-  is displaying.
+A **set** is windows that stand together. Sets keep themselves: leaving one is all it takes to have it saved.
+
+- **Apps** opens the set view: the sets in the order they have on the strip, and beside them all apps, those used last first. They are one
+  long run, so a swipe takes the sets out of sight. **Sets** and **Apps** at the top go back and forth. **Open** lists what is open, and
+  where.
+- **A press on a set** goes there. A press on an app goes to it wherever it is, or opens it beside what is on screen. After **New set** it
+  opens alone, in a set of its own.
+- **Hold an app and drag it** onto a set's picture: the place under the finger is where it goes, and words say what that does. On the icons
+  beside a set it goes where there is room, on New set into a new one. Hold a set to move it.
+- **An app is one app**, whichever sets it is in. A set only remembers where it stands. Closing an app closes it in all sets. Closing a set
+  closes no app.
+- **Pictures of sets** are what their apps looked like last. They're in memory only, an app that protects its screen has none, and there are
+  none while the phone is locked.
+- **What goes on out of sight:** the apps of the last set, what the edge brings back, and whatever guides or plays. The others sleep like any
+  app in the background and wake behind their last picture.
+- **A saved layout** is a set with a name (Settings, Dashboard, Layouts). It opens as a set, and what you change there leaves the saved one as
+  it is.
 
 ## The phone while a car display runs
 
@@ -314,42 +279,20 @@ simulated car never opens it by itself.
 
 Motion shows where something came from. You never have to wait for it.
 
-| What | Time |
-| --- | --- |
-| A grip or control lighting up | 80 ms |
-| Apps, out of Home and back | about 130 and 120 ms, on springs |
-| A task sheet, Control Center | 220 ms, from its end of the rail |
-| A sheet in another's place, a full page | 160 ms, 200 ms |
-| Talk, opening, growing, shrinking | 180, 220, 140 ms |
-| Windows changing place, to full, back | 240, 260, 220 ms |
-| A settings page, in and back | 220, 180 ms |
+Everything that a hand moves is on a critically damped spring (`render/Glide`): it keeps the speed the hand gave it, never overshoots, and
+can be caught and turned round at any moment.
 
-- Movement settles without overshoot (`0.2, 0, 0, 1`). If interrupted, it starts again from what's on screen. Apps also
-  keeps its speed when it turns round, on a critically damped spring.
-- Everything has its final size and place from the first frame, so controls work at once and an app is resized once.
-- Stop, a lost connection and content that may no longer be shown take effect in the same frame, with no fade.
-- A divider drag transforms the live app surfaces without copying pixels. Crop only toward an outside edge: a separate Android
-  surface can otherwise show through its neighbour. Zoom is bounded, so extreme splits and interior cells can still stretch
-  during preview. Each hosted display resizes on release, not during the drag.
-- Drag a hosted window's handle to swap or dock it. Tap for controls, or double-tap to expand and restore. The control row is
-  also available from Edit layout. Don't forward input through a moving surface.
-- Switching layouts moves every window that both layouts have to its new place, and the others come up in theirs. Overview
-  closes at once, so you see the layout you chose arrive.
-- Closing a sheet, Talk or Control Center removes it at once, with no movement out. Apps is the one exception, being tried
-  before anything else gets it.
-- **Apps** comes out of the Home end of the rail as a whole, small at first, and goes back into it the same way with its
-  scrim. Its contents travel with it in their own proportions, on a tablet too, and fade into its surface only when they're
-  too small to read. It's opaque at any size, so nothing under it can be read through it. Only the drawing moves: the
-  controls are in their final place from the first frame, and what you see is within 1 % of that after 100 ms.
-- What goes back is a picture. Apps itself is closed from the first frame, and the next tap goes to what's really there.
-  Opening it again on the way turns it round.
-- Apps goes back to the dashboard, to an app that opens, or under Talk or Control Center. It waits for Control Center to
-  start showing, so the dashboard is never bare between the two. Another sheet in its place removes it at once. The scrim
-  never gets lighter between two that have one. The rule above for Stop, a lost connection and content that may no longer
-  be shown applies to the picture too, as it does to a locked display and one that goes away.
-- A touch during a window movement ends it and goes nowhere else.
-- Sheets, Talk, windows, Control Center, banners and Settings stay still only when Android animations are off. Driving state
-  doesn't change motion ([motion policy](../DECISIONS.md#driving-state)).
+- **What is under the finger is under the finger.** A line, a set, a window pulled out of the edge and a page follow it without delay. Let
+  go, they go where the throw would have taken them.
+- **Everything has its final size and place from the first frame**, so controls work at once and an app is resized once. Only the drawing
+  moves.
+- **An app is never seen being resized.** It gets its new size behind a picture that stays where it was, also when it comes back from sleep.
+  A window shows the last picture of its app until the app itself is there.
+- **A page that comes out of the edge** goes back into it. A window that is put away goes into the edge, too.
+- **Exit, a lost connection and content that may no longer be shown** take effect in the same frame, with no movement.
+- A separate Android surface lies behind each app's window. Crop it with the window (`AppPaneController.crop`), or it shows through its
+  neighbour's.
+- Movement stops only when Android animations are off. Driving state doesn't change it ([motion policy](../DECISIONS.md#driving-state)).
 - The budget is one frame: 16.7 ms at 60 Hz, 33.3 ms for a 30 fps car picture. We haven't measured whether real apps in windows
   keep to it while they move.
 
@@ -372,7 +315,8 @@ Write interface text the way you'd say it to someone in the car.
 | Say | Not |
 | --- | --- |
 | window | pane |
-| layout | screen, screen document, arrangement |
+| set | workspace, desktop, screen |
+| layout (only a saved one) | screen, screen document, arrangement |
 | app | application |
 | car display | car picture, car screen (as a place to draw) |
 | certificate | projection identity |
@@ -398,12 +342,12 @@ Internal names in code, tests, logs and developer pages can stay as they are.
 
 ## Design checks
 
-[Launcher behavior](../DECISIONS.md#14-launcher) and [predictive Back](../DECISIONS.md#15-predictive-back) are still open.
+[Back in the car](../DECISIONS.md#14-back-in-the-car) and [predictive Back](../DECISIONS.md#15-predictive-back) are still open.
 
 **To check with people, on a parked display**
 
-- Do people find the divider grips and window handles, and can they reach them from the driver's seat?
-- Does arranging work with TalkBack and with a keyboard alone?
-- Do real apps keep running and stay sharp enough through a divider drag, a swap and full screen? `S28_SpatialWindowTest`
-  covers dragging and handles with test windows and has no recorded run.
-- Frame times and the 100 ms touch target, on the tablet and on a car.
+- Do people find the lines, and that things can be pulled out of the edge?
+- Is Back in the car needed as often as it is in reach?
+- Does everything work with TalkBack and with a keyboard alone?
+- Do real apps keep running and stay sharp enough through a dragged line, a pull and a set going by?
+- Frame times and touch targets, on the tablet and on a car.

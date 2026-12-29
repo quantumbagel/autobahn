@@ -2,7 +2,7 @@
 
 # What has been tested, and where
 
-This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-27.
+This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-29.
 
 ## Devices
 
@@ -29,7 +29,11 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Backup and import | Yes | [Yes][e24] | | | |
 | Keeping a layout and its automations after a restart | Yes | | | | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] | | |
-| Divider trial: catch and reverse | Frame-clock test | Clock and Files, headfake API 37, wide, 1× and 5×; also the simulated car picture. Local recordings only. | | | |
+| Lines: drag, throw, catch, press for sizes | Frame-clock test | Clock, Files, Messaging, Calendar and our stand-ins, headfake API 37, tablet, wide and compact, 1×. Local recordings only. | | | |
+| Sets: new, last, along the edge, reorder, drag an app in | Yes, without the drawing | As above, also phone and simulated car. Local recordings only. | | | |
+| Pulling a turn, a message or a song out of the edge | | As above, with stand-in apps. Local recordings only. | | | |
+| Apps asleep in other sets, and waking | | As above. Local recordings only. | | | |
+| Exit from the car display, and Back on its edge | | Simulated wide and compact car. Local recordings only. | | | |
 | Tapping in an app window | | [Clock, our test app][ewin] | | | |
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
@@ -43,7 +47,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Assistant by voice | | | [Synthesized speech][tai], live Gemini | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | | | |
 
-Not tried on any device: calls, message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
+Not tried on any device: real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
 
 ## Results worth knowing
@@ -56,6 +60,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   It worked on the emulator, with some timeouts.
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.
   One failed: a tap was lost just as the neighboring window closed. The rest were skipped on purpose.
+- **The new shell** (2026-12-29) has been walked through on the emulator only, by `tools/ui.py` and by hand, with recordings kept locally.
+  The instrumented tests were rewritten for it and compile. **They haven't been run**, so the results above for editing and layouts are from
+  before it. Nobody has used it on a tablet, a phone or in a car, and nothing is known about its smoothness there.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
   hasn't been tried.

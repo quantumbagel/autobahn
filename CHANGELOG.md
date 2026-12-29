@@ -9,5 +9,15 @@ What changed in each version, for the people who install it. Versions are explai
 
 Nothing has been released yet. The first version will be 0.1.0.
 
-- Flick a window divider toward a split, or catch it mid-move and drag it back. Undo returns to the previous split.
-- Apps goes back to Home when you close it, instead of disappearing. You can open or close it again at any point on the way.
+- A new look and a new way around, the same in the car, on a tablet and on a phone. Your apps fill the screen. Beside them is one narrow
+  edge with the time, the next turn, what's playing, the last set, Talk and Apps.
+- **Sets.** Windows that stand together stay together. Go back and forth with one press, swipe along the edge, or see them all in Apps.
+  Hold an app and drag it into any set.
+- **Pull things out.** A message, the next turn or a song comes out of the edge as a window.
+- **Lines.** Drag or throw the line between two windows, catch it and turn it round, or press it to see every size there is.
+- **Undo** is on the edge for a few seconds after you open, close or move something.
+- The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
+- A phone call shows on the edge for as long as it lasts.
+- Saved layouts open as a set, in Settings.
+- Gone: the rail and its pinned apps, Control Center, Overview, edit mode, temporary windows, notification banners, background pictures, and
+  the Clock, Media and Counter tiles. A new installation starts empty.

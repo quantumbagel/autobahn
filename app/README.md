@@ -5,7 +5,7 @@
 The Android app: Home on the phone, the single dashboard renderer, settings, and the adapters that connect the other
 modules. See [Architecture](../docs/ARCHITECTURE.md) for who owns what, [Design](../docs/DESIGN.md) for how it looks and
 talks, and [Privacy and security](../docs/PRIVACY_AND_SECURITY.md) for what's stored and sent. This page covers behavior
-that crosses packages: the App windows requirement, switching apps, temporary windows and opening notifications.
+that crosses packages: the App windows requirement, the desk, the edge and opening notifications.
 
 Run the JVM tests with `./gradlew --offline :app:testDebugUnitTest`. Instrumented tests use the app's real data, so read
 the header of [`tools/check.sh`](../tools/check.sh) before running them. The last full run was on an
@@ -21,7 +21,7 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `app/`, `home/`                                   | Startup, service wiring, recovery, Home state and intent handling             |
 | `ui/`, `render/`, `theme/`                        | Screens and panels, the shared dashboard surface and its input, appearance    |
-| `panes/`, `guest/`, `banners/`                    | Hosted apps, temporary windows, notifications and replies                     |
+| `panes/`, `banners/`                              | Hosted apps, notifications, replies and phone calls                           |
 | `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals and policy adapters, display preferences |
 | `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
@@ -43,42 +43,34 @@ Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is a
 For crash recovery, see [safe start](../docs/DESIGN.md#when-something-fails). For first launch, Turn off and reconnection,
 see the [device tests](../tools/check.sh).
 
-## Dividers
+## The desk (`render/`)
 
-Drag the grip between windows or flick it toward a share. Catch it to change direction. A tap opens step buttons;
-two taps balance the windows. Arrow keys step, Shift makes a smaller step and Home and End reach the limits.
+One renderer, `DeskSurface`, draws the phone, the car display and every picture of them.
 
-`ArrangeGestures` owns one motion per dashboard. `DividerProjection` uses two solver results to interpolate the pane
-and grip edges at draw time, leaving the measured windows alone. `DividerControl` projects 160 ms ahead and chooses
-one third, 40%, half, 60% or two thirds, clamped to `DividerSpans`. A 40 dp asymptotic resistance applies outside the
-span. The critically damped spring (20 radians/s) starts with the release velocity. At rest, the dashboard asks its
-own hosted views for resize covers and sends one edit. A down before submission cancels that landing. A later down
-can start the next drag while the previous save or resize finishes.
+| File | What it owns |
+| --- | --- |
+| `DeskSurface` | Puts it together: which windows are composed, and what a press, a pull or a drop sends to the editor |
+| `Desk`, `Glide` | Where each window is drawn now, the line in the hand, and the spring that moves everything |
+| `DeskWindow` | One window: an app or one of our tiles, its corners, and its last picture while the app wakes |
+| `DeskLines`, `DeskSizes` | A line as a control, and the drawings a press on it brings out |
+| `DeskEdge` | The six places, and Undo |
+| `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each set remembers. Shared with `HomeController` |
+| `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view |
+| `Carry`, `Pull` | An app in the hand, and one that is pulled out of the edge |
+| `Pictures` | How apps looked last. In memory only, and empty while the phone is locked |
 
-## Recent apps (`ui/DesktopTasks.kt`, `ui/Workspace.kt`)
+- **Apps are laid out once.** While windows move, `DeskWindow` only draws them elsewhere and crops the app's surface to match. When the
+  document changes, each app that gets another size is first covered by a picture of itself (`AppPaneController.prepareResize`).
+- **Which apps go on:** those on screen, in the last set, brought back by the edge, guiding or playing. The others leave the composition.
+  `:windows` keeps their task for an hour with its display off, or until memory is short.
+- **Functions inside the composable are handed on as lambdas, not as references.** Compose takes two references to the same local function
+  for equal, so the old one, with the document it saw, would stay.
 
-Open Overview → **Recent apps** to switch between Autobahn's own windows. Android's tasks aren't listed.
+## What the edge says (`ui/DeskHost.kt`)
 
-- The list has the apps in the layout, the one temporary window, and up to 12 packages you've used in a window. It keeps
-  only package names, in memory: no task, picture, label, notification or way to launch.
-- Choosing an app never edits the layout. The renderer enlarges an app that's already on the dashboard, and Back or Home
-  returns to the arrangement. Any other app opens in the temporary window. To add it to the layout, place it there
-  yourself.
-- **Forget recent apps** clears the list without closing a window or changing the layout.
-- The list is also cleared when Home pauses, the screen turns off, the user changes, another display takes over or the
-  session ends.
-- A listed app may have stopped running, so opening it can start it fresh. Autobahn requests keyboard focus, but the app
-  may not get it.
-
-## The temporary window (`guest/`)
-
-- There's only one, with pane id 0. Each launch gets its own claim, and events from an older claim or generation are ignored.
-- If the app already has a window in the phone's or the car's layout, Autobahn uses that window, so the app runs only once.
-- Turn on **keep alive** in the app's profile to leave a live window running out of sight after you close it. Opening
-  another temporary app replaces it. A window that never became live isn't kept.
-- If another screen covers the app, its task is kept and **Back to app** sends one Back. Nothing else reaches the
-  covering screen.
-- If a launch isn't ready after 12 s, Autobahn offers to open the app on the phone.
+`edgeState` gathers it from the services that know: `RouteNotices` for the turn, media sessions, `BannerSlot.fresh` for the app with
+something new, `PhoneCalls.going` for a call. An app that is on screen isn't said again. `ui/EdgePage.kt` is the page that comes out of the
+edge, for notifications and for Talk.
 
 ## Opening a notification (`banners/`)
 

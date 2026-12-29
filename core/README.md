@@ -94,7 +94,7 @@ reservation as the optional `revisionFloor` (older files read as 0).
 `Undo` discards unsaved changes if there are any. Otherwise it writes a new revision with the head's undo target.
 Consecutive Undos walk back up to **20** steps. Undoing an Undo steps further back, it isn't Redo; use
 `RestoreRevision(previousRevision)` to reverse one. `Reset` writes the default screen. `SaveAs(name)` stores the live
-layout and saves; `SwitchTo(name)` (case-insensitive) replaces the live layout. Named screens hold layouts; rail and theme
+layout and saves; `SwitchTo(name)` (case-insensitive) opens it as a set. Named screens hold layouts; rail and theme
 are device preferences.
 
 **Renaming and deleting saved screens** goes through the same pipeline: all stages, request-id idempotency and the
@@ -137,7 +137,7 @@ on Acme Roadster. Close Clock first."
 `DisplayScreens` holds one editor for the phone and one per connected car, so connecting and disconnecting a car leaves the
 phone's layout as it was.
 
-- **Per display:** the layout on screen, the saved one it came from, the rail with its pins, full screen, unsaved changes,
+- **Per display:** the sets (below), the saved layout it came from, the rail with its pins, full screen, unsaved changes,
   history and Undo.
 - **Shared, in the phone's store:** the saved layouts and the theme. If you edit the theme on a car, the edit runs on the
   phone's editor. The car's next Undo takes it back, unless the phone changed since. A car can keep its own day or night
@@ -193,6 +193,19 @@ fun drivingCheck(monitor: () -> DrivingMonitor) = DrivingCheck { q ->
 
 This example isn't compiled in `:core`, which can't see `:vehicle`. `ParkGate { DriveState }` is still the conservative
 default that also looks at new apps and distracting tiles.
+
+## Sets (`screen.AppSets`, `arrange.Arranger`)
+
+A document holds several sets of windows. `ScreenDocument.layout` is the one on screen and `sets` the others, in order, with which was there
+before and which apps rest in none. A document from before there were sets has one.
+
+- **An app is one app.** It has the same `PaneId` in every set (`paneIdFor`), and a set only remembers where it stands. `AddPane` for an app
+  that is in another set goes to that set, unless it is asked for beside something here. `ClosePane` and `CloseApp` close it everywhere.
+- **Edits:** `Arrange` puts the windows of a set where a tree says, `VisitSet`, `NewSet`, `CloseSet`, `MoveSet`, `CloseApp`. Going to a set
+  is no step for Undo.
+- **`Arranger`** is the one place that knows how windows stand: where a new one goes, where a line can rest and who leaves, what a drop
+  comes to and in which words. It is pure, for one display (`ArrangeRooms`), and knows nothing of documents.
+- **`forDisplay`** gives another display the sets that have room there.
 
 ## Display shapes, the portrait arrangement and the rail default
 
