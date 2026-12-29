@@ -89,8 +89,9 @@ import kotlinx.coroutines.launch
  * rectangles `:core`'s solver computed. The phone, the car display and the preview all draw this. It keeps the profile's shape and
  * scales to the space it is given.
  *
- * Every app that is open and runs here stays composed, also when it is not on screen, so it goes on. Apps are laid out once, when
- * something has been decided; until then their windows are only drawn elsewhere ([Desk]).
+ * The apps of the last set, those the edge brings back, and the ones that guide or play stay composed out of sight, so they go on and are
+ * there at once. The others sleep: Android keeps them as it keeps any app in the background, and they come back behind their last picture. Apps are laid out once,
+ * when something has been decided; until then their windows are only drawn elsewhere ([Desk]).
  *
  * Not [interactive], it is a picture: nothing in it can be pressed, focused or found by an accessibility service.
  */
@@ -398,16 +399,19 @@ fun DeskSurface(
                     val away = strip.away
                     val asPicture = pictured || lifted != null
                     Desktop(Modifier.fillMaxSize().setHands(hands, interactive)) {
-                        // Every other app that is open goes on out of sight, at the size it had.
+                        // What may be wanted next goes on out of sight, at the size it had.
                         val seen = remember(desk) { mutableMapOf<PaneId, PaneModel>() }
-                        val parked = if (interactive) remember(model) {
+                        // A route and what plays go on, wherever their app is.
+                        val busy = listOfNotNull(edge.turn?.packageName, edge.playing?.packageName)
+                        val parked = if (interactive) remember(model, standing, busy) {
                             model.panes.forEach { seen[it.id] = it }
-                            environment.mapper.outOfSight(doc, profile, seen)
+                            val near = doc.openPanes.filter { it.content.key in busy }.map { it.id } + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() + standing?.back?.leaves().orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
+                            environment.mapper.outOfSight(doc, profile, seen).filter { it.id in near }
                         } else emptyList()
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
-                                    pane, model, state, environment, desk, send, interactive, parked = pane in parked,
+                                    pane, model, state, environment, desk, send, interactive, parked = pane in parked, last = pictures[pane.id],
                                     far = if (away) Far(strip, plan, covered = asPicture) else null,
                                 )
                             }

@@ -687,7 +687,11 @@ class AppContainer(
                 if (mode !is ModeState.On && assistant.openOn.value != null) assistant.closeTalk()
             }
         }
-        scope.launchKept { controller.apps.collectKept { windows.keepOnly(it) } }
+        scope.launchKept {
+            // The apps of sets that aren't near sleep like any app in the background. Low memory ends that sooner.
+            windows.paneDeadlines = windows.paneDeadlines.copy(keepMillis = ASLEEP_MS)
+            controller.apps.collectKept { windows.keepOnly(it) }
+        }
         val keptApps =
             KeptApps(windows.keptOutOfSight, KeptApps.lowMemory(context), Dispatchers.IO, { windows.releaseKept() })
         scope.launchKept { carLoad.collectKept { if (it.fewerApps) windows.releaseKept() } }
@@ -1199,6 +1203,9 @@ class AppContainer(
 
         /** Under the app's private files directory; `:core`'s FileScreenStore owns everything inside. */
         const val SCREENS_DIR: String = "screens"
+
+        /** How long an app of a set nobody looks at is kept asleep. After that it starts anew. */
+        private const val ASLEEP_MS = 60 * 60_000L
 
         /** The profile as it was before the last import, so an import can be undone completely. */
         const val PROFILE_BACKUP: String = "profiles/before-import.json"

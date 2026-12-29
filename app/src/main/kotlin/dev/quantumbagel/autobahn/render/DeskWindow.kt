@@ -2,6 +2,9 @@
 package dev.quantumbagel.autobahn.render
 
 import android.graphics.Rect as PixelRect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -31,6 +37,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layoutId
@@ -47,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.panes.AppPanePresenter
@@ -56,7 +64,9 @@ import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.tiles.ExplainedPane
 import dev.quantumbagel.autobahn.tiles.TileContext
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
+import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How a window laid out at [home] is drawn where it is [now]. What the app shows keeps its size and, as far as its window lets it, its
@@ -104,6 +114,8 @@ internal fun DeskWindow(
     interactive: Boolean,
     parked: Boolean,
     far: Far? = null,
+    /** How the app looked when it was last seen, to stand for it while it wakes. */
+    last: Pictures.Picture? = null,
 ) {
     val bound = remember(pane.id) { mutableStateOf<Int?>(null) }
     val kind = pane.kind as? PaneKind.App
@@ -116,6 +128,15 @@ internal fun DeskWindow(
     val live = app != null && (app.show == AppPaneShow.LIVE || app.show == AppPaneShow.OFF)
     SideEffect { bound.value = if (live) app.generation else null }
     if (parked && !live) return
+    // Until its first frame an app that wakes has nothing to show, and only its view knows when that is there.
+    val resize = LocalResizeViews.current
+    var waking by remember(pane.id) { mutableStateOf(live && last != null) }
+    if (waking) LaunchedEffect(pane.id) {
+        withTimeoutOrNull(WAKES_MS) { while (resize?.get(pane.id)?.state !is HostState.Interactive) withFrameNanos { } }
+        waking = false
+    }
+    if (state.apps.slots[pane.id]?.state == PaneState.FAILED && waking) SideEffect { waking = false }
+    val asleep by animateFloatAsState(if (waking) 1f else 0f, if (waking) snap() else tween(120), label = "wakes")
 
     val palette = LocalPalette.current
     val density = LocalDensity.current.density
@@ -159,7 +180,11 @@ internal fun DeskWindow(
                     isTraversalGroup = true
                 },
             )
-            .drawWithContent { window(drawn(), density, paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) },
+            .drawWithContent {
+                window(drawn(), density, paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
+                    if (asleep > 0f) picture(Rect(Offset.Zero, size), last, paper, asleep)
+                }
+            },
     ) {
         Box(Modifier.fillMaxSize().padding(pane.surface.insetIn(pane.bounds))) {
             when {
@@ -227,7 +252,7 @@ private fun TileWindow(
 /** The `layoutId` of a window that is open but not shown: measured as at [rect], placed far outside. */
 internal data class ParkedAt(val rect: RectDp)
 
-private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean) {
+private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean, over: DrawScope.() -> Unit) {
     val left = (-d.insetX * density).toFloat()
     val top = (-d.insetY * density).toFloat()
     val w = (d.now.width * density).toFloat()
@@ -237,6 +262,7 @@ private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, fiel
     clipRect(left, top, left + w, top + h) {
         drawRect(paper, Offset(left, top), Size(w, h))
         content.drawContent()
+        over()
         if (shade > 0.004f) drawRect(field.copy(alpha = shade), Offset(left, top), Size(w, h))
         // The corners are ours, over the app: its own surface is square.
         val radius = CornerRadius(WINDOW_CORNER.toPx())
@@ -251,6 +277,9 @@ private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, fiel
 }
 
 internal val WINDOW_CORNER = 16.dp
+
+/** An app that takes longer to wake says so itself. */
+private const val WAKES_MS = 2_500L
 
 /** How much of the field lies over a window that would go if the line were let go now. */
 internal fun Desk.shade(id: PaneId): Float = (run?.leaving()?.get(id) ?: 0f) * 0.66f
