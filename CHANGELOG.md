@@ -21,6 +21,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Saved layouts open as a set, in Settings.
 - App windows starts by itself when you open Autobahn, once you've turned it on and while Shizuku is running. Turn off still means off. Its
   page is one step and one button, with the rest under **What is this?**
+- Settings, Notifications starts with its switches. How it all works is one step away.
 - Setting up a car leads with importing a certificate, and says before you make one that production cars will probably refuse it.
 - Touch two apps at the same time, and both get it.
 - After you move a line, apps are ready to use in about a third of a second.

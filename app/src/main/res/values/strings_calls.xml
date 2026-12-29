@@ -12,5 +12,5 @@
     <string name="call_failed">That didn’t work. Use your phone.</string>
 
     <string name="call_setting">Show calls on the car display</string>
-    <string name="call_setting_detail">Caller names appear even when locked. Answer or decline if supported. Calls interrupt Talk and readouts. Audio stays on your phone or car Bluetooth.</string>
+    <string name="call_setting_detail">Shows who’s calling, even while your phone is locked.</string>
 </resources>

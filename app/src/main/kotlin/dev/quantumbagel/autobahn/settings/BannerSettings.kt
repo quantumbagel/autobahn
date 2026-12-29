@@ -26,11 +26,11 @@ import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.ui.bannerApp
 
 /**
- * What Autobahn takes from Android's notifications, each use with a switch of its own. What Android's access covers is
- * said before the switches that need it, and what a switch lets others see is said on it.
+ * What Autobahn takes from Android's notifications, each use with a switch of its own. What a switch lets others see is said
+ * on it, and what Android's access covers over the button that asks for it. How it all works is one step away.
  */
 @Composable
-internal fun BannerSettings(restricted: Boolean, onOpenApps: () -> Unit) {
+internal fun BannerSettings(onOpenApps: () -> Unit) {
     val context = LocalContext.current
     val access = remember(context) { BannerAccess(context) }
     var enabled by remember(access) { mutableStateOf(access.enabled) }
@@ -62,15 +62,10 @@ internal fun BannerSettings(restricted: Boolean, onOpenApps: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { look() }
 
-    Body(stringResource(R.string.home_banner_access_scope))
     SettingsGroup {
-        SwitchRow(
-            stringResource(R.string.home_banner_enable), enabled, enabled || !restricted,
-            detail = listOfNotNull(
-                stringResource(R.string.home_banner_summary),
-                if (enabled) stringResource(R.string.home_banner_enabled_detail) else null,
-            ).joinToString(" "),
-        ) { use { enable(it) } }
+        SwitchRow(stringResource(R.string.home_banner_enable), enabled, detail = stringResource(R.string.home_banner_summary)) {
+            use { enable(it) }
+        }
         SwitchRow(stringResource(R.string.call_setting), calls, detail = stringResource(R.string.call_setting_detail)) {
             use { showCalls(it) }
         }
@@ -78,36 +73,37 @@ internal fun BannerSettings(restricted: Boolean, onOpenApps: () -> Unit) {
             use { showTurns(it) }
         }
     }
-    if (restricted) Body(stringResource(R.string.home_banner_park), muted = true)
-    DetailsStep(
-        stringResource(R.string.home_banner_about) + "\n\n" + stringResource(R.string.home_banner_limits),
-        label = stringResource(R.string.home_banner_help),
-    )
-    if (!enabled && !calls && !turns) return
-
+    val used = enabled || calls || turns
     val openAndroid = { unavailable = !access.openAndroidSettings() }
-    if (granted) SettingsGroup {
+    if (used && granted) SettingsGroup {
         SettingRow(
             stringResource(R.string.home_banner_access), value = stringResource(R.string.home_banner_granted),
             detail = stringResource(R.string.home_banner_revoke),
-        ) { if (!restricted) openAndroid() }
-    } else {
+        ) { openAndroid() }
+    } else if (used) {
         Body(stringResource(R.string.home_banner_needs_access))
-        PrimaryButton(stringResource(R.string.home_banner_manage), openAndroid, Modifier.fillMaxWidth(), enabled = !restricted)
+        PrimaryButton(stringResource(R.string.home_banner_manage), openAndroid, Modifier.fillMaxWidth())
     }
     if (unavailable) Body(stringResource(R.string.home_banner_unavailable))
+    DetailsStep(
+        listOf(
+            R.string.home_banner_about, R.string.home_banner_limits, R.string.home_banner_calls_about,
+            R.string.home_banner_replies_about, R.string.banner_unsorted_none,
+        ).map { stringResource(it) }.joinToString("\n\n"),
+        label = stringResource(R.string.home_banner_help),
+    )
     if (!enabled) return
 
     val privateText: @Composable () -> Unit = {
         SwitchRow(
-            stringResource(R.string.home_banner_private), includePrivate, includePrivate || !restricted,
+            stringResource(R.string.home_banner_private), includePrivate,
             detail = stringResource(R.string.home_banner_private_detail),
         ) { use { showPrivate(it) } }
     }
-    SectionTitle(stringResource(R.string.home_banner_title))
+    SectionTitle(stringResource(R.string.home_banner_shown))
     SettingsGroup {
         SwitchRow(
-            stringResource(R.string.home_banner_previews), previews, previews || !restricted,
+            stringResource(R.string.home_banner_previews), previews,
             detail = stringResource(R.string.home_banner_preview_detail),
         ) { use { showPreviews(it) } }
         if (previews) privateText()
@@ -135,14 +131,15 @@ internal fun BannerSettings(restricted: Boolean, onOpenApps: () -> Unit) {
     UnsortedApps(access)
 }
 
-/** Apps whose alerts do not say what kind they are, each with its own switch. */
+/** Apps whose alerts do not say what kind they are, each with its own switch. Nothing until there is one. */
 @Composable
 private fun UnsortedApps(access: BannerAccess) {
     val unsorted by homeBanners.unsorted.collectAsState()
     var allowed by remember(access) { mutableStateOf(access.allowedApps) }
-    SectionTitle(stringResource(R.string.banner_unsorted_title))
     val apps = remember(unsorted, access) { (unsorted + access.allowedApps).sorted() }
-    if (apps.isNotEmpty()) SettingsGroup {
+    if (apps.isEmpty()) return
+    SectionTitle(stringResource(R.string.banner_unsorted_title))
+    SettingsGroup {
         for (pkg in apps) key(pkg) {
             SwitchRow(bannerApp(pkg).label, pkg in allowed) {
                 access.allowApp(pkg, it)
@@ -150,7 +147,7 @@ private fun UnsortedApps(access: BannerAccess) {
             }
         }
     }
-    Body(stringResource(if (apps.isEmpty()) R.string.banner_unsorted_none else R.string.banner_unsorted_detail), muted = true)
+    Body(stringResource(R.string.banner_unsorted_detail), muted = true)
 }
 
 @StringRes

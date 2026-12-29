@@ -352,7 +352,7 @@ private fun PageFor(
         }
 
         SettingsPage.NOTIFICATIONS -> scrolling {
-            BannerSettings(restricted = ui.drive.homeRestricted, onOpenApps = { onOpen(SettingsPage.APP_PROFILES) })
+            BannerSettings(onOpenApps = { onOpen(SettingsPage.APP_PROFILES) })
         }
 
         // `:windows`' own page: what the mode does, live state, the command for this install, how to turn it off.
