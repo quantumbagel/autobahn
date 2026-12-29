@@ -252,6 +252,7 @@ internal class PaneSession(
             Wire.EV_LAUNCHED -> Unit
             Wire.EV_TOP -> {
                 lastTop = data.getString(Wire.KEY_COMPONENT)
+                asks(data.getBoolean(Wire.KEY_TOP_DENIED, false) && data.getBoolean(Wire.KEY_VISIBLE))
                 emit(
                     machine.topReported(
                         lastTop, data.getBoolean(Wire.KEY_VISIBLE),
@@ -414,6 +415,27 @@ internal class PaneSession(
         refresh()
     }
 
+    /** Whether a screen that is left to the person is on top, and since which report. */
+    private var asking = 0
+
+    /** An app that never showed anything of its own waits behind such a screen for good. One that passes by is given time to. */
+    private fun asks(now: Boolean) {
+        if (!now || machine.wasEverConfirmed) {
+            asking = 0
+            return
+        }
+        if (asking != 0) return
+        val mine = ++askings
+        asking = mine
+        host.post(ASKS_MS) {
+            if (asking != mine || isFinished || machine.wasEverConfirmed) return@post
+            if (opened && host.isOn()) host.close(this)
+            fail("${target.packageName} asks for something first", PaneFailure.ASKS_FIRST)
+        }
+    }
+
+    private var askings = 0
+
     private fun noteRetry(stage: PaneStage, reason: String) {
         retriesLeft--
         retries++
@@ -442,5 +464,10 @@ internal class PaneSession(
         } else {
             refresh()
         }
+    }
+
+    private companion object {
+        /** Longer than a screen of Android's that only passes by. */
+        const val ASKS_MS = 1_500L
     }
 }

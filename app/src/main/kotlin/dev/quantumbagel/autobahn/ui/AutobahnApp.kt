@@ -297,6 +297,7 @@ fun paneFailureText(f: dev.quantumbagel.autobahn.windows.pane.PaneFailure): Int 
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED -> R.string.pane_failure_not_attached
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.PROTECTED -> R.string.pane_failure_protected
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.NO_FRAME -> R.string.pane_failure_no_frame
+    dev.quantumbagel.autobahn.windows.pane.PaneFailure.ASKS_FIRST -> R.string.window_asks_detail
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_CONFIRMED -> R.string.pane_failure_not_confirmed
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.REQUEST_FAILED -> R.string.pane_failure_request_failed
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.COMPANION_GONE -> R.string.pane_failure_companion_gone

@@ -4,6 +4,8 @@
     <!-- What a window says when it can't show its app. The app's name is above it. -->
     <string name="window_failed">Couldn\'t start this app</string>
     <!-- The app marked its screen as not to be shown on other displays. -->
+    <string name="window_asks">This app asks for permission first</string>
+    <string name="window_asks_detail">Answer it on your phone, then try again.</string>
     <string name="window_protected">This app can\'t be shown in a window</string>
     <string name="pane_failure_protected">The app doesn\'t allow it.</string>
 

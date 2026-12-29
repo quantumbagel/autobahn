@@ -72,6 +72,13 @@ object WindowCovers {
             secondAction = if (render.failed) CoverAction.TRY_AGAIN else CoverAction.BACK,
         )
 
+        render.show == AppPaneShow.LIVE && render.failure == PaneFailure.ASKS_FIRST -> WindowCover(
+            R.string.window_asks,
+            detail = R.string.window_asks_detail,
+            action = CoverAction.OPEN_ON_PHONE,
+            secondAction = CoverAction.TRY_AGAIN,
+        )
+
         render.show == AppPaneShow.LIVE && render.failed -> WindowCover(
             R.string.window_failed,
             detail = render.failure?.let(::paneFailureText),

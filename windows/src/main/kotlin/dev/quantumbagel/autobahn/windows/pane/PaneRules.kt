@@ -27,6 +27,12 @@ enum class PaneFailure {
     /** The app forbids being shown outside a secure display (its window is marked secure): Android draws black instead. */
     PROTECTED,
 
+    /**
+     * Before it showed anything of its own the app asked for something on a screen that is left to the person (a permission, say). It can't be
+     * answered here, so there is nothing to wait for.
+     */
+    ASKS_FIRST,
+
     /** Anything else. */
     OTHER,
 }
