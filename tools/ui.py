@@ -27,8 +27,10 @@ DISPLAYS = {
     "tablet": (1280, 800, 160),
     "wide": (1744, 720, 240),
 }
-HOME = "Divider between Clock and Media"
-APPS = "sheet_apps"
+# Two windows have a line between them, which is there on Home only. New set is there in the set view only.
+HOME = "Window sizes"
+SETS = "New set"
+HOSTED = {"Clock": "com.android.deskclock", "Files": "com.android.documentsui"}
 
 
 def adb(serial):
@@ -375,125 +377,94 @@ class Journey:
             self.folder = folder
 
 
-def setup(j, layout=False):
+def setup(j):
+    """A first run on this device, then Clock and Files beside each other."""
     if j.shell(f"pm clear {PACKAGE}") != "Success":
         raise RuntimeError("Could not reset Autobahn on emulator")
     j.shell(f"am start -W -n {PACKAGE}/.MainActivity")
     j.wait("setup_where_device", seconds=30)
     j.shot("start")
-    tile = "setup_layout_one_app" if layout else "setup_layout_clock_media"
-    j.step("device", "setup_where_device", "setup_primary", record=False)
-    if not find(j.nodes, tile):
-        x, y = j.point("setup_layout_clock_media")
-        j.step(
-            "scroll",
-            (x, j.box("setup_primary")[1] - 24),
-            tile,
-            hold=450,
-            end=(x, y // 2),
-            record=False,
-        )
-    j.step("starter", tile, "Open Home", record=False)
-    j.step("home", "setup_primary", "Empty window" if layout else HOME, record=False)
+    j.step("device", "setup_where_device", "Open an app", record=False)
+    j.step("first", "Open an app", SETS, record=False)
+    for name, pkg in HOSTED.items():
+        if name != "Clock":
+            j.step("apps", "Apps", SETS, record=False)
+        j.step("open-" + name, name, "Apps", hosted=pkg, record=False)
+    j.wait(HOME)
 
 
 def apps(j):
-    j.step("open-home", "Home", APPS)
-    w, h = j.info["size"]
-    full = j.box(APPS) == (j.box("Home")[2], 0, w, h)
-    j.step("home", "Home", HOME)
-    actions = [("back", "Back"), ("system", "KEY_BACK")]
-    if full:
-        print("Apps fills the dashboard: no outside tap available", flush=True)
-        j.steps[0]["outside"] = "unavailable: full page"
-    else:
-        actions.append(("outside", None))
-    for name, action in [*actions, ("close", "Close")]:
-        j.step("open-" + name, "Home", APPS)
-        if action is None:
-            l, t, r, b = j.box("sheet_scrim")
-            left, top, right, bottom = j.box(APPS)
-            gaps = [
-                (l, t, left, b),
-                (right, t, r, b),
-                (l, t, r, top),
-                (l, bottom, r, b),
-            ]
-            action = center(max(gaps, key=lambda g: min(g[2] - g[0], g[3] - g[1])))
+    for name, action in (("close", "Close"), ("system", "KEY_BACK"), ("set", "Files and Clock, here now")):
+        j.step("open-" + name, "Apps", SETS)
+        if isinstance(action, str) and action.endswith("here now") and not find(j.nodes, action):
+            action = "Clock and Files, here now"
         j.step(name, action, HOME)
 
 
 def interrupt(j):
-    j.step(
-        "close-opening", "Home", HOME, then="Back", delay=round(75 * j.info["scale"])
-    )
-    j.step("open", "Home", APPS)
-    j.step("reopen", "Home", APPS, then="Home", delay=35)
-    j.step("mid-close", "Home", APPS, then="Home", delay=round(65 * j.info["scale"]))
-    j.step("reset", "Close", HOME)
-    j.step("double", "Home", HOME, then="Home", delay=60)
-    taps = 5
-    j.step("burst", "Home", APPS if taps % 2 else HOME, repeat=taps, delay=75)
-    j.step("finish", "Home", HOME)
+    # The two buttons share a place, so one point is Apps and Close in turn.
+    point = j.point("Apps")
+    scale = j.info["scale"]
+    j.step("close-opening", point, HOME, then=point, delay=round(75 * scale))
+    j.step("open", point, SETS)
+    j.step("reopen", point, SETS, then=point, delay=35)
+    j.step("mid-close", point, SETS, then=point, delay=round(65 * scale))
+    j.step("reset", point, HOME)
+    j.step("double", point, HOME, then=point, delay=60)
+    j.step("burst", point, SETS, repeat=5, delay=75)
+    j.step("finish", point, HOME)
 
 
-def hosted(j):
-    clock = "Window controls for Clock"
-    j.step("apps", "Home", APPS)
-    j.step("choose-clock", "Clock", "Replace Clock with Clock")
-    j.step("place", "Replace Clock with Clock", clock, hosted="com.android.deskclock")
-    j.step("over-clock", "Home", APPS)
-    j.step("uncover", "Home", clock)
-    j.step("reopen", "Home", APPS)
-    j.step("choose-files", "Files", "Temporary window")
-    j.step(
-        "temporary",
-        "Temporary window",
-        "Show window controls",
-        hosted="com.android.documentsui",
-    )
-    j.step("return", "Home", clock)
+def sets(j):
+    j.step("apps", "Apps", SETS)
+    j.step("new", SETS, "Pick an app")
+    j.step("alone", "Files, open", "Last set", hosted=HOSTED["Files"])
+    j.step("last", "Last set", HOME, hosted=HOSTED["Clock"])
+    if j.info["display"] != "phone":
+        # Along the edge, a little less than the display is high: to the next set, and back.
+        x = j.point("Last set")[0]
+        h = j.info["size"][1]
+        for name, a, b, expect in (("next", 0.8, 0.25, "Undo"), ("previous", 0.25, 0.8, HOME)):
+            j.step(name, (x, round(h * a)), HOME if expect == HOME else "Last set", hold=300, end=(x, round(h * b)))
+    j.step("list", "Apps", SETS)
+    j.step("open-apps", "Open", "Close Files")
 
 
 def panels(j):
-    j.step("apps", "Home", APPS)
-    status = next(
-        (n for names, _ in j.nodes for n in names if n.endswith(", Notifications")),
-        None,
-    )
-    if not status:
-        j.missing("rail status")
-    j.step("center", status, "Control Center")
-    j.step("center-back", "Back", HOME)
-    j.step("apps-again", "Home", APPS)
-    j.step("overview", "Overview", "sheet_overview")
-    j.step("overview-back", "KEY_BACK", APPS)
-    j.step("home", "Home", HOME)
-    j.step("shortcut", "Overview", "sheet_overview")
-    j.step("shortcut-back", "KEY_BACK", HOME)
+    def status():
+        j.wait("Apps")
+        return next((n for names, _ in j.nodes for n in names if n.endswith(", Notifications")), None) or j.missing("the time")
+
+    j.step("center", status(), "Set up notifications")
+    j.step("center-back", "KEY_BACK", HOME)
+    j.step("again", status(), "Set up notifications")
+    j.step("outside", "Outside the panel", HOME)
 
 
 def settings(j):
-    j.step("apps", "Home", APPS)
-    j.step("settings", "Autobahn settings", "Your dashboard")
+    j.step("apps", "Apps", SETS)
+    j.step("settings", "Autobahn", "Your dashboard")
     j.step("appearance", "Appearance", "Theme")
     if j.step("back", "KEY_BACK", ["Your dashboard", HOME]) != HOME:
         j.step("back-again", "KEY_BACK", HOME)
 
 
 def layout(j):
-    j.step("overview", "Overview", "sheet_overview")
-    j.step("pair", "Clock and media", HOME)
     x, y = j.point(HOME)
-    right = j.box("Media")[2]
-    j.step("resize", HOME, HOME, hold=750, end=(x + (right - x) // 5, y))
+    w = j.info["size"][0]
+    j.step("resize", HOME, HOME, hold=450, end=(x + (w - x) // 3, y))
     if j.point(HOME)[0] <= x:
-        raise RuntimeError("Divider did not move right")
-    j.step("review", "Overview", "Save as new")
-    j.step("name", "Save as new", "Save")
-    j.step("save", "Save", HOME)
-    j.step("verify", "Overview", "Showing now")
-    j.step("home", "Home", HOME)
+        raise RuntimeError("The line did not move right")
+    j.step("sizes", HOME, "Even")
+    j.step("even", "Even", HOME)
+    j.step("apps", "Apps", SETS)
+    j.step("settings", "Autobahn", "Your dashboard", record=False)
+    j.step("dashboard", "Dashboard", "Layouts", record=False)
+    j.step("layouts", "Layouts", "Save what's on screen")
+    j.step("name", "Save what's on screen", "Save")
+    j.step("save", "Save", "Files, Clock")
+    j.step("choose", "Files, Clock", "Open as a set")
+    j.step("open", "Open as a set", HOME)
 
 
 def car(j):
@@ -524,7 +495,7 @@ def car(j):
         display = reply[0]
         if (display.width, display.height) != (1744, 720):
             raise RuntimeError(f"Unexpected car picture: {display}")
-        j.wait(HOME)
+        j.wait("Apps")
         if (send("pulse", "unknown") or (None,))[0] != display:
             raise RuntimeError("Simulated display changed before capture")
         record_pair(j, display)
@@ -536,7 +507,7 @@ def car(j):
         entry.update(extract(j.folder / (entry["step"] + ".mp4")))
     if len(json.loads((j.folder / j.steps[0]["frames"]).read_text())["on_sheets"]) < 3:
         raise RuntimeError(
-            "No car movement captured; inspect the car movie and rail position"
+            "No car movement captured; inspect the car movie and where Apps is"
         )
 
 
@@ -584,7 +555,7 @@ os.execvp('adb', cmd + args)
             with subprocess.Popen(
                 j.command + ["shell", "screenrecord", "--time-limit", "6", remote]
             ) as phone:
-                # Private car windows aren't in uiautomator. The wide profile has a fixed left rail.
+                # Private car windows aren't in uiautomator. Apps is the last place on the edge, at the left.
                 tap = f"input -d {display.number} tap {display.x + 72} {display.y + display.height - 52}"
                 time.sleep(0.65)
                 start = time.monotonic()
@@ -614,19 +585,8 @@ os.execvp('adb', cmd + args)
 def divider(j):
     if j.info["display"] != "wide":
         raise ValueError("The divider throws are calibrated for --display wide")
-    apps = {"Clock": "com.android.deskclock", "Files": "com.android.documentsui"}
-    seam = "Divider between Clock and Files"
-    for name, tile in (("Clock", "Clock"), ("Files", "Media")):
-        replace = f"Replace {tile} with {name}"
-        j.step("open-" + name, "Home", APPS, record=False)
-        j.step("choose-" + name, name, replace, record=False)
-        j.step(
-            "place-" + name,
-            replace,
-            seam if name == "Files" else HOME,
-            hosted=apps[name],
-            record=False,
-        )
+    apps = HOSTED
+    seam = HOME
 
     def processes():
         pids = {name: j.shell("pidof " + pkg) for name, pkg in apps.items()}
@@ -697,7 +657,7 @@ def divider(j):
 
 JOURNEYS = {
     f.__name__: f
-    for f in (apps, interrupt, panels, settings, layout, hosted, divider, car)
+    for f in (apps, interrupt, sets, panels, settings, layout, divider, car)
 }
 
 
@@ -761,13 +721,8 @@ def capture(args, folder):
                     }
                     j = Journey(command, folder / display / f"{scale:g}x", info)
                     for i, name in enumerate(args.journeys):
-                        if not i or name == "layout":
-                            j.run(
-                                "setup-" + name,
-                                lambda driver, single=name == "layout": setup(
-                                    driver, single
-                                ),
-                            )
+                        if not i or name in ("sets", "layout"):
+                            j.run("setup-" + name, setup)
                         j.run(name, JOURNEYS[name])
 
 
@@ -848,7 +803,7 @@ def main():
     if "layout" in args.journeys and (
         args.journeys[-1] != "layout" or "phone" in args.display
     ):
-        parser.error("Run layout last on a landscape display for side-by-side windows")
+        parser.error("Run layout last, on a landscape display")
     if not all(0 < s <= 10 for s in args.scale) or not 0 < args.font <= 3:
         parser.error("Use animation scales in (0,10] and font in (0,3]")
     capture(args, args.folder)
