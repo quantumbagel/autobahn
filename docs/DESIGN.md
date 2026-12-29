@@ -225,6 +225,9 @@ it for a car. The window says why in one line and offers Install and Choose anot
 the phone and the window says so. The layout is also kept while App windows is off, but its [setup page](#app-windows-first)
 stands in front of Home.
 
+Many apps ask for a permission before they show anything. Those questions can't be answered in a window, so after a moment the window says so
+and offers to open the app on the phone. Try again then starts it here.
+
 ## Sets for the phone and for each car
 
 The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts
