@@ -147,6 +147,7 @@ python3 tools/api-level-check.py --self-test
 python3 tools/api-level-check.py
 
 python3 -B tools/test_headunit.py
+python3 -B tools/test_ui.py
 python3 -B tools/test_release.py
 python3 tools/release.py --verify app/build/outputs/apk/release/app-release-unsigned.apk
 

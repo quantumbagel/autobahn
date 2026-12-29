@@ -39,6 +39,9 @@ Run commands from the repository root. See [prerequisites](README.md#prerequisit
 
 - Markdown: `python3 tools/check-docs.py`.
 - JVM module: `./gradlew :core:test`. Android unit tests: `./gradlew :app:testDebugUnitTest`. Substitute the owning module.
+- UI, navigation or motion: record the affected journey before and after with [`tools/ui.py`](tools/README.md) on an
+  emulator, look at the frames at normal and slowed speed, and interrupt the movement. A passing build doesn't show that
+  it looks right. Emulator timing says nothing about smoothness on a real device.
 - Before committing cross-module changes: `tools/check.sh` (`--offline` with a populated cache). Don't weaken the checks.
 - Device tests are separate and may replace app data. Get approval before running them and follow the order and
   precautions in [tools/check.sh](tools/check.sh). Report what ran, what failed and what remains unverified.
