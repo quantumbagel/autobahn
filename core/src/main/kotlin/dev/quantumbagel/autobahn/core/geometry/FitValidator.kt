@@ -129,7 +129,7 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
             add(
                 ScreenProblem(
                     ProblemCode.RAIL_CROWDED,
-                    "The rail holds at most ${solved.rail.pinLimit} apps on ${profile.name}.",
+                    "At most ${solved.rail.pinLimit} apps can be pinned on ${profile.name}.",
                     profile = profile.name,
                 ),
             )

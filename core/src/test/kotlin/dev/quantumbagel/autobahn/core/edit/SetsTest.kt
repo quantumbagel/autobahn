@@ -129,4 +129,36 @@ class SetsTest {
         assertEquals("opened again it is the same set", 2, e.live.allSets.size)
         assertEquals(e.live.layout.ids.toSet(), e.live.layout.portrait!!.leaves().toSet<PaneId>())
     }
+
+    /** The assistant and automations say what to show, not where every window goes. An app stays one app for them too. */
+    @Test
+    fun whatIsAskedForByNameIsTheAppThatIsOpenAlready() {
+        val e = editor()
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val first = e.live.sets.current
+        e.run(EditOp.NewSet(mail))
+
+        e.run(EditOp.AddPane(notes))
+        assertEquals("a new app takes nobody's id", setOf("maps", "music", "mail", "notes"), e.open())
+        e.run(EditOp.AddPane(music))
+        assertEquals("it is in another set, so that is where it goes", first, e.live.sets.current)
+        assertEquals(setOf("maps", "music", "mail", "notes"), e.open())
+        assertEquals(4, e.live.openPanes.size)
+
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        e.run(EditOp.AddPane(music, beside = e.live.paneIdFor(mail)))
+        assertEquals("beside something here, it comes here", setOf("mail", "notes", "music"), e.shown().toSet())
+        assertEquals("and is the same app", 2, e.live.allSets.count { it.layout.panes.any { pane -> pane.id == e.live.paneIdFor(music) } })
+
+        e.run(EditOp.CloseApp(e.live.paneIdFor(notes)))
+        e.run(EditOp.ReplaceContent(e.live.paneIdFor(music), notes))
+        assertEquals("replaced here, not in the other set", setOf("maps", "music", "mail", "notes"), e.open())
+        assertEquals(setOf("mail", "notes"), e.shown().toSet())
+
+        // Closed by the assistant it is closed in both sets, as with a finger.
+        e.run(EditOp.AddPane(music, beside = e.live.paneIdFor(mail)))
+        e.run(EditOp.ClosePane(e.live.paneIdFor(music)))
+        assertEquals(setOf("maps", "mail", "notes"), e.open())
+    }
 }

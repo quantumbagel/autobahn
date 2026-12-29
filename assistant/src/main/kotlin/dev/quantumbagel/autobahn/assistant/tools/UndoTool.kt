@@ -43,7 +43,7 @@ class LayoutUndoTool(
 ) : LayoutTool(host, log), ChangeAware {
     override val name = "layout_undo"
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, rail, theme, a layout's name and playback, on every display it changed. Call it once for \"undo that\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, buttons, theme, a layout's name and playback, on every display it changed. Call it once for \"undo that\"; it says what could not be undone."
     override val params = listOf(baseRevisionParam)
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */

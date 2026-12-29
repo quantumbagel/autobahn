@@ -272,12 +272,12 @@ object ScreenRules {
             add(
                 ScreenProblem(
                     ProblemCode.RAIL_CROWDED,
-                    "The rail holds at most ${ScreenLimits.MAX_SHORTCUTS} shortcuts besides Home and Talk."
+                    "At most ${ScreenLimits.MAX_SHORTCUTS} apps can be pinned."
                 )
             )
         }
         rail.shortcuts.groupBy { it.packageName }.filter { it.value.size > 1 }.keys.forEach {
-            add(ScreenProblem(ProblemCode.STRUCTURE, "$it is pinned to the rail twice."))
+            add(ScreenProblem(ProblemCode.STRUCTURE, "$it is pinned twice."))
         }
         rail.shortcuts.filterNot { ScreenLimits.PACKAGE_NAME.matches(it.packageName) }.forEach {
             add(ScreenProblem(ProblemCode.VALUE, "${it.packageName} isn't a valid app."))

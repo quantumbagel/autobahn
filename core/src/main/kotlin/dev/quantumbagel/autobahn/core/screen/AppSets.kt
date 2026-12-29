@@ -52,7 +52,10 @@ private fun PaneContent.sameThingAs(other: PaneContent): Boolean = when (this) {
 
 /** The id [content] has or would get: the one it is open under, else a free one. */
 fun ScreenDocument.paneIdFor(content: PaneContent): PaneId =
-    openPanes.firstOrNull { it.content.sameThingAs(content) }?.id ?: freeId(openPanes.map { it.id } + layout.ids)
+    openPanes.firstOrNull { it.content.sameThingAs(content) }?.id ?: freshId()
+
+/** An id that nothing open has, in this set or another. */
+internal fun ScreenDocument.freshId(): PaneId = freeId(openPanes.map { it.id } + layout.ids)
 
 private fun freeId(taken: Collection<PaneId>): PaneId = generateSequence(1) { it + 1 }.map { PaneId("p$it") }.first { it !in taken }
 
@@ -88,7 +91,7 @@ private fun ScreenDocument.showing(set: AppSet, others: List<AppSet>, at: Int, p
 ).rested()
 
 /** Apps that fell out of every set rest, and those that are in one don't. The oldest are let go of when there are too many. */
-private fun ScreenDocument.rested(gone: List<Pane> = emptyList()): ScreenDocument {
+internal fun ScreenDocument.rested(gone: List<Pane> = emptyList()): ScreenDocument {
     val inSets = (layout.ids + sets.others.flatMap { it.layout.ids }).toSet()
     val apps = (sets.resting + gone.filter { it.content is PaneContent.App }).filter { it.id !in inSets }
         .asReversed().distinctBy { it.id }.asReversed()
@@ -135,6 +138,25 @@ internal fun ScreenDocument.movingSet(id: Int, to: Int): ScreenDocument? {
     if (from < 0) return null
     all.add(to.coerceIn(0, all.lastIndex), all.removeAt(from))
     return copy(sets = sets.copy(others = all.filter { it.id != sets.current }, at = all.indexOfFirst { it.id == sets.current }))
+}
+
+/**
+ * [content] in the window [id] of the set on screen. The window stays the one it is, unless another set knows it, or already knows
+ * [content], by another: an app has one id wherever it is.
+ */
+internal fun ScreenDocument.replacing(id: PaneId, content: PaneContent): ScreenDocument {
+    val there = layout.content(id)
+    val open = openPanes.firstOrNull { it.content.sameThingAs(content) }?.id?.takeIf { it !in layout.ids }
+    val now = if (there?.sameThingAs(content) == true) id else open ?: if (sets.others.any { id in it.layout.ids }) freshId() else id
+    if (now == id) return copy(layout = layout.withContent(id, content))
+    fun rename(node: LayoutNode): LayoutNode = when (node) {
+        is LayoutNode.Leaf -> if (node.pane == id) node.copy(pane = now) else node
+        is LayoutNode.Split -> node.copy(children = node.children.map(::rename))
+    }
+    return copy(
+        layout = layout.copy(panes = layout.panes.map { if (it.id == id) Pane(now, content) else it }).mapArrangements(::rename),
+        fullscreen = fullscreen?.let { if (it == id) now else it }, sets = sets.copy(ground = sets.ground?.let { if (it == id) now else it }),
+    ).rested()
 }
 
 private fun ScreenLayout.leaving(id: PaneId): ScreenLayout? =

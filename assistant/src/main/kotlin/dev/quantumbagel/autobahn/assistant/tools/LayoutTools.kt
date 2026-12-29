@@ -203,7 +203,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
 class LayoutDescribeTool(private val host: DashboardHost) : Tool {
     override val name = "layout_describe"
     override val description =
-        "Use for questions about what's on screen, even if the context shows panes. Returns each pane's id, content, position, size, visibility, minimized state and focus, plus the display, revision, saved screen names, rail edge, pinned apps and theme."
+        "Use for questions about what's on screen, even if the context shows panes. Returns each pane's id, content, position, size, visibility, minimized state and focus, plus the display, revision, saved screen names, the buttons' edge, pinned apps and theme."
     override val params = emptyList<Param>()
     override val capability = ToolCapability.LAYOUT
     override val sensitivity = Sensitivity.READ

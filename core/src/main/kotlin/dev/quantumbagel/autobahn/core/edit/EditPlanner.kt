@@ -25,8 +25,13 @@ import dev.quantumbagel.autobahn.core.screen.closing
 import dev.quantumbagel.autobahn.core.screen.dockings
 import dev.quantumbagel.autobahn.core.screen.movingSet
 import dev.quantumbagel.autobahn.core.screen.nodeAt
+import dev.quantumbagel.autobahn.core.screen.freshId
+import dev.quantumbagel.autobahn.core.screen.openPanes
+import dev.quantumbagel.autobahn.core.screen.freshId
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
+import dev.quantumbagel.autobahn.core.screen.replacing
+import dev.quantumbagel.autobahn.core.screen.rested
 import dev.quantumbagel.autobahn.core.screen.pathOf
 import dev.quantumbagel.autobahn.core.screen.reweighted
 import dev.quantumbagel.autobahn.core.screen.spans
@@ -112,7 +117,7 @@ internal class EditPlanner(
         val shape = profile.shape
         return when (op) {
             is EditOp.ReplaceContent -> ifShown(live, op.pane) {
-                val plain = live.copy(layout = layout.withContent(op.pane, normalize(op.content)))
+                val plain = live.replacing(op.pane, normalize(op.content))
                 val sized = if (fits(plain)) null else room.reflowed(plain, displays)?.takeIf(fits)
                 Plan.Ready(sized ?: plain, EditKind.DETAILED)
             }
@@ -151,7 +156,10 @@ internal class EditPlanner(
 
             is EditOp.AddPane -> addPane(op, live, profile, displays, fits)
             is EditOp.ClosePane -> ifPane(live, op.pane) {
-                val doc = if (layout.shownPanes.singleOrNull()?.id == op.pane) {
+                val doc = if (live.sets.others.isNotEmpty() && layout.content(op.pane) is PaneContent.App) {
+                    // An app is one app: closed here it is closed in every set.
+                    live.closing(op.pane)
+                } else if (layout.shownPanes.singleOrNull()?.id == op.pane) {
                     live.copy(layout = layout.withContent(op.pane, PaneContent.Empty))
                 } else {
                     live.copy(
@@ -459,12 +467,16 @@ internal class EditPlanner(
         val layout = live.layout
         if (op.beside != null && layout.content(op.beside) == null) return Plan.Refused("That window isn't in this layout.")
         if (layout.isMinimized(op.beside)) return Plan.Refused("That window is minimized. Restore it first.")
-        val id = op.newPane ?: nextPaneId(layout)
+        // An app is one app, whichever set it is in. Asked for by itself it is gone to; beside something here, it comes here too.
+        val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
+        val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }
+        if (home != null) return Plan.Ready(live.visiting(home.id)!!, EditKind.SIMPLE, step = false)
+        val id = known ?: op.newPane ?: live.freshId()
         if (layout.content(id) != null) return Plan.Refused("There's already a window with that id.")
         // Every arrangement the document has gets the pane, so each keeps every pane.
         val pane = Pane(id, normalize(op.content))
         val next = layout.copy(panes = layout.panes + pane).mapArrangements { it.withPaneBeside(op.beside, id, op.side) }
-        val asked = withPairing(live.copy(layout = next, fullscreen = null), profile, id)
+        val asked = withPairing(live.copy(layout = next, fullscreen = null).rested(), profile, id)
         val most = displays.minOfOrNull { it.maxWindows } ?: profile.maxWindows
         if (layout.panes.size >= most) {
             val close = room.smallestFirst(live, profile).firstOrNull()?.let { " Close ${fit.label(it.content)} first." }
@@ -475,7 +487,7 @@ internal class EditPlanner(
             return Plan.Ready(asked, EditKind.DETAILED)
         }
         val wanted = WindowRoom.Wanted(pane, op.beside, op.side)
-        val placed = room.add(live, wanted, displays)?.let { doc -> withPairing(doc, profile, id).takeIf(fits) ?: doc }
+        val placed = room.add(live, wanted, displays)?.let { doc -> doc.rested().let { withPairing(it, profile, id).takeIf(fits) ?: it } }
         return when {
             placed != null && fits(placed) -> Plan.Ready(placed, EditKind.DETAILED)
             askedFits -> Plan.Ready(asked, EditKind.DETAILED)
@@ -541,7 +553,7 @@ internal class EditPlanner(
     private fun pin(op: EditOp.PinShortcut, live: ScreenDocument): Plan {
         if (!ScreenLimits.PACKAGE_NAME.matches(op.packageName)) return Plan.Refused("That isn't a valid app.")
         val shortcuts = live.rail.shortcuts
-        if (shortcuts.any { it.packageName == op.packageName }) return Plan.Refused("${op.label ?: op.packageName} is already on the rail.")
+        if (shortcuts.any { it.packageName == op.packageName }) return Plan.Refused("${op.label ?: op.packageName} is pinned already.")
         val at = (op.index ?: shortcuts.size).coerceIn(0, shortcuts.size)
         val next = shortcuts.toMutableList().apply { add(at, Shortcut(op.packageName, op.label)) }
         return Plan.Ready(live.copy(rail = live.rail.copy(shortcuts = next)), EditKind.DETAILED)
@@ -549,11 +561,11 @@ internal class EditPlanner(
 
     private fun unpin(op: EditOp.UnpinShortcut, live: ScreenDocument): Plan {
         if (op.itemId == RailItem.Home.id || op.itemId == RailItem.Back.id || op.itemId == RailItem.Talk.id) {
-            return Plan.Refused("Home, Back and Talk stay on the rail.")
+            return Plan.Refused("Home, Back and Talk can't be unpinned.")
         }
         val pkg = op.itemId.removePrefix(RailItem.APP_PREFIX)
         if (!op.itemId.startsWith(RailItem.APP_PREFIX) || live.rail.shortcuts.none { it.packageName == pkg }) {
-            return Plan.Refused("That shortcut isn't on the rail.")
+            return Plan.Refused("That app isn't pinned.")
         }
         return Plan.Ready(
             live.copy(rail = live.rail.copy(shortcuts = live.rail.shortcuts.filterNot { it.packageName == pkg })),
@@ -564,9 +576,5 @@ internal class EditPlanner(
     companion object {
         private const val DIVIDER_GONE = "That divider isn't there anymore."
         private const val NO_ROOM = "No room to resize these windows here."
-
-        /** The first free `p<n>` id, so generated ids are deterministic. */
-        fun nextPaneId(layout: ScreenLayout): PaneId =
-            generateSequence(1) { it + 1 }.map { PaneId("p$it") }.first { layout.content(it) == null }
     }
 }

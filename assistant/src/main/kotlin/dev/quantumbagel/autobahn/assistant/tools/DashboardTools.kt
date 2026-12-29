@@ -24,13 +24,13 @@ import kotlinx.serialization.json.JsonPrimitive
 // What a person can do to the dashboard by touch beyond its windows: the rail, the theme, a layout's name, a window along
 // an edge or out of the way. Each is one `:core` edit, like the tools in LayoutTools.kt.
 
-/** The sides of the screen as people say them. The rail and the windows are placed from the left. */
+/** The sides of the screen as people say them. The buttons and the windows are placed from the left. */
 private val EDGES = mapOf("left" to Side.START, "right" to Side.END, "top" to Side.TOP, "bottom" to Side.BOTTOM)
 
-/** Pins an app to the rail, or takes its pin away. */
+/** Has an app come first in Apps, beside the sets, or not any more. */
 class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "rail_pin"
-    override val description = "Pin an app to the rail, or remove its pin."
+    override val description = "Pin an app so that it comes first in Apps, or remove its pin."
     override val params = listOf(
         Param("app", ParamType.STRING, "The app.", ref = RefKind.APP),
         Param("remove", ParamType.BOOLEAN, "True to unpin it.", required = false),
@@ -42,21 +42,21 @@ class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host
         val remove = args.bool("remove") == true
         val pinned = host.editor.live.rail.shortcuts.any { it.packageName == app.packageName }
         if (pinned != remove) return ctx.result(
-            this, ResultStatus.EMPTY, if (remove) "${app.label} isn't on the rail." else "${app.label} is already on the rail.",
+            this, ResultStatus.EMPTY, if (remove) "${app.label} isn't pinned." else "${app.label} is pinned already.",
         )
         val op = if (remove) EditOp.UnpinShortcut(RailItem.APP_PREFIX + app.packageName) else EditOp.PinShortcut(app.packageName, app.label)
         return edit(
             ctx, args, op, mapOf("app" to JsonPrimitive(app.packageName), "pinned" to JsonPrimitive(!remove)),
-            done = if (remove) "${app.label} is no longer on the rail" else "${app.label} is pinned to the rail",
+            done = if (remove) "${app.label} isn't pinned any more" else "${app.label} now comes first in Apps",
         )
     }
 }
 
-/** Which edge the rail is on. */
+/** Which side of the display Autobahn's own buttons are on. */
 class RailPositionTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "rail_position"
     override val description =
-        "Move the rail (the bar with Home, Back, Talk and the pinned apps) to an edge, or let it follow the display's shape."
+        "Move Autobahn's own buttons (the strip with the time, Talk and Apps) to a side of the screen, or let them follow the display's shape."
     override val params = listOf(
         Param("edge", ParamType.STRING, "The edge.", allowed = EDGES.keys.toList() + "automatic"),
         baseRevisionParam,
@@ -65,14 +65,14 @@ class RailPositionTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val edge = args.string("edge")!!.lowercase()
         val facts = mapOf("edge" to JsonPrimitive(edge))
-        val side = EDGES[edge] ?: return edit(ctx, args, EditOp.UseDefaultDock, facts, done = "The rail follows the display's shape")
-        return edit(ctx, args, EditOp.SetDockPosition(DockPosition.valueOf(side.name)), facts, done = "The rail moved to the $edge")
+        val side = EDGES[edge] ?: return edit(ctx, args, EditOp.UseDefaultDock, facts, done = "The buttons follow the display's shape")
+        return edit(ctx, args, EditOp.SetDockPosition(DockPosition.valueOf(side.name)), facts, done = "The buttons moved to the $edge")
     }
 }
 
 /**
  * Day, night, high contrast, or by the light, on the display asked from alone, as an automation's `set_theme` does it.
- * The accent colour, text size and background stay as they are.
+ * The accent colour and text size stay as they are.
  */
 class ThemeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "theme_set"
