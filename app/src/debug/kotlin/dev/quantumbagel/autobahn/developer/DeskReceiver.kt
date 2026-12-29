@@ -94,6 +94,10 @@ class DeskReceiver : BroadcastReceiver() {
             "home" -> if (KeyCode.HOME in session.profile.keycodes) sim.key(KeyCode.HOME) else return "error:no-home"
             "back" -> sim.key(KeyCode.BACK)
             "talk" -> sim.key(KeyCode.SEARCH)
+            // The knob: so many steps one way or the other, a press, and a press that is held.
+            "turn" -> sim.turn(value?.toIntOrNull()?.takeIf { it in -24..24 } ?: return "error:turn")
+            "press" -> sim.key(KeyCode.DPAD_CENTER)
+            "hold" -> sim.key(KeyCode.DPAD_CENTER, holdMillis = 900)
             else -> return "error:operation"
         }
         val decision = when (app.deviceMonitor.decision.value) {

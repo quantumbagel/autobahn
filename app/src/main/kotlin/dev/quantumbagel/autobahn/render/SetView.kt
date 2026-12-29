@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -54,7 +57,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -181,8 +183,12 @@ internal fun SetView(
     actions: SetActions, target: Double, modifier: Modifier = Modifier,
 ) {
     val title = stringResource(R.string.sets_view)
-    Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }) {
-        for (set in sets) key(set.id) { SetMarks(set, plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target) }
+    // The knob starts on the set that is on screen, and goes back to where it was when this closes.
+    val here = remember { FocusRequester() }
+    val inside = remember { FocusRequester() }
+    if (strip.open) FocusSurface(here, inside)
+    Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
+        for (set in sets) key(set.id) { SetMarks(set, plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here) }
         Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null))
         if (strip.listing) OpenApps(strip, plan, run, apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
@@ -193,6 +199,7 @@ internal fun SetView(
 @Composable
 private fun SetMarks(
     set: AppSet, contents: List<PaneContent>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
+    focus: FocusRequester,
 ) {
     val palette = LocalPalette.current
     val here = set.id == strip.current
@@ -218,7 +225,7 @@ private fun SetMarks(
         alpha = strip.farness() * strip.shown(set.id) * clear
     }
     Pressed(
-        RectDp(0.0, 0.0, w, h), Modifier.follow(false), stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
+        RectDp(0.0, 0.0, w, h), Modifier.follow(false).then(if (here) Modifier.focusRequester(focus) else Modifier).whenFocused { strip.run.to(0.0); strip.show(set.id, plan) }, stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
         onHold = { actions.holdSet(set.id) }, tag = "set_${set.id}", quiet = true,
     ) {
         if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
@@ -299,9 +306,17 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         translationX = ((to - start) * density).toFloat()
     }
     val taken = actions.taken
+    val wide = if (tight) 72.0 else 148.0
+    val ground = if (plan.dock == DockPosition.END) run.view.right - wide else c.right - wide - 4
     if (strip.picking || taken != null) Box(
-        Modifier.layoutId(RectDp(start, y, 220.0, HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp), contentAlignment = Alignment.CenterStart,
-    ) { Text(if (taken == null) stringResource(R.string.sets_pick) else stringResource(R.string.sets_put, taken.label), style = large, color = ink, maxLines = 1) }
+        Modifier.layoutId(RectDp(start, y, maxOf(TAB_DP, ground - maxOf(start, c.x + 124)), HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            if (taken == null) stringResource(R.string.sets_pick) else stringResource(R.string.sets_put, taken.label), style = large, color = ink, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open
         Pressed(
@@ -309,9 +324,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
             stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
         ) { Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1) }
     }
-    val wide = if (tight) 72.0 else 148.0
     val word = stringResource(if (strip.picking) R.string.action_cancel else R.string.sets_new)
-    val ground = if (plan.dock == DockPosition.END) run.view.right - wide else c.right - wide - 4
     val fill by animateFloatAsState(if (aimed) 1f else 0f, tween(120), label = "new")
     Pressed(RectDp(ground, y, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
         Box(Modifier.matchParentSize().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = fill)))
@@ -365,7 +378,7 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                 val lifted = (carry?.held == true && carry.content.key == app.key) || actions.taken?.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
-                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f },
+                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
                     label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.key}",
                 ) {
                     Column(
@@ -402,7 +415,10 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
                 key(app.key) {
                     val lifted = carry?.held == true && carry.content.key == app.key
                     Row(
-                        Modifier.offset(((i % columns) * wide).dp, ((i / columns) * ROW_DP).dp).size(wide.dp, ROW_DP.dp)
+                        Modifier.whenFocused {
+                            val top = (i / columns) * ROW_DP
+                            strip.rows.to(strip.rows.target.coerceAtLeast(top + ROW_DP - run.view.height).coerceAtMost(top).coerceAtLeast(0.0))
+                        }.offset(((i % columns) * wide).dp, ((i / columns) * ROW_DP).dp).size(wide.dp, ROW_DP.dp)
                             .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -425,6 +441,15 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
     }
 }
 
+/** The knob takes what it goes over along into sight. */
+private fun Strip.follow(cell: AppRun.Cell, run: AppRun, plan: FarPlan) {
+    val x = run.view.x - plan.content.x + cell.x - run.by(this.run.target, plan)
+    if (x >= 0 && x + run.cellWidth <= plan.content.width) return
+    this.run.to(run.rest(cell.x + run.sets - plan.content.width / 2 + run.cellWidth / 2))
+}
+
+private fun Modifier.whenFocused(action: () -> Unit): Modifier = onFocusChanged { if (it.hasFocus) action() }
+
 /** Something to press at [at] on the display. */
 @Composable
 private fun Pressed(
@@ -440,7 +465,7 @@ private fun PressBox(
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .clickable(source, null, role = Role.Button, onClick = onPress)
+            .touchPress(source, onPress = onPress)
             .testTag(tag)
             .semantics { contentDescription = label }
             .then(if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress)),

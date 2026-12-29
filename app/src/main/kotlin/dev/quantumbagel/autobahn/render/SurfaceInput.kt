@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.render
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.InteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -71,6 +73,10 @@ internal fun Modifier.focusRing(interaction: InteractionSource, color: Color, sh
 }
 
 /** For something that already handles touch and accessibility itself: the keyboard's focus, ring and press. */
+/** A press by touch or by an accessibility service. Keys have [keyboardPress] beside it: with a focus of its own too the knob would stop twice. */
+internal fun Modifier.touchPress(source: MutableInteractionSource, enabled: Boolean = true, onPress: () -> Unit): Modifier =
+    focusProperties { canFocus = false }.clickable(source, null, enabled, role = Role.Button, onClick = onPress)
+
 @Composable
 internal fun Modifier.keyboardPress(shape: Shape, onPress: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }

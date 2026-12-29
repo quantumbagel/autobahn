@@ -3,7 +3,7 @@ package dev.quantumbagel.autobahn.render
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,7 +39,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -113,7 +114,9 @@ internal fun SizesPage(at: RectDp, choices: List<SizeChoice>, plan: FarPlan, tar
     }
     val grid = gridFor(choices.size, at, plan.content, target) ?: Grid(3, (at.width - 16) / 3, (at.height - 16) / ceil(choices.size / 3.0), 0.05, ceil(choices.size / 3.0).toInt())
     val label = stringResource(R.string.edge_size)
-    Box(Modifier.layoutId(at).clipToBounds()) {
+    val inside = remember { FocusRequester() }
+    if (!leaving) FocusSurface(inside)
+    Box(Modifier.layoutId(at).clipToBounds().focusRequester(inside).focusGroup()) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val by = 1 - out.value
@@ -135,7 +138,7 @@ internal fun SizesPage(at: RectDp, choices: List<SizeChoice>, plan: FarPlan, tar
                     Modifier.offset((8 + (i % grid.columns) * grid.cellWidth).dp, (top + (i / grid.columns) * grid.cellHeight).dp)
                         .size(grid.cellWidth.dp, grid.cellHeight.dp).padding(2.dp).clip(shape)
                         .background(if (pressed) palette.surfaceRaised.toColor() else Color.Transparent)
-                        .clickable(source, null, role = Role.Button) { onChoose(choice) }
+                        .touchPress(source) { onChoose(choice) }
                         .semantics { contentDescription = choice.word; selected = choice.on }
                         .keyboardPress(shape) { onChoose(choice) },
                     contentAlignment = Alignment.Center,

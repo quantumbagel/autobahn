@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,7 +35,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -126,7 +125,7 @@ internal fun DeskEdge(
     val undoAt = edge.undoPlace()
     for ((place, at) in places) {
         if (!edge.has(place) || (edge.undo && place == undoAt)) continue
-        Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, pulls = edge.pulls(place) && !edge.open) { ink ->
+        Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, home = place == EdgePlace.APPS, pulls = edge.pulls(place) && !edge.open) { ink ->
             Said(edge, place, vertical, images, ink)
         }
     }
@@ -139,7 +138,7 @@ internal fun DeskEdge(
 /** One place. [open]: the only filled thing on the edge, which is an open microphone, or Undo while it lasts. */
 @Composable
 private fun Cell(
-    at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f, pulls: Boolean = false,
+    at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f, pulls: Boolean = false, home: Boolean = false,
     content: @Composable (Color) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -153,8 +152,10 @@ private fun Cell(
     }
     Box(
         Modifier.layoutId(at).graphicsLayer { alpha = shown }
-            .clickable(source, null, enabled, role = Role.Button, onClick = onPress)
+            .touchPress(source, enabled, onPress)
             .semantics { contentDescription = label }
+            // Where the knob begins when it has nowhere to go back to.
+            .then(LocalKeyFocus.current?.home?.takeIf { home }?.let { Modifier.focusRequester(it) } ?: Modifier)
             .keyboardPress(shape, onPress),
         contentAlignment = Alignment.Center,
     ) {

@@ -3,8 +3,8 @@ package dev.quantumbagel.autobahn.render
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -539,7 +538,7 @@ private fun Nothing(at: RectDp, onOpen: () -> Unit) {
     val words = stringResource(R.string.desk_empty)
     Box(Modifier.layoutId(RectDp(at.x + at.width / 2 - 140, at.y + at.height / 2 - 38, 280.0, 76.0)), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.clip(Dash.control).clickable(role = Role.Button, onClick = onOpen).keyboardPress(Dash.control, onOpen).padding(horizontal = 24.dp, vertical = 20.dp),
+            Modifier.clip(Dash.control).touchPress(remember { MutableInteractionSource() }, onPress = onOpen).keyboardPress(Dash.control, onOpen).padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ic_add), null, Modifier.size(24.dp), palette.onSurface.toColor())

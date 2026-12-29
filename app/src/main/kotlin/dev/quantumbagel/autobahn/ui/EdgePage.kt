@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -186,12 +185,9 @@ internal fun ExitButton(container: AppContainer) {
     if (companionLink(projection.phase, wireless.active) == CompanionLink.NONE || (source.simulated && host.stopSimulated == null)) return
     val context = LocalContext.current
     val palette = LocalPalette.current
-    val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
     Box(
         Modifier.fillMaxWidth().heightIn(min = targetSize()).padding(4.dp).clip(Dash.control)
-            .background(if (pressed) palette.surfaceRaised.toColor() else palette.surface.toColor())
-            .clickable(press, null, role = Role.Button) {
+            .clickable(role = Role.Button) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) host.stopSimulated?.invoke() else CarProjection.stop(context.applicationContext)
             }.testTag("exit"),
