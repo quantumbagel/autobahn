@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,17 +45,14 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.render.DashboardImages
-import dev.quantumbagel.autobahn.render.DashboardPreview
-import dev.quantumbagel.autobahn.render.PreviewContent
-import dev.quantumbagel.autobahn.render.SurfaceModel
-import dev.quantumbagel.autobahn.render.previewContent
-import dev.quantumbagel.autobahn.render.previewScale
+import dev.quantumbagel.autobahn.render.DeskPicture
+import dev.quantumbagel.autobahn.render.pictureScale
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -80,8 +76,6 @@ internal fun AppearancePage(ui: HomeUiState, container: AppContainer, onIntent: 
     val profile = miniatureProfile(car = carDoc != null, device = ui.profile, connected = status.profile)
     val name = if (carDoc != null) status.carName ?: stringResource(R.string.start_car)
     else stringResource(profileLabel(profile))
-    val model = remember(shown, profile) { container.environment.mapper.build(shown, profile) }
-    val content = previewContent(shown.rail, container.clockService.reading, container.images, container.tiles)
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 560.dp }
     val modes: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
@@ -103,12 +97,12 @@ internal fun AppearancePage(ui: HomeUiState, container: AppContainer, onIntent: 
         if (beside) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space4)) {
                 val share = if (profile.isPortrait) 0.42f else 0.5f
-                AppearancePreview(model, name, content, container.images, height, Modifier.weight(share))
+                AppearancePreview(shown, profile, name, container, height, Modifier.weight(share))
                 Box(Modifier.weight(1f - share)) { modes() }
             }
         } else {
             Column(Modifier.fillMaxWidth()) {
-                AppearancePreview(model, name, content, container.images, height, Modifier.fillMaxWidth())
+                AppearancePreview(shown, profile, name, container, height, Modifier.fillMaxWidth())
                 modes()
             }
         }
@@ -153,10 +147,10 @@ internal fun AppearancePage(ui: HomeUiState, container: AppContainer, onIntent: 
 /** The preview follows the applied document, not a second set of pending theme values. [name] is the display it draws. */
 @Composable
 private fun AppearancePreview(
-    model: SurfaceModel,
+    doc: ScreenDocument,
+    profile: DisplayProfile,
     name: String,
-    content: PreviewContent,
-    images: DashboardImages,
+    container: AppContainer,
     height: Dp,
     modifier: Modifier,
 ) {
@@ -164,6 +158,7 @@ private fun AppearancePreview(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.appearance_preview)
     val expand = stringResource(R.string.appearance_preview_expand)
+    val time by container.clockService.reading.collectAsState()
     Column(
         modifier.clip(Dash.control).background(palette.surfaceRaised.toColor())
             .clickable(role = Role.Button, onClickLabel = expand) { expanded = true }
@@ -182,10 +177,10 @@ private fun AppearancePreview(
             Icon(painterResource(R.drawable.ic_fullscreen), null, Modifier.size(24.dp), palette.onSurface.toColor())
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Dash.space3), contentAlignment = Alignment.Center) {
-            val scale = model.profile.previewScale(maxWidth, height)
+            val scale = profile.pictureScale(maxWidth, height)
             // Keep the scroll position without loading the wallpaper in two places.
-            if (expanded) Spacer(Modifier.height((model.heightDp * scale).toFloat().dp))
-            else DashboardPreview(model, content, scale, backdrop = images)
+            if (expanded) Spacer(Modifier.height((profile.heightDp * scale).toFloat().dp))
+            else DeskPicture(doc, profile, palette, container.environment, scale, time?.time)
         }
     }
     if (expanded) {
@@ -211,7 +206,7 @@ private fun AppearancePreview(
                         onClick = { expanded = false })
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    DashboardPreview(model, content, model.profile.previewScale(maxWidth, maxHeight), backdrop = images)
+                    DeskPicture(doc, profile, palette, container.environment, profile.pictureScale(maxWidth, maxHeight), time?.time)
                 }
             }
         }

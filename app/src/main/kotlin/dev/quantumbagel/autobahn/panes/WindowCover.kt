@@ -29,7 +29,7 @@ enum class CoverAction(@get:StringRes val label: Int, val home: AppPaneAction? =
     TURN_ON(WindowsR.string.windows_pane_open_guide),
     BACK(R.string.app_pane_back, AppPaneAction.BACK),
     DETAILS(WindowsR.string.windows_pane_details_guide),
-    CHOOSE(R.string.window_choose, AppPaneAction.CHOOSE),
+    CLOSE(R.string.action_close, AppPaneAction.CLOSE),
 }
 
 /** What a window says instead of showing its app, and what can be done about it right there. */
@@ -77,14 +77,14 @@ object WindowCovers {
             detail = render.failure?.let(::paneFailureText),
             sentence = render.reason.takeIf { render.failure == null },
             action = CoverAction.TRY_AGAIN,
-            secondAction = CoverAction.CHOOSE,
+            secondAction = CoverAction.CLOSE,
         )
 
         else -> null
     }
 
     private fun off(render: AppPaneRender, now: WindowSituation): WindowCover {
-        val instead = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CHOOSE
+        val instead = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CLOSE
         val mode = now.mode
         return when {
             mode is ModeState.Unsupported ->

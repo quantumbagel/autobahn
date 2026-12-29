@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -30,10 +30,8 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.render.DashboardPreview
-import dev.quantumbagel.autobahn.render.previewContent
-import dev.quantumbagel.autobahn.render.previewScale
-
+import dev.quantumbagel.autobahn.render.DeskPicture
+import dev.quantumbagel.autobahn.render.pictureScale
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -64,7 +62,7 @@ internal fun miniatureProfile(car: Boolean, device: DisplayProfile, connected: D
 
 /** Small enough that the rows under it stay on the first screen; a tall display gets the height, a wide one the width. */
 internal fun DisplayProfile.miniatureScale(room: Dp): Float =
-    previewScale(minOf(room, 320.dp), if (isPortrait) 216.dp else 160.dp)
+    pictureScale(minOf(room, 320.dp), if (isPortrait) 216.dp else 160.dp)
 
 /**
  * This device's dashboard as it is now, small: the solver's own rectangles for the live layout, rail and theme, so a
@@ -75,10 +73,10 @@ internal fun DisplayProfile.miniatureScale(room: Dp): Float =
 internal fun DashboardMiniature(ui: HomeUiState, container: AppContainer) {
     val doc = ui.document ?: return
     val profile = ui.profile
-    val model = remember(doc, profile) { container.environment.mapper.build(doc, profile) }
-    val content = previewContent(doc.rail, container.clockService.reading, container.images, container.tiles)
-    val described = stringResource(R.string.settings_miniature, stringResource(railPositionLabel(model.rail.dock)))
-    val settled = arrival(model.rail.dock, surfaceStill(), millis = 140)
+    val dock = doc.rail.dockFor(profile.shape, profile.driverOnRight)
+    val time by container.clockService.reading.collectAsState()
+    val described = stringResource(R.string.settings_miniature, stringResource(railPositionLabel(dock)))
+    val settled = arrival(dock, surfaceStill(), millis = 140)
     val palette = LocalPalette.current
     // The miniature's windows and the surrounding page can be the same tone.
     val edge = Modifier.border(1.dp, palette.outline.toColor(), RoundedCornerShape(Dash.windowCorner))
@@ -90,7 +88,7 @@ internal fun DashboardMiniature(ui: HomeUiState, container: AppContainer) {
                 .graphicsLayer { alpha = 0.6f + 0.4f * settled() }
                 .then(edge),
         ) {
-            DashboardPreview(model, content, scale, backdrop = container.images)
+            DeskPicture(doc, profile, palette, container.environment, scale, time?.time)
         }
     }
 }

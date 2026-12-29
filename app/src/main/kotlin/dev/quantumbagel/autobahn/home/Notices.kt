@@ -84,14 +84,8 @@ data class Notice(
     val detail: String? = null,
     val offerUndo: Boolean = false,
     val recovery: PaneRecovery? = null,
-    /** Car displays nobody has connected that the change made the layout too small for: a warning, not a refusal. */
-    val tooSmallOn: Set<ArrangeTarget> = emptySet(),
-    /** A car the person has that the change made the layout too small for: a warning too. */
-    val tooSmallFor: String? = null,
     /** What the notice's Undo does. */
     val undo: HomeIntent = EditIntent.Undo,
-    /** A switch left changes behind that no saved layout has: whose, or "" for a layout that was never saved. */
-    val left: String? = null,
     /** The layout's revision after the change this is about; null when it is about something else. */
     val revision: Long? = null,
 )

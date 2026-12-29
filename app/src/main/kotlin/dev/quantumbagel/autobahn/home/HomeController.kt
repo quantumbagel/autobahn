@@ -8,46 +8,42 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
+import dev.quantumbagel.autobahn.core.edit.DisplayScreens
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditResult
-import dev.quantumbagel.autobahn.core.edit.RecoveryAction
-import dev.quantumbagel.autobahn.core.screen.HostingMode
-import dev.quantumbagel.autobahn.core.screen.DisplayShape
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
-import dev.quantumbagel.autobahn.panes.AppDisplay
-import dev.quantumbagel.autobahn.panes.AppPaneControl
-import dev.quantumbagel.autobahn.panes.AppPaneTracker
-import dev.quantumbagel.autobahn.panes.PaneReport
-import dev.quantumbagel.autobahn.core.edit.DisplayScreens
 import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.edit.RecoveryAction
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.edit.Stage
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.headless.HeadlessDashboard
 import dev.quantumbagel.autobahn.core.headless.TapResult
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
+import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.allSets
-import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.screen.RailItem
-import dev.quantumbagel.autobahn.core.geometry.FitValidator
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.ScreenStore
-import dev.quantumbagel.autobahn.core.screen.changedFrom
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.drive.EditGate
 import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.drive.vehicleDrivingCheck
+import dev.quantumbagel.autobahn.panes.AppDisplay
+import dev.quantumbagel.autobahn.panes.AppPaneControl
+import dev.quantumbagel.autobahn.panes.AppPaneTracker
+import dev.quantumbagel.autobahn.panes.PaneReport
 import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RenderModelMapper
@@ -55,6 +51,10 @@ import dev.quantumbagel.autobahn.talk.OutcomeReports
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
+import dev.quantumbagel.autobahn.windows.pane.PaneNotice
+import java.io.IOException
+import java.util.UUID
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -72,10 +72,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import dev.quantumbagel.autobahn.windows.pane.PaneNotice
-import java.io.IOException
-import java.util.UUID
-import kotlin.math.floor
 
 /**
  * Home's state holder: one immutable state per display out ([state] for the phone, [carState] for the car), [HomeIntent]s
@@ -104,15 +100,10 @@ class HomeController(
     private val prefs: AppPrefs,
     private val clock: Clock,
     private val capability: CapabilityCheck,
-    private val launchable: LaunchableApps,
     initialProfile: DisplayProfile,
     private val defaults: () -> ScreenDocument = { DefaultScreens.builtIn() },
     private val optionalServices: List<OptionalService> = emptyList(),
     newRequestId: () -> String = { UUID.randomUUID().toString() },
-    /** The connected car's picture at this moment, or null. Asked again for every edit the phone makes for it. */
-    private val carDisplay: () -> DisplayProfile? = { null },
-    /** The displays of the cars that have connected before: Home says when a layout gets too small for one. */
-    private val knownCarDisplays: () -> List<DisplayProfile> = { emptyList() },
     /** True while a simulated drive or the debug bench feeds [monitor], so Home can say so. */
     private val simulated: StateFlow<Boolean> = MutableStateFlow(false),
     /** Real app panes between `:core`'s pane runtime and `:windows`; confined to [worker] like the editor. */
@@ -189,11 +180,6 @@ class HomeController(
     @Volatile
     private var deviceProfile: DisplayProfile = initialProfile
 
-    /** What the phone's edit mode arranges for. Changed only by what the person does, never by the car ([arrangeFor]). */
-    private var arrangeTarget: ArrangeTarget = ArrangeTarget.THIS_PHONE
-
-    /** The connected car's display as it was when [ArrangeTarget.CONNECTED_CAR] was picked; null for other targets. */
-    private var arrangeCar: DisplayProfile? = null
     private var started = false
 
     // Notices are made on the worker and, for an internal problem, on whatever thread failed.
@@ -312,7 +298,7 @@ class HomeController(
 
     /** The layout on the display the intent being handled came from. */
     private fun shownEditor(): ScreenEditor =
-        (if (fromCar || arrangeTarget == ArrangeTarget.CONNECTED_CAR) car?.editor else null) ?: checkNotNull(editor)
+        (if (fromCar) car?.editor else null) ?: checkNotNull(editor)
 
     private fun displayOf(editor: ScreenEditor): AppDisplay = AppDisplay.of(onCar = editor === car?.editor)
 
@@ -370,7 +356,7 @@ class HomeController(
         carEditor = editor
         val followed = scope.launchKept(worker + report) { editor.snapshots.collectKept { sync() } }
         car = CarScreen(to.key, to.display, editor, followed)
-        carUi.update { shared(it).copy(profile = to.display, carKey = to.key, sheetOnCar = true, editingOnCar = true) }
+        carUi.update { shared(it).copy(profile = to.display, carKey = to.key, sheetOnCar = true) }
         val problem = failed?.let(StoreProblem::Unavailable)
             ?: screens.recovered(to.key)?.let { StoreProblem.Recovered("${it.problem}. Opened ${it.recoveredFrom} instead.") }
         if (problem != null) say(storeNotice(problem), onCar = true)
@@ -389,7 +375,7 @@ class HomeController(
     /** What a display has when nothing is open on it: only what both share. */
     private fun shared(ui: HomeUiState) = HomeUiState(
         profile = ui.profile, ready = ui.ready, savedScreens = ui.savedScreens, drive = ui.drive,
-        pinCandidates = ui.pinCandidates, appInteraction = ui.appInteraction, appWindowsOn = ui.appWindowsOn,
+        appInteraction = ui.appInteraction, appWindowsOn = ui.appWindowsOn,
         appsOnCar = ui.appsOnCar,
     )
 
@@ -399,10 +385,6 @@ class HomeController(
         open.followed.cancel()
         // Even when its layout cannot be kept, a car that is gone draws nothing and takes no edits.
         guarded {
-            // A drag the phone had not finished is not something to keep.
-            if (arrangeTarget == ArrangeTarget.CONNECTED_CAR && open.editor.hasUnsavedChanges) {
-                screens.submit(open.key, translator.request(EditIntent.Undo, open.editor.live.revision, EditSource.SYSTEM))
-            }
             screens.close(open.key)
         }
         car = null
@@ -434,19 +416,6 @@ class HomeController(
     /** [editor] is the layout on the display [intent] came from ([shownEditor]). */
     private fun handle(editor: ScreenEditor, intent: HomeIntent) {
         val on = displayOf(editor)
-        // Arranging for a car: the pane gestures and edits from the phone are planned on that car's display, exactly as
-        // if they came from its screen. Rail taps are not geometry, and Talk from them must stay on the phone.
-        val arrangeOn = arrangeProfile()
-        if (arrangeOn != null && fromDisplay == null && (intent is EditIntent || intent is SurfaceIntent) &&
-            intent !is SurfaceIntent.RailTapped && intent !is SurfaceIntent.RailLongPressed
-        ) {
-            if ((arrangesWindows(intent) || layoutGone()) && declineLostCar()) {
-                // The end of a drag that is not kept: its preview must not be saved by Done later.
-                if (intent == SurfaceIntent.DividerReleased && editor.hasUnsavedChanges) edit(editor, EditIntent.Undo, null)
-                return
-            }
-            return withDisplay(arrangeOn) { handle(editor, intent) }
-        }
         when (intent) {
             is OnDisplay -> {
                 // The editor, the tap path and the drag scale all read [profile]; for this one intent it is the
@@ -454,8 +423,7 @@ class HomeController(
                 // A display change or another wrapper inside would leak past the restore, so those are refused.
                 val inner = intent.intent
                 if (inner is OnDisplay || inner is ShellIntent.ProfileChanged) return
-                // What the phone arranges for is the phone's to choose.
-                if (inner is ShellIntent.ArrangeFor || inner is ShellIntent.EditCar || inner is ForCar) return
+                if (inner is ForCar) return
                 // Without its layout the car display draws nothing that could be touched.
                 val shown = car ?: return
                 fromCar = true
@@ -474,38 +442,6 @@ class HomeController(
             is CarScreenIntent.Connected -> openCar(intent)
             CarScreenIntent.Gone -> closeCar()
             is CarScreenIntent.Forget -> if (car?.key != intent.key) screens.forget(intent.key)
-
-            is ShellIntent.ArrangeFor -> if (state.value.editingOn(onCar = false)) {
-                when {
-                    intent.target != ArrangeTarget.CONNECTED_CAR -> arrangeFor(intent.target)
-                    connectedCar() == null -> declined(CAR_GONE)
-                    carUi.value.editing -> declined(EDITING_ON_CAR)
-                    else -> arrangeFor(intent.target)
-                }
-                sync()
-            }
-
-            is ShellIntent.EditCar -> ifPermitted(Capability.DETAILED_LAYOUT_EDITING) {
-                val car = connectedCar()
-                when {
-                    car == null -> declined(CAR_GONE)
-                    !car.sameSize(intent.display) -> declined(CAR_CHANGED)
-                    carUi.value.editing -> declined(EDITING_ON_CAR)
-                    enterEdit() -> {
-                        arrangeFor(ArrangeTarget.CONNECTED_CAR, car)
-                        sync()
-                    }
-                }
-            }
-
-            is ShellIntent.OwnArrangement -> ifPermitted(Capability.DETAILED_LAYOUT_EDITING) {
-                if (declineLostCar()) return
-                val shape = (arrangeProfile() ?: deviceProfile).shape
-                if (shape != DisplayShape.WIDE) {
-                    val root = if (intent.own) editor.live.layout.storedArrangementFor(shape) else null
-                    edit(editor, EditIntent.SetShapeArrangement(shape, root), NoticeKind.CHANGED)
-                }
-            }
 
             ShellIntent.Back -> back(editor)
             ShellIntent.ReturnHome -> home(editor, allowLauncher = false)
@@ -530,7 +466,7 @@ class HomeController(
                     effectFlow.tryEmit(HomeEffect.InstallApp(it.content.packageName, it.label))
                 }
 
-                AppPaneAction.CHOOSE -> openSheet(Sheet.ContentPicker(intent.pane))
+                AppPaneAction.CLOSE -> edit(editor, EditIntent.CloseApp(intent.pane), null)
 
                 // `:windows` asks the interaction gate for this Back too; a refusal comes back as a declined-input hint.
                 AppPaneAction.BACK -> appPanes.slots(on)[intent.pane]?.let { appControl.back(it.number) }
@@ -546,7 +482,6 @@ class HomeController(
             // No new generation: `:windows` hands the same attempt from view to view and the app keeps its state.
             is AppPaneIntent.Host -> {
                 everywhere { it.copy(appsOnCar = intent.onCar) }
-                if (!declineLostCar()) publishArranging()
             }
 
             is AppPaneIntent.Notice -> when (val n = intent.notice) {
@@ -576,11 +511,8 @@ class HomeController(
 
             AppPaneIntent.PhoneLocked -> declined(UNLOCK_PHONE)
 
-            // `:core` does not wait for a window nobody can see, so a retry of the minimized one would count as appeared
-            // without the app ever starting. Restoring it reports the failure again, with a Retry that is waited for.
             is AppPaneIntent.Retry -> layoutOf(intent.requestId)?.let { layout ->
-                if (layout.live.layout.isMinimized(intent.pane)) declined(RETRY_MINIMIZED)
-                else retryFor(layout, intent.requestId, intent.pane)
+                retryFor(layout, intent.requestId, intent.pane)
             }
 
             is AppPaneIntent.Restore -> layoutOf(intent.requestId)?.let { layout ->
@@ -596,15 +528,8 @@ class HomeController(
                 profile = intent.profile
                 deviceProfile = intent.profile
                 phoneUi.update { it.copy(profile = intent.profile) }
-                publishDisplayProblems()
-                publishArranging()
             }
 
-            ShellIntent.EnterEdit, is SurfaceIntent.WindowMenu -> ifPermitted(Capability.DETAILED_LAYOUT_EDITING) {
-                if (enterEdit()) publishArranging()
-            }
-
-            ShellIntent.ExitEdit -> if (here.value.editing) exitEdit(editor)
             is ShellIntent.OpenSheet -> openSheet(intent.sheet)
             is ShellIntent.OpenApp -> {
                 openApp(editor, intent.packageName, intent.label)
@@ -613,10 +538,6 @@ class HomeController(
             is ShellIntent.LaunchOnPhone -> launchOnPhone(intent.packageName, intent.label)
 
             ShellIntent.CloseSheet -> closeSheets()
-            is ShellIntent.AppsChanged -> everywhere {
-                if (it.pinCandidates == null) it else it.copy(pinCandidates = intent.apps)
-            }
-
             is ShellIntent.DismissNotice -> here.update { s ->
                 s.copy(
                     notice = s.notice?.takeIf { it.id != intent.id },
@@ -625,23 +546,9 @@ class HomeController(
             }
 
             is SurfaceIntent.RailTapped -> railTapped(editor, intent.item)
-            is SurfaceIntent.RailLongPressed -> if (intent.item == RailItem.Home) railTapped(editor, RailItem.Talk)
             is SurfaceIntent.PaneTapped -> paneTapped(editor, intent)
-            is SurfaceIntent.PaneLongPressed -> openSheet(Sheet.ContentPicker(intent.pane))
-            is SurfaceIntent.PaneControl -> paneControl(editor, intent)
-            // The drag is in the dp of the drawn split, which is the split the editor plans on: one solver resolves both.
-            is SurfaceIntent.DividerDragged -> edit(editor, EditIntent.Resize(intent.divider, intent.deltaDp), null)
-
-            SurfaceIntent.DividerReleased ->
-                if (editor.hasUnsavedChanges) edit(editor, EditIntent.Save, NoticeKind.CHANGED)
-
             is SystemEdit -> {
-                // Only a switch that leaves changes behind says so: their Undo has to be offered.
-                val left = (intent.edit as? EditIntent.SwitchTo)?.let { leftBehind(editor) }
-                val r = edit(
-                    editor, intent.edit, success = NoticeKind.SWITCHED.takeIf { left != null }, subject(intent.edit),
-                    source = EditSource.SYSTEM, announceRejection = false,
-                )
+                val r = edit(editor, intent.edit, success = null, subject(intent.edit), source = EditSource.SYSTEM, announceRejection = false)
                 // Nobody asked for this switch just now, so without a word the car would simply show another layout.
                 if (r is EditResult.Rejected && intent.edit is EditIntent.SwitchTo && r.stage != Stage.DRIVING) {
                     notice(Notice(nextId(), NoticeKind.SWITCH_REFUSED, subject(intent.edit), r.reason))
@@ -652,7 +559,6 @@ class HomeController(
             is EditIntent -> {
                 // The other display may have taken the name since the last frame. Only Update replaces a saved layout.
                 if (intent is EditIntent.SaveAs && here.value.namedScreens.hasLayoutNamed(intent.name)) {
-                    if (here.value.sheet == Sheet.Screens) openSheet(Sheet.SaveAs)
                     return
                 }
                 if (intent is EditIntent.ChooseContent && appPanes.isRetry(intent.pane, intent.content, on)) {
@@ -660,36 +566,21 @@ class HomeController(
                     closeSheets()
                     return retryApp(editor, intent.pane)
                 }
-                val windowsBefore = editor.live.layout.panes.map { it.id }.toSet()
-                val result = edit(editor, intent, successKind(intent), subject(intent))
-                val finishSheet = when (intent) {
-                    is EditIntent.Pin -> here.value.sheet != Sheet.PinPicker
-                    is EditIntent.ChooseContent, is EditIntent.UseLayout, is EditIntent.RestorePane, is EditIntent.SaveAs -> true
-                    else -> false
-                }
-                if (finishSheet && result is EditResult.Committed) closeSheets()
-                // A new window is empty: go straight on to choosing what it shows.
-                if (intent == EditIntent.AddWindow && result is EditResult.Committed) {
-                    editor.live.layout.panes.firstOrNull { it.id !in windowsBefore }
-                        ?.let { openSheet(Sheet.ContentPicker(it.id)) }
-                }
+                edit(editor, intent, successKind(intent), subject(intent))
             }
         }
     }
 
-    /** One step out: the sheet, else a swap in progress, else edit mode, else full screen; otherwise nothing. */
+    /** One step out: Talk, a question, else into the app that was touched last. */
     private fun back(editor: ScreenEditor) {
         // Talk is the topmost thing on its surface: Back closes it first.
         if (talkHook?.close(fromCar) == true) return
         val s = here.value
         val focusedApp = s.focusedApp?.let { s.appPanes[it] }
         when {
-            s.sheetParents.isNotEmpty() -> openSheet(s.sheetParents.last(), s.sheetParents.dropLast(1))
             s.sheet != null -> closeSheets()
-            // The app in the focused pane gets Back first (it decides what Back means inside itself).
-            focusedApp != null && !s.editing && s.swapSource == null -> appControl.back(focusedApp.number)
-            s.swapSource != null && s.editing -> here.update { it.copy(swapSource = null) }
-            s.editing -> exitEdit(editor)
+            // The app decides what Back means inside itself.
+            focusedApp != null -> appControl.back(focusedApp.number)
             editor.live.fullscreen != null -> edit(editor, EditIntent.ExitFullscreen, null)
         }
     }
@@ -730,25 +621,14 @@ class HomeController(
         else -> null
     }
 
-    /** What a switch away from the live layout loses ([Notice.left]); null when a saved layout has all of it. */
-    private fun leftBehind(editor: ScreenEditor): String? {
-        val live = editor.live
-        val saved = editor.namedScreenLayouts
-        if (saved.any { it.layout.restored() == live.layout.restored() }) return null
-        return live.changedFrom(saved)?.name.orEmpty()
-    }
-
     private fun home(editor: ScreenEditor, allowLauncher: Boolean) {
         clearFocus()
         val s = here.value
         val talkClosed = talkHook?.close(fromCar) == true
         val sheetHere = s.sheet != null
-        val editingHere = s.editing
-        val fullscreen = editor.live.fullscreen != null
         if (sheetHere) closeSheets()
-        if (editingHere) exitEdit(editor)
-        if (fullscreen) edit(editor, EditIntent.ExitFullscreen, null)
-        if (allowLauncher && !talkClosed && !sheetHere && !editingHere && !fullscreen) openSheet(Sheet.HomeMenu)
+        if (editor.live.fullscreen != null) edit(editor, EditIntent.ExitFullscreen, null)
+        if (allowLauncher && !talkClosed && !sheetHere) openSheet(Sheet.HomeMenu)
     }
 
     private fun railTapped(editor: ScreenEditor, item: RailItem) {
@@ -769,12 +649,7 @@ class HomeController(
                 }
             }
 
-            is RailItem.App ->
-                if (here.value.editing) {
-                    if (!layoutGone() || !declineLostCar()) edit(editor, EditIntent.Unpin(item.id), NoticeKind.CHANGED)
-                } else {
-                    openApp(editor, item.shortcut.packageName, RenderModelMapper.railLabel(item))
-                }
+            is RailItem.App -> openApp(editor, item.shortcut.packageName, RenderModelMapper.railLabel(item))
         }
     }
 
@@ -808,22 +683,7 @@ class HomeController(
     private fun paneTapped(editor: ScreenEditor, tap: SurfaceIntent.PaneTapped) {
         talkHook?.paneTapped(tap.pane, fromCar)
         clearFocus()
-        val s = here.value
-        val editingHere = s.editing
-        val source = s.swapSource
-        if (source != null) {
-            here.update { it.copy(swapSource = null) }
-            if (source != tap.pane) edit(editor, EditIntent.SwapPanes(source, tap.pane), NoticeKind.CHANGED)
-            return
-        }
-        if (editingHere) {
-            openSheet(Sheet.ContentPicker(tap.pane))
-            return
-        }
-        val result = tapThroughCore(editor, tap)
-        if (result is TapResult.OtherPane && result.content == PaneContent.Empty) {
-            openSheet(Sheet.ContentPicker(result.pane))
-        }
+        if ((tapThroughCore(editor, tap) as? TapResult.OtherPane)?.content == PaneContent.Empty) openSheet(Sheet.HomeMenu)
     }
 
     /** The tap at its exact display pixel, through `:core`'s hit-testing and the tile's own tap handler. */
@@ -838,68 +698,15 @@ class HomeController(
         return headless.tap(x, y)
     }
 
-    private fun paneControl(editor: ScreenEditor, control: SurfaceIntent.PaneControl) {
-        when (control.action) {
-            PaneAction.REPLACE -> openSheet(Sheet.ContentPicker(control.pane))
-            PaneAction.SETTINGS -> openSheet(Sheet.TileSettings(control.pane))
-            PaneAction.SWAP -> ifPermitted(Capability.DETAILED_LAYOUT_EDITING) {
-                here.update { it.copy(swapSource = control.pane) }
-            }
+    private fun closeSheets() = here.update { it.copy(sheet = null) }
 
-            PaneAction.FULLSCREEN -> edit(editor, EditIntent.Fullscreen(control.pane), null)
-            PaneAction.RESTORE -> edit(editor, EditIntent.ExitFullscreen, null)
-            PaneAction.CLOSE -> edit(editor, EditIntent.ClosePane(control.pane), NoticeKind.CHANGED)
+    private fun openSheet(sheet: Sheet) {
+        val show = { here.update { it.copy(sheet = sheet, sheetOnCar = fromCar) } }
+        when (sheet) {
+            is Sheet.OpenOnPhone -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) { show() }
+            Sheet.Destination -> ifPermitted(Capability.TEXT_ENTRY) { show() }
+            Sheet.HomeMenu, Sheet.AssistantOff -> show()
         }
-    }
-
-    private fun closeSheets() = here.update { it.withoutSheets() }
-
-    private fun openSheet(sheet: Sheet, parents: List<Sheet> = here.value.parentsFor(sheet)) {
-        val needs = when (sheet) {
-            is Sheet.ContentPicker, is Sheet.PickerApps, is Sheet.TileSettings, Sheet.PinPicker, is Sheet.PlaceApp,
-            Sheet.EditingFor, Sheet.EditTools -> Capability.DETAILED_LAYOUT_EDITING
-
-            is Sheet.OpenOnPhone, Sheet.RecentApps, is Sheet.WindowOptions -> Capability.ARBITRARY_APP_INTERACTION
-            Sheet.SaveAs, is Sheet.RenameLayout, Sheet.Destination -> Capability.TEXT_ENTRY
-            else -> null
-        }
-        if (needs != null) {
-            val blocked = if (sheet is Sheet.OpenOnPhone) NoticeKind.LAUNCH_BLOCKED else NoticeKind.EDITING_BLOCKED
-            ifPermitted(needs, blocked) { showSheet(sheet, parents) }
-        } else {
-            showSheet(sheet, parents)
-        }
-    }
-
-    private fun showSheet(sheet: Sheet, parents: List<Sheet>) {
-        here.update { it.copy(sheet = sheet, sheetParents = parents, sheetOnCar = fromCar) }
-        val listsApps = sheet == Sheet.PinPicker || sheet is Sheet.ContentPicker || sheet is Sheet.PickerApps ||
-            sheet == Sheet.HomeMenu
-        if (listsApps && here.value.pinCandidates == null) listApps()
-    }
-
-    private fun listApps() {
-        scope.launch(io) {
-            val apps = runCatching { launchable.list() }.getOrDefault(emptyList())
-            everywhere { s -> s.copy(pinCandidates = apps.sortedBy { it.label.lowercase() }) }
-        }
-    }
-
-    /** Edit mode on the display this intent came from. The car's waits while the phone is arranging the car's layout. */
-    private fun enterEdit(): Boolean {
-        if (fromCar && phoneUi.value.editing && arrangeTarget == ArrangeTarget.CONNECTED_CAR) {
-            declined(EDITING_ON_PHONE)
-            return false
-        }
-        here.update { it.withoutSheets().copy(editing = true, editingOnCar = fromCar) }
-        return true
-    }
-
-    private fun exitEdit(editor: ScreenEditor) {
-        if (editor.hasUnsavedChanges) edit(editor, EditIntent.Save, NoticeKind.CHANGED)
-        if (!fromCar) arrangeFor(ArrangeTarget.THIS_PHONE)
-        here.update { it.copy(editing = false, swapSource = null, arranging = Arranging()) }
-        sync()
     }
 
     /** Runs [block] with [display] as the display edits are planned, hit-tested and scaled on. */
@@ -914,77 +721,6 @@ class HomeController(
         } finally {
             profile = phone
             fromDisplay = from
-        }
-    }
-
-    /** The connected car's picture as it is now, once its layout is open. */
-    private fun connectedCar(): DisplayProfile? = carDisplay()?.takeIf { car != null }
-
-    private fun arrangeFor(target: ArrangeTarget, car: DisplayProfile? = connectedCar()) {
-        arrangeTarget = target
-        arrangeCar = car.takeIf { target == ArrangeTarget.CONNECTED_CAR }
-    }
-
-    /** Whether [intent] is about windows where they are on the display it was made on, not about the layout as a whole. */
-    private fun arrangesWindows(intent: HomeIntent): Boolean = when (intent) {
-        is SurfaceIntent, is EditIntent.ChooseContent, is EditIntent.ClosePane, EditIntent.AddWindow,
-        is EditIntent.Resize -> true
-
-        else -> false
-    }
-
-    /**
-     * True, with a notice, when the phone arranges for a car display that is gone or has another size now. What was done
-     * on its picture is then dropped, also when it was already on its way; the target stays, so nothing that follows is
-     * planned on this phone instead.
-     */
-    private fun declineLostCar(): Boolean {
-        val picked = arrangeCar?.takeIf { !fromCar } ?: return false
-        val car = connectedCar()
-        if (car != null && car.sameSize(picked)) return false
-        declined(if (car == null) CAR_GONE else CAR_CHANGED)
-        publishArranging()
-        return true
-    }
-
-    /** The phone arranges the layout of a car that has gone, and the layout with it: no edit can reach it. */
-    private fun layoutGone(): Boolean = !fromCar && arrangeTarget == ArrangeTarget.CONNECTED_CAR && car == null
-
-    private fun arrangeProfile(): DisplayProfile? = if (fromCar) null else when (arrangeTarget) {
-        ArrangeTarget.THIS_PHONE -> null
-        ArrangeTarget.CONNECTED_CAR -> arrangeCar
-        ArrangeTarget.WIDE_CAR, ArrangeTarget.COMPACT_CAR -> CAR_TARGETS.getValue(arrangeTarget)
-    }
-
-    /** What [Arranging] says for the current target and the live screen. */
-    private fun arranging(layout: ScreenLayout, editor: ScreenEditor?, before: Arranging): Arranging {
-        val car = when (arrangeTarget) {
-            ArrangeTarget.THIS_PHONE -> null
-            ArrangeTarget.CONNECTED_CAR -> arrangeCar
-            ArrangeTarget.WIDE_CAR, ArrangeTarget.COMPACT_CAR -> CAR_TARGETS.getValue(arrangeTarget)
-        }
-        val display = car ?: deviceProfile
-        val shape = display.shape
-        val own = when (shape) {
-            DisplayShape.WIDE -> true
-            DisplayShape.COMPACT_LANDSCAPE -> layout.compact != null
-            DisplayShape.PORTRAIT -> layout.portrait != null
-        }
-        val sharesWith = when {
-            own -> null
-            shape == DisplayShape.PORTRAIT && layout.compact != null -> DisplayShape.COMPACT_LANDSCAPE
-            else -> DisplayShape.WIDE
-        }
-        val problems = if (editor == null) before.problems else problemsOn(editor, display)
-        return Arranging(arrangeTarget, car, shape, own, sharesWith, problems, connectedCar())
-    }
-
-    private fun publishArranging() {
-        val editor = if (arrangeTarget == ArrangeTarget.CONNECTED_CAR) car?.editor else editor
-        phoneUi.update { s ->
-            // The layout of a car that went stays drawn as it was.
-            val layout = (editor?.live ?: s.document)?.layout
-            if (!s.editing || layout == null) s else s.copy(arranging = arranging(layout, editor, s.arranging))
         }
     }
 
@@ -1008,11 +744,6 @@ class HomeController(
         source: EditSource = EditSource.TOUCH,
         announceRejection: Boolean = true,
     ): EditResult {
-        val tightBefore = if (success == null) TooSmall() else tooSmallOn(editor)
-        val left = if (intent is EditIntent.SwitchTo) leftBehind(editor) else null
-        val replaced = (intent as? EditIntent.UpdateScreen)?.let { update ->
-            editor.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, update.name) }
-        }
         val car = carKeyOf(editor)
         val before = editor.live
         val result = screens.submit(car, translator.request(intent, before.revision, source))
@@ -1035,21 +766,14 @@ class HomeController(
                     editor,
                     result.requestId
                 )
-                if (success != null) {
-                    val undo = replaced?.let { EditIntent.RestoreSaved(it.name, it.layout) } ?: EditIntent.Undo
-                    val tight = tooSmallOn(editor)
-                    notice(
-                        Notice(
-                            nextId(), success, subject, offerUndo = success.undoable && screens.undoAvailable(car),
-                            tooSmallOn = tight.presets - tightBefore.presets,
-                            tooSmallFor = (tight.cars - tightBefore.cars).firstOrNull(),
-                            // Said on the phone about the car's layout, Undo is about that layout too.
-                            undo = if (car != null && !fromCar) ForCar(undo) else undo,
-                            left = left,
-                            revision = editor.live.revision,
-                        ),
-                    )
-                }
+                if (success != null) notice(
+                    Notice(
+                        nextId(), success, subject, offerUndo = success.undoable && screens.undoAvailable(car),
+                        // Said on the phone about the car's layout, Undo is about that layout too.
+                        undo = if (car != null && !fromCar) ForCar(EditIntent.Undo) else EditIntent.Undo,
+                        revision = editor.live.revision,
+                    ),
+                )
             }
         }
         sync()
@@ -1153,25 +877,15 @@ class HomeController(
         publishApps()
     }
 
-    /** The layout the phone draws: its own, or the car's while it arranges that. */
-    private fun shownOnPhone(): AppDisplay = AppDisplay.of(onCar = arrangeTarget == ArrangeTarget.CONNECTED_CAR)
-
     private fun publishApps() {
-        val shown = shownOnPhone()
-        val gone = shown == AppDisplay.CAR && car == null
-        phoneUi.update {
-            it.copy(
-                appPanes = if (gone) it.appPanes else appPanes.slots(shown),
-                appsElsewhere = if (shown == AppDisplay.CAR) null else appPanes.shared,
-            )
-        }
+        phoneUi.update { it.copy(appPanes = appPanes.slots(AppDisplay.PHONE), appsElsewhere = appPanes.shared) }
         carUi.update { it.copy(appPanes = appPanes.slots(AppDisplay.CAR)) }
         runningApps.value = appPanes.runningApps
         publishFocus()
     }
 
     private fun publishFocus() {
-        phoneUi.update { it.copy(focusedApp = appPanes.focused(AppDisplay.PHONE).takeIf { shownOnPhone() == AppDisplay.PHONE }) }
+        phoneUi.update { it.copy(focusedApp = appPanes.focused(AppDisplay.PHONE)) }
         carUi.update { it.copy(focusedApp = appPanes.focused(AppDisplay.CAR)) }
     }
 
@@ -1188,12 +902,8 @@ class HomeController(
         follow(car?.editor, AppDisplay.CAR)
         everywhere { it.copy(savedScreens = phone.namedScreenLayouts) }
         if (car != null) publish(carUi, car.editor)
-        // While the car that is arranged here is gone, its layout stays drawn as it was.
-        if (shownOnPhone() == AppDisplay.PHONE) publish(phoneUi, phone) else if (car != null) publish(phoneUi, car.editor)
-        else phoneUi.update { it.copy(undoAvailable = false, unsaved = false) }
+        publish(phoneUi, phone)
         publishApps()
-        publishDisplayProblems()
-        publishArranging()
     }
 
     private fun follow(editor: ScreenEditor?, on: AppDisplay) {
@@ -1213,34 +923,8 @@ class HomeController(
                 document = live,
                 undoAvailable = screens.undoAvailable(carKeyOf(editor)),
                 unsaved = editor.hasUnsavedChanges,
-                swapSource = s.swapSource?.takeIf { live.layout.content(it) != null && !live.layout.isMinimized(it) },
             )
         }
-    }
-
-    private fun publishDisplayProblems() {
-        val problems = problemsOn(editor ?: return, deviceProfile)
-        if (problems != state.value.displayProblems) phoneUi.update { it.copy(displayProblems = problems) }
-    }
-
-    /** The live screen's fit problems on [display]. */
-    private fun problemsOn(editor: ScreenEditor, display: DisplayProfile): List<String> =
-        editor.liveProblems(listOf(display)).map { it.detail }
-
-    /** Displays a layout is too small on, besides the one it is for. */
-    private class TooSmall(val presets: Set<ArrangeTarget> = emptySet(), val cars: List<String> = emptyList())
-
-    /**
-     * The car presets and the person's own cars the phone's layout is too small on, leaving out those an edit has to fit
-     * anyway. It is not shown there unless it is saved and opened there, so this is said once and stops nothing. The
-     * layout of a car is for that car alone.
-     */
-    private fun tooSmallOn(editor: ScreenEditor): TooSmall {
-        if (carKeyOf(editor) != null) return TooSmall()
-        val required = fitProfiles()
-        fun small(display: DisplayProfile) =
-            required.none { it.sameSize(display) } && editor.liveProblems(listOf(display)).isNotEmpty()
-        return TooSmall(CAR_TARGETS.filterValues(::small).keys, knownCarDisplays().filter(::small).map { it.name })
     }
 
     /** Said on the display the intent being handled came from. */
@@ -1276,28 +960,15 @@ class HomeController(
 
     private fun nextId(): Long = noticeIds.incrementAndGet()
 
-    /**
-     * The displays the phone's layout must fit: this device and, while the phone arranges for one, a car preset. A backup is
-     * judged by them too. A car's layout must fit that car.
-     */
-    fun fitProfiles(): List<DisplayProfile> = listOfNotNull(
-        deviceProfile, arrangeProfile().takeIf { arrangeTarget != ArrangeTarget.CONNECTED_CAR },
-    ).distinctBy { Triple(it.widthPx, it.heightPx, it.densityDpi) }
+    /** The displays the phone's layout must fit, and a backup with it. A car's layout must fit that car. */
+    fun fitProfiles(): List<DisplayProfile> = listOf(deviceProfile)
 
     companion object {
         /** How long the edge offers Undo. */
         const val UNDO_MILLIS: Long = 5_000
 
-        /** `:core`'s car presets: they can be arranged for, and an edit that makes a layout too small for one says so. */
-        val CAR_TARGETS: Map<ArrangeTarget, DisplayProfile> =
-            mapOf(ArrangeTarget.WIDE_CAR to DisplayProfiles.WIDE_CAR, ArrangeTarget.COMPACT_CAR to DisplayProfiles.COMPACT)
-
         // Whole sentences, as `:core` and `:vehicle` word theirs.
-        internal const val CAR_GONE = "Your car display isn't connected. Reconnect it to keep editing."
-        internal const val CAR_CHANGED = "Your car display changed size. Choose it again to keep editing."
-        internal const val EDITING_ON_CAR = "Finish editing on your car display first."
-        internal const val EDITING_ON_PHONE = "Finish editing on your phone first."
+        internal const val CAR_GONE = "Your car display isn't connected."
         internal const val UNLOCK_PHONE = "Unlock your phone to open this app here."
-        internal const val RETRY_MINIMIZED = "That window is minimized. Restore it first."
     }
 }

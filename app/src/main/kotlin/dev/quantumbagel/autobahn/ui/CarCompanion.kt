@@ -74,14 +74,15 @@ import dev.quantumbagel.autobahn.home.ForCar
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.prefs.StartChoice
+import dev.quantumbagel.autobahn.render.tileMark
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.tiles.TileRenderers
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * The phone's Home while a car display runs: what the car shows, the layouts to switch between, and Stop. It is not a
@@ -136,26 +137,16 @@ fun CarCompanion(
     val car = status.carName ?: stringResource(R.string.car_companion_your_car)
     val shown = if (document == null || profile == null) null else Shown(
         name = remember(document, ui.savedScreens) {
-            overviewLayouts(document, ui.savedScreens).first { it.current }.name
+            companionLayouts(document, ui.savedScreens).first { it.current }.name
         },
         geometry = remember(document, profile) { container.solver.solve(document, profile).geometry() },
     )
 
-    // Update and Revert belong with switching: they act on the same layouts, and only while the car shows one.
-    val changed = onCar.changedLayout.takeIf { profile != null && CompanionAction.SWITCH_LAYOUT in actions }
     val forCar: (HomeIntent) -> Unit = { container.controller.onIntent(if (it is EditIntent) ForCar(it) else it) }
     val layoutWords: @Composable (Boolean) -> Unit = { short ->
         if (shown != null) FigureWords(
-            changed?.let { stringResource(R.string.layout_changed, it) } ?: shown.name
-                ?: stringResource(R.string.car_companion_unsaved),
+            shown.name ?: stringResource(R.string.car_companion_unsaved),
             short,
-            onEdit = if (profile != null && CompanionAction.EDIT_LAYOUT in actions) ({
-                editFor(profile).forEach(container.controller::onIntent)
-            }) else null,
-        )
-        // The name above says that it is changed.
-        if (shown != null && changed != null) ChangedLayout(
-            changed, forCar, Modifier.padding(top = Dash.space3), words = false,
         )
     }
     val rows = if (profile != null && document != null && CompanionAction.SWITCH_LAYOUT in actions) {
@@ -257,7 +248,7 @@ fun CarCompanion(
                                 ) {
                                     val room = wideRoom(viewport, text)
                                     val cards = geometry != null && plan != null && cardsFit(
-                                        if (changed != null) room - Dash.TARGET.value - SHORT_GAP.value else room,
+                                        room,
                                         plan.sideWidth, geometry.ratio, rows.size, text,
                                     )
                                     layoutWords(true)
@@ -533,35 +524,10 @@ private fun Figure(name: String?, car: String, geometry: LayoutGeometry, tiles: 
 }
 
 @Composable
-private fun FigureWords(name: String, short: Boolean, onEdit: (() -> Unit)?) {
-    val palette = LocalPalette.current
-    val words: @Composable (Modifier) -> Unit = { m ->
-        Text(
-            name,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.onSurface.toColor(),
-            maxLines = if (short) 2 else Int.MAX_VALUE,
-            overflow = TextOverflow.Ellipsis,
-            modifier = m.semantics { heading() },
-        )
-    }
-    val edit: @Composable (Modifier) -> Unit = { m ->
-        if (onEdit != null) {
-            SecondaryButton(stringResource(R.string.car_companion_edit), onEdit, m, icon = R.drawable.ic_edit)
-        }
-    }
-    if (LocalDensity.current.fontScale > LARGE_TEXT) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-            words(Modifier.fillMaxWidth())
-            edit(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            words(Modifier.weight(1f).padding(end = Dash.space3))
-            edit(Modifier)
-        }
-    }
-}
+private fun FigureWords(name: String, short: Boolean) = Text(
+    name, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+    color = LocalPalette.current.onSurface.toColor(), maxLines = if (short) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+)
 
 /** From here on side-by-side labels would be cut off, so they stack. */
 private const val LARGE_TEXT = 1.3f
@@ -572,7 +538,7 @@ private const val LARGE_TEXT = 1.3f
  */
 @Composable
 private fun LayoutChoices(
-    choices: List<Pair<OverviewLayout, LayoutGeometry?>>,
+    choices: List<Pair<SavedChoice, LayoutGeometry?>>,
     cards: Dp?,
     onSwitch: (String) -> Unit,
 ) {
@@ -738,7 +704,7 @@ private fun WindowKind(window: WindowShape, kind: String?, mark: Dp) {
                 maxLines = 1, softWrap = false,
             )
             if (!window.empty) Icon(
-                painterResource(window.tile?.let(::tileIcon) ?: R.drawable.ic_apps),
+                painterResource(window.tile?.let(::tileMark) ?: R.drawable.ic_apps),
                 contentDescription = null, tint = ink,
             )
         },

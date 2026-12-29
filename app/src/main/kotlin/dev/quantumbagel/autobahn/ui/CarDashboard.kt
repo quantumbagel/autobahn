@@ -2,8 +2,8 @@
 package dev.quantumbagel.autobahn.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,32 +41,27 @@ import dev.quantumbagel.autobahn.carlink.CarProfiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.KeepsScreenOn
-
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.render.DashboardState
-import dev.quantumbagel.autobahn.render.DashboardSurface
-import dev.quantumbagel.autobahn.render.EditBarInset
 import dev.quantumbagel.autobahn.render.KeyFocusHost
 import dev.quantumbagel.autobahn.render.dashboardFocus
-import dev.quantumbagel.autobahn.render.railToolArea
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
-import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
+import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
-import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.delay
 
 /**
- * The car display: the same [DashboardSurface] the phone draws, at the car's own display profile (picture size and
+ * The car display: the same desk the phone draws, at the car's own display profile (picture size and
  * density from the negotiated video format), driven by the same Home state. Every touch on it reaches Home as an
- * [OnDisplay] intent, so it is hit-tested and planned on the car's profile. What appears over the dashboard (a sheet,
- * the edit bar, Talk, a notice) is sized for the car ([DashSurface.CAR]) and stays beside the rail. Anything that
+ * [OnDisplay] intent, so it is hit-tested and planned on the car's profile. What appears over the windows (a page, a
+ * question, a notice) is sized for the car ([DashSurface.CAR]) and stays beside the edge. Anything that
  * needs typing or the phone's settings says to use the phone. Composed by `:car` inside its presentation.
  */
 @Composable
@@ -110,104 +105,47 @@ fun CarDashboard(container: AppContainer) {
             val doc = ui.document ?: return@KeyFocusHost
             val solved = remember(doc, profile) { container.solver.solve(doc, profile) }
             val talkOpen by container.assistant.openOn.collectAsState()
-            // The car display is drawn at the car's own size: the rail is exactly where `:core` solved it.
+            val talking = talkOpen == TalkSurfaceKind.CAR
+            // The car display is drawn at the car's own size: the edge is exactly where `:core` solved it.
             val side = solved.rail.dock == DockPosition.START || solved.rail.dock == DockPosition.END
-            val frame = workspaceFrame(container, ui, true, talkOpen == TalkSurfaceKind.CAR, dispatch)
+            val frame = workspaceFrame(container, ui, true, talking, dispatch)
             val send = frame.send
-            val rail = if (frame.hideRail) RailEdge() else RailEdge(
-                solved.rail.dock,
-                (if (side) solved.rail.boundsDp.width else solved.rail.boundsDp.height).toFloat().dp,
-            )
-            val barAtTop = solved.rail.dock == DockPosition.BOTTOM
-            // Editing started on the phone is the phone's: the car display just shows the layout as it changes.
-            val editing = ui.editingOn(onCar = true)
-            val tools = if (editing) railToolArea(solved.rail)?.takeIf { it.fitsTools(Dash.CAR_TARGET) } else null
-            val misfit = remember(doc, profile) {
-                container.fitValidator.validate(doc, listOf(profile)).firstOrNull()?.detail
-            }
-            val exit = rememberSheetExit()
             CompositionLocalProvider(
                 LocalWorkspace provides frame,
                 LocalDashSurface provides DashSurface.CAR,
-                LocalSheetExit provides exit,
                 LocalEdgeHost provides EdgeHost(stopSimulated = container.developer?.stopSimulated),
+                LocalRailEdge provides RailEdge(
+                    solved.rail.dock, (if (side) solved.rail.boundsDp.width else solved.rail.boundsDp.height).toFloat().dp,
+                ),
             ) {
                 DeskHost(
-                    container, ui, frame,
-                    DashboardState(doc, palette, apps = ui.appContext(onPhone = false), motionAllowed = true),
-                    profile, talkOpen == TalkSurfaceKind.CAR, Modifier.fillMaxSize().dashboardFocus(),
+                    container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false), motionAllowed = true),
+                    profile, talking, Modifier.fillMaxSize().dashboardFocus(),
                 )
-                CompositionLocalProvider(LocalRailEdge provides rail) {
-                    Box(Modifier.fillMaxSize().padding(rail.room())) {
-
-                        if (editing) {
-                            if (tools == null) EditBar(ui, send, atTop = barAtTop, onPhone = false)
-                        } else if (misfit != null && !frame.workspace.center) {
-                            Text(
-                                stringResource(R.string.car_too_small, misfit),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.onSurface.toColor(),
-                                maxLines = 1 + labelLines(),
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(Dash.space2)
-                                    .clip(Dash.control)
-                                    .background(palette.surfaceRaised.toColor())
-                                    .padding(horizontal = Dash.space4, vertical = Dash.space3),
-                            )
-                        }
-                    }
-                    LeavingSheet(exit, ui.sheetFor(onCar = true), frame)
-                    HomeSheet(
-                        ui,
-                        remember(container, profile, appWindows is ModeState.On) {
-                            container.sheetEnvironment(profile, appWindows is ModeState.On, onCar = true)
-                        },
-                        send, onOpenSettings = {}, onCar = true, appWindows = appWindows,
+                HomeSheet(ui, container, send, onCar = true)
+                TalkOverlay(container, TalkSurfaceKind.CAR)
+                Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
+                    if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame, ui.drive.homeRestricted)
+                    val notice = ui.notice?.takeUnless { frame.workspace.center }
+                    CarNotice(
+                        notice?.let { noticeMessage(it) }, notice?.id, onEnd = { send(ShellIntent.DismissNotice(it)) },
+                        onUndo = if (notice?.offerUndo == true) ({ send(notice.undo) }) else null,
                     )
-
-                    TalkOverlay(container, TalkSurfaceKind.CAR)
-                    if (frame.hideRail) RailReveal(solved.rail.dock) { frame.workspace.reveal = true }
-                    Box(Modifier.fillMaxSize().padding(rail.room())) {
-                        val notice = ui.notice?.takeUnless {
-                            frame.workspace.center || NoticePlacement.redundant(ui, onCar = true)
-                        }
-                        val undo = rememberCarUndo(ui)
-                        // Along the bottom, and a notice along the top: neither takes the other's place.
-                        if (!editing && (misfit == null || frame.workspace.center) &&
-                            ui.sheetFor(onCar = true) == null && talkOpen != TalkSurfaceKind.CAR) {
-                            WorkspaceAlerts(container, frame, ui.drive.homeRestricted)
-                        }
-                        CarNotice(
-                            notice?.let { noticeMessage(it) }, notice?.id,
-                            onEnd = { send(ShellIntent.DismissNotice(it)) },
-                            onUndo = if (notice?.offerUndo == true) ({ undo.drop(); send(notice.undo) }) else null,
-                        ) {
-                            undo.notice?.takeIf {
-                                !editing && !frame.overlay && !frame.hideRail && talkOpen != TalkSurfaceKind.CAR &&
-                                    ui.sheetFor(onCar = true) == null
-                            }?.let { kept -> CarUndo({ undo.drop(); send(kept.undo) }, undo::drop) }
-                        }
-                    }
-                    RoadOverlay(container, frame.front?.pkg)
                 }
+                RoadOverlay(container)
             }
         }
     }
 }
 
-/** The edit bar's room in the car picture: car-size targets and their margin. */
-private const val CAR_EDIT_BAR_ROOM = 108f
-
 /**
  * The latest notice, for a few seconds, along the top of the content (the phone may be in a pocket): one short line
- * in the inverse tone, so it reads over any window. One with [onUndo] has its Undo beside it and stays longer; after
- * that its Undo alone stays ([CarUndo]). [onEnd] gets the one that had its time, so that it does not come back when a
+ * in the inverse tone, so it reads over any window. One with [onUndo] has its Undo beside it and stays longer. [onEnd] gets the one that had its time, so that it does not come back when a
  * panel over it closes.
  */
 @Composable
 private fun CarNotice(
-    message: String?, id: Long?, onEnd: (Long) -> Unit, onUndo: (() -> Unit)?, whenIdle: @Composable () -> Unit,
+    message: String?, id: Long?, onEnd: (Long) -> Unit, onUndo: (() -> Unit)?,
 ) {
     var shown by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id) {
@@ -218,7 +156,7 @@ private fun CarNotice(
             if (id != null) onEnd(id)
         }
     }
-    val text = shown ?: return whenIdle()
+    val text = shown ?: return
     val palette = LocalPalette.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Row(

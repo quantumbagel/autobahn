@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -59,32 +59,27 @@ import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScr
 import dev.quantumbagel.autobahn.display.AppProfileSettings
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
+import dev.quantumbagel.autobahn.media.MusicSettings
 import dev.quantumbagel.autobahn.onboarding.SetupPage
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.prefs.SettingsSection
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.media.MusicSettings
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.CarScreenContent
-import dev.quantumbagel.autobahn.ui.HomeSheet
 import dev.quantumbagel.autobahn.ui.IconAction
-
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
-import dev.quantumbagel.autobahn.ui.ScreensContent
-import dev.quantumbagel.autobahn.ui.ScreensTyping
 import dev.quantumbagel.autobahn.ui.SectionTitle
+import dev.quantumbagel.autobahn.ui.keyboardInsets
+import dev.quantumbagel.autobahn.ui.surfaceStill
 import dev.quantumbagel.autobahn.windows.ModeLabel
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.label
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
-import dev.quantumbagel.autobahn.ui.keyboardInsets
-import dev.quantumbagel.autobahn.ui.surfaceStill
 
 /**
  * In a window at least [SETTINGS_TWO_PANE_FROM] wide the list stays on the left with the current page’s
@@ -139,15 +134,6 @@ fun SettingsScreen(
             }
         }
         // The Layouts page's "Save as" opens the same sheet Home uses.
-        if (page == SettingsPage.LAYOUTS && ui.sheet == Sheet.SaveAs) {
-            val onIntent: (HomeIntent) -> Unit = { container.controller.onIntent(it) }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
-                HomeSheet(
-                    ui, container.sheetEnvironment(ui.profile, appWindowsOn = false, onCar = false), onIntent,
-                    onOpenSettings = {},
-                )
-            }
-        }
     }
 }
 
@@ -348,16 +334,7 @@ private fun PageFor(
         SettingsPage.APPEARANCE -> scrolling { AppearancePage(ui, container, onIntent) }
         SettingsPage.DASHBOARD -> scrolling { DashboardPage(ui, container, onOpen) }
         SettingsPage.RAIL_POSITION -> scrolling { RailPositionPage(ui, container, onIntent) }
-        SettingsPage.LAYOUTS -> scrolling {
-            val env = container.sheetEnvironment(ui.profile, appWindowsOn = ui.appWindowsOn, onCar = false)
-            SharedLayouts(ui, container.layoutSharing, env, onIntent)
-            ScreensContent(
-                ui, onIntent,
-                textEntry = ScreensTyping.allowed(ui.drive),
-                typingBlocked = ScreensTyping.blockedBecause(ui.drive),
-                env = env,
-            )
-        }
+        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onIntent) }
 
         SettingsPage.BACKUP -> scrolling { BackupPage(container, ui) }
         SettingsPage.APPS -> scrolling { AppsPage(container, restricted = ui.drive.homeRestricted, onOpen) }

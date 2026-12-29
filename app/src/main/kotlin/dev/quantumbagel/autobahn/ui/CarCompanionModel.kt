@@ -8,15 +8,12 @@ import dev.quantumbagel.autobahn.car.service.ProjectionState
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.carlink.CarScreenPresenter
-import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
-
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-
-import dev.quantumbagel.autobahn.home.HomeIntent
-import dev.quantumbagel.autobahn.home.ShellIntent
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 
@@ -26,7 +23,7 @@ internal enum class CompanionLink { NONE, CONNECTING, WAITING, CONNECTED, RECONN
 internal enum class CompanionTransport { USB, WIRELESS, SIMULATED }
 
 /** The controls that are not always on the companion. Settings and Phone dashboard are. */
-internal enum class CompanionAction { SWITCH_LAYOUT, EDIT_LAYOUT, FIND_CAR, STOP }
+internal enum class CompanionAction { SWITCH_LAYOUT, FIND_CAR, STOP }
 
 /** [wirelessActive]: wireless setup owns the connection before the projection itself has a live link. */
 internal fun companionLink(phase: Phase, wirelessActive: Boolean): CompanionLink = when (phase) {
@@ -52,7 +49,6 @@ internal fun companionActions(
     if (link != CompanionLink.NONE && stoppable) add(CompanionAction.STOP)
     if (hasLayout && (link == CompanionLink.CONNECTED || link == CompanionLink.WAITING)) {
         add(CompanionAction.SWITCH_LAYOUT)
-        add(CompanionAction.EDIT_LAYOUT)
     }
     if (link == CompanionLink.NONE && carMode) add(CompanionAction.FIND_CAR)
 }
@@ -190,14 +186,11 @@ internal fun SolvedLayout.geometry(): LayoutGeometry? {
  * The layouts to choose from, in their saved order so a choice does not move when it is picked. A live layout that is
  * not a saved one comes first, without a name.
  */
-internal fun companionLayouts(document: ScreenDocument, saved: List<NamedScreen>): List<OverviewLayout> {
-    val rows = overviewLayouts(document, saved)
-    if (rows.first().name == null) return rows
-    return saved.mapNotNull { screen -> rows.firstOrNull { it.name == screen.name } }
+internal fun companionLayouts(document: ScreenDocument, saved: List<NamedScreen>): List<SavedChoice> {
+    val active = document.activeScreen?.let { name -> saved.firstOrNull { ScreenNames.same(it.name, name) } }
+    val rows = saved.map { SavedChoice(it.name, if (it == active) document.layout else it.layout, it == active) }
+    return if (active == null) listOf(SavedChoice(null, document.layout, true)) + rows else rows
 }
 
-/**
- * Opens edit mode on the phone for [car] itself, at its own size and shape. One intent, so it is declined as a whole:
- * a tap on a page that shows a car display which has gone or changed since opens nothing.
- */
-internal fun editFor(car: DisplayProfile): List<HomeIntent> = listOf(ShellIntent.EditCar(car))
+/** [name] is null for what is on screen without having been saved. [current]: it is on screen. */
+internal data class SavedChoice(val name: String?, val layout: ScreenLayout, val current: Boolean)

@@ -9,32 +9,23 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.runtime.collectAsState
-import dev.quantumbagel.autobahn.display.AppOrientation
-import dev.quantumbagel.autobahn.ui.LocalWorkspace
-import dev.quantumbagel.autobahn.ui.SecondaryButton
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import dev.quantumbagel.autobahn.theme.Dash
-import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,13 +41,19 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.carlink.paneFps
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.display.AppOrientation
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.render.AppPaneRenderer
 import dev.quantumbagel.autobahn.render.LocalResizeViews
-import dev.quantumbagel.autobahn.render.LocalWindowMenu
 import dev.quantumbagel.autobahn.render.PaneModel
+import dev.quantumbagel.autobahn.theme.Dash
+import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.ui.LocalWorkspace
+import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.windows.PaneTarget
+import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.AppPane
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 import dev.quantumbagel.autobahn.windows.pane.PaneCover
@@ -65,6 +62,8 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import dev.quantumbagel.autobahn.windows.pane.rememberAppPaneController
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The composed app panes' `:windows` controllers by pane id, so Home's Back and keyboard focus reach the app.
@@ -158,31 +157,6 @@ class WindowsAppPanes(
                     controllers.unregister(render.number, controller)
                 }
             }
-            val front = frame?.front
-            LaunchedEffect(front, render.generation) {
-                if (front == null || front.pane != pane.id) return@LaunchedEffect
-                // A resize can settle asynchronously. Never queue a focus request past this selection.
-                repeat(80) {
-                    val workspace = frame.workspace
-                    if (workspace.front !== front || !workspace.canSwitch() || workspace.switching ||
-                        workspace.guests.active.value || controller.isShownElsewhere) return@LaunchedEffect
-                    val current = controller.state
-                    if (current?.isTerminal == true) return@LaunchedEffect
-                    if (current is PaneState.Interactive && current.displayId > 0 &&
-                        current.component.substringBefore('/') == front.pkg) {
-                        workspace.guests.history.used(front.pkg)
-                        controller.focusApp()
-                        return@LaunchedEffect
-                    }
-                    delay(150)
-                }
-            }
-            // Choosing the app of a failed window again brings it to the front and tries it again.
-            LaunchedEffect(front) {
-                if (front != null && front.pane == pane.id && render.failed) {
-                    send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.RETRY))
-                }
-            }
             val turnOn = helper()
             val mode by turnOn.mode.collectAsState()
             val step by turnOn.step.collectAsState()
@@ -209,10 +183,10 @@ class WindowsAppPanes(
                 }
             }
             val words = cover?.words()
-            // On the phone a keyboard types into the app itself once a finger or its pin chose it.
-            val openMenu = LocalWindowMenu.current.takeIf { frame?.workspace?.car == true }
+            // On the phone a keyboard types into the app itself once a finger chose it. The knob goes into it with a press.
+            val byKnob = frame?.workspace?.car == true
             val keys = remember { HostedKeys() }
-            val driven = if (openMenu == null) Modifier else Modifier.hostedKeys(
+            val driven = if (!byKnob) Modifier else Modifier.hostedKeys(
                 keys,
                 live = cover == null && render.show == AppPaneShow.LIVE && render.interactionAllowed,
                 onEnter = {
@@ -222,7 +196,7 @@ class WindowsAppPanes(
                     hintSeq++
                 },
                 press = { cover?.action?.let(press) },
-                hold = { openMenu(pane.id) },
+                hold = {},
                 forward = controller::key,
             )
             Box(Modifier.fillMaxSize().then(driven), contentAlignment = Alignment.Center) {
@@ -240,9 +214,7 @@ class WindowsAppPanes(
                             }
                         },
                     interactionAllowedProvider = {
-                        render.show == AppPaneShow.LIVE && !render.transforming && interactionGate() &&
-                                (front == null || (front.pane == pane.id && frame.workspace.front === front &&
-                                        frame.workspace.guests.available(frame.workspace.car)))
+                        render.show == AppPaneShow.LIVE && !render.transforming && interactionGate()
                     },
                     elsewhereLabel = render.elsewhereLabel,
                     displayParams = PaneDisplayParams(densityDpi = dpi, preferredFps = paneFps(prefs?.preferredFps, load)),
@@ -262,7 +234,7 @@ class WindowsAppPanes(
                         }
                     },
                 )
-                if (words != null && openMenu != null) KeyCover(
+                if (words != null && byKnob) KeyCover(
                     // Drawn over the words that name the app, so it says the name itself.
                     words.naming(render.label),
                     onAction = { cover.action?.let(press) }, onSecondAction = { cover.secondAction?.let(press) },

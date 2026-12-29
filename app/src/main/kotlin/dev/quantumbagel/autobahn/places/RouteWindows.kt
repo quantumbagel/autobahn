@@ -7,9 +7,6 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.guest.GUEST_PANE
-import dev.quantumbagel.autobahn.guest.Guest
-import dev.quantumbagel.autobahn.guest.Stage
 import dev.quantumbagel.autobahn.home.HomeUiState
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -26,26 +23,21 @@ internal data class AppWindow(
 internal data class ShownWindows(val windows: List<AppWindow> = emptyList(), val large: String? = null)
 
 /**
- * What [onCar]'s display shows of its own [ui] and the temporary window. An app in both layouts runs on the car's display
- * while there is one, so its window on the phone does not count.
+ * The apps open on [onCar]'s display, those in other sets too. An app that is open on both displays runs on the car's while there is one,
+ * so its window on the phone does not count.
  */
-internal fun shownWindows(ui: HomeUiState, guest: Guest?, onCar: Boolean): ShownWindows {
+internal fun shownWindows(ui: HomeUiState, onCar: Boolean): ShownWindows {
     val document = ui.document
     val apps = ui.appContext(onPhone = !onCar)
     if (!ui.appWindowsOn || !apps.liveHere || (onCar && !ui.appsOnCar) || document == null) return ShownWindows()
-    val layout = document.layout.panes.mapNotNull { ui.appPanes[it.id] }.filter { it.pane !in apps.elsewhere }.map {
-        val minimized = document.layout.isMinimized(it.pane)
-        AppWindow(
-            it.content.packageName, it.number, it.generation,
-            ready = it.state == PaneState.INTERACTIVE && !minimized, minimized,
-        )
-    }
-    val over = guest?.takeIf { ui.appsOnCar == onCar && it.hosted && it.stage != Stage.HIDDEN }?.let {
-        AppWindow(it.packageName, GUEST_PANE, it.generation, ready = it.stage == Stage.LIVE)
-    }
-    val large = if (guest?.expanded == true && over != null) guest.packageName
-    else document.fullscreen?.let { ui.appPanes[it]?.content?.packageName }
-    return ShownWindows(layout + listOfNotNull(over), large)
+    val seen = document.layout.shownPanes.map { it.id }
+    return ShownWindows(
+        ui.appPanes.values.filter { it.pane !in apps.elsewhere }.sortedBy { it.pane !in seen }.map {
+            val away = it.pane !in seen
+            AppWindow(it.content.packageName, it.number, it.generation, ready = it.state == PaneState.INTERACTIVE && !away, away)
+        },
+        document.fullscreen?.let { ui.appPanes[it]?.content?.packageName },
+    )
 }
 
 /** The map app in a window took the place. [route]: it was asked for a route, not only to show the place. */

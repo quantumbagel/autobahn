@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.render
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
@@ -128,21 +125,6 @@ data class SurfaceModel(
 
     fun pane(id: PaneId): PaneModel? = panes.firstOrNull { it.id == id }
 }
-
-/** The destination advertised by Home. Both faces still send the same Home command. */
-internal enum class RailHome(@DrawableRes val icon: Int, @StringRes val action: Int) {
-    APPS(R.drawable.ic_apps, R.string.rail_home_apps),
-    DASHBOARD(R.drawable.ic_layout, R.string.rail_home_dashboard),
-}
-
-internal fun SurfaceModel.railHome(
-    status: RailStatus = RailStatus(),
-    editing: Boolean = false,
-    overlay: Boolean = false,
-    talk: RailTalk = RailTalk.IDLE,
-): RailHome = if (status.homeOpen || editing || fullscreen != null || overlay || status.talkOpen || talk != RailTalk.IDLE) {
-    RailHome.DASHBOARD
-} else RailHome.APPS
 
 /**
  * The same attempt for a view nobody sees: it stays bound, so the app keeps running, and nothing it could offer is

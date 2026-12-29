@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.changedFrom
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.NoticeKind
@@ -248,6 +249,6 @@ class CarRestoreTest {
         runCurrent()
         r.connectAgain(acme)
         assertEquals(left, r.f.onCar.document!!.layout)
-        assertEquals("Apps", r.f.onCar.changedLayout)
+        assertEquals("Apps", r.f.onCar.document!!.changedFrom(r.f.onCar.savedScreens)?.name)
     }
 }

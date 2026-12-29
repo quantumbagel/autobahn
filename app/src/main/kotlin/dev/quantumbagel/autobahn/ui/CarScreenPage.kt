@@ -96,7 +96,7 @@ import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
 import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.render.DashboardState
-import dev.quantumbagel.autobahn.render.DashboardSurface
+import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.OpensPage
@@ -463,8 +463,8 @@ private fun CarPreview(container: AppContainer, status: CarStatus, palette: Pale
             .clip(Dash.control)
             .border(1.dp, palette.outline.toColor(), Dash.control),
     ) {
-        DashboardSurface(
-            state = DashboardState(layout, palette, onCar.editing, onCar.swapSource),
+        DeskSurface(
+            state = DashboardState(layout, palette),
             profile = car,
             environment = container.environment,
             onIntent = {},

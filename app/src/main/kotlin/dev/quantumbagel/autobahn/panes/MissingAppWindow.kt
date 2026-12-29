@@ -84,7 +84,7 @@ private fun NotInstalled(app: String, onAction: (AppPaneAction) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(Dash.space2),
             ) {
                 SecondaryButton(stringResource(R.string.window_install), { onAction(AppPaneAction.INSTALL) })
-                SecondaryButton(stringResource(R.string.window_choose), { onAction(AppPaneAction.CHOOSE) })
+                SecondaryButton(stringResource(R.string.action_close), { onAction(AppPaneAction.CLOSE) })
             }
         }
     }

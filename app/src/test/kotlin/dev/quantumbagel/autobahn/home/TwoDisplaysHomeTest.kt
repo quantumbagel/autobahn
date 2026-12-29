@@ -131,7 +131,7 @@ class TwoDisplaysHomeTest {
         f.send(EditIntent.MinimizePane(p1), EditIntent.MinimizePane(p2))
         f.send(EditIntent.SaveAs("Desk"))
         runCurrent()
-        assertEquals(listOf(p2, p1), f.state.minimizedWindows.map { it.pane })
+        assertEquals(listOf(p2, p1), f.state.document!!.layout.minimizedPanes)
         val desk = f.state.document!!
         f.connectCar()
         f.sendOnCar(EditIntent.SwitchTo("Desk"))
@@ -254,27 +254,6 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun whileThePhoneArrangesTheCarItShowsTheCarsLayoutAndThenItsOwnAgain() = runTest {
-        val f = home()
-        f.connectCar()
-        f.sendOnCar(EditIntent.ChooseContent(p1, music))
-        runCurrent()
-        val phone = f.state.document!!
-        f.send(ShellIntent.EditCar(f.car!!))
-        runCurrent()
-        assertEquals(f.onCar.document, f.state.document)
-        assertEquals(AppPaneShow.ELSEWHERE, f.state.show(p1, onPhone = true))
-        f.send(EditIntent.SwapPanes(p1, p2), EditIntent.Pin(maps.packageName, "Maps"))
-        runCurrent()
-        assertEquals(1, f.onCar.document!!.rail.shortcuts.size)
-        assertTrue(f.state.undoAvailable)
-        f.send(ShellIntent.ExitEdit)
-        runCurrent()
-        assertEquals(phone, f.state.document)
-        assertTrue(f.state.appPanes.isEmpty())
-    }
-
-    @Test
     fun theThemeIsForBothAndACarsDayOrNightDoesNotReachThePhone() = runTest {
         val f = home()
         val theme = f.state.document!!.theme
@@ -329,7 +308,7 @@ class TwoDisplaysHomeTest {
 
         // One that fails as it is put away is gone all the same.
         f.connectCar(key = "a")
-        f.sendOnCar(SurfaceIntent.DividerDragged(DividerRef(emptyList(), 0), 40.0))
+        f.sendOnCar(EditIntent.Resize(DividerRef(emptyList(), 0), 40.0))
         runCurrent()
         assertTrue(f.controller.carEditor!!.hasUnsavedChanges)
         f.disconnectCar()
@@ -379,27 +358,10 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun aWindowHeldWithTheKnobOpensTheEditorOnTheCarOnlyAndBackClosesIt() = runTest {
-        val f = home()
-        f.connectCar()
-        f.sendOnCar(SurfaceIntent.WindowMenu(p1))
-        runCurrent()
-        assertTrue(f.onCar.editingOn(onCar = true))
-        assertFalse(f.state.editing)
-        f.sendOnCar(SurfaceIntent.PaneControl(p1, PaneAction.REPLACE))
-        runCurrent()
-        assertEquals(Sheet.ContentPicker(p1), f.onCar.sheet)
-        f.sendOnCar(SurfaceIntent.RailTapped(RailItem.Back), SurfaceIntent.RailTapped(RailItem.Back))
-        runCurrent()
-        assertNull(f.onCar.sheet)
-        assertFalse(f.onCar.editing)
-    }
-
-    @Test
     fun whatHappensOnOneDisplayIsSaidOnThatOneOnly() = runTest {
         val f = home()
         f.connectCar()
-        f.sendOnCar(EditIntent.ChooseContent(p1, PaneContent.Empty), ShellIntent.OpenSheet(Sheet.Screens))
+        f.sendOnCar(EditIntent.ChooseContent(p1, PaneContent.Empty), ShellIntent.OpenSheet(Sheet.HomeMenu))
         runCurrent()
         assertNull(f.state.notice)
         assertNull(f.state.sheet)

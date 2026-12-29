@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
@@ -53,13 +51,12 @@ import kotlinx.coroutines.delay
 
 /**
  * What the road brings, over whatever the display shows: a ringing phone on the car display (on the phone Android shows
- * it), and whether another place may end the running route, where no Navigation tile asks that. The next turn is on the edge. [front] is
- * the app of a window brought to the front. Compose it last, with [LocalRailEdge] around it.
+ * it), and whether another place may end the running route, where no Navigation tile asks that. The next turn is on the edge. Compose it last, with [LocalRailEdge] around it.
  *
  * One at a time, and a call first. Over the notifications they come along the top, so Exit stays in sight.
  */
 @Composable
-internal fun RoadOverlay(container: AppContainer, front: String?) {
+internal fun RoadOverlay(container: AppContainer) {
     val onCar = LocalDashSurface.current == DashSurface.CAR
     val ringing by phoneCalls.ringing.collectAsState()
     val ui by container.controller.stateOn(onCar).collectAsState()
@@ -73,7 +70,7 @@ internal fun RoadOverlay(container: AppContainer, front: String?) {
         container.places.keepRoute()
     }
     val call = ringing.takeIf { onCar }
-    val instead = waiting?.takeIf { !placesTileShown(ui, front) }
+    val instead = waiting?.takeIf { !placesTileShown(ui) }
     if (call == null && instead == null) return
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
         val at = Modifier.align(Alignment.TopCenter)

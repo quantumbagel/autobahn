@@ -45,7 +45,7 @@ class CarCompanionState internal constructor(
 
     /** Whether Home draws the companion now. [phoneTalkOpen]: Talk is open on the phone, not on the car display. */
     fun visible(ui: HomeUiState, phoneTalkOpen: Boolean): Boolean =
-        open && !phoneTalkOpen && !ui.editingOn(onCar = false) && ui.sheetFor(onCar = false) == null
+        open && !phoneTalkOpen && ui.sheetFor(onCar = false) == null
 
     /** Whether Back on the bare phone dashboard goes to the companion: only while a car session is there to control. */
     fun canReturn(car: CarStatus): Boolean = !open && !car.simulated && car.phase != CarLinkPhase.NONE

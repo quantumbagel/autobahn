@@ -64,8 +64,7 @@ sealed interface Route {
     data object Starting : Route
 
     /**
-     * A step of first-launch setup: Where, then (for a car display) the car, and a starting layout with links to
-     * what is optional. Each step is a route of its own, so Back, rotation and a restored activity keep it. The App windows prerequisite
+     * A step of first-launch setup: Where, then (for a car display) the car. Each step is a route of its own, so Back, rotation and a restored activity keep it. The App windows prerequisite
      * is checked independently of these routes, including after activity restoration.
      */
     sealed interface Setup : Route
@@ -75,12 +74,6 @@ sealed interface Route {
 
     /** Step 2, after choosing Car display: the certificate a car connection needs, then on. */
     data object CarSetup : Setup
-
-    /**
-     * Pick a starting layout, then Home. [car]: the person chose Car display (it decides the starters and the way back).
-     * [picked]: the key of the choice tapped so far, so a settings page opened from here does not lose it.
-     */
-    data class PickLayout(val car: Boolean, val picked: String? = null) : Setup
 
     /** A settings page opened from the setup step [from]; Back returns to that step. */
     data class SetupPage(val page: SettingsPage, val from: Setup) : Route
@@ -125,11 +118,10 @@ class Navigator(private val prefs: AppPrefs) {
         }
     }
 
-    /** The step after [step]; Home after the layout. Step 1 needs an answer, so it stays until [choose]. */
+    /** The step after [step]. Step 1 needs an answer, so it stays until [choose]. */
     fun next(step: Route.Setup): Route = when (step) {
         Route.Choose -> Route.Choose
         Route.CarSetup -> Route.Home
-        is Route.PickLayout -> Route.Home
     }
 
     /** A settings page opened from setup step [from]. */
@@ -144,7 +136,6 @@ class Navigator(private val prefs: AppPrefs) {
         Route.Starting, Route.Home -> null
         Route.Choose -> if (again) Route.Settings(SettingsPage.SETUP) else null
         Route.CarSetup -> Route.Choose
-        is Route.PickLayout -> if (route.car) Route.CarSetup else Route.Choose
         // App profiles are opened from Apps even when the surrounding settings came from setup.
         is Route.SetupPage -> if (route.page.isAppProfilePage) {
             route.copy(page = checkNotNull(route.page.parent))

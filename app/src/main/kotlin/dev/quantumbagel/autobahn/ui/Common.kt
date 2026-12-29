@@ -14,19 +14,19 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -44,13 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -128,106 +125,57 @@ val LocalRailEdge = staticCompositionLocalOf { RailEdge() }
 fun targetSize(): Dp = if (LocalDashSurface.current == DashSurface.CAR) Dash.CAR_TARGET else Dash.TARGET
 
 /**
- * A sheet over the dashboard, drawn in the same window so the rail keeps its place: the rail is never covered, and
- * Back steps up and Home closes it. Task sheets open from the Home end; Overview and tablet Apps fill the area
- * beside the rail. Tapping the dimmed dashboard closes a task sheet.
- *
- * It arrives with a short movement (none with animations off, see [surfaceStill]) and leaves at once. With [returns] a
- * picture of it still goes back to Home, where the host draws one ([LeavingSheet]).
+ * A question over the windows, in the same window so that the edge keeps its place: that is never covered. Back and a press anywhere else
+ * close it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SheetFrame(
     title: String,
     onDismiss: () -> Unit,
-    /** Shown before the title to go one step back inside the sheet (a list inside a list). */
-    onBack: (() -> Unit)? = null,
-    /** False for a sheet with its own lazy collection and fixed actions. */
+    /** False where the content has a scroll of its own. */
     scrollContent: Boolean = true,
-    placement: SheetPlacement = SheetPlacement.TASK,
-    returns: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
     val closeLabel = stringResource(R.string.action_close)
     val outside = stringResource(R.string.panel_outside)
-    val rail = LocalRailEdge.current
-    val room = rail.room()
-    val fills = placement.fillsContent
-    val still = surfaceStill()
-    val exit = LocalSheetExit.current.takeIf { returns }
-    val motion = rememberSheetMotion(placement, still, returns)
-    val shown = settled(motion.progress, still, motion.arrival.millis)
-    // The sheet stays above the on-screen keyboard, which covers a rail along the bottom; the dashboard does not move.
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(room)
-            .consumeWindowInsets(room)
-            // On its way in it must not cross the rail.
-            .clipToBounds()
-            .then(exit?.marksArea() ?: Modifier)
-            .semantics { testTagsAsResourceId = true },
-    ) {
-        // Also under Overview, or the dashboard would flash up while Overview takes the place of Apps.
+    val room = LocalRailEdge.current.room()
+    val focus = remember { FocusRequester() }
+    val inside = remember { FocusRequester() }
+    // It stays above the on-screen keyboard. The windows do not move.
+    Box(Modifier.fillMaxSize().padding(room).consumeWindowInsets(room).semantics { testTagsAsResourceId = true }) {
         Box(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = motion.dim(shown()) }
-                .background(Color.Black.copy(alpha = Dash.SCRIM_ALPHA)),
+            Modifier.matchParentSize().background(Color.Black.copy(alpha = Dash.SCRIM_ALPHA))
+                // A keyboard has Close and Back; focus on the dimmed area could not be seen.
+                .focusProperties { canFocus = false }
+                .testTag(TAG_SCRIM)
+                .semantics {
+                    contentDescription = outside
+                    traversalIndex = 1f
+                }
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = closeLabel, onClick = onDismiss),
         )
-        if (!fills) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    // A keyboard has Close and Back; focus on the dimmed area could not be seen.
-                    .focusProperties { canFocus = false }
-                    .testTag(TAG_SCRIM)
-                    .semantics {
-                        contentDescription = outside
-                        traversalIndex = 1f
-                    }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = closeLabel,
-                        onClick = onDismiss,
-                    ),
-            )
-        }
         // A tablet with a physical keyboard can reveal its taskbar without reporting any IME height.
         // Only the sheet avoids that inset: resizing the workspace would resize all the hosted displays.
-        val avoidInput = Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(keyboardInsets()))
-        Box(Modifier.fillMaxSize().then(if (fills) Modifier else avoidInput.padding(Dash.space2))) {
+        Box(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(keyboardInsets())).padding(Dash.space2),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
-                Modifier
-                    .align(homeCorner(rail.dock))
-                    .then(if (fills) Modifier.fillMaxSize() else Modifier.widthIn(max = placement.maxWidth).fillMaxWidth())
-                    .then(
-                        exit?.carries(motion, rail, palette.surface.toColor())
-                            ?: Modifier.arriving(rail.dock, motion.arrival.travels, motion.arrival.fromAlpha, shown),
-                    )
-                    .clip(if (fills) RectangleShape else Dash.panel)
-                    .background(palette.surface.toColor())
-                    .testTag(placement.tag)
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(Dash.panel).background(palette.surface.toColor())
+                    .testTag("sheet_task")
                     .semantics {
                         paneTitle = title
                         isTraversalGroup = true
                     }
-                    // Taps on the sheet must not reach the dimmed dashboard.
+                    // Taps on the sheet must not reach the dimmed windows.
                     .pointerInput(Unit) {}
-                    .focusRequester(motion.focus)
-                    .onFocusChanged { motion.hasFocus = it.hasFocus }
-                    .focusGroup()
-                    .then(if (fills) avoidInput else Modifier)
+                    .focusRequester(focus).focusGroup()
                     .padding(start = Dash.space6, end = Dash.space3, top = Dash.space3, bottom = Dash.space4),
             ) {
                 // The title and Close stay put; only what is below them scrolls.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) {
-                        IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = onBack)
-                        Spacer(Modifier.width(Dash.space1))
-                    }
                     Text(
                         title,
                         style = MaterialTheme.typography.titleLarge,
@@ -240,16 +188,14 @@ fun SheetFrame(
                 }
                 Spacer(Modifier.size(Dash.space2))
                 Column(
-                    Modifier.weight(1f, fill = fills).focusRequester(motion.content).focusGroup()
-                        .then(if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(end = Dash.space3),
+                    Modifier.weight(1f, fill = false).focusRequester(inside).focusGroup()
+                        .then(if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(end = Dash.space3),
                 ) { content() }
             }
         }
     }
-    RecoverFocus(motion.focus, motion, lost = motion.takesFocus)
     // Past the title's buttons, which Back does as well; to them when there is nothing else.
-    FocusSurface(motion.content, motion.focus)
+    FocusSurface(inside, focus)
 }
 
 /**

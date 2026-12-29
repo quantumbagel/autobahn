@@ -11,11 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -41,8 +43,6 @@ import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.EdgeState
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.key
-import dev.quantumbagel.autobahn.core.screen.HostingMode
-import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -92,18 +92,14 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
 private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, playing: String?, settings: Boolean): DeskApps {
     LaunchedEffect(container) { withContext(Dispatchers.IO) { runCatching { container.apps.list() } } }
     val installed by container.apps.apps.collectAsState()
-    val recent by container.guests.history.packages.collectAsState()
+    val recent by container.history.packages.collectAsState()
     val turn by routeAhead.turn.collectAsState()
     val guiding = turn?.packageName
     val resources = LocalResources.current
     val ownName = stringResource(R.string.app_name)
     return remember(installed, recent, doc, playing, guiding, resources, settings) {
         val open = doc.openPanes.associate { it.content.key to it.id }
-        fun titleOf(content: PaneContent) = when (content) {
-            is PaneContent.App -> content.label ?: content.packageName
-            is PaneContent.Tile -> resources.getString(container.tiles[content.tileId].title)
-            else -> ""
-        }
+        fun titleOf(content: PaneContent) = container.contentName(content, resources)
 
         fun where(pkg: String): String? {
             val id = open[pkg] ?: return null

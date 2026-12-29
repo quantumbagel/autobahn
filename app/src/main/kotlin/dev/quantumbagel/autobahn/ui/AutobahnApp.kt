@@ -29,9 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.R
@@ -41,11 +38,6 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.KeepsScreenOn
-import dev.quantumbagel.autobahn.home.AppPaneIntent
-import dev.quantumbagel.autobahn.home.ArrangeTarget
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import dev.quantumbagel.autobahn.home.AppLaunchGuard
 import dev.quantumbagel.autobahn.home.AppLauncher
 import dev.quantumbagel.autobahn.home.HomeEffect
@@ -53,15 +45,13 @@ import dev.quantumbagel.autobahn.home.Notice
 import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.onboarding.SetupRouteKeys
+import dev.quantumbagel.autobahn.panes.openStore
 import dev.quantumbagel.autobahn.prefs.Navigator
 import dev.quantumbagel.autobahn.prefs.Route
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.render.railToolArea
 import dev.quantumbagel.autobahn.settings.SettingsScreen
 import dev.quantumbagel.autobahn.settings.settingsTwoPane
-import dev.quantumbagel.autobahn.panes.openStore
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
-import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.PersonalTextSize
 import dev.quantumbagel.autobahn.theme.ThemeResolver
@@ -175,7 +165,6 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                         HomeScreen(
                             ui, container, palette, forced,
                             onOpenSettings = { route = Route.Settings() },
-                            onOpenAppWindows = { route = Route.Settings(SettingsPage.APP_WINDOWS) },
                         )
                     }
                 }
@@ -197,27 +186,9 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                     )
                 }
             }
-            // Only a compact dashboard puts edit tools below the windows. On larger screens the window
-            // actions sit at the top, and the rail already has Undo, so keep notices away from that toolbar.
-            val editing = route == Route.Home && ui.editingOn(onCar = false)
-            val compactEdit = editing && dashboardRail != null && railToolArea(dashboardRail, 1f)?.fitsTools(Dash.TARGET) != true
-            val barAlongBottom = route == Route.Home && !railAtBottom &&
-                    (compactEdit || (!editing && ui.displayProblems.isNotEmpty()))
-            val noticeAt = when (
-                if (onCompanion) NoticeEdge.TOP else NoticePlacement.edge(
-                    sheetOpen = ui.sheetFor(onCar = false) != null, barAlongBottom = barAlongBottom,
-                )
-            ) {
-                NoticeEdge.TOP -> Modifier.align(Alignment.TopCenter).safeDrawingPadding()
-                NoticeEdge.BOTTOM -> Modifier
-                    .align(Alignment.BottomCenter)
-                    .safeDrawingPadding()
-                    .padding(bottom = if (railAtBottom) LayoutSolver.RAIL_BAR_DP.dp else 0.dp)
-            }
-            val failed = ui.notice?.takeIf { it.kind == NoticeKind.PANE_FAILED && it.recovery != null }
-            if (failed != null && route == Route.Home && ui.sheetFor(onCar = false) == null) {
-                PaneFailedBar(failed, onIntent = controller::onIntent, modifier = noticeAt)
-            }
+            // Clear of Autobahn's edge, and of a question, which asks for the middle.
+            val noticeAt = if (onCompanion || ui.sheetFor(onCar = false) != null) Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+            else Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = if (railAtBottom) LayoutSolver.RAIL_BAR_DP.dp else 0.dp)
             SnackbarHost(snackbar, noticeAt)
         }
     }
@@ -231,9 +202,8 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
             route = navigator.back(route, settingsTwoPane, stepsAgain) ?: Route.Home
         }
     }
-    // Only what the phone opened: a sheet or an edit on the car display is the car's to leave.
-    val phoneHasStep =
-        ui.sheetFor(onCar = false) != null || ui.editingOn(onCar = false) || ui.document?.fullscreen != null
+    // Only what the phone opened: a question on the car display is the car's to leave.
+    val phoneHasStep = ui.sheetFor(onCar = false) != null || ui.document?.fullscreen != null
     BackHandler(enabled = route == Route.Home && !onCompanion && phoneHasStep) {
         controller.onIntent(ShellIntent.Back)
     }
@@ -243,13 +213,8 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val notice = ui.notice
     val message = notice?.let { noticeMessage(it) }
     val undoLabel = stringResource(R.string.action_undo)
-    val redundant = route == Route.Home && NoticePlacement.redundant(ui, onCar = false)
-    LaunchedEffect(notice?.id, redundant) {
+    LaunchedEffect(notice?.id) {
         if (notice == null || message == null || notice.kind == NoticeKind.PANE_FAILED) return@LaunchedEffect
-        if (redundant) {
-            controller.onIntent(ShellIntent.DismissNotice(notice.id))
-            return@LaunchedEffect
-        }
         val result = snackbar.showSnackbar(
             message = message,
             actionLabel = if (notice.offerUndo) undoLabel else null,
@@ -326,64 +291,6 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
  * "Saved, but <app> did not appear", with `:core`'s reason and its two recovery actions: Retry (a new attempt of the
  * same content) and Restore (the screen as it was before the change). Stays until acted on or dismissed.
  */
-@Composable
-private fun PaneFailedBar(
-    notice: Notice,
-    onIntent: (dev.quantumbagel.autobahn.home.HomeIntent) -> Unit,
-    modifier: Modifier
-) {
-    val recovery = notice.recovery ?: return
-    val palette = dev.quantumbagel.autobahn.theme.LocalPalette.current
-    androidx.compose.material3.Surface(
-        modifier = modifier.padding(12.dp).widthIn(max = 640.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        color = palette.surfaceRaised.toColor(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-        tonalElevation = 4.dp,
-    ) {
-        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
-            // Which pane, `:windows`' typed reason, then its own sentence.
-            androidx.compose.material3.Text(
-                stringResource(R.string.notice_pane_failed, notice.subject.orEmpty()),
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                color = palette.onSurface.toColor(),
-            )
-            recovery.failure?.let { f ->
-                androidx.compose.material3.Text(
-                    stringResource(paneFailureText(f)),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
-                    color = palette.onSurface.toColor(),
-                )
-            }
-            notice.detail?.let {
-                androidx.compose.material3.Text(
-                    it,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceMuted.toColor(),
-                )
-            }
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-            ) {
-                androidx.compose.material3.TextButton(
-                    onClick = { onIntent(ShellIntent.DismissNotice(notice.id)) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { androidx.compose.material3.Text(stringResource(R.string.action_dismiss)) }
-                if (recovery.canRestore) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { onIntent(AppPaneIntent.Restore(recovery.requestId)) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { androidx.compose.material3.Text(stringResource(R.string.action_restore)) }
-                }
-                androidx.compose.material3.Button(
-                    onClick = { onIntent(AppPaneIntent.Retry(recovery.requestId, recovery.pane)) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { androidx.compose.material3.Text(stringResource(R.string.action_retry)) }
-            }
-        }
-    }
-}
-
 /** `:windows`' typed reason for a pane that did not appear, in words. */
 fun paneFailureText(f: dev.quantumbagel.autobahn.windows.pane.PaneFailure): Int = when (f) {
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.NO_SURFACE -> R.string.pane_failure_no_surface
@@ -404,17 +311,7 @@ fun paneFailureText(f: dev.quantumbagel.autobahn.windows.pane.PaneFailure): Int 
  */
 @Composable
 fun noticeMessage(notice: Notice): String {
-    val text = noticeText(notice)
-    if (notice.tooSmallFor != null) {
-        return stringResource(R.string.notice_with_detail, text, stringResource(R.string.notice_too_small_for, notice.tooSmallFor))
-    }
-    val warning = when {
-        notice.tooSmallOn.isEmpty() -> return text
-        notice.tooSmallOn.size > 1 -> R.string.notice_too_small_cars
-        ArrangeTarget.WIDE_CAR in notice.tooSmallOn -> R.string.notice_too_small_wide
-        else -> R.string.notice_too_small_compact
-    }
-    return stringResource(R.string.notice_with_detail, text, stringResource(warning))
+    return noticeText(notice)
 }
 
 @Composable
@@ -436,12 +333,7 @@ private fun noticeText(notice: Notice): String {
         NoticeKind.CHANGED -> stringResource(R.string.notice_changed)
         NoticeKind.SAVED -> stringResource(R.string.notice_saved)
         NoticeKind.SAVED_AS -> stringResource(R.string.notice_saved_as, subject)
-        NoticeKind.SWITCHED -> when (val left = notice.left) {
-            null -> stringResource(R.string.notice_switched, subject)
-            "" -> stringResource(R.string.notice_switched_unsaved, subject)
-            else -> stringResource(R.string.notice_switched_changed, subject, left)
-        }
-
+        NoticeKind.SWITCHED -> stringResource(R.string.notice_switched, subject)
         NoticeKind.SWITCH_REFUSED -> stringResource(R.string.notice_switch_refused, subject, detail.orEmpty())
         NoticeKind.UPDATED -> stringResource(R.string.notice_updated, subject)
         NoticeKind.REVERTED -> stringResource(R.string.notice_reverted, subject)

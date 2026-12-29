@@ -135,10 +135,9 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     }
 }
 
-/** Whether the Navigation tile is on screen, where it asks its own questions. [front] is the app of a window brought to the front. */
-internal fun placesTileShown(ui: HomeUiState, front: String?): Boolean {
+/** Whether the Navigation tile is on screen, where it asks its own questions. */
+internal fun placesTileShown(ui: HomeUiState): Boolean {
     val layout = ui.document?.layout ?: return false
-    if (front != null || ui.editing) return false
     return layout.panes.any {
         (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.PLACES && !layout.isMinimized(it.id) &&
                 (ui.document.fullscreen == null || ui.document.fullscreen == it.id)

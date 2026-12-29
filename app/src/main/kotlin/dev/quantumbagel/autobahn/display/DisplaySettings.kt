@@ -33,6 +33,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.render.DashboardImages
+import dev.quantumbagel.autobahn.render.NamedAppFace
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.OpensPage
@@ -41,7 +42,6 @@ import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.StepGrid
 import dev.quantumbagel.autobahn.settings.SwitchRow
 import dev.quantumbagel.autobahn.theme.Dash
-import dev.quantumbagel.autobahn.ui.AppIcon
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.ListRow
@@ -102,7 +102,7 @@ internal fun AppProfileSettings(
                     horizontalArrangement = Arrangement.spacedBy(Dash.space3),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(app.packageName, app.label, images)
+                    NamedAppFace(app.packageName, app.label, images, 36.dp)
                     Body(app.packageName)
                 }
                 ProfileEditor(profiles[editing] ?: AppProfile(), prefs, editing)
@@ -164,7 +164,7 @@ private fun LazyListScope.appRows(
     ListRow(
         title = app.label,
         detail = listOfNotNull(summary, app.packageName.takeIf { app.duplicate }).joinToString("\n").ifEmpty { null },
-        leading = { AppIcon(app.packageName, app.label, images) },
+        leading = { NamedAppFace(app.packageName, app.label, images, 36.dp) },
         onClick = { onEdit(app.packageName) },
         trailing = { OpensPage() },
     )

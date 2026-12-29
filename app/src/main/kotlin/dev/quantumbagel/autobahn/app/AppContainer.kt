@@ -4,96 +4,30 @@ package dev.quantumbagel.autobahn.app
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.res.Configuration
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.car.CarProjection
-import dev.quantumbagel.autobahn.car.CarProjectionConfig
-import dev.quantumbagel.autobahn.car.CarUi
-import dev.quantumbagel.autobahn.car.identity.AndroidIdentityVault
-import dev.quantumbagel.autobahn.car.identity.IdentityVault
-import dev.quantumbagel.autobahn.car.input.CarKeyListener
-import dev.quantumbagel.autobahn.car.input.MediaKey
-import dev.quantumbagel.autobahn.car.input.TalkEvent
-import dev.quantumbagel.autobahn.car.output.Load
-import dev.quantumbagel.autobahn.carlink.CarCoordinator
-import dev.quantumbagel.autobahn.carlink.CarKeyIntents
-import dev.quantumbagel.autobahn.carlink.CarLinkBridge
-import dev.quantumbagel.autobahn.carlink.CarLinkListener
-import dev.quantumbagel.autobahn.carlink.CarMediaKeys
-import dev.quantumbagel.autobahn.carlink.CarPictures
-import dev.quantumbagel.autobahn.carlink.CarPreferences
-import dev.quantumbagel.autobahn.carlink.CarSource
-import dev.quantumbagel.autobahn.carlink.SessionIds
-import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
-import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
-import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
-import dev.quantumbagel.autobahn.carlink.awaitOpened
-import dev.quantumbagel.autobahn.carlink.carLoad
-import dev.quantumbagel.autobahn.mounted.HomeApp
-import dev.quantumbagel.autobahn.mounted.OpenOnPower
-import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.ui.CarDashboard
-import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.assistant.android.AssistantAndroid
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
-import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.talk.AppWindowsHosting
-import dev.quantumbagel.autobahn.talk.AssistantHost
-import dev.quantumbagel.autobahn.talk.AutomationPorts
-import dev.quantumbagel.autobahn.talk.CarAudioBridge
-import dev.quantumbagel.autobahn.talk.CarAudioLink
-import dev.quantumbagel.autobahn.talk.KeptPlaces
-import dev.quantumbagel.autobahn.talk.KeysPlayer
-import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
-import kotlinx.coroutines.flow.MutableStateFlow
-import dev.quantumbagel.autobahn.drive.GearSettings
-import dev.quantumbagel.autobahn.drive.LazyGearDeliveryStore
-import dev.quantumbagel.autobahn.link.message.AudioConfig
-import dev.quantumbagel.autobahn.car.service.CarAudioFormats
-import dev.quantumbagel.autobahn.vehicle.policy.FileGearDeliveryStore
-import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.launch
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
+import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
+import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
+import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
+import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
-import dev.quantumbagel.autobahn.profiles.AndroidAppKinds
-import dev.quantumbagel.autobahn.profiles.AssistantPreferencesPort
-import dev.quantumbagel.autobahn.profiles.AutomaticBackup
-import dev.quantumbagel.autobahn.profiles.DocumentBackupFolder
-import dev.quantumbagel.autobahn.profiles.SharedPreferencesAutomaticBackupStore
-import dev.quantumbagel.autobahn.profiles.LayoutShareSheet
-import dev.quantumbagel.autobahn.profiles.LayoutSharing
-import dev.quantumbagel.autobahn.profiles.PersonalSettings
-import dev.quantumbagel.autobahn.profiles.ProfileApp
-import dev.quantumbagel.autobahn.profiles.ProfilePlace
-import dev.quantumbagel.autobahn.profiles.ProfileAssistant
-import dev.quantumbagel.autobahn.profiles.exported
-import dev.quantumbagel.autobahn.profiles.import
-import dev.quantumbagel.autobahn.profiles.ProfileService
-import dev.quantumbagel.autobahn.profiles.ProfilesController
-import dev.quantumbagel.autobahn.theme.WallpaperStore
-import dev.quantumbagel.autobahn.theme.AndroidImages
-import dev.quantumbagel.autobahn.home.AppPaneIntent
-import dev.quantumbagel.autobahn.panes.AppPaneControllers
+import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
@@ -103,27 +37,31 @@ import dev.quantumbagel.autobahn.banners.androidMessageVoice
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.banners.talkActivity
-import dev.quantumbagel.autobahn.guest.GuestWindows
-import dev.quantumbagel.autobahn.ui.Workspace
-import dev.quantumbagel.autobahn.drive.InteractionPolicy
-import dev.quantumbagel.autobahn.panes.AppPaneTracker
-import dev.quantumbagel.autobahn.panes.KeptApps
-import dev.quantumbagel.autobahn.panes.PhoneLock
-import dev.quantumbagel.autobahn.panes.PhoneLockWatch
-import dev.quantumbagel.autobahn.panes.WindowTurnOn
-import dev.quantumbagel.autobahn.panes.WindowsAppPanes
-import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.ui.AndroidPhone
-import dev.quantumbagel.autobahn.ui.PhonePages
-import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
-import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
-import dev.quantumbagel.autobahn.windows.ModeState
-import dev.quantumbagel.autobahn.windows.WindowHost
-import kotlinx.coroutines.withContext
-import dev.quantumbagel.autobahn.display.CarDisplays
-import dev.quantumbagel.autobahn.display.DisplayPreferences
-import dev.quantumbagel.autobahn.display.UnitChoice
-import dev.quantumbagel.autobahn.display.SharedPreferencesCarDisplayStore
+import dev.quantumbagel.autobahn.car.CarProjection
+import dev.quantumbagel.autobahn.car.CarProjectionConfig
+import dev.quantumbagel.autobahn.car.CarUi
+import dev.quantumbagel.autobahn.car.identity.AndroidIdentityVault
+import dev.quantumbagel.autobahn.car.identity.IdentityVault
+import dev.quantumbagel.autobahn.car.input.CarKeyListener
+import dev.quantumbagel.autobahn.car.input.MediaKey
+import dev.quantumbagel.autobahn.car.input.TalkEvent
+import dev.quantumbagel.autobahn.car.output.Load
+import dev.quantumbagel.autobahn.car.service.CarAudioFormats
+import dev.quantumbagel.autobahn.carlink.CarCoordinator
+import dev.quantumbagel.autobahn.carlink.CarKeyIntents
+import dev.quantumbagel.autobahn.carlink.CarLinkBridge
+import dev.quantumbagel.autobahn.carlink.CarLinkListener
+import dev.quantumbagel.autobahn.carlink.CarMediaKeys
+import dev.quantumbagel.autobahn.carlink.CarPictures
+import dev.quantumbagel.autobahn.carlink.CarPreferences
+import dev.quantumbagel.autobahn.carlink.CarSource
+import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
+import dev.quantumbagel.autobahn.carlink.SessionIds
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
+import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
+import dev.quantumbagel.autobahn.carlink.awaitOpened
+import dev.quantumbagel.autobahn.carlink.carLoad
 import dev.quantumbagel.autobahn.clock.ClockFormat
 import dev.quantumbagel.autobahn.clock.ClockService
 import dev.quantumbagel.autobahn.core.Clock
@@ -131,37 +69,40 @@ import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
+import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.display.CarDisplays
+import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.display.SharedPreferencesCarDisplayStore
+import dev.quantumbagel.autobahn.display.UnitChoice
+import dev.quantumbagel.autobahn.drive.ElapsedRealtimeClock
+import dev.quantumbagel.autobahn.drive.GearSettings
+import dev.quantumbagel.autobahn.drive.InteractionPolicy
+import dev.quantumbagel.autobahn.drive.LazyGearDeliveryStore
 import dev.quantumbagel.autobahn.drive.VehicleFeed
+import dev.quantumbagel.autobahn.extensions.AutobahnExtension
+import dev.quantumbagel.autobahn.extensions.ExtensionContext
+import dev.quantumbagel.autobahn.extensions.Extensions
 import dev.quantumbagel.autobahn.home.AppCapabilityCheck
+import dev.quantumbagel.autobahn.home.AppList
+import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.CapabilityMessages
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
-import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.HomeIntent
-import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.InstalledPackages
+import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.OpenedStore
+import dev.quantumbagel.autobahn.home.Sheet
+import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.Storage
-import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
-import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
-import dev.quantumbagel.autobahn.render.DashboardEnvironment
-import dev.quantumbagel.autobahn.render.DeskPlans
-import dev.quantumbagel.autobahn.render.RailTalk
-import dev.quantumbagel.autobahn.ui.SheetEnvironment
-import dev.quantumbagel.autobahn.core.screen.StarterCapabilities
-import dev.quantumbagel.autobahn.core.screen.StarterLayouts
-import dev.quantumbagel.autobahn.theme.AccentChoice
-import dev.quantumbagel.autobahn.assistant.voice.MicState
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.quantumbagel.autobahn.render.RenderModelMapper
-import dev.quantumbagel.autobahn.tiles.ClockTileRenderer
-import dev.quantumbagel.autobahn.tiles.CounterTileRenderer
-import dev.quantumbagel.autobahn.tiles.TripTileRenderer
+import dev.quantumbagel.autobahn.link.message.AudioConfig
 import dev.quantumbagel.autobahn.media.AndroidMediaSessions
 import dev.quantumbagel.autobahn.media.AndroidPhoneSound
 import dev.quantumbagel.autobahn.media.ConnectMusic
@@ -174,56 +115,110 @@ import dev.quantumbagel.autobahn.media.MediaTileDefinition
 import dev.quantumbagel.autobahn.media.MusicOnConnect
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
-import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.media.ResumeStage
-import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
+import dev.quantumbagel.autobahn.media.Transport
+import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.mounted.OpenOnPower
+import dev.quantumbagel.autobahn.panes.AppPaneControllers
+import dev.quantumbagel.autobahn.panes.AppPaneTracker
+import dev.quantumbagel.autobahn.panes.KeptApps
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
-import dev.quantumbagel.autobahn.core.edit.DividerSpans
+import dev.quantumbagel.autobahn.panes.PhoneLock
+import dev.quantumbagel.autobahn.panes.PhoneLockWatch
+import dev.quantumbagel.autobahn.panes.WindowTurnOn
+import dev.quantumbagel.autobahn.panes.WindowsAppPanes
+import dev.quantumbagel.autobahn.places.FilePlaces
 import dev.quantumbagel.autobahn.places.MapApps
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.PlacesService
+import dev.quantumbagel.autobahn.places.PlacesTileDefinition
+import dev.quantumbagel.autobahn.places.PlacesTileRenderer
 import dev.quantumbagel.autobahn.places.RouteWindows
+import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
 import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
 import dev.quantumbagel.autobahn.places.ShownWindows
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.places.shownWindows
-import dev.quantumbagel.autobahn.places.PlacesTileDefinition
-import dev.quantumbagel.autobahn.places.PlacesTileRenderer
-import dev.quantumbagel.autobahn.places.FilePlaces
-import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
-import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
-import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
-import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
-import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
-import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
-import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
-import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.OnDisplay
-import dev.quantumbagel.autobahn.home.ShellIntent
-import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
-import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
-import dev.quantumbagel.autobahn.extensions.AutobahnExtension
-import dev.quantumbagel.autobahn.extensions.ExtensionContext
-import dev.quantumbagel.autobahn.extensions.Extensions
-import dev.quantumbagel.autobahn.home.Sheet
+import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
+import dev.quantumbagel.autobahn.prefs.SettingsPage
+import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
+import dev.quantumbagel.autobahn.prefs.StartChoice
+import dev.quantumbagel.autobahn.profiles.AndroidAppKinds
+import dev.quantumbagel.autobahn.profiles.AssistantPreferencesPort
+import dev.quantumbagel.autobahn.profiles.AutomaticBackup
+import dev.quantumbagel.autobahn.profiles.DocumentBackupFolder
+import dev.quantumbagel.autobahn.profiles.LayoutSharing
+import dev.quantumbagel.autobahn.profiles.PersonalSettings
+import dev.quantumbagel.autobahn.profiles.ProfileApp
+import dev.quantumbagel.autobahn.profiles.ProfileAssistant
+import dev.quantumbagel.autobahn.profiles.ProfilePlace
+import dev.quantumbagel.autobahn.profiles.ProfileService
+import dev.quantumbagel.autobahn.profiles.ProfilesController
+import dev.quantumbagel.autobahn.profiles.SharedPreferencesAutomaticBackupStore
+import dev.quantumbagel.autobahn.profiles.exported
+import dev.quantumbagel.autobahn.profiles.import
+import dev.quantumbagel.autobahn.render.DashboardEnvironment
+import dev.quantumbagel.autobahn.render.DeskPlans
+import dev.quantumbagel.autobahn.render.RailTalk
+import dev.quantumbagel.autobahn.render.RenderModelMapper
+import dev.quantumbagel.autobahn.talk.AppWindowsHosting
+import dev.quantumbagel.autobahn.talk.AssistantHost
+import dev.quantumbagel.autobahn.talk.AutomationPorts
+import dev.quantumbagel.autobahn.talk.CarAudioBridge
+import dev.quantumbagel.autobahn.talk.CarAudioLink
+import dev.quantumbagel.autobahn.talk.KeptPlaces
+import dev.quantumbagel.autobahn.talk.KeysPlayer
+import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
+import dev.quantumbagel.autobahn.theme.AccentChoice
+import dev.quantumbagel.autobahn.theme.AndroidImages
+import dev.quantumbagel.autobahn.theme.WallpaperStore
+import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
+import dev.quantumbagel.autobahn.tiles.ClockTileRenderer
+import dev.quantumbagel.autobahn.tiles.CounterTileRenderer
 import dev.quantumbagel.autobahn.tiles.TileRenderers
+import dev.quantumbagel.autobahn.tiles.TripTileRenderer
 import dev.quantumbagel.autobahn.tiles.UnknownTileRenderer
 import dev.quantumbagel.autobahn.tiles.VehicleTileRenderer
+import dev.quantumbagel.autobahn.ui.AndroidPhone
+import dev.quantumbagel.autobahn.ui.AppHistory
+import dev.quantumbagel.autobahn.ui.CarDashboard
+import dev.quantumbagel.autobahn.ui.CarPictureHost
+import dev.quantumbagel.autobahn.ui.PhonePages
+import dev.quantumbagel.autobahn.ui.Workspace
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
-import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.automation.BootClock
+import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.FileGearDeliveryStore
+import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
-import dev.quantumbagel.autobahn.drive.ElapsedRealtimeClock
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import dev.quantumbagel.autobahn.windows.ModeState
+import dev.quantumbagel.autobahn.windows.WindowHost
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The application-scoped object graph, built by hand. Construction does no I/O: the screen store is opened by the
@@ -311,7 +306,7 @@ class AppContainer(
         val send = sender(onCar) ?: return false
         if (lastMusic.stage == ResumeStage.FAILED) lastMusic.stage = ResumeStage.READY
         scope.launch {
-            workspace(onCar).route(ShellIntent.OpenApp(packageName, label), displayPreferences, send)
+            workspace(onCar).route(ShellIntent.OpenApp(packageName, label), send)
         }
         return true
     }
@@ -467,16 +462,16 @@ class AppContainer(
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
             shown = { onCar ->
-                combine(controller.stateOn(onCar), guests.state, phoneLock.state) { ui, guest, lock ->
+                combine(controller.stateOn(onCar), phoneLock.state) { ui, lock ->
                     // Apps in windows neither draw nor start anything while the phone is locked.
-                    if (lock == PhoneLock.OPEN) shownWindows(ui, guest, onCar) else ShownWindows()
+                    if (lock == PhoneLock.OPEN) shownWindows(ui, onCar) else ShownWindows()
                 }
             },
             mapApps = { mapApps.look().installed },
             preferred = { mapApps.state.value?.chosen ?: routeAhead.running.value },
             open = windows::openLink,
             restore = { pkg, onCar ->
-                workspace(onCar).window(pkg)?.let { sender(onCar)?.invoke(EditIntent.RestorePane(it)) }
+                sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
             },
             main = Dispatchers.Main.immediate,
         )
@@ -549,7 +544,7 @@ class AppContainer(
 
     /** The composed app panes' controllers, for Back and keyboard focus. */
     val appPaneControls: AppPaneControllers = AppPaneControllers()
-    internal val guests = GuestWindows(this)
+    internal val history = AppHistory()
     internal val phoneWorkspace = Workspace(this, car = false)
     internal val carWorkspace = Workspace(this, car = true)
     private fun workspace(onCar: Boolean) = if (onCar) carWorkspace else phoneWorkspace
@@ -579,10 +574,7 @@ class AppContainer(
             ),
         ),
         images = images,
-        clock = clockService.reading,
         railTalk = { railTalk() },
-        dividers = DividerSpans(tileRegistry, compat),
-        fit = fitValidator,
         tileRoom = { tileRegistry[it]?.minSize },
         plans = DeskPlans(solver, fitValidator),
     )
@@ -640,12 +632,9 @@ class AppContainer(
         prefs = prefs,
         clock = clock,
         capability = capability,
-        launchable = apps,
         initialProfile = deviceProfile(),
         defaults = { if (safeStart) SafeStart.layout() else defaultScreen() },
         optionalServices = listOf(clockService, vehicleFeed),
-        carDisplay = { car.state.value.profile },
-        knownCarDisplays = { carDisplays.all() },
         simulated = vehicleSimulated,
         interactions = appInteraction,
         appControl = appPaneControls,
@@ -683,7 +672,6 @@ class AppContainer(
             windows.appChanged(packageName)
             apps.changed { withAssistant { onPackagesChanged() } }
         }
-        scope.launchKept { apps.apps.collectKept { list -> list?.let { controller.onIntent(ShellIntent.AppsChanged(it)) } } }
     }
 
     /** Tells Home whenever App windows mode changes (panes start or fall back to their placeholder). */
@@ -703,8 +691,7 @@ class AppContainer(
                 if (mode !is ModeState.On && assistant.openOn.value != null) assistant.closeTalk()
             }
         }
-        val running = combine(controller.apps, guests.state) { apps, guest -> apps + guest?.pane().orEmpty() }
-        scope.launchKept { running.distinctUntilChanged().collectKept { windows.keepOnly(it) } }
+        scope.launchKept { controller.apps.collectKept { windows.keepOnly(it) } }
         val keptApps =
             KeptApps(windows.keptOutOfSight, KeptApps.lowMemory(context), Dispatchers.IO, { windows.releaseKept() })
         scope.launchKept { carLoad.collectKept { if (it.fewerApps) windows.releaseKept() } }
@@ -890,7 +877,6 @@ class AppContainer(
             override fun onDisconnected() {
                 withAssistant { onCarDisconnected() }
                 scope.launch {
-                    guests.reset()
                     carWorkspace.reset()
                     homeBanners.clearHistory()
                 }
@@ -901,7 +887,6 @@ class AppContainer(
             override fun onReleased() {
                 vehicleSimulated.value = false
                 scope.launch {
-                    guests.reset()
                     carWorkspace.reset()
                     homeBanners.clearHistory()
                 }
@@ -1015,7 +1000,7 @@ class AppContainer(
             return places.navigate(place, onCar = display != TalkSurfaceKind.PHONE && car.state.value.projecting)
         }
 
-        override fun canNavigate(): Boolean = navigationAvailable
+        override fun canNavigate(): Boolean = mapApps.look().installed.isNotEmpty()
 
         override suspend fun notice(text: String): Boolean {
             // A car's display starts afresh when its layout opens; one said before that would never be seen there.
@@ -1121,7 +1106,7 @@ class AppContainer(
                 carPictures.endCheck()
                 scope.launch {
                     val key = car.state.value.profile?.let(CarKeyIntents::home) ?: return@launch
-                    controller.onIntent(key.copy(intent = carWorkspace.navigation(key.intent)))
+                    carWorkspace.route(key.intent) { controller.onIntent(key.copy(intent = it)) }
                 }
             }
 
@@ -1138,7 +1123,7 @@ class AppContainer(
                 val key = CarKeyIntents.talk(profile, event) ?: return
                 scope.launch {
                     if (car.state.value.profile == profile) {
-                        controller.onIntent(key.copy(intent = carWorkspace.navigation(key.intent)))
+                        carWorkspace.route(key.intent) { controller.onIntent(key.copy(intent = it)) }
                     }
                 }
             }
@@ -1180,36 +1165,11 @@ class AppContainer(
         return doc.copy(theme = doc.theme.copy(accent = AccentChoice.SIGNAL.hex))
     }
 
-    /** Whether an app on this device opens map locations, asked once (the Places tile's own check). */
-    private val navigationAvailable: Boolean by lazy {
-        try {
-            IntentNavigation(AndroidIntentLauncher(context)) { DisplayMode.LOCAL }.available
-        } catch (e: RuntimeException) {
-            false
-        }
+    internal fun contentName(content: PaneContent, res: android.content.res.Resources): String = when (content) {
+        is PaneContent.App -> content.label ?: content.packageName
+        is PaneContent.Tile -> res.getString(tiles[content.tileId].title)
+        else -> ""
     }
-
-    /** What starter layouts make sense on this device now. */
-    fun starterCapabilities(car: Boolean, appWindows: Boolean): StarterCapabilities =
-        StarterCapabilities(navigation = navigationAvailable, car = car, appWindows = appWindows)
-
-    /** What Home's sheets need, for a host that draws the dashboard on [profile]. */
-    fun sheetEnvironment(profile: DisplayProfile, appWindowsOn: Boolean, onCar: Boolean): SheetEnvironment =
-        SheetEnvironment(
-            registry = tileRegistry,
-            tiles = tiles,
-            images = images,
-            solver = solver,
-            profile = profile,
-            starters = starterCapabilities(
-                car = onCar || prefs.startChoice == StartChoice.CAR_SCREEN,
-                appWindows = appWindowsOn,
-            ),
-            developer = developer != null,
-            share = if (onCar) null else ({ name -> scope.launch { LayoutShareSheet.open(context, layoutSharing, name) } }),
-            places = places,
-            dictation = if (onCar) spokenMessages::dictation else null,
-        )
 
     /** Autobahn's own things that have a window like an app: a tile's id and its name. The edge has the time and the music already. */
     internal val tileApps: List<Pair<String, Int>>

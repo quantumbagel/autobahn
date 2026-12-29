@@ -6,9 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -256,7 +256,7 @@ internal fun ContentIcon(content: PaneContent, images: DashboardImages, size: Dp
 }
 
 @DrawableRes
-private fun tileMark(id: String?): Int = when (id) {
+internal fun tileMark(id: String?): Int = when (id) {
     BuiltInTiles.CLOCK -> R.drawable.ic_clock
     BuiltInTiles.MEDIA -> R.drawable.ic_music
     BuiltInTiles.PLACES -> R.drawable.ic_navigation
@@ -280,3 +280,14 @@ private const val BREATH_DP = 24.0
 
 /** Along the foot of a phone the places are as wide as what they hold. */
 private val BAR_DP = listOf(60.0, 68.0, 78.0, 62.0, 60.0, 62.0)
+
+/** The same by its name, for a page about one app: its first letter stands for it until the icon is there. */
+@Composable
+internal fun NamedAppFace(packageName: String, label: String, images: DashboardImages, size: Dp) {
+    val icon by produceState(images.readyIcon(packageName), packageName) { value = images.appIcon(packageName) }
+    icon?.let { return Image(it, null, Modifier.size(size)) }
+    val palette = LocalPalette.current
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(palette.surfaceRaised.toColor()), contentAlignment = Alignment.Center) {
+        BasicText(label.take(1).uppercase(), style = TextStyle(color = palette.onSurface.toColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp))
+    }
+}

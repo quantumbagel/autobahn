@@ -150,8 +150,8 @@ class ExtensionWiringTest {
         val core = "../core/src/main/kotlin/dev/quantumbagel/autobahn/core"
         val files = listOf(
             "$app/home/HomeController.kt", "$app/home/HomeIntent.kt", "$app/home/HomeUiState.kt",
-            "$app/render/DashboardSurface.kt", "$app/render/RenderModel.kt",
-            "$app/ui/HomeScreen.kt", "$app/ui/HomeSheets.kt", "$app/ui/AutobahnApp.kt", "$app/ui/CarDashboard.kt",
+            "$app/render/DeskSurface.kt", "$app/render/RenderModel.kt",
+            "$app/ui/HomeScreen.kt", "$app/ui/DeskHost.kt", "$app/ui/HomeSheets.kt", "$app/ui/AutobahnApp.kt", "$app/ui/CarDashboard.kt",
             "$app/app/AppContainer.kt", "$app/talk/AssistantHost.kt", "$app/tiles/TileRenderers.kt",
             "$core/geometry/LayoutSolver.kt", "$core/geometry/FitValidator.kt", "$core/headless/HeadlessDashboard.kt",
             "../assistant/src/main/kotlin/dev/quantumbagel/autobahn/assistant/prompt/Prompt.kt",

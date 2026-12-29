@@ -191,6 +191,9 @@
     <string name="where_with_more">With %1$d others</string>
     <string name="desk_empty">Open an app</string>
 
+    <string name="layouts_save">Save what\'s on screen</string>
+    <string name="layouts_open">Open as a set</string>
+
     <!-- What letting go of a window or a line would do -->
     <string name="desk_both">%1$s and %2$s</string>
     <string name="desk_left_of">Left of %1$s</string>

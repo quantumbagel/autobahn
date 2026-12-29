@@ -13,9 +13,6 @@ import dev.quantumbagel.autobahn.core.screen.ThemeRef
 /** Everything the UI can ask the Home state holder to do. */
 sealed interface HomeIntent
 
-/** The controls on a pane in edit mode. */
-enum class PaneAction { REPLACE, SWAP, FULLSCREEN, RESTORE, CLOSE, SETTINGS }
-
 /**
  * What the dashboard surface itself emits, in any host (phone, car output, preview). Positions are in the
  * profile's dp, relative to the pane, so a host never needs to know how the surface was scaled.
@@ -23,25 +20,7 @@ enum class PaneAction { REPLACE, SWAP, FULLSCREEN, RESTORE, CLOSE, SETTINGS }
 sealed interface SurfaceIntent : HomeIntent {
     data class RailTapped(val item: RailItem) : SurfaceIntent
 
-    data class RailLongPressed(val item: RailItem) : SurfaceIntent
-
     data class PaneTapped(val pane: PaneId, val xDp: Double, val yDp: Double) : SurfaceIntent
-
-    data class PaneLongPressed(val pane: PaneId) : SurfaceIntent
-
-    /** A window was held with a key: edit mode, where the surface shows everything that can be done with [pane]. */
-    data class WindowMenu(val pane: PaneId) : SurfaceIntent
-
-    data class PaneControl(val pane: PaneId, val action: PaneAction) : SurfaceIntent
-
-    /**
-     * A divider moved by [deltaDp] along its split's axis since the last event of the same drag. Each one is a temporary
-     * change of the live screen, so hosted apps are resized with it; a surface that previews the drag itself sends one
-     * [EditIntent.MoveDivider] on release instead.
-     */
-    data class DividerDragged(val divider: DividerRef, val deltaDp: Double) : SurfaceIntent
-
-    data object DividerReleased : SurfaceIntent
 
     /**
      * A finger went down in an app pane (the app gets the touch itself): keyboard focus follows the pane, and the
@@ -56,8 +35,8 @@ sealed interface SurfaceIntent : HomeIntent {
     data class AppPaneButton(val pane: PaneId, val action: AppPaneAction) : SurfaceIntent
 }
 
-/** [INSTALL] and [CHOOSE] are for an app window that cannot run here: get the app, or put something else in the window. */
-enum class AppPaneAction { OPEN_ON_PHONE, BACK, RETRY, INSTALL, CHOOSE }
+/** [INSTALL] and [CLOSE] are for an app window that cannot run here: get the app, or close it. */
+enum class AppPaneAction { OPEN_ON_PHONE, BACK, RETRY, INSTALL, CLOSE }
 
 /** What `:windows` and the outcome notices report about app panes; handled where `:core`'s pane runtime lives. */
 sealed interface AppPaneIntent : HomeIntent {
@@ -89,115 +68,45 @@ sealed interface AppPaneIntent : HomeIntent {
     data class Restore(val requestId: String) : AppPaneIntent
 }
 
-/** Sheets over Home. Only one is open at a time. */
+/** What is asked over the windows, one at a time. */
 sealed interface Sheet {
+    /** The apps, asked for by a key or by the assistant: the desk answers with its set view and closes this. */
     data object HomeMenu : Sheet
 
     data object AssistantOff : Sheet
 
-    data object Screens : Sheet
-
-    data object RecentApps : Sheet
-
-    data class WindowOptions(val app: LaunchableApp) : Sheet
-
-    data object SaveAs : Sheet
-
-    /** Rename on the car display, where Android's dialog keyboard is unavailable. */
-    data class RenameLayout(val from: String) : Sheet
-
-    data object PinPicker : Sheet
-
-    data class ContentPicker(val pane: PaneId) : Sheet
-
-    data class PickerApps(val pane: PaneId) : Sheet
-
-    /** Configure the current tile, or [tileId] from the picker before putting it in the window. */
-    data class TileSettings(val pane: PaneId, val tileId: String? = null) : Sheet
-
-    /** Typing a destination for the Places tile (text entry: only while `:vehicle` permits it). */
+    /** Typing or saying a destination for the Navigation window (text entry: only while `:vehicle` permits it). */
     data object Destination : Sheet
 
     /**
-     * Choose a target on the live dashboard or its compact map. Nothing is replaced until a window is chosen.
-     */
-    data class PlaceApp(val packageName: String, val label: String) : Sheet
-
-    /**
-     * A pinned app was tapped on the car display while apps cannot run in windows: asked first, because the app would
+     * An app was opened on the car display while apps cannot run in windows: asked first, because the app would
      * open on the phone, not on the display the person is touching.
      */
     data class OpenOnPhone(val packageName: String, val label: String) : Sheet
-
-    /** While editing on the phone: which display the edits are for ([Arranging.targets]). */
-    data object EditingFor : Sheet
-
-    /** Layout-wide actions behind the rail's More button, while editing. */
-    data object EditTools : Sheet
 }
 
 sealed interface ShellIntent : HomeIntent {
     /** The host's display (or a forced preset) changed. */
     data class ProfileChanged(val profile: DisplayProfile) : ShellIntent
 
-    /**
-     * Edit mode on the display this comes from. Declined while the other one is editing: an edit is ended only where it
-     * was started.
-     */
-    data object EnterEdit : ShellIntent
-
-    /**
-     * Edit mode on the phone for the connected car's own display ([ArrangeTarget.CONNECTED_CAR]), in one step: declined as
-     * a whole when the car no longer shows a picture of [display]'s size, or while the car display is editing.
-     */
-    data class EditCar(val display: DisplayProfile) : ShellIntent
-
-    /** Leaves edit mode; nothing happens when it is the other display that is editing. */
-    data object ExitEdit : ShellIntent
-
     data class OpenSheet(val sheet: Sheet) : ShellIntent
 
-    /**
-     * An app chosen from the Home panel's list: it opens exactly as a pinned app on the rail does (its window, a
-     * window to choose, or the phone).
-     */
+    /** To an app wherever it is, or beside what is on screen if it isn't open yet. */
     data class OpenApp(val packageName: String, val label: String) : ShellIntent
 
-    /** The person confirmed opening a pinned app on the phone from the car display ([Sheet.OpenOnPhone]). */
+    /** The person confirmed opening an app on the phone from the car display ([Sheet.OpenOnPhone]). */
     data class LaunchOnPhone(val packageName: String, val label: String) : ShellIntent
 
     data object CloseSheet : ShellIntent
 
-    /** The apps on this device changed ([AppList]). Ignored until Home has asked for them itself. */
-    data class AppsChanged(val apps: List<LaunchableApp>) : ShellIntent
-
-    /** Home already dismissed a transient window. Restore the dashboard without opening Apps. */
+    /** A page of ours was closed by this press. Nothing more opens. */
     data object ReturnHome : ShellIntent
 
     data class DismissNotice(val id: Long) : ShellIntent
 
-    /**
-     * Back, one step: go up or close the sheet, else Back into the focused app pane, else cancel a swap, else leave edit mode,
-     * else restore from full screen; otherwise nothing. The phone's Back, the rail and the car's BACK key send this.
-     */
+    /** Back, one step: Talk, a question, else into the app that was touched last. The phone's Back and the car's key and button send this. */
     data object Back : ShellIntent
-
-    /**
-     * While editing: arrange the screen for [target]. For a car, Home draws the dashboard at that car preset
-     * (letterboxed) and plans every edit on it, so a car that is not connected can be arranged; leaving edit mode goes
-     * back to this phone. For the connected car it is that car's own size, as it is when this is handled.
-     */
-    data class ArrangeFor(val target: ArrangeTarget) : ShellIntent
-
-    /**
-     * Gives the shape being arranged its own arrangement (a copy of what it shows now), or with [own] false lets it
-     * share the next broader one again. The wide arrangement is always its own.
-     */
-    data class OwnArrangement(val own: Boolean) : ShellIntent
 }
-
-/** What "Arrange for" can arrange: this phone, the connected car's own display, or one of `:core`'s two car presets. */
-enum class ArrangeTarget { THIS_PHONE, CONNECTED_CAR, WIDE_CAR, COMPACT_CAR }
 
 /**
  * [intent] from a surface drawn at [display] rather than at the phone's profile (the car output). Taps, drags and

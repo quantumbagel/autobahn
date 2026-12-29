@@ -43,7 +43,6 @@ class HomeFixture(
     val profile: DisplayProfile = DisplayProfiles.TABLET,
     installed: Set<String> = setOf("com.example.music"),
     val prefs: InMemoryAppPrefs = InMemoryAppPrefs(),
-    var apps: List<LaunchableApp> = listOf(LaunchableApp("com.example.music", "Music")),
     /** Whether App windows mode is on, as the capability check sees it. */
     var appWindowsOn: Boolean = false,
 ) {
@@ -69,8 +68,6 @@ class HomeFixture(
     /** The phone's lock keeps apps in windows from running. */
     var phoneLocked = false
 
-    /** The displays of cars that connected before. */
-    var knownCars: List<DisplayProfile> = emptyList()
     val interactions = InteractionPolicy({ localMonitor })
     private var ids = 0
 
@@ -86,12 +83,9 @@ class HomeFixture(
         prefs = prefs,
         clock = Clock { 1_000L },
         capability = capability,
-        launchable = LaunchableApps { apps },
         initialProfile = profile,
         optionalServices = optional,
         newRequestId = { "r${++ids}" },
-        carDisplay = { car },
-        knownCarDisplays = { knownCars },
         simulated = simulated,
         interactions = interactions,
         appControl = appControl,

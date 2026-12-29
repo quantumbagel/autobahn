@@ -37,7 +37,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
+import dev.quantumbagel.autobahn.core.screen.RailConfig
 import dev.quantumbagel.autobahn.core.screen.formatDp
 import dev.quantumbagel.autobahn.display.CarDisplays
 import dev.quantumbagel.autobahn.display.ChromeSettings
@@ -45,8 +45,8 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.display.KeepScreenOnSetting
 import dev.quantumbagel.autobahn.display.KnownCarDisplay
 import dev.quantumbagel.autobahn.display.UnitChoice
-import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.CarScreenIntent
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.mounted.MountedSection
@@ -57,18 +57,16 @@ import dev.quantumbagel.autobahn.profiles.LayoutSharing
 import dev.quantumbagel.autobahn.profiles.ProfileFiles
 import dev.quantumbagel.autobahn.profiles.SharedStage
 import dev.quantumbagel.autobahn.render.DashboardState
-import dev.quantumbagel.autobahn.render.DashboardSurface
+import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
-import dev.quantumbagel.autobahn.ui.LayoutPreview
 import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
-import dev.quantumbagel.autobahn.ui.SheetEnvironment
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,20 +89,13 @@ internal fun DashboardPage(ui: HomeUiState, container: AppContainer, onOpen: (Se
     SettingsGroup {
         SettingRow(
             stringResource(R.string.dashboard_layouts),
-            value = ui.changedLayout?.let { stringResource(R.string.layout_changed, it) }
-                ?: savedLayoutName(ui.document?.activeScreen, ui.namedScreens),
+            value = ui.namedScreens.size.takeIf { it > 0 }?.toString(),
         ) { onOpen(SettingsPage.LAYOUTS) }
         ui.document?.let { doc ->
             SettingRow(
                 stringResource(R.string.settings_rail_position),
                 value = stringResource(railPositionLabel(doc.rail.position)),
             ) { onOpen(SettingsPage.RAIL_POSITION) }
-        }
-        SwitchRow(
-            stringResource(R.string.settings_rail_hide), chrome.autoHideRail,
-            detail = stringResource(R.string.settings_rail_hide_detail),
-        ) { hide ->
-            display.updateChrome { it.copy(autoHideRail = hide) }
         }
     }
     UnitSettings(display)
@@ -254,10 +245,6 @@ private fun KnownCars(displays: CarDisplays, connected: String?, onForget: (Stri
     )
 }
 
-/** The saved layout on Home, by its saved name; null when what is on Home was never saved, or its copy was deleted. */
-internal fun savedLayoutName(active: String?, saved: List<String>): String? =
-    active?.let { name -> saved.firstOrNull { ScreenNames.same(it, name) } }
-
 /**
  * Apps: how each one opens, App windows with its state in a word (opening `:windows`' own page), and the controls every
  * temporary window has. [restricted]: apps are not set up while driving.
@@ -322,7 +309,7 @@ internal fun PreviewPage(ui: HomeUiState, container: AppContainer, palette: Pale
                     .aspectRatio((profile.widthDp / profile.heightDp).toFloat())
                     .clipToBounds(),
             ) {
-                DashboardSurface(
+                DeskSurface(
                     state = DashboardState(doc, palette),
                     profile = profile,
                     environment = container.environment,
@@ -348,7 +335,7 @@ internal fun PreviewPage(ui: HomeUiState, container: AppContainer, palette: Pale
 
 /** A layout from someone else: choose its file, or it came in through Android's share sheet. Seen before it is added. */
 @Composable
-internal fun SharedLayouts(ui: HomeUiState, sharing: LayoutSharing, env: SheetEnvironment, onIntent: (HomeIntent) -> Unit) {
+internal fun SharedLayouts(ui: HomeUiState, container: AppContainer, sharing: LayoutSharing, onIntent: (HomeIntent) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stage by sharing.stage.collectAsState()
@@ -376,7 +363,7 @@ internal fun SharedLayouts(ui: HomeUiState, sharing: LayoutSharing, env: SheetEn
 
         is SharedStage.Ready -> {
             SectionTitle(stringResource(R.string.layout_shared_title, s.shared.name))
-            LayoutPreview(ui, s.shared.layout, env)
+            LayoutDrawing(container, s.shared.layout, ui.document?.rail ?: RailConfig(), ui.profile, height = 160.0)
             s.shared.notes.forEach { note ->
                 Body(
                     note.instead?.let { stringResource(R.string.layout_shared_instead, note.label, it) }

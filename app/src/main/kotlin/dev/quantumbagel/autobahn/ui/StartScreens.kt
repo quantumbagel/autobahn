@@ -44,8 +44,6 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.identity.IdentityVault
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.home.ShellIntent
-import dev.quantumbagel.autobahn.onboarding.LayoutStep
 import dev.quantumbagel.autobahn.onboarding.SetupProgress
 import dev.quantumbagel.autobahn.onboarding.SetupTags
 import dev.quantumbagel.autobahn.onboarding.StepPosition
@@ -66,7 +64,7 @@ private val WHERE_WIDTH = 560.dp
 private val SIDE_BY_SIDE_FROM = 600.dp
 
 /**
- * First-launch setup, one step per [step]: Where, the car (for a car display), a starting layout, then Home.
+ * First-launch setup, one step per [step]: Where, the car (for a car display), then Home.
  * App windows is required before this flow. A certificate, the assistant and the rest of Setup can wait.
  * [go] shows the next route.
  */
@@ -90,17 +88,6 @@ fun SetupScreen(
                 onMore = { go(navigator.open(SettingsPage.CAR_SCREEN, step)) },
                 onContinue = { go(navigator.next(step)) },
             )
-
-            is Route.PickLayout -> LayoutStep(
-                step, container, ui, position, back,
-                onPick = { go(step.copy(picked = it)) },
-                onOpen = { go(navigator.open(it, step)) },
-            ) { custom ->
-                // The empty Custom start opens layout editing on arrival, where the driving policy allows it (the
-                // controller asks it again). It comes after the layout in the controller's one queue.
-                if (custom && !ui.drive.homeRestricted) container.controller.onIntent(ShellIntent.EnterEdit)
-                go(navigator.next(step))
-            }
         }
     }
 }
