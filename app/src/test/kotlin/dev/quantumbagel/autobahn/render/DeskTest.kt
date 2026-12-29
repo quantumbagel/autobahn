@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import androidx.compose.runtime.BroadcastFrameClock
+import dev.quantumbagel.autobahn.core.arrange.ArrangeRoom
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.Side
+import dev.quantumbagel.autobahn.core.screen.leaves
+import kotlin.math.abs
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A line under a finger, on a stepped clock: it follows, it can be caught and turned round, and it never jumps. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DeskTest {
+    private val music = PaneId("music")
+    private val maps = PaneId("maps")
+    private val rules = Arranger(ArrangeRoom(RectDp(112.0, 0.0, 1051.0, 480.0), Side.START, listOf(376.0, 521.0, 667.0), 376.0, 4))
+    private val start = rules.standing(
+        LayoutNode.Split(Axis.ROW, listOf(LayoutNode.Leaf(music, 376.0), LayoutNode.Leaf(maps, 667.0))), maps,
+    )
+
+    @Test
+    fun aLineIsThrownCaughtAndTurnedRoundWithoutAJump() = runTest {
+        val clock = BroadcastFrameClock()
+        val desk = Desk()
+        backgroundScope.launch(clock) { desk.glides.run() }
+        var time = 0L
+        var last = 0.0
+        fun edge() = desk.pose(music)!!.right
+        fun frames(count: Int, most: Double = 60.0) = repeat(count) {
+            runCurrent()
+            time += 16_000_000
+            clock.sendFrame(time)
+            runCurrent()
+            assertTrue("a jump of ${abs(edge() - last)} dp", abs(edge() - last) <= most)
+            assertEquals("the gap stays the gap", 8.0, desk.pose(maps)!!.x - edge(), 0.001)
+            last = edge()
+        }
+        desk.settle(rules.places(start), animate = false)
+        last = edge()
+        val line = rules.lines(start).single()
+
+        desk.grab(rules, start, line)
+        for (by in listOf(20.0, 55.0, 90.0)) {
+            desk.drag(by)
+            assertEquals("it is under the finger", 112 + 376 + by, edge(), 0.001)
+        }
+        last = edge()
+        val thrown = desk.release(900.0)!!
+        assertTrue("thrown on", thrown.at > 500.0)
+        frames(4)
+        val caught = edge()
+        assertTrue("on its way", caught > last - 60 && !desk.still)
+
+        desk.grab(rules, start, line)
+        assertEquals("it stops where it was caught", caught, edge(), 0.001)
+        desk.drag(-40.0)
+        assertEquals(caught - 40, edge(), 0.001)
+        last = edge()
+        val back = desk.release(-1500.0)!!
+        assertEquals("turned round, to the narrow place and not out of sight", 376.0, back.at, 0.001)
+        assertEquals(setOf(music, maps), back.next.tree.leaves().toSet())
+        frames(60)
+        desk.settle(rules.places(back.next), animate = true)
+        desk.arrive(rules.places(back.next))
+        frames(4)
+        assertTrue(desk.still)
+        assertEquals(112 + 376.0, edge(), 0.5)
+    }
+
+    @Test
+    fun pushedIntoTheEdgeTheWindowGoesAndACancelledPullChangesNothing() {
+        val desk = Desk().apply { glides.scale = 0f }
+        desk.settle(rules.places(start), animate = false)
+        val line = rules.lines(start).single()
+        desk.grab(rules, start, line)
+        desk.drag(-120.0)
+        assertTrue("it says that music would not go yet", desk.run!!.leaving().getValue(music) < 1f)
+        desk.cancel()
+        assertEquals(376.0, desk.run!!.at.value, 0.001)
+
+        desk.grab(rules, start, line)
+        desk.drag(-300.0)
+        assertEquals(1f, desk.run!!.leaving().getValue(music))
+        assertTrue("it leaves into the edge instead of being squeezed", desk.pose(music)!!.width >= 279.9)
+        val gone = desk.release(0.0)!!
+        assertEquals(listOf(maps), gone.next.tree.leaves())
+        assertEquals("and the edge brings it back", listOf(music), gone.next.back!!.leaves())
+    }
+}

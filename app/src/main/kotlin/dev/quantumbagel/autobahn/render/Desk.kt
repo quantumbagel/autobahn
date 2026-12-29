@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.arrange.Line
+import dev.quantumbagel.autobahn.core.arrange.Rest
+import dev.quantumbagel.autobahn.core.arrange.Standing
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.leaves
+
+/** Where one window is drawn. It is laid out once, at its place in the document, and only drawn on its way there. */
+@Stable
+internal class WindowPose(all: Glides, at: RectDp) {
+    private val x = Glide(all, at.x)
+    private val y = Glide(all, at.y)
+    private val w = Glide(all, at.width)
+    private val h = Glide(all, at.height)
+
+    val rect: RectDp get() = RectDp(x.value, y.value, w.value, h.value)
+    val target: RectDp get() = RectDp(x.target, y.target, w.target, h.target)
+    val moving: Boolean get() = x.moving || y.moving || w.moving || h.moving
+
+    fun set(to: RectDp) {
+        x.set(to.x)
+        y.set(to.y)
+        w.set(to.width)
+        h.set(to.height)
+    }
+
+    fun to(to: RectDp) {
+        x.to(to.x)
+        y.to(to.y)
+        w.to(to.width)
+        h.to(to.height)
+    }
+}
+
+/**
+ * A line that is held, or on its way after it was let go. It has one number, how far it stands from where it is measured, and every
+ * window it touches follows from that. So it can be caught and turned round at any moment.
+ */
+@Stable
+internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val line: Line) {
+    val rests: List<Rest> = rules.rests(from, line)
+    val at = Glide(all, line.at)
+    var held by mutableStateOf(true)
+        internal set
+    var aim by mutableStateOf(rules.choose(rests, line.at, 0.0))
+        internal set
+    internal var grabbedAt = line.at
+
+    val range: ClosedFloatingPointRange<Double> get() = rests.first().at..rests.last().at
+
+    fun poses(): Map<PaneId, RectDp> = rules.pulled(from, line, at.value)
+
+    /** Who goes when it is let go here, and how near to that it is, 0 to 1. */
+    fun leaving(): Map<PaneId, Float> = buildMap {
+        for (r in rests) {
+            val brink = r.brink ?: continue
+            val near = ((at.value - brink) / ((r.at - brink) / 2)).coerceIn(0.0, 1.0).toFloat()
+            val stay = r.next.tree.leaves()
+            from.tree.leaves().filter { it !in stay }.forEach { put(it, if (r === aim) 1f else maxOf(near * 0.45f, this[it] ?: 0f)) }
+        }
+    }
+}
+
+/**
+ * The windows of one display while they move: where each is drawn now, and the line in the hand. There is one for as long as the display
+ * is shown, whatever changes in the document, because a movement goes on through a change. Main thread.
+ */
+@Stable
+internal class Desk(val glides: Glides = Glides()) {
+    private val poses = mutableStateMapOf<PaneId, WindowPose>()
+
+    var run by mutableStateOf<LineRun?>(null)
+        private set
+
+    /** What a line was let go for, until the document says so too. */
+    var pending by mutableStateOf<Rest?>(null)
+        private set
+
+    /** What the document does not keep about each set: who came first, and what the edge brings back. */
+    private val memory = HashMap<Int, Standing>()
+
+    fun pose(id: PaneId): RectDp? = run?.poses()?.get(id) ?: poses[id]?.rect
+
+    fun moving(id: PaneId): Boolean = run != null || poses[id]?.moving == true
+
+    val still: Boolean get() = run == null && poses.values.none { it.moving }
+
+    /** [now], the set [id] as the document has it, with what is remembered of it. */
+    fun standing(id: Int, now: Standing): Standing {
+        val known = memory[id]
+        val ids = now.tree.leaves()
+        val next = if (known == null) now else now.copy(
+            work = known.work, back = known.back?.takeIf { b -> b.leaves().all { it in now.open && it !in ids } },
+            order = known.order.filter { it in ids } + ids.filter { it !in known.order },
+        )
+        memory[id] = next
+        return next
+    }
+
+    fun remember(id: Int, standing: Standing) {
+        memory[id] = standing
+    }
+
+    fun forget(sets: Collection<Int>) {
+        memory.keys.retainAll(sets.toSet())
+    }
+
+    /** The windows of the document are at [places]. Those that were there move, and new ones come in from [start]. */
+    fun settle(places: Map<PaneId, RectDp>, animate: Boolean, start: (PaneId, RectDp) -> RectDp = { _, r -> r }) {
+        poses.keys.toList().filter { it !in places }.forEach(poses::remove)
+        val live = run
+        for ((id, r) in places) {
+            val pose = poses.getOrPut(id) { WindowPose(glides, if (animate) start(id, r) else r) }
+            when {
+                // The line carries them. They take over from it when it has arrived.
+                live != null -> Unit
+                !animate -> pose.set(r)
+                !pose.target.approximately(r, 0.01) || pose.moving -> pose.to(r)
+            }
+        }
+        if (pending != null) pending = null
+    }
+
+    /** Taken by a finger. Taken again on its way, it stops there and goes on from there. */
+    fun grab(rules: Arranger, standing: Standing, line: Line): LineRun? {
+        val going = run
+        if (going != null && going.line.ref == line.ref && going.from.tree.leaves() == standing.tree.leaves()) {
+            pending = null
+            going.at.set(going.at.value)
+            going.grabbedAt = going.at.value
+            going.held = true
+            return going
+        }
+        if (going != null) arrive()
+        val next = LineRun(glides, rules, standing, line)
+        if (next.rests.isEmpty()) return null
+        run = next
+        return next
+    }
+
+    /** [by] dp since it was taken, away from the edge or down. True when it would come to rest somewhere else now. */
+    fun drag(by: Double): Boolean {
+        val r = run?.takeIf { it.held } ?: return false
+        r.at.set((r.grabbedAt + by).coerceIn(r.range))
+        val aim = r.rules.choose(r.rests, r.at.value, 0.0)
+        return (aim !== r.aim).also { if (it) r.aim = aim }
+    }
+
+    /** Let go at [speed]. Where it goes, which is what the document should say from now on. */
+    fun release(speed: Double): Rest? {
+        val r = run?.takeIf { it.held } ?: return null
+        val aim = r.rules.choose(r.rests, r.at.value, speed)
+        r.aim = aim
+        r.held = false
+        r.at.to(aim.at.coerceIn(r.range), speed, Glide.arrival(r.at.value, aim.at, speed))
+        pending = aim
+        return aim
+    }
+
+    /** A cancelled gesture changes nothing. */
+    fun cancel() {
+        val r = run?.takeIf { it.held } ?: return
+        r.held = false
+        r.at.to(r.line.at, 0.0)
+        r.aim = r.rests.minBy { kotlin.math.abs(it.at - r.line.at) }
+        pending = null
+    }
+
+    /** The line is where it was going, or something else needs the windows: each goes on by itself from where it is. */
+    fun arrive(places: Map<PaneId, RectDp> = emptyMap()) {
+        val r = run ?: return
+        val now = r.poses()
+        run = null
+        for ((id, rect) in now) poses[id]?.let { pose ->
+            pose.set(rect)
+            places[id]?.takeIf { !it.approximately(rect, 0.01) }?.let(pose::to)
+        }
+    }
+}
