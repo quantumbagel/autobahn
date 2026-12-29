@@ -1211,6 +1211,10 @@ class AppContainer(
             dictation = if (onCar) spokenMessages::dictation else null,
         )
 
+    /** Autobahn's own things that have a window like an app: a tile's id and its name. The edge has the time and the music already. */
+    internal val tileApps: List<Pair<String, Int>>
+        get() = tileRegistry.all.map { it.id }.filter { tiles.isReady(it) && it !in ON_THE_EDGE }.map { it to tiles[it].title }
+
     private val builtTiles: Set<String>
         get() = tileRegistry.all.map { it.id }.filter { tiles.isReady(it) }.toSet()
 
@@ -1235,6 +1239,9 @@ class AppContainer(
     }
 
     companion object {
+        /** Tiles of earlier versions that don't have a window of their own any more. */
+        private val ON_THE_EDGE = setOf(BuiltInTiles.CLOCK, BuiltInTiles.MEDIA, BuiltInTiles.COUNTER, SafeStart.TILE_ID)
+
         /** Under the app's private files directory; `:core`'s FileScreenStore owns everything inside. */
         const val SCREENS_DIR: String = "screens"
 

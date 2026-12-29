@@ -40,8 +40,8 @@ import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.EdgeState
 import dev.quantumbagel.autobahn.render.RailTalk
-import dev.quantumbagel.autobahn.render.nameOf
-import dev.quantumbagel.autobahn.home.LaunchableApp
+import dev.quantumbagel.autobahn.render.key
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,7 +98,13 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
     val resources = LocalResources.current
     val ownName = stringResource(R.string.app_name)
     return remember(installed, recent, doc, playing, guiding, resources, settings) {
-        val open = doc.openPanes.mapNotNull { pane -> (pane.content as? PaneContent.App)?.let { it.packageName to pane.id } }.toMap()
+        val open = doc.openPanes.associate { it.content.key to it.id }
+        fun titleOf(content: PaneContent) = when (content) {
+            is PaneContent.App -> content.label ?: content.packageName
+            is PaneContent.Tile -> resources.getString(container.tiles[content.tileId].title)
+            else -> ""
+        }
+
         fun where(pkg: String): String? {
             val id = open[pkg] ?: return null
             if (pkg == playing) return resources.getString(R.string.where_playing)
@@ -108,17 +114,23 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             val with = home.layout.panes.filter { it.id != id }
             return when (with.size) {
                 0 -> resources.getString(R.string.where_alone)
-                1 -> resources.getString(R.string.where_with, nameOf(with.single().content))
+                1 -> resources.getString(R.string.where_with, titleOf(with.single().content))
                 else -> resources.getString(R.string.where_with_more, with.size)
             }
         }
+        val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label) }
+            .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName)) }
         // Autobahn's own settings are among the apps. They are on the phone or tablet only.
-        val listed = installed.orEmpty().let { apps ->
-            if (settings && apps.isNotEmpty()) (apps + LaunchableApp(own, ownName)).sortedBy { it.label.lowercase() } else apps
+        val ours = if (!settings || listed.isEmpty()) emptyList() else listOf(DeskApp(PaneContent.App(own, HostingMode.EMBEDDED, ownName), ownName, own = true))
+        val tiles = container.tileApps.map { (id, title) ->
+            val content = PaneContent.Tile(id)
+            DeskApp(content, resources.getString(title), content.key in open, where(content.key))
         }
-        val all = listed.map { DeskApp(it.packageName, it.label, it.packageName in open, where(it.packageName), own = it.packageName == own) } +
-                doc.openPanes.mapNotNull { it.content as? PaneContent.App }.filter { app -> listed.none { it.packageName == app.packageName } }
-                    .map { DeskApp(it.packageName, nameOf(it), true, where(it.packageName)) }
+        val known = (listed + ours + tiles).associateBy { it.key }
+        // What isn't installed any more, and what an older layout still has.
+        val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }
+            .map { DeskApp(it.content, titleOf(it.content), true, where(it.content.key)) }
+        val all = (known.values + others).sortedBy { it.label.lowercase() }
         DeskApps(all, (doc.rail.shortcuts.map { it.packageName } + recent + open.keys).distinct())
     }
 }

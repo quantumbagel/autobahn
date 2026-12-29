@@ -5,14 +5,29 @@ import androidx.compose.runtime.Immutable
 import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** An app as the set view shows it. [where] says in words where it is, when it is open. */
+/** Something that can have a window, as the set view shows it: an app, or one of Autobahn's own. [where] says where it is, when it is open. */
 @Immutable
-data class DeskApp(val packageName: String, val label: String, val open: Boolean = false, val where: String? = null, val own: Boolean = false)
+data class DeskApp(
+    val content: PaneContent, val label: String, val open: Boolean = false, val where: String? = null,
+    /** Autobahn itself, which has no window here. */
+    val own: Boolean = false,
+) {
+    val key: String get() = content.key
+}
+
+/** The same for the same app, whatever it is called. */
+val PaneContent.key: String
+    get() = when (this) {
+        is PaneContent.App -> packageName
+        is PaneContent.Tile -> "tile:$tileId"
+        else -> ""
+    }
 
 /**
  * All apps lie in one run that begins beside the sets and goes on away from them: first the picked ones, then the rest from A to Z, down
@@ -54,9 +69,9 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         val columns = maxOf(2, floor((seen - PART) / (if (upright) 108 else 84) - 0.5).toInt())
         cellWidth = (seen - PART) / (columns + 0.5)
         val some = rows * maxOf(1, (PICKED / rows).roundToInt())
-        val near = if (apps.size <= some) apps.map { it.packageName }.toSet()
-        else (first.filter { pkg -> apps.any { it.packageName == pkg } } + apps.map { it.packageName }).distinct().take(some).toSet()
-        val (picked, rest) = apps.partition { it.packageName in near }
+        val near = if (apps.size <= some) apps.map { it.key }.toSet()
+        else (first.filter { key -> apps.any { it.key == key } } + apps.map { it.key }).distinct().take(some).toSet()
+        val (picked, rest) = apps.partition { it.key in near }
         val cut = ceil(picked.size / rows.toDouble()).toInt()
         val all = cut + ceil(rest.size / rows.toDouble()).toInt()
         fun column(c: Int) = c * cellWidth + if (c >= cut && cut > 0) PART else 0.0

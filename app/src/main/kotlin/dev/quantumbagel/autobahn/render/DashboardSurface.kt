@@ -718,7 +718,7 @@ private fun SolvedBox(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 /** Tap and long-press with an immediate pressed state (visible within a frame of touching down). */
-private fun Modifier.pressable(
+internal fun Modifier.pressable(
     key: Any,
     interaction: MutableInteractionSource,
     onTap: (Offset) -> Unit,
@@ -1133,7 +1133,7 @@ private fun PaneView(
 }
 
 @Composable
-private fun tileDensity(least: DpSize?, pane: PaneModel, documentScale: Double): Density {
+internal fun tileDensity(least: DpSize?, pane: PaneModel, documentScale: Double): Density {
     val here = LocalDensity.current
     val scale = if (least == null) here.fontScale
     else TextScaling.inWindow(here.fontScale, documentScale, pane.bounds.width, pane.bounds.height, least)

@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.screen.RailItem
+import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
@@ -48,6 +49,7 @@ import dev.quantumbagel.autobahn.drive.EditGate
 import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.drive.vehicleDrivingCheck
 import dev.quantumbagel.autobahn.prefs.AppPrefs
+import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RenderModelMapper
 import dev.quantumbagel.autobahn.talk.OutcomeReports
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
@@ -177,6 +179,7 @@ class HomeController(
 
     private var car: CarScreen? = null
     private val solver = LayoutSolver(compat)
+    private val plans = DeskPlans(solver, FitValidator(registry, solver))
     private lateinit var screens: DisplayScreens
 
     @Volatile
@@ -604,10 +607,7 @@ class HomeController(
             ShellIntent.ExitEdit -> if (here.value.editing) exitEdit(editor)
             is ShellIntent.OpenSheet -> openSheet(intent.sheet)
             is ShellIntent.OpenApp -> {
-                railAppTapped(
-                    editor,
-                    RailItem.App(dev.quantumbagel.autobahn.core.screen.Shortcut(intent.packageName, intent.label)),
-                )
+                openApp(editor, intent.packageName, intent.label)
             }
 
             is ShellIntent.LaunchOnPhone -> launchOnPhone(intent.packageName, intent.label)
@@ -773,43 +773,26 @@ class HomeController(
                 if (here.value.editing) {
                     if (!layoutGone() || !declineLostCar()) edit(editor, EditIntent.Unpin(item.id), NoticeKind.CHANGED)
                 } else {
-                    railAppTapped(editor, item)
+                    openApp(editor, item.shortcut.packageName, RenderModelMapper.railLabel(item))
                 }
         }
     }
 
     /**
-     * A pinned app, outside edit mode. It opens where the person is looking:
-     *  - in the minimized window: that window is restored;
-     *  - already in a window: that window fills the screen (and a second tap puts the layout back);
-     *  - apps can run in windows: the layout is shown as a map to choose the window it opens in;
-     *  - otherwise on the phone it opens as its own app, and on the car display it asks first, because the app would
-     *    open on the phone and not on the display being touched.
-     * Each step asks the driving policy again when it acts.
+     * To an app wherever it is: here, in the set that has it, or, if none has, beside what is on screen. While apps can't run in windows it
+     * opens on the phone; from the car display that is asked first, because it isn't the display being touched.
      */
-    private fun railAppTapped(editor: ScreenEditor, item: RailItem.App) {
-        val pkg = item.shortcut.packageName
-        val label = RenderModelMapper.railLabel(item)
-        val live = editor.live
-        val window = live.layout.panes.firstOrNull { p ->
-            (p.content as? PaneContent.App)?.let { it.packageName == pkg && it.mode == HostingMode.EMBEDDED } == true
-        }?.id
+    private fun openApp(editor: ScreenEditor, pkg: String, label: String) {
         when {
-            window != null -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+            here.value.appWindowsOn -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
                 closeSheets()
-                when {
-                    live.layout.isMinimized(window) -> edit(editor, EditIntent.RestorePane(window), NoticeKind.CHANGED)
-                    appPanes.hasFailed(window, displayOf(editor)) -> retryApp(editor, window)
-                    window == live.fullscreen -> edit(editor, EditIntent.ExitFullscreen, null)
-                    else -> edit(editor, EditIntent.Fullscreen(window), null)
-                }
+                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
+                val open = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
+                if (open != null && appPanes.hasFailed(open, displayOf(editor))) return retryApp(editor, open)
+                plans.going(editor.live, app, profile) { _, standing -> standing }?.let { edit(editor, it, null) }
             }
 
-            // Even with one window, replacing it and opening a temporary window are different choices.
-            here.value.appWindowsOn -> openSheet(Sheet.PlaceApp(pkg, label))
-
             fromCar -> openSheet(Sheet.OpenOnPhone(pkg, label))
-
             else -> launchOnPhone(pkg, label)
         }
     }

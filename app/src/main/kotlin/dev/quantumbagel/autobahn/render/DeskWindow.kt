@@ -2,6 +2,11 @@
 package dev.quantumbagel.autobahn.render
 
 import android.graphics.Rect as PixelRect
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -153,9 +158,7 @@ internal fun DeskWindow(
         Box(Modifier.fillMaxSize().padding(pane.surface.insetIn(pane.bounds))) {
             when {
                 live -> environment.appPanes.Content(app, pane, model.profile, send)
-                pane.kind is PaneKind.Tile -> CompositionLocalProvider(
-                    LocalTileTap provides { x: Double, y: Double -> send(SurfaceIntent.PaneTapped(pane.id, x, y)) }.takeIf { interactive },
-                ) {
+                pane.kind is PaneKind.Tile -> TileWindow(pane, title, state, environment, interactive && !parked && far == null, send) {
                     environment.tiles[pane.kind.tileId].Content(
                         TileContext(
                             pane.id, pane.kind.tileId, pane.kind.config, pane.bounds.width.toFloat(), pane.bounds.height.toFloat(),
@@ -177,6 +180,37 @@ internal fun DeskWindow(
                 else -> ExplainedPane(title, stringResource(R.string.pane_external_body), R.drawable.ic_window)
             }
         }
+    }
+}
+
+/** One of ours: a press anywhere in it is the tile's, at its exact place, and a stopped one is tried again. */
+@Composable
+private fun TileWindow(
+    pane: PaneModel, title: String, state: DashboardState, environment: DashboardEnvironment, enabled: Boolean, send: (SurfaceIntent) -> Unit, content: @Composable () -> Unit,
+) {
+    val id = (pane.kind as PaneKind.Tile).tileId
+    val retry = environment.tiles.retryOf(id)
+    val density = LocalDensity.current.density
+    val interaction = remember { MutableInteractionSource() }
+    val tapAt = { x: Double, y: Double -> if (retry != null) retry() else send(SurfaceIntent.PaneTapped(pane.id, x, y)) }
+    val middle = { tapAt(pane.bounds.width / 2, pane.bounds.height / 2) }
+    val label = if (retry != null) stringResource(R.string.tile_stopped_retry) else title
+    Box(
+        Modifier.fillMaxSize().then(
+            if (!enabled) Modifier
+            else Modifier.pressable(pane.id to (retry != null), interaction, { o -> tapAt((o.x / density).toDouble(), (o.y / density).toDouble()) }) {}
+                .semantics {
+                    contentDescription = title
+                    role = Role.Button
+                    onClick(label) { middle(); true }
+                }
+                .keyboardPress(RoundedCornerShape(WINDOW_CORNER), middle),
+        ),
+    ) {
+        CompositionLocalProvider(
+            LocalTileTap provides tapAt.takeIf { enabled },
+            LocalDensity provides tileDensity(environment.tileRoom(id), pane, state.document.theme.textScale), content = content,
+        )
     }
 }
 

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 
@@ -244,11 +245,26 @@ private fun Words(text: String, size: Float, weight: FontWeight, ink: Color, lea
 
 private fun Double.em() = androidx.compose.ui.unit.TextUnit(toFloat(), androidx.compose.ui.unit.TextUnitType.Em)
 
-/** What a window holds, as a small icon: the app's own, or one of ours. */
+/** What a window holds, as an icon: the app's own, or for one of ours its mark on a square like theirs. */
 @Composable
-internal fun ContentIcon(content: PaneContent, images: DashboardImages, size: Dp) = when (content) {
-    is PaneContent.App -> AppFace(content.packageName, images, size)
-    else -> Icon(painterResource(R.drawable.ic_window), null, Modifier.size(size), LocalPalette.current.onSurface.toColor())
+internal fun ContentIcon(content: PaneContent, images: DashboardImages, size: Dp) {
+    if (content is PaneContent.App) return AppFace(content.packageName, images, size)
+    val palette = LocalPalette.current
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(palette.accent.toColor()), contentAlignment = Alignment.Center) {
+        Icon(painterResource(tileMark((content as? PaneContent.Tile)?.tileId)), null, Modifier.size(size * 0.56f), palette.onAccent.toColor())
+    }
+}
+
+@DrawableRes
+private fun tileMark(id: String?): Int = when (id) {
+    BuiltInTiles.CLOCK -> R.drawable.ic_clock
+    BuiltInTiles.MEDIA -> R.drawable.ic_music
+    BuiltInTiles.PLACES -> R.drawable.ic_navigation
+    BuiltInTiles.VEHICLE -> R.drawable.ic_speed
+    BuiltInTiles.TRIP -> R.drawable.ic_trip
+    BuiltInTiles.COUNTER -> R.drawable.ic_counter
+    // From an extension: the shell knows nothing about it.
+    else -> R.drawable.ic_window
 }
 
 /** An app's own icon. Until it is there, or without one, the room it takes. */

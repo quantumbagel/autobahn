@@ -86,7 +86,7 @@ internal fun PulledWindow(pull: Pull, images: DashboardImages, words: String, fu
             },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppFace(pull.content.packageName, images, 72.dp)
+            ContentIcon(pull.content, images, 72.dp)
             Text(nameOf(pull.content), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor())
         }
         if (pull.held) Text(

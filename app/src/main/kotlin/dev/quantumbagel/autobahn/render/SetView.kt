@@ -32,6 +32,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +78,9 @@ import kotlin.math.roundToInt
 
 /** The apps of the set view. [first] are the ones to have beside the sets, most wanted first. */
 @Immutable
-data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String> = emptyList())
+data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String> = emptyList()) {
+    val names: Map<String, String> = all.associate { it.key to it.label }
+}
 
 /** What a press in the set view does. */
 internal class SetActions(
@@ -132,7 +135,7 @@ internal fun SetPicture(
             ) {
                 if (content != null) ContentIcon(content, images, 72.dp)
                 Text(
-                    (content as? PaneContent.App)?.label.orEmpty(), color = ink, textAlign = TextAlign.Center, maxLines = 2,
+                    content?.let { nameOf(it) }.orEmpty(), color = ink, textAlign = TextAlign.Center, maxLines = 2,
                     style = MaterialTheme.typography.headlineSmall,
                 )
             }
@@ -254,11 +257,14 @@ internal fun setTitle(set: AppSet, contents: List<PaneContent>): String {
     }
 }
 
-internal fun nameOf(content: PaneContent): String = when (content) {
-    is PaneContent.App -> content.label ?: content.packageName
-    is PaneContent.Tile -> content.tileId.replaceFirstChar(Char::uppercase)
-    else -> ""
-}
+/** What each app is called, by [PaneContent.key]. */
+internal val LocalAppNames = staticCompositionLocalOf<Map<String, String>> { emptyMap() }
+
+internal fun PaneContent.named(names: Map<String, String>): String =
+    names[key] ?: (this as? PaneContent.App)?.let { it.label ?: it.packageName } ?: (this as? PaneContent.Tile)?.tileId.orEmpty()
+
+@Composable
+internal fun nameOf(content: PaneContent): String = content.named(LocalAppNames.current)
 
 /** The line above the apps: back to the sets once they are out of sight, all apps or the open ones, and a new set. */
 @Composable
@@ -348,19 +354,19 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
     val small = LocalDensity.current.let { run.cellWidth < 96 }
     Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat() }) {
-            for (cell in run.cells) key(cell.app.packageName) {
+            for (cell in run.cells) key(cell.app.key) {
                 val app = cell.app
-                val lifted = carry?.held == true && carry.content.packageName == app.packageName
+                val lifted = carry?.held == true && carry.content.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
                     Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f },
-                    label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.packageName}",
+                    label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.key}",
                 ) {
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
-                        AppFace(app.packageName, images, if (small) 48.dp else 56.dp)
+                        ContentIcon(app.content, images, if (small) 48.dp else 56.dp)
                         Text(
                             app.label, color = LocalPalette.current.onSurface.toColor(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
@@ -387,23 +393,23 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
     Box(Modifier.layoutId(run.view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-strip.rows.value * density).toFloat() }) {
             apps.forEachIndexed { i, app ->
-                key(app.packageName) {
-                    val lifted = carry?.held == true && carry.content.packageName == app.packageName
+                key(app.key) {
+                    val lifted = carry?.held == true && carry.content.key == app.key
                     Row(
                         Modifier.offset(((i % columns) * wide).dp, ((i / columns) * ROW_DP).dp).size(wide.dp, ROW_DP.dp)
                             .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app) }, { actions.holdApp(app) }, "open_${app.packageName}") {
+                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app) }, { actions.holdApp(app) }, "open_${app.key}") {
                             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                AppFace(app.packageName, images, 40.dp)
+                                ContentIcon(app.content, images, 40.dp)
                                 Column {
                                     Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 }
                             }
                         }
-                        PressBox(Modifier.width(AppRun.SHUT.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.packageName}") {
+                        PressBox(Modifier.width(AppRun.SHUT.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.key}") {
                             Icon(painterResource(R.drawable.ic_close), null, Modifier.size(20.dp), palette.onSurfaceMuted.toColor())
                         }
                     }
@@ -452,7 +458,7 @@ internal fun HandIcon(carry: Carry, images: DashboardImages, words: Pair<String,
         },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
-        AppFace(carry.content.packageName, images, 60.dp)
+        ContentIcon(carry.content, images, 60.dp)
         if (words != null && carry.held) Column(
             Modifier.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(palette.background.toColor()).padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 280.dp),
         ) {

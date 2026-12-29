@@ -175,7 +175,8 @@ fun DeskSurface(
             val haptics = LocalHapticFeedback.current.takeUnless { car }
             val resources = LocalResources.current
             val content = remember(doc) { doc.openPanes.associate { it.id to it.content } }
-            fun name(id: PaneId) = content[id]?.let(::nameOf).orEmpty()
+            fun named(it: PaneContent) = it.named(apps.names)
+            fun name(id: PaneId) = content[id]?.let(::named).orEmpty()
 
             /** The apps on screen get another size behind a picture of the old one, which stays where it is until they are ready. */
             suspend fun hold() = coroutineScope {
@@ -207,7 +208,7 @@ fun DeskSurface(
             }
 
             /** To an app wherever it is: here, in the set that has it, or, if none has, beside what is here. */
-            fun open(app: PaneContent.App) {
+            fun open(app: PaneContent) {
                 if (strip.picking) {
                     val alone = sets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == doc.paneIdFor(app) }
                     strip.picking = false
@@ -240,7 +241,7 @@ fun DeskSurface(
                     EdgePlace.PLAY -> edge.playing?.takeIf { !it.call }?.packageName
                     else -> null
                 } ?: return null
-                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, apps.all.firstOrNull { it.packageName == pkg }?.label)
+                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, apps.all.firstOrNull { it.key == pkg }?.label)
                 val id = doc.paneIdFor(app)
                 val from = standing
                 val seat = if (from == null) null else rules.seat(from, id)
@@ -312,7 +313,7 @@ fun DeskSurface(
 
             fun take(app: DeskApp, x: Double, y: Double): Carry? {
                 if (app.own) return null
-                val pane = PaneContent.App(app.packageName, HostingMode.EMBEDDED, app.label)
+                val pane = app.content
                 scope.launch { pictures.take(views) { places[it]?.width } }
                 val far = strip.run.target > 0 && plan.upright
                 if (far) strip.run.to(0.0)
@@ -351,7 +352,7 @@ fun DeskSurface(
             }
 
             Box(Modifier.size((model.widthDp * scale).toFloat().dp, (model.heightDp * scale).toFloat().dp).clipToBounds()) {
-                CompositionLocalProvider(LocalDensity provides inner, LocalResizeViews provides views) {
+                CompositionLocalProvider(LocalDensity provides inner, LocalResizeViews provides views, LocalAppNames provides apps.names) {
                     val openApps = apps.all.filter { it.open }
                     val hands = Hands(
                         strip, plan, run, model.rail.bounds, openApps to openColumns(run, LocalDensity.current.fontScale),
@@ -421,8 +422,8 @@ fun DeskSurface(
                             remember(sets, aim) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }, environment.images, hand,
                             SetActions(
                                 visit = ::visit, closeSet = { send(EditIntent.CloseSet(it)) },
-                                app = { if (!onOwn(it.packageName)) open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) },
-                                closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(PaneContent.App(app.packageName, HostingMode.EMBEDDED, app.label)))) },
+                                app = { if (!onOwn(it.key)) open(it.content) },
+                                closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
                                 newSet = {
                                     strip.picking = !strip.picking
                                     strip.listing = false
@@ -440,9 +441,9 @@ fun DeskSurface(
                         )
                         pull?.let { out ->
                             if (!out.held && out.by.target == 0.0 && !out.by.moving) SideEffect { pull = null }
-                            PulledWindow(out, environment.images, out.seat.outcome.words(resources) { if (it == out.id) nameOf(out.content) else name(it) }, stringResource(R.string.where_alone))
+                            PulledWindow(out, environment.images, out.seat.outcome.words(resources) { if (it == out.id) named(out.content) else name(it) }, stringResource(R.string.where_alone))
                         }
-                        if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources, hand, ::name), model.content)
+                        if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources) { if (it == hand.id) named(hand.content) else name(it) }, model.content)
                         DeskEdge(
                             if (strip.open) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images, interactive,
                             onPress = { place ->
@@ -475,11 +476,11 @@ private fun seenIn(set: AppSet, aim: Aim?, hand: Carry?, content: Map<PaneId, Pa
     return next.tree.leaves().mapNotNull { if (it == hand?.id) hand.content else content[it] }
 }
 
-private fun wordsOf(aim: Aim?, res: android.content.res.Resources, hand: Carry, name: (PaneId) -> String): Pair<String, String?>? = when {
+private fun wordsOf(aim: Aim?, res: android.content.res.Resources, name: (PaneId) -> String): Pair<String, String?>? = when {
     aim == null -> null
     aim.set == null -> res.getString(R.string.sets_new) to null
     aim.outcome == null -> res.getString(R.string.sets_already) to null
-    else -> aim.outcome.words(res) { if (it == hand.id) nameOf(hand.content) else name(it) } to aim.lack?.words(res, name)
+    else -> aim.outcome.words(res, name) to aim.lack?.words(res, name)
 }
 
 /** While [on], [step] with the time since the last frame. */

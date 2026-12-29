@@ -39,6 +39,8 @@ import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.render.RenderModelMapper
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal class FrontPane(val pane: PaneId, val pkg: String, val immersive: Boolean)
 
@@ -349,28 +351,32 @@ internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceF
 
     HomeNotificationBanner(container, restricted, ws) { banner, target ->
         val pkg = banner.packageName
-        val launch = banner.open
-        if (launch != null && container.appInteraction.allowed()) {
-            if (target == BannerTarget.PHONE || (!ws.car && container.windows.mode.value !is ModeState.On)) {
-                // Said on the display that was pressed. Android took it; which screen it shows is not known here.
-                val sent = runCatching { launch(Display.DEFAULT_DISPLAY) }.getOrDefault(false)
-                if (!sent) container.controller.tell(failed, ws.car)
-                else if (ws.car) container.controller.tell(onPhone, ws.car)
-            } else {
-                val pane = ws.window(pkg)
-                val mode = frame.prefs.profile(pkg).mode
-                if (pane != null && ws.ui.value.document?.layout?.isMinimized(pane) == true) {
-                    frame.send(EditIntent.RestorePane(pane))
-                } else if (pane != null && ws.canSwitch()) {
-                    ws.front = FrontPane(pane, pkg, target == BannerTarget.AUTO && mode == AppOpenMode.IMMERSIVE)
+        val launch = banner.open ?: return@HomeNotificationBanner
+        if (!container.appInteraction.allowed()) return@HomeNotificationBanner
+        if (target == BannerTarget.PHONE || container.windows.mode.value !is ModeState.On) {
+            // Said on the display that was pressed. Android took it; which screen it shows is not known here.
+            val sent = runCatching { launch(Display.DEFAULT_DISPLAY) }.getOrDefault(false)
+            if (!sent) container.controller.tell(failed, ws.car)
+            else if (ws.car) container.controller.tell(onPhone, ws.car)
+        } else {
+            // The app gets its window first, then what the notification leads to opens in that. The action is spent on one attempt.
+            val label = container.apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg
+            frame.send(ShellIntent.OpenApp(pkg, label))
+            container.scope.launch {
+                val display = withTimeoutOrNull(OPENS_MILLIS) {
+                    while (true) {
+                        container.appPaneControls.displayFor(pkg)?.let { return@withTimeoutOrNull it }
+                        delay(100)
+                    }
+                    @Suppress("UNREACHABLE_CODE") null
                 }
-                ws.immersiveGuest = pkg.takeIf { target == BannerTarget.AUTO && mode == AppOpenMode.IMMERSIVE }
-                val side =
-                    if (target == BannerTarget.AUTO && (mode == AppOpenMode.IMMERSIVE || mode == AppOpenMode.EXPANDED)) {
-                        BannerTarget.FULLSCREEN
-                    } else target
-                container.guests.launch(pkg, pkg.substringAfterLast('.'), side, launch)
+                if (display == null || !container.appInteraction.allowed() || !runCatching { launch(display) }.getOrDefault(false)) {
+                    container.controller.tell(failed, ws.car)
+                }
             }
         }
     }
 }
+
+/** How long an app may take to show itself in its window. */
+private const val OPENS_MILLIS = 12_000L

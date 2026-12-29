@@ -34,7 +34,7 @@ internal data class Aim(
  */
 @Stable
 internal class Carry(
-    glides: Glides, val content: PaneContent.App, val id: PaneId, private val rules: Arranger, private val standings: Map<Int, Standing?>,
+    glides: Glides, val content: PaneContent, val id: PaneId, private val rules: Arranger, private val standings: Map<Int, Standing?>,
     x: Double, y: Double, /** It was taken from further along, so the sets came to it, not it to them. */ private val far: Boolean,
 ) {
     private val fromX = x
