@@ -14,7 +14,6 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -204,7 +203,7 @@ class S15_RotationKeepsPaneAppTest {
             Device.await("kept out of sight") { Device.container.windows.keptOutOfSight.value == 1 }
             SystemClock.sleep(5_000)
             repeat(3) {
-                if (Device.node(Device.string(R.string.rail_home)) == null) {
+                if (!Device.onDashboard()) {
                     Device.onMain { (activity as androidx.activity.ComponentActivity).onBackPressedDispatcher.onBackPressed() }
                     Device.instrumentation.waitForIdleSync()
                     SystemClock.sleep(600)

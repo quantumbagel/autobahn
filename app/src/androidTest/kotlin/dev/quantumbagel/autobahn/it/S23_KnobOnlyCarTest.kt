@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.it
 
-import android.view.Display
-import android.view.View
-import android.view.ViewGroup
-import android.view.inspector.WindowInspector
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,7 +13,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.link.message.KeyCode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,7 +35,9 @@ class S23_KnobOnlyCarTest {
     @Before
     fun connect() {
         scenario = Device.launch()
-        Device.await("Home ready") { Device.home.ready }
+        Device.await("Home ready") { Device.home.ready && Device.home.document != null }
+        // The car starts with the phone's layout: the three tiles, without the one that is opened here.
+        Device.reset()
         Device.forgetCarLayouts()
         val bench = Device.developer.bench
         assertTrue("bench starts (no USB car)", bench.connect(HeadUnitProfile.WIDE_NO_TOUCH))
@@ -61,60 +56,57 @@ class S23_KnobOnlyCarTest {
     }
 
     @Test
-    fun musicIsOpenedALayoutIsChangedAndHomeIsReachedByKeysAlone() {
-        val window = Device.onCar.document!!.layout.panes.first { it.content != PaneContent.Tile(BuiltInTiles.MEDIA) }.id
+    fun aWindowIsOpenedAndTheDashboardIsReachedByKeysAlone() {
+        val phone = Device.home.document!!.layout
+        val trip = Device.string(R.string.tile_trip)
 
         turn(1)
-        Device.await("the first key shows the focus on Home") { focused() == HOME }
+        Device.await("the first key shows where the focus is") { focused() != null }
 
-        // The window's menu, by holding the knob on it.
-        turnUntil("a window has the focus") { Device.onCar.document != null && focused() !in setOf(HOME, null) && onAWindow() }
-        hold()
-        Device.await("the window's menu") { Device.onCar.editing && focused() == Device.string(R.string.pane_replace) }
-
-        // Music in that window.
+        // Apps on the edge, and there a tile that has no window yet.
+        turnTo(APPS)
         press()
-        Device.await("the picker") { Device.onCar.sheet is Sheet.ContentPicker }
-        val changed = (Device.onCar.sheet as Sheet.ContentPicker).pane
-        turnTo(Device.string(R.string.tile_media))
+        Device.await("the apps") { appsShown() }
+        turnTo(trip, most = ALL_APPS)
         press()
-        Device.await("Music in the window") {
-            (Device.onCar.document!!.layout.panes.first { it.id == changed }.content as? PaneContent.Tile)?.tileId == BuiltInTiles.MEDIA
+        Device.await("Trip in a window") {
+            Device.onCar.document!!.layout.shownPanes.any { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.TRIP }
         }
-        Device.observe("S23", "window with Music", changed == window)
-
-        // That was the layout's change; now out of edit mode, with the rail's own button.
+        Device.await("the apps have gone") { !appsShown() }
         Device.await("the focus is somewhere again") { focused() != null }
-        turnTo(Device.string(R.string.action_done))
-        press()
-        Device.await("edit mode closed") { !Device.onCar.editing }
 
-        // Home opens the apps, and Back returns to the bare dashboard with the focus where it was.
-        turnTo(HOME)
+        // The place that opens the apps closes them.
+        turnTo(APPS)
         press()
-        Device.await("the apps") { Device.onCar.sheet == Sheet.HomeMenu && focused() !in setOf(HOME, null) }
+        Device.await("the apps again") { appsShown() && focused() == Device.string(R.string.edge_close) }
+        press()
+        Device.await("the bare dashboard, focus still on Apps") { !appsShown() && focused() == APPS }
+
+        // So does Back, with the focus where it was.
+        press()
+        Device.await("the apps once more") { appsShown() }
         key(KeyCode.BACK)
-        Device.await("the bare dashboard, focus back on Home") { Device.onCar.sheet == null && focused() == HOME }
-        assertEquals("the phone's own layout never changed hands", false, Device.home.editing)
+        Device.await("the bare dashboard, focus back on Apps") { !appsShown() && focused() == APPS }
+        assertEquals("the phone's own layout never changed hands", phone, Device.home.document!!.layout)
     }
 
     @Test
     fun everyControlOfTheDashboardIsPassedInOneTurnOfTheKnob() {
         turn(1)
-        Device.await("the focus on Home") { focused() == HOME }
+        Device.await("the focus somewhere") { focused() != null }
         val passed = LinkedHashSet<String>()
         repeat(60) {
             turn(1)
             passed += focused().orEmpty()
         }
         val titles = Device.onCar.document!!.layout.panes.size
-        assertTrue("windows and rail are both in the order: $passed", passed.size >= titles + 2 && HOME in passed)
+        assertTrue("windows and edge are both in the order: $passed", passed.size >= titles + 2 && APPS in passed)
         // Backwards is the same order.
-        turnUntil("Home again") { focused() == HOME }
+        turnTo(APPS)
         val next = run { turn(1); focused() }
         turn(-1)
-        Device.await("one step back") { focused() == HOME }
-        Device.observe("S23", "after Home comes", next)
+        Device.await("one step back") { focused() == APPS }
+        Device.observe("S23", "after Apps comes", next)
     }
 
     private fun turn(steps: Int) {
@@ -129,28 +121,16 @@ class S23_KnobOnlyCarTest {
 
     private fun press() = key(KeyCode.DPAD_CENTER)
 
-    private fun hold() = key(KeyCode.DPAD_CENTER, holdMillis = 1_000)
+    private fun appsShown() = Device.onCarDisplay(R.string.sets_new)
 
-    private fun turnTo(name: String) = turnUntil("\"$name\" has the focus") { focused() == name }
-
-    private fun turnUntil(what: String, found: () -> Boolean) {
+    private fun turnTo(name: String, most: Int = 80) {
         val passed = ArrayList<String?>()
-        repeat(80) {
-            if (found()) return
+        repeat(most) {
+            if (focused() == name) return
             passed += focused()
             turn(1)
         }
-        throw AssertionError("$what: never, after passing $passed")
-    }
-
-    private fun onAWindow(): Boolean {
-        val size = Device.container.car.state.value.profile!!
-        val solved = Device.container.solver.solve(Device.onCar.document!!, size)
-        val at = Device.onMain { focusedNode()?.boundsInRoot } ?: return false
-        return solved.panes.any { p ->
-            p.boundsPx.left <= at.left + 1 && p.boundsPx.top <= at.top + 1 &&
-                    p.boundsPx.right >= at.right - 1 && p.boundsPx.bottom >= at.bottom - 1
-        }
+        throw AssertionError("\"$name\" has the focus: never, after passing $passed")
     }
 
     /** The name of what has the focus on the car display. Read inside this process: no service may look at that display. */
@@ -162,19 +142,12 @@ class S23_KnobOnlyCarTest {
         }
     }
 
-    private fun focusedNode() = WindowInspector.getGlobalWindowViews()
-        .filter { it.display != null && it.display.displayId != Display.DEFAULT_DISPLAY }
-        .firstNotNullOfOrNull(::composeRoot)
-        ?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true)
-        ?.lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
-
-    private fun composeRoot(view: View): RootForTest? {
-        if (view is RootForTest) return view
-        val group = view as? ViewGroup ?: return null
-        return (0 until group.childCount).firstNotNullOfOrNull { composeRoot(group.getChildAt(it)) }
-    }
+    private fun focusedNode() = Device.carNodes().lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
     private companion object {
-        val HOME: String by lazy { Device.string(R.string.rail_home) }
+        val APPS: String by lazy { Device.string(R.string.edge_apps) }
+
+        /** The knob passes every app there is, and a device can have many. */
+        const val ALL_APPS = 400
     }
 }

@@ -16,7 +16,6 @@ import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SensorTimeline
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.ShellIntent
 
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.SensorBatch
@@ -220,10 +219,8 @@ class S9_BenchCarTest {
         Device.awaitNode(Device.string(R.string.vehicle_sensors_lost))
         val lostText = Device.string(R.string.car_data_lost, SensorLossReason.CHANNEL_CLOSED.sentence)
         Device.awaitNode(Device.string(R.string.vehicle_reconnect))
-        // Edit mode still opens, and liveness alone does not bring Park back.
-        c.onIntent(ShellIntent.EnterEdit)
-        Device.await("edit mode opens") { Device.home.editing }
-        c.onIntent(ShellIntent.ExitEdit)
+        // The windows can still be changed, and liveness alone does not bring Park back.
+        Device.changeWindows("without car data")
         SystemClock.sleep(3_000)
         assertTrue(monitor.recheck().decision.restricted)
         // The Car screen page shows the reason too.
@@ -253,7 +250,7 @@ class S9_BenchCarTest {
         observe(
             name,
             "panes",
-            Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" } + " sheet=${Device.home.sheet} editing=${Device.home.editing}")
+            Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" } + " sheet=${Device.home.sheet}")
         // No car yet: the trip tile says that once, and shows no empty readings.
         Device.awaitNode(Device.string(R.string.vehicle_no_car))
         Device.forgetCarLayouts()

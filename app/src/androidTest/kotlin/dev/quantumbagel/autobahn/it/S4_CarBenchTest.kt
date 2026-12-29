@@ -12,10 +12,9 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.headunit.FrameKind
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SensorTimeline
-import dev.quantumbagel.autobahn.home.ShellIntent
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.KeyCode
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
@@ -63,6 +62,7 @@ class S4_CarBenchTest {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
+        Device.reset()
         val profile = HeadUnitProfile.WIDE
         Device.forgetCarLayouts()
         assertTrue("bench starts (no USB car)", Device.developer.bench.connect(profile))
@@ -103,15 +103,18 @@ class S4_CarBenchTest {
         SystemClock.sleep(600)
         assertEquals("exactly one increment", before + 1, Device.container.counters.count(counterPane))
 
-        // Home opens Apps on the car; the voice key opens Talk directly.
+        // The Home key opens Apps on the car, and Back on the car's edge closes it. The voice key opens Talk directly, and
+        // the Back key closes that.
         runBlocking { sim.key(KeyCode.HOME) }
-        Device.await("Apps on the car") { Device.onCar.sheet == Sheet.HomeMenu }
-        runBlocking { sim.key(KeyCode.BACK) }
-        Device.await("car Back closes it") { Device.onCar.sheet == null }
+        Device.await("Apps on the car") { Device.onCarDisplay(R.string.sets_new) }
+        val back = Device.edgePlace(EdgePlace.LAST, Device.onCar)
+        runBlocking { sim.tapFrame(vis.x + (back.left + back.right) / 2, vis.y + (back.top + back.bottom) / 2) }
+        Device.await("the car's Back closes it") { !Device.onCarDisplay(R.string.sets_new) }
         runBlocking { sim.key(KeyCode.SEARCH) }
         Device.await("voice key opens Talk on the car") { Device.container.assistant.openOn.value == TalkSurfaceKind.CAR }
-        observe(name, "keys", "HOME -> Apps, BACK -> closed, SEARCH -> Talk on car")
-        Device.container.assistant.closeTalk()
+        runBlocking { sim.key(KeyCode.BACK) }
+        Device.await("the Back key closes Talk") { Device.container.assistant.openOn.value == null }
+        observe(name, "keys", "HOME -> Apps, SEARCH -> Talk on car, BACK -> closed")
 
         // Sensor replay from the head unit: the vehicle tile and the driving gate follow it.
         val monitor = Device.container.deviceMonitor
@@ -129,9 +132,7 @@ class S4_CarBenchTest {
         observe(name, "vehicle tile texts with a unit", shown)
         assertTrue("the vehicle tile shows the car's speed with its unit: $shown", shown.isNotEmpty())
         observe(name, "vehicle pane", vehiclePane)
-        Device.container.controller.onIntent(ShellIntent.EnterEdit)
-        Device.await("edit mode opens while driving") { Device.home.editing }
-        Device.container.controller.onIntent(ShellIntent.ExitEdit)
+        Device.changeWindows("while driving")
         Device.await("parked again from the car", 15_000) { monitor.decision.value is DrivingDecision.VerifiedPark }
         // The simulated car sends its gear only when it changes; with Automatic (no setting) Park is kept while the
         // link is heard.
@@ -142,36 +143,23 @@ class S4_CarBenchTest {
         observe(name, "Automatic, 4 s after the last gear report", "${gear.hold} / ${gear.sentence} / ${gear.deliverySentence} / ${gear.learnedSentence}")
         assertTrue(monitor.recheck().decision is DrivingDecision.VerifiedPark)
         assertTrue(gear.held)
-        Device.container.controller.onIntent(ShellIntent.EnterEdit)
-        Device.await("edit allowed at verified Park") { Device.home.editing }
+        Device.changeWindows("at verified Park")
+        Device.openApps()
         runBlocking { sim.tapFrame(fx, fy) }
-        Device.await("car tap is still a counter tap during phone editing") {
+        Device.await("car tap is still a counter tap while the phone shows its apps") {
             Device.container.counters.count(counterPane) == before + 2
         }
         assertEquals(null, Device.home.sheet)
-        Device.container.controller.onIntent(ShellIntent.ExitEdit)
-        Device.awaitDashboard()
-        val clock = Device.awaitRailStatus()
-        Device.tap(clock.exactCenterX(), clock.exactCenterY())
-        val linkLabel = Device.string(R.string.control_center_open_companion)
-        Device.await("car connection on phone") { Device.control(linkLabel) != null }
-        val link = checkNotNull(Device.control(linkLabel))
-        Device.tap(link.exactCenterX(), link.exactCenterY())
-        Device.awaitNode(Device.string(R.string.car_companion_stop))
+        Device.closeApps()
+        Device.openNotifications()
+        val exit = Device.awaitNode(Device.string(R.string.page_exit))
         Device.screenshot("native-connected", activity)
-        Device.scrollToAndTap(activity, Device.string(R.string.car_companion_edit))
-        Device.await("phone edits at the negotiated car size") {
-            Device.home.editingOn(onCar = false) && Device.home.arranging.profile == car
-        }
-        Device.awaitEditTools()
-        Device.tapNode(Device.string(R.string.action_done))
-        Device.awaitNode(Device.string(R.string.car_companion_stop))
         replay.cancel()
         // Leave the car as a fresh install would know it.
         Device.container.gearSettings.set(key, GearDeliverySetting.AUTOMATIC)
         Device.container.gearSettings.forget(key)
 
-        // Stop: local editing returns only after :car says RELEASED.
+        // Exit: the trip is over only after :car says RELEASED.
         val events = Collections.synchronizedList(mutableListOf<Pair<String, Long>>())
         val watch = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         watch.launch { bench.host.surfaceEvents.collect { events += it.phase.name to SystemClock.elapsedRealtimeNanos() } }
@@ -179,7 +167,7 @@ class S4_CarBenchTest {
             monitor.decision.collect { d -> if (d == DrivingDecision.OffTrip) events += "OFF_TRIP" to SystemClock.elapsedRealtimeNanos() }
         }
         SystemClock.sleep(200)
-        Device.tapNode(Device.string(R.string.car_companion_stop))
+        Device.tap(exit.exactCenterX(), exit.exactCenterY())
         Device.await("released and off-trip", 15_000) {
             Device.container.car.state.value.phase == CarLinkPhase.NONE && monitor.decision.value == DrivingDecision.OffTrip
         }
@@ -191,9 +179,7 @@ class S4_CarBenchTest {
         val offTrip = order.indexOfFirst { it.first == "OFF_TRIP" }
         assertTrue("RELEASED seen: $order", released >= 0)
         assertTrue("off-trip only after RELEASED: $order", offTrip > released)
-        Device.container.controller.onIntent(ShellIntent.EnterEdit)
-        Device.await("local editing back") { Device.home.editing }
-        Device.container.controller.onIntent(ShellIntent.ExitEdit)
+        Device.changeWindows("after the car has gone")
         scenario.close()
     }
 }

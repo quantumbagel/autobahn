@@ -213,7 +213,7 @@ class S27_LiveWindowTasksTest {
             Device.await("App windows and assistant ready", 20_000) {
                 hosting.on() && runtime.session != null && Device.home.ready && Device.home.document != null
             }
-            check(c.car.state.value.phase == CarLinkPhase.NONE && !Device.home.editing && !runtime.session!!.busy)
+            check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
             check(runtime.settings.value.settings.assistedControlOptIn)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
             val original = onEditor { check(!editor.hasUnsavedChanges); editor.live }
@@ -286,7 +286,7 @@ class S27_LiveWindowTasksTest {
             Device.await("App windows and assistant ready", 20_000) {
                 hosting.on() && runtime.session != null && Device.home.ready && Device.home.document != null
             }
-            check(c.car.state.value.phase == CarLinkPhase.NONE && !Device.home.editing && !runtime.session!!.busy)
+            check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
             check(runtime.settings.value.settings.assistedControlOptIn)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
             val original = onEditor { check(!editor.hasUnsavedChanges); editor.live }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.it
 
+import android.app.Activity
+import android.graphics.Bitmap
 import android.os.SystemClock
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,11 +27,11 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
-import dev.quantumbagel.autobahn.home.ShellIntent
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.KeyCode
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -51,11 +53,16 @@ import java.util.concurrent.atomic.AtomicInteger
  * recognizer, a provider or the network: the provider settings are synthetic (`llm.example.test`, a made-up key in the
  * vault) and no turn is ever sent. Every test removes them again.
  *
- * - t1: holding Home starts Talk; releasing the finger must not also tap Home. Close releases capture.
- * - t2: accessible Apps → Talk, then system Back while listening: Talk closes and capture is released.
- * - t3: activity recreation (a configuration change) while listening: capture is released, Talk stays open with its
- *   indicator showing "off", and nothing restarts listening.
+ * Talk listens from the edge, where its place is filled while the microphone is open. Its page comes out only when there is
+ * something to read, or when it is pulled out; the page says "Listening" in words.
+ *
+ * - t1: pulling Talk out of the edge starts it; releasing the finger must not also press Talk, which would stop listening.
+ *   Close releases capture.
+ * - t2: an accessibility click on Talk, then system Back while listening: Talk closes and capture is released.
+ * - t3: activity recreation (a configuration change) while listening with the page out: capture is released, Talk stays open
+ *   with its indicator showing "off", and nothing restarts listening.
  * - t4: the bench car's Back key while Talk listens on the car: Talk closes there and capture is released.
+ * - t5: pulling the page out while Talk listens goes on with the same capture until Close.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -146,9 +153,6 @@ class S14_TalkMicrophoneLifecycleTest {
         Device.developer.bench.stop()
         Device.await("bench released", 15_000) { Device.container.car.state.value.phase == CarLinkPhase.NONE }
         if (assistant.openOn.value != null) assistant.closeTalk()
-        if (Device.home.sheetFor(onCar = false) == Sheet.HomeMenu) {
-            Device.container.controller.onIntent(ShellIntent.CloseSheet)
-        }
         settings(
             SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY),
             SettingsIntent.SetEndpoint(EndpointField.PROVIDER, ""),
@@ -159,10 +163,41 @@ class S14_TalkMicrophoneLifecycleTest {
         AssistantPlatformSeam.phoneAudio = null
     }
 
-    private fun listenOnThePhone(holdHome: Boolean = false) {
+    private val listening get() = Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_listening)
+
+    /** Talk's place on the edge is filled, which is how an open microphone is seen whether or not its page is out. */
+    private fun edgeListens(activity: Activity): Boolean {
+        val place = Device.edgeRect(activity, EdgePlace.TALK)
+        val shot = Device.ui.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        // Just inside the filled square, beside the glyph, against a corner of the place that is never filled.
+        val side = (minOf(place.width(), place.height()) - Device.dp(16f)) / 2 - Device.dp(4f)
+        val inside = shot.getPixel((place.exactCenterX() + side).toInt(), place.centerY())
+        return inside != shot.getPixel(place.left + 2, place.top + 2)
+    }
+
+    /** Pulls Talk's page out of the edge. The finger is still down while [whileDown] runs. */
+    private fun pullOut(activity: Activity, whileDown: () -> Unit) {
+        val place = Device.edgeRect(activity, EdgePlace.TALK)
+        val far = Device.dp(120f)
+        val (dx, dy) = when (Device.solved().rail.dock) {
+            DockPosition.START -> far to 0f
+            DockPosition.END -> -far to 0f
+            DockPosition.TOP -> 0f to far
+            DockPosition.BOTTOM -> 0f to -far
+        }
+        Device.holdDrag(place.exactCenterX(), place.exactCenterY()) { moveTo ->
+            moveTo(place.exactCenterX() + dx, place.exactCenterY() + dy)
+            whileDown()
+        }
+    }
+
+    /** Listening on the phone: by pulling Talk's page out ([pull]), or else by a click on Talk, which leaves the page in. */
+    private fun listenOnThePhone(activity: Activity, pull: Boolean = false) {
         Device.await("Home ready with a document") { Device.home.ready && Device.home.document != null }
+        Device.awaitDashboard()
+        Device.awaitNode(Device.string(R.string.edge_talk))
+        assertFalse("the edge shows an open microphone before Talk", edgeListens(activity))
         val starts = recognizer.starts.get()
-        val listening = Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_listening)
         fun awaitCapture() {
             Device.await("Talk open on the phone without a sheet") {
                 assistant.openOn.value == TalkSurfaceKind.PHONE && Device.home.sheet == null
@@ -170,31 +205,28 @@ class S14_TalkMicrophoneLifecycleTest {
             Device.await("the recognizer started") { recognizer.starts.get() == starts + 1 && recognizer.open }
             Device.onMain { recognizer.listener!!.onReady() }
             Device.await("listening") { talk.mic == MicState.LISTENING }
-            Device.awaitNode(listening)
+            Device.await("the edge shows the open microphone") { edgeListens(activity) }
         }
-        if (holdHome) {
-            // Let the rail recompose to Listening before ACTION_UP. Release must not trigger Home or toggle Talk.
-            Device.holdHome {
-                Device.await("Home hold handled before release") {
-                    assistant.openOn.value != null || Device.home.sheet != null
-                }
-                assertNull("holding Home opened a sheet instead of Talk", Device.home.sheet)
+        if (pull) {
+            // Let the edge recompose to Listening before ACTION_UP. Release must not press Talk again.
+            pullOut(activity) {
                 awaitCapture()
+                Device.awaitNode(listening)
             }
             assertEquals(TalkSurfaceKind.PHONE, assistant.openOn.value)
-            assertNull("release opened Apps", Device.home.sheet)
+            assertNull("release opened a sheet", Device.home.sheet)
             assertEquals(MicState.LISTENING, talk.mic)
             assertEquals(starts + 1, recognizer.starts.get())
             assertTrue("release stopped capture", recognizer.open)
             Device.awaitNode(listening)
         } else {
-            Device.openTalkFromApps()
+            Device.clickOnEdge(R.string.edge_talk)
             awaitCapture()
         }
         observe(name, "listening, texts", Device.texts())
     }
 
-    private fun assertReleased(how: String, talkOpen: TalkSurfaceKind?) {
+    private fun assertReleased(how: String, talkOpen: TalkSurfaceKind?, activity: Activity) {
         Device.await("$how: capture released") { !recognizer.open && assistant.runtime.audioClosed }
         Device.await("$how: indicator off") { talk.mic == MicState.OFF }
         assertEquals("$how: Talk open on", talkOpen, assistant.openOn.value)
@@ -203,10 +235,10 @@ class S14_TalkMicrophoneLifecycleTest {
         SystemClock.sleep(2_000)
         assertEquals("$how: listening restarted by itself", starts, recognizer.starts.get())
         assertFalse("$how: microphone open", recognizer.open)
-        val listening = Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_listening)
         val shown = Device.node(listening)
         if (shown != null) observe(name, "$how: '$listening' still listed at $shown; texts", Device.texts())
         assertNull("$how: the indicator still says listening", shown)
+        assertFalse("$how: the edge still shows an open microphone", edgeListens(activity))
         observe(
             name,
             "$how: mic / open on / recognizer starts, cancels",
@@ -215,53 +247,53 @@ class S14_TalkMicrophoneLifecycleTest {
     }
 
     @Test
-    fun t1_theCloseControlReleasesTheMicrophone() = Device.launch().use {
-        listenOnThePhone(holdHome = true)
+    fun t1_theCloseControlReleasesTheMicrophone() = Device.launch().use { scenario ->
+        val activity = Device.activity(scenario)
+        listenOnThePhone(activity, pull = true)
         Device.tapNode(Device.string(R.string.action_close))
-        assertReleased("Close", talkOpen = null)
+        assertReleased("Close", talkOpen = null, activity)
         assertTrue("the recognizer was cancelled", recognizer.cancels.get() >= 1)
     }
 
     @Test
-    fun t2_systemBackReleasesTheMicrophone() = Device.launch().use {
-        listenOnThePhone()
+    fun t2_systemBackReleasesTheMicrophone() = Device.launch().use { scenario ->
+        val activity = Device.activity(scenario)
+        listenOnThePhone(activity)
         Device.ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        assertReleased("system Back", talkOpen = null)
-        Device.awaitHomeButton()
-        assertNull("Back must not reopen Apps", Device.home.sheet)
+        assertReleased("system Back", talkOpen = null, activity)
+        Device.awaitDashboard()
+        assertNull("Back must not open a sheet", Device.home.sheet)
     }
 
     @Test
     fun t3_recreationWhileListeningReleasesCaptureKeepsTalkOpenAndRestartsNothing() = Device.launch().use { scenario ->
-        listenOnThePhone()
         val before = Device.activity(scenario)
+        listenOnThePhone(before, pull = true)
         scenario.recreate()
         Device.instrumentation.waitForIdleSync()
         val after = Device.activity(scenario)
         assertTrue("the activity was recreated", before !== after)
-        assertReleased("recreation", talkOpen = TalkSurfaceKind.PHONE)
-        // The recreated surface shows Talk again, with the indicator saying the microphone is off.
+        assertReleased("recreation", talkOpen = TalkSurfaceKind.PHONE, after)
+        // The recreated page is out again, with the indicator saying the microphone is off.
         Device.awaitNode(Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_off))
         observe(name, "after recreation, texts", Device.texts())
         assertEquals("one capture in all", 1, recognizer.starts.get())
     }
 
     @Test
-    fun t5_expandingAndMinimizingKeepTheSameCaptureUntilClose() = Device.launch().use {
-        listenOnThePhone()
-        val listening = Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_listening)
-        val minimize = Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_collapse_talk)
+    fun t5_pullingThePageOutKeepsTheSameCaptureUntilClose() = Device.launch().use { scenario ->
+        val activity = Device.activity(scenario)
+        listenOnThePhone(activity)
         val starts = recognizer.starts.get()
-        assertNull("Talk opens as a bar", Device.node(minimize))
-        Device.tapNode(listening)
-        Device.awaitNode(minimize)
-        assertTrue(recognizer.open)
-        Device.tapNode(minimize)
-        Device.await("bar restored") { Device.node(minimize) == null && Device.node(listening) != null }
+        val cancels = recognizer.cancels.get()
+        assertNull("Talk opens without its page", Device.node(listening))
+        pullOut(activity) { Device.awaitNode(listening) }
+        Device.awaitNode(listening)
         assertTrue(recognizer.open)
         assertEquals(starts, recognizer.starts.get())
+        assertEquals(cancels, recognizer.cancels.get())
         Device.tapNode(Device.string(R.string.action_close))
-        assertReleased("Close after minimize", talkOpen = null)
+        assertReleased("Close after pulling it out", talkOpen = null, activity)
     }
 
     @Test
@@ -281,7 +313,7 @@ class S14_TalkMicrophoneLifecycleTest {
         Device.onMain { recognizer.listener!!.onReady() }
         Device.await("listening on the car") { talk.mic == MicState.LISTENING }
         runBlocking { sim.key(KeyCode.BACK) }
-        assertReleased("car Back", talkOpen = null)
+        assertReleased("car Back", talkOpen = null, Device.activity(scenario))
         scenario.close()
     }
 }

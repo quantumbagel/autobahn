@@ -68,25 +68,27 @@ class S18_SimulatorHomeTest {
                 assertFalse(Device.home.drive.homeRestricted)
                 assertTrue(Device.home.appInteraction && app.appInteraction.allowed())
                 Device.observe("S18", "raw restricted, interaction allowed", true)
-                // With previews off the text stays private. A clickable Surface may merge the app, message and dismiss
-                // semantics into one node.
+                // The dashboard says only that something came, whatever may be shown of it.
+                banner(previews = true)
+                Device.await("the alert is over", 6_000) { Device.onMain { homeBanners.visible.value == null } }
+                assertTrue(Device.texts().none { message in it })
+                assertEquals(1, homeBanners.unread.value)
+
+                Device.openNotifications()
+                Device.await("synthetic preview while driving", 4_000) { Device.texts().any { message in it } }
+                assertTrue(Device.home.drive.restricted)
+                Device.onMain { homeBanners.clear() }
+                Device.await("list cleared") { Device.texts().none { message in it } }
+
+                // With previews off the text stays private there too. A clickable Surface may merge the app and the message
+                // into one node.
                 Device.await("generic notification", 4_000) {
                     banner(previews = false)
                     Device.texts().any { generic in it }
                 }
                 assertTrue(Device.texts().none { message in it })
-                Device.onMain { homeBanners.clear() }
-                Device.await("banner cleared") { Device.texts().none { generic in it } }
-
-                Device.await("synthetic preview while driving", 4_000) {
-                    banner(previews = true)
-                    Device.texts().any { message in it }
-                }
-                assertTrue(Device.home.drive.restricted)
-                Device.await("banner expires", 6_000) {
-                    Device.onMain { homeBanners.visible.value == null } && Device.texts().none { message in it }
-                }
-                Device.observe("S18", "generic, preview, expiry", true)
+                Device.closeNotifications()
+                Device.observe("S18", "private on the edge, preview and generic on its page", true)
             } finally {
                 Device.onMain { homeBanners.clear() }
                 bench.stop()

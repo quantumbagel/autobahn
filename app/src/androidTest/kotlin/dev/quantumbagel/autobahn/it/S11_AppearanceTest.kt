@@ -23,14 +23,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.it.Device.observe
-import dev.quantumbagel.autobahn.render.RenderModelMapper
-import dev.quantumbagel.autobahn.render.shortcutsRoom
-import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.Appearance
 import dev.quantumbagel.autobahn.theme.BuiltInWallpaper
@@ -44,7 +41,7 @@ import kotlin.math.pow
 
 /**
  * Scenario 11: the three backgrounds drawn in code and high contrast, with primary text contrast measured on the
- * rendered pixels of Autobahn's own Home (WCAG 2 relative luminance; AA is 4.5:1); and large text in the rail.
+ * rendered pixels of Autobahn's own Home (WCAG 2 relative luminance; AA is 4.5:1); and large text on the edge.
  * Screenshots stay on the device and are not kept.
  */
 @RunWith(AndroidJUnit4::class)
@@ -143,13 +140,13 @@ class S11_AppearanceTest {
             SystemClock.sleep(800)
             val count = Device.container.counters.count(counter).toString()
             val number = Device.awaitNode(count, within = Device.paneRect(activity, counter))
-            val home = Device.awaitNode(Device.string(R.string.rail_home))
+            val apps = Device.awaitNode(Device.string(R.string.edge_apps))
             val shot = screenshot()
             val digits = contrast(shot, number)
-            val rail = contrast(shot, home)
-            results += "$wallpaper/$mode: counter %.2f, rail Home %.2f".format(digits, rail)
+            val edge = contrast(shot, apps)
+            results += "$wallpaper/$mode: counter %.2f, Apps on the edge %.2f".format(digits, edge)
             assertTrue("counter digits on $wallpaper $mode: $digits", digits >= 4.5)
-            assertTrue("Home mark on $wallpaper $mode: $rail", rail >= 4.5)
+            assertTrue("Apps mark on $wallpaper $mode: $edge", edge >= 4.5)
         }
         observe(name, "contrast (WCAG AA needs 4.5)", results)
         c.onIntent(EditIntent.SetTheme(Device.home.document!!.theme.copy(wallpaper = null, mode = ThemeMode.AUTO)))
@@ -157,22 +154,27 @@ class S11_AppearanceTest {
     }
 
     @Test
-    fun t2_railItemsDoNotOverlapAtTheLargestTextScale() {
+    fun t2_placesOnTheEdgeDoNotOverlapAtTheLargestTextScale() {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        c.onIntent(EditIntent.Reset)
-        c.onIntent(EditIntent.Pin(Device.CLOCK_APP, "Clock"))
-        c.onIntent(EditIntent.Pin("dev.quantumbagel.autobahn.probe", "Probe"))
+        Device.reset()
+        // With a second set the last one has its place on the edge as well.
+        c.onIntent(EditIntent.NewSet(PaneContent.Tile(BuiltInTiles.TRIP)))
         // The document's own text size at its maximum; the system font scale, given below, is honoured up to 1.3.
         c.onIntent(EditIntent.SetTheme(Device.home.document!!.theme.copy(textScale = 1.5)))
         try {
-            Device.await("pinned and large text") {
-                Device.home.document!!.rail.shortcuts.size == 2 && Device.home.document!!.theme.textScale == 1.5
+            // Undo of the new set is on the edge for a few seconds, and is not what this is about.
+            Device.await("two sets, large text and no Undo") {
+                Device.home.document!!.let { it.allSets.size == 2 && it.theme.textScale == 1.5 } && Device.home.offer == null
             }
         } catch (failure: AssertionError) {
             val current = Device.home.document!!
-            throw AssertionError("pins=${current.rail.shortcuts.size}, text=${current.theme.textScale}, notice=${Device.home.notice?.kind}, fit=${Device.home.displayProblems}", failure)
+            throw AssertionError(
+                "sets=${current.allSets.size}, text=${current.theme.textScale}, undo=${Device.home.offer}, " +
+                        "notice=${Device.home.notice?.kind}",
+                failure,
+            )
         }
         val ui = Device.home
         val doc = ui.document!!
@@ -187,8 +189,8 @@ class S11_AppearanceTest {
                 v.setContent {
                     val d = LocalDensity.current
                     CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2.0f)) {
-                        // A standalone DashboardSurface has no workspace, hence no accessible status button.
-                        HomeScreen(ui, Device.container, palette, profile, onOpenSettings = {}, onOpenAppWindows = {})
+                        // A DeskSurface alone would have an edge with nothing to say.
+                        HomeScreen(ui, Device.container, palette, profile, onOpenSettings = {})
                     }
                 }
                 root.addView(
@@ -197,54 +199,39 @@ class S11_AppearanceTest {
                 )
             }
         }
-        // Overflow pins remain in the document, not on the rail. Check neighbours in solved order.
-        val solved = Device.container.solver.solve(doc, profile)
-        val rail = solved.rail
+        // The places there are now, in their order along the edge.
+        val rail = Device.container.solver.solve(doc, profile).rail
         val vertical = rail.dock == DockPosition.START || rail.dock == DockPosition.END
-        val extras = Device.container.environment.mapper.map(doc, solved).rail.shortcutsRoom(Dash.TARGET.value)
         val talkEnabled = Device.container.assistant.runtime.settings.value.settings.enabled
-        val labels = buildList {
-            add(Device.string(R.string.workspace_alerts))
-            rail.items.forEach { slot ->
-                when (val item = slot.item) {
-                    is RailItem.App -> add(RenderModelMapper.railLabel(item))
-                    RailItem.Back -> {
-                        // Host shortcuts occupy the spare slots immediately before Back, not the gaps between them.
-                        if (extras.size >= 2 || (!talkEnabled && extras.isNotEmpty())) add(Device.string(R.string.launcher_overview))
-                        if (talkEnabled && extras.isNotEmpty()) add(Device.string(R.string.rail_talk))
-                        add(Device.string(R.string.action_back))
-                    }
-                    RailItem.Home -> add(Device.string(R.string.rail_home))
-                    RailItem.Talk -> error("Talk is host-owned, not a saved slot")
-                }
-            }
-        }
         val bounds = Device.screenRect(activity, rail.boundsPx)
-        val items = listOf(Device.awaitRailStatus()) + labels.drop(1).map { Device.awaitNode(it, within = bounds) }
+        val named = listOfNotNull(R.string.edge_last, R.string.edge_talk.takeIf { talkEnabled }, R.string.edge_apps)
+            .map { Device.string(it) }
+        val labels = listOf(Device.string(R.string.edge_now)) + named
+        val items = listOf(Device.awaitNotificationsPlace()) + named.map { Device.awaitNode(it, within = bounds) }
         SystemClock.sleep(800)
-        observe(name, "rail items at the largest text", labels.zip(items).map { (l, r) -> "$l=$r" })
+        observe(name, "places on the edge at the largest text", labels.zip(items).map { (l, r) -> "$l=$r" })
         for (i in items.indices) for (j in i + 1 until items.size) {
             assertTrue(
                 "${labels[i]} ${items[i]} overlaps ${labels[j]} ${items[j]}",
                 !Rect.intersects(items[i], items[j])
             )
         }
-        // Sample a corner, away from both the Home glyph and its active edge marker.
+        // Sample a corner, away from the Apps glyph.
         val shot = screenshot()
-        val railColor = shot.getPixel(items.last().left + 2, items.last().top + 2)
+        val edgeColor = shot.getPixel(items.last().left + 2, items.last().top + 2)
         val gaps = items.zipWithNext { a, b ->
             if (vertical) Rect(a.left, a.bottom, a.right, b.top) else Rect(a.right, a.top, b.left, a.bottom)
         }
-        observe(name, "gaps between rail items, px", gaps)
+        observe(name, "gaps between places, px", gaps)
         var spilled = 0
         for (gap in gaps) {
-            assertTrue("rail controls out of order: $gap", gap.width() >= 0 && gap.height() >= 0)
+            assertTrue("places out of order: $gap", gap.width() >= 0 && gap.height() >= 0)
             for (y in gap.top until gap.bottom) for (x in gap.left until gap.right) {
-                if (shot.getPixel(x, y) != railColor) spilled++
+                if (shot.getPixel(x, y) != edgeColor) spilled++
             }
         }
-        observe(name, "pixels drawn between rail items", spilled)
-        assertTrue("labels spill between rail items: $spilled px", spilled == 0)
+        observe(name, "pixels drawn between places", spilled)
+        assertTrue("words spill between places: $spilled px", spilled == 0)
         Device.onMain {
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
             root.removeView(overlay)

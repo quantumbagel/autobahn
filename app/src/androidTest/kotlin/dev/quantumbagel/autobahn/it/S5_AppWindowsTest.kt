@@ -7,7 +7,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -16,8 +15,6 @@ import dev.quantumbagel.autobahn.headunit.FrameKind
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
-
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
@@ -115,30 +112,20 @@ class S5b_AppWindowsOnTest {
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         Device.await("Home knows the mode is on") { Device.home.appWindowsOn }
-        // Start from the default screen (clock, counter, vehicle), through the editor.
-        Device.container.controller.onIntent(EditIntent.Reset)
-        Device.await("default screen") {
-            Device.home.document!!.layout.panes.any { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.VEHICLE }
-        }
+        // The default screen (clock, counter, vehicle) in one set, and on screen a set with only the counter: Clock then
+        // comes beside that, whatever this display has room for.
+        Device.reset()
+        val tiles = Device.home.document!!.layout
+        val counter = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
+        Device.container.controller.onIntent(EditIntent.NewSet(PaneContent.Tile(BuiltInTiles.COUNTER)))
+        Device.await("the counter in a set of its own") { Device.home.document!!.layout.panes.singleOrNull()?.id == counter }
 
-        // Choose stock Clock for the vehicle pane, by touch, from the picker's Apps section.
-        val target =
-            Device.home.document!!.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.VEHICLE }.id
-        // Reset from a named layout animates even if its Vehicle tile was already in the target cell.
-        // The motion guard consumes presses anywhere until that transition has finished.
-        Device.awaitNode(Device.string(R.string.tile_vehicle), Device.paneRect(activity, target))
-        Device.ui.waitForIdle(350, 4_000)
-        val r = Device.paneRect(activity, target)
-        Device.longPress(r.exactCenterX(), r.exactCenterY())
-        Device.await("picker") { Device.home.sheet is Sheet.ContentPicker }
-        Device.scrollToAndTap(activity, Device.string(R.string.picker_apps))
-        Device.awaitNode(Device.string(R.string.picker_app_runs))
-        Device.tapNode(Device.string(R.string.action_back), Device.screenRect(activity, Device.solved().rail.boundsPx))
-        Device.await("rail Back returns to the same picker") { Device.home.sheet == Sheet.ContentPicker(target) }
-        Device.scrollToAndTap(activity, Device.string(R.string.picker_apps))
-        Device.awaitNode(Device.string(R.string.picker_app_runs))
-        Device.scrollToAndTap(activity, Device.CLOCK_LABEL)
-        Device.await("Clock app pane in the document") { Device.home.document!!.layout.content(target) is PaneContent.App }
+        // Open stock Clock by touch, from Apps.
+        Device.openFromApps(clockApp, Device.CLOCK_LABEL)
+        Device.await("Clock app pane beside the counter") {
+            Device.home.document!!.layout.shownPanes.let { p -> p.size == 2 && p.any { it.content is PaneContent.App } }
+        }
+        val target = appPane()
         observe(name, "pane content", Device.home.document!!.layout.content(target))
         Device.await("Clock interactive (frame seen and package confirmed on top)", 30_000) { interactive(target) }
         val slot = Device.home.appPanes.getValue(target)
@@ -156,7 +143,6 @@ class S5b_AppWindowsOnTest {
         assertTrue("non-blank frame: $variance", variance > 5.0)
 
         // The counter beside it still counts, and only it.
-        val counter = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
         val before = Device.container.counters.count(counter)
         Device.tapPane(activity, counter)
         Device.await("counter +1") { Device.container.counters.count(counter) == before + 1 }
@@ -185,37 +171,33 @@ class S5b_AppWindowsOnTest {
         controller.onIntent(EditIntent.Fullscreen(counter))
         Device.await("counter in front") { Device.home.document!!.fullscreen == counter }
         SystemClock.sleep(450)
-        Device.tapNode(Device.string(R.string.rail_home))
+        Device.onMain { activity.onBackPressedDispatcher.onBackPressed() }
         Device.await("dashboard restored") { Device.home.document!!.fullscreen == null }
         SystemClock.sleep(450)
         sameClock()
+        // In a set that is not on screen Clock goes on too. The edge goes to the last set and back.
+        val beside = Device.home.document!!.layout
+        val last = Device.string(R.string.edge_last)
+        Device.tapNode(last)
+        Device.await("the set with the tiles") { Device.home.document!!.layout == tiles }
+        SystemClock.sleep(450)
+        Device.tapNode(last)
+        Device.await("the set with Clock") { Device.home.document!!.layout == beside }
+        SystemClock.sleep(450)
+        sameClock()
 
-        // Resize by dragging the divider next to the app pane.
-        Device.requestEdit()
-        Device.awaitEditTools()
-        val solved = Device.solved()
-        val surface = solved.pane(target)!!.boundsPx
-        val divider = solved.dividers.minBy { d ->
-            val b = d.boundsPx
-            if (d.axis == Axis.COLUMN) abs(b.top - surface.top) + abs(b.bottom - surface.top).toLong()
-            else abs(b.left - surface.left) + abs(b.right - surface.left).toLong()
-        }
-        val dr = Device.screenRect(activity, divider.boundsPx)
-        val spans = checkNotNull(Device.container.environment.dividers)
-        val span = checkNotNull(spans.of(Device.home.document!!, solved.profile, divider.ref))
-        // Drag toward the side with room. An embedded app can already be at its 200 dp minimum.
-        val direction = if (span.firstDp - span.minDp > span.maxDp - span.firstDp) -1 else 1
-        val drag = direction * Device.dp(48f)
-        val (dx, dy) = if (divider.axis == Axis.ROW) drag to 0f else 0f to drag
-        Device.holdDrag(dr.exactCenterX(), dr.exactCenterY()) { moveTo ->
-            moveTo(dr.exactCenterX() + dx, dr.exactCenterY() + dy)
+        // Resize by dragging the line between the two.
+        val surface = Device.solved().pane(target)!!.boundsPx
+        val attached = Device.surfaceViews(activity)
+        val line = Device.line(activity, beside = target)
+        Device.holdLine(line, line.rests.first()) {
             assertEquals("resizing a guest waits for release", surface, Device.solved().pane(target)!!.boundsPx)
             sameClock()
-            assertTrue("the original guest surface stays attached during preview", Device.surfaceViews(activity).any {
-                it in views && it.holder.surface.isValid
+            assertTrue("the original guest surface stays attached while the line is held", Device.surfaceViews(activity).any {
+                it in attached && it.holder.surface.isValid
             })
         }
-        Device.await("resized: $span at $dr") { Device.solved().pane(target)!!.boundsPx != surface }
+        Device.await("resized: ${line.rests} at ${line.at}") { Device.solved().pane(target)!!.boundsPx != surface }
         val resized = Device.solved().pane(target)!!.surfacePx
         Device.await("the app's surface follows the new size", 10_000) {
             Device.surfaceViews(activity)
@@ -223,25 +205,16 @@ class S5b_AppWindowsOnTest {
         }
         observe(name, "app surface after drag", "$surface -> $resized")
 
-        // Select the app first. The shared action row can extend outside the pane.
-        val first = Device.home.document!!.layout.panes.first().id.takeIf { it != target } ?: counter
-        val destination = Device.solved().pane(first)!!.boundsPx
-        val swap = Device.string(R.string.pane_swap)
-        Device.tapPane(activity, target)
-        Device.tapNode(swap)
-        Device.await("swap source and unobstructed targets") {
-            Device.home.swapSource == target && Device.node(swap) == null
-        }
-        Device.tapPane(activity, first)
-        Device.await("app moved into the first pane's position") {
-            Device.home.swapSource == null && Device.solved().pane(target)!!.boundsPx == destination
-        }
+        // A tap on the line shows its sizes, and among them the swap.
+        val destination = Device.solved().pane(counter)!!.boundsPx
+        val between = Device.line(activity, beside = target).at
+        Device.tap(between.exactCenterX(), between.exactCenterY())
+        val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
+        Device.tap(swap.exactCenterX(), swap.exactCenterY())
+        Device.await("app moved into the counter's place") { Device.solved().pane(target)!!.boundsPx == destination }
         Device.await("Clock interactive after the swap", 30_000) { interactive(target) }
         observe(name, "after swap", Device.solved().pane(target)!!.boundsPx)
-
-        // Home returns to Home: edit mode closes.
-        Device.tapNode(Device.string(R.string.rail_home))
-        Device.await("Home") { !Device.home.editing && Device.home.document!!.fullscreen == null }
+        sameClock()
 
         // The same app pane in the car bench picture.
         val profile = HeadUnitProfile.WIDE
@@ -358,13 +331,13 @@ class S5b_AppWindowsOnTest {
         // Each step is given time to draw before looking for Home, so a wide window (two columns, one step fewer) never
         // gets a Back too many.
         repeat(3) {
-            if (Device.node(Device.string(R.string.rail_home)) == null) {
+            if (!Device.onDashboard()) {
                 Device.instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
                 Device.instrumentation.waitForIdleSync()
                 SystemClock.sleep(600)
             }
         }
-        Device.await("back on Home") { Device.node(Device.string(R.string.rail_home)) != null }
+        Device.awaitDashboard()
         Device.await("Clock interactive after reconnecting", 30_000) { interactive(pane) }
         scenario.close()
     }

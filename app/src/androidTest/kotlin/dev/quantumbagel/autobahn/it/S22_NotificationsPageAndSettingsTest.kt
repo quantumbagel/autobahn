@@ -4,22 +4,24 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Control Center behind the rail's clock, the way from it to the car display page, and the settings pages that open rows in
- * place, by touch with no car connected.
+ * The notifications page behind the time on the edge, and the settings pages that open rows in place, by touch with no car
+ * connected.
  * Starts no session, posts no notification and changes no setting.
  */
 @RunWith(AndroidJUnit4::class)
-class S22_ControlCenterTest {
-    private val title = Device.string(R.string.control_center_title)
-
+class S22_NotificationsPageAndSettingsTest {
     private fun onHome(test: (MainActivity) -> Unit) {
         Device.launch().use { scenario ->
             Device.await("Home ready") { Device.home.ready && Device.home.document != null }
@@ -32,32 +34,46 @@ class S22_ControlCenterTest {
         }
     }
 
-    private fun openControlCenter() {
-        val status = Device.awaitRailStatus()
-        Device.tap(status.exactCenterX(), status.exactCenterY())
-        Device.awaitNode(title)
-    }
-
     private fun awaitClosed() {
-        Device.await("Control Center closed") { Device.node(title) == null }
         Device.awaitDashboard()
+        assertFalse(Device.container.phoneWorkspace.center)
     }
 
     @Test
-    fun theRailStatusOpensItAndCloseAndBackReturnToTheDashboard() = onHome { activity ->
+    fun theTimeOpensItAndTheTimeBackAndAPressOutsideReturnToTheDashboard() = onHome { activity ->
         val before = Device.home.document
-        openControlCenter()
-        listOf(
-            R.string.car_companion_none, R.string.control_center_banners, R.string.control_center_microphone_off,
-            R.string.home_banner_center,
-        ).forEach { Device.scrollTo(activity, Device.string(it)) }
-        Device.screenshot("s22-center", activity)
-        Device.tapNode(Device.string(R.string.action_close))
+        Device.openNotifications()
+        assertTrue(Device.container.phoneWorkspace.center)
+        if (Device.onMain { !homeBanners.hasData }) {
+            // Without access it offers to set that up; with it there is nothing yet.
+            val empty = listOf(R.string.home_banner_set_up, R.string.home_banner_empty).map { Device.string(it) }
+            Device.await("it says why the list is empty") { Device.texts().any { it in empty } }
+        }
+        assertNull("Exit is there only with a car", Device.node(Device.string(R.string.page_exit)))
+        Device.screenshot("s22-notifications", activity)
+        Device.closeNotifications()
         awaitClosed()
-        openControlCenter()
-        Device.tapNode(Device.string(R.string.action_back))
+        Device.openNotifications()
+        Device.onMain { activity.onBackPressedDispatcher.onBackPressed() }
+        awaitClosed()
+        Device.openNotifications()
+        val (x, y) = besideThePage(activity)
+        Device.tap(x, y)
         awaitClosed()
         assertEquals("the layout is untouched", before, Device.home.document)
+    }
+
+    /** The page comes out of the edge and never reaches the far side of the windows. */
+    private fun besideThePage(activity: MainActivity): Pair<Float, Float> {
+        val solved = Device.solved()
+        val windows = Device.screenRect(activity, solved.contentDp.toPx(solved.profile.density))
+        val in24 = Device.dp(24f)
+        return when (solved.rail.dock) {
+            DockPosition.START -> windows.right - in24 to windows.exactCenterY()
+            DockPosition.END -> windows.left + in24 to windows.exactCenterY()
+            DockPosition.TOP -> windows.exactCenterX() to windows.bottom - in24
+            DockPosition.BOTTOM -> windows.exactCenterX() to windows.top + in24
+        }
     }
 
     @Test
@@ -114,19 +130,5 @@ class S22_ControlCenterTest {
         assertNull("Window options start closed", Device.node(density))
         Device.scrollToAndTap(activity, options)
         Device.scrollTo(activity, density)
-    }
-
-    @Test
-    fun theConnectionOpensTheCarDisplayPageAndPhoneDashboardReturns() = onHome { activity ->
-        openControlCenter()
-        val label = Device.string(R.string.control_center_open_companion)
-        Device.await("Companion available from Control Center") { Device.control(label) != null }
-        val connection = checkNotNull(Device.control(label))
-        Device.tap(connection.exactCenterX(), connection.exactCenterY())
-        Device.await("Control Center closed") { Device.node(title) == null }
-        Device.awaitNode(Device.string(R.string.car_companion_title))
-        Device.screenshot("s22-companion", activity)
-        Device.scrollToAndTap(activity, Device.string(R.string.car_companion_phone_dashboard))
-        Device.awaitDashboard()
     }
 }

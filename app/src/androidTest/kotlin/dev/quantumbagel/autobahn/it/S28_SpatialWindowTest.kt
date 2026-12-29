@@ -7,17 +7,16 @@ import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.StarterLayout
 import dev.quantumbagel.autobahn.core.screen.StarterLayouts
+import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.Sheet
-import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.windows.ModeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,46 +26,7 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class S28_SpatialWindowTest {
     @Test
-    fun backThroughPlacementAndOptionsRestoresTheLauncherWithoutEditing() {
-        assumeTrue(Args.flag("spatialProbe") && Build.HARDWARE == "ranchu")
-        Probe.assumeInstalled()
-        Device.launch().use { scenario ->
-            val activity = Device.activity(scenario)
-            Device.await("App windows ready", 15_000) { Device.home.ready && Device.home.appWindowsOn }
-            assumeTrue(!Device.home.appsOnCar && Device.home.appPanes.isEmpty())
-            val before = Device.home.document!!
-            fun back() = Device.tapNode(Device.string(R.string.action_back), Device.screenRect(activity, Device.solved().rail.boundsPx))
-            Device.openApps()
-            Device.await("probe listed") { Device.home.pinCandidates.orEmpty().any { it.packageName == Probe.PACKAGE } }
-            val label = Device.home.pinCandidates!!.first { it.packageName == Probe.PACKAGE }.label
-            val result = Device.scrollTo(activity, label)
-            Device.longPress(result.exactCenterX(), result.exactCenterY())
-            Device.await("app options") { Device.home.sheet is Sheet.WindowOptions }
-            Device.tapNode(Device.string(R.string.workspace_dashboard))
-            Device.await("placement") { Device.home.sheet is Sheet.PlaceApp }
-            Device.awaitNode(Device.string(R.string.workspace_temporary))
-            back()
-            Device.await("options again") { Device.home.sheet is Sheet.WindowOptions }
-            back()
-            Device.await("launcher again") { Device.home.sheet == Sheet.HomeMenu }
-            Device.await("same icon location") { Device.node(label) == result }
-
-            // The same options must be reachable without holding an icon or dragging it.
-            Device.tapNode(Device.string(R.string.app_options))
-            Device.scrollToAndTap(activity, label)
-            Device.await("app options by tap") { Device.home.sheet is Sheet.WindowOptions }
-            Device.awaitNode(Device.string(R.string.workspace_dashboard))
-            back()
-            Device.await("back to normal launch") { Device.home.sheet == Sheet.HomeMenu }
-            Device.awaitNode(Device.string(R.string.app_options))
-            Device.tapNode(Device.string(R.string.action_close))
-            Device.awaitDashboard()
-            assertEquals(before, Device.home.document)
-        }
-    }
-
-    @Test
-    fun theVisibleAppFollowsTheFingerBeforeCommitAndTheHandleMovesItWithoutEditMode() {
+    fun theVisibleAppStaysUnderAHeldLineAndTheLinesSwapMovesItOnTheSameDisplay() {
         assumeTrue(Args.flag("spatialProbe") && Build.HARDWARE == "ranchu")
         Probe.assumeInstalled()
         Device.launch().use { scenario ->
@@ -77,10 +37,11 @@ class S28_SpatialWindowTest {
             }
             val original = Device.home.document!!
             assumeTrue(Device.home.profile.widthDp >= 1000 && Device.home.profile.heightDp >= 600)
-            assumeTrue(!Device.home.appsOnCar && Device.home.appPanes.isEmpty() && !app.guests.active.value)
+            assumeTrue(!Device.home.appsOnCar && Device.home.appPanes.isEmpty())
             val base = StarterLayouts.layout(StarterLayout.TWO_APPS)
-            val id = base.ids.first()
+            val (id, second) = base.ids
             val layout = base.withContent(id, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe"))
+                .withContent(second, PaneContent.Tile(BuiltInTiles.VEHICLE))
             fun ready() = Device.home.appPanes[id]?.state == PaneState.INTERACTIVE
             fun display() = Device.onMain { app.appPaneControls.displayFor(Probe.PACKAGE) }
             try {
@@ -89,18 +50,19 @@ class S28_SpatialWindowTest {
                 val before = Device.home.document!!
                 val originalDisplay = checkNotNull(display())
                 val pane = Device.paneRect(activity, id)
-                val split = Device.solved().dividers.single()
-                assertEquals(Axis.ROW, split.axis)
-                val grip = Device.screenRect(activity, split.boundsPx)
+                val line = Device.line(activity)
+                assertTrue("beside each other", line.row)
+                val grip = line.at
+                // Toward the other window, so that the probe's grows.
                 val direction = if (pane.centerX() < grip.centerX()) 1 else -1
-                val target = grip.exactCenterX() + direction * Device.dp(112f)
+                val by = line.rests.first { it * direction > 0 }
                 val sampleY = pane.top + pane.height() / 5
                 // PixelCopy of the guest alone would pass even with an opaque placeholder covering it.
                 fun blueAt(x: Int): Boolean {
                     check(Device.home.appPanes.values.single().content.packageName == Probe.PACKAGE)
                     // The hosted probe may own focus on its virtual display. Check Autobahn's own visible
-                    // Home control on the primary display rather than the globally focused window.
-                    check(!app.guests.active.value && Device.node(Device.string(R.string.rail_home)) != null)
+                    // edge on the primary display rather than the globally focused window.
+                    check(Device.node(Device.string(R.string.edge_apps)) != null)
                     val frame = checkNotNull(Device.ui.takeScreenshot())
                     return try {
                         val color = frame.getPixel(x, sampleY)
@@ -110,12 +72,13 @@ class S28_SpatialWindowTest {
                     }
                 }
                 val inside = pane.centerX()
-                val across = grip.centerX() + direction * Device.dp(48f).toInt()
+                val across = (grip.exactCenterX() + by / 2).toInt()
                 Device.await("probe blue before drag") { blueAt(inside) }
                 assertFalse("the destination starts outside the probe", blueAt(across))
-                Device.holdDrag(grip.exactCenterX(), grip.exactCenterY()) { move ->
-                    move(target, grip.exactCenterY())
-                    Device.await("the live frame covers old and newly exposed space") { blueAt(inside) && blueAt(across) }
+                Device.holdLine(line, by) {
+                    // The app keeps its size and its place until the line is let go: the new room is empty until then.
+                    Device.await("the live frame stays where it was") { blueAt(inside) }
+                    assertFalse("the app is not stretched into the new room", blueAt(across))
                     assertEquals(before, Device.home.document)
                     assertEquals(originalDisplay, display())
                 }
@@ -126,17 +89,16 @@ class S28_SpatialWindowTest {
                     Device.surfaceViews(activity).any { it.width == size.width && it.height == size.height } &&
                         ready() && display() == originalDisplay && blueAt(across)
                 }
-                val handle = Device.awaitNode(Device.string(R.string.window_handle, "Probe"))
-                val other = Device.paneRect(activity, base.ids.first { it != id })
-                Device.drag(handle.exactCenterX(), handle.exactCenterY(), other.exactCenterX(), other.exactCenterY())
-                Device.await("dropped into the other cell on the same display") {
+                val other = Device.paneRect(activity, second)
+                val between = Device.line(activity).at
+                Device.tap(between.exactCenterX(), between.exactCenterY())
+                val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
+                Device.tap(swap.exactCenterX(), swap.exactCenterY())
+                Device.await("swapped into the other place on the same display") {
                     Device.paneRect(activity, id) == other && ready() && display() == originalDisplay &&
                         blueAt(other.centerX()) && !blueAt(inside)
                 }
-                assertFalse(Device.home.editing)
             } finally {
-                app.controller.onIntent(ShellIntent.CloseSheet)
-                app.controller.onIntent(ShellIntent.ExitEdit)
                 repeat(3) {
                     val current = Device.home.document!!
                     if (!current.sameContentAs(original)) {

@@ -4,13 +4,11 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.it.Device.observe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -18,9 +16,14 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
 
+private val TRIP = PaneContent.Tile(BuiltInTiles.TRIP)
+
+private val ScreenLayout.hasTrip: Boolean get() = panes.any { (it.content as? PaneContent.Tile)?.tileId == TRIP.tileId }
+
 /**
- * Scenario 2, by touch: replace a pane, resize by dragging a divider, Undo, Save as a named screen; then the activity
- * is closed and launched again. [S2b_RestoredAfterForceStopTest] checks the same after the process was force-stopped.
+ * Scenario 2, by touch: open a window from Apps, Undo, open it again, resize by dragging a line, save as a named layout;
+ * then the activity is closed and launched again. [S2b_RestoredAfterForceStopTest] checks the same after the process was
+ * force-stopped.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -28,69 +31,57 @@ class S2_EditRoundTripTest {
     private val name = "S2"
 
     @Test
-    fun t1_replaceResizeUndoSaveAsAndRelaunch() {
+    fun t1_openUndoResizeSaveAsAndRelaunch() {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        val clockPane = Device.paneOf(PaneContent.Tile(BuiltInTiles.CLOCK, mapOf("format" to "system")))
+        val start = Device.home.document!!
 
-        // Apps → Overview → Edit. Selecting the clock exposes a single action row, not the picker.
-        Device.requestEdit()
-        Device.awaitEditTools()
-        val replace = Device.string(R.string.pane_replace)
-        assertNull(Device.node(replace))
-        Device.tapPane(activity, clockPane)
-        Device.awaitNode(replace)
-        Device.screenshot("s2-selected", activity)
-        assertNull(Device.home.sheet)
-        Device.tapNode(replace)
-        Device.await("clock content picker open") { Device.home.sheet == Sheet.ContentPicker(clockPane) }
-        Device.scrollToAndTap(activity, Device.string(R.string.pane_empty))
-        Device.await("clock pane replaced by Empty") { Device.home.document!!.layout.content(clockPane) == PaneContent.Empty }
-        observe(name, "after replace", Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" })
+        // Apps, then one of the tiles there. The edge takes it back while its Undo is there.
+        val trip = Device.string(R.string.tile_trip)
+        Device.openFromApps(TRIP, trip)
+        Device.await("Trip in a window") { Device.home.document!!.layout.hasTrip }
+        assertNotEquals(start.layout, Device.home.document!!.layout)
+        Device.tapUndo(activity)
+        Device.await("undone") { Device.home.document!!.layout == start.layout }
+        observe(name, "after undo equals before opening", true)
 
-        // Resize: drag the first divider along its axis by 56 dp.
-        Device.await("back in edit mode") { Device.home.editing && Device.home.sheet == null }
+        Device.openFromApps(TRIP, trip)
+        Device.await("Trip in a window again") { Device.home.document!!.layout.hasTrip }
+        observe(name, "after opening", Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" })
+        Device.screenshot("s2-opened", activity)
+
+        // Resize: drag the first line to the nearest other place it can rest at.
         val before = Device.home.document!!
-        val divider = Device.solved().dividers.first()
-        val r = Device.screenRect(activity, divider.boundsPx)
-        val horizontal = divider.axis == dev.quantumbagel.autobahn.core.screen.Axis.ROW
-        val drag = Device.dp(56f)
-        val (dx, dy) = if (horizontal) drag to 0f else 0f to drag
-        observe(name, "divider", "${divider.ref} axis=${divider.axis} at $r")
-        Device.drag(r.exactCenterX(), r.exactCenterY(), r.exactCenterX() + dx, r.exactCenterY() + dy)
+        val sizes = Device.solved().panes.associate { it.id to it.boundsPx }
+        val line = Device.line(activity)
+        observe(name, "line", "row=${line.row} at ${line.at}, rests ${line.rests}")
+        Device.holdLine(line, line.rests.first())
         Device.await("layout resized and saved on release") {
             Device.home.document!!.layout != before.layout && !Device.home.unsaved
         }
-        val resized = Device.home.document!!
-        val oldRect = Device.container.solver.solve(before, Device.home.profile).pane(clockPane)!!.boundsPx
-        val newRect = Device.solved().pane(clockPane)!!.boundsPx
-        observe(name, "pane ${clockPane.value} px before/after drag", "$oldRect -> $newRect")
-        assertNotEquals(oldRect, newRect)
+        val resized = Device.solved().panes.associate { it.id to it.boundsPx }
+        observe(name, "windows px before/after drag", "$sizes -> $resized")
+        assertEquals("the same windows", sizes.keys, resized.keys)
+        assertNotEquals(sizes, resized)
 
-        // Undo from the edit tools: the size goes back.
-        Device.tapNode(Device.string(R.string.action_undo))
-        Device.await("undone") { Device.home.document!!.layout == before.layout }
-        observe(name, "after undo equals before resize", Device.home.document!!.layout == before.layout)
-        assertNotEquals(resized.layout, Device.home.document!!.layout)
-
-        // Save as "Trip" from Apps → Overview, typing the name.
-        Device.tapNode(Device.string(R.string.action_done))
-        Device.await("edit mode closed") { !Device.home.editing }
-        Device.openOverview()
-        Device.awaitNode(Device.string(R.string.screens_save_as))
-        Device.screenshot("s2-overview", activity)
-        Device.tapNode(Device.string(R.string.screens_save_as))
-        Device.await("Save as") { Device.home.sheet == Sheet.SaveAs }
+        // Save as "Trip" in Settings, Dashboard, Layouts, typing the name.
+        Device.openSettings()
+        Device.openSettingsPage(activity, R.string.settings_page_dashboard)
+        Device.awaitNode(Device.string(R.string.settings_rail_position))
+        Device.scrollToAndTap(activity, Device.string(R.string.dashboard_layouts))
+        Device.awaitNode(Device.string(R.string.layouts_save))
+        Device.screenshot("s2-layouts", activity)
+        Device.scrollToAndTap(activity, Device.string(R.string.layouts_save))
+        Device.awaitNode(Device.string(R.string.save_as_title))
         Device.tapNode(Device.string(R.string.save_as_label))
         Device.type("Trip")
         // Wait for the IME/taskbar transition before using screen coordinates. During that transition
-        // the accessibility tree can temporarily omit Save and a scroll would hit the empty pane instead.
+        // the accessibility tree can temporarily omit Save, and the dialog moves up for the keyboard.
         Device.awaitNode("Trip")
         Device.ui.waitForIdle(300, 4_000)
-        assertEquals(Sheet.SaveAs, Device.home.sheet)
-        // The sheet stays above the keyboard, which can leave Save below its fold on a short display.
-        Device.scrollToAndTap(activity, Device.string(R.string.action_save))
+        val save = Device.awaitStill(Device.string(R.string.action_save))
+        Device.tap(save.exactCenterX(), save.exactCenterY())
         Device.await("named screen Trip") { "Trip" in Device.home.namedScreens && Device.home.document!!.activeScreen == "Trip" }
         val saved = Device.home.document!!
         observe(name, "named screens", Device.home.namedScreens)
@@ -128,7 +119,7 @@ class S2b_RestoredAfterForceStopTest {
         assertEquals(expected, doc.layout.toString())
         assertEquals("Trip", doc.activeScreen)
         assertTrue("Trip" in Device.home.namedScreens)
-        assertEquals(PaneContent.Empty, doc.layout.content(PaneId("p1")))
+        assertTrue("the window that was opened is there", doc.layout.hasTrip)
         scenario.close()
     }
 }

@@ -6,26 +6,24 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.ShellIntent
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Arranging windows by touch, on the developer test layout (clock, counter, vehicle): a drag only previews until the
- * finger is lifted and is then saved as one change, and a built-in tile is minimized and comes back. Run it parked, on an
- * onboarded device with the companion running. The layout that was there before is put back by Undo.
+ * Arranging windows by touch, on the layout this suite starts with (clock, counter, vehicle): a line changes nothing until the
+ * finger is lifted and is then saved as one change, and a built-in tile is closed or left in another set and comes back.
+ * Run it parked, on an onboarded device with the companion running. The layout that was there before is put back by Undo.
  */
 @RunWith(AndroidJUnit4::class)
 class S21_ArrangeWindowsTest {
@@ -39,19 +37,14 @@ class S21_ArrangeWindowsTest {
     fun startFromTheTestLayout() {
         scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        val before = document
-        original = before
-        Device.developer.useTestLayout()
-        Device.await("the test layout") { document.revision != before.revision }
+        original = document
+        Device.reset()
     }
 
     @After
     fun putTheLayoutBack() {
         original?.let { before ->
-            c.onIntent(ShellIntent.CloseSheet)
-            c.onIntent(ShellIntent.ExitEdit)
-            Device.await("edit mode closed") { !Device.home.editing }
-            // The test layout and what a test left on top of it.
+            // The reset and what a test left on top of it.
             repeat(4) {
                 val now = document
                 if (!now.sameContentAs(before)) {
@@ -67,18 +60,6 @@ class S21_ArrangeWindowsTest {
     private fun pane(tile: String): PaneId =
         document.layout.panes.single { (it.content as? PaneContent.Tile)?.tileId == tile }.id
 
-    private fun centre(pane: PaneId): Pair<Float, Float> =
-        Device.paneRect(activity, pane).let { it.exactCenterX() to it.exactCenterY() }
-
-    private fun swapWith(title: Int) = Device.string(R.string.arrange_swap_with, Device.string(title))
-
-    /** Edit mode by touch; the document it starts from. */
-    private fun edit(): ScreenDocument {
-        Device.requestEdit()
-        Device.awaitEditTools()
-        return document
-    }
-
     /** Every saved change takes the next revision, so one more is exactly one change. */
     private fun assertSavedOnce(before: ScreenDocument) {
         SystemClock.sleep(SETTLE_MILLIS)
@@ -87,14 +68,8 @@ class S21_ArrangeWindowsTest {
     }
 
     private fun undoOnce(before: ScreenDocument) {
-        Device.tapNode(Device.string(R.string.action_undo))
+        Device.tapUndo(activity)
         Device.await("one Undo takes it all back") { document.layout == before.layout }
-    }
-
-    private fun done() {
-        Device.tapNode(Device.string(R.string.action_done))
-        Device.await("edit mode closed") { !Device.home.editing }
-        Device.awaitDashboard()
     }
 
     /** A real tap on the counter tile where it is drawn now; the count it then shows. */
@@ -109,117 +84,93 @@ class S21_ArrangeWindowsTest {
         return next
     }
 
-    /** Select, More, Minimize. */
-    private fun minimize(pane: PaneId, before: ScreenDocument) {
-        Device.tapPane(activity, pane)
-        Device.tapNode(Device.string(R.string.arrange_more))
-        Device.awaitNode(Device.string(R.string.arrange_less))
-        Device.scrollToAndTap(activity, Device.string(R.string.arrange_minimize))
-        Device.await("minimized") { document.layout.minimized == pane }
-        assertSavedOnce(before)
-        assertNull("a minimized window has no place on screen", Device.solved().pane(pane))
-        assertEquals("it is still open", before.layout.content(pane), document.layout.content(pane))
-    }
-
     @Test
-    fun aHeldWindowOnlyPreviewsAndLettingGoSavesOneSwap() {
-        val before = edit()
-        val clock = pane(BuiltInTiles.CLOCK)
-        val counter = pane(BuiltInTiles.COUNTER)
-        val vehicle = pane(BuiltInTiles.VEHICLE)
-        val target = Device.solved().pane(counter)!!.boundsPx
-        val (x, y) = centre(clock)
-        val (counterX, counterY) = centre(counter)
-        val (vehicleX, vehicleY) = centre(vehicle)
-        Device.holdDrag(x, y) { moveTo ->
-            moveTo(vehicleX, vehicleY)
-            Device.awaitNode(swapWith(R.string.tile_vehicle))
-            moveTo(counterX, counterY)
-            Device.awaitNode(swapWith(R.string.tile_counter))
-            assertNull("only the window under the finger is offered", Device.node(swapWith(R.string.tile_vehicle)))
+    fun aHeldLineChangesNothingAndLettingGoSavesOneResize() {
+        val before = document
+        val line = Device.line(activity)
+        Device.holdLine(line, line.rests.first()) {
             SystemClock.sleep(SETTLE_MILLIS)
-            assertEquals("a held window changes nothing", before, document)
-        }
-        Device.await("the clock in the counter's place") { Device.solved().pane(clock)?.boundsPx == target }
-        assertSavedOnce(before)
-        assertNull("the preview is gone", Device.node(swapWith(R.string.tile_counter)))
-        undoOnce(before)
-        done()
-    }
-
-    @Test
-    fun aWindowLetGoOverItsOwnPlaceStaysThere() {
-        val before = edit()
-        val (x, y) = centre(pane(BuiltInTiles.CLOCK))
-        val (counterX, counterY) = centre(pane(BuiltInTiles.COUNTER))
-        Device.holdDrag(x, y) { moveTo ->
-            moveTo(counterX, counterY)
-            Device.awaitNode(swapWith(R.string.tile_counter))
-            moveTo(x, y)
-            Device.awaitNode(Device.string(R.string.arrange_drop_cancel))
-        }
-        SystemClock.sleep(SETTLE_MILLIS)
-        assertEquals("a cancelled drag saves nothing", before, document)
-        done()
-    }
-
-    @Test
-    fun aHeldDividerShowsBothSharesAndLettingGoSavesOneResize() {
-        assertNotNull(
-            "AppContainer gives its DashboardEnvironment no DividerSpans, so no divider can be moved",
-            Device.container.environment.dividers,
-        )
-        val before = edit()
-        val divider = Device.solved().dividers.first()
-        val row = divider.axis == Axis.ROW
-        val r = Device.screenRect(activity, divider.boundsPx)
-        val (x, y) = r.exactCenterX() to r.exactCenterY()
-        val far = Device.dp(56f)
-        // "Left 55 percent, right 45 percent", whatever the numbers are.
-        val words = Device.string(if (row) R.string.arrange_ratio_sides else R.string.arrange_ratio_stacked, 0, 0)
-        val shares = Regex(words.split("0").joinToString("""\d+""") { Regex.escape(it) })
-        fun shown() = Device.texts().any { shares.containsMatchIn(it) }
-        assertFalse("no shares before the drag", shown())
-        Device.holdDrag(x, y) { moveTo ->
-            moveTo(if (row) x + far else x, if (row) y else y + far)
-            Device.await("the shares beside the divider") { shown() }
-            SystemClock.sleep(SETTLE_MILLIS)
-            assertEquals("a held divider changes nothing", before, document)
+            assertEquals("a held line changes nothing", before, document)
         }
         Device.await("resized") { document.layout != before.layout }
         assertSavedOnce(before)
-        Device.await("the shares are gone") { !shown() }
-        undoOnce(before)
-        done()
+        // The edge's Undo is not for sizes: the line itself goes back to where it was.
+        assertNull(Device.home.offer)
+        c.onIntent(EditIntent.Undo)
+        Device.await("one Undo takes it all back") { document.layout == before.layout }
     }
 
     @Test
-    fun undoBringsBackAMinimizedTileAndDoneReturnsToTheDashboard() {
+    fun aLineLetGoWhereItWasStaysThere() {
+        val before = document
+        val line = Device.line(activity)
+        val (x, y) = line.at.exactCenterX() to line.at.exactCenterY()
+        val far = line.rests.first()
+        Device.holdDrag(x, y) { moveTo ->
+            moveTo(if (line.row) x + far else x, if (line.row) y else y + far)
+            moveTo(x, y)
+            SystemClock.sleep(100)
+        }
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertEquals("a line that is back saves nothing", before, document)
+    }
+
+    @Test
+    fun swappingFromALinesSizesIsOneChangeAndUndoTakesItBack() {
+        val before = document
+        val places = Device.solved().panes.associate { it.id to it.boundsPx }
+        val line = Device.line(activity).at
+        Device.tap(line.exactCenterX(), line.exactCenterY())
+        val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
+        assertEquals("the drawings alone change nothing", before, document)
+        Device.tap(swap.exactCenterX(), swap.exactCenterY())
+        Device.await("swapped") { document.layout != before.layout }
+        assertEquals("the same windows in other places", places.keys, Device.solved().panes.map { it.id }.toSet())
+        assertSavedOnce(before)
+        assertNull("the drawings are gone", Device.node(Device.string(R.string.desk_swap_two)))
+        undoOnce(before)
+    }
+
+    @Test
+    fun undoBringsBackAClosedTileWithItsCount() {
         val counter = pane(BuiltInTiles.COUNTER)
         val count = tapCounter(counter)
-        val before = edit()
-        minimize(counter, before)
+        val before = document
+        Device.openApps()
+        Device.tapNode(Device.string(R.string.sets_open))
+        val close = Device.awaitStill(Device.string(R.string.sets_app_close, Device.string(R.string.tile_counter)))
+        Device.tap(close.exactCenterX(), close.exactCenterY())
+        Device.await("closed") { document.openPanes.none { it.id == counter } }
+        assertNull("a closed window has no place on screen", Device.solved().pane(counter))
         undoOnce(before)
-        done()
+        Device.closeApps()
         Device.awaitNode("$count", within = Device.paneRect(activity, counter))
         assertEquals("the restored tile takes taps", count + 1, tapCounter(counter))
     }
 
     @Test
-    fun aMinimizedTileIsRestoredFromAppsInItsPlaceWithItsCount() {
+    fun aTileInAnotherSetIsReachedFromAppsInItsPlaceWithItsCount() {
         val counter = pane(BuiltInTiles.COUNTER)
         val count = tapCounter(counter)
         val place = Device.paneRect(activity, counter)
-        val before = edit()
-        minimize(counter, before)
-        done()
+        val before = document
+        // New set, then the app it starts with.
         Device.openApps()
-        Device.scrollToAndTap(activity, Device.string(R.string.arrange_restore, Device.string(R.string.tile_counter)))
-        Device.await("restored, and Apps closed") { document.layout == before.layout && Device.home.sheet == null }
+        Device.tapNode(Device.string(R.string.sets_new))
+        Device.awaitNode(Device.string(R.string.sets_pick))
+        val trip = Device.findApp(Device.string(R.string.tile_trip))
+        Device.tap(trip.exactCenterX(), trip.exactCenterY())
+        Device.await("Trip in a set of its own") {
+            (document.layout.panes.singleOrNull()?.content as? PaneContent.Tile)?.tileId == BuiltInTiles.TRIP
+        }
         Device.awaitDashboard()
+        assertNull("the counter is not on screen", Device.solved().pane(counter))
+
+        Device.openFromApps(before.layout.content(counter)!!, Device.string(R.string.tile_counter))
+        Device.await("the set with the counter") { document.layout == before.layout }
         assertEquals("back in its own place", place, Device.paneRect(activity, counter))
         Device.awaitNode("$count", within = place)
-        assertEquals("the restored tile takes taps", count + 1, tapCounter(counter))
+        assertEquals("the tile takes taps", count + 1, tapCounter(counter))
     }
 
     private companion object {

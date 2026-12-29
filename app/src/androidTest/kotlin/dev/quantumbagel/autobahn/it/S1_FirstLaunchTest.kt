@@ -9,16 +9,18 @@ import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.RailItem
+import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.onboarding.SetupTags
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.render.shortcutsRoom
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
-import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.windows.ModeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,11 +103,6 @@ class S1_FirstLaunchTest {
     /** Autobahn's own node with the test tag [tag], or null. */
     private fun tagged(tag: String): Rect? = ownRoot()?.let { root -> find(root) { it.viewIdResourceName == tag } }
 
-    /** The first of the setup's layout choices, whichever starters this device is offered. */
-    private fun anyLayoutChoice(): Rect? = ownRoot()?.let { root ->
-        find(root) { it.viewIdResourceName?.startsWith(SetupTags.layout("")) == true }
-    }
-
     private fun find(n: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): Rect? {
         val r = Rect()
         n.getBoundsInScreen(r)
@@ -129,7 +126,7 @@ class S1_FirstLaunchTest {
     }
 
     @Test
-    fun t1_firstLaunchChoiceThenHomeWithRailAndTilesAndARealCounterTap() {
+    fun t1_firstLaunchChoiceThenHomeWithItsEdgeAndTilesAndARealCounterTap() {
         val ctx = Device.instrumentation.targetContext
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) {
             val granted = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -139,7 +136,7 @@ class S1_FirstLaunchTest {
         assertNull("fresh install: no first-launch answer yet; run `adb shell pm clear dev.quantumbagel.autobahn` first", Device.container.prefs.startChoice)
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
-        // Setup on this device, the fastest way through: Where, Layout (the preselected starter), Home.
+        // Setup on this device is one question: Where, then Home.
         awaitTag(SetupTags.WHERE_DEVICE)
         awaitTag(SetupTags.WHERE_CAR)
         assertFalse("App windows is on: no required page", Device.requiredPageShown())
@@ -148,51 +145,34 @@ class S1_FirstLaunchTest {
         Device.await("the start choice is stored when it is made") {
             Device.container.prefs.startChoice == StartChoice.THIS_DEVICE
         }
-        // Go to Home is enabled once the choices are drawn.
-        Device.await("layout choices drawn") { anyLayoutChoice() != null }
-        observe(name, "layout step texts", Device.texts())
-        awaitTag(SetupTags.EXTRA_ASSISTANT)
-        awaitTag(SetupTags.MORE_SETUP)
-        tapTag(SetupTags.PRIMARY)
         Device.await("Home ready with a document") { Device.home.ready && Device.home.document != null }
         assertEquals(StartChoice.THIS_DEVICE, Device.container.prefs.startChoice)
 
-        // The leading status target is host-owned. Additional rail controls only use spare slots.
-        Device.awaitHomeButton()
+        Device.awaitDashboard()
         val solved = Device.solved()
-        val rail = solved.rail
         observe(name, "profile", solved.profile)
-        observe(name, "rail dock", rail.dock)
-        val status = Device.awaitRailStatus(unread = 0)
-        val leading = Device.screenRect(activity, rail.clockDp.toPx(solved.profile.density))
-        assertTrue("notifications in the leading status slot", leading.contains(status.centerX(), status.centerY()))
-        for ((item, label) in listOf(RailItem.Back to R.string.action_back, RailItem.Home to R.string.rail_home)) {
-            val expected = Device.screenRect(activity, rail.items.single { it.item == item }.boundsPx)
-            val drawn = Device.awaitNode(Device.string(label), within = expected)
-            observe(name, "rail $item solved vs drawn", "$expected vs $drawn")
+        observe(name, "edge", solved.rail.dock)
+        for ((place, drawn) in listOf(
+            EdgePlace.NOW to Device.awaitNotificationsPlace(),
+            EdgePlace.APPS to Device.awaitNode(Device.string(R.string.edge_apps)),
+        )) {
+            val expected = Device.edgeRect(activity, place)
+            observe(name, "edge $place solved vs drawn", "$expected vs $drawn")
+            assertTrue("$place at its own place on the edge", expected.contains(drawn.centerX(), drawn.centerY()))
         }
-        val extras = Device.container.environment.mapper.map(Device.home.document!!, solved).rail.shortcutsRoom(Dash.TARGET.value)
-        val railBounds = Device.screenRect(activity, rail.boundsPx)
-        assertNull(Device.node(Device.string(R.string.rail_talk), within = railBounds))
-        val slot = extras.firstOrNull()
-        val overview = Device.string(R.string.launcher_overview)
-        if (slot == null) assertNull(Device.node(overview, within = railBounds))
-        else Device.awaitNode(overview, within = Device.screenRect(activity, slot.toPx(solved.profile.density)))
+        // There is only one set yet, and the assistant is off.
+        val edge = Device.screenRect(activity, solved.rail.boundsPx)
+        assertNull(Device.node(Device.string(R.string.edge_last), within = edge))
+        assertNull(Device.node(Device.string(R.string.edge_talk), within = edge))
 
-        // First launch opens on the starter this device was offered: useful tiles, every window drawn where :core
-        // solved it, and no counter (that one is for testing only).
-        val first = Device.home.document!!
-        val firstTiles = first.layout.panes.map { (it.content as? PaneContent.Tile)?.tileId }
-        observe(name, "first-launch panes", first.layout.panes.map { "${it.id.value}=${it.content}" })
-        assertTrue("the production default has no test counter: $firstTiles", BuiltInTiles.COUNTER !in firstTiles)
-        assertTrue("it shows what's playing: $firstTiles", BuiltInTiles.MEDIA in firstTiles)
-        val mediaRect = Device.paneRect(
-            activity,
-            first.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.MEDIA }.id,
-        )
-        // Nothing was granted on a fresh install: the tile asks once, and does not pretend to show media.
-        Device.awaitNode(Device.string(R.string.media_access_title), within = mediaRect)
+        // A person's first launch opens with nothing but the way to the apps. This suite's starts with tiles to press
+        // (`testLayoutDefault`), so the empty one is put there first.
+        Device.container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.builtIn(emptySet()).layout, announce = false))
+        Device.await("nothing is open") { Device.home.document!!.layout.isBare }
         Device.screenshot("s1-home-first", activity)
+        Device.tapNode(Device.string(R.string.desk_empty))
+        Device.awaitStill(Device.string(R.string.sets_new))
+        Device.closeApps()
 
         // The developer test layout (clock, counter, vehicle) for the rest: each tile drawn in its solved pane.
         Device.developer.useTestLayout()
@@ -227,11 +207,10 @@ class S1_FirstLaunchTest {
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready }
         Device.openApps(accessibilityClick = true)
-        Device.awaitNode(Device.string(R.string.launcher_overview))
-        assertNull(Device.node(Device.string(R.string.rail_talk)))
+        assertNull(Device.node(Device.string(R.string.edge_talk)))
         // A direct request can still arrive even when there is no on-screen shortcut.
         Device.container.controller.onIntent(SurfaceIntent.RailTapped(RailItem.Talk))
-        Device.await("Talk replaced Apps on the phone") {
+        Device.await("Talk open on the phone without a sheet") {
             Device.container.assistant.openOn.value == TalkSurfaceKind.PHONE && Device.home.sheet == null
         }
         val talk = Device.container.assistant.runtime.talk.value
@@ -250,7 +229,7 @@ class S1_FirstLaunchTest {
             PackageManager.PERMISSION_DENIED,
             Device.instrumentation.targetContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO),
         )
-        // Talk is a panel over Home now and stays open across a relaunch in the same process: close it, as its own
+        // Talk is a page over Home and stays open across a relaunch in the same process: close it, as its own
         // Close does, so the next test starts on a bare Home.
         Device.container.assistant.closeTalk()
         Device.await("Talk closed") { Device.container.assistant.openOn.value == null }

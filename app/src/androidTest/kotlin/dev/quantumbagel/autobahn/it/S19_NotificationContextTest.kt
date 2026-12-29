@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.it
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.Rect
 import android.view.Display
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
@@ -13,7 +14,6 @@ import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.banners.openNotification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class S19_NotificationContextTest {
     @Test
-    fun bottomBannerDismissAndOpenPreserveTheOriginalContext() {
+    fun dismissingAndOpeningFromThePagePreserveTheOriginalContext() {
         assumeTrue(Args.flag("syntheticBanner"))
         DeviceLock.requireUnlocked()
         Device.launch().use { scenario ->
@@ -37,9 +37,8 @@ class S19_NotificationContextTest {
             val summary = fixture.bannerSummary()
             assertEquals("Sam: Meet at six", summary)
             val source = Device.activity(scenario)
-            val dismiss = Device.string(R.string.home_banner_dismiss)
             var launches = 0
-            fun show() {
+            fun show(): Rect {
                 Device.onMain {
                     homeBanners.clear() // Or the same post again would be no news.
                     homeBanners.post("synthetic", context.packageName, true, open = { display ->
@@ -47,19 +46,19 @@ class S19_NotificationContextTest {
                         openNotification(context, context.packageName, fixture.contentIntent, display)
                     }) { summary }
                 }
-                Device.await("summary shown", 3_000) { Device.texts().any { "Sam: Meet at six" in it } }
+                return Device.scrollToText(source, "Sam: Meet at six")
             }
             try {
-                show()
-                Device.tapNode(dismiss)
-                Device.await("dismissed") { Device.onMain { homeBanners.visible.value == null } }
+                Device.openNotifications()
+                Device.swipeAway(show())
+                Device.await("dismissed") { Device.onMain { homeBanners.history.value.isEmpty() } }
                 assertEquals(0, launches)
-                show()
-                val close = Device.awaitNode(dismiss)
-                assertTrue(close.centerY() > Device.onMain { source.window.decorView.height } / 2)
+                // A press on the row opens the app in a window. Its options have the phone's own screen as well.
+                val row = show()
+                Device.longPress(row.exactCenterX(), row.exactCenterY())
                 val monitor = Device.instrumentation.addMonitor(MainActivity::class.java.name, null, false)
                 try {
-                    Device.tap(close.left - Device.dp(48f), close.exactCenterY())
+                    Device.scrollToAndTap(source, Device.string(R.string.home_banner_phone))
                     val target = checkNotNull(Device.instrumentation.waitForMonitorWithTimeout(monitor, 4_000))
                     try {
                         Device.await("its window is attached") { Device.onMain { target.window.decorView.display != null } }
@@ -69,6 +68,7 @@ class S19_NotificationContextTest {
                             Display.DEFAULT_DISPLAY,
                             Device.onMain { target.window.decorView.display.displayId })
                         assertNull(Device.onMain { homeBanners.visible.value })
+                        assertEquals(0, Device.onMain { homeBanners.history.value.size })
                     } finally {
                         if (target !== source) Device.onMain { target.finish() }
                     }

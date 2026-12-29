@@ -12,6 +12,7 @@ import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -22,20 +23,33 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.geometry.RectPx
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
+import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.developer.DeveloperToolsImpl
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.home.Sheet
-import dev.quantumbagel.autobahn.ui.SheetPlacement
+import dev.quantumbagel.autobahn.render.EdgePlace
+import dev.quantumbagel.autobahn.render.edgePlaces
+import dev.quantumbagel.autobahn.render.key
 import dev.quantumbagel.autobahn.windows.EnableGuide
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.wire.Wire
@@ -44,6 +58,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /**
  * The suite's hands and eyes. Hands: real touches injected through the instrumentation into Autobahn's own window,
@@ -58,7 +73,7 @@ object Device {
     val CLOCK_APP: String by lazy { ClockApp.resolve() }
     val clockIsAosp: Boolean get() = CLOCK_APP == ClockApp.AOSP
 
-    /** The Clock app's own launcher label (the picker row), "Clock" when it cannot be read. */
+    /** The Clock app's own launcher label, as Apps has it, "Clock" when it cannot be read. */
     val CLOCK_LABEL: String by lazy {
         val pm = instrumentation.targetContext.packageManager
         try {
@@ -159,8 +174,7 @@ object Device {
 
     fun requiredPageShown(): Boolean = node(string(R.string.windows_required_title)) != null
 
-    private fun pastRequiredPage(): Boolean =
-        node(string(R.string.first_title)) != null || node(string(R.string.rail_home)) != null
+    private fun pastRequiredPage(): Boolean = node(string(R.string.first_title)) != null || edgeShown()
 
     /** The required App windows page is on screen, with neither the first question nor Home. */
     fun awaitRequiredPage(timeoutMs: Long = 10_000) =
@@ -179,10 +193,6 @@ object Device {
 
     /** Pixels for [value] dp on this display: nothing here assumes a particular screen. */
     fun dp(value: Float): Float = value * instrumentation.targetContext.resources.displayMetrics.density
-
-    /** True when the phone is in landscape (the shape several scenarios claim). */
-    val isLandscape: Boolean
-        get() = instrumentation.targetContext.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     /** A diagnostic read from a shell command: "unknown" when the command or its text format does not work here. */
     fun diag(command: String, pick: (List<String>) -> Any?): String = try {
@@ -230,11 +240,6 @@ object Device {
 
     fun longPress(x: Float, y: Float) = press(x, y) {
         SystemClock.sleep(maxOf(900L, ViewConfiguration.getLongPressTimeout() + 200L))
-    }
-
-    fun holdHome(whileDown: () -> Unit) {
-        val button = awaitHomeButton().bounds()
-        press(button.exactCenterX(), button.exactCenterY(), whileDown)
     }
 
     private fun press(x: Float, y: Float, whileDown: () -> Unit) {
@@ -341,7 +346,7 @@ object Device {
      */
     private fun ownRoot(): AccessibilityNodeInfo? {
         val info = ui.serviceInfo
-        // The view ids are the sheets' test tags.
+        // The view ids are Compose's test tags, where a screen exports them.
         val flags =
             AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         if (info.flags and flags != flags) {
@@ -380,62 +385,140 @@ object Device {
         return checkNotNull(found)
     }
 
-    private fun AccessibilityNodeInfo.hasAction(id: Int, label: String) =
-        actionList.any { it.id == id && it.label?.toString() == label }
-
     // Compose can expose a description as a separate child of its actionable node.
     private fun AccessibilityNodeInfo.button(): AccessibilityNodeInfo =
         generateSequence(this) { it.parent }.firstOrNull { it.isClickable } ?: this
 
-    /** Autobahn's own control whose tap is announced as [action], for one whose text depends on its state. */
-    fun control(action: String): Rect? = ownRoot()?.let { root ->
-        search(root, null) { it.hasAction(AccessibilityNodeInfo.ACTION_CLICK, action) }
-    }?.bounds()
+    /**
+     * Where [label] is once it stands still. What comes out of the edge can be found before it has arrived, and a tap
+     * where it was then would miss it.
+     */
+    fun awaitStill(label: String, within: Rect? = null): Rect = awaitStill("'$label' standing still") { node(label, within) }
 
-    /** Nothing is open or in progress over the dashboard: Home offers Apps again. */
-    fun awaitDashboard() = await("the bare dashboard") { awaitHomeButton(); true }
-
-    /** On a bare dashboard Home advertises Apps, and Talk only when the assistant is enabled. */
-    fun awaitHomeButton(): AccessibilityNodeInfo {
-        val home = string(R.string.rail_home)
-        val apps = string(R.string.rail_home_apps)
-        val talk = string(R.string.rail_home_talk)
-        val enabled = container.assistant.runtime.settings.value.settings.enabled
-        return awaitMatching("Home button with Apps and Talk enabled=$enabled") {
-            if (!it.matches(home)) return@awaitMatching false
-            val button = it.button()
-            button.hasAction(AccessibilityNodeInfo.ACTION_CLICK, apps) &&
-                    button.hasAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, talk) == enabled
-        }.button()
-    }
-
-    /** The optional time prefix changes every minute. Match the action and the notification part only. */
-    fun awaitRailStatus(unread: Int? = null): Rect {
-        val action = string(R.string.rail_home_notifications)
-        val alerts = when (unread) {
-            null -> null
-            0 -> string(R.string.workspace_alerts)
-            else -> string(R.string.workspace_unread, unread)
+    private fun awaitStill(what: String, find: () -> Rect?): Rect {
+        var last: Rect? = null
+        await(what) {
+            val now = find()
+            (now != null && now == last).also { last = now }
         }
-        return awaitMatching("rail status: ${alerts ?: action}") {
-            it.contentDescription != null && (alerts == null || it.contentDescription.toString().endsWith(alerts)) &&
-                    it.button().hasAction(AccessibilityNodeInfo.ACTION_CLICK, action)
-        }.button().bounds()
+        return checkNotNull(last)
     }
 
+    // ------------------------------------------------------------------------------------------------ Autobahn's edge
+
+    /** The edge is drawn, whatever is out beside it: its first place is always there. */
+    private fun edgeShown(): Boolean = texts().any { it.startsWith("[") && it.endsWith("${string(R.string.edge_now)}]") }
+
+    /** The edge offers Apps, and neither the set view, a page of the edge nor Talk is out over the windows. */
+    fun onDashboard(): Boolean {
+        val seen = texts()
+        fun said(label: Int) = "[${string(label)}]" in seen
+        return said(R.string.edge_apps) &&
+                listOf(R.string.edge_close, R.string.sets_new, R.string.panel_outside).none(::said)
+    }
+
+    fun awaitDashboard() = await("the bare dashboard") { onDashboard() }
+
+    /** Where the edge has [place] on the display of [ui], in that display's pixels. */
+    fun edgePlace(place: EdgePlace, ui: HomeUiState = home): RectPx {
+        val rail = container.solver.solve(ui.document!!, ui.profile).rail
+        val upright = rail.dock == DockPosition.START || rail.dock == DockPosition.END
+        return edgePlaces(rail.boundsDp, upright).getValue(place).toPx(ui.profile.density)
+    }
+
+    /** The same on the phone's screen. */
+    fun edgeRect(activity: Activity, place: EdgePlace): Rect = screenRect(activity, edgePlace(place))
+
+    /** A place of the edge as an accessibility service presses it, without a touch. */
+    fun clickOnEdge(label: Int) {
+        val name = string(label)
+        val place = awaitMatching("'$name' on the edge") { it.contentDescription?.toString() == name }.button()
+        check(place.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "'$name' could not be clicked" }
+    }
+
+    /** The edge's first place. The time in front of its name changes every minute, so only the name is matched. */
+    fun awaitNotificationsPlace(): Rect {
+        val name = string(R.string.edge_now)
+        return awaitMatching("the time and '$name' on the edge") { it.contentDescription?.endsWith(name) == true }.bounds()
+    }
+
+    fun openNotifications() {
+        tapNotificationsPlace()
+        val name = string(R.string.home_banner_center)
+        awaitStill("the notifications page") { pane { it == name } }
+    }
+
+    /** The time closes its page as it opened it. */
+    fun closeNotifications() {
+        tapNotificationsPlace()
+        awaitDashboard()
+    }
+
+    private fun tapNotificationsPlace() = awaitNotificationsPlace().let { tap(it.exactCenterX(), it.exactCenterY()) }
+
+    /** Pushes a notification's row out to the side, which dismisses it. */
+    fun swipeAway(row: Rect) =
+        drag(row.left + row.width() * 0.85f, row.exactCenterY(), row.left + row.width() * 0.15f, row.exactCenterY())
+
+    /** Undo on the edge, a few seconds after windows opened, closed or changed place. A notice can have its own Undo. */
+    fun tapUndo(activity: Activity) =
+        tapNode(string(R.string.action_undo), within = screenRect(activity, solved().rail.boundsPx))
+
+    // ------------------------------------------------------------------------------------------------ Apps
+
+    /** The set view, with the apps beside the sets. */
     fun openApps(accessibilityClick: Boolean = false) {
-        if (accessibilityClick) {
-            check(awaitHomeButton().performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Home click failed" }
-        } else {
-            tapNode(string(R.string.rail_home))
-        }
-        await("Apps on the phone") { home.sheetFor(onCar = false) == Sheet.HomeMenu }
-        awaitNode(string(R.string.menu_apps))
+        awaitDashboard()
+        if (accessibilityClick) clickOnEdge(R.string.edge_apps) else tapNode(string(R.string.edge_apps))
+        await("the apps are listed") { container.apps.apps.value != null }
+        awaitStill(string(R.string.sets_new))
     }
 
+    fun closeApps() {
+        tapNode(string(R.string.edge_close))
+        awaitDashboard()
+    }
+
+    /**
+     * Where the open set view has the app or tile called [name]; one that is [open] says so. They lie in one run that goes
+     * on past the display, which is moved along until this one is in sight.
+     */
+    fun findApp(name: String, open: Boolean = false): Rect {
+        val label = if (open) string(R.string.sets_app_open, name) else name
+        // The run is under its head: the tabs, or what to do while a set is being started, and a button at the far end.
+        val first = node(string(R.string.sets_pick)) ?: awaitStill(string(R.string.sets_apps))
+        val last = node(string(R.string.sets_new)) ?: awaitStill(string(R.string.action_cancel))
+        val run = Rect(first.left, first.bottom, last.right, checkNotNull(ownRoot()).bounds().bottom)
+        repeat(MAX_MOVES) {
+            if (node(label, run) != null) return awaitStill(label, run)
+            val before = drawn()
+            val y = run.top + dp(40f)
+            holdDrag(run.left + run.width() * 0.8f, y) { moveTo ->
+                moveTo(run.left + run.width() * 0.3f, y)
+                // Stopping before letting go leaves no throw, which could carry the run past it.
+                SystemClock.sleep(100)
+            }
+            if (drawn() == before) throw AssertionError("'$label' is not in Apps; on screen at its end: ${texts()}")
+        }
+        throw AssertionError("'$label' is not in Apps")
+    }
+
+    private const val MAX_MOVES = 60
+
+    /** Presses [content], called [name], in Apps: it opens beside what is on screen, or the set that has it comes. */
+    fun openFromApps(content: PaneContent, name: String) {
+        val open = home.document!!.openPanes.any { it.content.key == content.key }
+        openApps()
+        val r = findApp(name, open)
+        tap(r.exactCenterX(), r.exactCenterY())
+        awaitDashboard()
+    }
+
+    /** Autobahn's own settings are among the apps. */
     fun openSettings() {
         openApps()
-        tapNode(string(R.string.menu_settings))
+        val r = findApp(string(R.string.app_name))
+        tap(r.exactCenterX(), r.exactCenterY())
     }
 
     /**
@@ -448,57 +531,22 @@ object Device {
         tap(r.exactCenterX(), r.exactCenterY())
     }
 
-    fun openOverview() {
-        openApps()
-        tapNode(string(R.string.launcher_overview))
-        await("Overview on the phone") { home.sheetFor(onCar = false) == Sheet.Screens }
-    }
-
-    /** The driving-policy test also takes this path, so leave success or refusal to the caller. */
-    fun requestEdit() {
-        openOverview()
-        tapNode(string(R.string.menu_edit))
-    }
-
-    private val editTools: String get() = string(R.string.edit_tools)
-
-    /** Edit mode is drawn, with its tools on the rail or, where the rail is too small for them, in the edit bar. */
-    fun awaitEditTools() = await("edit mode's tools, on the rail or in the bar") {
-        node(editTools) != null || node(string(R.string.edit_add_window)) != null
-    }
-
-    /** Add window, Pin app, Displays: behind Edit tools on the rail, directly in the edit bar. Undo and Done are in both. */
-    fun tapEditTool(label: Int) {
-        awaitEditTools()
-        if (node(string(label)) == null && node(editTools) != null) tapNode(editTools)
-        tapNode(string(label))
-    }
-
-    /** Use accessibility clicks, not a hold or a controller shortcut. Compose may expose the text as a child. */
-    fun openTalkFromApps() {
-        openApps(accessibilityClick = true)
-        val talk = string(R.string.rail_talk)
-        val label = awaitMatching("Talk in Apps") { it.matches(talk) }
-        val button = label.button()
-        check(button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Talk click failed" }
-    }
-
-    private val sheetTags = SheetPlacement.entries.map { it.tag }
+    // ------------------------------------------------------------------------------------------------ pages and sheets
 
     /** A notice names itself a pane too, and would be searched and dragged in place of the page under it. */
     private val notice by lazy { string(androidx.compose.material3.R.string.m3c_snackbar_pane_title) }
 
+    private fun pane(titled: (String) -> Boolean): Rect? =
+        ownRoot()?.let { root -> search(root, null) { n -> n.paneTitle?.toString()?.let(titled) == true } }?.bounds()
+
     /**
-     * The bounds of what is open over the dashboard: a sheet by its test tag, else Control Center, a window's menu or the
-     * car display page by its pane title. Null on the bare dashboard and in settings. A sheet Home has just opened is
-     * waited for, since the state is there before the picture.
+     * The bounds of what is open over the dashboard, a sheet or a page of the edge, by its pane title. Null on the bare
+     * dashboard and in settings. A sheet Home has just opened is waited for, since the state is there before the picture.
      */
     private fun openSurface(): Rect? {
         var found: Rect? = null
         await("the open sheet to be drawn") {
-            found = ownRoot()?.let { root ->
-                search(root, null) { it.viewIdResourceName in sheetTags } ?: search(root, null) { it.paneTitle != null && it.paneTitle.toString() != notice }
-            }?.bounds()
+            found = pane { it != notice }
             found != null || home.sheetFor(onCar = false) == null
         }
         return found
@@ -506,7 +554,7 @@ object Device {
 
     /**
      * Scrolls until [label] is on screen, first down to the end and then back up; its bounds. Only what is open over the
-     * dashboard is searched and dragged, when something is: the rail can have the same name, and the dimmed dashboard
+     * dashboard is searched and dragged, when something is: the edge can have the same name, and the dimmed dashboard
      * closes a sheet. [x] is where to drag when the middle is another column.
      */
     fun scrollTo(activity: Activity, label: String, attempts: Int = 30, x: Float? = null): Rect =
@@ -536,9 +584,6 @@ object Device {
                 val area = scrollArea(activity, surface)
                 if (area.isEmpty) continue
                 ownRoot()?.let { search(it, area, matches) }?.let { return it.bounds() }
-                check(surface != null || !home.editingOn(onCar = false)) {
-                    "'$what' is not on screen, and a drag over the dashboard would move a window while editing"
-                }
                 val at = x ?: area.exactCenterX()
                 val low = area.top + area.height() * 0.8f
                 val high = area.top + area.height() * 0.35f
@@ -633,6 +678,81 @@ object Device {
             search(c, within, matches)?.let { return it }
         }
         return null
+    }
+
+    // ------------------------------------------------------------------------------------------------ windows
+
+    /**
+     * A line between windows of the phone: [at] on screen, and in [rests] how far from there it can settle without a window
+     * leaving, the nearest first. It is in a [row] when the windows are beside each other.
+     */
+    class WindowLine(val row: Boolean, val at: Rect, val rests: List<Float>)
+
+    /** The first line, or the first that touches the window [beside], from the rules the dashboard itself asks. */
+    fun line(activity: Activity, beside: PaneId? = null): WindowLine {
+        val profile = home.profile
+        val doc = home.document!!
+        val plans = container.environment.plans
+        val rules = plans.rules(doc, profile)
+        val now = checkNotNull(plans.standing(doc, doc.allSets.first { it.id == doc.sets.current }, rules, profile))
+        val line = rules.lines(now).first { it.ref != null && (beside == null || beside in it.before || beside in it.after) }
+        val row = line.axis == Axis.ROW
+        fun end(places: Map<PaneId, RectDp>) =
+            line.before.maxOf { id -> places.getValue(id).let { if (row) it.right else it.bottom } }
+        val here = end(rules.places(now))
+        val rests = rules.rests(now, line).filter { it.brink == null }
+            .map { ((end(rules.places(it.next)) - here) * profile.density).toFloat() }
+            .filter { abs(it) > dp(8f) }.sortedBy { abs(it) }
+        check(rests.isNotEmpty()) { "The line at ${line.bounds} has nowhere else to rest" }
+        return WindowLine(row, screenRect(activity, line.bounds.toPx(profile.density)), rests)
+    }
+
+    /** Drags [line] by [by] px and keeps it there while [held] runs. Let go without speed, it settles at the nearest place. */
+    fun holdLine(line: WindowLine, by: Float, held: () -> Unit = {}) {
+        val x = line.at.exactCenterX()
+        val y = line.at.exactCenterY()
+        holdDrag(x, y) { moveTo ->
+            moveTo(if (line.row) x + by else x, if (line.row) y else y + by)
+            SystemClock.sleep(100)
+            held()
+        }
+    }
+
+    /** Back to what this suite starts with: the clock, the counter and the vehicle tile, in the only set. */
+    fun reset() {
+        val before = home.document!!.revision
+        container.controller.onIntent(EditIntent.Reset)
+        await("the default screen") { home.document!!.revision != before }
+    }
+
+    /** The phone's windows can be changed now, [whenever] that is: two of them trade places, and Undo puts them back. */
+    fun changeWindows(whenever: String) {
+        val before = home.document!!
+        val (first, second) = before.layout.shownPanes.map { it.id }
+        container.controller.onIntent(EditIntent.SwapPanes(first, second))
+        await("two windows trade places $whenever") { home.document!!.layout != before.layout }
+        container.controller.onIntent(EditIntent.Undo)
+        await("and back $whenever") { home.document!!.layout == before.layout }
+    }
+
+    // ------------------------------------------------------------------------------------------------ the car display
+
+    /** What the car display draws. Read inside this process, on the main thread: no service may look at that display. */
+    fun carNodes(): List<SemanticsNode> = WindowInspector.getGlobalWindowViews()
+        .filter { it.display != null && it.display.displayId != Display.DEFAULT_DISPLAY }
+        .firstNotNullOfOrNull(::composeRoot)
+        ?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true).orEmpty()
+
+    private fun composeRoot(view: View): RootForTest? {
+        if (view is RootForTest) return view
+        val group = view as? ViewGroup ?: return null
+        return (0 until group.childCount).firstNotNullOfOrNull { composeRoot(group.getChildAt(it)) }
+    }
+
+    /** Whether something on the car display is described as [label]. */
+    fun onCarDisplay(label: Int): Boolean {
+        val name = string(label)
+        return onMain { carNodes().any { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() } }
     }
 
     // ------------------------------------------------------------------------------------------------ pixels
