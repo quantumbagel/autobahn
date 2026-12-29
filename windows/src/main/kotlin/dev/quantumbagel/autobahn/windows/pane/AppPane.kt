@@ -17,6 +17,16 @@ class AppPaneController {
     val isShownElsewhere: Boolean get() = view?.isShownElsewhere == true
     val displayId: Int get() = view?.displayId ?: -1
 
+    /** Prepare a transient in-memory cover for the next change of size. */
+    suspend fun prepareResize(animate: Boolean, pivotX: Float, pivotY: Float) {
+        view?.resizeCover?.prepare(animate, pivotX, pivotY)
+    }
+
+    /** Cancel only an unused copy, never uncover an earlier resize still in progress. */
+    fun discardPreparedResize() {
+        view?.resizeCover?.discardPrepared()
+    }
+
     fun back() {
         view?.back()
     }

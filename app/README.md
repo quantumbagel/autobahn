@@ -43,6 +43,18 @@ Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is a
 For crash recovery, see [safe start](../docs/DESIGN.md#when-something-fails). For first launch, Turn off and reconnection,
 see the [device tests](../tools/check.sh).
 
+## Dividers
+
+Drag the grip between windows or flick it toward a share. Catch it to change direction. A tap opens step buttons;
+two taps balance the windows. Arrow keys step, Shift makes a smaller step and Home and End reach the limits.
+
+`ArrangeGestures` owns one motion per dashboard. `DividerProjection` uses two solver results to interpolate the pane
+and grip edges at draw time, leaving the measured windows alone. `DividerControl` projects 160 ms ahead and chooses
+one third, 40%, half, 60% or two thirds, clamped to `DividerSpans`. A 40 dp asymptotic resistance applies outside the
+span. The critically damped spring (20 radians/s) starts with the release velocity. At rest, the dashboard asks its
+own hosted views for resize covers and sends one edit. A down before submission cancels that landing. A later down
+can start the next drag while the previous save or resize finishes.
+
 ## Recent apps (`ui/DesktopTasks.kt`, `ui/Workspace.kt`)
 
 Open Overview → **Recent apps** to switch between Autobahn's own windows. Android's tasks aren't listed.

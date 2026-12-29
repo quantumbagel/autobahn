@@ -44,7 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.quantumbagel.autobahn.windows.pane.AppPaneController
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -248,6 +255,9 @@ class DashboardEnvironment(
     val tileRoom: (String) -> DpSize? = { null },
 )
 
+/** Controllers only for this picture, not the other display showing the same pane id. */
+internal val LocalResizeViews = staticCompositionLocalOf<MutableMap<PaneId, AppPaneController>?> { null }
+
 /**
  * The one dashboard renderer: the rail and the windows of [DashboardState.document] on [profile], at the rectangles
  * `:core`'s `LayoutSolver` computed. Compose does not decide any geometry: children are placed at `RectDp.toPx` of the
@@ -344,30 +354,26 @@ fun DashboardSurface(
                 mutableStateOf<Stepping?>(null)
             }
             var discarded by remember { mutableIntStateOf(0) }
-            val gestures = remember(editing, movable, profile, model, state.document.revision, discarded) { ArrangeGestures() }
-            LaunchedEffect(gestures, gestures.saving) {
-                // A saved move brings a new document, and with it new gestures. A refused one leaves the old: go back to it.
-                if (gestures.saving) {
+            val views = remember { mutableMapOf<PaneId, AppPaneController>() }
+            val gestures = remember(editing, movable, profile, layout.ids, layout.minimizedPanes, discarded) { ArrangeGestures() }
+            val pending = gestures.pending
+            LaunchedEffect(gestures, pending) {
+                if (pending != null) {
                     delay(SAVE_WAIT_MILLIS)
-                    gestures.clear()
+                    views.values.forEach { it.discardPreparedResize() }
+                    gestures.revised(null)
                 }
             }
-            val preview = gestures.divider?.takeIf { it.changes }?.let { move ->
-                remember(model, move) { environment.mapper.build(state.document.with(move, profile), profile) }
-            }
-
             val still = !interactive || !state.motionAllowed || !animationsOn()
             val scene = remember(model, front) { model.scene(front?.pane) }
             val stage = remember { MotionStage() }
-            val started = remember(scene) { stage.next(scene, still) }
+            val started = remember(scene) { if (pending == null) stage.next(scene, still) else null }
             val motion = started?.takeUnless { still || it.done }
             LaunchedEffect(motion) { motion?.run() }
             SideEffect {
                 // What was cut short is over, also when movement is allowed again before its time is up.
                 if (still) started?.finish()
-                // A divider's preview is where the windows are drawn, so saving it moves nothing.
-                val drawn = preview?.let { p -> scene.copy(panes = scene.panes.map { p.pane(it.id) ?: it }) } ?: scene
-                stage.drawn(drawn, motion, still)
+                stage.drawn(scene, motion, still)
             }
             val leaving = motion?.held?.filter { it.kind !is PaneKind.App }.orEmpty()
             fun edge(pane: PaneId): CardEdge? = when {
@@ -385,14 +391,36 @@ fun DashboardSurface(
                 val titles = kinds.map { (_, kind) -> kindTitle(kind, environment) }
                 kinds.map { it.first }.zip(numbered(titles)).toMap()
             }
-            val controls = remember(gestures, environment, unit) {
+            val controls = remember(gestures, model, environment.dividers, environment.mapper) {
                 if (!movable || environment.dividers == null) emptyMap() else model.dividers.mapNotNull { divider ->
                     val span = environment.dividers.of(state.document, profile, divider.ref)?.takeIf { it.movable }
                         ?: return@mapNotNull null
-                    divider.ref to DividerControl(span, state.document.revision, gestures, SNAP_DP * unit) { send(it) }
+                    divider.ref to DividerControl(span, state.document.revision, gestures) { send(it) }
                 }.toMap()
             }
-            val mover = remember(gestures, environment, unit) {
+            val paths = remember(controls) {
+                controls.mapValues { DividerProjection(it.value.span, model, environment.mapper, gestures) }
+            }
+            val active = gestures.active
+            val preview = paths[active]
+            val grip = controls[active]
+            var previous by remember(gestures) { mutableStateOf(model) }
+            if (previous != model) SideEffect {
+                previous = model
+                gestures.revised(grip?.span)
+            }
+            val flight = gestures.flight
+            LaunchedEffect(gestures, flight, pending, still) {
+                if (flight != null && pending == null && grip != null && preview != null) {
+                    val speed = if (still) 0f else coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                    try {
+                        grip.settle(flight, speed) { preview.prepare(views, model, speed > 0f) }
+                    } finally {
+                        if (gestures.pending == null) views.values.forEach { it.discardPreparedResize() }
+                    }
+                }
+            }
+            val mover = remember(gestures, model, environment, unit) {
                 if (!movable || model.fullscreen != null || model.panes.size < 2) null else PaneMover(
                     model, environment.mapper, environment.fit, gestures,
                     edgeDp = minOf(EDGE_DP * unit, minOf(model.content.width, model.content.height) * 0.2),
@@ -407,7 +435,10 @@ fun DashboardSurface(
             // One step out for Back and for a tap beside them: a drag, the menu or the step buttons.
             val open = gestures.held || expanded || steps != null
             val dismiss = {
-                if (gestures.held) discarded++
+                if (gestures.held) {
+                    gestures.clear()
+                    discarded++
+                }
                 menu = false
                 stepping = null
             }
@@ -435,31 +466,29 @@ fun DashboardSurface(
                         send(SurfaceIntent.WindowMenu(pane))
                     }
                 }
-                CompositionLocalProvider(LocalDensity provides inner, LocalWindowMenu provides openMenu) {
+                CompositionLocalProvider(LocalDensity provides inner, LocalWindowMenu provides openMenu, LocalResizeViews provides views) {
                     SolvedBox(Modifier.fillMaxSize()) {
                         (parked + model.panes + leaving).forEach { pane ->
                             // Two overlapping SurfaceViews have independent hardware z-order. Park the one behind
                             // immediately rather than exposing it through the expanding window's cutout.
                             val held = pane in leaving
-                            val shown = preview?.pane(pane.id)?.takeIf { it.bounds != pane.bounds }
-                            val host = pane.kind is PaneKind.App
                             key(pane.id.value) {
                                 PaneView(
-                                    shown?.takeUnless { host } ?: pane, model, state, environment, send,
+                                    pane, model, state, environment, send,
                                     interactive, reachable && motion == null && preview == null,
                                     parked = pane.offscreen || pane in parked, held = held,
-                                    preview = shown?.bounds?.takeIf { host },
+                                    preview = preview?.panes?.get(pane.id),
                                     motion = motion?.takeIf { it.moves(pane.id) }, edge = edge(pane.id),
                                 )
                             }
                         }
-                        if ((movable || canRestore) && !editing && motion == null && gestures.divider == null && steps == null) {
+                        if ((movable || canRestore) && !editing && motion == null && active == null && steps == null) {
                             HostedAppHandles(model, state.apps, names, target, unit, send, mover, haptics)
                         }
                         if (editing) {
                             val bar = state.editBar
                             val barRoom = ((bar?.heightDp ?: 0f) - padY).coerceAtLeast(0.0)
-                            val visible = (preview ?: model).panes.filterNot { it.id in model.hidden }
+                            val visible = model.panes.filterNot { it.id in model.hidden }
                             visible.forEach { pane ->
                                 key("edit", pane.id) {
                                     val inset = when (bar?.atTop) {
@@ -470,6 +499,7 @@ fun DashboardSurface(
                                     EditOverlay(
                                         pane, names[pane.id] ?: paneTitle(pane, environment), picked, state.swapSource, inset,
                                         enabled = !covered && !expanded, moving = motion?.moves(pane.id) == true,
+                                        preview = preview?.panes?.get(pane.id),
                                         lifted = gestures.pane?.pane == pane.id, mover = mover, haptics = haptics,
                                         focus = swapFocus.takeIf { pane.id == swapTarget },
                                     ) {
@@ -519,14 +549,16 @@ fun DashboardSurface(
                         if (expanded || (steps != null && !editing)) {
                             Box(Modifier.layoutId(model.content).pointerInput(Unit) { detectTapGestures { dismissNow() } })
                         }
-                        if (gestures.pane == null && motion == null) (preview ?: model).dividers.forEach { divider ->
+                        // Keep misses out of the app without putting a guard above the moving grip.
+                        if (active != null) Box(Modifier.layoutId(model.content).pointerInput(Unit) { detectTapGestures {} })
+                        if (gestures.pane == null && motion == null) model.dividers.forEach { divider ->
                             val control = controls[divider.ref] ?: return@forEach
                             key(divider.ref) {
                                 val sides = model.sides(divider.ref)
                                 val size = gripDp(target, unit, editing)
                                 DividerGrip(
                                     divider, divider.grip(control.span, size, if (editing) size * 2 else size),
-                                    control, gestures,
+                                    control, preview?.grips?.get(divider.ref), gestures,
                                     description = stringResource(
                                         R.string.arrange_divider,
                                         sides.first.joinToString { names[it].orEmpty() },
@@ -603,10 +635,15 @@ fun DashboardSurface(
                         )
                     }
                 }
-                gestures.divider?.takeUnless { gestures.saving }?.let { move ->
-                    val b = (preview ?: model).dividers.firstOrNull { it.ref == move.span.ref }?.bounds ?: return@let
+                if (grip != null && pending == null && steps == null) {
+                    val path = preview?.grips?.get(active)
+                    val b = model.dividers.first { it.ref == active }.bounds
                     val r = beside(b.x + b.width / 2, b.y + b.height / 2, RATIO_WIDTH, RATIO_HEIGHT, target / 2 + Dash.space4)
-                    DividerRatio(move, move.span.axis, at(r).height(RATIO_HEIGHT))
+                    MovingRatio(gestures, at(r).height(RATIO_HEIGHT).graphicsLayer {
+                        val now = path?.invoke() ?: b
+                        translationX = ((now.x - b.x) * scale * density).toFloat()
+                        translationY = ((now.y - b.y) * scale * density).toFloat()
+                    })
                 }
                 if (steps != null) {
                     val control = controls.getValue(steps.ref)
@@ -625,6 +662,27 @@ fun DashboardSurface(
 }
 
 /** The divider whose step buttons are open, and the point (profile dp) they opened at. */
+private suspend fun DividerProjection.prepare(
+    views: Map<PaneId, AppPaneController>, model: SurfaceModel, animate: Boolean,
+) = coroutineScope {
+    for ((id, path) in panes) {
+        val view = views[id] ?: continue
+        val from = model.pane(id)?.bounds ?: continue
+        val to = path?.invoke() ?: continue
+        val pivot = previewCropOrigin(to, model.content, to.width / from.width < to.height / from.height)
+        launch { view.prepareResize(animate, pivot?.pivotFractionX ?: 0.5f, pivot?.pivotFractionY ?: 0.5f) }
+    }
+}
+
+@Composable
+private fun MovingRatio(gestures: ArrangeGestures, modifier: Modifier) {
+    val ratio by remember(gestures) {
+        derivedStateOf { gestures.divider?.let { Triple(it.percent, it.span.axis, it.atMin || it.atMax) } }
+    }
+    val (percent, axis, limit) = ratio ?: return
+    DividerRatio(percent, axis, limit, modifier)
+}
+
 private data class Stepping(val ref: DividerRef, val x: Double, val y: Double)
 
 /** The `layoutId` of a window that is composed but not shown: measured as at [rect], placed far outside the clip. */
@@ -953,7 +1011,7 @@ private fun PaneView(
     reachable: Boolean,
     parked: Boolean,
     held: Boolean,
-    preview: RectDp?,
+    preview: (() -> RectDp)?,
     motion: WindowMotion?,
     edge: CardEdge?,
 ) {
@@ -1101,7 +1159,7 @@ private fun AppPaneView(
     app: AppPaneRender,
     reachable: Boolean,
     parked: Boolean,
-    preview: RectDp?,
+    preview: (() -> RectDp)?,
     motion: WindowMotion?,
 ) {
     val palette = LocalPalette.current
@@ -1235,6 +1293,7 @@ private fun EditOverlay(
     modifier: Modifier,
     enabled: Boolean,
     moving: Boolean,
+    preview: (() -> RectDp)?,
     lifted: Boolean,
     mover: PaneMover?,
     haptics: HapticFeedback?,
@@ -1264,7 +1323,7 @@ private fun EditOverlay(
     val dim = if (lifted) palette.background.toColor().copy(alpha = 0.5f) else Color.Transparent
     Box(
         // The empty recognizer keeps touches from the window underneath while this is not enabled.
-        Modifier.layoutId(pane.bounds).pointerInput(Unit) {}.clip(shape).background(dim)
+        Modifier.layoutId(pane.bounds).surfaceMotion(pane, preview, null).pointerInput(Unit) {}.clip(shape).background(dim)
             .focusRing(interaction, palette.onSurface.toColor(), shape).then(outline).then(drag)
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .clickable(
@@ -1390,8 +1449,7 @@ private const val PANE_ALPHA_OVER_WALLPAPER = 0.9f
 private const val WINDOW_Z = -0.3f
 private const val FRONT_Z = -0.2f
 
-/** In host dp: how near a common share holds a divider, how near an edge docks a window, how far a drag goes first. */
-private const val SNAP_DP = 8.0
+/** In host dp: how near an edge docks a window, how far a drag goes first. */
 private const val EDGE_DP = 48.0
 private const val LIFT_DP = 24.0
 

@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.render
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.withFrameNanos
+import kotlin.math.exp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -122,7 +124,7 @@ internal fun FitValidator.allows(before: ScreenDocument, after: ScreenDocument, 
 }
 
 /** A divider of [span] moved so that its first side is [firstDp] long. */
-internal data class DividerMove(val span: DividerSpan, val firstDp: Double, val snapped: Boolean = false) {
+internal data class DividerMove(val span: DividerSpan, val firstDp: Double) {
     val deltaDp: Double get() = firstDp - span.firstDp
     val percent: Int get() = (100 * firstDp / span.pairDp).roundToInt()
     val changes: Boolean get() = abs(deltaDp) >= 0.5
@@ -133,12 +135,14 @@ internal data class DividerMove(val span: DividerSpan, val firstDp: Double, val 
 /** Half, three fifths and two thirds, for whichever side is the larger. */
 private val SNAPS = listOf(1 / 3.0, 0.4, 0.5, 0.6, 2 / 3.0)
 
-/** A drag of [deltaDp]: stopped at the limits, and held at a common share within [snapDp] when the windows fit there. */
-internal fun DividerSpan.dragged(deltaDp: Double, snapDp: Double): DividerMove {
-    val at = after(deltaDp)
-    val snap = SNAPS.map { it * pairDp }.filter { it in minDp..maxDp }.minByOrNull { abs(it - at) }
-        ?.takeIf { abs(it - at) <= snapDp }
-    return DividerMove(this, snap ?: at, snapped = snap != null)
+private const val PROJECTION_SECONDS = 0.16
+private const val OMEGA = 20.0
+private const val RUBBER_DP = 40.0
+
+/** Integrate in finger space. The same continuous map limits overtravel both under the hand and in flight. */
+private fun DividerSpan.shown(raw: Double): Double {
+    val edge = raw.coerceIn(minDp, maxDp)
+    return edge + (raw - edge) / (1 + abs(raw - edge) / RUBBER_DP)
 }
 
 /** This document with [move] applied, by the numbers the editor saves. */
@@ -192,87 +196,125 @@ internal data class PaneDrag(
     val refused: Boolean = false,
 )
 
-/**
- * The gesture in progress on one surface, or its result while that is being saved. The surface makes a new one whenever
- * something it depends on changes (the document, edit mode, permission to arrange, the display), which is what discards
- * an unfinished gesture: its recognizers are keyed on this object.
- */
+/** Per surface. A release is only a proposed landing until it reaches rest. A down invalidates even a
+ * landing that is waiting for pictures. A sent edit, by contrast, may be acknowledged during the next drag. */
 @Stable
 internal class ArrangeGestures {
-    var divider: DividerMove? by mutableStateOf(null)
-        internal set
     var pane: PaneDrag? by mutableStateOf(null)
-        internal set
-
-    /** [divider] was sent. It stays drawn until the saved document replaces it, so nothing jumps back in between. */
-    var saving: Boolean by mutableStateOf(false)
-        internal set
-
-    val busy: Boolean get() = divider != null || pane != null
-
-    /** Under a finger now, and so still able to be cancelled. */
-    val held: Boolean get() = busy && !saving
+    var active: DividerRef? by mutableStateOf(null)
+    var divider: DividerMove? by mutableStateOf(null)
+    var flight: Flight? by mutableStateOf(null)
+    var pending: DividerMove? by mutableStateOf(null)
+    var origin = 0.0
+    var raw = 0.0
+    var down by mutableStateOf(false)
+    val busy: Boolean get() = active != null || pane != null
+    val held: Boolean get() = pane != null || down || flight != null
 
     fun clear() {
-        divider = null
         pane = null
-        saving = false
+        flight = null
+        down = false
+        divider = pending
+        active = pending?.span?.ref
+    }
+
+    fun revised(span: DividerSpan?) {
+        val saved = pending
+        pending = null
+        if (saved == null || span == null || abs(saved.firstDp - span.firstDp) > 0.5 || (!down && flight == null)) {
+            clear()
+        } else {
+            divider = divider?.copy(span = span)
+        }
     }
 }
+
+internal class Flight(
+    val from: Double, val speed: Double, val target: Double, val balance: Boolean = false, val releasedAt: Long? = null,
+)
 
 /** One divider's gestures, steps and keys. Every way of moving it ends in one intent judged on [revision]. */
 internal class DividerControl(
     val span: DividerSpan,
     private val revision: Long,
     private val gestures: ArrangeGestures,
-    private val snapDp: Double,
     private val send: (SurfaceIntent) -> Unit,
 ) {
-    /** This divider's unfinished drag. A second finger on another divider, or a move being saved, is not it. */
-    private val held: DividerMove?
-        get() = gestures.divider?.takeIf { it.span.ref == span.ref && !gestures.saving }
-
-    /** Does nothing while another gesture is going on or a move is being saved. */
-    fun begin() {
-        if (!gestures.busy) gestures.divider = DividerMove(span, span.firstDp)
+    fun begin(): Boolean = with(gestures) {
+        if (pane != null || down || (active != null && active != span.ref)) return false
+        val here = divider?.firstDp ?: span.firstDp
+        flight = null
+        active = span.ref
+        down = true
+        // Preserve the uncompressed distance, including a catch beyond a limit.
+        origin = if (divider != null) raw else here
+        raw = origin
+        divider = DividerMove(span, here)
+        true
     }
 
-    /** [totalDp] since [begin]. True when this event brought the divider onto a snap. */
-    fun drag(totalDp: Double): Boolean {
-        val before = held ?: return false
-        val now = span.dragged(totalDp, snapDp)
-        gestures.divider = now
-        return now.snapped && (!before.snapped || before.firstDp != now.firstDp)
+    fun drag(totalDp: Double): Unit = with(gestures) {
+        if (!down || active != span.ref) return
+        raw = origin + totalDp
+        divider = DividerMove(span, span.shown(raw))
     }
 
-    fun release() {
-        held?.let(::move)
+    fun release(speed: Double, atNanos: Long? = null): Unit = with(gestures) {
+        if (!down || active != span.ref) return
+        down = false
+        val aim = span.shown(raw) + speed * PROJECTION_SECONDS
+        val stop = SNAPS.map { (it * span.pairDp).coerceIn(span.minDp, span.maxDp) }.minBy { abs(it - aim) }
+        flight = Flight(raw, speed, stop, releasedAt = atNanos)
     }
 
-    fun cancel() {
-        if (held != null) gestures.clear()
+    fun cancel(): Unit = with(gestures) {
+        if (down && active == span.ref) {
+            clear()
+            raw = pending?.firstDp ?: span.firstDp
+        }
     }
 
     fun step(points: Int) = to(span.firstDp + span.pairDp * points / 100)
-
     fun toShare(share: Double) = to(span.pairDp * share)
-
     fun toLimit(first: Boolean) = to(if (first) span.minDp else span.maxDp)
+    fun balance() = to(span.balancedDp, balance = true)
 
-    fun balance() {
-        if (!gestures.busy) save(DividerMove(span, span.balancedDp), EditIntent.BalanceDivider(span.ref, revision))
+    private fun to(firstDp: Double, balance: Boolean = false): Unit = with(gestures) {
+        if (busy) return
+        active = span.ref
+        raw = span.firstDp
+        divider = DividerMove(span, raw)
+        flight = Flight(raw, 0.0, span.after(firstDp - raw), balance)
     }
 
-    private fun to(firstDp: Double) {
-        if (!gestures.busy) move(DividerMove(span, span.after(firstDp - span.firstDp)))
-    }
-
-    private fun move(move: DividerMove) = save(move, EditIntent.MoveDivider(span.ref, move.deltaDp, revision))
-
-    private fun save(move: DividerMove, intent: ArrangeIntent) {
-        if (!move.changes) return gestures.clear()
-        gestures.divider = move
-        gestures.saving = true
+    /** Closed form of a unit mass critically damped spring. No integration error on a slow car frame. */
+    suspend fun settle(go: Flight, scale: Float, prepare: suspend () -> Unit): Unit = with(gestures) {
+        val distance = go.from - go.target
+        val slope = go.speed + OMEGA * distance
+        if (scale > 0f) {
+            val start = go.releasedAt ?: withFrameNanos { it }
+            while (flight === go) {
+                val t = withFrameNanos { (it - start).coerceAtLeast(0L) } / (scale * 1e9)
+                if (flight !== go) return
+                val decay = exp(-OMEGA * t)
+                val remaining = (distance + slope * t) * decay
+                raw = go.target + remaining
+                divider = DividerMove(span, span.shown(raw))
+                if (abs(remaining) < 0.15 && abs(slope * decay - OMEGA * remaining) < 5) break
+            }
+        }
+        if (flight !== go) return
+        raw = go.target
+        val move = DividerMove(span, go.target)
+        divider = move
+        if (!move.changes) return clear()
+        prepare()
+        if (flight !== go) return
+        pending = move
+        flight = null
+        val intent = if (go.balance) EditIntent.BalanceDivider(span.ref, revision)
+        else EditIntent.MoveDivider(span.ref, move.deltaDp, revision)
         send(intent)
     }
 }

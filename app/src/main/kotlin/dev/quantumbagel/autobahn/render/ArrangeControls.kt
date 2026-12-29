@@ -13,9 +13,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -64,7 +64,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -117,6 +117,7 @@ internal fun DividerGrip(
     divider: DividerModel,
     rect: RectDp,
     control: DividerControl,
+    projected: (() -> RectDp)?,
     gestures: ArrangeGestures,
     description: String,
     unit: Float,
@@ -128,7 +129,8 @@ internal fun DividerGrip(
 ) {
     val palette = LocalPalette.current
     val row = divider.axis == Axis.ROW
-    val move = gestures.divider?.takeIf { it.span.ref == divider.ref }
+    val active = gestures.active == divider.ref
+    val current by rememberUpdatedState(control)
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     var pressed by remember(gestures) { mutableStateOf(false) }
@@ -147,14 +149,19 @@ internal fun DividerGrip(
     val more = stringResource(if (row) R.string.divider_move_end else R.string.divider_move_down)
     val balance = stringResource(R.string.arrange_balance)
     val buttons = stringResource(if (open) R.string.arrange_divider_close else R.string.arrange_divider_buttons)
-    val shown = move ?: DividerMove(control.span, control.span.firstDp)
-    val ratio = ratioSides(shown, divider.axis)
+    val shown = DividerMove(control.span, control.span.firstDp)
+    val ratio = ratioSides(shown.percent, divider.axis)
 
-    val lit = editing || open || pressed || focused || move != null
+    val lit = editing || open || pressed || focused || active
     val bar by animateColorAsState((if (lit) palette.accent else palette.onSurfaceMuted).toColor(), tween(80), label = "grip")
     Box(
         Modifier
             .layoutId(rect)
+            .graphicsLayer {
+                val b = projected?.invoke() ?: divider.bounds
+                translationX = ((b.x + b.width / 2 - divider.bounds.x - divider.bounds.width / 2) * density).toFloat()
+                translationY = ((b.y + b.height / 2 - divider.bounds.y - divider.bounds.height / 2) * density).toFloat()
+            }
             .semantics {
                 contentDescription = description
                 stateDescription = ratio
@@ -188,22 +195,57 @@ internal fun DividerGrip(
                 action != null
             }
             .keyboardFocusable(interaction)
-            .pointerInput(gestures) {
-                detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }) { tap() }
-            }
-            .pointerInput(gestures, control, row) {
-                // Each event's own movement is summed: the grip moves under the finger, so positions in it do not add up.
-                var moved = 0f
-                val start = { _: Offset -> moved = 0f; begin(); control.begin() }
-                val drag = { change: PointerInputChange, amount: Float ->
-                    change.consume()
-                    moved += amount
-                    if (control.drag((moved / density).toDouble())) {
-                        haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            .pointerInput(gestures, divider.ref, row) {
+                awaitEachGesture {
+                    val first = awaitFirstDown()
+                    val catching = gestures.flight != null
+                    if (!current.begin()) return@awaitEachGesture
+                    first.consume()
+                    pressed = true
+                    val samples = ArrayDeque<Pair<Long, Float>>()
+                    samples.add(first.uptimeMillis to 0f)
+                    var moved = Offset.Zero
+                    var dragging = catching
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == first.id } ?: break
+                            if (change.isConsumed) break
+                            // Compose maps both ends of the delta through the *current* layer. Track a
+                            // stationary coordinate, not the pointer's position inside the moving grip.
+                            moved += change.positionChange()
+                            change.consume()
+                            val along = if (row) moved.x else moved.y
+                            // Keep a short baseline even with batched MOVE events or an UP at the
+                            // last MOVE's timestamp. A pause before lifting spends the velocity.
+                            val time = change.uptimeMillis
+                            while (samples.size > 1 && time - samples[1].first >= 60) samples.removeFirst()
+                            samples.add(time to along)
+                            if (!dragging && abs(along) > viewConfiguration.touchSlop) {
+                                dragging = true
+                                begin()
+                                lastTap = 0L
+                            }
+                            current.drag((along / density).toDouble())
+                            if (!change.pressed) {
+                                if (dragging) {
+                                    val (whenMs, start) = samples.first()
+                                    val elapsed = time - whenMs
+                                    val speed = if (elapsed in 1..120) (along - start) * 1000.0 / elapsed / density else 0.0
+                                    current.release(speed, System.nanoTime())
+                                    haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                } else {
+                                    current.cancel()
+                                    tap()
+                                }
+                                break
+                            }
+                        }
+                    } finally {
+                        pressed = false
+                        current.cancel()
                     }
                 }
-                if (row) detectHorizontalDragGestures(start, control::release, control::cancel, drag)
-                else detectVerticalDragGestures(start, control::release, control::cancel, drag)
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -222,16 +264,16 @@ internal fun DividerGrip(
 }
 
 @Composable
-private fun ratioSides(move: DividerMove, axis: Axis): String = stringResource(
-    if (axis == Axis.ROW) R.string.arrange_ratio_sides else R.string.arrange_ratio_stacked, move.percent, 100 - move.percent,
+private fun ratioSides(percent: Int, axis: Axis): String = stringResource(
+    if (axis == Axis.ROW) R.string.arrange_ratio_sides else R.string.arrange_ratio_stacked, percent, 100 - percent,
 )
 
 /** Both sides' shares, shown only while they change or can be stepped. */
 @Composable
-private fun Ratio(move: DividerMove, axis: Axis, modifier: Modifier) {
-    val spoken = ratioSides(move, axis)
+private fun Ratio(percent: Int, axis: Axis, modifier: Modifier) {
+    val spoken = ratioSides(percent, axis)
     Text(
-        stringResource(R.string.arrange_ratio, move.percent, 100 - move.percent),
+        stringResource(R.string.arrange_ratio, percent, 100 - percent),
         // Only digits: without a direction of its own a right-to-left language would put the right side's share first.
         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr),
         color = LocalPalette.current.onSurface.toColor(),
@@ -255,9 +297,9 @@ private fun Modifier.floating(accent: Boolean = false): Modifier {
 
 /** The shares beside a divider being dragged. */
 @Composable
-internal fun DividerRatio(move: DividerMove, axis: Axis, modifier: Modifier) {
-    Box(modifier.floating(accent = move.snapped), contentAlignment = Alignment.Center) {
-        Ratio(move, axis, Modifier)
+internal fun DividerRatio(percent: Int, axis: Axis, limit: Boolean, modifier: Modifier) {
+    Box(modifier.floating(accent = limit), contentAlignment = Alignment.Center) {
+        Ratio(percent, axis, Modifier)
     }
 }
 
@@ -282,7 +324,7 @@ internal fun DividerSteps(move: DividerMove, axis: Axis, control: DividerControl
                 R.drawable.ic_chevron_right, stringResource(if (row) R.string.divider_move_start else R.string.divider_move_up),
                 target, turn = if (row) 180f else 270f, enabled = !move.atMin,
             ) { control.step(-STEP) }
-            Ratio(move, axis, Modifier.width(RATIO_WIDTH))
+            Ratio(move.percent, axis, Modifier.width(RATIO_WIDTH))
             StepButton(
                 R.drawable.ic_chevron_right, stringResource(if (row) R.string.divider_move_end else R.string.divider_move_down),
                 target, turn = if (row) 0f else 90f, enabled = !move.atMax,

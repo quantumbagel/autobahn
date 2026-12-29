@@ -53,6 +53,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.render.AppPaneRenderer
+import dev.quantumbagel.autobahn.render.LocalResizeViews
 import dev.quantumbagel.autobahn.render.LocalWindowMenu
 import dev.quantumbagel.autobahn.render.PaneModel
 import dev.quantumbagel.autobahn.windows.PaneTarget
@@ -148,9 +149,14 @@ class WindowsAppPanes(
         }
         key(render.number) {
             val controller = rememberAppPaneController()
-            DisposableEffect(render.number, controller) {
+            val views = LocalResizeViews.current
+            DisposableEffect(render.number, controller, views, pane.id) {
+                views?.put(pane.id, controller)
                 controllers.register(render.number, controller)
-                onDispose { controllers.unregister(render.number, controller) }
+                onDispose {
+                    views?.remove(pane.id, controller)
+                    controllers.unregister(render.number, controller)
+                }
             }
             val front = frame?.front
             LaunchedEffect(front, render.generation) {

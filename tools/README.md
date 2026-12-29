@@ -53,6 +53,11 @@ frame one. The sheets omit near-duplicates; `frames.json` indexes every JPEG fro
 python3 -B tools/ui.py run windows .scratch/ui/after.apk car interrupt hosted --display wide --scale 1 5
 ```
 
+Run `divider` by itself with `--display wide --scale 1 5` on `headfake`. It replaces both tiles with Clock and Files,
+then batches continuous swipes for a slow drag, flick, two reversals, three quick flicks, overtravel and a catch
+aimed at the resize. The summary compares process IDs and records guest uptime before each command. Check the movies:
+a timed swipe can miss the grip. These captures contain third-party apps; keep them out of Git.
+
 On `headfake`, `hosted` replaces the Clock tile with Android Clock, opens and closes Apps, then opens Files temporarily.
 `car` requires a debug APK and `scrcpy`. It taps the simulated wide display directly, recording its cropped picture and
 the phone concurrently (up to 5×). Compare `car.mp4` and `phone.mp4` visually: each has its own time origin and a still

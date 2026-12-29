@@ -64,6 +64,7 @@ def emulator(args, folder):
                     "-read-only",
                     "-no-snapshot",
                     "-no-window",
+                    *(["-gpu", "host"] if "divider" in getattr(args, "journeys", ()) else []),
                     "-no-boot-anim",
                     "-no-audio",
                 ],
@@ -610,8 +611,93 @@ os.execvp('adb', cmd + args)
     j.shell("rm " + remote)
 
 
+def divider(j):
+    if j.info["display"] != "wide":
+        raise ValueError("The divider throws are calibrated for --display wide")
+    apps = {"Clock": "com.android.deskclock", "Files": "com.android.documentsui"}
+    seam = "Divider between Clock and Files"
+    for name, tile in (("Clock", "Clock"), ("Files", "Media")):
+        replace = f"Replace {tile} with {name}"
+        j.step("open-" + name, "Home", APPS, record=False)
+        j.step("choose-" + name, name, replace, record=False)
+        j.step(
+            "place-" + name,
+            replace,
+            seam if name == "Files" else HOME,
+            hosted=apps[name],
+            record=False,
+        )
+
+    def processes():
+        pids = {name: j.shell("pidof " + pkg) for name, pkg in apps.items()}
+        if not all(pids.values()):
+            raise RuntimeError(pids)
+        return pids
+
+    initial = processes()
+    scale = j.info["scale"]
+
+    # Each swipe is a continuous DOWN, MOVE stream, UP. Batch on the guest to
+    # catch the moving grip without a host round trip or an accessibility dump.
+    def throw(name, strokes):
+        x, y = j.point(seam)
+        cmds = []
+        for pause, start, end, ms in strokes:
+            if pause:
+                cmds.append(f"sleep {pause * scale / 1000}")
+            cmds.append(f"input swipe {x + start} {y} {x + end} {y} {ms}")
+        print(j.folder.name, name, cmds, flush=True)
+        entry = dict(step=name, inputs=cmds, before=initial, start=x)
+        j.steps.append(entry)
+        remote = f"/data/local/tmp/divider-{name}.mp4"
+        duration = math.ceil(
+            2
+            + sum(ms + pause * scale for pause, _, _, ms in strokes) / 1000
+            + scale * 0.75
+        )
+        recorder = subprocess.Popen(
+            j.command
+            + [
+                "shell",
+                "screenrecord",
+                "--bit-rate",
+                "16000000",
+                "--time-limit",
+                str(duration),
+                remote,
+            ]
+        )
+        try:
+            time.sleep(0.45)
+            entry["uptime"] = j.shell(
+                " && ".join("cat /proc/uptime && " + c for c in cmds)
+            )
+        finally:
+            if recorder.wait(timeout=duration + 10):
+                raise RuntimeError("screenrecord failed")
+            movie = j.folder / (name + ".mp4")
+            output(j.command + ["pull", remote, str(movie)])
+            j.shell("rm " + remote)
+            entry.update(extract(movie))
+        for pkg in apps.values():
+            j.wait(seam, hosted=pkg)
+        entry.update(after=processes(), end=j.point(seam)[0], shot=j.shot(name))
+        if entry["after"] != initial:
+            raise RuntimeError("Hosted process changed")
+
+    throw("slow", [(0, 0, 150, 1250)])
+    throw("flick", [(0, 0, -136, 112)])
+    throw("reverse", [(0, 0, 122, 118), (22, 163, -10, 165), (22, -48, 115, 155)])
+    throw("rapid", [(0, 0, -94, 100), (22, -118, -16, 102), (22, 6, -115, 110)])
+    throw("limit", [(0, 0, 1600 - j.point(seam)[0], 950)])
+    # From the right stop, catch at half while the app is changing its real size.
+    half = 956 - j.point(seam)[0]
+    throw("resize", [(0, 0, half + 60, 480), (430, half, half + 150, 280)])
+
+
 JOURNEYS = {
-    f.__name__: f for f in (apps, interrupt, panels, settings, layout, hosted, car)
+    f.__name__: f
+    for f in (apps, interrupt, panels, settings, layout, hosted, divider, car)
 }
 
 

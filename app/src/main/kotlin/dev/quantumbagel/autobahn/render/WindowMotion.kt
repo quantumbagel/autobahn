@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
+import dev.quantumbagel.autobahn.core.edit.DividerSpan
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
@@ -206,15 +207,35 @@ internal class MotionStage {
     }
 }
 
+/** Split weights are affine in the one changed share, including nested splits (gaps are constant).
+ * Solve a second point once, not on pointer events. Only graphics layers read the moving coordinate. */
+internal class DividerProjection(
+    private val span: DividerSpan, model: SurfaceModel, mapper: RenderModelMapper, private val gestures: ArrangeGestures,
+) {
+    private val other = DividerMove(span, if (span.firstDp < (span.minDp + span.maxDp) / 2) span.maxDp else span.minDp)
+    private val end = mapper.build(model.document.with(other, model.profile), model.profile)
+
+    private fun path(from: RectDp, to: RectDp): (() -> RectDp)? {
+        if (from == to || other.deltaDp == 0.0) return null
+        return {
+            val dp = gestures.divider?.firstDp ?: span.firstDp
+            between(Pose(from), Pose(to), ((dp - span.firstDp) / other.deltaDp).toFloat()).rect
+        }
+    }
+
+    val panes = model.panes.associate { it.id to path(it.bounds, end.pane(it.id)!!.bounds) }
+    val grips = model.dividers.associate { d -> d.ref to path(d.bounds, end.dividers.first { it.ref == d.ref }.bounds) }
+}
+
 /**
  * Keep the AndroidView measured at its committed size. Transform its live SurfaceView (and its cutout in the
  * host window) together, without taking a snapshot or redirecting the app's display to another surface.
  * Round both edges exactly as SolvedBox does, including when the dashboard is letterboxed.
  */
-internal fun Modifier.surfaceMotion(pane: PaneModel, preview: RectDp?, motion: WindowMotion?): Modifier {
+internal fun Modifier.surfaceMotion(pane: PaneModel, preview: (() -> RectDp)?, motion: WindowMotion?): Modifier {
     if (preview == null && motion == null) return this
     return graphicsLayer {
-        val b = preview ?: motion?.pose(pane.id)?.rect ?: pane.bounds
+        val b = preview?.invoke() ?: motion?.pose(pane.id)?.rect ?: pane.bounds
         val src = pane.bounds.toPx(density.toDouble())
         val dst = b.toPx(density.toDouble())
         transformOrigin = TransformOrigin(0f, 0f)
@@ -228,7 +249,7 @@ internal fun Modifier.surfaceMotion(pane: PaneModel, preview: RectDp?, motion: W
 /**
  * A Compose clip cuts the hole in our window, not the SurfaceView behind it. Crop only towards an outer
  * edge: extending even a few pixels under another hole can put one app's picture inside its neighbour.
- * Fully surrounded cells keep the fit transform. Bound zoom so a large drag never loses the app's centre.
+ * Fully surrounded cells keep the fit transform.
  */
 internal fun previewCropOrigin(to: RectDp, content: RectDp, horizontal: Boolean): TransformOrigin? = when {
     horizontal && to.right >= content.right - 0.5 -> TransformOrigin(0f, 0f)
@@ -238,15 +259,16 @@ internal fun previewCropOrigin(to: RectDp, content: RectDp, horizontal: Boolean)
     else -> null
 }
 
-internal fun Modifier.previewCrop(from: RectDp, to: RectDp?, content: RectDp): Modifier {
-    if (to == null || minOf(from.width, from.height, to.width, to.height) <= 0.0) return this
-    val x = to.width / from.width
-    val y = to.height / from.height
-    val pivot = previewCropOrigin(to, content, horizontal = x < y) ?: return this
+internal fun Modifier.previewCrop(from: RectDp, preview: (() -> RectDp)?, content: RectDp): Modifier {
+    if (preview == null) return this
     return clipToBounds().graphicsLayer {
-        transformOrigin = pivot
-        scaleX = (maxOf(x, y) / x).coerceAtMost(1.5).toFloat()
-        scaleY = (maxOf(x, y) / y).coerceAtMost(1.5).toFloat()
+        val to = preview()
+        val x = to.width / from.width
+        val y = to.height / from.height
+        val pivot = previewCropOrigin(to, content, horizontal = x < y)
+        transformOrigin = pivot ?: TransformOrigin.Center
+        scaleX = if (pivot == null) 1f else (maxOf(x, y) / x).toFloat()
+        scaleY = if (pivot == null) 1f else (maxOf(x, y) / y).toFloat()
     }
 }
 

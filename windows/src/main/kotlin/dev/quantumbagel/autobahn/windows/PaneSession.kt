@@ -196,7 +196,8 @@ internal class PaneSession(
     fun frameSeen() = emit(machine.frameSeen())
 
     /** The app is on a screen that forbids being shown here. */
-    private var isProtected = false
+    var isProtected = false
+        private set
 
     /** The pane view sees one plain dark colour: the companion is asked why ([Wire.EV_PICTURE]). */
     fun pictureDark() {

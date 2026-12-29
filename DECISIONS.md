@@ -43,6 +43,9 @@ arbitrary apps this way, so the companion is a prerequisite.
 
 ## Dashboard
 
+- Divider trial, 2026-12-27: keep the live surfaces at their committed size while dragging and settling. Defer the
+  edit until rest so a catch doesn't save a passing position. Cover only the resize, because a display can show
+  incomplete frames while changing size. This doesn't choose a new window model.
 - The rail stays put; the rest of the dashboard is for windows. Use one accent for active choices, flat surfaces and readable
   controls. Status opens Control Center, Home leads to Apps, and Overview owns layout management. Credentials and deep
   configuration belong on the phone. Every gesture needs a button, menu or key alternative. Back closes one level at a time.

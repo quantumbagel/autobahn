@@ -208,6 +208,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         holder.setFormat(PixelFormat.RGBA_8888)
         visibility = GONE
     }
+    internal val resizeCover = ResizeCover(this, surfaceView) { session?.isProtected != false }
     private val watcher = FrameWatcher(
         surfaceView,
         acceptUniform = { session?.topComponent?.substringBefore('/') == session?.intendedPackage },
@@ -235,6 +236,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         set(value) {
             if (field == value) return
             field = value
+            if (value != null) resizeCover.clear()
             refreshWords()
         }
 
@@ -244,6 +246,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     init {
         setBackgroundColor(look.background)
         addView(surfaceView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(resizeCover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(placeholder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
@@ -263,6 +266,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                resizeCover.clear()
                 surface = null
                 watcher.stop()
                 cancelGesture()
@@ -461,6 +465,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     /** Lets go of the current session (it goes back to a view that waits for it, or closes) or stops waiting. */
     private fun letGo(keep: Keep = Keep.NO) {
+        resizeCover.clear()
         val s = session
         val b = binding
         if (s != null) {
@@ -489,6 +494,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     override fun onDetachedFromWindow() {
+        resizeCover.clear()
         scope?.cancel()
         scope = null
         super.onDetachedFromWindow()
@@ -568,6 +574,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (resizeCover.showing && ev.actionMasked == MotionEvent.ACTION_DOWN) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) gestureDownTime = ev.downTime
         return super.dispatchTouchEvent(ev)
     }
@@ -633,6 +640,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun hideSurface() {
+        resizeCover.clear()
         surfaceView.visibility = GONE
         refreshWords()
     }
@@ -645,6 +653,8 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun onPaneEvent(event: PaneEvent) {
+        if (event is PaneEvent.Resized) resizeCover.resized(event)
+        if (event is PaneEvent.Protected && event.on) resizeCover.redact()
         if (event is PaneEvent.StateChanged) {
             if (event.state is PaneState.Failed) {
                 failed = true

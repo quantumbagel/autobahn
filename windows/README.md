@@ -530,6 +530,13 @@ without affecting it. Autobahn uses it for Try again in a failed window (`panes/
 sizes with `look = PaneLook(…)`; Autobahn's buttons are 56 dp on a phone and 76 dp on a car display. The cover takes every touch
 on it.
 
+**Covering a divider resize.** `AppPaneController.prepareResize` copies only the bound pane's own surface in memory
+and waits for an opaque frame before the edit. `ResizeCover` crops with a uniform scale. Protected or unavailable
+pictures use a solid fill. A matching `Resized` event, an interactive pane, the target surface dimensions and repeated
+populated, similar frame samples trigger a fade through a solid colour, not a blend of the two layouts. The samples
+are a heuristic: animated content and dark edges can run into the 1.8 s fallback. The cover drops its references on
+reveal, cancellation, handover or detach. Neither the copy nor the samples go to disk or diagnostics.
+
 **While the phone is locked**, apps in panes neither draw nor take touches. That follows from the display flags above, and
 this module doesn't change it. Autobahn (`panes/PhoneLock.kt` in `:app`) shows "Unlock your phone" in the car display's
 windows meanwhile, and doesn't count an app that only went out of sight as closed. When you unlock the phone, it retries

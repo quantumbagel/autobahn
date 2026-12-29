@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.windows.pane
+
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.View
+import kotlin.coroutines.resume
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Drawn above this pane's hole, below any lock, failure or recovery message. Never shared between views. */
+internal class ResizeCover(
+    private val host: AppPaneView,
+    private val source: SurfaceView,
+    private val protected: () -> Boolean,
+) : View(host.context) {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var picture: Bitmap? = null
+    private var cropX = 0.5f
+    private var cropY = 0.5f
+    private var field: Int? = null
+    private var animator: ValueAnimator? = null
+    private var armed = false
+    private var fade = false
+    private var epoch = 0
+    private var previous: IntArray? = null
+    private var matches = 0
+    private val expire = Runnable { if (showing) reveal(++epoch) else clear() }
+    var showing = false
+        private set
+
+    /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
+     * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
+    suspend fun prepare(animate: Boolean, pivotX: Float, pivotY: Float) {
+        if (!isAttachedToWindow || !source.isShown || host.cover != null) return
+        val mine = if (showing) epoch else ++epoch
+        fade = animate
+        cropX = pivotX
+        cropY = pivotY
+        if (!showing) {
+            picture = null
+            if (!protected() && host.paneState is PaneState.Interactive) {
+                val factor = minOf(1.0, 1536.0 / maxOf(source.width, source.height, 1))
+                val copy = withTimeoutOrNull(160) {
+                    suspendCancellableCoroutine { continuation ->
+                        copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
+                            if (continuation.isActive) continuation.resume(it) else it?.recycle()
+                        }
+                    }
+                }
+                if (epoch != mine || protected()) copy?.recycle() else picture = copy
+            }
+        }
+        if (epoch != mine) return
+        armed = !showing
+        // On a Presentation, the new surface transaction can beat the AndroidView's size callback.
+        // Publish the opaque cover in the OLD geometry first, through the same live crop and scale.
+        epoch++
+        opaque()
+        val committed = CompletableDeferred<Unit>()
+        val observer = viewTreeObserver
+        val callback = Runnable { committed.complete(Unit) }
+        if (isHardwareAccelerated) observer.registerFrameCommitCallback(callback)
+        else postOnAnimation(callback)
+        try {
+            withTimeoutOrNull(160) { committed.await() }
+        } finally {
+            if (observer.isAlive) observer.unregisterFrameCommitCallback(callback)
+            removeCallbacks(callback)
+        }
+    }
+
+    fun discardPrepared() {
+        if (armed) clear()
+    }
+
+    private fun deadline() {
+        removeCallbacks(expire)
+        postDelayed(expire, 1800)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (!showing) return
+        epoch++
+        armed = false
+        opaque()
+    }
+
+    private fun opaque() {
+        showing = true
+        previous = null
+        matches = 0
+        animator?.cancel()
+        animator = null
+        paint.alpha = 255
+        alpha = 1f
+        // Fade through the pane's own field colour: never superimpose two clocks or two maps.
+        field = picture?.let { image ->
+            val colors = List(9) { image.getPixel(image.width * (it + 1) / 10, image.height * 3 / 4) }
+            colors.sorted()[4] or 0xff000000.toInt()
+        }
+        deadline()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (!showing) return
+        canvas.drawColor(field ?: host.look.background)
+        val image = picture ?: return
+        val scale = maxOf(width.toFloat() / image.width, height.toFloat() / image.height)
+        val w = image.width * scale
+        val h = image.height * scale
+        val x = (width - w) * cropX
+        val y = (height - h) * cropY
+        canvas.drawBitmap(image, null, RectF(x, y, x + w, y + h), paint)
+    }
+
+    fun resized(event: PaneEvent.Resized) {
+        if (!showing || source.width != event.width || source.height != event.height) return
+        val mine = ++epoch
+        fun probe() {
+            if (mine != epoch) return
+            if (host.paneState !is PaneState.Interactive || source.holder.surfaceFrame.width() != event.width ||
+                source.holder.surfaceFrame.height() != event.height) {
+                postOnAnimation { probe() }
+                return
+            }
+            if (protected()) return reveal(mine)
+            copy(64, 40) { sample ->
+                if (mine == epoch) {
+                    if (sample != null && settled(sample) && host.paneState is PaneState.Interactive) reveal(mine)
+                    else postOnAnimation { probe() }
+                }
+                sample?.recycle()
+            }
+        }
+        postOnAnimation { probe() }
+    }
+
+    // PixelCopy alone can return an old frame stretched into a new surface, a black band, or a WM
+    // transition. Look for repeated, populated frames after the companion confirms the new window.
+    private fun settled(sample: Bitmap): Boolean {
+        val pixels = IntArray(64 * 40)
+        sample.getPixels(pixels, 0, 64, 0, 0, 64, 40)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            pixels[i] = ((c shr 16 and 255) + (c shr 8 and 255) * 2 + (c and 255)) / 4
+        }
+        val old = previous
+        previous = pixels
+        val filled = (0 until 40).any { pixels[it * 64] > 12 } && (0 until 40).any { pixels[it * 64 + 63] > 12 } &&
+            (0 until 64).any { pixels[it] > 12 } && (0 until 64).any { pixels[pixels.lastIndex - it] > 12 }
+        matches = if (filled && old != null && pixels.indices.count { abs(pixels[it] - old[it]) > 10 } < 16) matches + 1 else 0
+        return matches >= 2
+    }
+
+    private fun reveal(mine: Int) {
+        removeCallbacks(expire)
+        if (!fade) return clear()
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 96
+            addUpdateListener {
+                if (mine != epoch) return@addUpdateListener
+                val phase = it.animatedFraction * 2
+                paint.alpha = ((1 - phase).coerceAtLeast(0f) * 255).roundToInt()
+                alpha = (2 - phase).coerceIn(0f, 1f)
+                invalidate()
+                if (phase >= 2f) clear()
+            }
+            start()
+        }
+    }
+
+    fun redact() {
+        field = null
+        picture = null
+        invalidate()
+    }
+
+    fun clear() {
+        epoch++
+        removeCallbacks(expire)
+        animator?.cancel()
+        animator = null
+        armed = false
+        showing = false
+        previous = null
+        // The render thread may still reference a drawn bitmap. Drop ownership rather than recycling it under HWUI.
+        redact()
+    }
+
+    private fun copy(w: Int, h: Int, result: (Bitmap?) -> Unit) {
+        if (w <= 0 || h <= 0 || !source.holder.surface.isValid) return result(null)
+        val bitmap = try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (_: OutOfMemoryError) {
+            return result(null)
+        }
+        try {
+            PixelCopy.request(source, bitmap, { status ->
+                if (status == PixelCopy.SUCCESS) result(bitmap) else {
+                    bitmap.recycle()
+                    result(null)
+                }
+            }, handler)
+        } catch (_: IllegalArgumentException) {
+            bitmap.recycle()
+            result(null)
+        }
+    }
+}

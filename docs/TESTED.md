@@ -29,6 +29,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Backup and import | Yes | [Yes][e24] | | | |
 | Keeping a layout and its automations after a restart | Yes | | | | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] | | |
+| Divider trial: catch and reverse | Frame-clock test | Clock and Files, headfake API 37, wide, 1× and 5×; also the simulated car picture. Local recordings only. | | | |
 | Tapping in an app window | | [Clock, our test app][ewin] | | | |
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
