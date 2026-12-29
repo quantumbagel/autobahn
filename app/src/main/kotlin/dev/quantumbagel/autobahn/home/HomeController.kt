@@ -28,8 +28,12 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.headless.HeadlessDashboard
 import dev.quantumbagel.autobahn.core.headless.TapResult
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
@@ -55,6 +59,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -399,6 +404,7 @@ class HomeController(
         }
         car = null
         carEditor = null
+        closing.remove(AppDisplay.CAR)?.wait?.cancel()
         appPanes.clearFocus(AppDisplay.CAR)
         carUi.update(::shared)
         sync()
@@ -693,6 +699,10 @@ class HomeController(
         is EditIntent.Unpin, is EditIntent.SetDock, EditIntent.UseDefaultDock, EditIntent.AddWindow,
         is EditIntent.DockPane, is EditIntent.MinimizePane, is EditIntent.RestorePane, is EditIntent.MoveDivider,
         is EditIntent.BalanceDivider -> NoticeKind.CHANGED
+
+        // You see these happen, and the edge has their Undo.
+        is EditIntent.Arrange, is EditIntent.VisitSet, is EditIntent.NewSet, is EditIntent.CloseSet, is EditIntent.MoveSet,
+        is EditIntent.CloseApp, is EditIntent.TakeBack -> null
 
         is EditIntent.SetShapeArrangement -> NoticeKind.CHANGED
         is EditIntent.UseLayout -> NoticeKind.CHANGED.takeIf { intent.announce }
@@ -1021,7 +1031,9 @@ class HomeController(
             editor.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, update.name) }
         }
         val car = carKeyOf(editor)
-        val result = screens.submit(car, translator.request(intent, editor.live.revision, source))
+        val before = editor.live
+        val result = screens.submit(car, translator.request(intent, before.revision, source))
+        if (result is EditResult.Committed) offerUndo(editor, intent, before)
         when (result) {
             is EditResult.Rejected -> if (announceRejection) {
                 // A drag produces many requests; say a repeated reason once (the same kind with the same sentence).
@@ -1059,6 +1071,40 @@ class HomeController(
         }
         sync()
         return result
+    }
+
+    /** What was closed on a display and goes on out of sight, and the wait for the end of its Undo. */
+    private class Closing(val panes: List<Pane>, val wait: Job)
+
+    private val closing = HashMap<AppDisplay, Closing>()
+
+    /**
+     * The edge offers Undo for what has opened, closed or changed place, for a few seconds. An app that was closed is kept until then, so
+     * that it comes back as it was.
+     */
+    private fun offerUndo(editor: ScreenEditor, intent: EditIntent, before: ScreenDocument) {
+        val on = displayOf(editor)
+        val now = editor.live
+        closing.remove(on)?.wait?.cancel()
+        val changed = intent is ArrangeIntent && intent !is EditIntent.TakeBack && intent !is EditIntent.VisitSet &&
+                before.allSets.map { it.id to it.layout.arrangementFor(profile.shape).places() } !=
+                now.allSets.map { it.id to it.layout.arrangementFor(profile.shape).places() }
+        val offer = if (changed) UndoOffer(before.revision, now.revision) else null
+        (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = offer) }
+        if (offer == null) return
+        val open = now.openPanes.map { it.id }.toSet()
+        closing[on] = Closing(before.openPanes.filter { it.id !in open }, scope.launch(worker) {
+            delay(UNDO_MILLIS)
+            closing.remove(on)
+            (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = null) }
+            sync()
+        })
+    }
+
+    /** Which window is where, whatever its size. */
+    private fun LayoutNode.places(): Any = when (this) {
+        is LayoutNode.Leaf -> pane
+        is LayoutNode.Split -> axis to children.map { it.places() }
     }
 
     private fun carKeyOf(editor: ScreenEditor): String? = car?.takeIf { it.editor === editor }?.key
@@ -1169,11 +1215,12 @@ class HomeController(
 
     private fun follow(editor: ScreenEditor?, on: AppDisplay) {
         val live = editor?.live
-        appPanes.follow(live, on)
+        appPanes.follow(live, on, closing[on]?.panes.orEmpty())
         // Back and the keyboard must not go to an app nobody can see.
         val focused = appPanes.focused(on) ?: return
         val full = live?.fullscreen
-        if (live?.layout?.isMinimized(focused) == true || (full != null && focused != full)) appPanes.clearFocus(on)
+        val shown = live?.layout?.shownPanes.orEmpty().any { it.id == focused }
+        if (!shown || (full != null && focused != full)) appPanes.clearFocus(on)
     }
 
     private fun publish(ui: MutableStateFlow<HomeUiState>, editor: ScreenEditor) {
@@ -1255,6 +1302,9 @@ class HomeController(
     ).distinctBy { Triple(it.widthPx, it.heightPx, it.densityDpi) }
 
     companion object {
+        /** How long the edge offers Undo. */
+        const val UNDO_MILLIS: Long = 5_000
+
         /** `:core`'s car presets: they can be arranged for, and an edit that makes a layout too small for one says so. */
         val CAR_TARGETS: Map<ArrangeTarget, DisplayProfile> =
             mapOf(ArrangeTarget.WIDE_CAR to DisplayProfiles.WIDE_CAR, ArrangeTarget.COMPACT_CAR to DisplayProfiles.COMPACT)

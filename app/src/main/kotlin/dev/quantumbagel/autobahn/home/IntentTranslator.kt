@@ -20,6 +20,13 @@ class IntentTranslator(private val newRequestId: () -> String) {
         is EditIntent.MoveDivider -> EditOp.ResizeDivider(intent.divider, intent.deltaDp)
         is EditIntent.BalanceDivider -> EditOp.BalanceDivider(intent.divider)
         is EditIntent.ClosePane -> EditOp.ClosePane(intent.pane)
+        is EditIntent.Arrange -> EditOp.Arrange(intent.root, intent.new, intent.ground, intent.set)
+        is EditIntent.VisitSet -> EditOp.VisitSet(intent.set)
+        is EditIntent.NewSet -> EditOp.NewSet(intent.content, intent.shown)
+        is EditIntent.CloseSet -> EditOp.CloseSet(intent.set)
+        is EditIntent.MoveSet -> EditOp.MoveSet(intent.set, intent.to)
+        is EditIntent.CloseApp -> EditOp.CloseApp(intent.pane)
+        is EditIntent.TakeBack -> EditOp.RestoreRevision(intent.offer.before)
         EditIntent.AddWindow -> EditOp.AddPane(dev.quantumbagel.autobahn.core.screen.PaneContent.Empty)
         is EditIntent.Fullscreen -> EditOp.Fullscreen(intent.pane)
         EditIntent.ExitFullscreen -> EditOp.ExitFullscreen
@@ -58,6 +65,8 @@ class IntentTranslator(private val newRequestId: () -> String) {
     private fun shownRevision(intent: EditIntent): Long? = when (intent) {
         is EditIntent.MoveDivider -> intent.shownRevision
         is EditIntent.BalanceDivider -> intent.shownRevision
+        is EditIntent.Arrange -> intent.shownRevision
+        is EditIntent.TakeBack -> intent.offer.at
         else -> null
     }
 }

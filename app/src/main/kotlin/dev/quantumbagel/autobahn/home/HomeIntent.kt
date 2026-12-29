@@ -272,6 +272,33 @@ sealed interface EditIntent : HomeIntent {
 
     data class ClosePane(val pane: PaneId) : EditIntent
 
+    /**
+     * The windows of [root], and only those, in [set], or in the one on screen: what a line, a hand or a tap came to. [new] is what is not
+     * open yet. Refused when the layout is not the one of [shownRevision] any more.
+     */
+    data class Arrange(
+        val root: dev.quantumbagel.autobahn.core.screen.LayoutNode,
+        val new: Map<PaneId, PaneContent> = emptyMap(),
+        val ground: PaneId? = null,
+        val set: Int? = null,
+        val shownRevision: Long,
+    ) : ArrangeIntent
+
+    data class VisitSet(val set: Int) : ArrangeIntent
+
+    data class NewSet(val content: PaneContent, val shown: Boolean = true) : ArrangeIntent
+
+    /** Its apps stay open. */
+    data class CloseSet(val set: Int) : ArrangeIntent
+
+    data class MoveSet(val set: Int, val to: Int) : ArrangeIntent
+
+    /** Closes an app in every set. It goes on out of sight until Undo has gone. */
+    data class CloseApp(val pane: PaneId) : ArrangeIntent
+
+    /** Undo as the edge offers it for a few seconds ([UndoOffer]): the display as it was before that one change. */
+    data class TakeBack(val offer: UndoOffer) : ArrangeIntent
+
     /** A new empty window at the end of the layout, to fill next. */
     data object AddWindow : EditIntent
 

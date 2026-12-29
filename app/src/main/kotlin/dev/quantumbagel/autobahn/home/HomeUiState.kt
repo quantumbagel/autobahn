@@ -46,6 +46,12 @@ fun ScreenDocument.minimizedSlots(solver: LayoutSolver, profile: DisplayProfile)
 }
 
 /**
+ * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
+ * [before]. Sizes and going to another set are not offered, and any other change ends it.
+ */
+data class UndoOffer(val before: Long, val at: Long)
+
+/**
  * Everything one display draws, immutable: there is one of these for the phone and one for the car. [document] is the live
  * document of that display's editor. On the phone it is null only before the store has been read, which happens before
  * anything optional starts, and it is the car's while the phone arranges for the connected car. On the car it is null while
@@ -68,6 +74,8 @@ data class HomeUiState(
     val notice: Notice? = null,
     val storeNotice: Notice? = null,
     val undoAvailable: Boolean = false,
+    /** What can be taken back on the edge at this moment. */
+    val offer: UndoOffer? = null,
     val unsaved: Boolean = false,
     val savedScreens: List<NamedScreen> = emptyList(),
     val drive: DriveStatus = DriveStatus(restricted = false, summary = "", simulated = false),

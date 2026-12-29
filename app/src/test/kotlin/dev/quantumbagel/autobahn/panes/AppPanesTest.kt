@@ -9,8 +9,12 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
+import dev.quantumbagel.autobahn.core.screen.lastSet
+import dev.quantumbagel.autobahn.core.screen.openPanes
+import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.NoticeKind
@@ -27,6 +31,7 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -80,6 +85,37 @@ class AppPanesTest {
         assertEquals(PaneState.INTERACTIVE, f.slot().state)
         assertEquals(EditOutcome.AllAppeared(f.lastRequestId(), setOf(clock)), editor.outcome(f.lastRequestId()))
         assertNotEquals(NoticeKind.PANE_FAILED, f.state.notice?.kind)
+    }
+
+    @Test
+    fun aClosedAppGoesOnUntilUndoHasGoneAndOneAppRunsOnceInAllSets() = runTest {
+        val f = home()
+        val maps = PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")
+        f.send(EditIntent.NewSet(maps), EditIntent.NewSet(music))
+        runCurrent()
+        val id = f.state.document!!.paneIdFor(music)
+        val running = f.slot(id)
+        f.event(HostState.Interactive(7, "com.example.music/.Main"), running)
+        f.send(EditIntent.VisitSet(f.state.document!!.lastSet!!.id))
+        runCurrent()
+        assertEquals("out of sight in another set it is the same attempt", running.generation, f.slot(id).generation)
+        assertNull("going somewhere is nothing to take back", f.state.offer)
+
+        f.send(EditIntent.CloseApp(id))
+        runCurrent()
+        assertTrue(f.state.document!!.openPanes.none { it.id == id })
+        assertEquals("closed, but still running", running.generation, f.controller.apps.value[running.number])
+        f.send(EditIntent.TakeBack(f.state.offer!!))
+        runCurrent()
+        assertEquals("Undo brings back the very same one", running.number to running.generation, f.slot(id).let { it.number to it.generation })
+        assertNull(f.state.offer)
+
+        f.send(EditIntent.CloseApp(id))
+        runCurrent()
+        advanceTimeBy(HomeController.UNDO_MILLIS + 1)
+        runCurrent()
+        assertNull("its time is up", f.state.offer)
+        assertFalse("and now the app is closed", running.number in f.controller.apps.value)
     }
 
     @Test
