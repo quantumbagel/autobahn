@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  * Without [textEntry] nothing can be named.
  */
 @Composable
-internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Boolean, typingBlocked: String?, onIntent: (HomeIntent) -> Unit) {
+internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Boolean, typingBlocked: String?, onHome: () -> Unit, onIntent: (HomeIntent) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val doc = ui.document
@@ -75,7 +75,7 @@ internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Bo
                 leading = { LayoutDrawing(container, screen.layout, doc?.rail ?: RailConfig(), ui.profile) },
             )
             if (open == screen.name) {
-                PrimaryButton(stringResource(R.string.layouts_open), { onIntent(EditIntent.SwitchTo(screen.name)) }, Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(R.string.layouts_open), { onIntent(EditIntent.SwitchTo(screen.name)); onHome() }, Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                     if (textEntry) SecondaryButton(
                         stringResource(R.string.screens_rename_confirm), { naming = Naming(screen.name, screen.name) }, Modifier.weight(1f), icon = R.drawable.ic_edit,

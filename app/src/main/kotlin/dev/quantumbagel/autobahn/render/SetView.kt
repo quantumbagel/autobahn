@@ -150,7 +150,7 @@ internal fun SetPicture(
 }
 
 /** An app's last picture in a window that may have another shape by now: as large as fills it, from the corner the eye starts at. */
-private fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
+internal fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
     val radius = androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx())
     if (picture == null) return drawRoundRect(paper, at.topLeft, at.size, radius)
     clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(at, radius)) }) {

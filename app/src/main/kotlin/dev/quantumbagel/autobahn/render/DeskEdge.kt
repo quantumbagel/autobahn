@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -39,11 +40,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quantumbagel.autobahn.R
@@ -238,12 +242,24 @@ private fun label(edge: EdgeState, place: EdgePlace): String = when (place) {
 private fun Glyph(@DrawableRes icon: Int, ink: Color, vertical: Boolean) =
     Icon(painterResource(icon), null, Modifier.size(if (vertical) 26.dp else 22.dp), ink)
 
-/** As large as fits, never broken inside a word where there is another way, and not smaller than can be read. */
+/** As large as fits without breaking a word, and not smaller than can be read. */
+private data class WholeWords(val least: Float, val most: Float) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = most
+        while (size > least) {
+            val laid = performLayout(constraints, text, size.sp)
+            if (!laid.hasVisualOverflow && laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth) break
+            size -= 1f
+        }
+        return maxOf(size, least).sp
+    }
+}
+
 @Composable
-private fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.8f, lines: Int = 1) = BasicText(
+private fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.66f, lines: Int = 1) = BasicText(
     text, maxLines = lines, overflow = TextOverflow.Ellipsis,
     style = TextStyle(color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
-    autoSize = TextAutoSize.StepBased(minOf(least, size).sp, size.sp, 1.sp),
+    autoSize = remember(least, size) { WholeWords(minOf(least, size), size) },
 )
 
 private fun Double.em() = androidx.compose.ui.unit.TextUnit(toFloat(), androidx.compose.ui.unit.TextUnitType.Em)

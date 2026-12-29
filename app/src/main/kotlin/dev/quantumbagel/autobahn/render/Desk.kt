@@ -55,6 +55,9 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
         internal set
     internal var grabbedAt = line.at
 
+    /** The windows this line brings back that aren't on screen yet. */
+    val coming: List<PaneId> = from.tree.leaves().let { here -> rests.flatMap { it.next.tree.leaves() }.distinct().filter { it !in here } }
+
     val range: ClosedFloatingPointRange<Double> get() = rests.first().at..rests.last().at
 
     fun poses(): Map<PaneId, RectDp> = rules.pulled(from, line, at.value)

@@ -3,10 +3,14 @@ package dev.quantumbagel.autobahn.render
 
 import android.graphics.Rect as PixelRect
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,6 +43,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
@@ -167,13 +173,17 @@ internal fun DeskWindow(
                     )
                 }
 
+                // A picture of the desk says which app it is, as the set view does.
+                app != null && app.show != AppPaneShow.ELSEWHERE && app.show != AppPaneShow.STARTING -> Column(
+                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                ) {
+                    AppFace(kind.packageName, environment.images, 72.dp)
+                    Text(app.label, style = MaterialTheme.typography.headlineSmall, color = palette.onSurface.toColor(), textAlign = TextAlign.Center, maxLines = 2)
+                }
+
                 app != null -> ExplainedPane(
                     app.label,
-                    when (app.show) {
-                        AppPaneShow.ELSEWHERE -> app.elsewhereLabel ?: stringResource(R.string.app_pane_elsewhere)
-                        AppPaneShow.STARTING -> stringResource(R.string.app_pane_starting)
-                        else -> stringResource(R.string.app_pane_preview)
-                    },
+                    if (app.show == AppPaneShow.STARTING) stringResource(R.string.app_pane_starting) else app.elsewhereLabel ?: stringResource(R.string.app_pane_elsewhere),
                     R.drawable.ic_window,
                 )
 

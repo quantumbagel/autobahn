@@ -18,9 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layoutId
@@ -99,5 +101,35 @@ internal fun PulledWindow(pull: Pull, images: DashboardImages, words: String, fu
             }.clip(RoundedCornerShape(14.dp)).background(field).padding(horizontal = 14.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor(), maxLines = 1,
         )
+    }
+}
+
+/** A window that a line brings back, until the app itself is there: how it looked last, or which app it is. */
+@Composable
+internal fun ComingWindow(id: PaneId, app: PaneContent?, desk: Desk, content: RectDp, last: Pictures.Picture?, images: DashboardImages) {
+    val palette = LocalPalette.current
+    val paper = palette.surface.toColor()
+    val field = palette.background.toColor()
+    Box(
+        Modifier.layoutId(content).clearAndSetSemantics { }.clipToBounds().drawBehind {
+            val r = desk.pose(id) ?: return@drawBehind
+            if (r.width < 1 || r.height < 1) return@drawBehind
+            val at = Rect(Offset(((r.x - content.x) * density).toFloat(), ((r.y - content.y) * density).toFloat()), Size((r.width * density).toFloat(), (r.height * density).toFloat()))
+            picture(at, last, paper)
+            val shade = desk.shade(id)
+            if (shade > 0.004f) drawRect(field.copy(alpha = shade), at.topLeft, at.size)
+        },
+    ) {
+        if (last == null && app != null) Column(
+            Modifier.graphicsLayer {
+                val r = desk.pose(id) ?: return@graphicsLayer
+                translationX = ((r.x - content.x + r.width / 2) * density).toFloat() - size.width / 2
+                translationY = ((r.y - content.y + r.height / 2) * density).toFloat() - size.height / 2
+            },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ContentIcon(app, images, 72.dp)
+            Text(nameOf(app), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor())
+        }
     }
 }

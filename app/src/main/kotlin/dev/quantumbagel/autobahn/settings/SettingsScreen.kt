@@ -128,12 +128,12 @@ fun SettingsScreen(
                                 profilePackage = packageName
                                 onOpen(SettingsPage.APP_PROFILE_EDITOR)
                             },
+                            onHome = onExit,
                         )
                     }
                 }
             }
         }
-        // The Layouts page's "Save as" opens the same sheet Home uses.
     }
 }
 
@@ -323,6 +323,7 @@ private fun PageFor(
     onRunSetup: () -> Unit,
     profilePackage: String?,
     onEditProfile: (String) -> Unit,
+    onHome: () -> Unit,
 ) {
     val onIntent: (HomeIntent) -> Unit = { container.controller.onIntent(it) }
     val title = stringResource(SettingsLabels.title(page))
@@ -334,7 +335,7 @@ private fun PageFor(
         SettingsPage.APPEARANCE -> scrolling { AppearancePage(ui, container, onIntent) }
         SettingsPage.DASHBOARD -> scrolling { DashboardPage(ui, container, onOpen) }
         SettingsPage.RAIL_POSITION -> scrolling { RailPositionPage(ui, container, onIntent) }
-        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onIntent) }
+        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onHome, onIntent) }
 
         SettingsPage.BACKUP -> scrolling { BackupPage(container, ui) }
         SettingsPage.APPS -> scrolling { AppsPage(container, restricted = ui.drive.homeRestricted, onOpen) }

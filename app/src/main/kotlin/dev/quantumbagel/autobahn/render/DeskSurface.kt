@@ -181,11 +181,13 @@ fun DeskSurface(
             fun named(it: PaneContent) = it.named(apps.names)
             fun name(id: PaneId) = content[id]?.let(::named).orEmpty()
 
-            /** The apps on screen get another size behind a picture of the old one, which stays where it is until they are ready. */
-            suspend fun hold() = coroutineScope {
+            /** The apps on screen, and those that [come], get another size behind a picture of the old one, which stays until they are ready. */
+            suspend fun hold(come: Collection<PaneId> = emptyList()) = coroutineScope {
                 val flip = !rules.room.edge.before
+                // What leaves now is seen again as it looked, when something brings it back.
+                launch { pictures.take(views) { places[it]?.width } }
                 views.toMap().map { (id, view) ->
-                    async { if (id in places) view.prepareResize(animate = !still, if (flip) 1f else 0f, 0f, inPlace = true) }
+                    async { if (id in places || id in come) view.prepareResize(animate = !still, if (flip) 1f else 0f, 0f, inPlace = true) }
                 }.awaitAll()
             }
 
@@ -194,7 +196,7 @@ fun DeskSurface(
                 if (to.next.tree == r.from.tree) return
                 val next = plans.arrange(doc, to.next, emptyMap(), null)
                 scope.launch {
-                    hold()
+                    hold(to.next.tree.leaves())
                     send(next)
                 }
             }
@@ -218,6 +220,7 @@ fun DeskSurface(
                     if (alone != null) return visit(alone.id)
                     scope.launch {
                         pictures.take(views) { places[it]?.width }
+                        hold(listOf(doc.paneIdFor(app)))
                         send(EditIntent.NewSet(app))
                         strip.near()
                     }
@@ -229,7 +232,7 @@ fun DeskSurface(
                     else -> {
                         strip.near()
                         scope.launch {
-                            hold()
+                            hold(listOf(doc.paneIdFor(app)))
                             send(going)
                         }
                     }
@@ -262,13 +265,14 @@ fun DeskSurface(
                     strip.atOnce = true
                     scope.launch {
                         pictures.take(views) { places[it]?.width }
+                        hold(listOf(hand.id))
                         send(EditIntent.NewSet(hand.content))
                     }
                     return
                 }
                 desk.remember(current, hand.seat.next)
                 scope.launch {
-                    hold()
+                    hold(listOf(hand.id))
                     send(plans.arrange(doc, hand.seat.next, mapOf(hand.id to hand.content), null))
                 }
             }
@@ -303,7 +307,7 @@ fun DeskSurface(
                 if (choice.on) return
                 desk.remember(current, choice.next)
                 scope.launch {
-                    hold()
+                    hold(choice.next.tree.leaves())
                     send(plans.arrange(doc, choice.next, emptyMap(), null))
                 }
             }
@@ -365,7 +369,7 @@ fun DeskSurface(
                 aim.set?.let { desk.remember(it, next) }
                 plates[aim.set]?.settle(rules.places(next), !still)
                 scope.launch {
-                    if (aim.set == current) hold()
+                    if (aim.set == current) hold(listOf(hand.id))
                     send(plans.arrange(doc, next, mapOf(hand.id to hand.content), aim.set))
                     // Its windows get their new size under the picture, which goes when they are ready.
                     delay(if (aim.set == current && !still) SETTLED_MS else 0)
@@ -417,6 +421,9 @@ fun DeskSurface(
                                     onGone = { if (asked === page) asked = null }, { choose(it) },
                                 )
                             }
+                        }
+                        desk.run?.coming?.forEach { id ->
+                            if (id !in places) key(id.value, "coming") { ComingWindow(id, content[id], desk, model.content, pictures[id], environment.images) }
                         }
                         if (standing != null && interactive && !away) {
                             val target = if (car) Dash.CAR_TARGET else LINE_TARGET
