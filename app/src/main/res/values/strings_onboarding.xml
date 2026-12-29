@@ -28,19 +28,4 @@
     <string name="car_setup_untested">Experimental. Not yet tested in a real car.</string>
 
     <!-- Step 3: a starting layout. -->
-    <string name="layout_step_title">Pick a starting layout</string>
-    <string name="layout_step_home">Open Home</string>
-    <!-- Optional pages; Back returns to this step with the choice kept. -->
-    <string name="layout_step_assistant">Set up assistant</string>
-    <string name="layout_step_more">More options</string>
-    <string name="layout_keep">Keep my current layout</string>
-    <string name="starter_navigation_media">Navigation and media</string>
-    <string name="starter_navigation_media_detail">Destinations beside what\'s playing</string>
-    <string name="starter_clock_media">Clock and media</string>
-    <string name="starter_media_vehicle">Media and vehicle</string>
-    <string name="starter_media_vehicle_detail">What\'s playing, speed and trip</string>
-    <string name="starter_two_apps">Two apps</string>
-    <string name="starter_one_app">One app</string>
-    <string name="starter_custom">Custom</string>
-    <string name="starter_custom_detail">Start in the layout editor</string>
 </resources>

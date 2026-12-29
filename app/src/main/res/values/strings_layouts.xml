@@ -1,40 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="notice_too_small_compact">It\'s too small for a compact car.</string>
-    <string name="notice_too_small_wide">It\'s too small for a wide car.</string>
-    <string name="notice_too_small_cars">It\'s too small for car displays.</string>
 
-    <string name="layout_changed">%1$s: unsaved changes</string>
-    <string name="layout_update_saved">Update layout</string>
-    <string name="layout_discard_changes">Discard changes</string>
-    <string name="layout_update">Update</string>
-    <string name="layout_update_to">Update %1$s to what\'s on screen</string>
-    <string name="layout_revert">Discard</string>
-    <string name="layout_revert_to">Discard changes to %1$s</string>
-    <string name="screens_active_changed">Unsaved changes</string>
     <string name="notice_updated">%1$s updated</string>
     <string name="notice_reverted">Back to the saved %1$s</string>
-    <string name="notice_switched_changed">Switched to %1$s. Your changes to %2$s weren\'t saved</string>
-    <string name="notice_switched_unsaved">Switched to %1$s. The previous layout wasn\'t saved</string>
 
     <!-- A saved layout named after its windows: "Maps and Music", "Maps, Music and Clock". -->
     <string name="layout_name_and">%1$s and %2$s</string>
     <string name="layout_name_comma">%1$s, %2$s</string>
     <string name="layout_name_plain">My layout</string>
-    <string name="layout_save_as">Save as new layout: %1$s</string>
-    <string name="layout_rename_on_phone">Rename it on your phone.</string>
 
     <!-- A window whose app can not run here. -->
     <string name="window_not_installed">%1$s isn\'t installed</string>
     <string name="window_install">Install</string>
-    <string name="window_choose">Choose another</string>
     <string name="window_on_phone">The app store opens on your phone.</string>
     <string name="window_no_store">No app store found to install %1$s.</string>
     <string name="notice_switch_refused">Couldn\'t open %1$s. %2$s</string>
 
     <!-- What a tile shows. -->
-    <string name="tile_settings">Tile settings</string>
     <string name="tile_setting_reading">Reading</string>
     <string name="tile_setting_reading_absent">Your car isn\'t sending this now.</string>
     <string name="signal_parking_brake">Parking brake</string>
@@ -74,6 +57,4 @@
     <string name="known_displays_detail">Autobahn warns you when a layout gets too small for one of these cars. Removing a car also deletes its own layout.</string>
     <string name="known_displays_size">%1$s × %2$s dp</string>
     <string name="known_displays_forget">Remove %1$s</string>
-    <!-- Beside the car display's Undo, which otherwise stays until the next change. -->
-    <string name="car_undo_close">Hide Undo</string>
 </resources>

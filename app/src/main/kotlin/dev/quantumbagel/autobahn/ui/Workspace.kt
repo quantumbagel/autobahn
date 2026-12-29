@@ -28,6 +28,7 @@ import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
+import dev.quantumbagel.autobahn.render.DeskAsk
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,10 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     var talkOut by mutableStateOf(false)
     var bannerDetail by mutableStateOf(false)
 
+    /** The set view is open, and what else of the app asks of it. */
+    var far = false
+    var ask by mutableStateOf<DeskAsk?>(null)
+
     /** One step back inside the open notification (from the answer to its options), or null when Back closes it. */
     var bannerBack: (() -> Unit)? = null
 
@@ -79,6 +84,10 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
 
         center -> {
             center = false; true
+        }
+
+        far -> {
+            ask = DeskAsk(false); true
         }
 
         else -> false

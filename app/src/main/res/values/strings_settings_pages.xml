@@ -14,8 +14,6 @@
     <string name="settings_page_backup">Backup &amp; restore</string>
 
     <string name="settings_rail_position">Rail position</string>
-    <string name="settings_rail_hide">Hide the rail for full screen apps</string>
-    <string name="settings_rail_hide_detail">Tap or swipe its edge to show it. An app\'s own default comes first.</string>
     <string name="settings_rail_auto_detail">On the side in landscape, at the bottom in portrait.</string>
     <string name="settings_rail_car">Each car keeps its own rail position. Change it in Overview on the car display.</string>
     <!-- Read by screen readers in place of the drawing. %1$s: Left, Right, Top or Bottom. -->

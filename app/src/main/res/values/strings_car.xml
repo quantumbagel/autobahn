@@ -3,10 +3,8 @@
 <!-- The Car page (connection, car, Park detection) and the car display's own short sentences. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Used outside the Car page -->
-    <string name="car_type_on_phone">Enter a name on your phone.</string>
     <string name="car_source_usb">USB</string>
     <string name="profile_car_screen">Car display</string>
-    <string name="car_too_small">This layout doesn\'t fit this display. %1$s Tap Edit layout on your phone.</string>
 
     <!-- Status -->
     <string name="car_link_title">Connection</string>

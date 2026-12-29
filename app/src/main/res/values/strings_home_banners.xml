@@ -38,7 +38,6 @@
     <string name="home_banner_media_title">Media notification access (optional)</string>
     <string name="home_banner_media_detail">Only lets the media tile show and control what’s playing. It doesn’t read notifications or turn on banners. Not needed if you allow Autobahn Home banners.</string>
     <string name="home_banner_center">Notifications</string>
-    <string name="home_banner_clear">Clear all</string>
     <string name="home_banner_empty">No recent notifications</string>
     <string name="home_banner_set_up">Set up notifications</string>
     <string name="home_banner_now">Now</string>

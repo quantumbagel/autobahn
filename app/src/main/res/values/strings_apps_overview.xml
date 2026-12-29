@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Section labels in Apps and Overview. -->
-<resources>
-    <string name="launcher_open_windows">Open windows</string>
-</resources>

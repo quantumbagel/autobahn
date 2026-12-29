@@ -57,6 +57,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +96,8 @@ internal class SetActions(
     /** What the knob does by being held on an app or a set. */
     val holdApp: (DeskApp) -> Unit,
     val holdSet: (Int) -> Unit,
+    /** The app the knob holds. A press on a set, or on New set, puts it there. */
+    val taken: DeskApp? = null,
 )
 
 internal const val HEAD_DP = 60.0
@@ -176,7 +180,8 @@ internal fun SetView(
     strip: Strip, plan: FarPlan, run: AppRun, apps: DeskApps, sets: List<AppSet>, plates: Map<Int, List<PaneContent>>, images: DashboardImages, carry: Carry?,
     actions: SetActions, target: Double, modifier: Modifier = Modifier,
 ) {
-    Desktop(modifier) {
+    val title = stringResource(R.string.sets_view)
+    Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }) {
         for (set in sets) key(set.id) { SetMarks(set, plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target) }
         Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null))
         if (strip.listing) OpenApps(strip, plan, run, apps.all.filter { it.open }, images, carry, actions)
@@ -293,9 +298,10 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         val to = if (plan.dock == DockPosition.START) maxOf(start - strip.run.value.coerceAtLeast(0.0), minOf(start, c.x + 124)) else mix(start, c.x + 124, gone().toDouble())
         translationX = ((to - start) * density).toFloat()
     }
-    if (strip.picking) Box(
+    val taken = actions.taken
+    if (strip.picking || taken != null) Box(
         Modifier.layoutId(RectDp(start, y, 220.0, HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp), contentAlignment = Alignment.CenterStart,
-    ) { Text(stringResource(R.string.sets_pick), style = large, color = ink) }
+    ) { Text(if (taken == null) stringResource(R.string.sets_pick) else stringResource(R.string.sets_put, taken.label), style = large, color = ink, maxLines = 1) }
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open
         Pressed(
@@ -356,7 +362,7 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat() }) {
             for (cell in run.cells) key(cell.app.key) {
                 val app = cell.app
-                val lifted = carry?.held == true && carry.content.key == app.key
+                val lifted = (carry?.held == true && carry.content.key == app.key) || actions.taken?.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
                     Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f },

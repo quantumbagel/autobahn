@@ -176,14 +176,17 @@ class RenderModelMapper(private val solver: LayoutSolver) {
     }
 
     /**
-     * The apps that are open and not in the set on screen, each at the place it comes back to, so that it stays composed and is not
-     * laid out again on the way: in the last set if it is in that, else in the first that has it, else anywhere.
+     * Every app that is open and not on screen, as it is laid out in the set that has it, or as it was [seen] last. One that rests in no set
+     * keeps its size too: an app that isn't looked at has no reason to be laid out again.
      */
-    internal fun outOfSight(doc: ScreenDocument, profile: DisplayProfile): List<PaneModel> {
-        val shown = doc.layout.shownPanes.map { it.id }.toMutableSet()
-        val sets = listOfNotNull(doc.lastSet) + doc.sets.others
-        return sets.distinct().flatMap { set -> build(doc.copy(layout = set.layout, fullscreen = null), profile).panes }
-            .filter { it.kind is PaneKind.App && shown.add(it.id) }
+    internal fun outOfSight(doc: ScreenDocument, profile: DisplayProfile, seen: Map<PaneId, PaneModel> = emptyMap()): List<PaneModel> {
+        val shown = build(doc, profile).panes.map { it.id }.toMutableSet()
+        val sets = listOf(doc.layout.restored()) + (listOfNotNull(doc.lastSet) + doc.sets.others).map { it.layout.restored() }.distinct()
+        val inSets = sets.flatMap { build(doc.copy(layout = it, fullscreen = null), profile).panes }
+        val resting = doc.sets.resting.mapNotNull { pane ->
+            seen[pane.id] ?: build(doc.copy(layout = ScreenLayout.single(pane), fullscreen = null), profile).panes.singleOrNull()
+        }
+        return (inSets + resting).filter { it.kind is PaneKind.App && shown.add(it.id) }
     }
 
     /**

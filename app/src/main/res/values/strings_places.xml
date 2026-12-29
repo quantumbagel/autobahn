@@ -11,7 +11,6 @@
     <string name="places_map_app_detail">A map window on the same display comes first.</string>
 
     <!-- The next turn of a route a map app is running. %1$s: the distance to it, %2$s: what to do or the road. -->
-    <string name="turn_spoken">In %1$s: %2$s</string>
     <string name="turn_arrival">Arrive %1$s</string>
     <string name="turn_setting">Show the next turn</string>
     <string name="turn_setting_detail">Shows directions, distance and ETA from map notifications in Navigation and over full-screen apps, even when locked.</string>

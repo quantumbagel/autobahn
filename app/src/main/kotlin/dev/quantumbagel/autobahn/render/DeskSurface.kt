@@ -112,6 +112,8 @@ fun DeskSurface(
     onOwn: (String) -> Boolean = { false },
     onEdge: (EdgePlace) -> Unit = {},
     onPage: (EdgePlace) -> Boolean = { false },
+    /** The set view opened or closed, whoever did it. */
+    onFar: (Boolean) -> Unit = {},
     onUndo: () -> Unit = {},
 ) {
     val doc = state.document
@@ -151,6 +153,7 @@ fun DeskSurface(
         desk.settle(places, animate = !still && desk.ready && !visited) { id, r -> pull?.takeIf { it.id == id }?.rect ?: model.rail.beyond(r) }
         pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
         pictures.keep(doc.openPanes.map { it.id }.toSet())
+        doc.revision
     }
     val line = desk.run
     if (line != null && !line.held && !line.at.moving && desk.pending == null) SideEffect { desk.arrive(places) }
@@ -277,8 +280,9 @@ fun DeskSurface(
                 scope.launch { pictures.take(views) { places[it]?.width } }
             }
             LaunchedEffect(ask) { ask?.let { see(it.open) } }
-            if (interactive && !car) BackHandler(strip.open) { see(false) }
-
+            val far by rememberUpdatedState(onFar)
+            LaunchedEffect(strip) { snapshotFlow { strip.open }.collect { far(it) } }
+            
             var asked by remember(desk) { mutableStateOf<Asked?>(null) }
             asked?.let { if (it.revision != doc.revision || strip.away || edge.open) SideEffect { it.leaving = true } }
 
@@ -325,6 +329,24 @@ fun DeskSurface(
                 }
             }
 
+            /** Taken up with the knob: turning goes through the sets, a press puts it there, and Back puts it back. */
+            var byKnob by remember(desk) { mutableStateOf<DeskApp?>(null) }
+
+            fun put(app: DeskApp, key: Int?) {
+                byKnob = null
+                val id = doc.paneIdFor(app.content)
+                val from = key?.let(standings::get)
+                if (key == null || from == null) return send(EditIntent.NewSet(app.content, shown = false))
+                val base = rules.without(from, id)?.takeIf { id in from.tree.leaves() } ?: from
+                if (id in base.tree.leaves()) return
+                val next = rules.seat(base, id).next
+                desk.remember(key, next)
+                send(plans.arrange(doc, next, mapOf(id to app.content), key))
+            }
+
+            if (interactive && !car) BackHandler(strip.open) { if (byKnob != null) byKnob = null else see(false) }
+            if (byKnob != null && !strip.open) SideEffect { byKnob = null }
+
             fun drop(hand: Carry, cancelled: Boolean) {
                 hand.held = false
                 val aim = hand.aim.takeUnless { cancelled }
@@ -370,7 +392,12 @@ fun DeskSurface(
                     val away = strip.away
                     val asPicture = pictured || lifted != null
                     Desktop(Modifier.fillMaxSize().setHands(hands, interactive)) {
-                        val parked = if (interactive) remember(doc, profile) { environment.mapper.outOfSight(doc, profile) } else emptyList()
+                        // Every other app that is open goes on out of sight, at the size it had.
+                        val seen = remember(desk) { mutableMapOf<PaneId, PaneModel>() }
+                        val parked = if (interactive) remember(model) {
+                            model.panes.forEach { seen[it.id] = it }
+                            environment.mapper.outOfSight(doc, profile, seen)
+                        } else emptyList()
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
@@ -407,7 +434,10 @@ fun DeskSurface(
                                 val over = aim?.takeIf { it.set == key && it.next != null }
                                 val at = over?.next ?: standings[key]
                                 val plate = plates.getOrPut(key) { Plate(desk.glides) }
-                                remember(at, rules) { at?.let { plate.settle(rules.places(it), !still && plate.poses.isNotEmpty()) } }
+                                remember(at, rules) {
+                                    at?.let { plate.settle(rules.places(it), !still && plate.poses.isNotEmpty()) }
+                                    plate
+                                }
                                 key(key) {
                                     SetPicture(
                                         plate, { if (it == hand?.id) hand.content else content[it] }, pictures, environment.images, plan, strip, key,
@@ -421,10 +451,12 @@ fun DeskSurface(
                             strip, plan, run, apps, if (bare) emptyList() else sets,
                             remember(sets, aim) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }, environment.images, hand,
                             SetActions(
-                                visit = ::visit, closeSet = { send(EditIntent.CloseSet(it)) },
+                                visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
+                                closeSet = { send(EditIntent.CloseSet(it)) },
                                 app = { if (!onOwn(it.key)) open(it.content) },
                                 closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
                                 newSet = {
+                                    byKnob?.let { return@SetActions put(it, null) }
                                     strip.picking = !strip.picking
                                     strip.listing = false
                                 },
@@ -435,7 +467,15 @@ fun DeskSurface(
                                     strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
                                 },
                                 sets = { strip.run.to(0.0) },
-                                holdApp = {}, holdSet = {},
+                                holdApp = { if (!it.own) byKnob = it },
+                                // Held on a set, it goes one place down, and from the last to the first.
+                                holdSet = { key ->
+                                    val to = (strip.index(key) + 1) % strip.order.size
+                                    strip.reorder(key, to)
+                                    strip.show(key, plan)
+                                    send(EditIntent.MoveSet(key, to))
+                                },
+                                taken = byKnob,
                             ),
                             if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
                         )

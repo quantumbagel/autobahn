@@ -140,7 +140,7 @@ internal fun Outcome.words(res: Resources, name: (PaneId) -> String): String {
 }
 
 internal fun Lack.words(res: Resources, name: (PaneId) -> String): String = when (this) {
-    is Lack.Full -> res.getString(R.string.desk_full, most)
+    is Lack.Full -> res.getQuantityString(R.plurals.desk_full, most, most)
     is Lack.NoRoom -> res.getString(
         when (side) {
             Side.START -> if (another) R.string.desk_no_more_left else R.string.desk_no_room_left

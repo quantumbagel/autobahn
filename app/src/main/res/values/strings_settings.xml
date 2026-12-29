@@ -144,21 +144,4 @@
     <string name="thirdparty_shizuku">Shizuku API</string>
     <string name="thirdparty_mit">MIT License</string>
 
-    <!-- Used by Home: the arrange bar while editing, and the fit notice. -->
-    <string name="arrange_phone">This device</string>
-    <string name="arrange_wide_car">Wide car</string>
-    <string name="arrange_compact_car">Compact car</string>
-    <string name="arrange_preset">%1$s, %2$s × %3$s dp. Save as keeps the layouts for every display under one name.</string>
-    <string name="arrange_wide_own">Wide displays always have their own layout.</string>
-    <string name="arrange_own">This display has its own %1$s layout. Changes here stay here.</string>
-    <string name="arrange_shared">This display uses the %1$s layout, so changes here change that one too.</string>
-    <string name="arrange_make_own">Use a separate layout</string>
-    <string name="arrange_share_again">Use the shared layout</string>
-    <string name="arrange_fits">Fits this display.</string>
-    <string name="arrange_problems">Doesn\'t fit this display yet</string>
-    <string name="shape_wide">wide</string>
-    <string name="shape_compact">compact</string>
-    <string name="shape_portrait">portrait</string>
-    <string name="display_too_small">This layout doesn\'t fit this display. %1$s</string>
-    <string name="display_too_small_edit">Edit</string>
 </resources>

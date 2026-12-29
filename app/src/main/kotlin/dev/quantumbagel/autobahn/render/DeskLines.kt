@@ -3,10 +3,10 @@ package dev.quantumbagel.autobahn.render
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,7 +149,7 @@ internal fun DeskLine(
                 role = Role.Button
                 onClick { tap(); true }
             }
-            .focusable(enabled)
+            .keyboardPress(RoundedCornerShape(12.dp), tap)
             .drawBehind {
                 if (shown <= 0.01f) return@drawBehind
                 val long = if (row) b.height else b.width

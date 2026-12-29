@@ -14,7 +14,6 @@
     <string name="car_companion_allow_wait">You have one minute.</string>
 
     <!-- Also in Edit for…, for a car that has gone. -->
-    <string name="car_companion_off_car">Not showing on your car</string>
     <string name="car_companion_layout_for">%1$s layout for %2$s</string>
     <!-- The car shows a layout nobody has saved. -->
     <string name="car_companion_unsaved">Unsaved layout</string>
@@ -22,7 +21,6 @@
     <!-- A window that shows another app. Which app is not said on the phone. -->
     <string name="car_companion_app">App</string>
     <string name="car_companion_choose">Choose a car layout</string>
-    <string name="car_companion_edit">Edit layout</string>
 
     <string name="car_companion_none">No car connected</string>
 

@@ -5,9 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -111,7 +109,7 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             return when (with.size) {
                 0 -> resources.getString(R.string.where_alone)
                 1 -> resources.getString(R.string.where_with, titleOf(with.single().content))
-                else -> resources.getString(R.string.where_with_more, with.size)
+                else -> resources.getQuantityString(R.plurals.where_with_more, with.size, with.size)
             }
         }
         val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label) }
@@ -142,16 +140,16 @@ internal fun DeskHost(
     val own = LocalContext.current.packageName
     val edge = edgeState(container, ui, frame, talking)
     // The assistant, a key or an old shortcut may ask for the apps. They are the set view.
-    var ask by remember { mutableStateOf<DeskAsk?>(null) }
+    val workspace = frame.workspace
     val asked = ui.sheetFor(car) == Sheet.HomeMenu
     LaunchedEffect(asked) {
         if (!asked) return@LaunchedEffect
-        ask = DeskAsk(true)
+        workspace.ask = DeskAsk(true)
         send(ShellIntent.CloseSheet)
     }
     DeskSurface(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
-        car = car, ask = ask, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
+        car = car, ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
         onPage = { place ->
             when (place) {

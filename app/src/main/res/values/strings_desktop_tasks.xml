@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="desktop_tasks">Recent apps</string>
-    <string name="desktop_tasks_empty">Apps you use in windows appear here. They\'re forgotten when you leave Home.</string>
-    <string name="desktop_tasks_hint">Your layout stays the same. Hold an app for window options.</string>
-    <string name="desktop_task_pane">Dashboard window</string>
-    <string name="desktop_task_guest">Temporary window</string>
-    <string name="desktop_task_kept">Return to window</string>
-    <string name="desktop_task_reopen">Reopen temporarily</string>
-    <string name="desktop_tasks_clear">Forget recent apps</string>
-    <string name="desktop_task_back">Back to app</string>
-    <string name="desktop_task_lost">This app opened another screen.</string>
     <string name="desktop_notification_no_action">This notification can\'t be opened here.</string>
 </resources>
