@@ -438,7 +438,7 @@ fun DeskSurface(
                         }
                         if (away) {
                             // One that is not on screen is its last picture. The one in the hand lies over the others.
-                            for (key in strip.keys.sortedBy { it == lifted?.key }) {
+                            if (!bare) for (key in strip.keys.sortedBy { it == lifted?.key }) {
                                 if (key == current && !asPicture) continue
                                 val over = aim?.takeIf { it.set == key && it.next != null }
                                 val at = over?.next ?: standings[key]

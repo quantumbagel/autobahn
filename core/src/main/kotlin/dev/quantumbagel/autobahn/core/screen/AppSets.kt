@@ -98,6 +98,19 @@ internal fun ScreenDocument.rested(gone: List<Pane> = emptyList()): ScreenDocume
     return copy(sets = sets.copy(resting = apps.takeLast(ScreenLimits.MAX_RESTING)))
 }
 
+/**
+ * What another display starts with: the sets that have room there ([fits]), and the one on screen here if it is among them. Apps that rest
+ * here have no part in it. Null when no set has room.
+ */
+fun ScreenDocument.forDisplay(fits: (ScreenLayout) -> Boolean): ScreenDocument? {
+    val all = allSets.filter { fits(it.layout) }
+    val first = all.firstOrNull { it.id == sets.current } ?: all.firstOrNull { it.id == sets.previous } ?: all.firstOrNull() ?: return null
+    return copy(
+        layout = first.layout, fullscreen = null, activeScreen = activeScreen.takeIf { first.id == sets.current },
+        sets = SetShelf(first.id, all.indexOf(first), all - first, previous = sets.previous?.takeIf { p -> p != first.id && all.any { it.id == p } }, ground = first.ground),
+    )
+}
+
 /** Another set on screen. One that is left with nothing in it is gone. */
 internal fun ScreenDocument.visiting(id: Int): ScreenDocument? {
     val target = sets.others.firstOrNull { it.id == id } ?: return null

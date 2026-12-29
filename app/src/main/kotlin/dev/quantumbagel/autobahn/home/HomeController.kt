@@ -31,9 +31,11 @@ import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
+import dev.quantumbagel.autobahn.core.screen.SetShelf
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.forDisplay
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
@@ -171,7 +173,8 @@ class HomeController(
 
     private var car: CarScreen? = null
     private val solver = LayoutSolver(compat)
-    private val plans = DeskPlans(solver, FitValidator(registry, solver))
+    private val fit = FitValidator(registry, solver)
+    private val plans = DeskPlans(solver, fit)
     private val memories = AppDisplay.entries.associateWith { DeskMemory() }
 
     /** What the sets of display [on] remember, for whatever puts an app there. */
@@ -330,12 +333,13 @@ class HomeController(
             }
             when {
                 saved != null && live.activeScreen?.let { ScreenNames.same(it, saved.name) } != true ->
-                    live.copy(layout = saved.layout, activeScreen = saved.name)
+                    live.copy(layout = saved.layout, activeScreen = saved.name, sets = SetShelf())
 
-                saved == null && phone.liveProblems(listOf(to.display)).any { it.code != ProblemCode.RAIL_CROWDED } ->
-                    live.copy(layout = defaults().layout, activeScreen = null)
-
-                else -> live
+                saved != null -> live
+                // A set that has no room there could not be gone to.
+                else -> live.forDisplay { layout ->
+                    fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
+                } ?: live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
             }.let { doc ->
                 // A tablet's rail may hold more than this one.
                 val room = solver.solve(doc, to.display).rail.pinLimit
@@ -352,7 +356,7 @@ class HomeController(
             if (e is IOException) screens.open(to.key, to.mode, kept = false, first = first) else {
                 failed(e)
                 screens.open(to.key, to.mode, kept = false) {
-                    phone.live.copy(layout = defaults().layout, activeScreen = null)
+                    phone.live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
                 }
             }
         } finally {

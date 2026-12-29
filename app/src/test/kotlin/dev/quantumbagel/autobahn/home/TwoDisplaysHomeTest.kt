@@ -9,6 +9,8 @@ import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -118,6 +120,25 @@ class TwoDisplaysHomeTest {
         f.connectCar(small)
         runCurrent()
         assertEquals(DefaultScreens.builtIn().layout, f.onCar.document!!.layout)
+        assertEquals(phone, f.state.document)
+    }
+
+    @Test
+    fun aCarStartsWithTheSetsThatHaveRoomThere() = runTest {
+        val f = home()
+        f.send(EditIntent.ChooseContent(p1, PaneContent.Tile("places")), EditIntent.ChooseContent(p2, PaneContent.Tile("places")))
+        f.send(EditIntent.NewSet(music))
+        runCurrent()
+        f.send(EditIntent.VisitSet(f.state.document!!.lastSet!!.id))
+        runCurrent()
+        val phone = f.state.document!!
+        assertEquals(2, phone.allSets.size)
+        val small = DisplayProfile("Car display", 800, 400, 160)
+        assertTrue("what is on screen is too much for it", f.controller.editor!!.liveProblems(listOf(small)).isNotEmpty())
+        f.connectCar(small)
+        runCurrent()
+        val car = f.onCar.document!!
+        assertEquals("so it starts with the set that isn't, and only that", listOf(music), car.allSets.flatMap { set -> set.layout.panes.map { it.content } })
         assertEquals(phone, f.state.document)
     }
 
