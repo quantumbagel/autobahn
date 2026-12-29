@@ -209,12 +209,12 @@ internal fun BoxScope.HomeNotificationBanner(
             },
             open = { open(item, it) }, handed = { app -> say(handed.format(app)) },
             muted = { app, undo -> say(muted.format(app), elsewhere = mutedWhere.format(app), undo = undo) },
-            close = ::closeDetail,
+            close = { closeDetail() },
         )
     }
     // Back on the rail and Android's own both return to the options first.
     DisposableEffect(workspace, answering && fromOptions) {
-        workspace.bannerBack = if (answering && fromOptions) ::stepBack else null
+        workspace.bannerBack = if (answering && fromOptions) ({ stepBack() }) else null
         onDispose { workspace.bannerBack = null }
     }
     BackHandler(enabled = answering && fromOptions) { stepBack() }
@@ -233,7 +233,7 @@ internal fun BoxScope.HomeNotificationBanner(
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space2)) {
                 item { ConnectionLine(container) }
                 if (groups.isEmpty()) item { NoNotifications(access) }
-                notificationRows(groups, now, reader, allowed, open = ::tapped, reply = { options(it, reply = true) }, options = { options(it) })
+                notificationRows(groups, now, reader, allowed, open = { tapped(it) }, reply = { options(it, reply = true) }, options = { options(it) })
             }
             ExitButton(container)
         }
@@ -242,7 +242,7 @@ internal fun BoxScope.HomeNotificationBanner(
     if (shownDetail != null) key(shownDetail.key) {
         BannerPanel(
             detailTitle(shownDetail, answering), asks = answering,
-            back = if (answering && fromOptions) ::stepBack else null, close = ::closeDetail,
+            back = if (answering && fromOptions) ({ stepBack() }) else null, close = { closeDetail() },
         ) {
             told?.let { ToldLine(it) { told = null } }
             actions(shownDetail)

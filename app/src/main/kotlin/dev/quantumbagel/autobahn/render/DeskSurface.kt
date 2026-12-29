@@ -373,6 +373,8 @@ fun DeskSurface(
                 }
             }
 
+            // What is handed on below are lambdas. A reference to one of the functions above equals the one before it, whichever document that
+            // had, so Compose would keep the old one.
             Box(Modifier.size((model.widthDp * scale).toFloat().dp, (model.heightDp * scale).toFloat().dp).clipToBounds()) {
                 CompositionLocalProvider(LocalDensity provides inner, LocalResizeViews provides views, LocalAppNames provides apps.names) {
                     val openApps = apps.all.filter { it.open }
@@ -412,7 +414,7 @@ fun DeskSurface(
                             key(page) {
                                 SizesPage(
                                     page.at, page.choices, plan, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT, page.leaving,
-                                    onGone = { if (asked === page) asked = null }, ::choose,
+                                    onGone = { if (asked === page) asked = null }, { choose(it) },
                                 )
                             }
                         }
@@ -422,7 +424,7 @@ fun DeskSurface(
                                 key(line.ref ?: "edge") {
                                     DeskLine(
                                         line, rules, standing, desk, target, stringResource(R.string.edge_size), enabled = true, haptics,
-                                        onRest = ::rest, onTap = { ask(line) }, asked = asked?.let { !it.leaving && it.line.ref == line.ref } == true,
+                                        onRest = { run, to -> rest(run, to) }, onTap = { ask(line) }, asked = asked?.let { !it.leaving && it.line.ref == line.ref } == true,
                                     )
                                 }
                             }
