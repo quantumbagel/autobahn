@@ -479,7 +479,8 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         val s = MainScope()
         scope = s
         said = null // The app's name and icon could not be looked up while detached.
-        s.launch { host.mode.collect { onMode(it) } }
+        // At once, not in the next message: a frame drawn in between would say that App windows is off.
+        s.launch(Dispatchers.Main.immediate) { host.mode.collect { onMode(it) } }
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
