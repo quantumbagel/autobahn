@@ -26,7 +26,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -242,8 +245,8 @@ private fun WhereStep(chosen: StartChoice?, onChoose: (StartChoice) -> Unit) {
 }
 
 /**
- * Step 2, for a car display: the certificate first and plainly, its import, and on. Never blocks: without a
- * certificate the main action is "Skip for now" (the car choice stays, so a later import just works).
+ * Step 2, for a car display: the certificate first and plainly, its import, and on. Never blocks: without a certificate
+ * importing one is the main action and "Skip for now" stands below (the car choice stays, so a later import just works).
  */
 @Composable
 private fun CarStep(
@@ -260,20 +263,21 @@ private fun CarStep(
         position = position,
         onBack = onBack,
         bottom = {
-            val primary = stringResource(if (ready) R.string.car_setup_continue else R.string.car_setup_skip)
+            val onward: @Composable (Modifier) -> Unit = { modifier ->
+                val tagged = modifier.testTag(SetupTags.PRIMARY)
+                if (ready) PrimaryButton(stringResource(R.string.car_setup_continue), onContinue, tagged)
+                else SecondaryButton(stringResource(R.string.car_setup_skip), onContinue, tagged)
+            }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth >= SIDE_BY_SIDE_FROM) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MoreCarSettings(onMore)
                         Spacer(Modifier.weight(1f))
-                        PrimaryButton(
-                            primary, onContinue,
-                            Modifier.widthIn(min = 240.dp).testTag(SetupTags.PRIMARY),
-                        )
+                        onward(Modifier.widthIn(min = 240.dp))
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                        PrimaryButton(primary, onContinue, Modifier.fillMaxWidth().testTag(SetupTags.PRIMARY))
+                        onward(Modifier.fillMaxWidth())
                         MoreCarSettings(onMore)
                     }
                 }
@@ -283,6 +287,14 @@ private fun CarStep(
     ) {
         if (!ready) Body(stringResource(R.string.car_setup_intro))
         CertificateSetup(container, compact = true)
+        if (!ready) {
+            var about by rememberSaveable { mutableStateOf(false) }
+            FoldRow(stringResource(R.string.car_setup_about), about, { about = it }, icon = R.drawable.ic_info)
+            if (about) Folded {
+                Body(stringResource(R.string.car_setup_about_certificate))
+                Body(stringResource(R.string.car_certificate_lead))
+            }
+        }
         if (ready) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

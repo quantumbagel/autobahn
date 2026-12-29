@@ -20,12 +20,13 @@
 
     <!-- Step 2: the car. -->
     <string name="car_setup_title">Set up your car</string>
-    <string name="car_setup_intro">You’ll need an Android Auto certificate. Import one you’re allowed to use or create one for your own receiver.</string>
+    <string name="car_setup_intro">Your car needs a certificate to connect.</string>
+        <string name="car_setup_about">What is this?</string>
+        <string name="car_setup_about_certificate">Your car uses an Android Auto certificate to decide whether to accept your phone. One made on this phone is for receivers you’ve set up to accept it.</string>
     <string name="car_setup_ready">Plug your phone into your car\'s USB port.</string>
     <string name="car_setup_continue">Continue</string>
     <string name="car_setup_skip">Skip for now</string>
     <string name="car_setup_more">More car settings</string>
     <string name="car_setup_untested">Experimental. Not yet tested in a real car.</string>
 
-    <!-- Step 3: a starting layout. -->
 </resources>

@@ -213,13 +213,14 @@ fun CertificateSetup(
                 note = null
             }
             val tagged = Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_IMPORT)
-            // In setup the screen's own button is the main action, and a certificate that works needs none.
-            if (!compact && needed && (!ready || refused)) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
+            // A certificate that works needs no main action here.
+            if (needed && (!ready || refused)) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
             else SecondaryButton(label, start, tagged, icon = R.drawable.ic_key)
             SecondaryButton(
                 stringResource(R.string.certificate_own_create), { confirmCreate = true },
                 Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_CREATE),
             )
+            Body(stringResource(R.string.certificate_own_limits), muted = true)
         } else {
             ImportChoices(
                 way = way,

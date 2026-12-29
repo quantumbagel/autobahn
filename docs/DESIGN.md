@@ -180,7 +180,8 @@ car display to the phone. See [crash recovery](#when-something-fails).
 ## Setup
 
 On first launch, choose where to use Autobahn, and configure the car if you chose one. Then Home opens with nothing in it but **Open an
-app**.
+app**. The car step's main action is importing a certificate. Skipping it is always possible, and secondary. What a certificate is waits
+behind **What is this?**, but that production cars will probably refuse one made on the phone stands beside the button that makes it.
 
 In Settings, Setup lists items that need attention first, optional features next and completed steps behind a disclosure.
 App windows has its own required page and stays reachable from Settings → Apps. Show the next step, not the whole guide.

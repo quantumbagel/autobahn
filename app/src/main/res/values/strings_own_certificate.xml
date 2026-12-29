@@ -3,6 +3,7 @@
 <!-- A certificate made on this phone, and key files that need another form. -->
 <resources>
     <string name="certificate_own_create">Create one on this phone</string>
+    <string name="certificate_own_limits">Production cars will probably refuse one made here.</string>
     <string name="certificate_own_title">Create a certificate?</string>
     <string name="certificate_own_warning">Production cars will probably refuse this certificate. It\'s for receivers that accept your own.</string>
     <string name="certificate_own_replaces_imported">This replaces your imported certificate. To restore it, you need its file.</string>
