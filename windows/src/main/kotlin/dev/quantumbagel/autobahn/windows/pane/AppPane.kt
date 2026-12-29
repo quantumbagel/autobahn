@@ -18,12 +18,20 @@ class AppPaneController {
     val isShownElsewhere: Boolean get() = view?.isShownElsewhere == true
     val displayId: Int get() = view?.displayId ?: -1
 
+    /** The app is behind a picture of itself, from [prepareResize] until it has drawn itself at its new size. */
+    val isCovered: Boolean get() = view?.resizeCover?.showing == true
+
     /**
-     * Prepare a transient in-memory cover for the next change of size. With [inPlace] the picture keeps its size and stays at the side
-     * [pivotX] and [pivotY] name (0 the start or top, 1 the other); otherwise it fills the window.
+     * Prepare a transient in-memory cover for the next change of size: a picture of the app as it is, at the size it has. It starts in the
+     * view's corner; [placePicture] says where else it is.
      */
-    suspend fun prepareResize(animate: Boolean, pivotX: Float, pivotY: Float, inPlace: Boolean = false) {
-        view?.resizeCover?.prepare(animate, pivotX, pivotY, inPlace)
+    suspend fun prepareResize(animate: Boolean) {
+        view?.resizeCover?.prepare(animate)
+    }
+
+    /** Where the picture that covers the app has its corner, in the view's own pixels. Seen in the same frame when called while drawing. */
+    fun placePicture(x: Float, y: Float) {
+        view?.resizeCover?.place(x, y)
     }
 
     /**

@@ -187,11 +187,12 @@ fun DeskSurface(
 
             /** The apps on screen, and those that [come], get another size behind a picture of the old one, which stays until they are ready. */
             suspend fun hold(come: Collection<PaneId> = emptyList()) = coroutineScope {
-                val flip = !rules.room.edge.before
                 // What leaves now is seen again as it looked, when something brings it back.
                 launch { pictures.take(views) { places[it]?.width } }
                 views.toMap().map { (id, view) ->
-                    async { if (id in places || id in come) view.prepareResize(animate = !still, if (flip) 1f else 0f, 0f, inPlace = true) }
+                    // A picture that covers it already stays the one there is.
+                    if (!view.isCovered) places[id]?.let { desk.pictured[id] = it } ?: desk.pictured.remove(id)
+                    async { if (id in places || id in come) view.prepareResize(animate = !still) }
                 }.awaitAll()
             }
 

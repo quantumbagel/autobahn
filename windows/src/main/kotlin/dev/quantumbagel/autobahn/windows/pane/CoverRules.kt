@@ -49,7 +49,9 @@ internal class CoverRules(before: IntArray?, private val wider: Boolean, private
     companion object {
         const val WIDE = 64
         const val HIGH = 40
-        const val SURE_MS = 350L
+
+        /** The pane has settled at its new size before anything is looked at, and by then apps have drawn themselves (measured on a tablet). */
+        const val SURE_MS = 100L
         private const val DARK = 12
 
         /** The brightness of ARGB [pixels], in place. */

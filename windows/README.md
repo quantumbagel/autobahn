@@ -534,13 +534,14 @@ on it.
 whatever the others do elsewhere, and two on the same pane are one gesture. Compose hands every embedded view the whole event, with the
 fingers on other panes in it, so `AppPane` takes the touches before Compose's own handler does.
 
-**Covering a divider resize.** `AppPaneController.prepareResize` copies only the bound pane's own surface in memory
-and waits for an opaque frame before the edit. `ResizeCover` crops with a uniform scale. Protected or unavailable
-pictures use a solid fill. After a matching `Resized` event, with an interactive pane at the target surface dimensions,
-`CoverRules` looks at small frame samples. The cover goes after three similar ones that reach every side. For dark apps and moving
-content it goes 350 ms after the app has drawn. Room the window gained that is black where the app wasn't black before keeps it, up to
-the 1.8 s fallback. The samples are a heuristic. A covered pane takes no touches. The cover drops its references on
-reveal, cancellation, handover or detach. Neither the copy nor the samples go to disk or diagnostics.
+**Covering a divider resize.** `AppPaneController.prepareResize` copies only the bound pane's own surface in memory and
+waits for an opaque frame before the edit. `ResizeCover` keeps the picture at the size it has, and the host says where
+it stands (`placePicture`). The room around it, and a protected or unavailable picture, is `PaneLook.background`. After
+a matching `Resized` event, with an interactive pane at the target surface dimensions, `CoverRules` looks at small frame
+samples. The cover goes after three similar ones that reach every side. For dark apps and moving content it goes 100 ms
+after the pane has settled and drawn. Room the window gained that is black where the app wasn't black before keeps it,
+up to the 1.8 s fallback. The samples are a heuristic. A covered pane takes no touches. The cover drops its references
+on reveal, cancellation, handover or detach. Neither the copy nor the samples go to disk or diagnostics.
 
 **While the phone is locked**, apps in panes neither draw nor take touches. That follows from the display flags above, and
 this module doesn't change it. Autobahn (`panes/PhoneLock.kt` in `:app`) shows "Unlock your phone" in the car display's

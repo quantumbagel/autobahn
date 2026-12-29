@@ -19,6 +19,10 @@ internal class Glides {
     private val live = LinkedHashSet<Glide>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
+    /** How far apart the latest frames were. It is kept from one movement to the next. */
+    private val gaps = ArrayDeque(listOf(16_000_000L))
+    private var last: Long? = null
+
     /** Android's animation scale. At 0 everything is where it goes at once. */
     var scale = 1f
 
@@ -35,9 +39,27 @@ internal class Glides {
 
     suspend fun run() {
         while (true) {
-            if (live.isEmpty()) wake.receive()
-            else withFrameNanos { now -> live.toList().forEach { if (it.step(now, scale)) live -= it } }
+            if (live.isEmpty()) {
+                last = null
+                wake.receive()
+            } else withFrameNanos { now ->
+                val by = since(now)
+                live.toList().forEach { if (it.step(by, scale)) live -= it }
+            }
         }
+    }
+
+    /**
+     * How far this frame moves things on. The finger left between two frames, so the first one already shows it moving. A frame that is
+     * long in coming, because something had to be composed, holds things up for a moment instead of making them jump.
+     */
+    private fun since(now: Long): Long {
+        val gap = last?.let { now - it }
+        last = now
+        if (gap != null) gaps += gap
+        while (gaps.size > 4) gaps.removeFirst()
+        val usual = gaps.min()
+        return gap?.takeIf { it < usual * 5 / 2 } ?: usual
     }
 }
 
@@ -65,7 +87,7 @@ internal class Glide(
     private var time = response
     private var from = 0.0
     private var push = 0.0
-    private var since: Long? = null
+    private var passed = 0L
 
     /** There at once: a finger is holding it. */
     fun set(to: Double) {
@@ -84,11 +106,13 @@ internal class Glide(
             return
         }
         target = to
-        time = response
         from = value - to
-        push = speed
+        // Android's animation scale stretches the time in here, but not the finger that let go.
+        push = speed * all.scale
+        // Any faster than this at the target, and it would go past it.
+        time = if (push * from < 0) minOf(response, 2 * PI * abs(from) / abs(push)) else response
         this.speed = speed
-        since = null
+        passed = 0
         moving = true
         all.start(this)
     }
@@ -99,16 +123,15 @@ internal class Glide(
         target += by
     }
 
-    /** True when it has arrived. */
-    internal fun step(now: Long, scale: Float): Boolean {
-        // The finger left between two frames, so the first one already shows it moving.
-        val start = since ?: (now - FRAME_NANOS).also { since = it }
-        val t = if (scale > 0f) (now - start) / (scale * 1e9) else Double.MAX_VALUE
+    /** Moves on by [nanos]. True when it has arrived. */
+    internal fun step(nanos: Long, scale: Float): Boolean {
+        passed += nanos
+        val t = if (scale > 0f) passed / (scale * 1e9) else Double.MAX_VALUE
         val w = 2 * PI / time
         val b = push + w * from
         val fade = exp(-w * t)
         val left = if (fade == 0.0) 0.0 else (from + b * t) * fade
-        speed = if (fade == 0.0) 0.0 else (b - w * (from + b * t)) * fade
+        speed = if (fade == 0.0) 0.0 else (b - w * (from + b * t)) * fade / scale
         if (abs(left) < near && abs(speed) < near * 20) {
             value = target
             speed = 0.0
@@ -123,7 +146,6 @@ internal class Glide(
         /** What carries a window, and what is only drawn on. */
         const val CARRY = 0.36
         const val INK = 0.18
-        private const val FRAME_NANOS = 16_000_000L
 
         /** Thrown harder it arrives sooner, never further: the spring stiffens instead of overshooting. */
         fun arrival(from: Double, to: Double, speed: Double): Double {

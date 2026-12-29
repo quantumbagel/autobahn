@@ -119,6 +119,9 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
     var pending by mutableStateOf<Rest?>(null)
         private set
 
+    /** Where each window was laid out when the picture was taken that covers its app now. */
+    val pictured = HashMap<PaneId, RectDp>()
+
     fun pose(id: PaneId): RectDp? = run?.poses()?.get(id) ?: poses[id]?.rect
 
     fun moving(id: PaneId): Boolean = run != null || poses[id]?.moving == true

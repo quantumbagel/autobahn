@@ -86,6 +86,43 @@ class DeskTest {
         assertEquals(112 + 376.0, edge(), 0.5)
     }
 
+    /** 120 Hz, with Android's animations at half their length: what composes on the way takes a frame as long as a third of the movement. */
+    @Test
+    fun aLateFrameHoldsAMovementUpAndAFlickGoesOnAtTheFingersSpeed() = runTest {
+        val clock = BroadcastFrameClock()
+        val glides = Glides().apply { scale = 0.5f }
+        val glide = Glide(glides)
+        backgroundScope.launch(clock) { glides.run() }
+        var time = 0L
+        fun frame(millis: Long = 8): Double {
+            val was = glide.value
+            runCurrent()
+            time += millis * 1_000_000
+            clock.sendFrame(time)
+            runCurrent()
+            return glide.value - was
+        }
+        glide.to(1000.0)
+        repeat(60) { frame() }
+        assertEquals(1000.0, glide.value, 0.001)
+
+        glide.to(0.0)
+        val first = frame()
+        assertTrue("the first frame is one frame's worth, not $first", first in -60.0..-5.0)
+        val late = frame(65)
+        assertTrue("a jump of $late", late > -150)
+        repeat(60) { frame() }
+        assertEquals(0.0, glide.value, 0.001)
+
+        // Let go at 3 dp a millisecond, 900 dp from where it goes.
+        glide.to(900.0, speed = 3_000.0)
+        val flicked = frame()
+        assertTrue("24 dp a frame under the finger, then $flicked", flicked in 20.0..75.0)
+        var most = 0.0
+        repeat(60) { frame(); most = maxOf(most, glide.value) }
+        assertTrue("never past it: $most", most <= 900.0 && glide.value == 900.0)
+    }
+
     @Test
     fun pushedIntoTheEdgeTheWindowGoesAndACancelledPullChangesNothing() {
         val desk = Desk().apply { glides.scale = 0f }

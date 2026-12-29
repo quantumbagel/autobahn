@@ -146,6 +146,13 @@ internal fun DeskWindow(
     val views = LocalResizeViews.current
     fun drawn() = Drawn(if (parked) pane.bounds else desk.pose(pane.id) ?: pane.bounds, pane.bounds)
 
+    /** The picture that covers an app while it gets another size stands where the app stood: as if the window were still laid out there. */
+    fun keepPicture(d: Drawn) {
+        val view = views?.get(pane.id)?.takeIf { it.isCovered } ?: return
+        val old = Drawn(d.now, desk.pictured[pane.id] ?: return)
+        view.placePicture(((old.insetX - d.insetX) * density).toFloat(), ((old.insetY - d.insetY) * density).toFloat())
+    }
+
     // The app's surface lies behind our window. Cut off there too, it can't show through a neighbour's.
     if (live && !parked) LaunchedEffect(pane.id, pane.bounds, density, views) {
         var last: AppPaneController? = null
@@ -181,7 +188,9 @@ internal fun DeskWindow(
                 },
             )
             .drawWithContent {
-                window(drawn(), density, paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
+                val d = drawn()
+                keepPicture(d)
+                window(d, density, paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
                     if (asleep > 0f) picture(Rect(Offset.Zero, size), last, paper, asleep)
                 }
             },

@@ -290,6 +290,7 @@ can be caught and turned round at any moment.
   go, they go where the throw would have taken them.
 - **Everything has its final size and place from the first frame**, so controls work at once and an app is resized once. Only the drawing
   moves.
+- **A late frame never makes anything jump.** What takes long to compose holds a movement up for that frame (`Glides`).
 - **An app is never seen being resized.** It gets its new size behind a picture that stays where it was, also when it comes back from sleep.
   A window shows the last picture of its app until the app itself is there.
 - **A page that comes out of the edge** goes back into it. A window that is put away goes into the edge, too.

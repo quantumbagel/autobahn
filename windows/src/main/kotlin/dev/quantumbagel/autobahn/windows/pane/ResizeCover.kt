@@ -24,12 +24,11 @@ internal class ResizeCover(
 ) : View(host.context) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var picture: Bitmap? = null
-    private var cropX = 0.5f
-    private var cropY = 0.5f
 
-    /** How many of the view's pixels one of [picture]'s stands for, while it stays exactly where it was; null: it fills the window. */
-    private var still: Float? = null
-    private var field: Int? = null
+    /** How many of the view's pixels one of [picture]'s stands for, and where its corner is. */
+    private var scale = 1f
+    private var left = 0f
+    private var top = 0f
     private var animator: ValueAnimator? = null
     private var armed = false
     private var fade = false
@@ -45,14 +44,14 @@ internal class ResizeCover(
 
     /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
      * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
-    suspend fun prepare(animate: Boolean, pivotX: Float, pivotY: Float, inPlace: Boolean = false) {
+    suspend fun prepare(animate: Boolean) {
         if (!isAttachedToWindow || !source.isShown || host.cover != null) return
         val mine = if (showing) epoch else ++epoch
         fade = animate
-        cropX = pivotX
-        cropY = pivotY
         if (!showing) {
             picture = null
+            left = 0f
+            top = 0f
             before = null
             oldWidth = source.width
             oldHeight = source.height
@@ -69,7 +68,7 @@ internal class ResizeCover(
                     picture = copy
                     before = copy?.let(::small)
                 }
-                still = (1 / factor).toFloat().takeIf { inPlace }
+                scale = (1 / factor).toFloat()
             }
         }
         if (epoch != mine) return
@@ -111,27 +110,25 @@ internal class ResizeCover(
         showing = true
         animator?.cancel()
         animator = null
-        paint.alpha = 255
         alpha = 1f
-        // Fade through the pane's own field colour: never superimpose two clocks or two maps.
-        field = picture?.let { image ->
-            val colors = List(9) { image.getPixel(image.width * (it + 1) / 10, image.height * 3 / 4) }
-            colors.sorted()[4] or 0xff000000.toInt()
-        }
         deadline()
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         if (!showing) return
-        canvas.drawColor(field ?: host.look.background)
+        // Room the window has gained is empty paper, as it was while the window grew.
+        canvas.drawColor(host.look.background)
         val image = picture ?: return
-        val scale = still ?: maxOf(width.toFloat() / image.width, height.toFloat() / image.height)
-        val w = image.width * scale
-        val h = image.height * scale
-        val x = (width - w) * cropX
-        val y = (height - h) * cropY
-        canvas.drawBitmap(image, null, RectF(x, y, x + w, y + h), paint)
+        canvas.drawBitmap(image, null, RectF(left, top, left + image.width * scale, top + image.height * scale), paint)
+    }
+
+    /** The corner of the picture, in this view's pixels. */
+    fun place(x: Float, y: Float) {
+        if (x == left && y == top) return
+        left = x
+        top = y
+        invalidate()
     }
 
     fun resized(event: PaneEvent.Resized) {
@@ -174,29 +171,18 @@ internal class ResizeCover(
     private fun reveal(mine: Int) {
         removeCallbacks(expire)
         if (!fade) return clear()
-        // A picture in its place mostly covers the same thing, so it only has to let that through.
-        val through = still != null
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (through) 120 else 96
+            duration = 120
             addUpdateListener {
                 if (mine != epoch) return@addUpdateListener
-                if (through) {
-                    alpha = 1 - it.animatedFraction
-                    if (it.animatedFraction >= 1f) clear()
-                    return@addUpdateListener
-                }
-                val phase = it.animatedFraction * 2
-                paint.alpha = ((1 - phase).coerceAtLeast(0f) * 255).roundToInt()
-                alpha = (2 - phase).coerceIn(0f, 1f)
-                invalidate()
-                if (phase >= 2f) clear()
+                alpha = 1 - it.animatedFraction
+                if (it.animatedFraction >= 1f) clear()
             }
             start()
         }
     }
 
     fun redact() {
-        field = null
         picture = null
         invalidate()
     }
