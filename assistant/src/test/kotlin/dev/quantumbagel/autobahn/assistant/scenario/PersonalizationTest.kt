@@ -192,7 +192,9 @@ class PersonalizationTest {
         assertEquals(ResultStatus.PARTIAL, switched.status)
         val failures = switched.facts["failures"] as JsonArray
         val failedPane = (failures.single() as JsonObject)["pane"]
-        assertEquals(JsonPrimitive("p1"), failedPane)
+        // A saved layout opens as a set beside the others, so its windows have ids of their own here.
+        val moonfins = e.live.layout.panes.single { (it.content as? PaneContent.App)?.packageName == "com.example.moonfin" }
+        assertEquals(JsonPrimitive(moonfins.id.value), failedPane)
         assertTrue((failures.single() as JsonObject)["reason"].toString().contains("not installed"))
         val recovery = (switched.facts["recovery"] as JsonArray).map { (it as JsonObject)["action"] }
         assertEquals(listOf(JsonPrimitive("retry"), JsonPrimitive("restore")), recovery)

@@ -14,7 +14,9 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ScreenProblem
+import dev.quantumbagel.autobahn.core.screen.SetShelf
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.CommitResult
 import dev.quantumbagel.autobahn.core.store.HistoryEntry
 import dev.quantumbagel.autobahn.core.store.NamedRename
@@ -373,8 +375,8 @@ class ScreenEditor(
         }
         val candidate = planned.document
 
-        val introduced = candidate.layout.panes.map { it.content }
-            .filter { c -> c != PaneContent.Empty && before.layout.panes.none { it.content == c } }
+        val introduced = (candidate.openPanes + candidate.layout.panes).map { it.content }.distinct()
+            .filter { c -> c != PaneContent.Empty && before.openPanes.none { it.content == c } }
         val newShortcuts =
             candidate.rail.shortcuts.filter { s -> before.rail.shortcuts.none { it.packageName == s.packageName } }
         val keeps = request.op.keepsMissingApps
@@ -403,7 +405,9 @@ class ScreenEditor(
         val existing = problemsOf(before, profiles).map { it.key }.toSet()
         // A layout saved under a name without becoming live (PutNamedScreen) passes the same rules and fit.
         val stored = planned.named?.takeIf { it.layout != candidate.layout }
+        val changed = candidate.sets.others.filter { it !in before.sets.others && it.layout != before.layout }
         val problems = problemsOf(candidate, profiles).filter { it.key !in existing } +
+                changed.flatMap { problemsOf(candidate.copy(layout = it.layout, fullscreen = null, sets = SetShelf()), profiles) } +
                 (stored?.let { problemsOf(candidate.copy(layout = it.layout, fullscreen = null), profiles) }
                     ?: emptyList())
         if (problems.isNotEmpty()) {
@@ -506,8 +510,9 @@ class ScreenEditor(
                     p.alwaysSave,
                     Origin.EDIT,
                     // Renaming or deleting a name is not a step Undo walks through: it keeps the head's undo chain.
-                    if (p.namedChange != null) head.undoTarget else head.revision,
-                    if (p.namedChange != null) head.undoSteps else nextSteps,
+                    // Nor is going to another set.
+                    if (p.namedChange != null || !p.step) head.undoTarget else head.revision,
+                    if (p.namedChange != null || !p.step) head.undoSteps else nextSteps,
                     p.named,
                     namedChange = p.namedChange,
                     noRoom = p.noRoom,

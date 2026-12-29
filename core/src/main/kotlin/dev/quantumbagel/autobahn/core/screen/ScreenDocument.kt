@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.core.screen
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -253,7 +255,9 @@ data class ThemeRef(
  *
  * @param activeScreen the named screen this one was last saved as or switched to, for display only.
  * @param fullscreen a pane shown alone in the content area; the others stay open but hidden.
+ * @param sets the other sets of windows of this display, and what is open besides. [layout] is the set on screen.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ScreenDocument(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
@@ -263,6 +267,7 @@ data class ScreenDocument(
     val theme: ThemeRef = ThemeRef(),
     val activeScreen: String? = null,
     val fullscreen: PaneId? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sets: SetShelf = SetShelf(),
 ) {
     /** Equal apart from the revision number. */
     fun sameContentAs(other: ScreenDocument): Boolean = copy(revision = 0) == other.copy(revision = 0)

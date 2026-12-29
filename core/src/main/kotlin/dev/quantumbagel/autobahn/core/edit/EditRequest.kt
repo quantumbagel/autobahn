@@ -68,6 +68,33 @@ sealed interface EditOp {
         val newPane: PaneId? = null
     ) : EditOp
 
+    /**
+     * The windows of [root], and only those, in [set] (the one on screen when null), as the active display's shape shows them. [new] is
+     * what windows show that aren't open yet, by the ids `ScreenDocument.paneIdFor` gives. Windows that leave the set stay open.
+     */
+    data class Arrange(
+        val root: LayoutNode,
+        val new: Map<PaneId, PaneContent> = emptyMap(),
+        val ground: PaneId? = null,
+        val set: Int? = null,
+    ) : EditOp
+
+    /** Another set on screen. Not a step for Undo: nothing has changed but where you are. */
+    data class VisitSet(val set: Int) : EditOp {
+        override val keepsMissingApps: Boolean get() = true
+    }
+
+    /** A set of its own for [content], shown at once unless [shown] is false. If it has one already, that is the set. */
+    data class NewSet(val content: PaneContent, val shown: Boolean = true) : EditOp
+
+    /** Its apps stay open. The only set can't be closed. */
+    data class CloseSet(val set: Int) : EditOp
+
+    data class MoveSet(val set: Int, val to: Int) : EditOp
+
+    /** Closes what is open as [pane] in every set. */
+    data class CloseApp(val pane: PaneId) : EditOp
+
     /** Removes the pane; the last pane shown is emptied instead, as a screen always has one. */
     data class ClosePane(val pane: PaneId) : EditOp
 

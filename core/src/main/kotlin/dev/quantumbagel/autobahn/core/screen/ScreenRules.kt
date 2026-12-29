@@ -16,6 +16,12 @@ object ScreenLimits {
     const val MAX_SHORTCUTS: Int = 8
 
     const val MAX_NAMED_SCREENS: Int = 16
+
+    /** Sets of windows on one display. */
+    const val MAX_SETS: Int = 16
+
+    /** Open apps in no set that are remembered. */
+    const val MAX_RESTING: Int = 12
     const val MAX_NAME_LENGTH: Int = 32
 
     const val MAX_CONFIG_ENTRIES: Int = 16
@@ -152,6 +158,7 @@ object ScreenRules {
             }
             if (problem != null) add(ScreenProblem(ProblemCode.STRUCTURE, problem, it))
         }
+        setProblems(doc)
         railProblems(doc.rail)
         themeProblems(doc.theme)
         doc.activeScreen?.let {
@@ -162,6 +169,19 @@ object ScreenRules {
                 )
             )
         }
+    }
+
+    private fun MutableList<ScreenProblem>.setProblems(doc: ScreenDocument) {
+        val sets = doc.sets
+        if (sets.others.isEmpty() && sets.resting.isEmpty()) return
+        val ids = doc.allSets.map { it.id }
+        if (ids.size > ScreenLimits.MAX_SETS) {
+            add(ScreenProblem(ProblemCode.VALUE, "There can be at most ${ScreenLimits.MAX_SETS} sets. Close one first."))
+        }
+        if (ids.toSet().size != ids.size) add(ScreenProblem(ProblemCode.STRUCTURE, "Two sets have the same id."))
+        // Each has to stand by itself, as it is on screen when it is visited.
+        sets.others.forEach { addAll(check(doc.copy(layout = it.layout, fullscreen = null, sets = SetShelf()))) }
+        sets.resting.forEach { contentProblems(it) }
     }
 
     private fun MutableList<ScreenProblem>.arrangementProblems(which: String, root: LayoutNode, ids: List<PaneId>) {

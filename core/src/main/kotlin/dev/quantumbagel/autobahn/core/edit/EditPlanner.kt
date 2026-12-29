@@ -18,14 +18,24 @@ import dev.quantumbagel.autobahn.core.screen.ScreenRules
 import dev.quantumbagel.autobahn.core.screen.Shortcut
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.SizeClass
+import dev.quantumbagel.autobahn.core.screen.adopted
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.arranged
+import dev.quantumbagel.autobahn.core.screen.closing
 import dev.quantumbagel.autobahn.core.screen.dockings
+import dev.quantumbagel.autobahn.core.screen.movingSet
 import dev.quantumbagel.autobahn.core.screen.nodeAt
+import dev.quantumbagel.autobahn.core.screen.openPanes
+import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.screen.pathOf
 import dev.quantumbagel.autobahn.core.screen.reweighted
 import dev.quantumbagel.autobahn.core.screen.spans
 import dev.quantumbagel.autobahn.core.screen.swapped
+import dev.quantumbagel.autobahn.core.screen.visiting
 import dev.quantumbagel.autobahn.core.screen.withPaneBeside
+import dev.quantumbagel.autobahn.core.screen.withSet
 import dev.quantumbagel.autobahn.core.screen.without
+import dev.quantumbagel.autobahn.core.screen.withoutSet
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 
 /**
@@ -65,6 +75,8 @@ internal sealed interface Plan {
         val named: NamedScreen? = null,
         val namedChange: NamedChange? = null,
         val noRoom: String? = null,
+        /** False when this only goes somewhere: Undo then takes back what was changed before it. */
+        val step: Boolean = true,
     ) : Plan
 
     data class Refused(val reason: String) : Plan
@@ -104,6 +116,38 @@ internal class EditPlanner(
                 val sized = if (fits(plain)) null else room.reflowed(plain, displays)?.takeIf(fits)
                 Plan.Ready(sized ?: plain, EditKind.DETAILED)
             }
+
+            is EditOp.Arrange -> {
+                val new = op.new.mapValues { normalize(it.value) }
+                live.arranged(op.set ?: live.sets.current, op.root, new, op.ground, shape)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+                    ?: Plan.Refused("That set isn't there anymore.")
+            }
+
+            is EditOp.VisitSet -> when {
+                op.set == live.sets.current -> Plan.Refused("That set is already on screen.")
+                else -> live.visiting(op.set)?.let { Plan.Ready(it, EditKind.SIMPLE, step = false) }
+                    ?: Plan.Refused("That set isn't there anymore.")
+            }
+
+            is EditOp.NewSet -> {
+                val pane = Pane(live.paneIdFor(op.content), normalize(op.content))
+                val own = live.allSets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == pane.id }
+                when {
+                    own == null -> Plan.Ready(live.withSet(ScreenLayout.single(pane), pane.id, op.shown), EditKind.SIMPLE)
+                    own.id == live.sets.current || !op.shown -> Plan.Refused("It already has a set of its own.")
+                    else -> Plan.Ready(live.visiting(own.id)!!, EditKind.SIMPLE, step = false)
+                }
+            }
+
+            is EditOp.CloseSet -> live.withoutSet(op.set)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+                ?: Plan.Refused("That's the only set.")
+
+            is EditOp.MoveSet -> live.movingSet(op.set, op.to)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+                ?: Plan.Refused("That set isn't there anymore.")
+
+            is EditOp.CloseApp ->
+                if (live.openPanes.none { it.id == op.pane }) Plan.Refused("That app isn't open.")
+                else Plan.Ready(live.closing(op.pane), EditKind.SIMPLE)
 
             is EditOp.AddPane -> addPane(op, live, profile, displays, fits)
             is EditOp.ClosePane -> ifPane(live, op.pane) {
@@ -247,10 +291,15 @@ internal class EditPlanner(
                 if (screen == null) {
                     Plan.Refused(unknownName(op.name))
                 } else {
-                    Plan.Ready(
-                        live.copy(layout = screen.layout, activeScreen = screen.name, fullscreen = null),
-                        EditKind.SIMPLE
-                    )
+                    // It opens as a set. What was on screen stays the set it is, also with changes nobody saved.
+                    val opened = live.adopted(screen.layout)
+                    val there = live.sets.others.firstOrNull { it.layout == opened }
+                    val doc = when {
+                        live.layout == opened -> live.copy(fullscreen = null)
+                        there != null -> live.visiting(there.id)!!
+                        else -> live.withSet(opened, ground = null, shown = true)
+                    }
+                    Plan.Ready(doc.copy(activeScreen = screen.name), EditKind.SIMPLE)
                 }
             }
 
