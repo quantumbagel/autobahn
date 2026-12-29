@@ -44,7 +44,7 @@ phone permission.
   assisted control. Each needs two steps: turn on **Use notification access** or **Use assisted control** in Settings →
   Assistant, which enables the component, then turn on **Autobahn media** or **Autobahn assisted control** in Android's
   settings. Nothing else needs them.
-- **The Home banners listener** (`:app`, not exported), also declared disabled: see [notification
+- **The notifications listener** (`:app`, not exported), also declared disabled: see [notification
   access](#notification-access-alerts-calls-and-the-next-turn).
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. **Use Autobahn as the home app** in
   Settings → Dashboard enables it and then opens Android's own chooser; only Android can make Autobahn the home
@@ -81,10 +81,10 @@ phone permission.
 
 Three switches in **Settings → Notifications** share one listener: **Show notifications in Autobahn**, **Show calls on the car
 display** and **Show the next turn**. All are off by default, and turning one on does not turn on the others. You also
-have to allow **Autobahn Home banners** in Android's notification access settings. That grant is broad: Android lets the
+have to allow **Autobahn notifications** in Android's notification access settings. That grant is broad: Android lets the
 listener read all your notifications. What Autobahn does with them depends on the switches.
 
-Once **Autobahn Home banners** is allowed, Now playing uses that access too and you do not need to allow **Autobahn
+Once **Autobahn notifications** is allowed, Now playing uses that access too and you do not need to allow **Autobahn
 media** as well. Your media switch still decides whether Now playing uses it.
 
 Turning notifications off resets the summary and car display choices. The listener is disabled when all three switches are
@@ -269,7 +269,7 @@ and to whom.
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
 | **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
-| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn Home banners** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
+| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your

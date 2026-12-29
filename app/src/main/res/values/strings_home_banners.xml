@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="home_banner_service">Autobahn Home banners</string>
+    <string name="home_banner_service">Autobahn notifications</string>
     <string name="home_banner_new">New notification</string>
     <string name="home_banner_message">New message</string>
     <string name="home_banner_email">New email</string>
@@ -24,11 +24,11 @@
     <string name="home_banner_summary">The app’s icon shows under the time. Press the time to read them.</string>
     <string name="home_banner_help">How notifications work</string>
     <string name="home_banner_about">An app’s icon stays under the time until you have seen its notification. Press the time for the recent ones, or pull the icon out to open the app beside your windows. Clearing them here doesn’t clear Android notifications.</string>
-    <string name="home_banner_needs_access">Access needed. In Android settings, allow Autobahn Home banners, not Autobahn media.</string>
+    <string name="home_banner_needs_access">Access needed. In Android settings, allow Autobahn notifications, not Autobahn media.</string>
     <string name="home_banner_access">Notification access</string>
     <string name="home_banner_granted">Allowed</string>
     <string name="home_banner_manage">Allow in Android</string>
-    <string name="home_banner_unavailable">Couldn’t open the setting. In Android settings, find Notification access, then Autobahn Home banners.</string>
+    <string name="home_banner_unavailable">Couldn’t open the setting. In Android settings, find Notification access, then Autobahn notifications.</string>
     <string name="home_banner_previews">Show sender and message</string>
     <string name="home_banner_preview_detail">A short excerpt on your phone and the car display. Passengers can see it.</string>
     <string name="home_banner_private">Include private messages</string>
@@ -36,7 +36,7 @@
     <string name="home_banner_revoke">To remove it, turn it off in Android before you turn these features off here.</string>
     <string name="home_banner_park">Park to turn on notifications or summaries, or to manage Android access.</string>
     <string name="home_banner_media_title">Media notification access (optional)</string>
-    <string name="home_banner_media_detail">Only lets Autobahn show and control what’s playing. It doesn’t read notifications. Not needed if you allow Autobahn Home banners.</string>
+    <string name="home_banner_media_detail">Only lets Autobahn show and control what’s playing. It doesn’t read notifications. Not needed if you allow Autobahn notifications.</string>
     <string name="home_banner_center">Notifications</string>
     <string name="home_banner_empty">No recent notifications</string>
     <string name="home_banner_set_up">Set up notifications</string>

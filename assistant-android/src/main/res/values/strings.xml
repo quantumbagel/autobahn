@@ -210,7 +210,7 @@
     <string name="assistant_search_sent">These services get search words and named areas. Results go to your provider. Autobahn never adds your location. Charges may apply to searches, opening hours and tests.</string>
 
     <!-- Settings: media access -->
-    <string name="assistant_media_body">Some apps allow play and pause only through notification access. In Android settings, turn on Autobahn media. It doesn\'t read notification content or turn on Home banners.</string>
+    <string name="assistant_media_body">Some apps allow play and pause only through notification access. In Android settings, turn on Autobahn media. It doesn\'t read notification content or show notifications.</string>
     <string name="assistant_media_switch">Use notification access</string>
     <string name="assistant_media_open">Open notification access</string>
     <string name="assistant_android_granted">Allowed in Android</string>

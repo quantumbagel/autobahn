@@ -140,7 +140,7 @@ screenshots or text.
    should come back. Then lock the device or turn off notification access during a touch, a switch and a pending
    notification. Nothing should open late.
 5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, turn on **Show notifications in Autobahn**;
-   in Android's Notification access settings, allow **Autobahn Home banners**. In the probe, tap **Post test message in 8
+   in Android's Notification access settings, allow **Autobahn notifications**. In the probe, tap **Post test message in 8
    seconds**, return to Home, and open the notification within 60 s. The marker must say **Thread 42** and the display
    number of the intended window, or 0 for the phone. Repeat with the probe already on screen, in another set and
    closed. Then dismiss, repost, mute, turn off access and lock while it starts. Put the permissions and layout back
