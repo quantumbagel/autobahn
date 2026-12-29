@@ -111,6 +111,7 @@ fun DeskSurface(
     /** An app that isn't one for a window: true when it was seen to. */
     onOwn: (String) -> Boolean = { false },
     onEdge: (EdgePlace) -> Unit = {},
+    onPage: (EdgePlace) -> Boolean = { false },
     onUndo: () -> Unit = {},
 ) {
     val doc = state.document
@@ -356,7 +357,7 @@ fun DeskSurface(
                         strip, plan, run, model.rail.bounds, openApps to openColumns(run, LocalDensity.current.fontScale),
                         visit = ::visit, reordered = { key, to -> send(EditIntent.MoveSet(key, to)) }, take = ::take,
                         carried = { hand -> hand.over(strip, plan, listOf(newSetAt(plan, run))).let { if (!(it?.sameAs(hand.aim) ?: (hand.aim == null))) { hand.aim = it; haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick) } else hand.aim = it } },
-                        pull = ::pullOut, pulled = ::pulled, places = remember(model) { edgePlaces(model.rail.bounds, model.rail.vertical) },
+                        pull = ::pullOut, pulled = ::pulled, out = onPage, places = remember(model) { edgePlaces(model.rail.bounds, model.rail.vertical) },
                         drop = ::drop, glides = desk.glides, tick = { haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                     )
                     val hand = carry

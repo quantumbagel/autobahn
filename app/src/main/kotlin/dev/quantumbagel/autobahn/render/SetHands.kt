@@ -33,6 +33,8 @@ internal class Hands(
     /** What the edge says at a place can be taken hold of and pulled out. */
     val pull: (EdgePlace) -> Pull?,
     val pulled: (Pull, speed: Double, cancelled: Boolean) -> Unit,
+    /** A page of ours that comes out of the edge there. True when there is one. */
+    val out: (EdgePlace) -> Boolean,
     val places: Map<EdgePlace, RectDp>,
     val glides: Glides,
     val tick: () -> Unit,
@@ -78,7 +80,7 @@ internal class Hands(
     }
 }
 
-private enum class Hold { SETS, PULL, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED }
+private enum class Hold { SETS, PULL, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED, PAGE }
 
 /**
  * The hands on the strip of sets, over everything else on the display: it sees each movement before a button does, and takes it away from
@@ -152,8 +154,9 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         val across = abs(plan.inward(dx, dy)) >= abs(plan.along(dx, dy))
                         hold = when {
                             onEdge && !far && across -> if (plan.inward(dx, dy) < 0) null else {
-                                pull = hands.places.entries.firstOrNull { (_, r) -> x0 >= r.x && x0 < r.right && y0 >= r.y && y0 < r.bottom }?.let { hands.pull(it.key) }
-                                Hold.PULL.takeIf { pull != null }
+                                val place = hands.places.entries.firstOrNull { (_, r) -> x0 >= r.x && x0 < r.right && y0 >= r.y && y0 < r.bottom }?.key
+                                pull = place?.let(hands.pull)
+                                if (pull != null) Hold.PULL else if (place != null && hands.out(place)) Hold.PAGE else null
                             }
 
                             onEdge && !far -> if (strip.order.size > 1) Hold.SETS else null
@@ -167,7 +170,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         startY = y
                         when (hold) {
                             Hold.SETS -> strip.focus.let { from = it.value; it.set(it.value) }
-                            Hold.PULL -> hands.tick()
+                            Hold.PULL, Hold.PAGE -> hands.tick()
                             Hold.RUN -> strip.run.let { from = it.value; it.set(it.value) }
                             Hold.ROWS -> strip.rows.let { from = it.value; it.set(it.value) }
                             Hold.ROLL -> strip.roll.let { from = it.value; it.set(it.value) }
@@ -187,7 +190,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         Hold.ZOOM -> strip.zoom.set((from + by / plan.reach).coerceIn(0.0, 1.0))
                         Hold.SET -> strip.lifted?.let { carrySet(hands, it, from + along, by) }
                         Hold.APP -> carry?.let { it.move(x, y); hands.carried(it) }
-                        Hold.STOPPED, null -> Unit
+                        Hold.STOPPED, Hold.PAGE, null -> Unit
                     }
                     if (hold != null) change.consume()
                     if (!change.pressed) {
@@ -228,7 +231,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                     Hold.SET -> strip.lifted?.let { dropSet(hands, it, along, cancelled = !done) }
                     Hold.APP -> carry?.let { hands.drop(it, !done) }
                     Hold.STOPPED -> strip.run.to(hands.run.rest(strip.run.value), 0.0, RUN)
-                    null -> Unit
+                    Hold.PAGE, null -> Unit
                 }
             }
         }

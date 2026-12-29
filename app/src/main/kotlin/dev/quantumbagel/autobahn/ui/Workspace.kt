@@ -50,6 +50,9 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     val load get() = container.carLoad
     var center by mutableStateOf(false)
     val page = PageSlide()
+
+    /** Talk's page was pulled out, whether or not there is something to read. */
+    var talkOut by mutableStateOf(false)
     var bannerDetail by mutableStateOf(false)
 
     /** One step back inside the open notification (from the answer to its options), or null when Back closes it. */

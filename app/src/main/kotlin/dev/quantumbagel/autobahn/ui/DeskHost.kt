@@ -145,6 +145,17 @@ internal fun DeskHost(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
         car = car, ask = ask, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
+        onPage = { place ->
+            when (place) {
+                EdgePlace.NOW -> { if (!frame.workspace.center) frame.alerts(); true }
+                EdgePlace.TALK -> edge.talk != null && true.also {
+                    frame.workspace.talkOut = true
+                    if (!talking) send(SurfaceIntent.RailTapped(RailItem.Talk))
+                }
+
+                else -> false
+            }
+        },
         onEdge = { place ->
             when (place) {
                 EdgePlace.NOW -> frame.alerts()
