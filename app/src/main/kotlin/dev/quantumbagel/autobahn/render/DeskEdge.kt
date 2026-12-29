@@ -82,6 +82,14 @@ data class EdgeState(
     @Immutable
     data class Playing(val packageName: String, val title: String?, val art: ImageBitmap?, val on: Boolean, val call: Boolean = false)
 
+    /** What can be pulled out into a window has a small line beside it. */
+    fun pulls(place: EdgePlace): Boolean = when (place) {
+        EdgePlace.NOW -> message != null
+        EdgePlace.TURN -> turn != null
+        EdgePlace.PLAY -> playing != null && !playing.call
+        else -> false
+    }
+
     /** What a screen reader says, and whether the place is there at all. */
     fun has(place: EdgePlace): Boolean = when (place) {
         EdgePlace.NOW, EdgePlace.APPS -> true
@@ -117,7 +125,7 @@ internal fun DeskEdge(
     val undoAt = edge.undoPlace()
     for ((place, at) in places) {
         if (!edge.has(place) || (edge.undo && place == undoAt)) continue
-        Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }) { ink ->
+        Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, pulls = edge.pulls(place) && !edge.open) { ink ->
             Said(edge, place, vertical, images, ink)
         }
     }
@@ -130,7 +138,7 @@ internal fun DeskEdge(
 /** One place. [open]: the only filled thing on the edge, which is an open microphone, or Undo while it lasts. */
 @Composable
 private fun Cell(
-    at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f,
+    at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f, pulls: Boolean = false,
     content: @Composable (Color) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -159,6 +167,11 @@ private fun Cell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, if (place?.said == true && !vertical) Alignment.Top else Alignment.CenterVertically),
         ) { content(if (open) palette.background.toColor() else palette.onSurface.toColor()) }
+        if (pulls) Box(
+            Modifier.align(if (vertical) (if (at.x > 1) Alignment.CenterStart else Alignment.CenterEnd) else Alignment.TopCenter)
+                .then(if (vertical) Modifier.size(3.dp, 20.dp) else Modifier.size(20.dp, 3.dp))
+                .clip(RoundedCornerShape(2.dp)).background(palette.control.toColor()),
+        )
     }
 }
 

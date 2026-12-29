@@ -103,6 +103,9 @@ internal class Strip(private val glides: Glides) {
     var current by mutableStateOf(1)
         private set
 
+    /** The next set to come on screen is there at once: its window has come by itself. */
+    var atOnce = false
+
     /** Where it is going, until the document says so too. */
     private var going: Int? = null
     private val stands = mutableStateMapOf<Int, Stand>()
@@ -160,7 +163,7 @@ internal class Strip(private val glides: Glides) {
         for (id in stands.keys.filter { it !in ids }) if (calm && animate) stands[id]?.on?.to(0.0) else stands.remove(id)
         val to = ids.indexOf(now)
         when {
-            !known || !animate -> focus.set(to.toDouble())
+            !known || !animate || (atOnce && now != was) -> focus.set(to.toDouble())
             // It was on its way there already.
             now == said -> Unit
             now == was || was !in ids || calm -> {
@@ -172,6 +175,7 @@ internal class Strip(private val glides: Glides) {
             else -> slide(was, now, 0.0)
         }
         known = true
+        atOnce = false
     }
 
     /** What has faded out is gone. */

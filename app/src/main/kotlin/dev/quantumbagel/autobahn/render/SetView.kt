@@ -222,10 +222,11 @@ private fun SetMarks(
         DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - AppRun.SHUT, 56.0)
     }
     Box(Modifier.layoutId(room).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val size = if (plan.upright) 36.dp else 26.dp
+        val size = if (plan.upright) 36.dp else 24.dp
+        val gap = if (plan.upright) 6.dp else 4.dp
         FlowRow(
-            maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(6.dp, if (plan.upright) Alignment.Start else Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(gap, if (plan.upright) Alignment.Start else Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
         ) { contents.take(4).forEach { ContentIcon(it, images, size) } }
     }
     if (several) {

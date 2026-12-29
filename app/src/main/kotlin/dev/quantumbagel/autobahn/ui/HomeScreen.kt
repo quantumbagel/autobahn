@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.ui
 
 import androidx.annotation.DrawableRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +97,8 @@ fun HomeScreen(
     onOpenAppWindows: () -> Unit,
 ) {
     val send: (HomeIntent) -> Unit = remember(container) { { container.controller.onIntent(it) } }
+    // Declared first, so it is asked last: Android's Back goes to the app that was touched last when nothing of ours is over it.
+    BackHandler(ui.focusedApp != null) { send(ShellIntent.Back) }
     val talkOpen by container.assistant.openOn.collectAsStateWithLifecycle()
     val frame = workspaceFrame(container, ui, false, talkOpen == TalkSurfaceKind.PHONE, send)
     val onIntent = frame.send

@@ -52,12 +52,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.arrange.Line
+import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.arrange.Rest
+import dev.quantumbagel.autobahn.core.arrange.Seat
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.AppSet
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -139,11 +142,13 @@ fun DeskSurface(
     }
     val places = remember(model) { model.panes.associate { it.id to it.bounds } }
     // Before the first frame that has the new document, so nothing is ever drawn where it no longer belongs.
+    var pull by remember(desk) { mutableStateOf<Pull?>(null) }
     remember(desk, doc.revision, places) {
-        val visited = strip.current != current && desk.ready
+        val visited = strip.current != current && desk.ready && !strip.atOnce
         strip.follow(sets.map { it.id }, current, !still)
         // Another set stands as it stood. What moves is the strip.
-        desk.settle(places, animate = !still && desk.ready && !visited) { _, r -> model.rail.beyond(r) }
+        desk.settle(places, animate = !still && desk.ready && !visited) { id, r -> pull?.takeIf { it.id == id }?.rect ?: model.rail.beyond(r) }
+        pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
         pictures.keep(doc.openPanes.map { it.id }.toSet())
     }
     val line = desk.run
@@ -223,6 +228,43 @@ fun DeskSurface(
                             send(going)
                         }
                     }
+                }
+            }
+
+            /** What the edge says of an app, taken hold of. */
+            fun pullOut(place: EdgePlace): Pull? {
+                val pkg = when (place) {
+                    EdgePlace.NOW -> edge.message
+                    EdgePlace.TURN -> edge.turn?.packageName
+                    EdgePlace.PLAY -> edge.playing?.takeIf { !it.call }?.packageName
+                    else -> null
+                } ?: return null
+                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, apps.all.firstOrNull { it.packageName == pkg }?.label)
+                val id = doc.paneIdFor(app)
+                val from = standing
+                val seat = if (from == null) null else rules.seat(from, id)
+                val at = seat?.let { rules.places(it.next)[id] }
+                val next = seat ?: Seat(rules.standing(LayoutNode.Leaf(id)), Outcome.Only(listOf(id)))
+                return Pull(desk.glides, plan, app, id, next, if (at == null) plan.long * 0.5 else if (plan.upright) at.width else at.height).also { pull = it }
+            }
+
+            fun pulled(hand: Pull, speed: Double, cancelled: Boolean) {
+                val alone = if (cancelled) null else hand.drop(speed)
+                hand.held = false
+                if (alone == null) return hand.by.to(0.0, minOf(0.0, speed))
+                // It goes on from where the finger left it, as a window.
+                if (alone || standing == null) {
+                    strip.atOnce = true
+                    scope.launch {
+                        pictures.take(views) { places[it]?.width }
+                        send(EditIntent.NewSet(hand.content))
+                    }
+                    return
+                }
+                desk.remember(current, hand.seat.next)
+                scope.launch {
+                    hold()
+                    send(plans.arrange(doc, hand.seat.next, mapOf(hand.id to hand.content), null))
                 }
             }
 
@@ -314,6 +356,7 @@ fun DeskSurface(
                         strip, plan, run, model.rail.bounds, openApps to openColumns(run, LocalDensity.current.fontScale),
                         visit = ::visit, reordered = { key, to -> send(EditIntent.MoveSet(key, to)) }, take = ::take,
                         carried = { hand -> hand.over(strip, plan, listOf(newSetAt(plan, run))).let { if (!(it?.sameAs(hand.aim) ?: (hand.aim == null))) { hand.aim = it; haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick) } else hand.aim = it } },
+                        pull = ::pullOut, pulled = ::pulled, places = remember(model) { edgePlaces(model.rail.bounds, model.rail.vertical) },
                         drop = ::drop, glides = desk.glides, tick = { haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                     )
                     val hand = carry
@@ -394,6 +437,10 @@ fun DeskSurface(
                             ),
                             if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
                         )
+                        pull?.let { out ->
+                            if (!out.held && out.by.target == 0.0 && !out.by.moving) SideEffect { pull = null }
+                            PulledWindow(out, environment.images, out.seat.outcome.words(resources) { if (it == out.id) nameOf(out.content) else name(it) }, stringResource(R.string.where_alone))
+                        }
                         if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources, hand, ::name), model.content)
                         DeskEdge(
                             if (strip.open) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images, interactive,

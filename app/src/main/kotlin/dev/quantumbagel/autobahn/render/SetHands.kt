@@ -30,6 +30,10 @@ internal class Hands(
     val take: (DeskApp, x: Double, y: Double) -> Carry?,
     val carried: (Carry) -> Unit,
     val drop: (Carry, cancelled: Boolean) -> Unit,
+    /** What the edge says at a place can be taken hold of and pulled out. */
+    val pull: (EdgePlace) -> Pull?,
+    val pulled: (Pull, speed: Double, cancelled: Boolean) -> Unit,
+    val places: Map<EdgePlace, RectDp>,
     val glides: Glides,
     val tick: () -> Unit,
 ) {
@@ -74,7 +78,7 @@ internal class Hands(
     }
 }
 
-private enum class Hold { SETS, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED }
+private enum class Hold { SETS, PULL, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED }
 
 /**
  * The hands on the strip of sets, over everything else on the display: it sees each movement before a button does, and takes it away from
@@ -113,6 +117,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
             var x = x0
             var y = y0
             var carry: Carry? = null
+            var pull: Pull? = null
             val patience = if (app != null) HOLD_APP_MS else HOLD_SET_MS
             var latest = down.uptimeMillis
             var done = false
@@ -146,7 +151,12 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         lifts = false
                         val across = abs(plan.inward(dx, dy)) >= abs(plan.along(dx, dy))
                         hold = when {
-                            onEdge && !far -> if (!across && strip.order.size > 1) Hold.SETS else null
+                            onEdge && !far && across -> if (plan.inward(dx, dy) < 0) null else {
+                                pull = hands.places.entries.firstOrNull { (_, r) -> x0 >= r.x && x0 < r.right && y0 >= r.y && y0 < r.bottom }?.let { hands.pull(it.key) }
+                                Hold.PULL.takeIf { pull != null }
+                            }
+
+                            onEdge && !far -> if (strip.order.size > 1) Hold.SETS else null
                             !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing) null else Hold.RUN
                             !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
                             !onEdge && inRows && !plan.upright && strip.listing -> Hold.ROWS
@@ -157,6 +167,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         startY = y
                         when (hold) {
                             Hold.SETS -> strip.focus.let { from = it.value; it.set(it.value) }
+                            Hold.PULL -> hands.tick()
                             Hold.RUN -> strip.run.let { from = it.value; it.set(it.value) }
                             Hold.ROWS -> strip.rows.let { from = it.value; it.set(it.value) }
                             Hold.ROLL -> strip.roll.let { from = it.value; it.set(it.value) }
@@ -169,6 +180,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                     val along = plan.along(x - startX, y - startY)
                     when (hold) {
                         Hold.SETS -> strip.drag(from, along, plan)
+                        Hold.PULL -> pull?.drag(by)
                         Hold.RUN -> strip.run.set(soft(from - (x - startX), hands.run.end, 100.0))
                         Hold.ROWS -> strip.rows.set(soft(from - (y - startY), hands.mostRows(), 120.0))
                         Hold.ROLL -> strip.roll.set(soft(from - along, strip.most(plan), 120.0))
@@ -195,6 +207,7 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                         if (to == strip.current) strip.back(if (done) -along / plan.far else 0.0) else hands.visit(to, -along / plan.far)
                     }
 
+                    Hold.PULL -> pull?.let { hands.pulled(it, inward, !done) }
                     Hold.RUN -> strip.run.let {
                         if (!done) it.to(hands.run.rest(from), 0.0, RUN) else {
                             val to = hands.run.thrown(from, it.value, -px)
