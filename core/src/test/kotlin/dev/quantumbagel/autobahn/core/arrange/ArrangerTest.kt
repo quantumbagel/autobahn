@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.core.arrange
+
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.Side
+import dev.quantumbagel.autobahn.core.screen.leaves
+import kotlin.math.abs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The rules for windows against the design prototype they were worked out in. `still.json` holds what that answered for arrangements on
+ * each display: where every window stands, where each line can rest and which place a throw reaches, where a tapped app goes, and what
+ * letting go over a window does.
+ */
+class ArrangerTest {
+    private val wrong = mutableListOf<String>()
+
+    @Test
+    fun answersAsTheDesignDoes() {
+        val text = checkNotNull(javaClass.getResource("/arrange/still.json")).readText()
+        var answers = 0
+        for (d in Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }) {
+            val room = room(d)
+            val rules = Arranger(room)
+            val apps = d["apps"]!!.jsonArray.map { PaneId(it.text) }
+            for (case in d["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val written = case["now"]!!.text
+                val (tree, ground) = written.split(' ')
+                val now = rules.standing(parse(tree), PaneId(ground), apps)
+                val where = "${d["display"]!!.text} ${d["edge"]!!.text} $written"
+                fun same(what: String, expected: String, actual: String) {
+                    answers++
+                    if (!alike(expected, actual)) wrong += "$where\n    $what\n    design: $expected\n    here:   $actual"
+                }
+                rules.places(now).forEach { (id, r) ->
+                    same("place of $id", case["rects"]!!.jsonObject[id.value]!!.jsonArray.joinToString(" ") { it.text }, "${r.x} ${r.y} ${r.width} ${r.height}")
+                }
+                val lines = rules.lines(now)
+                val expected = case["lines"]!!.jsonArray.map { it.jsonObject }
+                assertEquals("$where: lines", expected.size, lines.size)
+                for ((e, line) in expected.zip(lines)) {
+                    val key = line.ref?.let { (it.splitPath + it.index).joinToString(".") } ?: "edge"
+                    same("line $key", "${e["key"]!!.text} ${e["d"]!!.text} ${e["main"]!!.text} ${ids(e["A"])} / ${ids(e["B"])}",
+                        "$key ${line.at} ${line.main} ${line.before.joinToString()} / ${line.after.joinToString()}")
+                    val rests = rules.rests(now, line)
+                    same("rests of $key",
+                        e["aims"]!!.jsonArray.joinToString("\n            ") { a -> a.jsonArray.let { "${it[0].text} ${it[1].text} ${it[3].text} ${it[2].text}" } },
+                        rests.joinToString("\n            ") { "${it.at} ${it.brink} ${it.next.written()} ${it.outcome.words()}" })
+                    for (p in e["picks"]!!.jsonArray.map { it.jsonArray }) {
+                        val (at, speed) = p[0].jsonPrimitive.double to p[1].jsonPrimitive.double
+                        same("$key let go at $at with $speed", p[2].text, "${rules.choose(rests, at, speed).at}")
+                    }
+                    val still = rules.pulled(now, line, line.at)
+                    if (line.ref != null) rules.places(now).forEach { (id, r) -> assertTrue("$where: $id moved at rest", r.approximately(still.getValue(id), 0.5)) }
+                }
+                for (s in case["seats"]!!.jsonArray.map { it.jsonArray }) {
+                    val seat = rules.seat(now, PaneId(s[0].text))
+                    same("tapped ${s[0].text}", "${s[2].text} ${s[1].text}", "${seat.next.written()} ${seat.outcome.words()}")
+                }
+                for (p in case["drops"]!!.jsonArray.map { it.jsonArray }) {
+                    val drop = checkNotNull(rules.take(now, PaneId(p[0].text))).over(p[1].jsonPrimitive.double, p[2].jsonPrimitive.double)
+                    same("${p[0].text} let go at ${p[1].text}, ${p[2].text}", "${p[5].text} ${p[3].text}, ${p[4].text}",
+                        "${drop.next.written()} ${drop.outcome.words()}, ${drop.lack?.words()}")
+                }
+            }
+        }
+        assertTrue("nothing was compared", answers > 500)
+        assertEquals("${wrong.size} of $answers answers differ:\n${wrong.take(12).joinToString("\n")}\n", 0, wrong.size)
+    }
+
+    private fun room(d: JsonObject): ArrangeRoom {
+        val (x, y, w, h) = d["area"]!!.jsonArray.map { it.jsonPrimitive.double }
+        val edge = when (d["edge"]!!.text) {
+            "left" -> Side.START
+            "right" -> Side.END
+            else -> Side.BOTTOM
+        }
+        return ArrangeRoom(
+            RectDp(x, y, w, h), edge, d["stops"]!!.jsonArray.map { it.jsonPrimitive.double }, d["home"]!!.jsonPrimitive.double,
+            d["most"]!!.jsonPrimitive.int,
+        )
+    }
+
+    private val JsonElement.text: String get() = if (this is JsonNull) "null" else jsonPrimitive.content
+
+    private fun ids(list: JsonElement?): String = (list as JsonArray).joinToString { it.text }
+
+    /** Equal, apart from the last decimals of the numbers in them. */
+    private fun alike(a: String, b: String): Boolean {
+        val (x, y) = NUMBER.findAll(a).map { it.value.toDouble() }.toList() to NUMBER.findAll(b).map { it.value.toDouble() }.toList()
+        return NUMBER.replace(a, "#") == NUMBER.replace(b, "#") && x.size == y.size && x.indices.all { abs(x[it] - y[it]) < 0.02 }
+    }
+
+    private fun Standing.written() = "${tree.written(top = true)} $ground $work"
+
+    private fun LayoutNode.written(top: Boolean = false): String {
+        val own = when (this) {
+            is LayoutNode.Leaf -> pane.value
+            is LayoutNode.Split -> children.joinToString(if (axis == Axis.ROW) "|" else "/") { it.written() }.let { if (top) it else "($it)" }
+        }
+        return if (top) own else "$own:$weight"
+    }
+
+    private fun both(ids: List<PaneId>) = if (ids.size > 2) "the others" else ids.joinToString(" & ")
+
+    private fun Outcome.words(): String = when (this) {
+        Outcome.Here -> "On screen"
+        Outcome.Even -> "Even"
+        is Outcome.Beside -> "${mapOf(Side.START to "Left of", Side.END to "Right of", Side.TOP to "Above", Side.BOTTOM to "Under")[side]} ${both(on)}"
+        is Outcome.Instead -> "Instead of $of"
+        is Outcome.Swap -> "Swap with $with"
+        is Outcome.Only -> "Only ${both(left)}"
+        is Outcome.Without -> "Without ${both(gone)}"
+        is Outcome.More -> "More ${both(of)}"
+        is Outcome.Less -> "Less $of"
+    }
+
+    private fun Lack.words(): String = when (this) {
+        is Lack.Full -> "Only room for $most windows"
+        is Lack.NoRoom -> {
+            val place = mapOf(Side.START to "beside", Side.END to "beside", Side.TOP to "above", Side.BOTTOM to "under")[side]
+            "No room $place $on${if (another) " for one more" else ""}"
+        }
+    }
+
+    /** "(music/messages):376|maps:667": | beside, / under. */
+    private fun parse(text: String): LayoutNode {
+        var i = 0
+        fun list(): LayoutNode {
+            val parts = mutableListOf<LayoutNode>()
+            var axis = Axis.ROW
+            while (true) {
+                val node = if (text[i] == '(') {
+                    i++
+                    list().also { i++ }
+                } else {
+                    val end = (i..text.length).first { it == text.length || text[it] in "|/():" }
+                    LayoutNode.Leaf(PaneId(text.substring(i, end))).also { i = end }
+                }
+                val weight = Regex(":([0-9.]+)").matchAt(text, i)
+                if (weight != null) i += weight.value.length
+                parts += node.withWeight(weight?.groupValues?.get(1)?.toDouble() ?: 1.0)
+                if (i == text.length || text[i] == ')') return if (parts.size == 1) parts[0] else LayoutNode.Split(axis, parts)
+                axis = if (text[i++] == '|') Axis.ROW else Axis.COLUMN
+            }
+        }
+        return list().also { check(it.leaves().isNotEmpty()) }
+    }
+
+    private companion object {
+        val NUMBER = Regex("-?\\d+(\\.\\d+)?(E-?\\d+)?")
+    }
+}
