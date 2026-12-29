@@ -17,6 +17,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Lines.** Drag or throw the line between two windows, catch it and turn it round, or press it to see every size there is.
 - **Undo** is on the edge for a few seconds after you open, close or move something.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
+- Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
 - Saved layouts open as a set, in Settings.
 - App windows starts by itself when you open Autobahn, once you've turned it on and while Shizuku is running. Turn off still means off. Its

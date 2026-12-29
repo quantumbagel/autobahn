@@ -38,13 +38,13 @@ class S19_NotificationContextTest {
             assertEquals("Sam: Meet at six", summary)
             val source = Device.activity(scenario)
             var launches = 0
-            fun show(): Rect {
+            fun show(answers: List<String> = emptyList()): Rect {
                 Device.onMain {
                     homeBanners.clear() // Or the same post again would be no news.
                     homeBanners.post("synthetic", context.packageName, true, open = { display ->
                         launches++
                         openNotification(context, context.packageName, fixture.contentIntent, display)
-                    }) { summary }
+                    }, readReply = { if (answers.isEmpty()) null else ({ false }) }, readChoices = { answers }) { summary }
                 }
                 return Device.scrollToText(source, "Sam: Meet at six")
             }
@@ -53,6 +53,11 @@ class S19_NotificationContextTest {
                 Device.swipeAway(show())
                 Device.await("dismissed") { Device.onMain { homeBanners.history.value.isEmpty() } }
                 assertEquals(0, launches)
+                // Reply opens in the page, which scrolls to the last answer. The next post leaves it again.
+                val answers = List(12) { "Answer ${it + 1}" }
+                show(answers)
+                Device.scrollToAndTap(source, Device.string(R.string.home_banner_reply))
+                Device.scrollTo(source, answers.last())
                 // A press on the row opens the app in a window. Its options have the phone's own screen as well.
                 val row = show()
                 Device.longPress(row.exactCenterX(), row.exactCenterY())

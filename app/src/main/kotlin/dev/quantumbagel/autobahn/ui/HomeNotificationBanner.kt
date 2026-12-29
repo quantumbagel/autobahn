@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -223,7 +221,8 @@ internal fun BoxScope.HomeNotificationBanner(
         still, closeCenter, back = if (shownDetail == null) null else ::stepBack, asks = centerOpen && answering, tag = "page_now",
     ) {
         told?.let { ToldLine(it) { told = null } }
-        if (shownDetail != null) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dash.space3)) {
+        // BannerActions scrolls by itself, here as in BannerPanel.
+        if (shownDetail != null) Column(Modifier.weight(1f).padding(horizontal = Dash.space3)) {
             key(shownDetail.key) { actions(shownDetail) }
         } else {
             val context = LocalContext.current
