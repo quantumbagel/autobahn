@@ -149,6 +149,7 @@ import dev.quantumbagel.autobahn.home.Storage
 import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
 import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
 import dev.quantumbagel.autobahn.render.DashboardEnvironment
+import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.ui.SheetEnvironment
 import dev.quantumbagel.autobahn.core.screen.StarterCapabilities
@@ -173,6 +174,7 @@ import dev.quantumbagel.autobahn.media.MediaTileDefinition
 import dev.quantumbagel.autobahn.media.MusicOnConnect
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
+import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.media.ResumeStage
 import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
@@ -416,6 +418,14 @@ class AppContainer(
     /** Read only while a media tile is drawn. */
     val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
 
+    /** Play or pause, from the edge. */
+    fun mediaTransport(packageName: String, transport: Transport) {
+        scope.launch(Dispatchers.IO) {
+            mediaSessions.send(packageName, transport)
+            mediaFeed.refresh()
+        }
+    }
+
 
     /**
      * Places, through the assistant library's `IntentNavigation` (public intents; the navigation app opens as its own
@@ -575,6 +585,7 @@ class AppContainer(
         dividers = DividerSpans(tileRegistry, compat),
         fit = fitValidator,
         tileRoom = { tileRegistry[it]?.minSize },
+        plans = DeskPlans(solver, fitValidator),
     )
 
     /** What the microphone is doing, for Talk on the rail: read where the rail is drawn, on either display. */
@@ -1164,16 +1175,10 @@ class AppContainer(
 
     val developer: DeveloperTools? by lazy { developerFactory(this) }
 
-    /**
-     * The layout a fresh install opens with, and Reset returns to: the recommended starter for this device (navigation
-     * beside media when an app can start a route, else the clock beside media), from the tiles this build really
-     * draws, with the signature accent. Never the test counter, except under the acceptance tests
-     * ([DeveloperTools.testLayoutDefault]), which tap it.
-     */
+    /** What a fresh install opens with, and Reset returns to: nothing. The acceptance tests start with tiles they can press. */
     fun defaultScreen(): ScreenDocument {
         if (developer?.testLayoutDefault == true) return DefaultScreens.builtIn(builtTiles)
-        val starter = StarterLayouts.recommended(starterCapabilities(car = false, appWindows = false))
-        val doc = StarterLayouts.document(starter, builtTiles)
+        val doc = DefaultScreens.builtIn(emptySet())
         return doc.copy(theme = doc.theme.copy(accent = AccentChoice.SIGNAL.hex))
     }
 

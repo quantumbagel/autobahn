@@ -138,23 +138,13 @@ fun HomeScreen(
             val barAtTop = solved.rail.dock == DockPosition.BOTTOM
             val tools = if (editing) railToolArea(solved.rail, scale)?.takeIf { it.fitsTools(Dash.TARGET) } else null
             CompositionLocalProvider(LocalWorkspace provides frame) {
-                DashboardSurface(
+                DeskHost(
+                    container, ui, frame,
                     // While the car display runs the apps, the phone says where they are.
-                    state = DashboardState(
-                        doc, palette, editing, ui.swapSource.takeIf { editing },
-                        ui.appContext(onPhone = true).copy(elsewhereLabel = destination),
-                        rail = ui.railStatus(talkOpen == TalkSurfaceKind.PHONE),
-                        editBar = if (editing && tools == null) EditBarInset(barAtTop, EDIT_BAR_ROOM.value / scale) else null,
-                        resizable = !ui.editing && !ui.drive.homeRestricted && ui.displayProblems.isEmpty(),
-                        motionAllowed = true,
-                        editingFor = ui.arranging.target.takeIf { editing && it != ArrangeTarget.THIS_PHONE }
-                            ?.let { stringResource(R.string.edit_hint_display, stringResource(targetLabel(it))) },
+                    DashboardState(
+                        doc, palette, apps = ui.appContext(onPhone = true).copy(elsewhereLabel = destination), motionAllowed = true,
                     ),
-                    profile = shown,
-                    environment = container.environment,
-                    onIntent = onIntent,
-                    modifier = Modifier.fillMaxSize(),
-                    railTools = if (tools != null) { area -> RailEditTools(ui, onIntent, area) } else null,
+                    shown, talkOpen == TalkSurfaceKind.PHONE, Modifier.fillMaxSize(),
                 )
                 val exit = rememberSheetExit()
                 CompositionLocalProvider(

@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.core.geometry
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -96,7 +95,7 @@ data class SolvedLayout(
     val profile: DisplayProfile,
     val sizeClass: SizeClass,
     val rail: RailLayout,
-    /** Where the windows go. With a running app on screen it stops short of the rail ([LayoutSolver.HOSTED_SIDE_DP]). */
+    /** Where the windows go: all of the display beside the edge. */
     val contentDp: RectDp,
     val panes: List<PaneSlot>,
     val dividers: List<DividerSlot>,
@@ -167,7 +166,6 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
     internal fun contentFor(doc: ScreenDocument, profile: DisplayProfile): RectDp = contentRect(
         RectDp(0.0, 0.0, profile.widthDp, profile.heightDp),
         doc.rail.dockFor(profile.shape, profile.driverOnRight),
-        hosted = doc.layout.shownPanes.any { runsAnApp(it.content) },
     )
 
     /**
@@ -278,9 +276,9 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
         )
     }
 
-    private fun contentRect(display: RectDp, dock: DockPosition, hosted: Boolean): RectDp {
-        val side = minOf(if (hosted) HOSTED_SIDE_DP else RAIL_SIDE_DP, display.width)
-        val bar = minOf(if (hosted) HOSTED_BAR_DP else RAIL_BAR_DP, display.height)
+    private fun contentRect(display: RectDp, dock: DockPosition): RectDp {
+        val side = minOf(RAIL_SIDE_DP, display.width)
+        val bar = minOf(RAIL_BAR_DP, display.height)
         return when (dock) {
             DockPosition.START -> RectDp(side, 0.0, display.width - side, display.height)
             DockPosition.END -> RectDp(0.0, 0.0, display.width - side, display.height)
@@ -288,10 +286,6 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
             DockPosition.BOTTOM -> RectDp(0.0, 0.0, display.width, display.height - bar)
         }
     }
-
-    /** A shortcut is Autobahn's own icon; every other mode shows the app itself. */
-    private fun runsAnApp(content: PaneContent): Boolean =
-        content is PaneContent.App && content.mode != HostingMode.SHORTCUT
 
     private fun railLayout(rail: RectDp, dock: DockPosition, config: RailConfig, density: Double, large: Boolean): RailLayout {
         val vertical = dock == DockPosition.START || dock == DockPosition.END
@@ -319,21 +313,14 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
     }
 
     companion object {
-        /** A rail on the start or end edge. */
-        const val RAIL_SIDE_DP: Double = 96.0
-
-        /** A rail along the top or bottom edge: 64 dp targets with 6 dp above and below. */
-        const val RAIL_BAR_DP: Double = 76.0
-
         /**
-         * What a side rail takes from the windows while a third-party app runs in one of them: the width of the rail
-         * that hosted apps were measured beside. Amazon Music's rules hold for those sizes only,
-         * and on a 480 dp car a pane just over 800 dp wide would lose the inset that keeps its controls clear.
+         * Autobahn's edge at a side of the display. Hosted apps were measured beside a strip this wide: Amazon Music's rules hold for
+         * those sizes only, and on a 480 dp car a pane just over 800 dp wide would lose the inset that keeps its controls clear.
          */
-        const val HOSTED_SIDE_DP: Double = 112.0
+        const val RAIL_SIDE_DP: Double = 112.0
 
-        /** The same for a rail along the top or bottom edge. */
-        const val HOSTED_BAR_DP: Double = 88.0
+        /** The same along the top or the bottom. */
+        const val RAIL_BAR_DP: Double = 72.0
 
         /** The length of one rail item when there is room. */
         const val RAIL_SLOT_DP: Double = 80.0

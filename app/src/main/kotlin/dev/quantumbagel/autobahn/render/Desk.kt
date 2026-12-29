@@ -92,6 +92,10 @@ internal class Desk(val glides: Glides = Glides()) {
 
     fun moving(id: PaneId): Boolean = run != null || poses[id]?.moving == true
 
+    /** It has shown something, so what changes from now on is seen changing. */
+    var ready = false
+        private set
+
     val still: Boolean get() = run == null && poses.values.none { it.moving }
 
     /** [now], the set [id] as the document has it, with what is remembered of it. */
@@ -128,6 +132,7 @@ internal class Desk(val glides: Glides = Glides()) {
             }
         }
         if (pending != null) pending = null
+        ready = true
     }
 
     /** Taken by a finger. Taken again on its way, it stops there and goes on from there. */
@@ -162,8 +167,13 @@ internal class Desk(val glides: Glides = Glides()) {
         r.aim = aim
         r.held = false
         r.at.to(aim.at.coerceIn(r.range), speed, Glide.arrival(r.at.value, aim.at, speed))
-        pending = aim
+        pending = aim.takeIf { it.next.tree != r.from.tree }
         return aim
+    }
+
+    /** The document did not take it: the windows go back to where it has them. */
+    fun refused() {
+        pending = null
     }
 
     /** A cancelled gesture changes nothing. */

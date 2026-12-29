@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** What a finger can take hold of besides the buttons, on one display. All of it is in dp of the display. */
+internal class Hands(
+    val strip: Strip,
+    val plan: FarPlan,
+    val run: AppRun,
+    val edge: RectDp,
+    /** Its apps, when they are listed: how many, and in how many columns. */
+    val rows: Pair<List<DeskApp>, Int>,
+    val visit: (Int, speed: Double) -> Unit,
+    val reordered: (key: Int, to: Int) -> Unit,
+    val take: (DeskApp, x: Double, y: Double) -> Carry?,
+    val carried: (Carry) -> Unit,
+    val drop: (Carry, cancelled: Boolean) -> Unit,
+    val glides: Glides,
+    val tick: () -> Unit,
+) {
+    fun mostRows(): Double {
+        val (apps, columns) = rows
+        return (kotlin.math.ceil(apps.size / columns.toDouble()) * ROW_DP - run.view.height).coerceAtLeast(0.0)
+    }
+
+    /** The app under a finger, in the run or in the list. */
+    fun appAt(x: Double, y: Double): DeskApp? {
+        val v = run.view
+        if (y < v.y || y > v.bottom) return null
+        if (strip.listing) {
+            val (apps, columns) = rows
+            if (x < v.x || x > v.right) return null
+            val wide = v.width / columns
+            val column = ((x - v.x) / wide).toInt().coerceIn(0, columns - 1)
+            if (x - v.x - column * wide > wide - AppRun.SHUT) return null
+            return apps.getOrNull(((y - v.y + strip.rows.value) / ROW_DP).toInt() * columns + column)
+        }
+        val at = x - v.x + run.by(strip.run.value, plan)
+        return run.cells.firstOrNull { at >= it.x && at < it.x + run.cellWidth && y - v.y >= it.y && y - v.y < it.y + run.cellHeight }?.app
+    }
+
+    fun setAt(x: Double, y: Double): Int? = strip.order.firstOrNull { key ->
+        val spot = strip.spot(key, plan)
+        x >= spot.x && y >= spot.y && x < spot.x + plan.content.width * spot.scale && y < spot.y + plan.content.height * spot.scale
+    }
+
+    /** Near the first or the last set in sight the strip moves on by itself. True when it did. */
+    fun rollBy(x: Double, y: Double, seconds: Double): Boolean {
+        val at = if (plan.upright) y - plan.content.y else x - plan.content.x
+        val push = if (at < NEAR) at - NEAR else if (at > plan.cross - NEAR) at - plan.cross + NEAR else 0.0
+        val to = (strip.roll.value + push * 9 * seconds).coerceIn(0.0, strip.most(plan))
+        if (push == 0.0 || to == strip.roll.value) return false
+        strip.roll.set(to)
+        return true
+    }
+
+    private companion object {
+        const val NEAR = 52.0
+    }
+}
+
+private enum class Hold { SETS, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED }
+
+/**
+ * The hands on the strip of sets, over everything else on the display: it sees each movement before a button does, and takes it away from
+ * the button once it is a drag. A cancelled gesture changes nothing.
+ */
+@Composable
+internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
+    val now by rememberUpdatedState(hands)
+    if (!enabled) return this
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val hands = now
+            val strip = hands.strip
+            val plan = hands.plan
+            val x0 = (down.position.x / density).toDouble()
+            val y0 = (down.position.y / density).toDouble()
+            val onEdge = x0 >= hands.edge.x && x0 < hands.edge.right && y0 >= hands.edge.y && y0 < hands.edge.bottom
+            val far = strip.zoom.value > 0.02
+            if (!far && !onEdge) return@awaitEachGesture
+            val pace = Pace().apply { add(down.uptimeMillis, down.position.x, down.position.y) }
+            var hold: Hold? = null
+            // What was thrown is stopped by a touch, and that is all the touch does.
+            if (strip.open && !onEdge) listOf(strip.run, strip.roll, strip.rows).filter { it.thrown && it.moving && abs(it.speed) > 90 }.forEach {
+                it.set(it.value)
+                hold = Hold.STOPPED
+            }
+            if (hold != null) down.consume()
+            val inRows = y0 >= hands.run.view.y - HEAD_DP && y0 < hands.run.view.bottom
+            val app = if (strip.open && !onEdge && !strip.picking) hands.appAt(x0, y0) else null
+            val set = if (strip.open && !onEdge && app == null) hands.setAt(x0, y0) else null
+            var lifts = hold == null && (app != null || (set != null && strip.order.size > 1))
+            var from = 0.0
+            var startX = x0
+            var startY = y0
+            var x = x0
+            var y = y0
+            var carry: Carry? = null
+            val patience = if (app != null) HOLD_APP_MS else HOLD_SET_MS
+            var latest = down.uptimeMillis
+            var done = false
+            try {
+                while (true) {
+                    val change = if (lifts) withTimeoutOrNull((patience - (latest - down.uptimeMillis)).coerceAtLeast(1)) { next(down.id) } else next(down.id)
+                    if (change == null) {
+                        if (!lifts) break
+                        // It has been held still long enough.
+                        lifts = false
+                        if (app != null) {
+                            carry = hands.take(app, x, y)?.also { hold = Hold.APP }
+                        } else if (set != null) {
+                            strip.lifted = Lifted(hands.glides, set, strip.order).also { it.up.to(1.0) }
+                            from = strip.slot(set, plan)
+                            hold = Hold.SET
+                        }
+                        if (hold != null) hands.tick()
+                        startX = x
+                        startY = y
+                        continue
+                    }
+                    latest = change.uptimeMillis
+                    if (change.id != down.id) continue
+                    x = (change.position.x / density).toDouble()
+                    y = (change.position.y / density).toDouble()
+                    pace.add(change.uptimeMillis, change.position.x, change.position.y)
+                    val dx = x - x0
+                    val dy = y - y0
+                    if (hold == null && hypot(dx, dy) > if (onEdge) EDGE_SLOP else SLOP) {
+                        lifts = false
+                        val across = abs(plan.inward(dx, dy)) >= abs(plan.along(dx, dy))
+                        hold = when {
+                            onEdge && !far -> if (!across && strip.order.size > 1) Hold.SETS else null
+                            !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing) null else Hold.RUN
+                            !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
+                            !onEdge && inRows && !plan.upright && strip.listing -> Hold.ROWS
+                            !across -> Hold.ROLL
+                            else -> Hold.ZOOM
+                        }
+                        startX = x
+                        startY = y
+                        when (hold) {
+                            Hold.SETS -> strip.focus.let { from = it.value; it.set(it.value) }
+                            Hold.RUN -> strip.run.let { from = it.value; it.set(it.value) }
+                            Hold.ROWS -> strip.rows.let { from = it.value; it.set(it.value) }
+                            Hold.ROLL -> strip.roll.let { from = it.value; it.set(it.value) }
+                            Hold.ZOOM -> strip.zoom.let { from = it.value; it.set(it.value) }
+                            // Nothing here to take hold of: a button keeps it.
+                            else -> return@awaitEachGesture
+                        }
+                    }
+                    val by = plan.inward(x - startX, y - startY)
+                    val along = plan.along(x - startX, y - startY)
+                    when (hold) {
+                        Hold.SETS -> strip.drag(from, along, plan)
+                        Hold.RUN -> strip.run.set(soft(from - (x - startX), hands.run.end, 100.0))
+                        Hold.ROWS -> strip.rows.set(soft(from - (y - startY), hands.mostRows(), 120.0))
+                        Hold.ROLL -> strip.roll.set(soft(from - along, strip.most(plan), 120.0))
+                        Hold.ZOOM -> strip.zoom.set((from + by / plan.reach).coerceIn(0.0, 1.0))
+                        Hold.SET -> strip.lifted?.let { carrySet(hands, it, from + along, by) }
+                        Hold.APP -> carry?.let { it.move(x, y); hands.carried(it) }
+                        Hold.STOPPED, null -> Unit
+                    }
+                    if (hold != null) change.consume()
+                    if (!change.pressed) {
+                        done = true
+                        break
+                    }
+                }
+            } finally {
+                val (vx, vy) = if (done) pace.at(currentEvent.changes.firstOrNull { it.id == down.id }?.uptimeMillis ?: 0L) else 0.0 to 0.0
+                val px = vx / density
+                val py = vy / density
+                val inward = plan.inward(px, py)
+                val along = plan.along(px, py)
+                when (hold) {
+                    Hold.SETS -> {
+                        val to = if (done) strip.drop(from, along, plan) else strip.current
+                        if (to == strip.current) strip.back(if (done) -along / plan.far else 0.0) else hands.visit(to, -along / plan.far)
+                    }
+
+                    Hold.RUN -> strip.run.let {
+                        if (!done) it.to(hands.run.rest(from), 0.0, RUN) else {
+                            val to = hands.run.thrown(from, it.value, -px)
+                            val way = to - it.value
+                            it.thrown = abs(px) > AppRun.FLICK
+                            it.to(to, -px, if (way * -px > 0) (2 * Math.PI * abs(way) / abs(px)).coerceIn(0.3, 1.8) else RUN)
+                        }
+                    }
+
+                    Hold.ROWS -> strip.rows.fling(if (done) -py else 0.0, hands.mostRows())
+                    Hold.ROLL -> strip.roll.fling(if (done) -along else 0.0, strip.most(plan))
+                    Hold.ZOOM -> {
+                        val speed = inward / plan.reach
+                        if (if (done) strip.zoom.value + Arranger.projected(inward) / plan.reach <= 0.5 else from <= 0.5) strip.near(speed)
+                        else strip.zoom.to(1.0, speed, Glide.arrival(strip.zoom.value, 1.0, speed))
+                    }
+
+                    Hold.SET -> strip.lifted?.let { dropSet(hands, it, along, cancelled = !done) }
+                    Hold.APP -> carry?.let { hands.drop(it, !done) }
+                    Hold.STOPPED -> strip.run.to(hands.run.rest(strip.run.value), 0.0, RUN)
+                    null -> Unit
+                }
+            }
+        }
+    }
+}
+
+private suspend fun AwaitPointerEventScope.next(id: PointerId): PointerInputChange? =
+    awaitPointerEvent(PointerEventPass.Initial).changes.let { all -> all.firstOrNull { it.id == id } ?: all.firstOrNull() }
+
+/** Past its ends it only gives a little. */
+private fun soft(at: Double, most: Double, by: Double): Double =
+    if (at < 0) Glide.rubber(at, by) else if (at > most) most + Glide.rubber(at - most, by) else at
+
+private fun Glide.fling(speed: Double, most: Double) {
+    thrown = abs(speed) > AppRun.FLICK
+    to((value + Arranger.projected(speed) * 0.5).coerceIn(0.0, most), speed)
+}
+
+private fun carrySet(hands: Hands, lifted: Lifted, along: Double, across: Double) {
+    val strip = hands.strip
+    val at = (along - FarPlan.LEAD + strip.roll.value) / hands.plan.pitch
+    if (abs(at - strip.index(lifted.key)) > 0.55) {
+        strip.reorder(lifted.key, Math.round(at).toInt())
+        hands.tick()
+    }
+    lifted.along.set(along - strip.slot(lifted.key, hands.plan))
+    lifted.across.set(Glide.rubber(across, 40.0))
+}
+
+private fun dropSet(hands: Hands, lifted: Lifted, speed: Double, cancelled: Boolean) {
+    val strip = hands.strip
+    val plan = hands.plan
+    val key = lifted.key
+    val at = lifted.along.value + strip.slot(key, plan)
+    if (cancelled) strip.reorder(key, lifted.before.indexOf(key))
+    // Thrown, it goes on as far as it would have slid.
+    else strip.reorder(key, Math.round((at - FarPlan.LEAD + strip.roll.value + Arranger.projected(speed) * 0.4) / plan.pitch).toInt())
+    lifted.held = false
+    lifted.along.set(at - strip.slot(key, plan))
+    lifted.along.to(0.0, if (cancelled) 0.0 else speed)
+    lifted.across.to(0.0)
+    lifted.up.to(0.0)
+    strip.show(key, plan)
+    if (strip.order != lifted.before) hands.reordered(key, strip.index(key))
+}
+
+private const val SLOP = 10.0
+
+/** On the edge a press that slipped a little is still a press. */
+private const val EDGE_SLOP = 16.0
+private const val HOLD_APP_MS = 220L
+private const val HOLD_SET_MS = 280L
+private const val RUN = 0.42

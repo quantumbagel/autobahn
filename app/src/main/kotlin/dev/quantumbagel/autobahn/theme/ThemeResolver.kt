@@ -149,36 +149,35 @@ object ThemeResolver {
     private const val WHITE: Int = 0xFFFFFFFF.toInt()
     private const val BLACK: Int = 0xFF000000.toInt()
 
-    // Paper and ink. Windows are warm paper on a slightly darker field (the gaps between them); the rail is ink in
-    // every appearance, so its controls look the same by day and by night.
+    // One neutral ramp. Windows are paper on a slightly darker field, and Autobahn's own edge is a part of that field.
     val DAY: Palette = Palette(
         appearance = Appearance.DAY,
-        background = 0xFFDADCDF.toInt(),
-        surface = 0xFFF6F5F1.toInt(),
-        surfaceRaised = 0xFFE9E8E3.toInt(),
-        onSurface = 0xFF15171A.toInt(),
-        onSurfaceMuted = 0xFF555B63.toInt(),
-        outline = 0xFFBFC2C6.toInt(),
-        control = 0xFF747981.toInt(),
-        rail = 0xFF15171A.toInt(),
-        onRail = 0xFFF1EFEA.toInt(),
+        background = 0xFFE6E9E9.toInt(),
+        surface = 0xFFFFFFFF.toInt(),
+        surfaceRaised = 0xFFD8DCDD.toInt(),
+        onSurface = 0xFF15181A.toInt(),
+        onSurfaceMuted = 0xFF4F565A.toInt(),
+        outline = 0xFFC3C9CB.toInt(),
+        control = 0xFF6B7377.toInt(),
+        rail = 0xFFE6E9E9.toInt(),
+        onRail = 0xFF15181A.toInt(),
         accent = 0,
         onAccent = 0,
         warning = 0xFF8F4300.toInt(),
     )
 
-    // Graphite and bone: near-black field, windows one step up, warm off-white text that does not glare at night.
+    // The same at night: a field that is nearly black, and windows one step up from it.
     val NIGHT: Palette = Palette(
         appearance = Appearance.NIGHT,
-        background = 0xFF070809.toInt(),
-        surface = 0xFF131517.toInt(),
-        surfaceRaised = 0xFF1F2225.toInt(),
-        onSurface = 0xFFEDEBE6.toInt(),
-        onSurfaceMuted = 0xFFA3A8AE.toInt(),
-        outline = 0xFF30343A.toInt(),
-        control = 0xFF6E747C.toInt(),
-        rail = 0xFF070809.toInt(),
-        onRail = 0xFFEDEBE6.toInt(),
+        background = 0xFF08090A.toInt(),
+        surface = 0xFF151719.toInt(),
+        surfaceRaised = 0xFF2B3033.toInt(),
+        onSurface = 0xFFF2F3F3.toInt(),
+        onSurfaceMuted = 0xFF9CA3A7.toInt(),
+        outline = 0xFF363B3F.toInt(),
+        control = 0xFF7B8286.toInt(),
+        rail = 0xFF08090A.toInt(),
+        onRail = 0xFFF2F3F3.toInt(),
         accent = 0,
         onAccent = 0,
         warning = 0xFFF2B45A.toInt(),

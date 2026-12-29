@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.DockPosition
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
+
+/** Where a set is drawn: the corner of its picture on the display, and how large that is. */
+@Immutable
+internal data class Spot(val x: Double, val y: Double, val scale: Double)
+
+/**
+ * All sets lie on one strip along the edge. Close by, one fills the display; from afar all are in sight, a third of the display from one
+ * to the next. So both are the same picture, and one can turn into the other at any moment.
+ *
+ * Lengths are measured from the edge ([long]) and along it ([cross]), so the edge can be on any side of [content].
+ */
+@Immutable
+internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
+    /** The edge is at the display's side, and the strip goes up and down. */
+    val upright: Boolean get() = dock == DockPosition.START || dock == DockPosition.END
+    val long: Double get() = if (upright) content.width else content.height
+    val cross: Double get() = if (upright) content.height else content.width
+    val pitch: Double get() = cross / 3
+    val small: Double get() = (pitch - INSET) / cross
+
+    /** From one set to the next where one fills the display. */
+    val far: Double get() = pitch / small
+
+    /** How far a hand pulls away from the edge to see everything. */
+    val reach: Double get() = long * 0.32
+
+    /** What is [u] from the edge and [v] along it, [l] long and [t] across, on the display. */
+    fun at(u: Double, v: Double, l: Double, t: Double): RectDp = when (dock) {
+        DockPosition.START -> RectDp(content.x + u, content.y + v, l, t)
+        DockPosition.END -> RectDp(content.right - u - l, content.y + v, l, t)
+        DockPosition.TOP -> RectDp(content.x + v, content.y + u, t, l)
+        DockPosition.BOTTOM -> RectDp(content.x + v, content.bottom - u - l, t, l)
+    }
+
+    /** How far a movement goes away from the edge. */
+    fun inward(dx: Double, dy: Double): Double = when (dock) {
+        DockPosition.START -> dx
+        DockPosition.END -> -dx
+        DockPosition.TOP -> dy
+        DockPosition.BOTTOM -> -dy
+    }
+
+    fun along(dx: Double, dy: Double): Double = if (upright) dy else dx
+
+    internal companion object {
+        /** Between the edge and a set's picture, and between two of them. */
+        const val INSET = 16.0
+        const val LEAD = 8.0
+    }
+}
+
+/** A set's place on the strip, to which it slides when the order changes, and how much of it is there. */
+@Stable
+internal class Stand(glides: Glides, index: Int, shown: Boolean) {
+    val at = Glide(glides, index.toDouble(), SLIDE, 0.0005)
+    val on = Glide(glides, if (shown) 1.0 else 0.0, 0.26, 0.004)
+}
+
+/** A set in the hand: how far it is from its place along the strip and across it, and how far it is lifted. */
+@Stable
+internal class Lifted(glides: Glides, val key: Int, val before: List<Int>) {
+    var held by mutableStateOf(true)
+    val along = Glide(glides, 0.0, 0.3, 0.2)
+    val across = Glide(glides, 0.0, 0.3, 0.2)
+    val up = Glide(glides, 0.0, 0.2, 0.004)
+    val moving: Boolean get() = along.moving || across.moving || up.moving
+}
+
+/** Which of the sets is seen, from how far, and what is on its way. There is one for as long as the display is shown. Main thread. */
+@Stable
+internal class Strip(private val glides: Glides) {
+    /** 0 close by, 1 from afar. */
+    val zoom = Glide(glides, 0.0, SLIDE, 0.0005)
+
+    /** Which set fills the display, in sets. */
+    val focus = Glide(glides, 0.0, SLIDE, 0.0005)
+
+    /** How far the sets have been scrolled along the strip, and the list of open apps. */
+    val roll = Glide(glides, 0.0, 0.3, 0.3)
+    val rows = Glide(glides, 0.0, 0.3, 0.3)
+
+    /** How far along the run of apps. */
+    val run = Glide(glides, 0.0, 0.42, 0.3)
+
+    var order by mutableStateOf(listOf(1))
+        private set
+    var current by mutableStateOf(1)
+        private set
+
+    /** Where it is going, until the document says so too. */
+    private var going: Int? = null
+    private val stands = mutableStateMapOf<Int, Stand>()
+
+    /** Going to a set further along passes none of those between: the one you leave stands next to the one you go to. */
+    private var leap by mutableStateOf<Pair<Int, Int>?>(null)
+
+    var lifted by mutableStateOf<Lifted?>(null)
+
+    /** Open apps are listed instead of all of them. */
+    var listing by mutableStateOf(false)
+
+    /** The next app pressed starts a set. */
+    var picking by mutableStateOf(false)
+
+    val away: Boolean by derivedStateOf { zoom.value > 0.0005 || zoom.target > 0 || abs(focus.value - index(current)) > 0.0005 }
+
+    /** Seen from afar, or about to be. */
+    val open: Boolean by derivedStateOf { zoom.target > 0.5 }
+    val seen: Boolean by derivedStateOf { zoom.value > 0.01 }
+
+    fun index(key: Int): Int = order.indexOf(key)
+
+    fun stand(key: Int): Double = leap?.takeIf { it.first == key }?.second?.toDouble() ?: stands[key]?.at?.value ?: index(key).toDouble()
+
+    fun shown(key: Int): Float = stands[key]?.on?.value?.toFloat() ?: 1f
+
+    /** Every set there is a picture of, also those that are leaving. */
+    val keys: List<Int> get() = order + stands.keys.filter { it !in order }
+
+    private var known = false
+
+    /** The document has these sets now, and [now] on screen. */
+    fun follow(ids: List<Int>, now: Int, animate: Boolean) {
+        val was = current
+        val stood = index(was)
+        val calm = zoom.value > 0.5 && zoom.target > 0.5
+        val said = going
+        going = null
+        order = ids
+        current = now
+        ids.forEachIndexed { i, id ->
+            val stand = stands[id]
+            when {
+                stand == null -> {
+                    val seen = calm && known && animate
+                    stands[id] = Stand(glides, i, !seen).also { if (seen) it.on.to(1.0) }
+                }
+
+                calm && animate && lifted?.key != id -> stand.at.to(i.toDouble())
+                else -> stand.at.set(i.toDouble())
+            }
+            stands[id]?.on?.takeIf { it.target < 1 }?.to(1.0)
+        }
+        for (id in stands.keys.filter { it !in ids }) if (calm && animate) stands[id]?.on?.to(0.0) else stands.remove(id)
+        val to = ids.indexOf(now)
+        when {
+            !known || !animate -> focus.set(to.toDouble())
+            // It was on its way there already.
+            now == said -> Unit
+            now == was || was !in ids || calm -> {
+                // The same set, at another place in the row.
+                val by = to - (if (now == was) stood else to)
+                if (now == was && focus.moving) focus.shift(by.toDouble()) else focus.set(to.toDouble())
+            }
+
+            else -> slide(was, now, 0.0)
+        }
+        known = true
+    }
+
+    /** What has faded out is gone. */
+    fun sweep() {
+        for (id in stands.keys.filter { it !in order && stands[it]?.on?.moving == false }) stands.remove(id)
+        if (leap != null && !focus.moving) leap = null
+    }
+
+    /** From set [from] to [key] at [speed], in sets a second. */
+    private fun slide(from: Int, key: Int, speed: Double) {
+        val to = index(key)
+        val here = stand(from) - focus.value
+        val there = stand(key) - focus.value
+        val side = sign(there - here).takeIf { it != 0.0 } ?: 1.0
+        val start = if (abs(there) < 1) there else here + side
+        leap = if (abs(to - index(from)) > 1 || leap != null) from to (to - side.roundToInt()) else null
+        focus.set(to - start)
+        focus.to(to.toDouble(), speed, Glide.arrival(focus.value, to.toDouble(), speed))
+    }
+
+    /** On the way to set [key]. The document follows. */
+    fun visit(key: Int, speed: Double = 0.0) {
+        if (key == current) return near()
+        if (zoom.value > 0.02) focus.set(index(key).toDouble()) else slide(current, key, if (speed != 0.0) speed else focus.speed)
+        going = key
+        near()
+    }
+
+    fun afar(plan: FarPlan, speed: Double = 0.0) {
+        picking = false
+        begin(plan)
+        zoom.to(1.0, speed, Glide.arrival(zoom.value, 1.0, speed))
+    }
+
+    /** Before the first look from afar: the set you are in is among those in sight. */
+    fun begin(plan: FarPlan) {
+        if (zoom.value >= 0.02) return
+        roll.set(((index(current) - 1) * plan.pitch).coerceIn(0.0, most(plan)))
+        rows.set(0.0)
+        run.set(0.0)
+        listing = false
+    }
+
+    fun near(speed: Double = 0.0) {
+        picking = false
+        zoom.to(0.0, speed, Glide.arrival(zoom.value, 0.0, speed))
+        if (!focus.moving && going == null) focus.to(index(current).toDouble())
+    }
+
+    fun most(plan: FarPlan): Double = (order.size * plan.pitch - plan.cross).coerceAtLeast(0.0)
+
+    /** Set [key] in sight. */
+    fun show(key: Int, plan: FarPlan) {
+        val at = index(key) * plan.pitch
+        roll.to(roll.target.coerceAtLeast(at + plan.pitch - plan.cross).coerceAtMost(at).coerceIn(0.0, most(plan)))
+    }
+
+    // A finger along the edge.
+
+    fun drag(from: Double, by: Double, plan: FarPlan) {
+        val raw = from - by / plan.far
+        val last = (order.size - 1).toDouble()
+        focus.set(if (raw < 0) Glide.rubber(raw, 0.35) else if (raw > last) last + Glide.rubber(raw - last, 0.35) else raw)
+    }
+
+    /** The set a finger that let go at [speed] (dp a second) goes to. */
+    fun drop(from: Double, speed: Double, plan: FarPlan): Int {
+        val thrown = focus.value - Arranger.projected(speed) / plan.far
+        leap?.let { (key, at) -> if (index(key) >= 0) return if (abs(thrown - at) < abs(thrown - index(current))) key else current }
+        val start = from.roundToInt()
+        val by = thrown - start
+        val to = (start + if (by > TURN) 1 else if (by < -TURN) -1 else 0).coerceIn(0, order.size - 1)
+        return order[to]
+    }
+
+    fun back(speed: Double = 0.0) {
+        val to = index(current).toDouble()
+        focus.to(to, speed, Glide.arrival(focus.value, to, speed))
+    }
+
+    /** While a finger carries set [key], the others make room at once. */
+    fun reorder(key: Int, to: Int) {
+        val next = order.toMutableList().apply { remove(key); add(to.coerceIn(0, size), key) }
+        if (next == order) return
+        order = next
+        leap = null
+        next.forEachIndexed { i, id -> stands[id]?.at?.let { if (id == key) it.set(i.toDouble()) else it.to(i.toDouble()) } }
+        focus.set(index(current).toDouble())
+    }
+
+    fun slot(key: Int, plan: FarPlan): Double = FarPlan.LEAD + index(key) * plan.pitch - roll.value
+
+    fun spot(key: Int, plan: FarPlan): Spot {
+        val z = zoom.value.coerceIn(0.0, 1.0)
+        val s = mix(1.0, plan.small, z)
+        val hand = lifted?.takeIf { it.key == key }
+        val more = if (hand != null) 0.04 * hand.up.value else 0.0
+        val l = plan.long * s
+        val t = plan.cross * s
+        val off = if (hand != null) slot(key, plan) + hand.along.value else FarPlan.LEAD + stand(key) * plan.pitch - roll.value
+        val r = plan.at(
+            u = mix(0.0, FarPlan.INSET, z) + (hand?.across?.value ?: 0.0) - l * more / 2,
+            v = mix((stand(key) - focus.value) * plan.far, off, z) - t * more / 2,
+            l = l * (1 + more), t = t * (1 + more),
+        )
+        return Spot(r.x + aside(plan) * z, r.y, s * (1 + more))
+    }
+
+    /** How far the sets have gone out of the way of the apps, to their own side. */
+    fun aside(plan: FarPlan): Double = when (plan.dock) {
+        DockPosition.START -> -minOf(run.value, plan.content.width)
+        DockPosition.END -> run.value.coerceIn(0.0, plan.content.width)
+        else -> 0.0
+    }
+
+    private companion object {
+        /** So much of the way to the next set and it goes there. */
+        const val TURN = 0.28
+    }
+}
+
+internal fun mix(a: Double, b: Double, t: Double): Double = a + (b - a) * t
+
+private const val SLIDE = Glide.CARRY

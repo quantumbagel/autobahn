@@ -355,7 +355,9 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         if (ref == null) {
             val node = bringable(s) ?: return solved.at
             val shown = maxOf(at, room.stops.first())
-            val beyond = strip(maxOf(0.0, at) + GAP_DP, maxOf(0.0, length - maxOf(0.0, at) - GAP_DP))
+            // The gap opens with the pull: at rest a window by itself reaches the edge.
+            val from = maxOf(0.0, at).let { it + minOf(it, GAP_DP) }
+            val beyond = strip(from, maxOf(0.0, length - from))
             return s.tree.solve(beyond, least, strict = false).at + node.solve(strip(at - shown, shown), least, strict = false).at
         }
         val n = solved.tree.nodeAt(ref.splitPath) as Split

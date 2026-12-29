@@ -114,6 +114,7 @@ import dev.quantumbagel.autobahn.core.edit.DividerSpans
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
+import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.DpSize
@@ -251,6 +252,8 @@ class DashboardEnvironment(
     val dividers: DividerSpans? = null,
     /** The editor's fit check, so a drag shows the docking that will be used and says when there is no room. */
     val fit: FitValidator? = null,
+    /** The rules for windows, with the editor's own solver and minimums. */
+    val plans: DeskPlans = DeskPlans(LayoutSolver(), null),
     /** The least room a tile can be read in at text size 1, by its id. */
     val tileRoom: (String) -> DpSize? = { null },
 )
@@ -1219,7 +1222,7 @@ internal fun RectDp.insetIn(cell: RectDp): PaddingValues = PaddingValues.Absolut
 )
 
 @Composable
-private fun paneTitle(pane: PaneModel, environment: DashboardEnvironment): String = kindTitle(pane.kind, environment)
+internal fun paneTitle(pane: PaneModel, environment: DashboardEnvironment): String = kindTitle(pane.kind, environment)
 
 @Composable
 private fun kindTitle(kind: PaneKind, environment: DashboardEnvironment): String = when (kind) {

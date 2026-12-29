@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.home.minimizedSlots
 import dev.quantumbagel.autobahn.panes.AppPaneRender
 import dev.quantumbagel.autobahn.panes.AppPaneShow
@@ -190,6 +191,17 @@ class RenderModelMapper(private val solver: LayoutSolver) {
             build(doc.copy(fullscreen = null), profile).panes.filter { it.id != doc.fullscreen && it.kind is PaneKind.App }
         }
         return minimizedApps(doc, profile).filter { it.id != doc.fullscreen } + behind
+    }
+
+    /**
+     * The apps that are open and not in the set on screen, each at the place it comes back to, so that it stays composed and is not
+     * laid out again on the way: in the last set if it is in that, else in the first that has it, else anywhere.
+     */
+    internal fun outOfSight(doc: ScreenDocument, profile: DisplayProfile): List<PaneModel> {
+        val shown = doc.layout.shownPanes.map { it.id }.toMutableSet()
+        val sets = listOfNotNull(doc.lastSet) + doc.sets.others
+        return sets.distinct().flatMap { set -> build(doc.copy(layout = set.layout, fullscreen = null), profile).panes }
+            .filter { it.kind is PaneKind.App && shown.add(it.id) }
     }
 
     /**

@@ -66,8 +66,8 @@ data class DisplayProfile(
         get() {
             if (!isLarge) return USUAL_WINDOWS
             fun along(length: Double, least: Double) = floor((length + LayoutSolver.GAP_DP) / (least + LayoutSolver.GAP_DP)).toInt()
-            val columns = along(widthDp - LayoutSolver.HOSTED_SIDE_DP, PaneMinimums.APP.width)
-            val rows = along(heightDp - LayoutSolver.HOSTED_BAR_DP, PaneMinimums.APP.height)
+            val columns = along(widthDp - LayoutSolver.RAIL_SIDE_DP, PaneMinimums.APP.width)
+            val rows = along(heightDp - LayoutSolver.RAIL_BAR_DP, PaneMinimums.APP.height)
             return (columns * rows).coerceIn(USUAL_WINDOWS, ScreenLimits.MAX_PANES)
         }
 

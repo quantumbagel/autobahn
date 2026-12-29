@@ -159,4 +159,58 @@
     <string name="capability_app_panes_later">%1$s can\'t run in a window yet. Pin it to the rail instead.</string>
     <string name="capability_needs_app_windows">Turn on App windows to run %1$s here.</string>
     <string name="capability_widgets_later">Widgets aren\'t supported yet.</string>
+    <!-- Autobahn's edge -->
+    <string name="edge_now">Notifications</string>
+    <string name="edge_turn">Next turn</string>
+    <string name="edge_pause">Pause</string>
+    <string name="edge_play">Play</string>
+    <string name="edge_last">Last set</string>
+    <string name="edge_talk">Talk</string>
+    <string name="edge_apps">Apps</string>
+    <string name="edge_close">Close</string>
+    <string name="edge_size">Window sizes</string>
+    <!-- Sets of windows, seen from afar -->
+    <string name="sets_apps">Apps</string>
+    <string name="sets_open">Open</string>
+    <string name="sets_new">New set</string>
+    <string name="sets_pick">Pick an app</string>
+    <string name="sets_back">Sets</string>
+    <string name="sets_here">%1$s, here now</string>
+    <string name="sets_close">Close the set %1$s</string>
+    <string name="sets_more">%1$s +%2$d</string>
+    <string name="sets_app_open">%1$s, open</string>
+    <string name="sets_app_close">Close %1$s</string>
+    <string name="sets_already">Already here</string>
+    <string name="where_on_screen">On screen</string>
+    <string name="where_playing">Playing</string>
+    <string name="where_guiding">Guiding</string>
+    <string name="where_resting">Resting</string>
+    <string name="where_alone">Full size</string>
+    <string name="where_with">With %1$s</string>
+    <string name="where_with_more">With %1$d others</string>
+    <string name="desk_empty">Open an app</string>
+
+    <!-- What letting go of a window or a line would do -->
+    <string name="desk_both">%1$s and %2$s</string>
+    <string name="desk_left_of">Left of %1$s</string>
+    <string name="desk_right_of">Right of %1$s</string>
+    <string name="desk_above">Above %1$s</string>
+    <string name="desk_under">Under %1$s</string>
+    <string name="desk_instead">Instead of %1$s</string>
+    <string name="desk_swap">Swap with %1$s</string>
+    <string name="desk_only">Only %1$s</string>
+    <string name="desk_without">Without %1$s</string>
+    <string name="desk_more">More %1$s</string>
+    <string name="desk_less">Less %1$s</string>
+    <string name="desk_even">Even</string>
+    <string name="desk_here">On screen</string>
+    <string name="desk_full">Only room for %1$d windows</string>
+    <string name="desk_no_room_left">No room left of %1$s</string>
+    <string name="desk_no_room_right">No room right of %1$s</string>
+    <string name="desk_no_room_above">No room above %1$s</string>
+    <string name="desk_no_room_under">No room under %1$s</string>
+    <string name="desk_no_more_left">No room left of %1$s for one more</string>
+    <string name="desk_no_more_right">No room right of %1$s for one more</string>
+    <string name="desk_no_more_above">No room above %1$s for one more</string>
+    <string name="desk_no_more_under">No room under %1$s for one more</string>
 </resources>

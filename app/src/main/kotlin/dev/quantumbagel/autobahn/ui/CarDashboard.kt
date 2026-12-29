@@ -137,19 +137,10 @@ fun CarDashboard(container: AppContainer) {
                     stopSimulated = container.developer?.stopSimulated,
                 ),
             ) {
-                DashboardSurface(
-                    state = DashboardState(
-                        doc, palette, editing, ui.swapSource.takeIf { editing }, ui.appContext(onPhone = false),
-                        rail = ui.railStatus(talkOpen == TalkSurfaceKind.CAR, onCar = true),
-                        editBar = if (editing && tools == null) EditBarInset(barAtTop, CAR_EDIT_BAR_ROOM) else null,
-                        resizable = !ui.editing && !ui.drive.homeRestricted && misfit == null,
-                        motionAllowed = true,
-                    ),
-                    profile = profile,
-                    environment = container.environment,
-                    onIntent = send,
-                    modifier = Modifier.fillMaxSize().dashboardFocus(),
-                    railTools = if (tools != null) { area -> RailEditTools(ui, send, area) } else null,
+                DeskHost(
+                    container, ui, frame,
+                    DashboardState(doc, palette, apps = ui.appContext(onPhone = false), motionAllowed = true),
+                    profile, talkOpen == TalkSurfaceKind.CAR, Modifier.fillMaxSize().dashboardFocus(),
                 )
                 CompositionLocalProvider(LocalRailEdge provides rail) {
                     Box(Modifier.fillMaxSize().padding(rail.room())) {

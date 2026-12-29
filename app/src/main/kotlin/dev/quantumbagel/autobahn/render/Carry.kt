@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import android.content.res.Resources
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.arrange.Drop
+import dev.quantumbagel.autobahn.core.arrange.Lack
+import dev.quantumbagel.autobahn.core.arrange.Outcome
+import dev.quantumbagel.autobahn.core.arrange.Standing
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.Side
+import dev.quantumbagel.autobahn.core.screen.leaves
+import kotlin.math.hypot
+
+/** Where an app in the hand would go. [set] null is a new set, and [next] null means nothing would change. */
+internal data class Aim(
+    val set: Int?, val next: Standing? = null, val outcome: Outcome? = null, val lack: Lack? = null, val drop: Drop? = null,
+) {
+    fun sameAs(other: Aim?): Boolean = other != null && set == other.set && (next == null) == (other.next == null) &&
+            (next == null || (next.tree == other.next?.tree && outcome == other.outcome))
+}
+
+/**
+ * An app taken up in the set view. A set's picture is the set itself, only smaller: the same places, judged by the same rules as at full
+ * size, and its windows give way in the picture. Everything is in dp of the display.
+ */
+@Stable
+internal class Carry(
+    glides: Glides, val content: PaneContent.App, val id: PaneId, private val rules: Arranger, private val standings: Map<Int, Standing?>,
+    x: Double, y: Double, /** It was taken from further along, so the sets came to it, not it to them. */ private val far: Boolean,
+) {
+    private val fromX = x
+    private val fromY = y
+
+    /** The finger, and the icon, which swings up beside it. */
+    var fingerX = x
+        private set
+    var fingerY = y
+        private set
+    val x = Glide(glides, x)
+    val y = Glide(glides, y)
+    val on = Glide(glides, 1.0, 0.2, 0.004)
+    var held by mutableStateOf(true)
+    var aim by mutableStateOf<Aim?>(null)
+    private var armed = false
+
+    /** Each set without it, once it was over one. */
+    private inner class Within(val now: Standing) {
+        val moved = id in now.tree.leaves()
+        val base: Standing? = if (moved) rules.without(now, id) else now
+        val hand: Arranger.Hand? = rules.take(now, id)
+    }
+
+    private val within = HashMap<Int, Within?>()
+
+    fun move(x: Double, y: Double) {
+        fingerX = x
+        fingerY = y
+        if (this.x.moving) this.x.to(x - ASIDE) else this.x.set(x - ASIDE)
+        if (this.y.moving) this.y.to(y - ABOVE) else this.y.set(y - ABOVE)
+    }
+
+    /** What letting go here would do. [spots] are the sets in sight, [fresh] where a new one starts. */
+    fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>): Aim? {
+        val moved = hypot(fingerX - fromX, fingerY - fromY)
+        if (far && !armed && moved < 40) return null
+        armed = true
+        if (fresh.any { fingerX in it.x..it.right && fingerY in it.y..it.bottom }) return Aim(null)
+        val beside = if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
+        for (key in strip.order) {
+            val spot = strip.spot(key, plan)
+            val picture = RectDp(spot.x, spot.y, plan.content.width * spot.scale, plan.content.height * spot.scale)
+            if (!(picture.out(8.0).holds(fingerX, fingerY) || picture.inwards(plan, beside).holds(fingerX, fingerY))) continue
+            val here = within.getOrPut(key) { standings[key]?.let(::Within) } ?: return Aim(key)
+            val base = here.base ?: return Aim(key)
+            if (!picture.out(8.0).holds(fingerX, fingerY)) {
+                // On the icons beside it: wherever there is room.
+                val seat = rules.seat(base, id)
+                return Aim(key, seat.next, seat.outcome)
+            }
+            val hand = here.hand ?: return Aim(key)
+            val drop = hand.over(
+                plan.content.x + ((fingerX - spot.x) / spot.scale).coerceIn(1.0, plan.content.width - 1),
+                plan.content.y + ((fingerY - spot.y) / spot.scale).coerceIn(1.0, plan.content.height - 1),
+                aim?.takeIf { it.set == key }?.drop,
+            )
+            return Aim(key, drop.next, drop.outcome, drop.lack, drop)
+        }
+        return null
+    }
+
+    private fun RectDp.holds(px: Double, py: Double) = px in x..right && py in y..bottom
+    private fun RectDp.out(by: Double) = RectDp(x - by, y - by, width + 2 * by, height + 2 * by)
+
+    /** The strip beside a picture, on the side away from the edge, where its icons are. */
+    private fun RectDp.inwards(plan: FarPlan, by: Double): RectDp = when (plan.dock) {
+        DockPosition.START -> copy(x = right, width = by)
+        DockPosition.END -> copy(x = x - by, width = by)
+        DockPosition.TOP -> copy(y = bottom, height = by)
+        DockPosition.BOTTOM -> copy(y = y - by, height = by)
+    }
+
+    internal companion object {
+        const val ASIDE = 0.0
+        const val ABOVE = 30.0
+    }
+}
+
+/** In words what a change comes down to. [name] is what a window is called. */
+internal fun Outcome.words(res: Resources, name: (PaneId) -> String): String {
+    fun all(ids: List<PaneId>) = if (ids.size == 2) res.getString(R.string.desk_both, name(ids[0]), name(ids[1])) else ids.joinToString { name(it) }
+    return when (this) {
+        is Outcome.Beside -> res.getString(
+            when (side) {
+                Side.START -> R.string.desk_left_of
+                Side.END -> R.string.desk_right_of
+                Side.TOP -> R.string.desk_above
+                Side.BOTTOM -> R.string.desk_under
+            },
+            all(on),
+        )
+
+        is Outcome.Instead -> res.getString(R.string.desk_instead, name(of))
+        is Outcome.Swap -> res.getString(R.string.desk_swap, name(with))
+        is Outcome.Only -> res.getString(R.string.desk_only, all(left))
+        is Outcome.Without -> res.getString(R.string.desk_without, all(gone))
+        is Outcome.More -> res.getString(R.string.desk_more, all(of))
+        is Outcome.Less -> res.getString(R.string.desk_less, name(of))
+        Outcome.Even -> res.getString(R.string.desk_even)
+        Outcome.Here -> res.getString(R.string.desk_here)
+    }
+}
+
+internal fun Lack.words(res: Resources, name: (PaneId) -> String): String = when (this) {
+    is Lack.Full -> res.getString(R.string.desk_full, most)
+    is Lack.NoRoom -> res.getString(
+        when (side) {
+            Side.START -> if (another) R.string.desk_no_more_left else R.string.desk_no_room_left
+            Side.END -> if (another) R.string.desk_no_more_right else R.string.desk_no_room_right
+            Side.TOP -> if (another) R.string.desk_no_more_above else R.string.desk_no_room_above
+            Side.BOTTOM -> if (another) R.string.desk_no_more_under else R.string.desk_no_room_under
+        },
+        name(on),
+    )
+}

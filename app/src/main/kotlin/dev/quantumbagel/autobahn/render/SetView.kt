@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.render
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.AppSet
+import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.toColor
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/** The apps of the set view. [first] are the ones to have beside the sets, most wanted first. */
+@Immutable
+data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String> = emptyList())
+
+/** What a press in the set view does. */
+internal class SetActions(
+    val visit: (Int) -> Unit,
+    val closeSet: (Int) -> Unit,
+    val app: (DeskApp) -> Unit,
+    val closeApp: (DeskApp) -> Unit,
+    val newSet: () -> Unit,
+    val list: (open: Boolean) -> Unit,
+    val sets: () -> Unit,
+    /** What the knob does by being held on an app or a set. */
+    val holdApp: (DeskApp) -> Unit,
+    val holdSet: (Int) -> Unit,
+)
+
+internal const val HEAD_DP = 60.0
+internal const val ROW_DP = 72.0
+
+/** What stands beside the sets comes in with them, and nothing crosses. */
+internal fun Strip.farness(): Float = ((zoom.value - 0.4) / 0.45).coerceIn(0.0, 1.0).toFloat()
+
+/** The picture of one set: what its apps looked like last, each at its place. While something is held over it, how it would be then. */
+@Composable
+internal fun SetPicture(
+    plate: Plate, contents: (PaneId) -> PaneContent?, pictures: Pictures, images: DashboardImages, plan: FarPlan, strip: Strip, key: Int, mine: PaneId?,
+) {
+    val palette = LocalPalette.current
+    val paper = palette.surface.toColor()
+    val held = palette.surfaceRaised.toColor()
+    val ink = palette.onSurface.toColor()
+    val c = plan.content
+    Box(
+        Modifier.layoutId(c).graphicsLayer { stripped(strip, key, plan) }.clearAndSetSemantics { }.drawBehind {
+            for ((id, pose) in plate.poses) {
+                val r = pose.rect
+                val at = Rect(Offset(((r.x - c.x) * density).toFloat(), ((r.y - c.y) * density).toFloat()), Size((r.width * density).toFloat(), (r.height * density).toFloat()))
+                if (at.width < 1 || at.height < 1) continue
+                picture(at, if (id == mine) null else pictures[id], if (id == mine) held else paper)
+                if (id == mine) drawRoundRect(ink, at.topLeft, at.size, androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx()), style = Stroke(6.dp.toPx()))
+            }
+        },
+    ) {
+        for (id in plate.ids) if (id != mine && pictures[id] == null) key(id.value) {
+            val content = contents(id)
+            Column(
+                Modifier.graphicsLayer {
+                    val r = plate.poses[id]?.rect ?: return@graphicsLayer
+                    translationX = ((r.x - c.x + r.width / 2) * density).toFloat() - size.width / 2
+                    translationY = ((r.y - c.y + r.height / 2) * density).toFloat() - size.height / 2
+                }.width(220.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (content != null) ContentIcon(content, images, 72.dp)
+                Text(
+                    (content as? PaneContent.App)?.label.orEmpty(), color = ink, textAlign = TextAlign.Center, maxLines = 2,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
+        }
+    }
+}
+
+/** An app's last picture in a window that may have another shape by now: as large as fills it, from the corner the eye starts at. */
+private fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
+    val radius = androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx())
+    if (picture == null) return drawRoundRect(paper, at.topLeft, at.size, radius)
+    clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(at, radius)) }) {
+        drawRect(paper, at.topLeft, at.size)
+        val image = picture.image
+        val natural = (picture.width * density / image.width).toFloat()
+        val scale = maxOf(natural, at.width / image.width, at.height / image.height).let { if (it < natural * 1.02f) natural else it }
+        drawImage(
+            image, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
+            dstSize = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt()), filterQuality = FilterQuality.Medium,
+        )
+    }
+}
+
+/** Drawn at the place of set [key], for something that is laid out where the windows are. */
+internal fun androidx.compose.ui.graphics.GraphicsLayerScope.stripped(strip: Strip, key: Int, plan: FarPlan) {
+    val spot = strip.spot(key, plan)
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = spot.scale.toFloat()
+    scaleY = spot.scale.toFloat()
+    translationX = ((spot.x - plan.content.x) * density).toFloat()
+    translationY = ((spot.y - plan.content.y) * density).toFloat()
+    alpha = strip.shown(key)
+}
+
+/** Everything from afar, except for the windows themselves: which set is where, their icons, and the apps beside them. */
+@Composable
+internal fun SetView(
+    strip: Strip, plan: FarPlan, run: AppRun, apps: DeskApps, sets: List<AppSet>, plates: Map<Int, List<PaneContent>>, images: DashboardImages, carry: Carry?,
+    actions: SetActions, target: Double, modifier: Modifier = Modifier,
+) {
+    Desktop(modifier) {
+        for (set in sets) key(set.id) { SetMarks(set, plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target) }
+        Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null))
+        if (strip.listing) OpenApps(strip, plan, run, apps.all.filter { it.open }, images, carry, actions)
+        else Run(strip, plan, run, images, carry, actions)
+    }
+}
+
+/** The outline of the set you are in, what a press on a picture does, and beside it the icons and the button that closes it. */
+@Composable
+private fun SetMarks(
+    set: AppSet, contents: List<PaneContent>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
+) {
+    val palette = LocalPalette.current
+    val here = set.id == strip.current
+    val title = setTitle(set, contents)
+    val w = plan.content.width * plan.small
+    val h = plan.content.height * plan.small
+    val outline = palette.onSurface.toColor()
+    fun Modifier.follow(beside: Boolean) = graphicsLayer {
+        val spot = strip.spot(set.id, plan)
+        val more = spot.scale / plan.small
+        transformOrigin = TransformOrigin(0f, 0f)
+        if (!beside) {
+            scaleX = more.toFloat()
+            scaleY = more.toFloat()
+        }
+        val wide = w * (more - 1)
+        val high = h * (more - 1)
+        translationX = ((spot.x + if (!beside) 0.0 else if (plan.dock == DockPosition.START) wide else 0.0) * density).toFloat()
+        translationY = ((spot.y + if (beside && plan.upright) high / 2 else 0.0) * density).toFloat()
+        val hand = strip.lifted
+        // The outline of another would show through the one in the hand, and its own icons would run over the others.
+        val clear = if (hand != null && (hand.key != set.id) != beside) 1 - hand.up.value.coerceIn(0.0, 1.0).toFloat() else 1f
+        alpha = strip.farness() * strip.shown(set.id) * clear
+    }
+    Pressed(
+        RectDp(0.0, 0.0, w, h), Modifier.follow(false), stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
+        onHold = { actions.holdSet(set.id) }, tag = "set_${set.id}", quiet = true,
+    ) {
+        if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
+    }
+    val room = when (plan.dock) {
+        DockPosition.START -> RectDp(w + 8, 0.0, AppRun.ICONS, h)
+        DockPosition.END -> RectDp(-8 - AppRun.ICONS, 0.0, AppRun.ICONS, h)
+        DockPosition.TOP -> RectDp(0.0, h + 6, w - AppRun.SHUT, 56.0)
+        DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - AppRun.SHUT, 56.0)
+    }
+    Box(Modifier.layoutId(room).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        val size = if (plan.upright) 36.dp else 26.dp
+        FlowRow(
+            maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(6.dp, if (plan.upright) Alignment.Start else Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) { contents.take(4).forEach { ContentIcon(it, images, size) } }
+    }
+    if (several) {
+        val shut = when (plan.dock) {
+            DockPosition.START -> RectDp(w + AppRun.ICONS + 16, (h - target) / 2, target, target)
+            DockPosition.END -> RectDp(-AppRun.ICONS - 16 - target, (h - target) / 2, target, target)
+            DockPosition.TOP -> RectDp(w - AppRun.SHUT, h + 4, AppRun.SHUT, AppRun.SHUT)
+            DockPosition.BOTTOM -> RectDp(w - AppRun.SHUT, -64.0, AppRun.SHUT, AppRun.SHUT)
+        }
+        Pressed(shut, Modifier.follow(true), stringResource(R.string.sets_close, title), { actions.closeSet(set.id) }, tag = "close_set_${set.id}") {
+            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
+        }
+    }
+}
+
+/** What a set is called: the apps in it, or the one that matters most and how many there are besides. */
+@Composable
+internal fun setTitle(set: AppSet, contents: List<PaneContent>): String {
+    val names = contents.map { nameOf(it) }
+    val ground = set.layout.shownPanes.firstOrNull { it.id == set.ground }?.let { nameOf(it.content) } ?: names.firstOrNull().orEmpty()
+    return when (names.size) {
+        0, 1 -> ground
+        2 -> stringResource(R.string.desk_both, names[0], names[1])
+        else -> stringResource(R.string.sets_more, ground, names.size - 1)
+    }
+}
+
+internal fun nameOf(content: PaneContent): String = when (content) {
+    is PaneContent.App -> content.label ?: content.packageName
+    is PaneContent.Tile -> content.tileId.replaceFirstChar(Char::uppercase)
+    else -> ""
+}
+
+/** The line above the apps: back to the sets once they are out of sight, all apps or the open ones, and a new set. */
+@Composable
+private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean) {
+    val palette = LocalPalette.current
+    val y = run.view.y - HEAD_DP
+    val c = plan.content
+    // How far the sets are gone, near the end of their way.
+    fun gone() = if (run.sets < 1) 0f else ((strip.run.value / run.sets - 0.55) / 0.45).coerceIn(0.0, 1.0).toFloat()
+    val back = strip.run.target > run.sets * 0.7 && run.sets > 1
+    val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+    val ink = palette.onSurface.toColor()
+    val muted = palette.onSurfaceMuted.toColor()
+    if (back) Pressed(
+        RectDp(c.x + 8, y, 112.0, HEAD_DP), Modifier.beside(strip, plan, run).graphicsLayer { alpha = gone() }, stringResource(R.string.sets_back), actions.sets, tag = "sets_back",
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.ic_back), null, Modifier.size(22.dp), ink)
+            Text(stringResource(R.string.sets_back), style = large, color = ink, maxLines = 1)
+        }
+    }
+    val tight = run.view.width < 400 || LocalDensity.current.fontScale > 1.3f
+    val start = run.view.x
+    // They keep clear of Sets, wherever the run is.
+    fun Modifier.tabs() = graphicsLayer {
+        val to = if (plan.dock == DockPosition.START) maxOf(start - strip.run.value.coerceAtLeast(0.0), minOf(start, c.x + 124)) else mix(start, c.x + 124, gone().toDouble())
+        translationX = ((to - start) * density).toFloat()
+    }
+    if (strip.picking) Box(
+        Modifier.layoutId(RectDp(start, y, 220.0, HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp), contentAlignment = Alignment.CenterStart,
+    ) { Text(stringResource(R.string.sets_pick), style = large, color = ink) }
+    else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
+        val on = strip.listing == open
+        Pressed(
+            RectDp(start + if (open) TAB_DP else 0.0, y, TAB_DP, HEAD_DP), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
+            stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
+        ) { Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1) }
+    }
+    val wide = if (tight) 72.0 else 148.0
+    val word = stringResource(if (strip.picking) R.string.action_cancel else R.string.sets_new)
+    val ground = if (plan.dock == DockPosition.END) run.view.right - wide else c.right - wide - 4
+    val fill by animateFloatAsState(if (aimed) 1f else 0f, tween(120), label = "new")
+    Pressed(RectDp(ground, y, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
+        Box(Modifier.matchParentSize().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = fill)))
+        val on = if (aimed) palette.background.toColor() else ink
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(if (strip.picking) R.drawable.ic_close else R.drawable.ic_add), null, Modifier.size(22.dp), on)
+            if (!tight) Text(word, style = large, color = on, maxLines = 1)
+        }
+    }
+}
+
+/** Where a new set starts, on the display: on New set. */
+internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp = RectDp(
+    (if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4) - 148, run.view.y - HEAD_DP, 148.0, HEAD_DP,
+)
+
+/**
+ * What stands beside the pictures comes along with them. When an app further along was opened its set comes in from the side and pushes
+ * the run off.
+ */
+private fun Modifier.beside(strip: Strip, plan: FarPlan, run: AppRun): Modifier = graphicsLayer {
+    val z = strip.zoom.value.coerceIn(0.0, 1.0)
+    val straight = plan.upright && !strip.open && run.sets > 1 && strip.run.value > run.sets / 2
+    val s = mix(1.0, plan.small, z)
+    val more = plan.long * (s - plan.small)
+    alpha = if (straight) (z * 4).coerceIn(0.0, 1.0).toFloat() else strip.farness()
+    val by = if (!straight) more else {
+        val spot = strip.spot(strip.current, plan)
+        if (plan.dock == DockPosition.START) maxOf(0.0, spot.x + plan.content.width * spot.scale - plan.content.x + 24)
+        else maxOf(0.0, plan.content.right - spot.x + 24)
+    }
+    when (plan.dock) {
+        DockPosition.START -> translationX = (by * density).toFloat()
+        DockPosition.END -> translationX = (-by * density).toFloat()
+        DockPosition.TOP -> translationY = (by * density).toFloat()
+        DockPosition.BOTTOM -> translationY = (-by * density).toFloat()
+    }
+}
+
+/** How far the run itself has moved. With the edge at the right the sets leave first, to their own side. */
+internal fun AppRun.by(at: Double, plan: FarPlan): Double = if (plan.dock == DockPosition.END && at > 0) maxOf(0.0, at - sets) else at
+
+@Composable
+private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImages, carry: Carry?, actions: SetActions) {
+    val view = RectDp(plan.content.x, run.view.y, plan.content.width, run.view.height)
+    val small = LocalDensity.current.let { run.cellWidth < 96 }
+    Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat() }) {
+            for (cell in run.cells) key(cell.app.packageName) {
+                val app = cell.app
+                val lifted = carry?.held == true && carry.content.packageName == app.packageName
+                val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
+                PressBox(
+                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f },
+                    label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.packageName}",
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                    ) {
+                        AppFace(app.packageName, images, if (small) 48.dp else 56.dp)
+                        Text(
+                            app.label, color = LocalPalette.current.onSurface.toColor(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                        )
+                        Box(
+                            Modifier.size(5.dp).clip(CircleShape)
+                                .background(if (app.open) LocalPalette.current.onSurfaceMuted.toColor() else Color.Transparent),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How many columns the list of open apps has, and so how long it is. */
+internal fun openColumns(run: AppRun, font: Float): Int = maxOf(1, floor(run.view.width / (220 * maxOf(1f, font * 0.85f))).toInt())
+
+@Composable
+private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskApp>, images: DashboardImages, carry: Carry?, actions: SetActions) {
+    val palette = LocalPalette.current
+    val columns = openColumns(run, LocalDensity.current.fontScale)
+    val wide = run.view.width / columns
+    Box(Modifier.layoutId(run.view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-strip.rows.value * density).toFloat() }) {
+            apps.forEachIndexed { i, app ->
+                key(app.packageName) {
+                    val lifted = carry?.held == true && carry.content.packageName == app.packageName
+                    Row(
+                        Modifier.offset(((i % columns) * wide).dp, ((i / columns) * ROW_DP).dp).size(wide.dp, ROW_DP.dp)
+                            .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app) }, { actions.holdApp(app) }, "open_${app.packageName}") {
+                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AppFace(app.packageName, images, 40.dp)
+                                Column {
+                                    Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
+                            }
+                        }
+                        PressBox(Modifier.width(AppRun.SHUT.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.packageName}") {
+                            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(20.dp), palette.onSurfaceMuted.toColor())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Something to press at [at] on the display. */
+@Composable
+private fun Pressed(
+    at: RectDp, modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)? = null, tag: String, quiet: Boolean = false, content: @Composable BoxScope.() -> Unit,
+) = PressBox(Modifier.layoutId(at).then(modifier), label, onPress, onHold, tag, quiet, content)
+
+@Composable
+private fun PressBox(
+    modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)?, tag: String, quiet: Boolean = false, content: @Composable BoxScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .clickable(source, null, role = Role.Button, onClick = onPress)
+            .testTag(tag)
+            .semantics { contentDescription = label }
+            .then(if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (pressed && !quiet) Box(Modifier.matchParentSize().padding(2.dp).clip(shape).background(LocalPalette.current.surfaceRaised.toColor()))
+        content()
+    }
+}
+
+/** An app in the hand, and beside it what letting go would do. */
+@Composable
+internal fun HandIcon(carry: Carry, images: DashboardImages, words: Pair<String, String?>?, bounds: RectDp) {
+    val palette = LocalPalette.current
+    val above = 92.0
+    Row(
+        Modifier.layoutId(RectDp(0.0, 0.0, bounds.right, above)).clearAndSetSemantics { }.graphicsLayer {
+            alpha = carry.on.value.toFloat()
+            translationX = ((carry.x.value - 30) * density).toFloat()
+            translationY = ((carry.y.value - 30) * density).toFloat()
+        },
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
+    ) {
+        AppFace(carry.content.packageName, images, 60.dp)
+        if (words != null && carry.held) Column(
+            Modifier.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(palette.background.toColor()).padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 280.dp),
+        ) {
+            Text(words.first, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor(), maxLines = 1)
+            words.second?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1) }
+        }
+    }
+}
+
+private const val TAB_DP = 84.0

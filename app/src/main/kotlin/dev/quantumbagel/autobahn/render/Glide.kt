@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.render
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.PI
@@ -57,8 +58,10 @@ internal class Glide(
         private set
     var speed = 0.0
         private set
-    var moving = false
+    var moving by mutableStateOf(false)
         private set
+    /** It runs on by itself after a flick, until a finger stops it. */
+    var thrown = false
     private var time = response
     private var from = 0.0
     private var push = 0.0
@@ -88,6 +91,12 @@ internal class Glide(
         since = null
         moving = true
         all.start(this)
+    }
+
+    /** What it counts from has moved by [by]: nothing is seen of it. */
+    fun shift(by: Double) {
+        value += by
+        target += by
     }
 
     /** True when it has arrived. */

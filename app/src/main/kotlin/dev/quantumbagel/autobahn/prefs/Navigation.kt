@@ -120,7 +120,7 @@ class Navigator(private val prefs: AppPrefs) {
     fun choose(choice: StartChoice): Route {
         prefs.startChoice = choice
         return when (choice) {
-            StartChoice.THIS_DEVICE -> Route.PickLayout(car = false)
+            StartChoice.THIS_DEVICE -> Route.Home
             StartChoice.CAR_SCREEN -> Route.CarSetup
         }
     }
@@ -128,7 +128,7 @@ class Navigator(private val prefs: AppPrefs) {
     /** The step after [step]; Home after the layout. Step 1 needs an answer, so it stays until [choose]. */
     fun next(step: Route.Setup): Route = when (step) {
         Route.Choose -> Route.Choose
-        Route.CarSetup -> Route.PickLayout(car = true)
+        Route.CarSetup -> Route.Home
         is Route.PickLayout -> Route.Home
     }
 
