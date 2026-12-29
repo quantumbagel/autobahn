@@ -45,6 +45,7 @@ import dev.quantumbagel.autobahn.panes.AppPaneControl
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.PaneReport
 import dev.quantumbagel.autobahn.prefs.AppPrefs
+import dev.quantumbagel.autobahn.render.DeskMemory
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RenderModelMapper
 import dev.quantumbagel.autobahn.talk.OutcomeReports
@@ -171,6 +172,10 @@ class HomeController(
     private var car: CarScreen? = null
     private val solver = LayoutSolver(compat)
     private val plans = DeskPlans(solver, FitValidator(registry, solver))
+    private val memories = AppDisplay.entries.associateWith { DeskMemory() }
+
+    /** What the sets of display [on] remember, for whatever puts an app there. */
+    fun deskMemory(on: AppDisplay): DeskMemory = memories.getValue(on)
     private lateinit var screens: DisplayScreens
 
     @Volatile
@@ -664,7 +669,7 @@ class HomeController(
                 val app = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
                 val open = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
                 if (open != null && appPanes.hasFailed(open, displayOf(editor))) return retryApp(editor, open)
-                plans.going(editor.live, app, profile) { _, standing -> standing }?.let { edit(editor, it, null) }
+                plans.going(editor.live, app, profile, deskMemory(displayOf(editor)))?.let { edit(editor, it, null) }
             }
 
             fromCar -> openSheet(Sheet.OpenOnPhone(pkg, label))
@@ -964,8 +969,8 @@ class HomeController(
     fun fitProfiles(): List<DisplayProfile> = listOf(deviceProfile)
 
     companion object {
-        /** How long the edge offers Undo. */
-        const val UNDO_MILLIS: Long = 5_000
+        /** How long Undo can be had. The edge offers it for as long to the knob, and for less to a finger, which is quicker. */
+        const val UNDO_MILLIS: Long = 8_000
 
         // Whole sentences, as `:core` and `:vehicle` word theirs.
         internal const val CAR_GONE = "Your car display isn't connected."

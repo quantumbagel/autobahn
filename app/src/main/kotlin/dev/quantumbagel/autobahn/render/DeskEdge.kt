@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -86,7 +87,7 @@ data class EdgeState(
     fun pulls(place: EdgePlace): Boolean = when (place) {
         EdgePlace.NOW -> message != null
         EdgePlace.TURN -> turn != null
-        EdgePlace.PLAY -> playing != null && !playing.call
+        EdgePlace.PLAY -> playing != null
         else -> false
     }
 
@@ -151,7 +152,8 @@ private fun Cell(
         else -> Color.Transparent
     }
     Box(
-        Modifier.layoutId(at).graphicsLayer { alpha = shown }
+        // A pull out of the edge starts where Android's back swipe does. Along the rest of the edge, and the whole other side, that one stays.
+        Modifier.layoutId(at).then(if (vertical && (pulls || place == EdgePlace.NOW)) Modifier.systemGestureExclusion() else Modifier).graphicsLayer { alpha = shown }
             .touchPress(source, enabled, onPress)
             .semantics { contentDescription = label }
             // Where the knob begins when it has nowhere to go back to.
@@ -226,7 +228,7 @@ private fun Said(edge: EdgeState, place: EdgePlace, vertical: Boolean, images: D
 private fun label(edge: EdgeState, place: EdgePlace): String = when (place) {
     EdgePlace.NOW -> listOfNotNull(edge.time, stringResource(R.string.edge_now)).joinToString()
     EdgePlace.TURN -> listOfNotNull(stringResource(R.string.edge_turn), edge.turn?.distance, edge.turn?.road).joinToString()
-    EdgePlace.PLAY -> listOfNotNull(stringResource(if (edge.playing?.on == true) R.string.edge_pause else R.string.edge_play), edge.playing?.title).joinToString()
+    EdgePlace.PLAY -> listOfNotNull(stringResource(if (edge.playing?.call == true) R.string.edge_call else if (edge.playing?.on == true) R.string.edge_pause else R.string.edge_play), edge.playing?.title).joinToString()
     EdgePlace.LAST -> stringResource(if (edge.back) R.string.action_back else R.string.edge_last)
     EdgePlace.TALK -> stringResource(R.string.edge_talk)
     EdgePlace.APPS -> stringResource(if (edge.open) R.string.edge_close else R.string.edge_apps)

@@ -85,7 +85,7 @@
 
     <!-- Why something can't be added -->
     <string name="capability_not_installed">%1$s isn\'t installed.</string>
-    <string name="capability_app_panes_later">%1$s can\'t run in a window yet. Pin it to the rail instead.</string>
+    <string name="capability_app_panes_later">%1$s can\'t run in a window yet.</string>
     <string name="capability_needs_app_windows">Turn on App windows to run %1$s here.</string>
     <string name="capability_widgets_later">Widgets aren\'t supported yet.</string>
     <!-- Autobahn's edge -->
@@ -93,6 +93,7 @@
     <string name="edge_turn">Next turn</string>
     <string name="edge_pause">Pause</string>
     <string name="edge_play">Play</string>
+    <string name="edge_call">Call</string>
     <string name="edge_last">Last set</string>
     <string name="edge_talk">Talk</string>
     <string name="edge_apps">Apps</string>

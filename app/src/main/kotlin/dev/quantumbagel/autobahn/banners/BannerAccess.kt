@@ -44,11 +44,14 @@ internal class BannerAccess(private val context: Context) {
     val onCar: CarBanners
         get() = CarBanners.entries.firstOrNull { it.name == preferences.getString(ON_CAR, null) } ?: CarBanners.SAME
 
-    /** Whether the car display goes on showing [onCar] while the phone is locked, not only the app. */
-    val onCarLocked: Boolean get() = onCar.names && preferences.getBoolean(ON_CAR_LOCKED, false)
+    /** Whether the car display goes on showing [onCar] while the phone is locked, not only the app. It does until it is turned off. */
+    val onCarLocked: Boolean get() = onCarSays && preferences.getBoolean(ON_CAR_LOCKED, true)
+
+    /** The car display says more than which app: by its own choice, or because the phone does. */
+    val onCarSays: Boolean get() = onCar.names || (onCar == CarBanners.SAME && previews)
 
     /** All that may stay in memory and on the car display while the phone is locked. */
-    val lockedDetail: BannerDetail get() = onCar.detail?.takeIf { onCarLocked } ?: BannerDetail.APP
+    val lockedDetail: BannerDetail get() = if (onCarLocked) onCar.detail ?: BannerDetail.TEXT else BannerDetail.APP
 
     /** Apps the person let in although their alerts do not say what kind they are. */
     val allowedApps: Set<String> get() = preferences.getStringSet(ALLOWED, null).orEmpty().toSet()
@@ -110,12 +113,11 @@ internal class BannerAccess(private val context: Context) {
         homeBanners.clearHistory()
         preferences.edit {
             putString(ON_CAR, value.name)
-            if (!value.names) remove(ON_CAR_LOCKED)
             if (!value.names && !previews) remove("private_previews")
         }
     }
 
-    fun showOnCarLocked(value: Boolean) = preferences.edit { putBoolean(ON_CAR_LOCKED, onCar.names && value) }
+    fun showOnCarLocked(value: Boolean) = preferences.edit { putBoolean(ON_CAR_LOCKED, value) }
 
     fun showPrivate(value: Boolean) {
         homeBanners.clearHistory()

@@ -71,11 +71,42 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
 }
 
 /**
+ * What the document does not keep about each set of one display: who came first, and what the edge brings back. A finger, the assistant and
+ * a key all put an app at the same place because they share it. Any thread.
+ */
+class DeskMemory {
+    private val sets = HashMap<Int, Standing>()
+
+    /** [now], the set [id] as the document has it, with what is remembered of it. */
+    @Synchronized
+    fun standing(id: Int, now: Standing): Standing {
+        val known = sets[id]
+        val ids = now.tree.leaves()
+        val next = if (known == null) now else now.copy(
+            work = known.work, back = (known.back ?: now.back)?.takeIf { b -> b.leaves().all { it in now.open && it !in ids } },
+            order = known.order.filter { it in ids } + ids.filter { it !in known.order },
+        )
+        sets[id] = next
+        return next
+    }
+
+    @Synchronized
+    fun remember(id: Int, standing: Standing) {
+        sets[id] = standing
+    }
+
+    @Synchronized
+    fun forget(others: Collection<Int>) {
+        sets.keys.retainAll(others.toSet())
+    }
+}
+
+/**
  * The windows of one display while they move: where each is drawn now, and the line in the hand. There is one for as long as the display
  * is shown, whatever changes in the document, because a movement goes on through a change. Main thread.
  */
 @Stable
-internal class Desk(val glides: Glides = Glides()) {
+internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemory = DeskMemory()) {
     private val poses = mutableStateMapOf<PaneId, WindowPose>()
 
     var run by mutableStateOf<LineRun?>(null)
@@ -84,9 +115,6 @@ internal class Desk(val glides: Glides = Glides()) {
     /** What a line was let go for, until the document says so too. */
     var pending by mutableStateOf<Rest?>(null)
         private set
-
-    /** What the document does not keep about each set: who came first, and what the edge brings back. */
-    private val memory = HashMap<Int, Standing>()
 
     fun pose(id: PaneId): RectDp? = run?.poses()?.get(id) ?: poses[id]?.rect
 
@@ -98,25 +126,11 @@ internal class Desk(val glides: Glides = Glides()) {
 
     val still: Boolean get() = run == null && poses.values.none { it.moving }
 
-    /** [now], the set [id] as the document has it, with what is remembered of it. */
-    fun standing(id: Int, now: Standing): Standing {
-        val known = memory[id]
-        val ids = now.tree.leaves()
-        val next = if (known == null) now else now.copy(
-            work = known.work, back = known.back?.takeIf { b -> b.leaves().all { it in now.open && it !in ids } },
-            order = known.order.filter { it in ids } + ids.filter { it !in known.order },
-        )
-        memory[id] = next
-        return next
-    }
+    fun standing(id: Int, now: Standing): Standing = memory.standing(id, now)
 
-    fun remember(id: Int, standing: Standing) {
-        memory[id] = standing
-    }
+    fun remember(id: Int, standing: Standing) = memory.remember(id, standing)
 
-    fun forget(sets: Collection<Int>) {
-        memory.keys.retainAll(sets.toSet())
-    }
+    fun forget(sets: Collection<Int>) = memory.forget(sets)
 
     /** The windows of the document are at [places]. Those that were there move, and new ones come in from [start]. */
     fun settle(places: Map<PaneId, RectDp>, animate: Boolean, start: (PaneId, RectDp) -> RectDp = { _, r -> r }) {

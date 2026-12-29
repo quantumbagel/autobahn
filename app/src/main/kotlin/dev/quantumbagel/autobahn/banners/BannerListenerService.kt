@@ -2,9 +2,9 @@
 package dev.quantumbagel.autobahn.banners
 
 import android.app.ActivityOptions
-import android.app.PendingIntent
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,9 +18,9 @@ import android.telecom.TelecomManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.AutobahnApplication
+import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.collectKept
 import dev.quantumbagel.autobahn.app.launchKept
-import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.places.RouteNotice
@@ -71,7 +71,7 @@ class BannerListenerService : NotificationListenerService() {
         if (guard?.isActive == true) return
         guard = scope.launchKept {
             while (connected &&
-                (homeBanners.hasData || phoneCalls.ringing.value != null || routeAhead.running.value != null)) {
+                (homeBanners.hasData || phoneCalls.ringing.value != null || phoneCalls.going.value != null || routeAhead.running.value != null)) {
                 delay(1_000)
                 follow()
             }
@@ -138,13 +138,16 @@ class BannerListenerService : NotificationListenerService() {
     private fun offerCall(sbn: StatusBarNotification, rankingMap: RankingMap) {
         val notification = sbn.notification
         val rank = Ranking()
-        val shown = notification.rings() && access.reach(access.calls) != BannerReach.NONE &&
+        val told = access.reach(access.calls) != BannerReach.NONE &&
                 sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() &&
-                preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED &&
+                preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED
+        val going = if (told) notification.ongoingCall(sbn.key, sbn.packageName) else null
+        val shown = told && notification.rings() &&
                 // Do Not Disturb and a paused app silence the phone, so they silence this too.
                 rankingMap.getRanking(sbn.key, rank) && !rank.isSuspended && rank.matchesInterruptionFilter()
         if (shown) phoneCalls.ring(notification.incomingCall(applicationContext, sbn.key, sbn.packageName))
         else phoneCalls.end(sbn.key)
+        going?.let(phoneCalls::goOn)
     }
 
     /** Only a map app's ongoing notification is looked at, and only its three lines of text. */

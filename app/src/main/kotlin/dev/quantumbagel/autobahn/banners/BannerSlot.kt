@@ -65,6 +65,8 @@ internal class BannerSlot(
         var unread: Boolean = true,
         /** The oldest message in it that the person has not seen or heard. */
         val since: Long? = null,
+        /** It asks to be noticed: neither the app nor the person made it silent. */
+        val loud: Boolean = true,
     )
 
     /** One run of posts from the same conversation or, where the app names none, of the same notification. */
@@ -82,6 +84,10 @@ internal class BannerSlot(
     val history = items.asStateFlow()
     private val count = MutableStateFlow(0)
     val unread: StateFlow<Int> = count.asStateFlow()
+    private val latest = MutableStateFlow<String?>(null)
+
+    /** The app of the newest notification that asks to be noticed and has not been seen: whose icon the edge shows. */
+    val fresh: StateFlow<String?> = latest.asStateFlow()
     private val current = MutableStateFlow<HomeBanner?>(null)
     val visible = current.asStateFlow()
     private val blocked = MutableStateFlow(false)
@@ -187,6 +193,8 @@ internal class BannerSlot(
         // It was dismissed or opened, and nothing was added to it since.
         if (arrival == Arrival.REPEAT && before == null) return
         val again = arrival == Arrival.REPEAT && before != null
+        val quiet = stamp.silent || (stamp.once && arrival == Arrival.NEWS)
+        val loud = alerts == AppAlerts.BANNER && !quiet
         val banner = HomeBanner(
             packageName, preview, category, open?.let { Deferred() }, conversation, reply != null,
             key = key, spoken = spoken,
@@ -196,20 +204,19 @@ internal class BannerSlot(
             onCar = if (blocked.value) BannerDetail.APP else onCar, locked = locked,
         )
         if (again) {
-            entries[key] = Entry(banner, valid, open, reply, before.unread, since)
+            entries[key] = Entry(banner, valid, open, reply, before.unread, since, before.loud && alerts == AppAlerts.BANNER)
             publish()
             if (current.value === before.banner) current.value = banner
             return
         }
         entries.remove(key)
-        entries[key] = Entry(banner, valid, open, reply, since = since)
+        entries[key] = Entry(banner, valid, open, reply, since = since, loud = loud)
         if (entries.size > LIMIT) drop(entries.keys.first())
         publish()
         if (alerts == AppAlerts.SILENT) {
             if (current.value?.packageName == packageName && held == null) hide()
             return
         }
-        val quiet = stamp.silent || (stamp.once && arrival == Arrival.NEWS)
         when {
             activeKey == key && (quiet || held == key) -> current.value = banner
             // With no Home to show it on it is in the list, and does not pop up late.
@@ -317,6 +324,7 @@ internal class BannerSlot(
     private fun publish() {
         items.value = entries.values.map { it.banner }.asReversed()
         count.value = entries.values.count { it.unread }
+        latest.value = entries.values.lastOrNull { it.unread && it.loud }?.banner?.packageName
     }
 
     fun markRead(banner: HomeBanner) {
@@ -325,7 +333,7 @@ internal class BannerSlot(
         if (current.value === banner && held == null) hide()
         if (entry.unread) {
             entry.unread = false
-            count.value--
+            publish()
         }
     }
 

@@ -23,12 +23,22 @@ internal class IncomingCall(
     val decline: (() -> Boolean)? = null,
 )
 
+/** A call that goes on: the app that has it, and who is on the line where that may be said. */
+internal data class OngoingCall(val key: String, val packageName: String, val who: String?)
+
 internal val phoneCalls by lazy { PhoneCalls() }
 
-/** The call that rings now, for the car display. Autobahn never handles the call or its sound. Main thread. */
+/** The call that rings now, for the car display, and the one that goes on, for the edge. Autobahn never handles the call or its sound. Main thread. */
 internal class PhoneCalls {
     private val current = MutableStateFlow<IncomingCall?>(null)
     val ringing: StateFlow<IncomingCall?> = current.asStateFlow()
+
+    private val talking = MutableStateFlow<OngoingCall?>(null)
+    val going: StateFlow<OngoingCall?> = talking.asStateFlow()
+
+    fun goOn(call: OngoingCall) {
+        talking.value = call
+    }
 
     /** Put away by the person; the same call does not come back. */
     private var hidden: String? = null
@@ -52,12 +62,33 @@ internal class PhoneCalls {
     fun end(key: String) {
         if (hidden == key) hidden = null
         if (current.value?.key == key) current.value = null
+        if (talking.value?.key == key) talking.value = null
     }
 
     fun clear() {
         hidden = null
         current.value = null
+        talking.value = null
     }
+}
+
+/** Whether a notification is a call that goes on. Without Android's call style a dialer's lasting notification is one once it doesn't ring. */
+internal fun goesOn(category: String?, callType: Int, fullScreen: Boolean, lasting: Boolean): Boolean = when (callType) {
+    NotificationCompat.CallStyle.CALL_TYPE_ONGOING -> true
+    NotificationCompat.CallStyle.CALL_TYPE_UNKNOWN -> category == Notification.CATEGORY_CALL && !fullScreen && lasting
+    else -> false
+}
+
+internal fun Notification.ongoingCall(key: String, pkg: String): OngoingCall? =
+    if (!goesOn(category, extras.getInt(NotificationCompat.EXTRA_CALL_TYPE), fullScreenIntent != null, flags and Notification.FLAG_ONGOING_EVENT != 0)) null
+    else OngoingCall(key, pkg, caller())
+
+/** Who is on the line, or null where the notification keeps it to itself. */
+private fun Notification.caller(): String? {
+    @Suppress("DEPRECATION")
+    val person = extras.get(NotificationCompat.EXTRA_CALL_PERSON) as? Person
+    return if (visibility == Notification.VISIBILITY_SECRET) null
+    else BannerPolicy.line(person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
 }
 
 /** Whether a notification is a phone that rings, not a call that goes on. */
@@ -78,13 +109,8 @@ internal fun Notification.incomingCall(context: Context, key: String, pkg: Strin
     fun action(name: String): (() -> Boolean)? =
         (extras.get(name) as? PendingIntent)?.takeIf { styled && it.belongsTo(pkg) }?.let { { it.press(context) } }
 
-    @Suppress("DEPRECATION")
-    val person = extras.get(NotificationCompat.EXTRA_CALL_PERSON) as? Person
-    val caller = if (visibility == Notification.VISIBILITY_SECRET) null else {
-        BannerPolicy.line(person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
-    }
     return IncomingCall(
-        key, pkg, caller, action(NotificationCompat.EXTRA_ANSWER_INTENT), action(NotificationCompat.EXTRA_DECLINE_INTENT),
+        key, pkg, caller(), action(NotificationCompat.EXTRA_ANSWER_INTENT), action(NotificationCompat.EXTRA_DECLINE_INTENT),
     )
 }
 

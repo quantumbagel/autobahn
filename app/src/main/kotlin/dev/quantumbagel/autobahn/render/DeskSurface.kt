@@ -114,11 +114,12 @@ fun DeskSurface(
     /** The set view opened or closed, whoever did it. */
     onFar: (Boolean) -> Unit = {},
     onUndo: () -> Unit = {},
+    memory: DeskMemory = remember { DeskMemory() },
 ) {
     val doc = state.document
     val model = remember(doc, profile) { environment.mapper.build(doc, profile) }
     val plans = environment.plans
-    val desk = remember(profile.widthPx, profile.heightPx, profile.densityDpi, model.rail.dock) { Desk() }
+    val desk = remember(profile.widthPx, profile.heightPx, profile.densityDpi, model.rail.dock) { Desk(memory = memory) }
     val strip = remember(desk) { Strip(desk.glides) }
     val pictures = remember { Pictures() }
     val rules = remember(doc, profile) { plans.rules(doc, profile) }
@@ -222,7 +223,7 @@ fun DeskSurface(
                     }
                     return
                 }
-                when (val going = plans.going(doc, app, profile, desk::standing)) {
+                when (val going = plans.going(doc, app, profile, memory)) {
                     null -> strip.near()
                     is EditIntent.VisitSet -> visit(going.set)
                     else -> {
@@ -240,7 +241,7 @@ fun DeskSurface(
                 val pkg = when (place) {
                     EdgePlace.NOW -> edge.message
                     EdgePlace.TURN -> edge.turn?.packageName
-                    EdgePlace.PLAY -> edge.playing?.takeIf { !it.call }?.packageName
+                    EdgePlace.PLAY -> edge.playing?.packageName
                     else -> null
                 } ?: return null
                 val app = PaneContent.App(pkg, HostingMode.EMBEDDED, apps.all.firstOrNull { it.key == pkg }?.label)
@@ -490,7 +491,7 @@ fun DeskSurface(
                                     EdgePlace.APPS -> if (edge.open && !strip.open) onEdge(place) else see(!strip.open)
                                     EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open) see(false) else onEdge(place)
                                     EdgePlace.TURN -> edge.turn?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) }
-                                    EdgePlace.PLAY -> onEdge(place)
+                                    EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, apps.names[it.packageName])) } ?: onEdge(place)
                                     EdgePlace.NOW, EdgePlace.TALK -> {
                                         if (strip.open) see(false)
                                         onEdge(place)

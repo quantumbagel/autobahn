@@ -5,14 +5,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.homeBanners
+import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.screen.HostingMode
@@ -31,6 +36,7 @@ import dev.quantumbagel.autobahn.media.MediaConsent
 import dev.quantumbagel.autobahn.media.MediaTileModel
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.Transport
+import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.render.DashboardState
 import dev.quantumbagel.autobahn.render.DeskApp
@@ -42,11 +48,15 @@ import dev.quantumbagel.autobahn.render.EdgeState
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.key
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+/** A finger is quicker to take something back than the knob is. */
+private const val UNDO_BY_HAND_MS = 5_000L
 
 /** Whether [pkg] can be seen in a window of the set on screen. */
 private fun ScreenDocument.shows(pkg: String): Boolean =
-    layout.shownPanes.any { (it.content as? PaneContent.App)?.packageName == pkg }
+    layout.shownPanes.any { (it.content as? PaneContent.App)?.packageName == pkg && (fullscreen == null || fullscreen == it.id) }
 
 /** What the edge of one display says now, from the services that know it. An app that can be seen says it itself. */
 @Composable
@@ -56,23 +66,31 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
     val time by container.clockService.reading.collectAsState()
     val media by container.mediaFeed.state.collectAsState()
     val turn by routeAhead.turn.collectAsState()
-    val banners by homeBanners.history.collectAsState()
-    val unread by homeBanners.unread.collectAsState()
+    val fresh by homeBanners.fresh.collectAsState()
     val source by container.carSources.collectAsState()
     val projection by source.state.collectAsState()
     val wireless by WirelessProjection.state.collectAsState()
     val link = companionLink(projection.phase, wireless.active)
     val talk = container.environment.railTalk()
     val session = media?.takeIf { it.consent == MediaConsent.GRANTED }?.let(MediaTileModel::pick)
-    val message = banners.lastOrNull()?.packageName?.takeIf { unread > 0 && !doc.shows(it) }
+    val message = fresh?.takeUnless(doc::shows)
     val sheet = ui.sheetFor(car)
-    return remember(time, session, turn, message, link, talk, doc, sheet, ui.offer, frame.talkEnabled, talking) {
+    val resources = LocalResources.current
+    val going by phoneCalls.going.collectAsState()
+    val byKnob = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    var undo by remember(ui.offer) { mutableStateOf(ui.offer != null) }
+    if (undo && !byKnob) LaunchedEffect(ui.offer) {
+        delay(UNDO_BY_HAND_MS)
+        undo = false
+    }
+    return remember(time, session, turn, message, link, talk, doc, sheet, undo, going, frame.talkEnabled, talking) {
         EdgeState(
             time = time?.time,
             message = message,
             trouble = link == CompanionLink.RECONNECTING,
             turn = turn?.takeUnless { doc.shows(it.packageName) }?.let { EdgeState.Turn(it.packageName, it.distance, it.road ?: it.turn, container.apps.apps.value?.firstOrNull { app -> app.packageName == it.packageName }?.label) },
-            playing = session?.takeUnless { doc.shows(it.packageName) }?.let {
+            // A call has the sound, so it has the place of what plays.
+            playing = going?.let { EdgeState.Playing(it.packageName, it.who ?: resources.getString(R.string.edge_call), null, on = true, call = true) } ?: session?.takeUnless { doc.shows(it.packageName) }?.let {
                 EdgeState.Playing(it.packageName, it.title ?: it.appLabel, it.artwork?.image, it.playback == Playback.PLAYING)
             },
             last = doc.lastSet?.layout?.takeUnless { it.isBare }?.shownPanes?.map { it.content }.orEmpty(),
@@ -80,7 +98,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
             // Whoever opened it, an open microphone is seen here.
             talk = if (projection.microphoneOpen) RailTalk.LISTENING else talk.takeIf { frame.talkEnabled },
             open = sheet != null,
-            undo = ui.offer != null,
+            undo = undo,
         )
     }
 }
@@ -149,7 +167,7 @@ internal fun DeskHost(
     }
     DeskSurface(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
-        car = car, ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
+        car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
         onPage = { place ->
             when (place) {
