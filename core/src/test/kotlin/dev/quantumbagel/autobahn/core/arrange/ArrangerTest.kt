@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.core.arrange
 
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.Side
@@ -81,6 +83,28 @@ class ArrangerTest {
         }
         assertTrue("nothing was compared", answers > 500)
         assertEquals("${wrong.size} of $answers answers differ:\n${wrong.take(12).joinToString("\n")}\n", 0, wrong.size)
+    }
+
+    /** The design was drawn for four displays. On those, the resting places worked out for a real display are the ones that were drawn. */
+    @Test
+    fun realDisplaysGetTheRestingPlacesThatWereDrawn() {
+        val text = checkNotNull(javaClass.getResource("/arrange/still.json")).readText()
+        val sizes = mapOf("wide" to (1163 to 480), "compact" to (800 to 480), "tablet" to (1280 to 800), "phone" to (390 to 844))
+        for (d in Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }) {
+            val drawn = room(d)
+            val (w, h) = sizes.getValue(d["display"]!!.text)
+            val dock = when (drawn.edge) {
+                Side.START -> DockPosition.START
+                Side.END -> DockPosition.END
+                Side.TOP -> DockPosition.TOP
+                Side.BOTTOM -> DockPosition.BOTTOM
+            }
+            val real = ArrangeRooms.of(DisplayProfile("d", w, h, 160), dock, drawn.area)
+            assertEquals("${d["display"]}", drawn.stops.size, real.stops.size)
+            drawn.stops.zip(real.stops).forEach { (a, b) -> assertEquals("${d["display"]}", a, b, 8.5) }
+            assertEquals("${d["display"]}", drawn.home, real.home, 1.0)
+            assertEquals("${d["display"]}", drawn.most, real.most)
+        }
     }
 
     private fun room(d: JsonObject): ArrangeRoom {
