@@ -32,9 +32,12 @@ arbitrary apps this way, so the companion is a prerequisite.
 - Wait for a live connection before the first question or Home. No skip or shortcut-only dashboard. On loss, Turn off,
   reboot or update, show setup on the phone and directions on the car display. Resume the previous destination on
   reconnection. Keep Stop, Android's Home-app chooser and crash recovery reachable.
-- The user starts the companion from the same APK, through Shizuku or a computer over `adb`. No silent start, boot hook,
+- The user starts the companion from the same APK, through Shizuku or a computer over `adb`. No boot hook, background start,
   persistent installer, root or disabled lock screen. The APK's minimum is API 29, but normal use needs Android 12+ because
   the companion depends on newer task and display APIs.
+- **Starting again, 2026-12-29.** Once the user has turned App windows on, the setup page starts the companion again through
+  Shizuku without a tap, while the page is in front. Repeating a tap after every restart and update added no consent.
+  Turn off holds until the user turns it on. One automatic try, then a tap, unless the companion had run for a minute.
 - The companion runs as the shell user, serves only the verified Autobahn caller and acts only on its own panes. Check the
   target, pane generation and input permission at the time of each operation. Never grant permissions or expose a general
   shell. See the [trust model](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off), and
@@ -259,4 +262,5 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-26 | Required App windows. The earlier optional mode, post-reboot dashboard without a helper and automatic shortcut fallback no longer apply. |
 | 2026-12-26 | Dropped the older names of the backup, shared layout and replay timeline formats.                                                        |
 | 2026-12-26 | Replaced former names in recorded evidence, once. See [evidence](docs/evidence/README.md).                                               |
+| 2026-12-29 | Replaced "No silent start" of the companion. It may start again on its own after the user has turned it on, only with the setup page in front.                                                                            |
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |

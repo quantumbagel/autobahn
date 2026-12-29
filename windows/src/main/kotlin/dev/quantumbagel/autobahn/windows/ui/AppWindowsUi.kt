@@ -89,16 +89,17 @@ fun appWindowsStateWord(mode: ModeState): String = stringResource(
 )
 
 /**
- * The App windows page: the state and what it means (with Turn off while on). While it is off, what the helper may do,
- * which stands before every way to start it, then set up on this phone with Shizuku ([shizuku]: one sentence and one
- * action) and, one step away, from a computer with this install's command to copy. How to stop the helper without the
- * button is one step away too, and the technical details come last. [onTurnOff] is called by Turn off.
+ * The App windows page: the state and what it means (with Turn off while on). While it is off, set up on this phone with
+ * Shizuku ([shizuku]: one sentence and one action). One step away are "What is this?" (what the helper may do, how to
+ * stop it without the button, the technical details) and the way from a computer, with this install's command to copy.
+ * [onTurnOff] is called by Turn off.
  *
  * [showState]: name the state over its sentence, except Off, whose sentence stands alone. A caller whose own title
  * already says that App windows is needed leaves the name out.
  *
  * [shizuku] defaults to one for the real Shizuku; the page attaches it while shown and detaches it when it leaves.
- * Nothing on the page starts the helper except the person tapping Turn on (or Try again).
+ * The page itself starts the helper only when the person taps Turn on (or Try again). A host may start it too: [starting]
+ * says it is about to, and [onAsked] tells it that the person pressed the button of the Shizuku steps, whichever it was.
  */
 @Composable
 fun TurnOnAppWindowsPage(
@@ -108,6 +109,8 @@ fun TurnOnAppWindowsPage(
     modifier: Modifier = Modifier,
     shizuku: ShizukuController = rememberShizukuController(guide.apkPath),
     showState: Boolean = true,
+    starting: Boolean = false,
+    onAsked: () -> Unit = {},
 ) {
     val label = mode.label()
     DisposableEffect(shizuku) {
@@ -127,8 +130,7 @@ fun TurnOnAppWindowsPage(
     // Kept here, so a helper that connects and is lost again does not close what the person had open.
     var computer by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
-    var stopping by rememberSaveable { mutableStateOf(false) }
-    var technical by rememberSaveable { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -141,7 +143,7 @@ fun TurnOnAppWindowsPage(
             modifier = Modifier.semantics { heading() },
         )
         if (mode == ModeState.Connecting) Progress(stringResource(R.string.windows_guide_status_connecting))
-        statusText(mode)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        if (!starting) statusText(mode)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         if (mode is ModeState.On) {
             // Not the accent: it pauses both displays, so it must not look like the way forward.
             Button(
@@ -156,26 +158,20 @@ fun TurnOnAppWindowsPage(
         }
 
         if (settingUp) {
-            Heading(stringResource(R.string.windows_guide_know_heading))
-            HelperFacts()
-            Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OnDeviceRoute(onDevice, shizuku)
-                ComputerRoute(guide, computer) { computer = it }
-            }
+            if (starting) Progress(stringResource(R.string.windows_shizuku_starting))
+            else OnDeviceRoute(onDevice, shizuku, onAsked)
         }
-        // No helper runs or can be started where the mode is not supported.
-        if (mode !is ModeState.Unsupported) {
-            // Nothing is left to decide once it is started, so what it may do is one step away then.
-            if (!settingUp) Disclosure(stringResource(R.string.windows_guide_know_heading), about, { about = it }) {
+        Disclosure(stringResource(R.string.windows_guide_know_heading), about, { about = it }) {
+            // No helper runs or can be started where the mode is not supported.
+            if (mode !is ModeState.Unsupported) {
                 HelperFacts()
+                Heading(stringResource(R.string.windows_guide_off_heading))
+                WaysToStop(guide)
             }
-            StopRoute(guide, stopping) { stopping = it }
-        }
-
-        val details = details(mode)
-        val shizukuDetails = settingUp && hasShizukuDetails(onDevice)
-        if (details.isNotEmpty() || shizukuDetails) {
-            Disclosure(stringResource(R.string.windows_guide_details_heading), technical, { technical = it }) {
+            val details = details(mode)
+            val shizukuDetails = settingUp && hasShizukuDetails(onDevice)
+            if (details.isNotEmpty() || shizukuDetails) {
+                Heading(stringResource(R.string.windows_guide_details_heading))
                 details.forEach {
                     Text(
                         it, style = MaterialTheme.typography.bodyMedium,
@@ -185,14 +181,16 @@ fun TurnOnAppWindowsPage(
                 if (shizukuDetails) ShizukuDetails(onDevice)
             }
         }
+        if (settingUp) ComputerRoute(guide, computer) { computer = it }
     }
 }
 
-/** What the helper may do, who can start it and how long it stays. Always in view where it can be started. */
+/** What the helper is for, what it may do, who can start it and how long it stays. */
 @Composable
 private fun HelperFacts() {
     for (fact in listOf(
-        R.string.windows_guide_know_privileges, R.string.windows_guide_know_only_autobahn,
+        R.string.windows_guide_know_purpose, R.string.windows_guide_know_privileges,
+        R.string.windows_guide_know_only_autobahn, R.string.windows_guide_know_again,
         R.string.windows_guide_know_anyone, R.string.windows_guide_know_details,
     )) Text(stringResource(fact), style = MaterialTheme.typography.bodyLarge)
 }
@@ -232,17 +230,15 @@ private fun ComputerRoute(guide: EnableGuide, open: Boolean, onChange: (Boolean)
 
 /** The ways to stop the helper besides Turn off, and to keep it from being started again. */
 @Composable
-private fun StopRoute(guide: EnableGuide, open: Boolean, onChange: (Boolean) -> Unit) {
-    Disclosure(stringResource(R.string.windows_guide_off_heading), open, onChange) {
-        guide.turnOff.forEach { line ->
-            if (guide.stopCommand in line) {
-                line.substringBefore(guide.stopCommand).trim().takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodyLarge)
-                }
-                CommandBlock(guide.stopCommand, clipLabel = guide.title)
-            } else {
-                Text(line, style = MaterialTheme.typography.bodyLarge)
+private fun WaysToStop(guide: EnableGuide) {
+    guide.turnOff.forEach { line ->
+        if (guide.stopCommand in line) {
+            line.substringBefore(guide.stopCommand).trim().takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge)
             }
+            CommandBlock(guide.stopCommand, clipLabel = guide.title)
+        } else {
+            Text(line, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -342,8 +338,7 @@ private fun CommandBlock(command: String, clipLabel: String) {
 /** What the state means, or null where the page says it another way. */
 @Composable
 private fun statusText(mode: ModeState): String? = when (mode) {
-    ModeState.Off -> stringResource(R.string.windows_guide_status_off)
-    ModeState.Connecting -> null
+    ModeState.Off, ModeState.Connecting -> null
     is ModeState.On -> stringResource(R.string.windows_guide_status_on)
     is ModeState.Lost -> lostText(mode.reason)
     is ModeState.Unsupported -> stringResource(R.string.windows_guide_status_unsupported)

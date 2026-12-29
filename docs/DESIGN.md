@@ -172,7 +172,9 @@ The time opens a page out of the edge, over the window beside it: the notificati
 ## App windows first
 
 The [required setup](../DECISIONS.md#app-windows) fills the phone before the first question or Home. Show the live connection
-state, the Shizuku steps and a way to copy the command for this installation. Keep Stop accessible, and point anyone at the
+state and one button for the next Shizuku step, with a line above it on the access it gives. Everything else waits behind
+**What is this?** and **Use a computer instead**, which has the command for this installation. When the helper may start
+without a tap, show only that it's starting. Keep Stop accessible, and point anyone at the
 car display to the phone. See [crash recovery](#when-something-fails).
 
 ## Setup

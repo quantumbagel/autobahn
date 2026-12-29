@@ -19,10 +19,9 @@ import kotlinx.coroutines.withContext
  * The on-device route to the helper: what Shizuku allows now ([state]) and the one action for it. The App windows page
  * and a host's windows can share one, so a start asked for in a window shows on the page too.
  *
- * **The helper never starts by itself.** Only [turnOn], called when the person taps Turn on (or Try again), runs the
- * starter, and only when Shizuku runs as the shell user and allows the app. Nothing here is persisted, scheduled or
- * run in the background: listening ([attach]) and looking ([refresh]) never start anything, allowing in Shizuku's
- * dialog ([allow]) does not either, and after a restart the person taps Turn on again.
+ * **Nothing here starts the helper by itself.** Only [turnOn] runs the starter, and only when Shizuku runs as the shell
+ * user and allows the app. Listening ([attach]), looking ([refresh]) and allowing in Shizuku's dialog ([allow]) never do.
+ * The host calls [turnOn] when the person taps Turn on (or Try again), and may do so again later on that consent.
  *
  * Confined to [scope] (on the main thread in the app); every gateway call but `listen` and `openShizuku`
  * runs on [io]. A look that was asked for before a start ended never replaces that start's result.

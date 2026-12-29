@@ -88,7 +88,7 @@
     <string name="privacy_stored_profiles_title">Backups</string>
     <string name="privacy_stored_windows_title">App windows</string>
     <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>
-    <string name="privacy_stored_windows_more">Once you turn it on with Shizuku or a computer, its helper runs as the debugging (shell) user until you turn it off or restart the phone.</string>
+    <string name="privacy_stored_windows_more">Once you turn it on with Shizuku or a computer, its helper runs as the debugging (shell) user until you turn it off or restart the phone. It starts again when you open Autobahn while Shizuku is running, unless you turned it off.</string>
     <string name="privacy_leaves_title">Leaves this device</string>
     <string name="privacy_leaves_offline">No account or analytics. Android backup and device transfer are off for all of the app\'s data. Home and the car display work offline.</string>
     <string name="privacy_leaves_car_title">With a car connected</string>

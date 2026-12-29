@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
@@ -54,13 +56,21 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 Body(stringResource(R.string.windows_required_android), width.padding(horizontal = 24.dp))
             } else {
+                val turnOn = container.windowTurnOn
+                val starting by turnOn.startingItself.collectAsState()
+                LifecycleResumeEffect(turnOn) {
+                    turnOn.inFront(true)
+                    onPauseOrDispose { turnOn.inFront(false) }
+                }
                 TurnOnAppWindowsPage(
                     guide = container.windows.guide,
                     mode = mode,
-                    onTurnOff = container.windows::stopCompanion,
-                    shizuku = container.windowTurnOn.shizuku,
+                    onTurnOff = turnOn::turnOff,
+                    shizuku = turnOn.shizuku,
                     modifier = width.weight(1f),
                     showState = false,
+                    starting = starting,
+                    onAsked = turnOn::asked,
                 )
             }
             if (car.projecting) {

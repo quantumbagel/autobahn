@@ -360,7 +360,8 @@ private fun PageFor(
             val mode by container.windows.mode.collectAsState()
             val guide = remember { container.windows.guide }
             TurnOnAppWindowsPage(
-                guide, mode, onTurnOff = container.windows::stopCompanion, shizuku = container.windowTurnOn.shizuku,
+                guide, mode, onTurnOff = container.windowTurnOn::turnOff, shizuku = container.windowTurnOn.shizuku,
+                onAsked = container.windowTurnOn::asked,
             )
         }
 

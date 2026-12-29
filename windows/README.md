@@ -33,14 +33,15 @@ connection, lifecycle, input and compatibility. The required companion state var
 
 ## Turning it on
 
-Both routes start the **same launcher** (`CompanionMain` without arguments) as the shell user. It never starts by itself:
-tap **Turn on** or run the command each time, including after a restart.
+Both routes start the **same launcher** (`CompanionMain` without arguments) as the shell user. The first
+start is always yours: tap **Turn on** or run the command. Nothing in this module starts it without a call to
+`ShizukuController.turnOn`; when Autobahn makes that call by itself is described [below](#on-the-phone-with-shizuku).
 
 ### On the phone, with Shizuku
 
 1. Install [Shizuku](https://shizuku.rikka.app) and start it with wireless debugging or adb, not as root.
 2. Open Autobahn's App windows page, tap **Allow**, and accept Shizuku's dialog.
-3. Tap **Turn on**.
+3. If you were allowed there before, tap **Turn on**. After **Allow** it starts by itself.
 
 Shizuku (client `dev.rikka.shizuku:api` and `:provider` 13.1.5, MIT) runs code for apps you've allowed, using its own
 identity: the shell user when it was started with wireless debugging or adb, root on a rooted phone. The App windows page
@@ -82,8 +83,13 @@ page's Details. If it reports success but the mode doesn't change within 20 s, t
 
 The controller listens to Shizuku (binder received and dead, permission results) only while the page, or a window you asked
 to turn on, follows it (`attach(who)`, `detach(who)`). It checks again when you come back to the page, and never starts
-anything from a listener. Get Shizuku and Update Shizuku open the store's page (`market://details`), or shizuku.rikka.app on
+anything from a listener itself. Get Shizuku and Update Shizuku open the store's page (`market://details`), or shizuku.rikka.app on
 a phone without a store. If neither opens, the page shows the address.
+
+**Starting again.** Once somebody has turned App windows on, `:app`'s `WindowTurnOn` calls `turnOn` without a tap when the
+setup page is in front and the state is `Ready`. It first gives a companion that outlived Autobahn's process 3 s to connect,
+because a second one would end it. Turn off clears the stored choice. After one automatic start the next needs a tap, or a
+companion that stayed connected for a minute.
 
 **Turn on in a window.** A host can share one controller between the page and its windows, as Autobahn does
 (`panes/WindowTurnOn.kt` in `:app`). If Shizuku is running and allowed, Turn on in a window starts the helper right there, on
@@ -114,7 +120,7 @@ On the App windows page, tap **Use a computer instead** to get this command with
 `autobahn-appwin`), prints what happened and returns. You can then unplug the cable.
 
 The companion runs until the phone restarts, you tap Autobahn's **Turn off**, or you run `adb shell pkill autobahn-appwin`.
-Nothing installs or persists it, so start it again after every reboot. Running the command again replaces a companion
+Nothing installs it or starts it at boot. Running the command again replaces a companion
 that's already running.
 
 An Autobahn update changes the APK path, so you need the new command. The companion checks every second that the installed

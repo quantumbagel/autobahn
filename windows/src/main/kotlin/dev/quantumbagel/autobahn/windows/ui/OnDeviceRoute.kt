@@ -62,11 +62,11 @@ internal fun Progress(text: String) {
 }
 
 /**
- * Set up on this phone: one sentence for the state and at most one main action. What allowing and turning on mean
- * stands above it on [TurnOnAppWindowsPage].
+ * Set up on this phone: one sentence for the state and at most one main action, with what it gives the helper in a line
+ * above the button. [onAsked] is called before a press on it does anything.
  */
 @Composable
-internal fun OnDeviceRoute(state: ShizukuState, controller: ShizukuController) {
+internal fun OnDeviceRoute(state: ShizukuState, controller: ShizukuController, onAsked: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val sentence = sentence(state)
         if (state == ShizukuState.Checking || state == ShizukuState.Starting || state == ShizukuState.Started) {
@@ -100,8 +100,16 @@ internal fun OnDeviceRoute(state: ShizukuState, controller: ShizukuController) {
             ShizukuState.Checking, ShizukuState.Starting, ShizukuState.Started -> null
         }
         action?.let { (label, onClick) ->
+            Text(
+                stringResource(R.string.windows_guide_access),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Button(
-                onClick = onClick,
+                onClick = {
+                    onAsked()
+                    onClick()
+                },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(label)) }

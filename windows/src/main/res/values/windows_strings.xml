@@ -18,8 +18,7 @@
     <!-- The App windows page. "Helper" is the companion process, in the interface. -->
     <string name="windows_guide_title">App windows</string>
     <string name="windows_guide_status_on">Turning it off pauses the dashboard on both displays until you turn it on again.</string>
-    <!-- Stands alone, without the state's word over it. -->
-    <string name="windows_guide_status_off">Start the helper with Shizuku or a computer to run apps in Autobahn. Repeat after each phone restart.</string>
+
     <string name="windows_guide_status_connecting">Connecting to the helper.</string>
     <string name="windows_guide_status_unsupported">App windows doesn\'t work on this Android version.</string>
     <string name="windows_guide_turn_off">Turn off</string>
@@ -67,18 +66,21 @@
     <string name="windows_guide_copied">Copied</string>
     <string name="windows_guide_copy_description">Copy the command</string>
 
-    <!-- What turning it on means. Stands before the ways to do so. -->
-    <string name="windows_guide_know_heading">About the helper</string>
+    <!-- What turning it on means. The first line stands over the button, the rest is one step away. -->
+    <string name="windows_guide_access">App windows runs a helper with Android debugging (adb) access.</string>
+    <string name="windows_guide_know_heading">What is this?</string>
+    <string name="windows_guide_know_purpose">App windows runs your other apps inside Autobahn. Android only allows that with a helper.</string>
     <string name="windows_guide_know_privileges">The helper has Android debugging (adb) privileges until you turn it off or restart the phone.</string>
     <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn, manages only Autobahn windows and changes no settings.</string>
+    <string name="windows_guide_know_again">Once you\'ve turned it on, it starts again when you open Autobahn while Shizuku is running. Turning it off stops that.</string>
     <string name="windows_guide_know_anyone">Anyone with USB debugging access can start it, as can any app you allow in Shizuku.</string>
     <string name="windows_guide_know_details">Use your own phone. Apps can appear on the car display.</string>
 
     <!-- Also shown while it is off, so nothing here names the Turn off button. -->
     <string name="windows_guide_off_heading">How to stop the helper</string>
-    <string name="windows_guide_off_reboot">Restart the phone. The helper never starts by itself.</string>
+    <string name="windows_guide_off_reboot">Restart the phone. The helper stays off until you open Autobahn or start it yourself.</string>
     <string name="windows_guide_off_command">Or run this on a computer: %1$s</string>
-    <string name="windows_guide_off_usb_debugging">To keep it from being started again, turn off USB debugging and turn Autobahn off in Shizuku.</string>
+    <string name="windows_guide_off_usb_debugging">Unless you turned App windows off, Autobahn can start it again. To prevent any new start, turn Autobahn off in Shizuku and turn off USB debugging.</string>
 
     <string name="windows_guide_details_heading">Details</string>
     <string name="windows_guide_details_version">Helper version %1$s</string>

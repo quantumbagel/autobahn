@@ -391,7 +391,7 @@ latitude/longitude pairs. Run it before every commit.
 ## App windows mode: trust model, and how to turn it off
 
 [App windows is required](../DECISIONS.md#app-windows): until its companion is connected, the phone shows its setup
-instead of Home, and you cannot skip it. **It still starts only when you start it.** Android does not let an ordinary
+instead of Home, and you cannot skip it. **The first start is always yours.** Android does not let an ordinary
 app put another app's window on a display it made, so a **companion** from Autobahn's own APK runs as the **adb shell
 user** (uid 2000). There are two ways to start it:
 
@@ -411,8 +411,11 @@ What you are trusting:
 
 - **While it runs, a process with the shell user's privileges is on your phone.** It can do things an ordinary app
   cannot: create trusted displays, start activities on them, inject touch into them, move and remove tasks, and set
-  focus. It runs until the phone restarts, you tap Turn off, or you run `adb shell pkill autobahn-appwin`. It never
-  starts by itself: you have to tap Turn on or run the command, and again after every reboot and every Autobahn update.
+  focus. It runs until the phone restarts, you tap Turn off, or you run `adb shell pkill autobahn-appwin`.
+- **Autobahn can start it again without a tap,** through Shizuku, once you have turned it on. It does so only while its
+  setup page is in front of you and Shizuku is running and allows it, for example after an update. It never does in the
+  background, at boot or after Turn off, and it does not repeat a start that failed. The choice is kept on the phone and
+  is not part of a backup.
 - **It serves only the Autobahn app.** At start it records the installed package's uid and signing-certificate digests
   and refuses a command naming an older APK. It connects through a provider that only the shell user can reach (guarded
   by `INJECT_EVENTS`; no installed app can hold it) and checks package, uid and signer again. Every call is checked
@@ -458,10 +461,10 @@ What you are trusting:
     permission in it.
 
 **To turn it off,** tap **Turn off** in Settings → Apps → App windows, restart the phone, or run `adb shell
-pkill autobahn-appwin`.
+pkill autobahn-appwin`. Only **Turn off** also keeps Autobahn from starting it again through Shizuku.
 
 **To keep it from being started again,** turn USB debugging off, so no computer can start it, and stop Shizuku. If you
-keep Shizuku running, remove Autobahn's permission in Shizuku's own app so that Autobahn's Turn on cannot start it, and
+keep Shizuku running, remove Autobahn's permission in Shizuku's own app so that Autobahn cannot start it, and
 remove any other app you do not trust with it.
 
 With App windows off, the phone shows its setup until you turn it on again, and a car display tells you to finish there.

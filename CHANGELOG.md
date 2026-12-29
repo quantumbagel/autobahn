@@ -19,6 +19,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
 - A phone call shows on the edge for as long as it lasts.
 - Saved layouts open as a set, in Settings.
+- App windows starts by itself when you open Autobahn, once you've turned it on and while Shizuku is running. Turn off still means off. Its
+  page is one step and one button, with the rest under **What is this?**
 - Touch two apps at the same time, and both get it.
 - After you move a line, apps are ready to use in about a third of a second.
 - Android's Back goes to the app you touched last in the set on screen. When it leaves Autobahn, your apps keep running.

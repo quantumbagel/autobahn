@@ -499,7 +499,7 @@ class AppContainer(
     ).guardedBy(recovery.tiles)
 
 
-    /** App windows mode (`:windows`). Getting it starts nothing: the mode stays Off until the owner starts the companion. */
+    /** App windows mode (`:windows`). Getting it starts nothing: the mode stays Off until a companion connects. */
     val windows: WindowHost get() = WindowHost.get(context)
 
     /** The phone's lock, which stops apps in windows on every display. Followed from [installAppWindows] on. */
@@ -521,10 +521,17 @@ class AppContainer(
         if (micPermission == null) phone.offerApp(packageName, label)
     }
 
-    /** Turn on in a window and on the App windows page. Built when one of them is first drawn; it starts nothing then. */
+    /** Turn on in a window and on the App windows page. Built when one of them is first drawn. */
     val windowTurnOn: WindowTurnOn by lazy {
         WindowTurnOn(
             ShizukuController(ShizukuClient(context), windows.guide.apkPath, scope), windows.mode, scope,
+            choice = object : WindowTurnOn.Choice {
+                override suspend fun keepOn() = prefs.answer.filterNotNull().first().keepAppWindowsOn
+                override fun setKeepOn(on: Boolean) {
+                    prefs.keepAppWindowsOn = on
+                }
+            },
+            stopHelper = windows::stopCompanion,
             openPage = { phonePages.open(SettingsPage.APP_WINDOWS) },
         )
     }

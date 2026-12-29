@@ -65,8 +65,9 @@ You can't skip setup. Start the companion on your device with [Shizuku](https://
 **Use a computer instead** to see the exact command. Once the companion connects, Autobahn takes you to the first
 setup question or straight to Home.
 
-Autobahn never starts the companion on its own. If you reboot, update Autobahn, tap **Turn off** or lose the connection,
-you'll need to [start it again](windows/README.md#turning-it-on). A connected car display will ask you to finish setup
+Once you've turned it on, Autobahn starts the companion again when you open it and Shizuku is running, for example after an
+update. After a reboot, start Shizuku first. If you tap **Turn off** or use a computer instead of Shizuku, you'll need to
+[start it yourself](windows/README.md#turning-it-on). A connected car display will ask you to finish setup
 on the phone.
 
 ### Assistant (optional)
