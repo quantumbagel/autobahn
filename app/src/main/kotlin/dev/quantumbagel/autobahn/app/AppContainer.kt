@@ -179,7 +179,6 @@ import dev.quantumbagel.autobahn.media.ResumeStage
 import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
 import dev.quantumbagel.autobahn.core.edit.DividerSpans
-import dev.quantumbagel.autobahn.ui.temporaryControls
 import dev.quantumbagel.autobahn.places.MapApps
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.PlacesService
@@ -1041,7 +1040,6 @@ class AppContainer(
     }
 
     init {
-        scope.launchKept { temporaryControls.follow(controller.state, car.state, controller.carState) }
         if (!safeStart) scope.launchKept(controller.editorDispatcher) { car.state.collectKept(carDisplays::follow) }
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }

@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 
 /** An app as the set view shows it. [where] says in words where it is, when it is open. */
 @Immutable
-data class DeskApp(val packageName: String, val label: String, val open: Boolean = false, val where: String? = null)
+data class DeskApp(val packageName: String, val label: String, val open: Boolean = false, val where: String? = null, val own: Boolean = false)
 
 /**
  * All apps lie in one run that begins beside the sets and goes on away from them: first the picked ones, then the rest from A to Z, down

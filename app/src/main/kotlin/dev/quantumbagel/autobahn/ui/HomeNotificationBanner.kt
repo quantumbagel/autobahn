@@ -3,8 +3,6 @@ package dev.quantumbagel.autobahn.ui
 
 import android.app.Notification
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,15 +24,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -101,9 +101,8 @@ internal fun BoxScope.HomeNotificationBanner(
     if (lifecycle != Lifecycle.State.RESUMED) return
     val centerOpen = workspace.center
     val closeCenter = { workspace.center = false }
-    // Kept here so that a step into a notification and back, or the frame without a host below, neither loses the
-    // place in the list nor opens the panel a second time.
-    val entrance = remember(centerOpen) { Animatable(0f) }
+    val slide = workspace.page
+    // A step into a notification and back doesn't lose the place in the list.
     val list = remember(centerOpen) { LazyListState() }
     DisposableEffect(workspace) { onDispose { workspace.bannerDetail = false } }
     var attached by remember(restricted) { mutableStateOf(false) }
@@ -118,7 +117,6 @@ internal fun BoxScope.HomeNotificationBanner(
     val still = blocked || surfaceStill()
     val current by homeBanners.visible.collectAsState()
     val history by homeBanners.history.collectAsState()
-    val paused by temporaryControls.bannersPaused.collectAsState()
     var selected by remember(centerOpen, blocked) { mutableStateOf<HomeBanner?>(null) }
     var replying by remember(centerOpen, blocked) { mutableStateOf(false) }
     // Reply was pressed in the options: Back returns to them.
@@ -221,64 +219,42 @@ internal fun BoxScope.HomeNotificationBanner(
         onDispose { workspace.bannerBack = null }
     }
     BackHandler(enabled = answering && fromOptions) { stepBack() }
-    when {
-        centerOpen -> ControlCenterPanel(
-            if (shownDetail == null) stringResource(R.string.control_center_title) else detailTitle(shownDetail, answering),
-            nested = shownDetail != null, entrance, still = still, asks = answering,
-            close = if (shownDetail == null) closeCenter else ::stepBack,
+    EdgePage(
+        slide, centerOpen, if (shownDetail == null) stringResource(R.string.home_banner_center) else detailTitle(shownDetail, answering),
+        still, closeCenter, back = if (shownDetail == null) null else ::stepBack, asks = centerOpen && answering, tag = "page_now",
+    ) {
+        told?.let { ToldLine(it) { told = null } }
+        if (shownDetail != null) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dash.space3)) {
+            key(shownDetail.key) { actions(shownDetail) }
+        } else {
+            val context = LocalContext.current
+            val access = remember(context, centerOpen) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
+            val now by minuteClock()
+            val groups = remember(history) { history.conversations() }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space2)) {
+                item { ConnectionLine(container) }
+                if (groups.isEmpty()) item { NoNotifications(access) }
+                notificationRows(groups, now, reader, allowed, open = ::tapped, reply = { options(it, reply = true) }, options = { options(it) })
+            }
+            ExitButton(container)
+        }
+    }
+    if (centerOpen) return
+    if (shownDetail != null) key(shownDetail.key) {
+        BannerPanel(
+            detailTitle(shownDetail, answering), asks = answering,
+            back = if (answering && fromOptions) ::stepBack else null, close = ::closeDetail,
         ) {
             told?.let { ToldLine(it) { told = null } }
-            if (shownDetail != null) {
-                key(shownDetail.key) { Box(Modifier.padding(bottom = Dash.space3)) { actions(shownDetail) } }
-            } else {
-                val context = LocalContext.current
-                val access = remember(context) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
-                val now by minuteClock()
-                val groups = remember(history) { history.conversations() }
-                ControlCenter(container, access, list, closeCenter) {
-                    item { NotificationsHeading(clearable = history.isNotEmpty()) }
-                    if (groups.isEmpty()) item { NoNotifications(access) }
-                    notificationRows(groups, now, reader, allowed, open = ::tapped,
-                        reply = { options(it, reply = true) }, options = { options(it) })
-                }
-            }
+            actions(shownDetail)
         }
-
-        // A long press on the banner itself: its options stay where the banner was.
-        shownDetail != null -> key(shownDetail.key) {
-            BannerPanel(
-                detailTitle(shownDetail, answering), asks = answering,
-                back = if (answering && fromOptions) ::stepBack else null, close = ::closeDetail,
-            ) {
-                told?.let { ToldLine(it) { told = null } }
-                actions(shownDetail)
-            }
-        }
-
-        // What is being read aloud stays up also while banners are paused: its Stop is on it.
-        else -> current?.takeIf {
-            (!paused && temporaryControls.mayPopUp(it)) || (reading?.key == it.key && reading?.problem == null)
-        }?.let { item ->
-            key(item) {
-                // Entrance only. A lock, dismissal or revocation must remove the pixels immediately.
-                val entrance = remember { Animatable(if (still) 1f else 0f) }
-                LaunchedEffect(still) {
-                    if (still) entrance.snapTo(1f) else entrance.animateTo(1f, tween(180))
-                }
-                Box(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = Dash.space2, vertical = Dash.space3)
-                        .widthIn(max = if (LocalDashSurface.current == DashSurface.CAR) 560.dp else 420.dp)
-                        .graphicsLayer {
-                            val fraction = if (still) 1f else entrance.value
-                            alpha = fraction
-                            translationY = (1f - fraction) * size.height * 0.4f
-                        }) {
-                    BannerRow(
-                        item, blocked, reader, allowed,
-                        open = { tapped(item) }, reply = { options(item, reply = true) },
-                        options = { options(item) })
-                }
-            }
+    } else current?.takeIf { reading?.key == it.key && reading?.problem == null }?.let { item ->
+        // The edge says that something came. Only what is being read aloud is up here too: its Stop is on it.
+        key(item) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = Dash.space2, vertical = Dash.space3)
+                    .widthIn(max = if (LocalDashSurface.current == DashSurface.CAR) 560.dp else 420.dp),
+            ) { BannerRow(item, blocked, reader, allowed, open = { tapped(item) }, reply = { options(item, reply = true) }, options = { options(item) }) }
         }
     }
 }
@@ -376,32 +352,10 @@ private fun minuteClock(): State<Long> = produceState(System.currentTimeMillis()
 }
 
 @Composable
-private fun NotificationsHeading(clearable: Boolean) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = targetSize()).padding(start = Dash.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dash.space2),
-    ) {
-        Text(
-            stringResource(R.string.home_banner_center), Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium, color = palette.onSurfaceMuted.toColor(),
-            maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
-        )
-
-        if (clearable) {
-            TextButton(onClick = homeBanners::clearHistory, modifier = Modifier.heightIn(min = targetSize())) {
-                Text(stringResource(R.string.home_banner_clear))
-            }
-        }
-    }
-}
-
-@Composable
 private fun NoNotifications(access: BannerAvailability) {
-    val setUp = LocalControlCenterHost.current.openNotifications
+    val setUp = LocalEdgeHost.current.openNotifications
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = Dash.space2).padding(bottom = Dash.space2),
+        Modifier.fillMaxWidth().padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space2),
     ) {
         if (access != BannerAvailability.READY && setUp != null) {
@@ -429,7 +383,7 @@ private fun LazyListScope.notificationRows(
     for (group in groups) {
         if (group.size > 1) item {
             Text(
-                stringResource(R.string.home_banner_group, group.size), Modifier.padding(start = Dash.space2),
+                stringResource(R.string.home_banner_group, group.size), Modifier.padding(start = Dash.space4, top = Dash.space2),
                 style = smallStyle(), color = LocalPalette.current.onSurfaceMuted.toColor()
             )
         }
@@ -481,7 +435,7 @@ private fun BannerRow(
                 },
             ) { _, distance -> drag += distance }
         },
-        shape = Dash.control, color = palette.surfaceRaised.toColor(), contentColor = palette.onSurface.toColor(),
+        shape = Dash.control, color = (if (age == null) palette.surfaceRaised else palette.surface).toColor(), contentColor = palette.onSurface.toColor(),
         shadowElevation = if (age == null) 6.dp else 0.dp,
     ) {
         val press = Modifier.combinedClickable(
@@ -509,27 +463,22 @@ private fun BannerRow(
             }
             dismiss()
         } else Column(press) {
-            // Two car-size targets leave no width for a message beside them in this panel: it gets its own lines.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(vertical = Dash.space2), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
                 AppIcon(app)
-                Column(Modifier.weight(1f).padding(horizontal = Dash.space3)) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                        Text(
+                            item.sender.takeIf { !blocked && item.text(car) != null } ?: app.label, Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(age, Modifier.padding(end = Dash.space2), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
+                    }
                     Text(
-                        app.label, style = MaterialTheme.typography.titleMedium,
-                        maxLines = labelLines(), overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        age, style = smallStyle(), color = palette.onSurfaceMuted.toColor(),
-                        maxLines = 1
+                        bannerText(item, blocked), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconAction(R.drawable.ic_more, more, onClick = options)
-                dismiss()
             }
-            Text(
-                bannerText(item, blocked), Modifier.padding(end = Dash.space2, bottom = Dash.space2),
-                style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                maxLines = 3, overflow = TextOverflow.Ellipsis
-            )
             if (problem != null) Body(problem, muted = true)
             if (hear || answer) Row(
                 Modifier.padding(end = Dash.space2, bottom = Dash.space2),

@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.places
 import dev.quantumbagel.autobahn.app.InternalProblems
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.guest.Guest
 import dev.quantumbagel.autobahn.home.HomeUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -136,24 +135,7 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     }
 }
 
-/**
- * Whether one window fills the display and hides the next turn: neither the map app that guides nor the Navigation tile.
- * [front]: the app of a window that was brought to the front.
- */
-internal fun turnHidden(ui: HomeUiState, guest: Guest?, front: String?, onCar: Boolean, guide: String): Boolean {
-    val over = guest?.takeIf { ui.appsOnCar == onCar && it.hosted && it.expanded && it.pane().isNotEmpty() }?.packageName
-    val app = over ?: front
-    if (app != null) return app != guide
-    val document = ui.document ?: return false
-    return when (val large = document.fullscreen?.let(document.layout::content)) {
-        null -> false
-        is PaneContent.App -> large.packageName != guide
-        is PaneContent.Tile -> large.tileId != BuiltInTiles.PLACES
-        else -> true
-    }
-}
-
-/** Whether the Navigation tile is on screen, where it asks its own questions. [front] as in [turnHidden]. */
+/** Whether the Navigation tile is on screen, where it asks its own questions. [front] is the app of a window brought to the front. */
 internal fun placesTileShown(ui: HomeUiState, front: String?): Boolean {
     val layout = ui.document?.layout ?: return false
     if (front != null || ui.editing) return false

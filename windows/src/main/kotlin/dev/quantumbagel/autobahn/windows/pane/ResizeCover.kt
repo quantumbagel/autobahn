@@ -169,10 +169,17 @@ internal class ResizeCover(
     private fun reveal(mine: Int) {
         removeCallbacks(expire)
         if (!fade) return clear()
+        // A picture in its place mostly covers the same thing, so it only has to let that through.
+        val through = still != null
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 96
+            duration = if (through) 120 else 96
             addUpdateListener {
                 if (mine != epoch) return@addUpdateListener
+                if (through) {
+                    alpha = 1 - it.animatedFraction
+                    if (it.animatedFraction >= 1f) clear()
+                    return@addUpdateListener
+                }
                 val phase = it.animatedFraction * 2
                 paint.alpha = ((1 - phase).coerceAtLeast(0f) * 255).roundToInt()
                 alpha = (2 - phase).coerceIn(0f, 1f)

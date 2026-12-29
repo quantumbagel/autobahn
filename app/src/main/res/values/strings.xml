@@ -169,6 +169,7 @@
     <string name="edge_apps">Apps</string>
     <string name="edge_close">Close</string>
     <string name="edge_size">Window sizes</string>
+    <string name="page_exit">Exit</string>
     <!-- Sets of windows, seen from afar -->
     <string name="sets_apps">Apps</string>
     <string name="sets_open">Open</string>
@@ -197,6 +198,7 @@
     <string name="desk_above">Above %1$s</string>
     <string name="desk_under">Under %1$s</string>
     <string name="desk_instead">Instead of %1$s</string>
+    <string name="desk_swap_two">Swap</string>
     <string name="desk_swap">Swap with %1$s</string>
     <string name="desk_only">Only %1$s</string>
     <string name="desk_without">Without %1$s</string>

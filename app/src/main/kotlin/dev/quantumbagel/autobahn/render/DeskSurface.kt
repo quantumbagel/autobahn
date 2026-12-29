@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.core.arrange.Line
 import dev.quantumbagel.autobahn.core.arrange.Rest
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
@@ -104,6 +105,8 @@ fun DeskSurface(
     car: Boolean = false,
     /** Something else asks for the set view, or for it to go: counted, so that each asks once. */
     ask: DeskAsk? = null,
+    /** An app that isn't one for a window: true when it was seen to. */
+    onOwn: (String) -> Boolean = { false },
     onEdge: (EdgePlace) -> Unit = {},
     onUndo: () -> Unit = {},
 ) {
@@ -232,12 +235,40 @@ fun DeskSurface(
             LaunchedEffect(ask) { ask?.let { see(it.open) } }
             if (interactive && !car) BackHandler(strip.open) { see(false) }
 
+            var asked by remember(desk) { mutableStateOf<Asked?>(null) }
+            asked?.let { if (it.revision != doc.revision || strip.away || edge.open) SideEffect { it.leaving = true } }
+
+            /** A line that was pressed: again, and it is let go of. */
+            fun ask(line: Line) {
+                val from = standing ?: return
+                asked?.takeIf { !it.leaving }?.let {
+                    it.leaving = true
+                    if (it.line.ref == line.ref) return
+                }
+                val choices = sizeChoices(rules, from, line, { it.words(resources, ::name) }, resources.getString(R.string.desk_swap_two))
+                val target = if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT
+                asked = Asked(line, sizesAt(choices.size, places.values, plan, target), choices, doc.revision)
+            }
+
+            fun choose(choice: SizeChoice) {
+                asked?.leaving = true
+                if (choice.on) return
+                desk.remember(current, choice.next)
+                scope.launch {
+                    hold()
+                    send(plans.arrange(doc, choice.next, emptyMap(), null))
+                }
+            }
+
+            if (interactive && !car) BackHandler(asked?.leaving == false) { asked?.leaving = true }
+
             var carry by remember(desk) { mutableStateOf<Carry?>(null) }
             // From taking an app up until its windows stand still, the set on screen is a picture too.
             var pictured by remember(desk) { mutableStateOf(false) }
             val plates = remember(desk) { mutableStateMapOf<Int, Plate>() }
 
             fun take(app: DeskApp, x: Double, y: Double): Carry? {
+                if (app.own) return null
                 val pane = PaneContent.App(app.packageName, HostingMode.EMBEDDED, app.label)
                 scope.launch { pictures.take(views) { places[it]?.width } }
                 val far = strip.run.target > 0 && plan.upright
@@ -304,13 +335,22 @@ fun DeskSurface(
                             }
                         }
                         if (bare && interactive && !away) Nothing(model.content) { see(true) }
+                        asked?.let { page ->
+                            if (!page.leaving) Box(Modifier.layoutId(model.content).pointerInput(page) { detectTapGestures { page.leaving = true } })
+                            key(page) {
+                                SizesPage(
+                                    page.at, page.choices, plan, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT, page.leaving,
+                                    onGone = { if (asked === page) asked = null }, ::choose,
+                                )
+                            }
+                        }
                         if (standing != null && interactive && !away) {
                             val target = if (car) Dash.CAR_TARGET else LINE_TARGET
                             rules.lines(standing).forEach { line ->
                                 key(line.ref ?: "edge") {
                                     DeskLine(
                                         line, rules, standing, desk, target, stringResource(R.string.edge_size), enabled = true, haptics,
-                                        onRest = ::rest, onTap = { },
+                                        onRest = ::rest, onTap = { ask(line) }, asked = asked?.let { !it.leaving && it.line.ref == line.ref } == true,
                                     )
                                 }
                             }
@@ -337,7 +377,7 @@ fun DeskSurface(
                             remember(sets, aim) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }, environment.images, hand,
                             SetActions(
                                 visit = ::visit, closeSet = { send(EditIntent.CloseSet(it)) },
-                                app = { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) },
+                                app = { if (!onOwn(it.packageName)) open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) },
                                 closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(PaneContent.App(app.packageName, HostingMode.EMBEDDED, app.label)))) },
                                 newSet = {
                                     strip.picking = !strip.picking

@@ -144,7 +144,7 @@ fun HomeScreen(
                     DashboardState(
                         doc, palette, apps = ui.appContext(onPhone = true).copy(elsewhereLabel = destination), motionAllowed = true,
                     ),
-                    shown, talkOpen == TalkSurfaceKind.PHONE, Modifier.fillMaxSize(),
+                    shown, talkOpen == TalkSurfaceKind.PHONE, Modifier.fillMaxSize(), onOpenSettings,
                 )
                 val exit = rememberSheetExit()
                 CompositionLocalProvider(

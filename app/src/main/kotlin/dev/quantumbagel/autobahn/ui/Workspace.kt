@@ -49,6 +49,7 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     val guests get() = container.guests
     val load get() = container.carLoad
     var center by mutableStateOf(false)
+    val page = PageSlide()
     var bannerDetail by mutableStateOf(false)
 
     /** One step back inside the open notification (from the answer to its options), or null when Back closes it. */

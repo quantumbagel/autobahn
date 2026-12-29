@@ -92,9 +92,7 @@ fun CarDashboard(container: AppContainer) {
     val frame by container.vehicleFeed.frames.collectAsStateWithLifecycle()
     val carNight = frame.view.signals.reading(Signals.NIGHT).flag
     val hostDark = carNight ?: isSystemInDarkTheme()
-    val saved = ui.document?.theme ?: ThemeRef()
-    val night by temporaryControls.night.collectAsState()
-    val theme = saved.withNight(night)
+    val theme = ui.document?.theme ?: ThemeRef()
     val palette = remember(theme.mode, theme.accent, hostDark) { ThemeResolver.resolve(theme, hostDark) }
     val dispatch: (HomeIntent) -> Unit = remember(profile) { { controller.onIntent(OnDisplay(profile, it)) } }
     AutobahnTheme(palette, theme) {
@@ -132,10 +130,7 @@ fun CarDashboard(container: AppContainer) {
                 LocalWorkspace provides frame,
                 LocalDashSurface provides DashSurface.CAR,
                 LocalSheetExit provides exit,
-                LocalControlCenterHost provides ControlCenterHost(
-                    savedAppearance = ThemeResolver.appearance(saved.mode, hostDark),
-                    stopSimulated = container.developer?.stopSimulated,
-                ),
+                LocalEdgeHost provides EdgeHost(stopSimulated = container.developer?.stopSimulated),
             ) {
                 DeskHost(
                     container, ui, frame,

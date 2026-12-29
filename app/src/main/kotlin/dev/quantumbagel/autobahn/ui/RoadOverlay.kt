@@ -4,7 +4,7 @@ package dev.quantumbagel.autobahn.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -33,8 +33,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -44,12 +42,9 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
-import dev.quantumbagel.autobahn.places.NextTurn
 import dev.quantumbagel.autobahn.places.placesTileShown
 import dev.quantumbagel.autobahn.places.routeAhead
-import dev.quantumbagel.autobahn.places.turnHidden
 import dev.quantumbagel.autobahn.render.FocusSurface
-import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -58,24 +53,18 @@ import kotlinx.coroutines.delay
 
 /**
  * What the road brings, over whatever the display shows: a ringing phone on the car display (on the phone Android shows
- * it), whether another place may end the running route, where no Navigation tile asks that, and the next turn while one
- * window hides it. [front] is the app of a window brought to the front. Compose it last, with [LocalRailEdge] around it.
+ * it), and whether another place may end the running route, where no Navigation tile asks that. The next turn is on the edge. [front] is
+ * the app of a window brought to the front. Compose it last, with [LocalRailEdge] around it.
  *
- * One at a time ([roadItem]). Over Control Center they come along the bottom, so its Stop stays in sight.
+ * One at a time, and a call first. Over the notifications they come along the top, so Exit stays in sight.
  */
 @Composable
 internal fun RoadOverlay(container: AppContainer, front: String?) {
     val onCar = LocalDashSurface.current == DashSurface.CAR
     val ringing by phoneCalls.ringing.collectAsState()
-    val turn by routeAhead.turn.collectAsState()
     val ui by container.controller.stateOn(onCar).collectAsState()
     val places by container.places.state.collectAsState()
-    val guest by container.guests.state.collectAsState()
     val running by routeAhead.running.collectAsState()
-    val talk by container.assistant.openOn.collectAsState()
-    val workspace = if (onCar) container.carWorkspace else container.phoneWorkspace
-    val panel = workspace.center || workspace.bannerDetail || ui.sheetFor(onCar) != null ||
-            talk == (if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE)
     val waiting = places?.instead
     // With no route left to give up there is nothing to ask. A map app can take its notification away for a moment.
     LaunchedEffect(waiting, running) {
@@ -84,56 +73,12 @@ internal fun RoadOverlay(container: AppContainer, front: String?) {
         container.places.keepRoute()
     }
     val call = ringing.takeIf { onCar }
-    val ahead = turn?.takeIf { !ui.editingOn(onCar) && turnHidden(ui, guest, front, onCar, it.packageName) }
     val instead = waiting?.takeIf { !placesTileShown(ui, front) }
-    val item = roadItem(call != null, instead != null, ahead != null, panel) ?: return
-    BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
-        val at = Modifier.align(if (workspace.center) Alignment.BottomCenter else Alignment.TopCenter)
-        when (item) {
-            RoadItem.CALL -> call?.let { key(it.key) { CallCard(it, at) } }
-            RoadItem.ROUTE -> instead?.let {
-                RouteQuestion(it.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
-            }
-
-            RoadItem.TURN -> ahead?.let { TurnLine(it, roomy = maxWidth >= ROOMY, at) }
-        }
-    }
-}
-
-internal enum class RoadItem { CALL, ROUTE, TURN }
-
-/** What is shown now. The turn asks nothing, so it steps aside for a [panel], whose title and Close it would cover. */
-internal fun roadItem(call: Boolean, question: Boolean, turn: Boolean, panel: Boolean): RoadItem? = when {
-    call -> RoadItem.CALL
-    question -> RoadItem.ROUTE
-    turn && !panel -> RoadItem.TURN
-    else -> null
-}
-
-/** One line. It takes no touches: the window under it goes on as if it were not there. [roomy]: "Arrive" fits too. */
-@Composable
-private fun TurnLine(turn: NextTurn, roomy: Boolean, modifier: Modifier) {
-    val palette = LocalPalette.current
-    val what = turn.turn ?: turn.road.orEmpty()
-    val arrival = turn.eta?.let { stringResource(R.string.turn_arrival, it) }
-    val spoken = listOfNotNull(stringResource(R.string.turn_spoken, turn.distance, what), arrival).joinToString(". ")
-    Row(
-        modifier.padding(Dash.space2).widthIn(max = 640.dp).clip(Dash.control).background(palette.rail.toColor())
-            .clearAndSetSemantics { contentDescription = spoken }
-            .padding(horizontal = Dash.space4, vertical = Dash.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dash.space3),
-    ) {
-        val ink = palette.onRail.toColor()
-        Icon(painterResource(R.drawable.ic_navigation), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
-        Text(turn.distance, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1)
-        Text(
-            what, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, color = ink,
-            maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
-        )
-        (if (roomy) arrival else turn.eta)?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1)
-        }
+    if (call == null && instead == null) return
+    Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
+        val at = Modifier.align(Alignment.TopCenter)
+        if (call != null) key(call.key) { CallCard(call, at) }
+        else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
     }
 }
 
@@ -248,6 +193,3 @@ private const val STUCK_MS = 4_000L
 
 /** How long a route must be over before the question about it goes. */
 private const val ROUTE_OVER_MS = 3_000L
-
-/** From this width on the turn line has room for "Arrive" beside what to do. */
-private val ROOMY = 480.dp

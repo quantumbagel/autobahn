@@ -94,9 +94,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val controller = container.controller
     val ui by controller.state.collectAsStateWithLifecycle()
     val hostDark = isSystemInDarkTheme()
-    val saved = ui.document?.theme ?: ThemeRef()
-    val night by temporaryControls.night.collectAsStateWithLifecycle()
-    val theme = saved.withNight(night)
+    val theme = ui.document?.theme ?: ThemeRef()
     val palette = remember(theme.mode, theme.accent, hostDark) { ThemeResolver.resolve(theme, hostDark) }
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf(navigator.start()) }
     // The first steps were opened again from Settings, so Back leads there and not out of the app.
@@ -168,9 +166,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                         )
                     }
                 } else CompositionLocalProvider(
-                    LocalControlCenterHost provides ControlCenterHost(
-                        savedAppearance = ThemeResolver.appearance(saved.mode, hostDark),
-                        openCompanion = companion::show,
+                    LocalEdgeHost provides EdgeHost(
                         openNotifications = { route = Route.Settings(SettingsPage.NOTIFICATIONS) },
                         stopSimulated = container.developer?.stopSimulated,
                     ),
