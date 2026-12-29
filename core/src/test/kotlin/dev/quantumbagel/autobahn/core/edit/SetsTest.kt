@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.core.edit
 
 import dev.quantumbagel.autobahn.core.FakeClock
 import dev.quantumbagel.autobahn.core.app
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.leaf
 import dev.quantumbagel.autobahn.core.row
@@ -30,6 +31,7 @@ class SetsTest {
 
     private val clock = FakeClock()
     private var n = 0
+    private var profile = DisplayProfiles.WIDE_CAR
     private val maps = app("com.example.maps")
     private val music = app("com.example.music")
     private val mail = app("com.example.mail")
@@ -37,7 +39,7 @@ class SetsTest {
 
     private fun editor() = ScreenEditor(
         store = FileScreenStore.open(folder.root.toPath(), clock) { rowDoc(PaneContent.Empty) },
-        registry = TileRegistry.builtIn(), clock = clock, activeProfile = { DisplayProfiles.WIDE_CAR },
+        registry = TileRegistry.builtIn(), clock = clock, activeProfile = { profile },
         driving = DrivingCheck.UNRESTRICTED, capability = CapabilityCheck.ANY,
     )
 
@@ -160,5 +162,21 @@ class SetsTest {
         e.run(EditOp.AddPane(music, beside = e.live.paneIdFor(mail)))
         e.run(EditOp.ClosePane(e.live.paneIdFor(music)))
         assertEquals(setOf("maps", "mail", "notes"), e.open())
+    }
+
+    /** A foldable that is closed, or a window that got smaller: what is open is still there to go to, and to close. */
+    @Test
+    fun aSetThatHasNoRoomAnyMoreCanStillBeGoneToAndClosed() {
+        val e = editor()
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        e.run(EditOp.NewSet(mail))
+        profile = DisplayProfile("Small", 480, 300, 160)
+        assertTrue(e.liveProblems(listOf(profile)).isEmpty())
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        assertTrue("two windows are too many for it", e.liveProblems(listOf(profile)).isNotEmpty())
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        e.run(EditOp.CloseApp(e.live.paneIdFor(mail)))
+        assertEquals(setOf("maps", "music"), e.shown().toSet())
     }
 }

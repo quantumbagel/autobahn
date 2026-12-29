@@ -402,7 +402,9 @@ class ScreenEditor(
         (driving.check(query) as? DrivingVerdict.Restricted)?.let { return reject(request, Stage.DRIVING, it.reason) }
 
         val profiles = fitProfiles()
-        val existing = problemsOf(before, profiles).map { it.key }.toSet()
+        // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
+        val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
+            .flatMap { (layout, full) -> problemsOf(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
         // A layout saved under a name without becoming live (PutNamedScreen) passes the same rules and fit.
         val stored = planned.named?.takeIf { it.layout != candidate.layout }
         val changed = candidate.sets.others.filter { it !in before.sets.others && it.layout != before.layout }
@@ -524,7 +526,9 @@ class ScreenEditor(
     /** Whether going from [before] to [candidate] would pass the fit stage. */
     private fun keepsFitting(before: ScreenDocument, candidate: ScreenDocument): Boolean {
         val profiles = fitProfiles()
-        val existing = problemsOf(before, profiles).map { it.key }.toSet()
+        // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
+        val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
+            .flatMap { (layout, full) -> problemsOf(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
         return problemsOf(candidate, profiles).all { it.key in existing }
     }
 

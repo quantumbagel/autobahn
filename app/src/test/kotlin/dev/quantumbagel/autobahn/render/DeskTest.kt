@@ -4,11 +4,19 @@ package dev.quantumbagel.autobahn.render
 import androidx.compose.runtime.BroadcastFrameClock
 import dev.quantumbagel.autobahn.core.arrange.ArrangeRoom
 import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.Pane
+import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.Side
+import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.leaves
 import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,5 +104,19 @@ class DeskTest {
         val gone = desk.release(0.0)!!
         assertEquals(listOf(maps), gone.next.tree.leaves())
         assertEquals("and the edge brings it back", listOf(music), gone.next.back!!.leaves())
+    }
+
+    /** "Music full screen", said to the assistant: the edge has to bring the other one back, as when a hand made it so. */
+    @Test
+    fun aWindowAskedForAloneLeavesTheOthersAtTheEdge() {
+        val profile = DisplayProfiles.WIDE_CAR
+        val panes = listOf(music, maps).map { Pane(it, PaneContent.App("com.example.${it.value}", HostingMode.EMBEDDED)) }
+        val doc = ScreenDocument(revision = 1, layout = ScreenLayout(panes, wide = start.tree), fullscreen = music)
+        val plans = DeskPlans(LayoutSolver(), null)
+        val desk = plans.rules(doc, profile)
+        val alone = DeskMemory().standing(1, plans.standing(doc, doc.allSets.single(), desk, profile)!!)
+        assertEquals(listOf(music), alone.tree.leaves())
+        val back = desk.rests(alone, desk.lines(alone).single()).map { it.next.tree.leaves().toSet() }
+        assertTrue("$back", setOf(music, maps) in back)
     }
 }

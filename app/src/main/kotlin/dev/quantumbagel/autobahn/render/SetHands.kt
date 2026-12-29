@@ -230,7 +230,12 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
 
                     Hold.SET -> strip.lifted?.let { dropSet(hands, it, along, cancelled = !done) }
                     Hold.APP -> carry?.let { hands.drop(it, !done) }
-                    Hold.STOPPED -> strip.run.to(hands.run.rest(strip.run.value), 0.0, RUN)
+                    // Stopped while it came back from past its end, it still has to come back.
+                    Hold.STOPPED -> {
+                        strip.run.to(hands.run.rest(strip.run.value), 0.0, RUN)
+                        strip.roll.let { it.to(it.value.coerceIn(0.0, strip.most(plan)), 0.0) }
+                        strip.rows.let { it.to(it.value.coerceIn(0.0, hands.mostRows()), 0.0) }
+                    }
                     Hold.PAGE, null -> Unit
                 }
             }
