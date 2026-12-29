@@ -23,6 +23,8 @@ import dev.quantumbagel.autobahn.windows.wire.Wire
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 
 /**
  * The companion's side of the wire. Serves only the Autobahn app's uid ([gate]); acts only on panes that app created.
@@ -449,6 +451,7 @@ internal class CompanionServer(
      */
     private fun applySize(pane: Pane, width: Int, height: Int, dpi: Int, why: String): Boolean {
         pane.readiness.resized(why)
+        val otherSize = width != pane.width || height != pane.height
         synchronized(lock) {
             val display = pane.display ?: return false
             display.resize(width, height, dpi)
@@ -458,6 +461,9 @@ internal class CompanionServer(
             pane.lastTop = null
         }
         pane.input.cancelGesture(why)
+        // The window's frame tells an old size from a new one. A new density alone leaves it as it was, so then the
+        // monitor comes in its own time.
+        if (otherSize) wake.release()
         return true
     }
 
@@ -665,6 +671,7 @@ internal class CompanionServer(
                 to.relayoutPackage = pkg
                 to.relayoutCheckAt = SystemClock.uptimeMillis() + RELAYOUT_CHECK_MS
             }
+            wake.release()
             log("moved task ${task.taskId} ($pkg) from pane ${from.id} to pane ${to.id}")
             for (pane in listOf(from, to)) {
                 send(pane, Wire.EV_TASK_MOVED) {
@@ -865,9 +872,20 @@ internal class CompanionServer(
 
 // ------------------------------------------------------------------------------------------------ monitoring
 
-    /** How long the monitor sleeps before the next [poll]: shorter while a pane waits for its window to be ready. */
-    fun pollIntervalMs(): Long =
-        if (synchronized(lock) { panes.values.any { it.wantsLooks } }) POLL_FAST_MS else POLL_MS
+    /** Given when a pane begins to settle, so that the monitor does not sleep on. */
+    private val wake = Semaphore(0)
+
+    /** Sleeps until the next [poll] is due: sooner while a pane waits for its window to be ready, soonest after a resize. */
+    fun awaitPoll() {
+        val ms = synchronized(lock) {
+            when {
+                panes.values.any { it.readiness.settlesSoon() } -> POLL_SETTLING_MS
+                panes.values.any { it.wantsLooks } -> POLL_FAST_MS
+                else -> POLL_MS
+            }
+        }
+        if (wake.tryAcquire(ms, TimeUnit.MILLISECONDS)) wake.drainPermits()
+    }
 
     /** Reports the top activity of each pane's display when it changes. Called by the monitor thread. */
     fun poll() {
@@ -898,14 +916,16 @@ internal class CompanionServer(
             pane.wantsLooks = look
             if (look) {
                 val epoch = pane.readiness.epoch
-                val dump = dumps.read() ?: ""
+                // After a resize only a text begun later counts. The panes that settle together share it.
+                val since = if (pane.readiness.settlesSoon()) maxOf(now, pane.readiness.resizedAt + 1) else null
+                val dump = dumps.read(since) ?: ""
                 val r = TouchDiagnostics.readiness(
                     dump,
                     pane.displayId,
                     pkg!!,
                     pane.width,
                     pane.height,
-                    pane.readiness.previousFrame()
+                    pane.readiness.restingFrame()
                 )
                 val v = pane.readiness.record(readyKey, epoch, r) ?: continue // resized meanwhile: look again
                 // Once per pane, and before it is said to be ready: a splash screen is a picture too, so without this a
@@ -1136,6 +1156,7 @@ internal class CompanionServer(
         const val CLOSE_CANCEL_MS = 500L
         const val POLL_MS = 250L
         const val POLL_FAST_MS = 100L
+        const val POLL_SETTLING_MS = 16L
         const val TRIM_EVERY_POLLS = 20
         const val LEDGERS = 32
     }

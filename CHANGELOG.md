@@ -20,6 +20,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - A phone call shows on the edge for as long as it lasts.
 - Saved layouts open as a set, in Settings.
 - Touch two apps at the same time, and both get it.
+- After you move a line, apps are ready to use in about a third of a second.
 - Android's Back goes to the app you touched last in the set on screen. When it leaves Autobahn, your apps keep running.
 - An app that asks for permission before it starts says so in its window right away, with a button to answer on your phone.
 - Gone: the rail and its pinned apps, Control Center, Overview, edit mode, temporary windows, notification banners, background pictures, and

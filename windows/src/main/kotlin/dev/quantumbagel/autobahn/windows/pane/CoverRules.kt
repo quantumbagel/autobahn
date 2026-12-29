@@ -50,8 +50,11 @@ internal class CoverRules(before: IntArray?, private val wider: Boolean, private
         const val WIDE = 64
         const val HIGH = 40
 
-        /** The pane has settled at its new size before anything is looked at, and by then apps have drawn themselves (measured on a tablet). */
-        const val SURE_MS = 100L
+        /**
+         * The pane has settled at its new size before anything is looked at. Android lets go of a window only once its app has drawn
+         * itself at the new size: what still changed after that did so within 20 ms (measured on a tablet).
+         */
+        const val SURE_MS = 32L
         private const val DARK = 12
 
         /** The brightness of ARGB [pixels], in place. */

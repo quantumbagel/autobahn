@@ -190,7 +190,7 @@ object CompanionMain {
             val packageName = started.packageName
             var nextCheck = 0L
             while (true) {
-                SystemClock.sleep(server.pollIntervalMs())
+                server.awaitPoll()
                 try {
                     server.poll()
                     val now = SystemClock.uptimeMillis()

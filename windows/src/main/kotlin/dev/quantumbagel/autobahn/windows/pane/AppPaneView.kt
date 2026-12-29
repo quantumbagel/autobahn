@@ -582,7 +582,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (resizeCover.showing && ev.actionMasked == MotionEvent.ACTION_DOWN) return true
+        if (resizeCover.holdsTouches && ev.actionMasked == MotionEvent.ACTION_DOWN) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) gestureDownTime = ev.downTime
         return super.dispatchTouchEvent(ev)
     }

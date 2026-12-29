@@ -42,10 +42,28 @@ internal class ResizeCover(
     var showing = false
         private set
 
+    private var preparing = 0
+
+    /**
+     * Whether no new touch may reach the app: from the moment a resize is prepared until the cover starts to go. One that got in just
+     * before the resize would give the app the focus, and the next one, on the cover, would take it back while Android changes the size.
+     * Android 17 then waits 2 s before it finishes the change (seen on a tablet).
+     */
+    val holdsTouches get() = preparing > 0 || showing && animator == null
+
     /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
      * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
     suspend fun prepare(animate: Boolean) {
         if (!isAttachedToWindow || !source.isShown || host.cover != null) return
+        preparing++
+        try {
+            cover(animate)
+        } finally {
+            preparing--
+        }
+    }
+
+    private suspend fun cover(animate: Boolean) {
         val mine = if (showing) epoch else ++epoch
         fade = animate
         if (!showing) {

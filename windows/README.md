@@ -208,9 +208,14 @@ another size, make the pane settle. `focus` is skipped when the pane's display a
 **Polling and `dumpsys input`.** The companion polls `getAllRootTaskInfosOnDisplay` for the activity on top every 250 ms, or
 every 100 ms while a pane waits for its window. To find out whether that window takes touches yet, it reads `dumpsys input`
 as the shell user (read only), and only while a pane waits for a new top activity or settles. It runs at most once per 100 ms,
-by one caller at a time, from the monitor thread or a diagnostics thread, never from a binder thread or an input lane. The
-process is killed after 2 s (`DumpsysSource`, `Platform.dumpsys`). These bounds matter because each run holds the input
+by one caller at a time, from the monitor thread or a diagnostics thread, never from a binder thread or an input lane, and is
+given up after 2 s (`DumpsysSource`, `Platform.dumpsysInput`). These bounds matter because each run holds the input
 dispatcher's lock while it prints (an inference from AOSP's `InputDispatcher::dump`).
+
+A new size or a task move wakes the monitor at once. For up to a second it then looks again 16 ms after each look, with one
+fresh text for all panes that settle. That is affordable because the text comes from the `input` service itself: about 6 ms on
+a Galaxy Tab S11, where starting the `dumpsys` program takes about 120. The program is the fallback. A window that doesn't fill
+its display counts as at rest once its frame has stayed the same for 100 ms (`PaneReadiness`).
 
 **Connecting** uses `IActivityManager.getContentProviderExternal` (`ACCESS_CONTENT_PROVIDERS_EXTERNALLY`) and
 `getRunningAppProcesses`.
@@ -538,10 +543,14 @@ fingers on other panes in it, so `AppPane` takes the touches before Compose's ow
 waits for an opaque frame before the edit. `ResizeCover` keeps the picture at the size it has, and the host says where
 it stands (`placePicture`). The room around it, and a protected or unavailable picture, is `PaneLook.background`. After
 a matching `Resized` event, with an interactive pane at the target surface dimensions, `CoverRules` looks at small frame
-samples. The cover goes after three similar ones that reach every side. For dark apps and moving content it goes 100 ms
+samples. The cover goes after three similar ones that reach every side. For dark apps and moving content it goes 32 ms
 after the pane has settled and drawn. Room the window gained that is black where the app wasn't black before keeps it,
-up to the 1.8 s fallback. The samples are a heuristic. A covered pane takes no touches. The cover drops its references
-on reveal, cancellation, handover or detach. Neither the copy nor the samples go to disk or diagnostics.
+up to the 1.8 s fallback. The samples are a heuristic. The cover drops its references on reveal, cancellation, handover or
+detach. Neither the copy nor the samples go to disk or diagnostics.
+
+The pane takes no new touches from the moment `prepareResize` is called until the cover starts to fade. A touch let in just
+before the resize moves Android's focus to the app, and the next one, on the cover, moves it back in the middle of the size
+change. Android 17 then waited 2 s for that change to time out (seen on a Galaxy Tab S11).
 
 **While the phone is locked**, apps in panes neither draw nor take touches. That follows from the display flags above, and
 this module doesn't change it. Autobahn (`panes/PhoneLock.kt` in `:app`) shows "Unlock your phone" in the car display's

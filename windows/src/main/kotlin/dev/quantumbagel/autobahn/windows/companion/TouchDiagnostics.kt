@@ -36,7 +36,7 @@ internal object TouchDiagnostics {
         val displayId: Int,
         val config: String?,
         val frame: String?,
-        val keys: List<String>
+        val line: String,
     )
 
     fun parseInput(dump: String, displayId: Int, packageName: String?): Input {
@@ -58,14 +58,17 @@ internal object TouchDiagnostics {
             ?.let { nameIn(it) }?.takeIf { it.isNotEmpty() }
         val request = section("FocusRequests:").firstOrNull(::ofDisplay)
             ?.let { Regex("result='([^']*)'").find(it)?.groupValues?.get(1) }?.takeIf { it.isNotEmpty() }
-        val windows =
-            windowLines(lines).filter { it.displayId == displayId && !it.name.startsWith("PointerEventDispatcherOverlay") }
-                .map { "${it.name} {${it.config ?: "?"} ${it.frame ?: ""}}".replace(" }", "}") }
-        val app = packageName?.let { pkg ->
-            windows.firstOrNull { it.startsWith("$pkg/") }?.substringAfter('{')?.removeSuffix("}")
-        }
-        return Input(focused, request, app, windows)
+        val windows = described(linesOf(dump, displayId))
+        return Input(focused, request, packageName?.let { appIn(windows, it) }, windows)
     }
+
+    /** Each of a display's window lines as name {configuration frame}. */
+    private fun described(mine: List<WindowLine>): List<String> =
+        mine.filter { !it.name.startsWith("PointerEventDispatcherOverlay") }
+            .map { "${it.name} {${it.config ?: "?"} ${it.frame ?: ""}}".replace(" }", "}") }
+
+    private fun appIn(windows: List<String>, packageName: String): String? =
+        windows.firstOrNull { it.startsWith("$packageName/") }?.substringAfter('{')?.removeSuffix("}")
 
     /** The title of a starting window (`ty=APPLICATION_STARTING`) on [displayId], or null when there is none. */
     fun startingWindow(windowDump: String, displayId: Int): String? {
@@ -106,9 +109,11 @@ internal object TouchDiagnostics {
      * it is listed there. When no line of the display can be read (another format), `ready = null`: a format change
      * never blocks a pane.
      *
-     * The window must also be **at rest**: its frame is the whole display ([width] x [height]), or the same as at the
-     * previous look ([previousFrame]); without a size this is not checked. While the opening animation still moves it, a
+     * The window must also be **at rest**: its frame is the whole display ([width] x [height]), or the one it has kept
+     * for a while ([restingFrame]); without a size this is not checked. While the opening animation still moves it, a
      * touch was observed to be lost on API 37 although the dispatcher listed the window as touchable and focused.
+     *
+     * A resize asks this many times in a row, so only the lines of the display are taken apart.
      */
     fun readiness(
         inputDump: String,
@@ -116,18 +121,18 @@ internal object TouchDiagnostics {
         packageName: String,
         width: Int = -1,
         height: Int = -1,
-        previousFrame: String? = null,
+        restingFrame: String? = null,
     ): Readiness {
-        val mine = windowLines(inputDump.lines()).filter { it.displayId == displayId }
+        val mine = linesOf(inputDump, displayId)
         if (mine.isEmpty()) return Readiness(null, "no window line of display $displayId could be read")
         if (mine.all { it.config == null }) return Readiness(
             null,
             "the window lines of display $displayId carry no input state this parser reads"
         )
-        val i = parseInput(inputDump, displayId, packageName)
-        val splash = i.windows.firstOrNull { it.startsWith("Splash Screen $packageName") }
-        val app = i.appWindow
-        val cover = coveringSink(i.windows, packageName)
+        val windows = described(mine)
+        val splash = windows.firstOrNull { it.startsWith("Splash Screen $packageName") }
+        val app = appIn(windows, packageName)
+        val cover = coveringSink(windows, packageName)
         return when {
             splash != null -> Readiness(false, "a starting window is on the display ($splash)")
 
@@ -139,14 +144,10 @@ internal object TouchDiagnostics {
             else -> {
                 val frame = frameOf(app)
                 val whole = frame == "[0,0][$width,$height]"
-                if (width > 0 && height > 0 && frame != null && !whole && frame != previousFrame) {
+                if (width > 0 && height > 0 && frame != null && !whole && frame != restingFrame) {
                     Readiness(false, "the app's window is still moving ($frame)", frame)
                 } else {
-                    Readiness(
-                        true,
-                        "window $app, focus ${LogText.packageOf(i.focusedWindow) ?: "none"} (${i.focusRequest ?: "no request"})",
-                        frame
-                    )
+                    Readiness(true, "window $app", frame)
                 }
             }
         }
@@ -181,7 +182,7 @@ internal object TouchDiagnostics {
             append("window lines per display $perDisplay; readiness ${r?.ready} (${r?.reason?.let(::reduceText)})")
             for (w in mine) append(
                 "\n  ${reduce(w.name)} {${w.config ?: "?"}} ${w.frame ?: "no frame"} fields ${
-                    w.keys.joinToString(
+                    keysOf(w.line).joinToString(
                         ","
                     )
                 }"
@@ -209,6 +210,7 @@ internal object TouchDiagnostics {
 
     /** The window token's hash in front of a window's name in `dumpsys input` ("14e2068 pkg/Activity"). */
     private val HASH = Regex("^[0-9a-f]{5,8} ")
+    private val USER = Regex("^u\\d+ ")
 
     private fun displayOf(line: String): Int? = DISPLAY_FIELD.find(line)?.groupValues?.get(1)?.toIntOrNull()
 
@@ -216,17 +218,22 @@ internal object TouchDiagnostics {
 
     private fun keysOf(line: String) = KEY.findAll(line).map { it.groupValues[1] }.toList()
 
+    /** Where the value of [key] starts in [line], or -1. */
+    private fun valueAt(line: String, key: String): Int {
+        var i = line.indexOf("$key=")
+        while (i > 0 && !line[i - 1].isWhitespace() && line[i - 1] !in ",{(") i = line.indexOf("$key=", i + 1)
+        return if (i < 0) -1 else i + key.length + 1
+    }
+
     /** The field [key]'s value: up to the next `, key=` field or the end. */
     private fun field(line: String, key: String): String? {
-        val m = Regex("(?:^|[\\s,{(])${Regex.escape(key)}=").find(line) ?: return null
-        val rest = line.substring(m.range.last + 1)
+        val rest = line.substring(valueAt(line, key).also { if (it < 0) return null })
         val end = NEXT_FIELD.find(rest)?.range?.first ?: rest.length
         return rest.substring(0, end).trim()
     }
 
     private fun nameIn(line: String): String? {
-        val m = Regex("(?:^|[\\s,{(])name=").find(line) ?: return null
-        val rest = line.substring(m.range.last + 1)
+        val rest = line.substring(valueAt(line, "name").also { if (it < 0) return null })
         val raw = if (rest.startsWith("'")) rest.drop(1).substringBefore('\'') else {
             val end = NEXT_FIELD.find(rest)?.range?.first ?: rest.length
             rest.substring(0, end)
@@ -238,15 +245,31 @@ internal object TouchDiagnostics {
         var n = raw.trim()
         if (n.startsWith("Window{") && n.endsWith("}")) n = n.removePrefix("Window{").removeSuffix("}")
         n = n.replaceFirst(HASH, "")
-        n = n.replaceFirst(Regex("^u\\d+ "), "")
+        n = n.replaceFirst(USER, "")
         return n.trim()
     }
 
-    private fun windowLines(lines: List<String>): List<WindowLine> = lines.mapNotNull { l ->
-        if (!isWindowLine(l)) return@mapNotNull null
-        val display = displayOf(l) ?: return@mapNotNull null
-        val name = nameIn(l) ?: return@mapNotNull null
-        WindowLine(name, display, configOf(l), FRAME.find(field(l, "frame") ?: "")?.value, keysOf(l))
+    private fun windowLines(lines: List<String>): List<WindowLine> = lines.mapNotNull(::windowLine)
+
+    private fun windowLine(l: String): WindowLine? {
+        if (!isWindowLine(l)) return null
+        val display = displayOf(l) ?: return null
+        val name = nameIn(l) ?: return null
+        return WindowLine(name, display, configOf(l), FRAME.find(field(l, "frame") ?: "")?.value, l)
+    }
+
+    /** The window lines of [displayId], found by its number: the text has thousands of lines, a pane's display ten. */
+    private fun linesOf(dump: String, displayId: Int): List<WindowLine> {
+        val out = ArrayList<WindowLine>()
+        val mark = "displayId=$displayId"
+        var at = dump.indexOf(mark)
+        while (at >= 0) {
+            val start = dump.lastIndexOf('\n', at) + 1
+            val end = dump.indexOf('\n', at).let { if (it < 0) dump.length else it }
+            windowLine(dump.substring(start, end))?.takeIf { it.displayId == displayId }?.let(out::add)
+            at = dump.indexOf(mark, end)
+        }
+        return out
     }
 
     /** `inputConfig`, or the same facts from an older format (`visible=false`, `flags` with FLAG_NOT_TOUCHABLE). */

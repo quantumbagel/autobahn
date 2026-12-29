@@ -29,8 +29,12 @@ import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.Settings
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
 import android.view.InputEvent
 import android.view.Surface
 import androidx.annotation.RequiresApi
@@ -442,11 +446,47 @@ internal class Platform private constructor(val context: Context) {
         null
     }
 
-    /** `dumpsys input`, read as this (shell) process, or null when it cannot be run. */
+    /**
+     * `dumpsys input`, read as this (shell) process, or null when it cannot be read. Asked of the service itself, which
+     * takes about 10 ms on a tablet where starting the `dumpsys` program takes 120; the program where that fails.
+     */
     fun dumpsysInput(): String? = try {
-        dumpsys("input")
-    } catch (_: Exception) {
+        dumpOf(Context.INPUT_SERVICE)
+    } catch (_: java.util.concurrent.TimeoutException) {
+        dumpsysTimeouts++
         null
+    } catch (_: Exception) {
+        try {
+            dumpsys("input")
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** What [service] prints when it is asked to dump itself, waiting no longer than [DUMPSYS_TIMEOUT_MS] for all of it. */
+    private fun dumpOf(service: String): String {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, service) as? IBinder ?: throw IllegalStateException("no \"$service\" service")
+        val deadline = SystemClock.uptimeMillis() + DUMPSYS_TIMEOUT_MS
+        val (from, to) = ParcelFileDescriptor.createPipe()
+        from.use {
+            to.use { binder.dumpAsync(it.fileDescriptor, emptyArray()) }
+            val wait = arrayOf(StructPollfd().apply {
+                fd = from.fileDescriptor
+                events = OsConstants.POLLIN.toShort()
+            })
+            val text = java.io.ByteArrayOutputStream(1 shl 18)
+            val part = ByteArray(1 shl 16)
+            while (true) {
+                val left = deadline - SystemClock.uptimeMillis()
+                if (left <= 0 || Os.poll(wait, left.toInt()) == 0) throw java.util.concurrent.TimeoutException(service)
+                val n = Os.read(from.fileDescriptor, part, 0, part.size)
+                if (n <= 0) break
+                text.write(part, 0, n)
+            }
+            if (text.size() == 0) throw java.io.IOException("\"$service\" printed nothing")
+            return text.toString("UTF-8")
+        }
     }
 
     /** `dumpsys window windows`, read as this (shell) process, or null when it cannot be run. */
@@ -456,7 +496,7 @@ internal class Platform private constructor(val context: Context) {
         null
     }
 
-    /** `dumpsys` runs that were killed at their timeout ([DUMPSYS_TIMEOUT_MS]). */
+    /** `dumpsys` runs that were given up at their timeout ([DUMPSYS_TIMEOUT_MS]). */
     @Volatile
     var dumpsysTimeouts = 0
         private set

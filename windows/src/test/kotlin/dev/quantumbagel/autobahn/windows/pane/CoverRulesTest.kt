@@ -25,9 +25,9 @@ class CoverRulesTest {
 
     @Test
     fun aDarkAppAndOneThatNeverStandsStillAreNotHeldUntilTheDeadline() {
-        assertEquals(112L, CoverRules(darkApp, wider = true, higher = true).goneAfter { darkApp })
+        assertEquals(32L, CoverRules(darkApp, wider = true, higher = true).goneAfter { darkApp })
         val game = { i: Int -> picture { x, _ -> (x * 7 + i * 40) % 200 + 20 } }
-        assertEquals(112L, CoverRules(game(0), wider = true, higher = false).goneAfter(game))
+        assertEquals(32L, CoverRules(game(0), wider = true, higher = false).goneAfter(game))
     }
 
     @Test
