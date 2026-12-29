@@ -132,7 +132,8 @@ fun targetSize(): Dp = if (LocalDashSurface.current == DashSurface.CAR) Dash.CAR
  * Back steps up and Home closes it. Task sheets open from the Home end; Overview and tablet Apps fill the area
  * beside the rail. Tapping the dimmed dashboard closes a task sheet.
  *
- * It arrives with a short movement (none with animations off, see [surfaceStill]) and leaves at once.
+ * It arrives with a short movement (none with animations off, see [surfaceStill]) and leaves at once. With [returns] a
+ * picture of it still goes back to Home, where the host draws one ([LeavingSheet]).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -144,6 +145,7 @@ fun SheetFrame(
     /** False for a sheet with its own lazy collection and fixed actions. */
     scrollContent: Boolean = true,
     placement: SheetPlacement = SheetPlacement.TASK,
+    returns: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -153,7 +155,8 @@ fun SheetFrame(
     val room = rail.room()
     val fills = placement.fillsContent
     val still = surfaceStill()
-    val motion = rememberSheetMotion(placement, still)
+    val exit = LocalSheetExit.current.takeIf { returns }
+    val motion = rememberSheetMotion(placement, still, returns)
     val shown = settled(motion.progress, still, motion.arrival.millis)
     // The sheet stays above the on-screen keyboard, which covers a rail along the bottom; the dashboard does not move.
     Box(
@@ -163,6 +166,7 @@ fun SheetFrame(
             .consumeWindowInsets(room)
             // On its way in it must not cross the rail.
             .clipToBounds()
+            .then(exit?.marksArea() ?: Modifier)
             .semantics { testTagsAsResourceId = true },
     ) {
         // Also under Overview, or the dashboard would flash up while Overview takes the place of Apps.
@@ -199,7 +203,10 @@ fun SheetFrame(
                 Modifier
                     .align(homeCorner(rail.dock))
                     .then(if (fills) Modifier.fillMaxSize() else Modifier.widthIn(max = placement.maxWidth).fillMaxWidth())
-                    .arriving(rail.dock, motion.arrival.travels, motion.arrival.fromAlpha, shown)
+                    .then(
+                        exit?.carries(motion, rail, palette.surface.toColor())
+                            ?: Modifier.arriving(rail.dock, motion.arrival.travels, motion.arrival.fromAlpha, shown),
+                    )
                     .clip(if (fills) RectangleShape else Dash.panel)
                     .background(palette.surface.toColor())
                     .testTag(placement.tag)

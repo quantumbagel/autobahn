@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -113,6 +114,13 @@ internal fun ControlCenterPanel(
         if (still) entrance.snapTo(1f) else entrance.animateTo(1f, tween(ENTER_MILLIS, easing = ENTER_EASING))
     }
     val shown = { if (still) 1f else entrance.value }
+    // In place of Apps, which goes back to Home only as this comes: the dashboard is not bare between the two.
+    LocalSheetExit.current?.let { exit ->
+        DisposableEffect(exit, entrance, still) {
+            exit.cover = shown
+            onDispose { exit.cover = null }
+        }
+    }
     val focus = remember { FocusRequester() }
     FocusSurface(focus)
     if (asks) FocusSurface(focus, asks = true)

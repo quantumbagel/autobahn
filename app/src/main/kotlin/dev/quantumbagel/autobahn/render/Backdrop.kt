@@ -35,6 +35,9 @@ interface DashboardImages {
     /** [packageName]'s launcher icon, or null (not installed or not visible to Autobahn). */
     suspend fun appIcon(packageName: String): ImageBitmap?
 
+    /** [appIcon] if it was loaded before, without waiting. */
+    fun readyIcon(packageName: String): ImageBitmap? = null
+
     companion object {
         val NONE: DashboardImages = object : DashboardImages {
             override suspend fun wallpaper(name: String): ImageBitmap? = null

@@ -156,14 +156,27 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize(),
                     railTools = if (tools != null) { area -> RailEditTools(ui, onIntent, area) } else null,
                 )
-                CompositionLocalProvider(LocalRailEdge provides rail, LocalDashSurface provides DashSurface.PHONE) {
+                val exit = rememberSheetExit()
+                CompositionLocalProvider(
+                    LocalRailEdge provides rail,
+                    LocalDashSurface provides DashSurface.PHONE,
+                    LocalSheetExit provides exit,
+                ) {
+                    val sheet = ui.sheetFor(onCar = false)
+                    val talking = talkOpen == TalkSurfaceKind.PHONE
+                    val misfit = !editing && ui.displayProblems.isNotEmpty() && !frame.workspace.center
                     Box(Modifier.fillMaxSize().padding(rail.room())) {
 
                         if (editing) {
                             if (tools == null) EditBar(ui, onIntent, atTop = barAtTop, onPhone = true)
-                        } else if (ui.displayProblems.isNotEmpty() && !frame.workspace.center) {
+                        } else if (misfit) {
                             DoesNotFit(ui.displayProblems.first(), onIntent, atTop = barAtTop)
-                        } else if (ui.sheetFor(onCar = false) == null && talkOpen != TalkSurfaceKind.PHONE) {
+                        }
+                    }
+                    // Over what was under the sheet, and under what comes after it.
+                    LeavingSheet(exit, sheet, frame)
+                    Box(Modifier.fillMaxSize().padding(rail.room())) {
+                        if (!editing && !misfit && sheet == null && !talking) {
                             WorkspaceAlerts(container, frame, ui.drive.homeRestricted)
                         }
                     }

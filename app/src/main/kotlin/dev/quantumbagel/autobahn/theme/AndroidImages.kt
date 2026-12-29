@@ -46,6 +46,8 @@ class AndroidImages(private val context: Context, storeOf: () -> WallpaperStore)
         }
     }
 
+    override fun readyIcon(packageName: String): ImageBitmap? = icons[packageName]
+
     /** [packageName] may have another icon now; null forgets them all. */
     fun forgetIcon(packageName: String?) {
         if (packageName == null) icons.clear() else icons.remove(packageName)

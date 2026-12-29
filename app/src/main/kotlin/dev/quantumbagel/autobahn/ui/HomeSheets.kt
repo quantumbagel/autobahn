@@ -181,9 +181,12 @@ fun HomeSheet(
     val close = { onIntent(ShellIntent.CloseSheet) }
     val back = { onIntent(ShellIntent.Back) }
     val up = back.takeIf { ui.sheetParents.isNotEmpty() }
-    // Remember the scroll position of the page underneath a child, but not past Close or Home.
-    val sheet = ui.sheetFor(onCar) ?: return
+    // Remember the scroll position of the page underneath a child, but not past Close or Home. Until its picture is
+    // gone, a closed page can still be opened again as it is on screen.
+    val sheet = ui.sheetFor(onCar)
+    if (sheet == null && LocalSheetExit.current?.sheet == null) return
     val pages = rememberSaveableStateHolder()
+    if (sheet == null) return
     when (sheet) {
         Sheet.HomeMenu, is Sheet.PlaceApp -> AppPlacementHost(
             ui, env, sheet as? Sheet.PlaceApp, appsPlacement(onCar), appWindows is ModeState.On, onIntent,
@@ -394,7 +397,9 @@ private fun HomePanel(
     val talk = { onIntent(SurfaceIntent.RailTapped(RailItem.Talk)) }
     val overview = { onIntent(ShellIntent.OpenSheet(Sheet.Screens)) }
     val settings = { close(); onOpenSettings() }
-    SheetFrame(stringResource(R.string.menu_apps), close, scrollContent = false, placement = placement) {
+    SheetFrame(
+        stringResource(R.string.menu_apps), close, scrollContent = false, placement = placement, returns = true,
+    ) {
         val pins = ui.document?.rail?.shortcuts.orEmpty()
         val apps = if (ui.drive.homeRestricted) null else remember(ui.pinCandidates, pins) {
             ui.pinCandidates?.let { launcherOrder(it, pins.map { pin -> pin.packageName }) }
@@ -672,7 +677,9 @@ private fun AppGrid(
                 verticalArrangement = Arrangement.spacedBy(if (tablet) Dash.space2 else Dash.space1),
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AppIcon(app.packageName, app.label, images, iconSize)
+                    // Opened again on its way out, Apps must not flash initials over the icons still on screen.
+                    val ready = if (picking) null else images.readyIcon(app.packageName)
+                    AppIcon(app.packageName, app.label, images, iconSize, ready)
                     // A fixed mark keeps the grid still when an app becomes interactive under the launcher.
                     if (open) Box(
                         Modifier.align(Alignment.BottomCenter).offset(y = Dash.space1).size(24.dp, 4.dp)
@@ -790,10 +797,13 @@ private fun AppRow(
     }
 }
 
+/** [ready] is the icon to show from the first frame, if it is known. */
 @Composable
-internal fun AppIcon(packageName: String, label: String, images: DashboardImages, iconSize: Dp? = null) {
+internal fun AppIcon(
+    packageName: String, label: String, images: DashboardImages, iconSize: Dp? = null, ready: ImageBitmap? = null,
+) {
     val palette = LocalPalette.current
-    val icon by produceState<ImageBitmap?>(null, packageName) { value = images.appIcon(packageName) }
+    val icon by produceState(ready, packageName) { value = images.appIcon(packageName) }
     val car = LocalDashSurface.current == DashSurface.CAR
     val size = iconSize ?: if (car) 44.dp else 36.dp
     val loaded = icon

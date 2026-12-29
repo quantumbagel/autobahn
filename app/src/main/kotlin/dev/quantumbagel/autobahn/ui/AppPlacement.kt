@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,6 +70,7 @@ import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.render.outOfReach
 
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -231,6 +233,7 @@ internal fun AppPlacementHost(
 ) {
     val frame = LocalWorkspace.current
     val rail = LocalRailEdge.current
+    val exit = LocalSheetExit.current
     val send by rememberUpdatedState(onIntent)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // This Box shares HomeScreen's safe-area origin, unlike window or screen coordinates.
@@ -255,16 +258,25 @@ internal fun AppPlacementHost(
                     val now = workspace.ui.value
                     if (now.sheet == Sheet.HomeMenu && now.document == doc &&
                         now.canPlaceLive(env.profile, device, placement) && workspace.canSwitch()
-                    ) send(edit)
+                    ) {
+                        exit?.comeBack()
+                        send(edit)
+                    }
                 }
             }
             val held = drag?.held
+            SideEffect { exit?.hidden = held != null }
+            val waiting = exit?.waiting == true
+            val away = held != null || waiting
             // Keep the grid in the pointer path until release. Removing it would cancel the drag.
             Box(
                 Modifier.fillMaxSize().onGloballyPositioned { drag?.host = it }
-                    .graphicsLayer { alpha = if (held == null) 1f else 0f }
-                    .then(if (held == null) Modifier else Modifier.clearAndSetSemantics { }),
+                    .graphicsLayer { alpha = if (away) 0f else 1f }
+                    .then(if (away) Modifier.clearAndSetSemantics { } else Modifier)
+                    .then(if (waiting) Modifier.outOfReach() else Modifier),
             ) { launcher(placement, drag) }
+            // The launcher is still there, but nobody can see what a tap would press.
+            if (waiting) Box(Modifier.fillMaxSize().padding(rail.room()).pointerInput(Unit) {})
             if (held != null) PlacementOverlay(held, ui, env, onIntent, drag = drag)
         } else {
             val app = LaunchableApp(request.packageName, request.label)

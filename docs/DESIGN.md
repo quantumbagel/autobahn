@@ -317,13 +317,15 @@ Motion shows where something came from. You never have to wait for it.
 | What | Time |
 | --- | --- |
 | A grip or control lighting up | 80 ms |
-| Apps, a task sheet, Control Center | 220 ms, from its end of the rail |
+| Apps, out of Home and back | about 130 and 120 ms, on springs |
+| A task sheet, Control Center | 220 ms, from its end of the rail |
 | A sheet in another's place, a full page | 160 ms, 200 ms |
 | Talk, opening, growing, shrinking | 180, 220, 140 ms |
 | Windows changing place, to full, back | 240, 260, 220 ms |
 | A settings page, in and back | 220, 180 ms |
 
-- Movement settles without overshoot (`0.2, 0, 0, 1`). If interrupted, it starts again from what's on screen.
+- Movement settles without overshoot (`0.2, 0, 0, 1`). If interrupted, it starts again from what's on screen. Apps also
+  keeps its speed when it turns round, on a critically damped spring.
 - Everything has its final size and place from the first frame, so controls work at once and an app is resized once.
 - Stop, a lost connection and content that may no longer be shown take effect in the same frame, with no fade.
 - A divider drag transforms the live app surfaces without copying pixels. Crop only toward an outside edge: a separate Android
@@ -333,7 +335,18 @@ Motion shows where something came from. You never have to wait for it.
   also available from Edit layout. Don't forward input through a moving surface.
 - Switching layouts moves every window that both layouts have to its new place, and the others come up in theirs. Overview
   closes at once, so you see the layout you chose arrive.
-- Closing a sheet, Talk or Control Center removes it at once, with no movement out.
+- Closing a sheet, Talk or Control Center removes it at once, with no movement out. Apps is the one exception, being tried
+  before anything else gets it.
+- **Apps** comes out of the Home end of the rail as a whole, small at first, and goes back into it the same way with its
+  scrim. Its contents travel with it in their own proportions, on a tablet too, and fade into its surface only when they're
+  too small to read. It's opaque at any size, so nothing under it can be read through it. Only the drawing moves: the
+  controls are in their final place from the first frame, and what you see is within 1 % of that after 100 ms.
+- What goes back is a picture. Apps itself is closed from the first frame, and the next tap goes to what's really there.
+  Opening it again on the way turns it round.
+- Apps goes back to the dashboard, to an app that opens, or under Talk or Control Center. It waits for Control Center to
+  start showing, so the dashboard is never bare between the two. Another sheet in its place removes it at once. The scrim
+  never gets lighter between two that have one. The rule above for Stop, a lost connection and content that may no longer
+  be shown applies to the picture too, as it does to a locked display and one that goes away.
 - A touch during a window movement ends it and goes nowhere else.
 - Sheets, Talk, windows, Control Center, banners and Settings stay still only when Android animations are off. Driving state
   doesn't change motion ([motion policy](../DECISIONS.md#driving-state)).

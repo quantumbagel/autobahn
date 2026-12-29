@@ -127,9 +127,11 @@ fun CarDashboard(container: AppContainer) {
             val misfit = remember(doc, profile) {
                 container.fitValidator.validate(doc, listOf(profile)).firstOrNull()?.detail
             }
+            val exit = rememberSheetExit()
             CompositionLocalProvider(
                 LocalWorkspace provides frame,
                 LocalDashSurface provides DashSurface.CAR,
+                LocalSheetExit provides exit,
                 LocalControlCenterHost provides ControlCenterHost(
                     savedAppearance = ThemeResolver.appearance(saved.mode, hostDark),
                     stopSimulated = container.developer?.stopSimulated,
@@ -169,6 +171,7 @@ fun CarDashboard(container: AppContainer) {
                             )
                         }
                     }
+                    LeavingSheet(exit, ui.sheetFor(onCar = true), frame)
                     HomeSheet(
                         ui,
                         remember(container, profile, appWindows is ModeState.On) {
