@@ -81,6 +81,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.inSight.value = true
+    }
+
+    override fun onStop() {
+        container.inSight.value = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         container.micPermission = requester

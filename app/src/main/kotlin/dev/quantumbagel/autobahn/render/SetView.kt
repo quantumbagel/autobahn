@@ -165,19 +165,24 @@ internal fun SetPicture(
 }
 
 /** An app's last picture in a window that may have another shape by now: as large as fills it, from the corner the eye starts at. */
-internal fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color, alpha: Float = 1f) {
+internal fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
     val radius = androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx())
-    if (picture == null) return drawRoundRect(paper, at.topLeft, at.size, radius, alpha = alpha)
+    if (picture == null) return drawRoundRect(paper, at.topLeft, at.size, radius)
     clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(at, radius)) }) {
-        drawRect(paper, at.topLeft, at.size, alpha = alpha)
-        val image = picture.image
-        val natural = (picture.width * density / image.width).toFloat()
-        val scale = maxOf(natural, at.width / image.width, at.height / image.height).let { if (it < natural * 1.02f) natural else it }
-        drawImage(
-            image, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
-            dstSize = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt()), alpha = alpha, filterQuality = FilterQuality.Medium,
-        )
+        drawRect(paper, at.topLeft, at.size)
+        still(at, picture)
     }
+}
+
+/** Only the picture itself, for a window that has its paper and its corners already. */
+internal fun DrawScope.still(at: Rect, picture: Pictures.Picture, alpha: Float = 1f) {
+    val image = picture.image
+    val natural = (picture.width * density / image.width).toFloat()
+    val scale = maxOf(natural, at.width / image.width, at.height / image.height).let { if (it < natural * 1.02f) natural else it }
+    drawImage(
+        image, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
+        dstSize = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt()), alpha = alpha, filterQuality = FilterQuality.Medium,
+    )
 }
 
 /** Drawn at the place of set [key], for something that is laid out where the windows are. */

@@ -536,6 +536,12 @@ then part of that display's output, and a touch dispatched to the presentation i
 two buttons. The line says that the app is starting (until its first picture), that it failed, that App windows is off (with
 Turn on), or that the pane is on another display.
 
+An app that ran here before and only comes back (a new surface, another view) has its icon and name there without a line, from the first
+frame until it has drawn itself again. After 5 s it says that it's starting. While the phone is locked and for 0.7 s after, no
+frame counts and no deadline ends the wait: Android doesn't show such an app then, and its lock screen's clock stands on the pane's display.
+`AppPaneController.isWaking` is true while an app is waited for and nothing has to be said yet. Autobahn draws the app's last picture
+over the pane meanwhile.
+
 To show your own message, use `AppPane(cover = PaneCover(…))`. It replaces the pane's own words and can also cover a running app
 without affecting it. Autobahn uses it for Try again in a failed window (`panes/WindowCover.kt` in `:app`). Set your colors and
 sizes with `look = PaneLook(…)`; Autobahn's buttons are 56 dp on a phone and 76 dp on a car display. The cover takes every touch

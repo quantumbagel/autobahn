@@ -75,10 +75,12 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
 
 /**
  * What the document does not keep about each set of one display: who came first, and what the edge brings back. A finger, the assistant and
- * a key all put an app at the same place because they share it. Any thread.
+ * a key all put an app at the same place because they share it. Any thread, but for its [pictures].
  */
 class DeskMemory {
     private val sets = HashMap<Int, Standing>()
+
+    internal val pictures = Pictures()
 
     /** [now], the set [id] as the document has it, with what is remembered of it. */
     @Synchronized

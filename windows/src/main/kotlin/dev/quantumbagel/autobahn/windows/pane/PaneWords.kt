@@ -74,12 +74,15 @@ internal enum class PaneSays {
     FAILED,
 
     /** The app was asked for and has not drawn anything yet. */
-    STARTING;
+    STARTING,
+
+    /** The app was here before and has not drawn itself again: what it is, without a word about it. */
+    RETURNING;
 
     companion object {
         /**
          * [state] is the pane's own, null while it has none. A pane whose app was [everConfirmed] is only getting its
-         * picture back (another view, a new surface), which is not a start.
+         * picture back (another view, a new surface), which is not a start. Until it has, its surface is black.
          */
         fun of(
             elsewhere: Boolean,
@@ -94,8 +97,7 @@ internal enum class PaneSays {
             !on -> MODE
             failed -> FAILED
             state == null -> STARTING
-            everConfirmed -> NOTHING
-            state is PaneState.Requested || state is PaneState.Attached || state is PaneState.Suspended -> STARTING
+            state is PaneState.Requested || state is PaneState.Attached || state is PaneState.Suspended -> if (everConfirmed) RETURNING else STARTING
             else -> NOTHING
         }
     }

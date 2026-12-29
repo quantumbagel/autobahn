@@ -37,7 +37,6 @@ import dev.quantumbagel.autobahn.media.MediaTileModel
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.panes.AppDisplay
-import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.render.DashboardState
 import dev.quantumbagel.autobahn.render.DeskApp
@@ -161,7 +160,6 @@ internal fun DeskHost(
     // The assistant, a key or an old shortcut may ask for the apps. They are the set view.
     val workspace = frame.workspace
     val asked = ui.sheetFor(car) == Sheet.HomeMenu
-    val lock by container.phoneLock.state.collectAsState()
     LaunchedEffect(asked) {
         if (!asked) return@LaunchedEffect
         workspace.ask = DeskAsk(true)
@@ -169,7 +167,7 @@ internal fun DeskHost(
     }
     DeskSurface(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
-        car = car, locked = lock != PhoneLock.OPEN, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
+        car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
         onPage = { place ->
             when (place) {

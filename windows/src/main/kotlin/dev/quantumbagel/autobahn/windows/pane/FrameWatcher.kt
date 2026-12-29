@@ -15,10 +15,12 @@ import androidx.core.graphics.createBitmap
  * frame is there: a buffer that is not one uniform colour. A uniform picture is accepted only after a while and only when
  * [acceptUniform] says the intended app is on top (some apps do start with a plain screen). After that it looks every
  * [GUARD_MS] whether the picture went plain and dark ([onDark]) or there is something to see ([onSomething]):
- * [PictureRules]. Pixels are analysed in memory, 32 by 32 of them, and dropped.
+ * [PictureRules]. While [waits], what is there is not the app's (Android shows its lock screen's clock on every display), and the
+ * look begins only after it. Pixels are analysed in memory, 32 by 32 of them, and dropped.
  */
 internal class FrameWatcher(
     private val surfaceView: SurfaceView,
+    private val waits: () -> Boolean,
     private val acceptUniform: () -> Boolean,
     private val onFrame: (variance: Double) -> Unit,
     private val onDark: () -> Unit,
@@ -52,6 +54,10 @@ internal class FrameWatcher(
         val holder = surfaceView.holder
         val surface = holder.surface
         if (surface == null || !surface.isValid) return
+        if (!rules.started && waits()) {
+            startedAt = SystemClock.uptimeMillis()
+            return again(mine)
+        }
         if (!rules.started && SystemClock.uptimeMillis() - startedAt > GIVE_UP_MS) return
         val bitmap = createBitmap(SIZE, SIZE)
         try {

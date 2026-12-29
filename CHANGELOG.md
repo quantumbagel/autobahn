@@ -26,6 +26,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Setting up a car leads with importing a certificate, and says before you make one that production cars will probably refuse it.
 - Touch two apps at the same time, and both get it.
 - After you move a line, apps are ready to use in about a third of a second.
+- Windows no longer flash black when you come back to the dashboard, open a saved layout, wake or unlock the phone, or disconnect the car.
+  Each shows its app's last picture, or its icon, until the app itself is there.
 - Android's Back goes to the app you touched last in the set on screen. When it leaves Autobahn, your apps keep running.
 - An app that asks for permission before it starts says so in its window right away, with a button to answer on your phone.
 - Gone: the rail and its pinned apps, Control Center, Overview, edit mode, temporary windows, notification banners, background pictures, and

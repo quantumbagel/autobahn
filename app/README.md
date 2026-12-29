@@ -51,13 +51,13 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 | --- | --- |
 | `DeskSurface` | Puts it together: which windows are composed, and what a press, a pull or a drop sends to the editor |
 | `Desk`, `Glide` | Where each window is drawn now, the line in the hand, and the spring that moves everything |
-| `DeskWindow` | One window: an app or one of our tiles, its corners, and its last picture while the app wakes |
+| `DeskWindow` | One window: an app or one of our tiles, its corners, and its last picture until the app has drawn itself again |
 | `DeskLines`, `DeskSizes` | A line as a control, and the drawings a press on it brings out |
 | `DeskEdge` | The six places, and Undo |
-| `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each set remembers. Shared with `HomeController` |
+| `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each display remembers of its sets and `Pictures`. Shared with `HomeController` |
 | `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view, which is kept composed out of sight while it is closed |
 | `Carry`, `Pull` | An app in the hand, and one that is pulled out of the edge |
-| `Pictures` | How apps looked last. In memory only, and empty while the phone is locked |
+| `Pictures` | How apps looked last, on one display. In memory only, and empty while the phone is locked. `AppContainer` drops them with the app, with the lock, and 5 s after another app covers Autobahn |
 
 - **Apps are laid out once.** While windows move, `DeskWindow` only draws them elsewhere and crops the app's surface to match. When the
   document changes, each app that gets another size is first covered by a picture of itself (`AppPaneController.prepareResize`).

@@ -2,10 +2,12 @@
 package dev.quantumbagel.autobahn.windows.pane
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.Surface
@@ -13,6 +15,9 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.core.view.isVisible
 import android.widget.FrameLayout
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.PaneOwner
@@ -38,7 +43,8 @@ import kotlinx.coroutines.launch
  *
  * Whenever the app is not on screen the view says why ([PaneSays]) with the app's icon and name, in the host's [look]:
  * the host's own [cover] first, else that the app starts or failed, or that App windows is off with Turn on for
- * [onOpenGuide]. It starts nothing by itself.
+ * [onOpenGuide]. An app that only comes back (a new surface) has its icon and name there without a word, unless it takes
+ * long. It starts nothing by itself.
  *
  * Works in an Activity window and in a `Presentation` on an app-owned virtual display: the SurfaceView is part of
  * that window, so the app's pixels become part of that display's output. Main thread only.
@@ -219,6 +225,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     private val watcher = FrameWatcher(
         surfaceView,
+        waits = { session?.waitsForUnlock == true },
         acceptUniform = { session?.topComponent?.substringBefore('/') == session?.intendedPackage },
         onFrame = { session?.frameSeen() },
         onDark = { session?.pictureDark() },
@@ -250,6 +257,24 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     /** This attempt failed, also when another view was showing it. */
     private var failed = false
+
+    /** See [AppPaneController.isWaking]. */
+    internal var isWaking by mutableStateOf(false)
+        private set
+
+    /** The app has a surface to draw on and hasn't yet; [late] once that takes long. Without one, or behind the lock, it can't. */
+    private var awaited = false
+    private var late = false
+    private val lateNow = object : Runnable {
+        override fun run() {
+            if (session?.waitsForUnlock == true) {
+                postDelayed(this, LATE_MS)
+                return
+            }
+            late = true
+            refreshWords()
+        }
+    }
 
     init {
         setBackgroundColor(look.background)
@@ -299,6 +324,16 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         refreshWords()
     }
 
+    private val keyguard by lazy { context.getSystemService(KeyguardManager::class.java) }
+    private var lockedAt = Long.MIN_VALUE / 2
+
+    /** The phone is locked, or was so lately that the lock screen's own clock may still be on the pane's display. */
+    private fun underLock(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (keyguard?.isKeyguardLocked == true) lockedAt = now
+        return now - lockedAt < LOCK_LEAVES_MS
+    }
+
     /** What the session and the host see of this view. */
     private val owner = object : PaneOwner {
         override fun onPaneEvent(event: PaneEvent) = this@AppPaneView.onPaneEvent(event)
@@ -323,6 +358,8 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             openedDpi = dpi()
             return PaneSurface(sf, surfaceWidth, surfaceHeight, openedDpi)
         }
+
+        override val isLocked: Boolean get() = underLock()
 
         override fun renewSurface() {
             if (session == null) return
@@ -498,6 +535,8 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
+        // The window and its surface come back while the lock is still going.
+        underLock()
         session?.refresh()
     }
 
@@ -638,6 +677,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     private fun giveSurface(s: PaneSession) {
         val sf = owner.currentSurface() ?: return
+        underLock()
         needsSurface = false
         s.useSurface(sf)
     }
@@ -699,10 +739,21 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** What the placeholder says now and about which app, so an unchanged one is left alone. */
     private var said: Pair<PaneCover, PaneTarget?>? = null
 
+    private fun await(on: Boolean) {
+        if (on == awaited) return
+        awaited = on
+        late = false
+        removeCallbacks(lateNow)
+        if (on) postDelayed(lateNow, LATE_MS)
+    }
+
     /** Shows the words that fit the pane now, or none while its app is on screen. */
     private fun refreshWords() {
         val s = session
         val says = PaneSays.of(shownElsewhere, cover != null, mode is ModeState.On, failed, s?.state, s?.wasEverConfirmed == true)
+        val waits = says == PaneSays.STARTING || says == PaneSays.RETURNING
+        await(waits && s?.state !is PaneState.Suspended)
+        isWaking = waits && !late
         val words = when (says) {
             PaneSays.NOTHING -> null
             PaneSays.COVER -> cover
@@ -716,6 +767,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             // The typed failure and its reason go to the caller in the pane's events; it offers Try again in [cover].
             PaneSays.FAILED -> PaneCover(context.getString(R.string.windows_pane_failed))
             PaneSays.STARTING -> PaneCover(context.getString(R.string.windows_pane_starting))
+            PaneSays.RETURNING -> PaneCover(if (late) context.getString(R.string.windows_pane_starting) else "")
         }
         placeholder.isVisible = words != null
         if (words == null) {
@@ -788,6 +840,12 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     internal companion object {
         /** Packages whose identity is remembered; enough for every pane and every placeholder on two screens. */
         private const val IDENTITY_CACHE_PACKAGES = 32
+
+        /** An app that takes longer than this to draw itself again says that it is starting. */
+        private const val LATE_MS = 5_000L
+
+        /** Longer than the lock screen's clock stays on a pane's display once the lock goes (up to 550 ms on a slow emulator). */
+        private const val LOCK_LEAVES_MS = 700L
 
         @Volatile
         private var cache: IdentityCache<AppIdentity>? = null

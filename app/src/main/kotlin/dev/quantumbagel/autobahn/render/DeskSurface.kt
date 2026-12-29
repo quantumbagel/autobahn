@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.arrange.Line
 import dev.quantumbagel.autobahn.core.arrange.Outcome
@@ -118,16 +120,13 @@ fun DeskSurface(
     onFar: (Boolean) -> Unit = {},
     onUndo: () -> Unit = {},
     memory: DeskMemory = remember { DeskMemory() },
-    /** The phone is locked, so its apps are covered. */
-    locked: Boolean = false,
 ) {
     val doc = state.document
     val model = remember(doc, profile) { environment.mapper.build(doc, profile) }
     val plans = environment.plans
     val desk = remember(profile.widthPx, profile.heightPx, profile.densityDpi, model.rail.dock) { Desk(memory = memory) }
     val strip = remember(desk) { Strip(desk.glides) }
-    val pictures = remember { Pictures() }
-    SideEffect { if (pictures.locked != locked) pictures.locked = locked }
+    val pictures = memory.pictures
     val rules = remember(doc, profile) { plans.rules(doc, profile) }
     val sets = doc.allSets
     val standings = remember(doc, profile, desk) {
@@ -138,7 +137,7 @@ fun DeskSurface(
     val standing = standings[current]
     val send by rememberUpdatedState(if (interactive) onIntent else { _: HomeIntent -> })
     val palette = state.palette
-    val views = remember { mutableMapOf<PaneId, AppPaneController>() }
+    val views = remember { mutableStateMapOf<PaneId, AppPaneController>() }
     val scope = rememberCoroutineScope()
     val still = !interactive || !state.motionAllowed || !animationsOn()
     val plan = remember(model) { FarPlan(model.content, model.rail.dock) }
@@ -158,9 +157,10 @@ fun DeskSurface(
         // Another set stands as it stood. What moves is the strip.
         desk.settle(places, animate = !still && desk.ready && !visited) { id, r -> pull?.takeIf { it.id == id }?.rect ?: model.rail.beyond(r) }
         pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
-        pictures.keep(doc.openPanes.map { it.id }.toSet())
         doc.revision
     }
+    // The apps lose their surfaces a moment after this. Nothing waits for it.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { pictures.take(views) { places[it]?.width } } }
     val line = desk.run
     if (line != null && !line.held && !line.at.moving && desk.pending == null) SideEffect { desk.arrive(places) }
     val pending = desk.pending
@@ -417,7 +417,7 @@ fun DeskSurface(
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
-                                    pane, model, state, environment, desk, send, interactive, parked = pane in parked, last = pictures[pane.id],
+                                    pane, model, state, environment, desk, send, interactive, parked = pane in parked, last = { pictures[pane.id] },
                                     far = if (away) Far(strip, plan, covered = asPicture) else null,
                                 )
                             }

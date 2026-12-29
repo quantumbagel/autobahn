@@ -38,4 +38,27 @@ class CoverRulesTest {
         assertNull("nothing at all", CoverRules(darkApp, wider = true, higher = false).goneAfter { picture { _, _ -> 0 } })
         assertNull("no picture to tell by", CoverRules(null, wider = false, higher = false).goneAfter { band })
     }
+
+    @Test
+    fun anAppThatComesBackIsCoveredUntilItHasDrawnItselfAgain() {
+        val pane = PaneMachine(1, 1, "a.map")
+        fun says() = PaneSays.of(elsewhere = false, covered = false, on = true, failed = pane.state is PaneState.Failed, pane.state, pane.wasEverConfirmed)
+        pane.start()
+        pane.attached(7)
+        assertEquals("the first time", PaneSays.STARTING, says())
+        pane.topReported("a.map/.Main", visible = true)
+        pane.frameSeen()
+        assertEquals(PaneSays.NOTHING, says())
+
+        pane.suspended()
+        assertEquals("its surface went", PaneSays.RETURNING, says())
+        pane.resumed()
+        assertEquals("a new one is empty", PaneSays.RETURNING, says())
+        pane.frameSeen()
+        assertEquals(PaneSays.NOTHING, says())
+
+        pane.suspended()
+        pane.failed("no picture")
+        assertEquals(PaneSays.FAILED, says())
+    }
 }

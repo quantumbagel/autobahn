@@ -3,8 +3,10 @@ package dev.quantumbagel.autobahn.windows.pane
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
@@ -12,11 +14,17 @@ import dev.quantumbagel.autobahn.windows.PaneTarget
 
 /** Lets the caller act on a composed [AppPane] (Back, focus, moving its task) and read its state. */
 class AppPaneController {
-    internal var view: AppPaneView? = null
+    internal var view: AppPaneView? by mutableStateOf(null)
 
     val state: PaneState? get() = view?.paneState
     val isShownElsewhere: Boolean get() = view?.isShownElsewhere == true
     val displayId: Int get() = view?.displayId ?: -1
+
+    /**
+     * The app has not drawn itself here yet, or not again since its surface went, and no longer than that may take: its last picture can stand
+     * for it. False once the pane has something to say. Compose sees it change, also while it draws.
+     */
+    val isWaking: Boolean get() = view?.isWaking == true
 
     /** The app is behind a picture of itself, from [prepareResize] until it has drawn itself at its new size. */
     val isCovered: Boolean get() = view?.resizeCover?.showing == true

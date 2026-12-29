@@ -55,6 +55,8 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
 
     init {
         isFillViewport = true
+        // It can hold the focus while its app is away. Only its buttons are something to press.
+        defaultFocusHighlightEnabled = false
         listOf(icon, name, message, detail).forEach { column.addView(it) }
         listOf(first, second).forEach { buttons.addView(it) }
         column.addView(buttons, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -63,7 +65,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     }
 
     fun say(words: PaneCover) {
-        message.text = words.message
+        put(message, words.message)
         put(detail, words.detail)
         put(first, words.action)
         put(second, words.secondAction)

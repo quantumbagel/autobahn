@@ -34,8 +34,9 @@ internal class Plate(private val glides: Glides) {
 }
 
 /**
- * What each app looked like when it was last seen, for the sets seen from afar and for the moment before an app that comes back shows
- * itself. In memory only, never written anywhere, and gone with the app. An app that protects its screen has none.
+ * What each app of one display looked like when it was last seen, for the sets seen from afar and for the moment before an app that comes
+ * back shows itself. It outlives the desk, which goes while Settings is open, so [locked] and [open] are kept up from outside it. In memory
+ * only, never written anywhere, and gone with the app. An app that protects its screen has none. Main thread.
  */
 @Stable
 internal class Pictures {
@@ -48,10 +49,19 @@ internal class Pictures {
     var locked = false
         set(value) {
             field = value
-            if (value) taken.clear()
+            if (value) clear()
+        }
+
+    /** The apps that are open and may be seen, by their windows. A window that another app has now is a new one. */
+    var open: Map<PaneId, String> = emptyMap()
+        set(value) {
+            taken.keys.filter { value[it] == null || value[it] != field[it] }.forEach(taken::remove)
+            field = value
         }
 
     operator fun get(id: PaneId): Picture? = taken[id]
+
+    fun clear() = taken.clear()
 
     /** Pictures of the apps in [views] now, for those whose width [widthOf] knows. */
     suspend fun take(views: Map<PaneId, AppPaneController>, widthOf: (PaneId) -> Double?) = coroutineScope {
@@ -59,13 +69,10 @@ internal class Pictures {
         views.toMap().map { (id, view) ->
             async {
                 val width = widthOf(id) ?: return@async
-                view.picture(LONGEST_PX)?.takeIf { !locked }?.let { taken[id] = Picture(it.asImageBitmap(), width) }
+                val app = open[id] ?: return@async
+                view.picture(LONGEST_PX)?.takeIf { !locked && open[id] == app }?.let { taken[id] = Picture(it.asImageBitmap(), width) }
             }
         }.awaitAll()
-    }
-
-    fun keep(open: Set<PaneId>) {
-        taken.keys.filter { it !in open }.forEach(taken::remove)
     }
 
     private companion object {

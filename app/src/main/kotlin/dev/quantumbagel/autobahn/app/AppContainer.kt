@@ -73,6 +73,7 @@ import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.core.tile.CounterState
@@ -119,6 +120,7 @@ import dev.quantumbagel.autobahn.media.ResumeStage
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OpenOnPower
+import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControllers
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.KeptApps
@@ -161,6 +163,7 @@ import dev.quantumbagel.autobahn.render.DashboardEnvironment
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.RenderModelMapper
+import dev.quantumbagel.autobahn.render.key
 import dev.quantumbagel.autobahn.talk.AppWindowsHosting
 import dev.quantumbagel.autobahn.talk.AssistantHost
 import dev.quantumbagel.autobahn.talk.AutomationPorts
@@ -204,8 +207,10 @@ import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -218,6 +223,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The application-scoped object graph, built by hand. Construction does no I/O: the screen store is opened by the
@@ -505,6 +511,9 @@ class AppContainer(
     /** The phone's lock, which stops apps in windows on every display. Followed from [installAppWindows] on. */
     val phoneLock: PhoneLockWatch = PhoneLockWatch.of(context)
 
+    /** The phone's own screen shows Autobahn, or would if it were on. */
+    val inSight = MutableStateFlow(false)
+
     val homeApp: HomeApp = HomeApp(context)
     private val phone = AndroidPhone(context, homeApp)
 
@@ -706,6 +715,23 @@ class AppContainer(
         scope.launchKept { keptApps.watch() }
         phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))
         scope.launchKept { phoneLock.repairWindows(controller::onIntent) }
+        // How apps looked last goes with them and with the lock, also while no desk is drawn.
+        for (display in AppDisplay.entries) controller.deskMemory(display).pictures.let { pictures ->
+            scope.launchKept { phoneLock.state.collectKept { pictures.locked = it != PhoneLock.OPEN } }
+            scope.launchKept {
+                controller.stateOn(display == AppDisplay.CAR).map { ui ->
+                    ui.document?.openPanes.orEmpty().filter { ui.appPanes[it.id]?.protected != true }.associate { it.id to it.content.key }
+                }.distinctUntilChanged().collectKept { pictures.open = it }
+            }
+        }
+        // Behind another app Android says nothing about the lock, and freezes Autobahn after 10 s. So the pictures go before that.
+        scope.launchKept {
+            inSight.collectLatest { here ->
+                if (here) return@collectLatest
+                withTimeoutOrNull(UNWATCHED_MS) { while (!phoneLock.hidesApps()) delay(LOOK_MS) }
+                controller.deskMemory(AppDisplay.PHONE).pictures.clear()
+            }
+        }
         // The car picture's host reports its profile while it is composed: app panes run there meanwhile.
         scope.launchKept {
             car.state.map { it.profile }.distinctUntilChanged().collectKept { profile ->
@@ -1213,6 +1239,10 @@ class AppContainer(
 
         /** How long an app of a set nobody looks at is kept asleep. After that it starts anew. */
         private const val ASLEEP_MS = 60 * 60_000L
+
+        /** How long how the phone's apps looked is kept while another app is in front, and how often the lock is looked at meanwhile. */
+        private const val UNWATCHED_MS = 5_000L
+        private const val LOOK_MS = 250L
 
         /** The profile as it was before the last import, so an import can be undone completely. */
         const val PROFILE_BACKUP: String = "profiles/before-import.json"

@@ -62,9 +62,13 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.
   One failed: a tap was lost just as the neighboring window closed. The rest were skipped on purpose.
 - **The new shell** (2026-12-29) has been walked through on the emulator, by `tools/ui.py` and by hand, with recordings kept locally.
-  The instrumented tests were rewritten for it and compile. **They haven't been run**, so the results above for editing and layouts are from
-  before it. On the tablet, lines, sets, Apps and the edge were operated over `adb` and looked at frame by frame, on debug and release builds.
+  The instrumented tests were rewritten for it and compile. **Only S19 has been run**, and it failed on the emulator: its swipe is too short to
+  dismiss a message, so its Reply step was never reached. The results above for editing and layouts are from before it.
+  On the tablet, lines, sets, Apps and the edge were operated over `adb` and looked at frame by frame, on debug and release builds.
   Nobody has used it on a phone or in a car.
+- **Apps that come back** (2026-12-29) were filmed on the emulator with Clock and Files, before and after they got a cover: from Settings,
+  Android's home, a saved layout, sleep, a PIN lock and a simulated car. The black windows of up to a second are gone, but for one frame in
+  one of ten films of waking. The emulator draws in software, so its times say nothing about a real device. Recordings are kept locally.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
   hasn't been tried.

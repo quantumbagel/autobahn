@@ -41,6 +41,9 @@ internal interface PaneOwner {
     /** The owner's valid surface, or null. */
     fun currentSurface(): PaneSurface?
 
+    /** The phone is locked, or was a moment ago: an app that ran before keeps its window, but what is seen in it isn't the app. */
+    val isLocked: Boolean
+
     /** The surface did not appear: make the view create it again. */
     fun renewSurface()
 
@@ -68,6 +71,7 @@ internal class ParkedOwner(private val events: ((PaneEvent) -> Unit)?) : PaneOwn
     override fun pictureExplained() = Unit
     override val surfaceExpected: Boolean get() = false
     override fun currentSurface(): PaneSurface? = null
+    override val isLocked: Boolean get() = false
     override fun renewSurface() = Unit
     override fun shownElsewhere(notice: PaneNotice) = Unit
     override fun takenBack(session: PaneSession, notice: PaneNotice) = Unit
@@ -159,6 +163,8 @@ internal class PaneSession(
     fun suspend(wait: Boolean) {
         if (!opened || isFinished) return
         host.setSurface(this, null, 0, 0, 0, wait)
+        // The companion says so too, but later, and a view that takes the pane over meanwhile would take its app for drawn.
+        emit(machine.suspended())
     }
 
     fun resize(width: Int, height: Int, dpi: Int) {
@@ -364,6 +370,9 @@ internal class PaneSession(
         machine.state, opened, owner.surfaceExpected, machine.wasEverConfirmed && !machine.isReturning
     )
 
+    /** Its app ran before and can't draw until the phone is unlocked: no frame seen meanwhile is its own, and it isn't late. */
+    val waitsForUnlock: Boolean get() = machine.wasEverConfirmed && state is PaneState.Attached && owner.isLocked
+
     private fun disarm() {
         armedStage = null
         armedToken++
@@ -373,7 +382,7 @@ internal class PaneSession(
         disarm()
         if (isFinished) return
         // Still waiting on the same stage? (The view may have left the screen without a callback that says so.)
-        if (pendingStage() != stage) {
+        if (pendingStage() != stage || waitsForUnlock) {
             refresh()
             return
         }
