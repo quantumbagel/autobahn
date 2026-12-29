@@ -19,6 +19,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
 - A phone call shows on the edge for as long as it lasts.
 - Saved layouts open as a set, in Settings.
+- Touch two apps at the same time, and both get it.
 - Android's Back goes to the app you touched last in the set on screen. When it leaves Autobahn, your apps keep running.
 - An app that asks for permission before it starts says so in its window right away, with a button to answer on your phone.
 - Gone: the rail and its pinned apps, Control Center, Overview, edit mode, temporary windows, notification banners, background pictures, and

@@ -107,6 +107,7 @@ A set holds up to four windows on a car or a phone and more on a large display. 
 - **A line between two windows** can be dragged, thrown, caught on its way and turned round. It rests at a few places: narrow, even, wide.
   Pushed past the narrow one, the window beside it goes into the edge, and the line at the edge brings it back. Nothing is closed by a line.
 - **A press on a line** shows a drawing of every place it can rest, with words. That is also the knob's way.
+- **Two hands can use two apps**, or one an app and the other a line.
 - **While you drag** the apps keep their size and only their windows move. Each app gets its new size once, when the line rests, behind a
   picture of itself that stays exactly where it was.
 - **One gesture is one step for Undo**, and a cancelled one changes nothing. Resizing and going to another set offer no Undo, because doing

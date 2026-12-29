@@ -530,6 +530,10 @@ without affecting it. Autobahn uses it for Try again in a failed window (`panes/
 sizes with `look = PaneLook(…)`; Autobahn's buttons are 56 dp on a phone and 76 dp on a car display. The cover takes every touch
 on it.
 
+**Several apps touched at once.** Each pane counts its own fingers (`PaneFingers`): the first one on it is a touch-down for its app,
+whatever the others do elsewhere, and two on the same pane are one gesture. Compose hands every embedded view the whole event, with the
+fingers on other panes in it, so `AppPane` takes the touches before Compose's own handler does.
+
 **Covering a divider resize.** `AppPaneController.prepareResize` copies only the bound pane's own surface in memory
 and waits for an opaque frame before the edit. `ResizeCover` crops with a uniform scale. Protected or unavailable
 pictures use a solid fill. After a matching `Resized` event, with an interactive pane at the target surface dimensions,

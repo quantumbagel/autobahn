@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.quantumbagel.autobahn.windows.PaneTarget
 
@@ -109,6 +110,7 @@ fun AppPane(
     val latestAction by rememberUpdatedState(onCoverAction)
     val latestSecond by rememberUpdatedState(onCoverSecondAction)
     val latestKeep by rememberUpdatedState(keepWhenReleased)
+    val shown = remember { arrayOfNulls<AppPaneView>(1) }
     AndroidView(
         factory = { context ->
             AppPaneView(context).apply {
@@ -120,8 +122,9 @@ fun AppPane(
                 this.keepWhenReleased = { latestKeep() }
             }
         },
-        modifier = modifier,
+        modifier = modifier.pointerInput(Unit) { touches { shown[0] } },
         update = { view ->
+            shown[0] = view
             if (look != null) view.look = look
             view.cover = cover
             view.elsewhereLabel = elsewhereLabel

@@ -35,6 +35,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Apps asleep in other sets, and waking | | As above. Local recordings only. | | | |
 | Exit from the car display, and Back on its edge | | Simulated wide and compact car. Local recordings only. | | | |
 | Tapping in an app window | | [Clock, our test app][ewin] | | | |
+| Touching two app windows at once | Which finger is whose | | Clock, Calculator and Amazon Music, with injected touches | | |
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
 | Car picture | Yes | [Yes][e24], simulated car | [1080p at 30 and 60 fps][tpace], simulated car | | |
