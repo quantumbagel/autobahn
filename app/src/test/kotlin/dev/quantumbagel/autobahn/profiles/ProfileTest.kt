@@ -3,15 +3,6 @@
 
 package dev.quantumbagel.autobahn.profiles
 
-import dev.quantumbagel.autobahn.display.AppOpenMode
-import dev.quantumbagel.autobahn.display.AppProfile
-import dev.quantumbagel.autobahn.display.UnitChoice
-import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
-import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
-import dev.quantumbagel.autobahn.vehicle.automation.Condition
-import dev.quantumbagel.autobahn.vehicle.automation.Limits
-import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.carlink.CarPreference
 import dev.quantumbagel.autobahn.carlink.CarPreferences
 import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
@@ -24,10 +15,20 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.display.AppAlerts
+import dev.quantumbagel.autobahn.display.AppProfile
+import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.AppCapabilityCheck
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.FakeMessages
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.talk.FaultyStoreFiles
+import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
+import dev.quantumbagel.autobahn.vehicle.automation.Allowance
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
+import dev.quantumbagel.autobahn.vehicle.automation.Limits
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -40,7 +41,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import dev.quantumbagel.autobahn.talk.FaultyStoreFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,7 +82,6 @@ class ProfileTest {
             capability = AppCapabilityCheck(InstalledApps { it in installed }, FakeMessages) { false },
             fit = FitValidator(f.registry, solver),
             displays = { listOf(DisplayProfiles.WIDE_CAR, DisplayProfiles.COMPACT) },
-            wallpaperExists = { it.startsWith("builtin-") },
             backup = folder.root.toPath().resolve("profiles/before-import.json"),
             newRequestId = { "import-${++ids}" },
             files = files,
@@ -136,7 +135,7 @@ class ProfileTest {
         engine.propose(lowFuel)
         engine.approve(lowFuel.id, lowFuel.fingerprint)
         places += listOf(ProfilePlace("Home", "1 Example Road", 39.96, -83.0, "HOME"), ProfilePlace("12 Example Street"))
-        display.updateProfile(music) { it.copy(mode = AppOpenMode.IMMERSIVE, densityDpi = 240, keepAlive = true) }
+        display.updateProfile(music) { it.copy(alerts = AppAlerts.SILENT, densityDpi = 240, preferredFps = 30) }
         display.setUnits(UnitChoice.UK)
     }
 
@@ -184,14 +183,14 @@ class ProfileTest {
         r.personal.places += (1..11).map { ProfilePlace("Place $it") }
         val file = r.service.export().copy(
             automations = listOf(broken, good), places = listOf(ProfilePlace("Home"), ProfilePlace("Work")),
-            apps = listOf(ProfileApp("com.example.x", mode = "FROM_A_NEWER_BUILD", densityDpi = 9_999, keepAlive = true)),
+            apps = listOf(ProfileApp("com.example.x", alerts = "FROM_A_NEWER_BUILD", densityDpi = 9_999, preferredFps = 30)),
         )
         val report = r.restore(r.service.preview(file), replaceExisting = false)
         assertEquals(listOf("Good"), r.personal.automations().map { it.name })
         assertEquals(listOf("Broken", "Work"), report.refused.map { it.name })
         assertEquals(listOf("Good"), report.automations)
         assertEquals(12, r.personal.places.size)
-        assertEquals(AppProfile(keepAlive = true), r.personal.display.profile("com.example.x"))
+        assertEquals(AppProfile(preferredFps = 30), r.personal.display.profile("com.example.x"))
 
         r.personal.storage = false
         val unsaved = r.restore(r.service.preview(file.copy(automations = listOf(good.copy(name = "Late")))), false)
@@ -262,7 +261,7 @@ class ProfileTest {
         // ProfilePlace: an address or a position belongs to a place the person kept.
         "address", "latitude", "longitude", "pin",
         // ProfileApp
-        "alerts", "densityDpi", "orientation", "keepAlive", "preferredFps",
+        "alerts", "densityDpi", "orientation", "preferredFps",
     )
 
     private val forbidden = listOf(
@@ -504,31 +503,28 @@ class ProfileTest {
     }
 
     @Test
-    fun aMissingWallpaperIsNamedAndLeftOut() = runTest {
+    fun aBackgroundFromAnEarlierVersionIsLeftOut() = runTest {
         val r = started(Rig(this))
         val p = r.service.export()
         val preview = r.service.preview(p.copy(live = p.live.copy(theme = p.live.theme.copy(wallpaper = "user-1"))))
-        assertEquals("user-1", preview.missingWallpaper)
-        assertNull(preview.live.theme.wallpaper)
-        val kept = r.service.preview(p.copy(live = p.live.copy(theme = p.live.theme.copy(wallpaper = "builtin-dusk"))))
-        assertEquals("builtin-dusk", kept.live.theme.wallpaper)
+        assertEquals(p.live.theme, preview.live.theme)
     }
 
     @Test
     fun theEarlierSetupPutsAppsBackToTheirDefaultsAndRemovesNothing() = runTest {
         val r = started(Rig(this))
-        r.personal.display.import(ProfileApp("com.example.mine", keepAlive = true))
+        r.personal.display.import(ProfileApp("com.example.mine", preferredFps = 30))
         val incoming = r.service.export().copy(
             places = listOf(ProfilePlace("Work")),
-            apps = listOf(ProfileApp("com.example.mine"), ProfileApp("com.example.new", keepAlive = true)),
+            apps = listOf(ProfileApp("com.example.mine"), ProfileApp("com.example.new", preferredFps = 30)),
         )
         r.restore(r.service.preview(incoming), replaceExisting = false)
         assertEquals(AppProfile(), r.personal.display.profile("com.example.mine"))
-        assertEquals(AppProfile(keepAlive = true), r.personal.display.profile("com.example.new"))
+        assertEquals(AppProfile(preferredFps = 30), r.personal.display.profile("com.example.new"))
 
         val earlier = (r.service.readBackup() as ProfileRead.Ok).profile
         r.restore(r.service.preview(earlier), replaceExisting = true)
-        assertEquals(AppProfile(keepAlive = true), r.personal.display.profile("com.example.mine"))
+        assertEquals(AppProfile(preferredFps = 30), r.personal.display.profile("com.example.mine"))
         assertEquals(AppProfile(), r.personal.display.profile("com.example.new"))
         assertEquals("what was added stays, as the page says", listOf("Work"), r.personal.places.map { it.label })
     }

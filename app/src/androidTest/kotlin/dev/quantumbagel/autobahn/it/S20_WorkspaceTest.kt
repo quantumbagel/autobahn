@@ -7,17 +7,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
-import dev.quantumbagel.autobahn.home.OnDisplay
-import dev.quantumbagel.autobahn.link.message.SensorBatch
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
-import kotlinx.coroutines.runBlocking
 import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
+import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.ShellIntent
+import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.render.EdgePlace
+import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.windows.ModeState
-
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -98,7 +97,7 @@ class S20_WorkspaceTest {
             val before = Device.home.document!!
             val ws = app.phoneWorkspace
             try {
-                prefs.updateChrome { it.copy(hideStatus = true, hideNavigation = true, hideHeaders = true) }
+                prefs.updateChrome { it.copy(hideStatus = true, hideNavigation = true) }
                 Device.await("both system bars hidden") {
                     Device.onMain {
                         val insets = ViewCompat.getRootWindowInsets(decor) ?: return@onMain false

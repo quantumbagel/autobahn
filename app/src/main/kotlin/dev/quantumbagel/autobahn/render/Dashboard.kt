@@ -90,7 +90,7 @@ class DashboardEnvironment(
     val mapper: RenderModelMapper,
     val tiles: TileRenderers,
     val appPanes: AppPaneRenderer = AppPaneRenderer.STATIC,
-    /** A picked wallpaper and pinned apps' icons, loaded on demand. */
+    /** Apps' icons, loaded on demand. */
     val images: DashboardImages = DashboardImages.NONE,
     /** What the microphone is doing, read where Home is drawn. */
     val railTalk: @Composable () -> RailTalk = { RailTalk.IDLE },

@@ -42,12 +42,12 @@ import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
+import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.time.LocalDate
 
 internal val OPEN_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
 
@@ -322,7 +322,7 @@ private fun ProfilePreviewView(p: ProfilePreview, fromBackup: Boolean, replace: 
     val tight = p.fit.map { it.screen }.toSet()
     val (noFit, noRoom) = p.skipped.partition { it in tight }
     val limits = p.skipped.isNotEmpty() || ProfilePreview.LIVE in tight || p.missingApps.isNotEmpty() ||
-        p.unsupported.isNotEmpty() || p.missingWallpaper != null
+        p.unsupported.isNotEmpty()
     if (!limits) return
     SectionTitle(stringResource(R.string.profiles_limits))
     SettingsGroup {
@@ -341,10 +341,6 @@ private fun ProfilePreviewView(p: ProfilePreview, fromBackup: Boolean, replace: 
         p.unsupported.forEach {
             GroupRow(stringResource(R.string.profiles_unsupported, it.label, where(it.screen)), detail = it.reason)
         }
-        if (p.missingWallpaper != null) GroupRow(
-            stringResource(R.string.profiles_missing_wallpaper),
-            detail = stringResource(R.string.profiles_missing_wallpaper_detail),
-        )
     }
     if (p.fit.isNotEmpty()) {
         DetailsStep(p.fit.map { stringResource(R.string.profiles_fit_line, where(it.screen), it.display, it.detail) }.joinToString("\n"))

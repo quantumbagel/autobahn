@@ -17,7 +17,7 @@
     <!-- One card for the four below: Android gives access to notifications once, each use is turned on by itself. -->
     <string name="setup_reading">Your notifications</string>
     <string name="setup_reading_detail">Android asks for access once. Turn on only what you want.</string>
-    <string name="setup_alerts">Notification banners</string>
+    <string name="setup_alerts">Notifications</string>
     <string name="setup_messages">Hear and answer messages</string>
     <string name="setup_calls">Calls on the car display</string>
     <string name="setup_turns">Next turn</string>
@@ -41,7 +41,7 @@
     <string name="setup_not_set_up">Not set up</string>
     <string name="setup_waiting_android">Needs access in Android\'s settings</string>
     <string name="setup_blocked">Blocked by Android</string>
-    <string name="setup_messages_detail">Passengers can see senders and messages on both screens. You can listen and reply. Also turns on notification banners.</string>
+    <string name="setup_messages_detail">Passengers can see senders and messages on both screens. You can listen and reply. Also turns on notifications in Autobahn.</string>
     <string name="setup_messages_no_voice">On, but voice replies need the microphone</string>
     <string name="setup_messages_no_voice_detail">Short replies and typing on your phone still work. Allow the microphone on your phone, not from the car display.</string>
 
@@ -51,7 +51,7 @@
     <string name="setup_car_certificate">Needs a certificate</string>
     <string name="setup_car_certificate_detail">Create or import one to connect to your car.</string>
     <string name="setup_music_detail">Shows and controls what\'s playing. Doesn\'t read your notifications.</string>
-    <string name="setup_alerts_detail">Shows alerts on both Home screens.</string>
+    <string name="setup_alerts_detail">An app’s icon shows on both screens when it has something new.</string>
     <string name="setup_control_detail">Lets the assistant tap and type in apps you allow.</string>
     <string name="setup_assistant_detail">Use Talk to change layouts or find places. Requires your own AI provider key.</string>
     <string name="setup_switch_detail">Turn on Autobahn in the list that opens, then come back.</string>

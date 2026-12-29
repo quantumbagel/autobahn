@@ -62,7 +62,7 @@ import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import kotlin.math.abs
 
-/** Theme, text size, icon size, accent colour and background. Every choice is a theme edit through the pipeline. */
+/** Theme, text size, icon size and accent colour. Every choice is a theme edit through the pipeline. */
 @Composable
 internal fun AppearancePage(ui: HomeUiState, container: AppContainer, onIntent: (HomeIntent) -> Unit) {
     val doc = ui.document ?: return
@@ -136,12 +136,6 @@ internal fun AppearancePage(ui: HomeUiState, container: AppContainer, onIntent: 
             }
         }
     }
-
-    if (container.safeStart) {
-        // The document is a stand-in without the person's photo, so nothing may be picked over it.
-        SectionTitle(stringResource(R.string.display_background))
-        Body(stringResource(R.string.background_safe_start), muted = true)
-    } else BackgroundSection(container, theme, onIntent)
 }
 
 /** The preview follows the applied document, not a second set of pending theme values. [name] is the display it draws. */
@@ -178,7 +172,7 @@ private fun AppearancePreview(
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Dash.space3), contentAlignment = Alignment.Center) {
             val scale = profile.pictureScale(maxWidth, height)
-            // Keep the scroll position without loading the wallpaper in two places.
+            // Keep the scroll position without drawing the picture in two places.
             if (expanded) Spacer(Modifier.height((profile.heightDp * scale).toFloat().dp))
             else DeskPicture(doc, profile, palette, container.environment, scale, time?.time)
         }

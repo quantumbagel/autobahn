@@ -7,15 +7,11 @@
     <string name="app_profile_no_matches">No matching apps.</string>
     <string name="app_profile_group_changed">Changed</string>
     <string name="app_profile_group_others">Other apps</string>
-    <string name="app_profile_centre_only">Control Center only</string>
+    <string name="app_profile_centre_only">Silent</string>
     <string name="app_profile_muted">Alerts muted</string>
 
-    <string name="app_profile_dashboard">Choose a window, or show the one the app already has.</string>
-    <string name="app_profile_expanded">Fill the dashboard and keep the rail visible.</string>
-    <string name="app_profile_immersive">Fill the screen and hide the rail. Tap or swipe its edge to show it.</string>
-    <string name="app_profile_temporary">Open over the dashboard, or show the window the app already has.</string>
-    <string name="app_profile_banner_detail">Show a banner on Home and keep the alert in Control Center.</string>
-    <string name="app_profile_silent_detail">Keep the alert in Control Center without a banner.</string>
-    <string name="app_profile_muted_detail">Hide this app’s banners and Control Center entries.</string>
-    <string name="app_profile_alert_limits">Applies when banners are on in Notifications. Android’s own settings don’t change.</string>
+    <string name="app_profile_banner_detail">Show the app’s icon under the time.</string>
+    <string name="app_profile_silent_detail">Keep it with the other notifications, without an icon.</string>
+    <string name="app_profile_muted_detail">Show nothing from this app.</string>
+    <string name="app_profile_alert_limits">Applies while Autobahn shows notifications. Android’s own settings don’t change.</string>
 </resources>

@@ -23,9 +23,9 @@ import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.replace
-import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.nio.file.Path
+import kotlinx.coroutines.CancellationException
 
 /** The assistant's reply preferences, read and written through `:assistant-android`'s public settings intents. */
 interface AssistantPreferencesPort {
@@ -83,8 +83,6 @@ data class ProfilePreview(
     val missingApps: List<MissingApp>,
     val unsupported: List<UnsupportedContent>,
     val fit: List<FitLine>,
-    /** The wallpaper the profile names when it is not on this phone (the profile has the name only). */
-    val missingWallpaper: String?,
     val cars: Int,
     val assistant: Boolean,
     /** The automations to add, by name. One that is here already, word for word, is not among them. */
@@ -138,7 +136,6 @@ class ProfileService(
     private val capability: CapabilityCheck,
     private val fit: FitValidator,
     private val displays: () -> List<DisplayProfile>,
-    private val wallpaperExists: (String) -> Boolean,
     private val backup: Path,
     private val newRequestId: () -> String,
     private val files: StoreFiles = StoreFiles.SYSTEM,
@@ -182,9 +179,8 @@ class ProfileService(
         val rail = profile.live.rail
         rail.shortcuts.filterNot { installed.isInstalled(it.packageName) }
             .mapTo(missing) { MissingApp(PROFILE_LIVE, it.packageName, it.label ?: it.packageName, pinned = true) }
-        val wallpaper = profile.live.theme.wallpaper
-        val missingWallpaper = wallpaper?.takeUnless(wallpaperExists)
-        val theme = if (missingWallpaper != null) profile.live.theme.copy(wallpaper = null) else profile.live.theme
+        // Earlier versions had a background picture. There is none any more.
+        val theme = profile.live.theme.copy(wallpaper = null)
         val live = e.live.copy(layout = liveLayout, rail = rail, theme = theme)
 
         val existing = e.namedScreens
@@ -216,7 +212,6 @@ class ProfileService(
             missingApps = missing,
             unsupported = unsupported,
             fit = fitLines,
-            missingWallpaper = missingWallpaper,
             cars = profile.cars.size,
             assistant = profile.assistant != null,
             automations = newAutomations(profile).map { it.name },

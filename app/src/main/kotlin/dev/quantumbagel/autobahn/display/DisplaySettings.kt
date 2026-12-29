@@ -40,7 +40,6 @@ import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.settings.SettingRow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.StepGrid
-import dev.quantumbagel.autobahn.settings.SwitchRow
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
@@ -175,8 +174,6 @@ internal data class ProfileChange(@get:StringRes val label: Int, val number: Int
 
 /** Only what differs from the default, in the editor's order. */
 internal fun profileChanges(profile: AppProfile): List<ProfileChange> = buildList {
-    if (profile.mode != AppOpenMode.DASHBOARD) add(ProfileChange(modeLabel(profile.mode)))
-    if (profile.keepAlive) add(ProfileChange(R.string.display_changed_keep_alive))
     when (profile.alerts) {
         AppAlerts.BANNER -> Unit
         AppAlerts.SILENT -> add(ProfileChange(R.string.app_profile_centre_only))
@@ -199,28 +196,6 @@ private fun profileSummary(profile: AppProfile): String? = profileChanges(profil
 
 @Composable
 private fun ProfileEditor(profile: AppProfile, prefs: DisplayPreferences, packageName: String) {
-    SectionTitle(stringResource(R.string.display_open_mode))
-    SettingsGroup(Modifier.selectableGroup()) {
-        for (mode in AppOpenMode.entries) {
-            val detail = when (mode) {
-                AppOpenMode.DASHBOARD -> R.string.app_profile_dashboard
-                AppOpenMode.EXPANDED -> R.string.app_profile_expanded
-                AppOpenMode.IMMERSIVE -> R.string.app_profile_immersive
-                AppOpenMode.TEMPORARY -> R.string.app_profile_temporary
-            }
-            ChoiceRow(stringResource(modeLabel(mode)), profile.mode == mode, detail = stringResource(detail)) {
-                prefs.updateProfile(packageName) { it.copy(mode = mode) }
-            }
-        }
-    }
-    SettingsGroup {
-        SwitchRow(
-            stringResource(R.string.display_keep_alive), profile.keepAlive,
-            detail = stringResource(R.string.display_keep_alive_detail),
-        ) { keep ->
-            prefs.updateProfile(packageName) { it.copy(keepAlive = keep) }
-        }
-    }
     SectionTitle(stringResource(R.string.display_alerts))
     SettingsGroup(Modifier.selectableGroup()) {
         for (alerts in AppAlerts.entries) {
@@ -281,13 +256,6 @@ private fun WindowOptions(profile: AppProfile, prefs: DisplayPreferences, packag
 private fun <T> Choices(
     values: List<T>, selected: T, label: @Composable (T) -> String, minimum: Dp = 72.dp, choose: (T) -> Unit,
 ) = StepGrid(values.map { label(it) }, values.indexOf(selected), minimum) { choose(values[it]) }
-
-private fun modeLabel(mode: AppOpenMode): Int = when (mode) {
-    AppOpenMode.DASHBOARD -> R.string.display_dashboard
-    AppOpenMode.EXPANDED -> R.string.display_expanded
-    AppOpenMode.IMMERSIVE -> R.string.display_immersive
-    AppOpenMode.TEMPORARY -> R.string.display_temporary
-}
 
 private fun alertLabel(alerts: AppAlerts): Int = when (alerts) {
     AppAlerts.BANNER -> R.string.display_banner

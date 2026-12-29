@@ -38,7 +38,7 @@
     <string name="banner_car_app">App only</string>
     <string name="banner_car_sender">Sender only</string>
     <string name="banner_car_text">Sender and message</string>
-    <string name="banner_car_locked">Also show while your phone is locked</string>
+    <string name="banner_car_locked">Also show this while your phone is locked</string>
     <string name="banner_car_locked_detail">Otherwise only the app and type of alert. You still unlock your phone to open or reply.</string>
     <string name="banner_car_locked_app">While your phone is locked, only the app and type of alert are shown.</string>
 

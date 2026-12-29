@@ -171,7 +171,6 @@ import dev.quantumbagel.autobahn.talk.KeysPlayer
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
-import dev.quantumbagel.autobahn.theme.WallpaperStore
 import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
 import dev.quantumbagel.autobahn.tiles.ClockTileRenderer
 import dev.quantumbagel.autobahn.tiles.CounterTileRenderer
@@ -246,7 +245,7 @@ class AppContainer(
         scope.launch(Dispatchers.IO) { recovery.carriedOn(e) }
     }
 
-    /** After two failed starts: the built-in layout, and no extensions, wallpaper, assistant or app windows. */
+    /** After two failed starts: the built-in layout, and no extensions, assistant or app windows. */
     val safeStart: Boolean get() = recovery.safeStart
 
     private val extensions: List<AutobahnExtension> = if (safeStart) emptyList() else Extensions.ALL
@@ -549,11 +548,8 @@ class AppContainer(
     internal val carWorkspace = Workspace(this, car = true)
     private fun workspace(onCar: Boolean) = if (onCar) carWorkspace else phoneWorkspace
 
-    /** Picked wallpapers in app-private storage; the directory is touched only when a picture is picked or drawn. */
-    val wallpapers: WallpaperStore by lazy { WallpaperStore(context.filesDir.toPath().resolve(WALLPAPER_DIR)) }
-
-    /** Wallpaper pictures and pinned apps' icons for the renderer, loaded on demand off the main thread. */
-    val images: AndroidImages = AndroidImages(context) { wallpapers }
+    /** Apps' icons for the renderer, loaded on demand off the main thread. */
+    val images: AndroidImages = AndroidImages(context)
 
     val environment: DashboardEnvironment = DashboardEnvironment(
         RenderModelMapper(solver),
@@ -723,8 +719,6 @@ class AppContainer(
     /** How each car's picture and touch are corrected, and the four-corner check. Opens nothing until read. */
     val carPictures: CarPictures = CarPictures(SharedPreferencesPictureStore(context))
 
-    /** Picked wallpapers, by name, in app-private storage. */
-
     /** Profile export and import (Settings, Profiles). Built when the page first opens, never at launch. */
     val profiles: ProfilesController by lazy {
         var n = 0
@@ -768,7 +762,6 @@ class AppContainer(
             capability = capability,
             fit = fitValidator,
             displays = controller::fitProfiles,
-            wallpaperExists = wallpapers::exists,
             backup = context.filesDir.toPath().resolve(PROFILE_BACKUP),
             newRequestId = ids,
         )
@@ -1026,6 +1019,8 @@ class AppContainer(
 
     init {
         if (!safeStart) scope.launchKept(controller.editorDispatcher) { car.state.collectKept(carDisplays::follow) }
+        // Earlier versions kept a copy of a background picture. Nothing shows it any more.
+        scope.launch(Dispatchers.IO) { context.filesDir.resolve("wallpapers").deleteRecursively() }
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
         }
@@ -1207,8 +1202,6 @@ class AppContainer(
 
         /** The profile as it was before the last import, so an import can be undone completely. */
         const val PROFILE_BACKUP: String = "profiles/before-import.json"
-
-        const val WALLPAPER_DIR: String = "wallpapers"
 
         /** The Places list (destinations entered and kept); private, not part of a profile, not backed up. */
         const val PLACES_FILE: String = "places/places.json"

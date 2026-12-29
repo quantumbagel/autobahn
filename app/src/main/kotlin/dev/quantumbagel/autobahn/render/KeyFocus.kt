@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.car.input.CarInputMode
-import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -260,6 +259,3 @@ internal class PressOrHold {
         state = State.UP
     }
 }
-
-/** Opens the menu of a window: edit mode, with that window chosen and everything that can be done with it. */
-internal val LocalWindowMenu = staticCompositionLocalOf<((PaneId) -> Unit)?> { null }

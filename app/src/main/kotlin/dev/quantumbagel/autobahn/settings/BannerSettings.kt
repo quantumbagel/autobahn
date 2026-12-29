@@ -122,7 +122,7 @@ internal fun BannerSettings(restricted: Boolean, onOpenApps: () -> Unit) {
             use { showOnCar(choice) }
         }
     }
-    if (onCar.names) SettingsGroup {
+    if (access.onCarSays) SettingsGroup {
         SwitchRow(
             stringResource(R.string.banner_car_locked), onCarLocked, detail = stringResource(R.string.banner_car_locked_detail),
         ) { use { showOnCarLocked(it) } }

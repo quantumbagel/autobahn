@@ -7,7 +7,7 @@
     <string name="mounted_on">On</string>
     <string name="mounted_unfinished">Not finished</string>
     <string name="mounted_home">Use Autobahn as the home app</string>
-    <string name="mounted_home_off">Android\'s Home button and a restart then open Autobahn. Your other apps are in Home on the rail.</string>
+    <string name="mounted_home_off">Android\'s Home button and a restart then open Autobahn. Your other apps are under Apps.</string>
     <string name="mounted_home_offered">Not finished. Choose Autobahn in Android\'s settings.</string>
     <string name="mounted_home_choose">Choose the home app</string>
     <string name="mounted_home_none">This device has no setting for the home app.</string>

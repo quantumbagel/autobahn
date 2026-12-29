@@ -3,8 +3,8 @@
 <!-- The panel behind the rail's clock: the car connection, what to change for now, and notifications. -->
 <resources>
 
-    <string name="control_center_banners_setup">Enable banners in Settings → Notifications.</string>
-    <string name="control_center_banners_setup_car">Enable banners in Settings → Notifications on your phone.</string>
+    <string name="control_center_banners_setup">Turn on notifications in Settings → Notifications.</string>
+    <string name="control_center_banners_setup_car">Turn on notifications in Settings → Notifications on your phone.</string>
     <string name="control_center_banners_permission">Allow notification access in Settings → Notifications.</string>
     <string name="control_center_banners_permission_car">Allow notification access on your phone.</string>
 

@@ -3,24 +3,26 @@ package dev.quantumbagel.autobahn.it
 
 import android.graphics.Color
 import android.os.Build
-
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.pane.PaneState
+import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.StarterLayout
-import dev.quantumbagel.autobahn.core.screen.StarterLayouts
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.windows.ModeState
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
 
 /** Opt in with -e spatialProbe true on the disposable landscape AVD. Only Autobahn and :probe, no saved images. */
 @RunWith(AndroidJUnit4::class)
@@ -38,10 +40,14 @@ class S28_SpatialWindowTest {
             val original = Device.home.document!!
             assumeTrue(Device.home.profile.widthDp >= 1000 && Device.home.profile.heightDp >= 600)
             assumeTrue(!Device.home.appsOnCar && Device.home.appPanes.isEmpty())
-            val base = StarterLayouts.layout(StarterLayout.TWO_APPS)
-            val (id, second) = base.ids
-            val layout = base.withContent(id, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe"))
-                .withContent(second, PaneContent.Tile(BuiltInTiles.VEHICLE))
+            val (id, second) = listOf(PaneId("p1"), PaneId("p2"))
+            val layout = ScreenLayout(
+                listOf(
+                    Pane(id, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe")),
+                    Pane(second, PaneContent.Tile(BuiltInTiles.VEHICLE)),
+                ),
+                wide = LayoutNode.Split(Axis.ROW, listOf(LayoutNode.Leaf(id), LayoutNode.Leaf(second))),
+            )
             fun ready() = Device.home.appPanes[id]?.state == PaneState.INTERACTIVE
             fun display() = Device.onMain { app.appPaneControls.displayFor(Probe.PACKAGE) }
             try {

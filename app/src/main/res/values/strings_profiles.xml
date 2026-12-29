@@ -19,9 +19,9 @@
     <string name="profiles_refused_title">Not restored</string>
 
     <string name="profiles_preview_title">Restore this backup?</string>
-    <string name="profiles_live_replaced">This replaces the layout on Home, the rail, pinned apps and theme. Your current setup is saved first, so you can restore it here.</string>
+    <string name="profiles_live_replaced">This replaces the windows on Home, the button position and the theme. Your current setup is saved first, so you can restore it here.</string>
     <string name="profiles_backup_title">Restore your earlier setup?</string>
-    <string name="profiles_backup_replaced">This replaces the layout on Home, the rail, pinned apps and theme with the ones from just before the last restore. Layouts, places and automations added since stay. Your current setup is saved first.</string>
+    <string name="profiles_backup_replaced">This replaces the windows on Home, the button position and the theme with the ones from just before the last restore. Layouts, places and automations added since stay. Your current setup is saved first.</string>
     <string name="profiles_live">Home layout</string>
     <string name="profiles_added">Adds saved layouts</string>
     <string name="profiles_replaced">Replaces saved layouts</string>
@@ -57,8 +57,6 @@
     <string name="profiles_missing_detail">Their windows and pins stay. Install them, or choose another app.</string>
     <!-- What it is, then the layout it is in. The reason follows. -->
     <string name="profiles_unsupported">Can\'t be shown: %1$s, %2$s</string>
-    <string name="profiles_missing_wallpaper">Your background photo isn\'t here</string>
-    <string name="profiles_missing_wallpaper_detail">The background stays plain until you choose one.</string>
     <string name="profiles_fit_line">%1$s on %2$s: %3$s</string>
     <string name="profiles_confirm">Restore</string>
 
@@ -71,13 +69,13 @@
     <string name="profiles_stopped">Something went wrong partway, so the rest wasn\'t restored. Try again, or use Restore earlier setup.</string>
     <string name="profiles_approve">Approve the restored automations in Automations before they run.</string>
     <string name="profiles_undo_layout">Undo Home layout</string>
-    <string name="profiles_undone">Your earlier Home layout, rail and theme are back. Everything else stays restored.</string>
+    <string name="profiles_undone">Your earlier Home, button position and theme are back. Everything else stays restored.</string>
     <string name="profiles_undo_late">Home has changed since, so nothing was undone. You can use Restore earlier setup instead.</string>
 
     <string name="backup_contents">What\'s included</string>
     <string name="backup_included">In a backup</string>
     <string name="backup_in_layouts">Layouts: the one on Home and every saved one</string>
-    <string name="backup_in_look">Rail, pinned apps, theme and units</string>
+    <string name="backup_in_look">Button position, theme and units</string>
     <string name="backup_in_cars">The saved layout and theme each car opens with</string>
     <string name="backup_in_automations">Automations, for you to approve again</string>
     <string name="backup_in_places">Places you saved</string>

@@ -12,7 +12,7 @@
     <string name="tile_unknown_body">This needs a newer version of the app.</string>
     <string name="counter_hint">Tap to add one</string>
     <!-- %1$s: the tile. Never "Vehicle stopped": in a car that says something else. -->
-    <string name="tile_failed">The %1$s tile failed</string>
+    <string name="tile_failed">%1$s stopped</string>
     <string name="tile_failed_retry">Tap to try again.</string>
 
     <!-- Vehicle -->
@@ -42,7 +42,7 @@
 
     <!-- Media -->
     <string name="media_access_title">See what\'s playing</string>
-    <string name="media_access_optin">Tap to allow. Media access only shows and controls what’s playing. It doesn’t enable Home banners.</string>
+    <string name="media_access_optin">Tap to allow. Media access only shows and controls what’s playing. It doesn’t read notifications.</string>
     <string name="media_access_android">Tap, then turn on Autobahn media in notification access.</string>
     <string name="media_access_blocked_title">Media isn\'t set up</string>
     <string name="media_access_blocked">Park to set it up.</string>

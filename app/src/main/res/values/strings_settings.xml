@@ -37,17 +37,6 @@
     <string name="size_large">Large</string>
     <string name="size_larger">Larger</string>
     <string name="size_largest">Largest</string>
-    <string name="display_background">Background</string>
-    <string name="background_none">Plain</string>
-    <string name="background_dusk">Horizon</string>
-    <string name="background_grid">Grid</string>
-    <string name="background_contours">Rings</string>
-    <string name="background_picture">Your photo</string>
-    <string name="background_pick">Choose one photo. Autobahn only sees that one and keeps a smaller copy on this device.</string>
-    <string name="background_missing">Your photo is missing. Choose it again.</string>
-    <string name="background_safe_start">Off in safe start. Your choice and your photo are kept.</string>
-    <string name="background_high_contrast">High contrast uses a plain background. Other themes use your choice.</string>
-    <string name="background_failed">Couldn\'t use that photo. Try another one.</string>
 
     <!-- Dashboard. -->
     <string name="dashboard_use_on">Where you use it</string>
@@ -55,7 +44,7 @@
     <string name="start_device_note">Doesn\'t start when you plug in a car.</string>
     <string name="start_car">Car display</string>
     <string name="dashboard_layouts">Layouts</string>
-    <string name="display_dock">Rail position</string>
+    <string name="display_dock">Button position</string>
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
@@ -87,7 +76,7 @@
     <!-- Privacy. -->
     <string name="privacy_stored_title">Stored on this device</string>
     <string name="privacy_stored_layouts_title">Layouts</string>
-    <string name="privacy_stored_layouts">Your layouts, rail and theme, with up to 50 earlier versions for Undo and one backup copy.</string>
+    <string name="privacy_stored_layouts">Your layouts, button position and theme, with up to 50 earlier versions for Undo and one backup copy.</string>
     <string name="privacy_stored_certificate_title">Certificate</string>
     <string name="privacy_stored_certificate">If you add one, it\'s encrypted with a key that never leaves this device.</string>
     <string name="privacy_stored_car_title">Your cars</string>
@@ -96,8 +85,6 @@
     <string name="privacy_stored_assistant_more">Kept: its settings, your provider key (encrypted with a key that never leaves this device), what you chose it should remember, and your automations with when each ran.</string>
     <string name="privacy_stored_places_title">Places</string>
     <string name="privacy_stored_places">Places and addresses you enter, go to or share with Autobahn. Saved places are included in backups.</string>
-    <string name="privacy_stored_wallpaper_title">Background photo</string>
-    <string name="privacy_stored_wallpaper">If you choose one, a smaller copy (at most 1920 pixels and 2 MB). Never sent. Backups include its name, not the photo.</string>
     <string name="privacy_stored_profiles_title">Backups</string>
     <string name="privacy_stored_windows_title">App windows</string>
     <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>

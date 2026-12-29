@@ -13,11 +13,11 @@
     <string name="settings_page_privacy">Privacy &amp; security</string>
     <string name="settings_page_backup">Backup &amp; restore</string>
 
-    <string name="settings_rail_position">Rail position</string>
+    <string name="settings_rail_position">Button position</string>
     <string name="settings_rail_auto_detail">On the side in landscape, at the bottom in portrait.</string>
-    <string name="settings_rail_car">Each car keeps its own rail position. Change it in Overview on the car display.</string>
+    <string name="settings_rail_car">Each car keeps its own position. The buttons are on the driver’s side unless you choose another.</string>
     <!-- Read by screen readers in place of the drawing. %1$s: Left, Right, Top or Bottom. -->
-    <string name="settings_miniature">Dashboard preview. Rail position: %1$s</string>
+    <string name="settings_miniature">Dashboard preview. Button position: %1$s</string>
 
     <string name="settings_banners_privacy">Off by default. Needs separate notification access, turned on in Settings, Notifications. Optional message previews appear on both your phone and the car display.</string>
 

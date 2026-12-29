@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -30,14 +30,13 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.Appearance
-import dev.quantumbagel.autobahn.theme.BuiltInWallpaper
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.ui.HomeScreen
+import kotlin.math.pow
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.pow
 
 /**
  * Scenario 11: the three backgrounds drawn in code and high contrast, with primary text contrast measured on the
@@ -123,20 +122,18 @@ class S11_AppearanceTest {
     }
 
     @Test
-    fun t1_eachCodeDrawnBackgroundAndHighContrastRenderAndPrimaryTextMeetsAA() {
+    fun t1_primaryTextMeetsAAInEveryTheme() {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
         Device.await("default") { Device.home.document!!.activeScreen == null }
         val counter = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
-        val cases = BuiltInWallpaper.entries.flatMap { w -> listOf(w.id to ThemeMode.DAY, w.id to ThemeMode.NIGHT) } +
-                listOf(null to ThemeMode.HIGH_CONTRAST)
         val results = mutableListOf<String>()
-        for ((wallpaper, mode) in cases) {
-            val theme = Device.home.document!!.theme.copy(wallpaper = wallpaper, mode = mode)
+        for (mode in listOf(ThemeMode.DAY, ThemeMode.NIGHT, ThemeMode.HIGH_CONTRAST)) {
+            val theme = Device.home.document!!.theme.copy(mode = mode)
             c.onIntent(EditIntent.SetTheme(theme))
-            Device.await("theme $wallpaper $mode") { Device.home.document!!.theme == theme }
+            Device.await("theme $mode") { Device.home.document!!.theme == theme }
             SystemClock.sleep(800)
             val count = Device.container.counters.count(counter).toString()
             val number = Device.awaitNode(count, within = Device.paneRect(activity, counter))
@@ -144,12 +141,12 @@ class S11_AppearanceTest {
             val shot = screenshot()
             val digits = contrast(shot, number)
             val edge = contrast(shot, apps)
-            results += "$wallpaper/$mode: counter %.2f, Apps on the edge %.2f".format(digits, edge)
-            assertTrue("counter digits on $wallpaper $mode: $digits", digits >= 4.5)
-            assertTrue("Apps mark on $wallpaper $mode: $edge", edge >= 4.5)
+            results += "$mode: counter %.2f, Apps on the edge %.2f".format(digits, edge)
+            assertTrue("counter digits on $mode: $digits", digits >= 4.5)
+            assertTrue("Apps mark on $mode: $edge", edge >= 4.5)
         }
         observe(name, "contrast (WCAG AA needs 4.5)", results)
-        c.onIntent(EditIntent.SetTheme(Device.home.document!!.theme.copy(wallpaper = null, mode = ThemeMode.AUTO)))
+        c.onIntent(EditIntent.SetTheme(Device.home.document!!.theme.copy(mode = ThemeMode.AUTO)))
         scenario.close()
     }
 

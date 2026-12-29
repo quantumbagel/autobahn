@@ -246,14 +246,10 @@ private fun KnownCars(displays: CarDisplays, connected: String?, onForget: (Stri
 }
 
 /**
- * Apps: how each one opens, App windows with its state in a word (opening `:windows`' own page), and the controls every
- * temporary window has. [restricted]: apps are not set up while driving.
+ * Apps: how each one is shown, and App windows with its state in a word (opening `:windows`' own page). [restricted]: apps are not set up while driving.
  */
 @Composable
 internal fun AppsPage(container: AppContainer, restricted: Boolean, onOpen: (SettingsPage) -> Unit) {
-    val context = LocalContext.current
-    val display = remember(context) { DisplayPreferences.get(context) }
-    val chrome by display.chrome.collectAsState()
     val mode by container.windows.mode.collectAsState()
     SettingsGroup {
         SettingRow(
@@ -266,12 +262,6 @@ internal fun AppsPage(container: AppContainer, restricted: Boolean, onOpen: (Set
             value = stringResource(SettingsLabels.appWindowsState(mode)),
             detail = stringResource(R.string.apps_windows_detail),
         ) { onOpen(SettingsPage.APP_WINDOWS) }
-        SwitchRow(
-            stringResource(R.string.display_hide_headers), chrome.hideHeaders,
-            detail = stringResource(R.string.display_hide_headers_detail),
-        ) { hide ->
-            display.updateChrome { it.copy(hideHeaders = hide) }
-        }
     }
 }
 

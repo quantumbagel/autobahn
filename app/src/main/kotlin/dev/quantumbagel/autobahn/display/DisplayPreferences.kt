@@ -5,25 +5,21 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.util.Locale
 
 @Serializable
 internal data class ChromeSettings(
     val hideStatus: Boolean = true,
     val hideNavigation: Boolean = true,
-    val autoHideRail: Boolean = true,
-    val hideHeaders: Boolean = true,
     /** Null until it is chosen: [KeepScreenOn.of] then follows where the dashboard is used. */
     val keepScreenOn: KeepScreenOn? = null,
 )
-
-internal enum class AppOpenMode { DASHBOARD, EXPANDED, IMMERSIVE, TEMPORARY }
 
 /** The person's choice of units. */
 enum class UnitChoice(private val system: UnitSystem?) {
@@ -48,11 +44,9 @@ internal enum class AppOrientation { AUTO, PORTRAIT, LANDSCAPE }
 
 @Serializable
 internal data class AppProfile(
-    val mode: AppOpenMode = AppOpenMode.DASHBOARD,
     val alerts: AppAlerts = AppAlerts.BANNER,
     val densityDpi: Int? = null,
     val orientation: AppOrientation = AppOrientation.AUTO,
-    val keepAlive: Boolean = false,
     val preferredFps: Int? = null,
 ) {
     // Match PaneDisplayParams without throwing away other preferences for an invalid density.

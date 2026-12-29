@@ -87,11 +87,9 @@ data class ProfilePlace(
 @Serializable
 data class ProfileApp(
     val packageName: String,
-    val mode: String? = null,
     val alerts: String? = null,
     val densityDpi: Int? = null,
     val orientation: String? = null,
-    val keepAlive: Boolean = false,
     val preferredFps: Int? = null,
 )
 

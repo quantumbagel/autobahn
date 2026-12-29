@@ -8,11 +8,9 @@
     <string name="display_bars_hidden">Hidden</string>
     <string name="display_bars_one_hidden">One hidden</string>
     <string name="display_bars_shown">Shown</string>
-    <string name="display_hide_headers">Hide controls on temporary windows</string>
-    <string name="display_hide_headers_detail">Tap the handle at the top to show them.</string>
 
     <string name="display_app_profiles">App defaults</string>
-    <string name="display_profiles_detail">How each app opens, shows alerts and fits its window</string>
+    <string name="display_profiles_detail">How each app shows alerts and fits its window</string>
     <string name="display_profiles_park">Park before changing app defaults.</string>
     <string name="display_loading_apps">Looking for apps…</string>
     <string name="display_no_apps">No apps found.</string>
@@ -20,14 +18,8 @@
     <string name="display_window_options">Window options</string>
     <string name="display_profile_limits">For an app that doesn\'t suit its window. Not every app follows these.</string>
     <string name="display_open_mode">How it opens</string>
-    <string name="display_dashboard">Dashboard window</string>
-    <string name="display_expanded">Full screen</string>
-    <string name="display_immersive">Full screen, hide rail</string>
-    <string name="display_temporary">Temporary window</string>
-    <string name="display_keep_alive">Keep the app running after its temporary window closes</string>
-    <string name="display_keep_alive_detail">If the app supports it.</string>
     <string name="display_alerts">Alerts</string>
-    <string name="display_banner">Banner</string>
+    <string name="display_banner">Shown</string>
     <string name="display_silent">Silent</string>
     <string name="display_muted">Muted</string>
 
@@ -42,7 +34,6 @@
     <string name="display_reset_profile">Reset to defaults</string>
 
     <!-- What an app's row in App defaults says was changed. -->
-    <string name="display_changed_keep_alive">Keeps running</string>
     <string name="display_changed_rate">%1$d fps</string>
     <string name="display_changed_density">%1$d dpi</string>
 </resources>
