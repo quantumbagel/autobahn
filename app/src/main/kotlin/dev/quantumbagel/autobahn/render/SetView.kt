@@ -100,6 +100,21 @@ internal class SetActions(
     val holdSet: (Int) -> Unit,
     /** The app the knob holds. A press on a set, or on New set, puts it there. */
     val taken: DeskApp? = null,
+) {
+    companion object {
+        /** Does what [latest] does by then, and stays the same meanwhile: nothing in the set view is composed again for it. */
+        fun of(taken: DeskApp?, latest: () -> SetActions) = SetActions(
+            visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
+            newSet = { latest().newSet() }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
+            holdSet = { latest().holdSet(it) }, taken = taken,
+        )
+    }
+}
+
+/** What the set view shows. [current] is the set on screen: closed, the view must not follow that while the sets move. */
+@Immutable
+internal class SetsSeen(
+    val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<PaneContent>>, val carry: Carry?,
 )
 
 internal const val HEAD_DP = 60.0
@@ -178,19 +193,20 @@ internal fun androidx.compose.ui.graphics.GraphicsLayerScope.stripped(strip: Str
 
 /** Everything from afar, except for the windows themselves: which set is where, their icons, and the apps beside them. */
 @Composable
-internal fun SetView(
-    strip: Strip, plan: FarPlan, run: AppRun, apps: DeskApps, sets: List<AppSet>, plates: Map<Int, List<PaneContent>>, images: DashboardImages, carry: Carry?,
-    actions: SetActions, target: Double, modifier: Modifier = Modifier,
-) {
+internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, actions: SetActions, target: Double, modifier: Modifier = Modifier) {
+    val plan = shown.plan
+    val run = shown.run
+    val sets = shown.sets
+    val carry = shown.carry
     val title = stringResource(R.string.sets_view)
     // The knob starts on the set that is on screen, and goes back to where it was when this closes.
     val here = remember { FocusRequester() }
     val inside = remember { FocusRequester() }
-    if (strip.open) FocusSurface(here, inside)
+    if (strip.open && strip.seen) FocusSurface(here, inside)
     Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
-        for (set in sets) key(set.id) { SetMarks(set, plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here) }
+        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here) }
         Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null))
-        if (strip.listing) OpenApps(strip, plan, run, apps.all.filter { it.open }, images, carry, actions)
+        if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
     }
 }
@@ -198,16 +214,16 @@ internal fun SetView(
 /** The outline of the set you are in, what a press on a picture does, and beside it the icons and the button that closes it. */
 @Composable
 private fun SetMarks(
-    set: AppSet, contents: List<PaneContent>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
+    set: AppSet, here: Boolean, contents: List<PaneContent>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
     focus: FocusRequester,
 ) {
     val palette = LocalPalette.current
-    val here = set.id == strip.current
     val title = setTitle(set, contents)
     val w = plan.content.width * plan.small
     val h = plan.content.height * plan.small
     val outline = palette.onSurface.toColor()
     fun Modifier.follow(beside: Boolean) = graphicsLayer {
+        if (!strip.seen) return@graphicsLayer // Kept out of sight, it does not move along with the sets.
         val spot = strip.spot(set.id, plan)
         val more = spot.scale / plan.small
         transformOrigin = TransformOrigin(0f, 0f)
@@ -346,6 +362,7 @@ internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp = RectDp(
  * the run off.
  */
 private fun Modifier.beside(strip: Strip, plan: FarPlan, run: AppRun): Modifier = graphicsLayer {
+    if (!strip.seen) return@graphicsLayer
     val z = strip.zoom.value.coerceIn(0.0, 1.0)
     val straight = plan.upright && !strip.open && run.sets > 1 && strip.run.value > run.sets / 2
     val s = mix(1.0, plan.small, z)

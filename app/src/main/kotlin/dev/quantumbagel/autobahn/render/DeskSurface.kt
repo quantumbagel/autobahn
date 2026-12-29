@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -82,6 +83,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -464,38 +466,65 @@ fun DeskSurface(
                             }
                             Box(Modifier.layoutId(model.content).pointerInput(Unit) { detectTapGestures { see(false) } })
                         }
-                        if (interactive && strip.seen) SetView(
-                            strip, plan, run, apps, if (bare) emptyList() else sets,
-                            remember(sets, aim) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }, environment.images, hand,
-                            SetActions(
-                                visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
-                                closeSet = { send(EditIntent.CloseSet(it)) },
-                                app = { if (!onOwn(it.key)) open(it.content) },
-                                closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
-                                newSet = {
-                                    byKnob?.let { return@SetActions put(it, null) }
-                                    strip.picking = !strip.picking
-                                    strip.listing = false
-                                },
-                                list = { open ->
-                                    strip.picking = false
-                                    strip.listing = open
-                                    strip.rows.set(0.0)
-                                    strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
-                                },
-                                sets = { strip.run.to(0.0) },
-                                holdApp = { if (!it.own) byKnob = it },
-                                // Held on a set, it goes one place down, and from the last to the first.
-                                holdSet = { key ->
-                                    val to = (strip.index(key) + 1) % strip.order.size
-                                    strip.reorder(key, to)
-                                    strip.show(key, plan)
-                                    send(EditIntent.MoveSet(key, to))
-                                },
-                                taken = byKnob,
-                            ),
-                            if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
-                        )
+                        if (interactive) {
+                            // It takes many frames' time to make, so it is made once, while nothing moves, and stays, out of sight while it is
+                            // closed. Then it follows what it shows only when nothing moves either.
+                            val version = remember(doc, apps, plan) { Any() }
+                            var calm by remember { mutableStateOf<Any?>(null) }
+                            if (calm !== version) LaunchedEffect(version) {
+                                snapshotFlow { strip.away || desk.run != null }.collectLatest { moves ->
+                                    if (moves) return@collectLatest
+                                    delay(CALM_MS)
+                                    calm = version
+                                }
+                            }
+                            val shown = remember { Shown() }
+                            val seen = strip.seen
+                            if (seen || (calm === version && shown.version !== version)) {
+                                val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
+                                shown.version = version
+                                shown.sets = remember(plan, run, apps, bare, sets, current, plates, hand) { SetsSeen(plan, run, apps, if (bare) emptyList() else sets, current, plates, hand) }
+                            }
+                            val latest by rememberUpdatedState(
+                                SetActions(
+                                    visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
+                                    closeSet = { send(EditIntent.CloseSet(it)) },
+                                    app = { if (!onOwn(it.key)) open(it.content) },
+                                    closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
+                                    newSet = {
+                                        byKnob?.let { return@SetActions put(it, null) }
+                                        strip.picking = !strip.picking
+                                        strip.listing = false
+                                    },
+                                    list = { open ->
+                                        strip.picking = false
+                                        strip.listing = open
+                                        strip.rows.set(0.0)
+                                        strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
+                                    },
+                                    sets = { strip.run.to(0.0) },
+                                    holdApp = { if (!it.own) byKnob = it },
+                                    // Held on a set, it goes one place down, and from the last to the first.
+                                    holdSet = { key ->
+                                        val to = (strip.index(key) + 1) % strip.order.size
+                                        strip.reorder(key, to)
+                                        strip.show(key, plan)
+                                        send(EditIntent.MoveSet(key, to))
+                                    },
+                                ),
+                            )
+                            val taken = byKnob
+                            val actions = remember(taken) { SetActions.of(taken) { latest } }
+                            shown.sets?.let {
+                                SetView(
+                                    strip, it, environment.images, actions, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
+                                    if (seen) Modifier else Modifier.clearAndSetSemantics { }.outOfReach().layout { measurable, constraints ->
+                                        val view = measurable.measure(constraints)
+                                        layout(view.width, view.height) { view.place(0, -2 * view.height) }
+                                    },
+                                )
+                            }
+                        }
                         pull?.let { out ->
                             if (!out.held && out.by.target == 0.0 && !out.by.moving) SideEffect { pull = null }
                             PulledWindow(out, environment.images, out.seat.outcome.words(resources) { if (it == out.id) named(out.content) else name(it) }, stringResource(R.string.where_alone))
@@ -578,6 +607,15 @@ private val LINE_TARGET = 60.dp
 /** An edit the document takes shows long before this, also behind the pictures the apps are resized under. */
 private const val REFUSED_MS = 2_000L
 private const val SETTLED_MS = 420L
+
+/** So long after the last movement or edit, another is not likely to have begun already. */
+private const val CALM_MS = 700L
+
+/** What the set view was given last, and which [version] of it. */
+private class Shown {
+    var version: Any? = null
+    var sets: SetsSeen? = null
+}
 
 /** Places each child at exactly the pixels of the rectangle that is its `layoutId`, so neighbours share their edges. */
 @Composable

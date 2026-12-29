@@ -182,6 +182,8 @@ internal class Strip(private val glides: Glides) {
     fun sweep() {
         for (id in stands.keys.filter { it !in order && stands[it]?.on?.moving == false }) stands.remove(id)
         if (leap != null && !focus.moving) leap = null
+        // It opens with all apps, which take longest to make: they are there before that.
+        if (zoom.value == 0.0 && zoom.target == 0.0) listing = false
     }
 
     /** From set [from] to [key] at [speed], in sets a second. */

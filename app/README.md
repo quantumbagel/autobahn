@@ -55,7 +55,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 | `DeskLines`, `DeskSizes` | A line as a control, and the drawings a press on it brings out |
 | `DeskEdge` | The six places, and Undo |
 | `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each set remembers. Shared with `HomeController` |
-| `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view |
+| `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view, which is kept composed out of sight while it is closed |
 | `Carry`, `Pull` | An app in the hand, and one that is pulled out of the edge |
 | `Pictures` | How apps looked last. In memory only, and empty while the phone is locked |
 
