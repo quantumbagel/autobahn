@@ -17,9 +17,26 @@ class AppPaneController {
     val isShownElsewhere: Boolean get() = view?.isShownElsewhere == true
     val displayId: Int get() = view?.displayId ?: -1
 
-    /** Prepare a transient in-memory cover for the next change of size. */
-    suspend fun prepareResize(animate: Boolean, pivotX: Float, pivotY: Float) {
-        view?.resizeCover?.prepare(animate, pivotX, pivotY)
+    /**
+     * Prepare a transient in-memory cover for the next change of size. With [inPlace] the picture keeps its size and stays at the side
+     * [pivotX] and [pivotY] name (0 the start or top, 1 the other); otherwise it fills the window.
+     */
+    suspend fun prepareResize(animate: Boolean, pivotX: Float, pivotY: Float, inPlace: Boolean = false) {
+        view?.resizeCover?.prepare(animate, pivotX, pivotY, inPlace)
+    }
+
+    /**
+     * A picture of the app as it is now, at most [longest] pixels long, for the caller to keep in memory only. Null when the app protects
+     * its screen, is not on screen or cannot be copied.
+     */
+    suspend fun picture(longest: Int): android.graphics.Bitmap? = view?.resizeCover?.picture(longest)
+
+    /**
+     * Show only this part of the app, in the view's own pixels; null shows all of it. A clip in the host's window cuts its hole there but
+     * not the app's surface behind it, which would show through a neighbour's.
+     */
+    fun crop(part: android.graphics.Rect?) {
+        view?.crop(part)
     }
 
     /** Cancel only an unused copy, never uncover an earlier resize still in progress. */

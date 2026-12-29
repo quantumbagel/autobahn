@@ -26,6 +26,9 @@ internal class ResizeCover(
     private var picture: Bitmap? = null
     private var cropX = 0.5f
     private var cropY = 0.5f
+
+    /** How many of the view's pixels one of [picture]'s stands for, while it stays exactly where it was; null: it fills the window. */
+    private var still: Float? = null
     private var field: Int? = null
     private var animator: ValueAnimator? = null
     private var armed = false
@@ -39,7 +42,7 @@ internal class ResizeCover(
 
     /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
      * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
-    suspend fun prepare(animate: Boolean, pivotX: Float, pivotY: Float) {
+    suspend fun prepare(animate: Boolean, pivotX: Float, pivotY: Float, inPlace: Boolean = false) {
         if (!isAttachedToWindow || !source.isShown || host.cover != null) return
         val mine = if (showing) epoch else ++epoch
         fade = animate
@@ -57,6 +60,7 @@ internal class ResizeCover(
                     }
                 }
                 if (epoch != mine || protected()) copy?.recycle() else picture = copy
+                still = (1 / factor).toFloat().takeIf { inPlace }
             }
         }
         if (epoch != mine) return
@@ -115,7 +119,7 @@ internal class ResizeCover(
         if (!showing) return
         canvas.drawColor(field ?: host.look.background)
         val image = picture ?: return
-        val scale = maxOf(width.toFloat() / image.width, height.toFloat() / image.height)
+        val scale = still ?: maxOf(width.toFloat() / image.width, height.toFloat() / image.height)
         val w = image.width * scale
         val h = image.height * scale
         val x = (width - w) * cropX
@@ -195,6 +199,19 @@ internal class ResizeCover(
         previous = null
         // The render thread may still reference a drawn bitmap. Drop ownership rather than recycling it under HWUI.
         redact()
+    }
+
+    /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied. */
+    suspend fun picture(longest: Int): Bitmap? {
+        if (protected() || host.paneState !is PaneState.Interactive || host.cover != null) return null
+        val factor = minOf(1.0, longest.toDouble() / maxOf(source.width, source.height, 1))
+        return withTimeoutOrNull(160) {
+            suspendCancellableCoroutine { continuation ->
+                copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
+                    if (continuation.isActive) continuation.resume(it) else it?.recycle()
+                }
+            }
+        }?.takeUnless { protected() }
     }
 
     private fun copy(w: Int, h: Int, result: (Bitmap?) -> Unit) {

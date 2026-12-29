@@ -9,9 +9,11 @@ import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
@@ -144,11 +146,13 @@ class AppPaneTracker(
     fun running(number: Int): AppPaneSlot? = keyOf(number)?.let(current::get)
 
     /**
-     * Follows [doc], the current layout [on] that display; null when it has none any more. Returns whether the slots
-     * changed (`:core` settles superseded panes itself, so no report becomes due).
+     * Follows [doc], what is open [on] that display: on screen, in another set or resting; null when it has none any more.
+     * [closing] was closed a moment ago and is kept until that can't be undone any more. Returns whether the slots changed
+     * (`:core` settles superseded panes itself, so no report becomes due).
      */
-    fun follow(doc: ScreenDocument?, on: AppDisplay = AppDisplay.PHONE): Boolean {
-        layouts[on] = doc?.layout?.panes.orEmpty().mapNotNull { p ->
+    fun follow(doc: ScreenDocument?, on: AppDisplay = AppDisplay.PHONE, closing: List<Pane> = emptyList()): Boolean {
+        val open = doc?.openPanes.orEmpty()
+        layouts[on] = (open + closing.filter { c -> open.none { it.id == c.id || it.content == c.content } }).mapNotNull { p ->
             (p.content as? PaneContent.App)?.takeIf { it.mode == HostingMode.EMBEDDED }?.let { p.id to it }
         }.toMap()
         val before = slots(on)

@@ -209,6 +209,14 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         visibility = GONE
     }
     internal val resizeCover = ResizeCover(this, surfaceView) { session?.isProtected != false }
+
+    /** Shows only [part] of the app, in this view's pixels; null shows all of it. See [AppPaneController.crop]. */
+    fun crop(part: android.graphics.Rect?) {
+        // The app's surface may be smaller than this view (insets), and is cropped in its own pixels.
+        val own = part?.let { android.graphics.Rect(it).apply { offset(-surfaceView.left, -surfaceView.top) } }
+        if (own != surfaceView.clipBounds) surfaceView.clipBounds = own
+    }
+
     private val watcher = FrameWatcher(
         surfaceView,
         acceptUniform = { session?.topComponent?.substringBefore('/') == session?.intendedPackage },
