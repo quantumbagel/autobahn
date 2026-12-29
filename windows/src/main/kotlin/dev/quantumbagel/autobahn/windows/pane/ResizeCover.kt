@@ -6,11 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import kotlin.coroutines.resume
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,8 +34,11 @@ internal class ResizeCover(
     private var armed = false
     private var fade = false
     private var epoch = 0
-    private var previous: IntArray? = null
-    private var matches = 0
+
+    /** The app as it was before, small, and how large its surface was then. */
+    private var before: IntArray? = null
+    private var oldWidth = 0
+    private var oldHeight = 0
     private val expire = Runnable { if (showing) reveal(++epoch) else clear() }
     var showing = false
         private set
@@ -50,6 +53,9 @@ internal class ResizeCover(
         cropY = pivotY
         if (!showing) {
             picture = null
+            before = null
+            oldWidth = source.width
+            oldHeight = source.height
             if (!protected() && host.paneState is PaneState.Interactive) {
                 val factor = minOf(1.0, 1536.0 / maxOf(source.width, source.height, 1))
                 val copy = withTimeoutOrNull(160) {
@@ -59,7 +65,10 @@ internal class ResizeCover(
                         }
                     }
                 }
-                if (epoch != mine || protected()) copy?.recycle() else picture = copy
+                if (epoch != mine || protected()) copy?.recycle() else {
+                    picture = copy
+                    before = copy?.let(::small)
+                }
                 still = (1 / factor).toFloat().takeIf { inPlace }
             }
         }
@@ -100,8 +109,6 @@ internal class ResizeCover(
 
     private fun opaque() {
         showing = true
-        previous = null
-        matches = 0
         animator?.cancel()
         animator = null
         paint.alpha = 255
@@ -130,6 +137,7 @@ internal class ResizeCover(
     fun resized(event: PaneEvent.Resized) {
         if (!showing || source.width != event.width || source.height != event.height) return
         val mine = ++epoch
+        val rules = CoverRules(before, wider = event.width > oldWidth, higher = event.height > oldHeight)
         fun probe() {
             if (mine != epoch) return
             if (host.paneState !is PaneState.Interactive || source.holder.surfaceFrame.width() != event.width ||
@@ -138,9 +146,10 @@ internal class ResizeCover(
                 return
             }
             if (protected()) return reveal(mine)
-            copy(64, 40) { sample ->
+            copy(CoverRules.WIDE, CoverRules.HIGH) { sample ->
                 if (mine == epoch) {
-                    if (sample != null && settled(sample) && host.paneState is PaneState.Interactive) reveal(mine)
+                    val ready = sample != null && rules.ready(brightness(sample), SystemClock.uptimeMillis())
+                    if (ready && host.paneState is PaneState.Interactive) reveal(mine)
                     else postOnAnimation { probe() }
                 }
                 sample?.recycle()
@@ -150,20 +159,16 @@ internal class ResizeCover(
     }
 
     // PixelCopy alone can return an old frame stretched into a new surface, a black band, or a WM
-    // transition. Look for repeated, populated frames after the companion confirms the new window.
-    private fun settled(sample: Bitmap): Boolean {
-        val pixels = IntArray(64 * 40)
-        sample.getPixels(pixels, 0, 64, 0, 0, 64, 40)
-        for (i in pixels.indices) {
-            val c = pixels[i]
-            pixels[i] = ((c shr 16 and 255) + (c shr 8 and 255) * 2 + (c and 255)) / 4
-        }
-        val old = previous
-        previous = pixels
-        val filled = (0 until 40).any { pixels[it * 64] > 12 } && (0 until 40).any { pixels[it * 64 + 63] > 12 } &&
-            (0 until 64).any { pixels[it] > 12 } && (0 until 64).any { pixels[pixels.lastIndex - it] > 12 }
-        matches = if (filled && old != null && pixels.indices.count { abs(pixels[it] - old[it]) > 10 } < 16) matches + 1 else 0
-        return matches >= 2
+    // transition. CoverRules looks for the app's own frames after the companion confirms the new window.
+    private fun brightness(sample: Bitmap): IntArray {
+        val pixels = IntArray(CoverRules.WIDE * CoverRules.HIGH)
+        sample.getPixels(pixels, 0, CoverRules.WIDE, 0, 0, CoverRules.WIDE, CoverRules.HIGH)
+        return CoverRules.brightness(pixels)
+    }
+
+    private fun small(image: Bitmap): IntArray {
+        val scaled = Bitmap.createScaledBitmap(image, CoverRules.WIDE, CoverRules.HIGH, true)
+        return brightness(scaled).also { if (scaled !== image) scaled.recycle() }
     }
 
     private fun reveal(mine: Int) {
@@ -203,7 +208,7 @@ internal class ResizeCover(
         animator = null
         armed = false
         showing = false
-        previous = null
+        before = null
         // The render thread may still reference a drawn bitmap. Drop ownership rather than recycling it under HWUI.
         redact()
     }
