@@ -399,6 +399,7 @@ class HomeController(
         car = null
         carEditor = null
         closing.remove(AppDisplay.CAR)?.wait?.cancel()
+        touched.remove(AppDisplay.CAR)
         appPanes.clearFocus(AppDisplay.CAR)
         carUi.update(::shared)
         sync()
@@ -458,7 +459,7 @@ class HomeController(
             is SurfaceIntent.AppPaneTouched -> {
                 // Keyboard focus follows the touch; `:windows`' pane view sends the one focus request of the gesture
                 // itself (a second one from here doubled every focus move and every declined-input report).
-                appPanes.touched(intent.pane, on)
+                if (appPanes.touched(intent.pane, on)) touched[on] = touched[on].orEmpty() - intent.pane + intent.pane
                 publishFocus()
                 talkHook?.manualTakeover(intent.pane, fromCar)
             }
@@ -794,6 +795,9 @@ class HomeController(
 
     private val closing = HashMap<AppDisplay, Closing>()
 
+    /** The open apps that were touched on each display, the latest last. */
+    private val touched = HashMap<AppDisplay, List<PaneId>>()
+
     /**
      * The edge offers Undo for what has opened, closed or changed place, for a few seconds. An app that was closed is kept until then, so
      * that it comes back as it was.
@@ -899,6 +903,7 @@ class HomeController(
     }
 
     private fun clearFocus() {
+        touched.remove(AppDisplay.of(fromCar))
         appPanes.clearFocus(AppDisplay.of(fromCar))
         publishFocus()
     }
@@ -918,11 +923,12 @@ class HomeController(
     private fun follow(editor: ScreenEditor?, on: AppDisplay) {
         val live = editor?.live
         appPanes.follow(live, on, closing[on]?.panes.orEmpty())
+        val shown = live?.layout?.shownPanes.orEmpty().map { it.id }.filter { live?.fullscreen == null || it == live.fullscreen }
         // Back and the keyboard must not go to an app nobody can see.
-        val focused = appPanes.focused(on) ?: return
-        val full = live?.fullscreen
-        val shown = live?.layout?.shownPanes.orEmpty().any { it.id == focused }
-        if (!shown || (full != null && focused != full)) appPanes.clearFocus(on)
+        if (appPanes.focused(on).let { it != null && it !in shown }) appPanes.clearFocus(on)
+        // Where it is seen again, they go to the one touched last there. The other display's app keeps them.
+        touched[on] = touched[on].orEmpty().filter { id -> live?.openPanes.orEmpty().any { it.id == id } }
+        if (AppDisplay.entries.all { appPanes.focused(it) == null }) touched[on]?.lastOrNull { it in shown }?.let { appPanes.touched(it, on) }
     }
 
     private fun publish(ui: MutableStateFlow<HomeUiState>, editor: ScreenEditor) {

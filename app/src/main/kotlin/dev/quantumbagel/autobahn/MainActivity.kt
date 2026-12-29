@@ -50,8 +50,9 @@ class MainActivity : ComponentActivity() {
             return finish()
         }
         OneDashboard.stays(this)
-        // Behind Home there is nothing to go back to. Added first, so everything else is asked before it.
-        if (isHome) onBackPressedDispatcher.addCallback(this) {}
+        // Behind Home there is nothing to go back to. Otherwise Back leaves Autobahn running: finishing closes every app in its
+        // windows, and Android spares only an activity that the launcher's icon started. Added first, so it is asked last.
+        onBackPressedDispatcher.addCallback(this) { if (!isHome) moveTaskToBack(true) }
         askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             pending?.invoke(granted)
             pending = null

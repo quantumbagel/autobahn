@@ -218,6 +218,16 @@ class AppPanesTest {
         assertNull(f.state.sheet)
         assertEquals(1, f.appCalls.size)
 
+        // From another set Back must not reach it. In its own set again, it is still the one that was touched last.
+        val own = f.state.document!!.sets.current
+        f.send(EditIntent.NewSet(PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")), ShellIntent.Back)
+        runCurrent()
+        assertNull(f.state.focusedApp)
+        assertEquals(1, f.appCalls.size)
+        f.send(EditIntent.VisitSet(own))
+        runCurrent()
+        assertEquals(clock, f.state.focusedApp)
+
         // Home always returns to Home: focus is cleared and Back no longer goes to the app.
         f.send(SurfaceIntent.RailTapped(RailItem.Home), ShellIntent.Back)
         runCurrent()
