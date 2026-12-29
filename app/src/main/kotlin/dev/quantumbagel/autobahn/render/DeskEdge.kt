@@ -107,12 +107,14 @@ data class EdgeState(
 
 /** Where each place is on the strip [bounds], which is on the display's side or, not [vertical], along its foot or head. */
 internal fun edgePlaces(bounds: RectDp, vertical: Boolean): Map<EdgePlace, RectDp> {
-    val long = if (vertical) bounds.height else bounds.width
+    // Along the foot of a phone the glass has round corners.
+    val clear = if (vertical) 0.0 else CORNER_DP
+    val long = (if (vertical) bounds.height else bounds.width) - 2 * clear
     val parts = if (vertical) EdgePlace.entries.map { minOf(SIDE_DP, (long - BREATH_DP) / 6) }
     else BAR_DP.map { it * minOf(1.0, long / BAR_DP.sum()) }
     return EdgePlace.entries.associateWith { place ->
         val i = place.ordinal
-        val from = if (place.said) parts.take(i).sum() else long - parts.drop(i).sum()
+        val from = clear + if (place.said) parts.take(i).sum() else long - parts.drop(i).sum()
         if (vertical) RectDp(bounds.x, bounds.y + from, bounds.width, parts[i]) else RectDp(bounds.x + from, bounds.y, parts[i], bounds.height)
     }
 }
@@ -296,6 +298,7 @@ internal fun AppFace(packageName: String, images: DashboardImages, size: Dp, mod
 
 private const val SIDE_DP = 96.0
 private const val BREATH_DP = 24.0
+private const val CORNER_DP = 10.0
 
 /** Along the foot of a phone the places are as wide as what they hold. */
 private val BAR_DP = listOf(60.0, 68.0, 78.0, 62.0, 60.0, 62.0)

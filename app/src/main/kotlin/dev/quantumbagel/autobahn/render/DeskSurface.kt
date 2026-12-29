@@ -116,6 +116,8 @@ fun DeskSurface(
     onFar: (Boolean) -> Unit = {},
     onUndo: () -> Unit = {},
     memory: DeskMemory = remember { DeskMemory() },
+    /** The phone is locked, so its apps are covered. */
+    locked: Boolean = false,
 ) {
     val doc = state.document
     val model = remember(doc, profile) { environment.mapper.build(doc, profile) }
@@ -123,6 +125,7 @@ fun DeskSurface(
     val desk = remember(profile.widthPx, profile.heightPx, profile.densityDpi, model.rail.dock) { Desk(memory = memory) }
     val strip = remember(desk) { Strip(desk.glides) }
     val pictures = remember { Pictures() }
+    SideEffect { if (pictures.locked != locked) pictures.locked = locked }
     val rules = remember(doc, profile) { plans.rules(doc, profile) }
     val sets = doc.allSets
     val standings = remember(doc, profile, desk) {

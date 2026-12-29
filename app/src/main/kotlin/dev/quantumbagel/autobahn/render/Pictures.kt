@@ -44,14 +44,22 @@ internal class Pictures {
 
     private val taken = mutableStateMapOf<PaneId, Picture>()
 
+    /** While the phone is locked its apps can't be seen, and neither can what they looked like. */
+    var locked = false
+        set(value) {
+            field = value
+            if (value) taken.clear()
+        }
+
     operator fun get(id: PaneId): Picture? = taken[id]
 
     /** Pictures of the apps in [views] now, for those whose width [widthOf] knows. */
     suspend fun take(views: Map<PaneId, AppPaneController>, widthOf: (PaneId) -> Double?) = coroutineScope {
+        if (locked) return@coroutineScope
         views.toMap().map { (id, view) ->
             async {
                 val width = widthOf(id) ?: return@async
-                view.picture(LONGEST_PX)?.let { taken[id] = Picture(it.asImageBitmap(), width) }
+                view.picture(LONGEST_PX)?.takeIf { !locked }?.let { taken[id] = Picture(it.asImageBitmap(), width) }
             }
         }.awaitAll()
     }
