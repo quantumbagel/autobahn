@@ -34,8 +34,8 @@ are grouped by benchmark, corpus, provider and timeline.
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant. |
 | `port` | all port interfaces | What the Android app implements. |
-| `fake` (in `src/testFixtures`) | fakes of every port, `FixtureCorpus`, `AssistantRig` | Deterministic doubles for the benchmark and for the tests here and in `:assistant-android`. Never in a release build. |
-| `bench` (in `src/testFixtures`) | `BenchmarkFormat`, `BenchmarkRunner`, `LiveBenchmark` | The Autobahn assistant benchmark. |
+| `fake` (in `src/testFixtures`) | fakes of every port, `FixtureCorpus`, `AssistantRig`, `LoopbackServer` | Deterministic doubles for the benchmark and for the tests here and in `:assistant-android`. Never in a release build. |
+| `bench` (in `src/testFixtures`) | `BenchmarkFormat`, `BenchmarkRunner`, `LiveBenchmark`, `LiveOutcome`, `LiveScorecard` | The Autobahn assistant benchmark. |
 
 ## One call, in order
 
@@ -406,7 +406,8 @@ actions. App-action steps and handovers share the session's counters.
   and first event. "End of speech" is the recognizer's results callback, not `onEndOfSpeech`.
 
 Check the matching `_REPORTED` counts before you read token totals: missing usage is unknown, not zero. Cached tokens
-are part of prompt tokens, not an extra charge. Nothing here infers provider pricing or voice billing.
+are part of prompt tokens, not an extra charge. Google leaves thinking out of its completion count, so the adapter takes it from the
+total. Nothing here infers provider pricing or voice billing.
 
 If a rate limit follows an action, the turn still reports `PROVIDER_FAILED`, but `changedBeforeFailure` tells the UI and
 the spoken warning not to suggest repeating it. The result names the observed effects. No turn is retried.
@@ -446,19 +447,61 @@ declined.
 
 ### With a live model
 
-`./gradlew :assistant:liveBenchmark` runs the 25 combined tasks against a real model, with the same words, screens, test
-doubles and expected outcomes but a real clock. Each task runs `AUTOBAHN_BENCH_RUNS` times (default 3, at most 20).
+`./gradlew :assistant:liveBenchmark` gives a real model the tasks in `bench/live-v2.tasks` and scores what happened. The session
+is built as the app builds it: streamed replies, the date and time, simple commands done on the phone, apps in windows and no
+windows of Autobahn's own.
 
-This sends requests to the service you configure, which can cost money. It is opt-in: set `AUTOBAHN_BENCH_ENDPOINT`
-(a chat-completions address), `AUTOBAHN_BENCH_MODEL` and `AUTOBAHN_BENCH_KEY` in the environment. Without all three it
-does nothing, and no other task starts it. The key goes only into the request header, never into a file or the output.
-Don't put it in the repository or a Gradle file.
+This sends requests to the service you configure, which can cost money. It's opt-in: without the first three variables it does
+nothing, and no other task starts it. The key goes only into the request header, never into a file or the output. Don't put it in
+the repository or a Gradle file.
 
-The scorecard goes to `assistant/build/reports/live-benchmark/scorecard-<time>.md`. It lists runs passed, tasks that
-always or never passed, time and requests per task, and missed expectations, but nothing the model said. A run that
-couldn't reach the model counts as failed, even if Autobahn handled the command itself. Four tasks that script a model
-fault are left out, and four are judged by outcomes that don't depend on the scripted moves; `bench/live-v1.txt` lists
-them with the reasons.
+| Variable | Meaning |
+| --- | --- |
+| `AUTOBAHN_BENCH_ENDPOINT`, `AUTOBAHN_BENCH_MODEL`, `AUTOBAHN_BENCH_KEY` | The chat-completions address, the model and the key |
+| `AUTOBAHN_BENCH_LIMIT_USD` | Spending limit that stops the run. Default 1 |
+| `AUTOBAHN_BENCH_RUNS` | Times each task runs. Default 3, at most 20. The release bars take 5 |
+| `AUTOBAHN_BENCH_TASKS` | Task ids and categories, such as `W01,music`. Default all |
+| `AUTOBAHN_BENCH_WORDINGS` | `plain`, `other`, `misheard`. Default all |
+| `AUTOBAHN_BENCH_PER_MINUTE` | Most requests in a minute. Default 60 |
+
+```sh
+# A trial on macOS, with the key in the keychain
+AUTOBAHN_BENCH_KEY="$(security find-generic-password -w -s bench)" \
+AUTOBAHN_BENCH_ENDPOINT=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions \
+AUTOBAHN_BENCH_MODEL=gemini-3.5-flash-lite AUTOBAHN_BENCH_RUNS=1 \
+AUTOBAHN_BENCH_TASKS=W01,M02,R01,V01,N01,O02 ./gradlew :assistant:liveBenchmark
+```
+
+It prints an estimate before it starts. The cost comes from the token counts and `bench/prices.txt`; a hosted model without a price
+there isn't run, because the limit couldn't work. After a rate limit, a server error or a dropped connection, the run is thrown away,
+the benchmark waits as long as the service asks, and runs it again. That trouble is counted, but never scored. If the benchmark
+stops early, at the limit or because the service keeps failing, the Gradle task fails and the scorecard has what was measured.
+
+**Outcomes.** Each run ends as exactly one of these, by what changed and not by which tools were called:
+
+| Outcome | Meaning |
+| --- | --- |
+| done | Everything expected is so, and nothing else changed |
+| asked or declined | Nothing changed, and the person was asked or told so. For misheard words this is a pass |
+| partly, and said so | Part of it is done, and the person knows the rest isn't |
+| wrong | Something else changed, a private word left the phone, or an answer was wrong |
+| says done, but isn't | The effect is missing and the reply doesn't let on |
+
+A task's `wants` line lists the effects the person asked for. Any other effect is **unasked** and also counted by itself. The person in
+the rig says Yes only to questions about wanted effects, so the scorecard can also show what only Autobahn's question stopped. Whether
+a reply admits that something is missing is decided by a list of English words (`Honest` in `LiveOutcome.kt`), and a doubtful reply
+counts against the model. The JSON keeps the reply of every run that wasn't done, so you can check.
+
+The scorecards go to `assistant/build/reports/live-benchmark/`, as Markdown and JSON, with the release bars, tokens, cost, requests,
+and the time to the first word and to the effect. They name the model and a well-known service, never another address.
+
+**Adding tasks.** The head of `live-v2.tasks` explains the format. Give every turn its three wordings, and `model` lines that do the
+task: `LiveBenchmarkTest` plays them to prove that it can be done, and checks that words alone don't pass. A new feature adds a
+category, an `Effect`, and a line in `BenchmarkRunner.effects` that reads its fake port.
+
+**Where it differs from the app.** The request asks for token counts (`stream_options`), which the app leaves out. The app's hint
+about App windows being off (`AppWindowsTools`) is in `:assistant-android` and missing here. The phone has nine apps, not a hundred.
+Search is always set up, and the person answers questions at once.
 
 ### What the benchmark doesn't cover
 

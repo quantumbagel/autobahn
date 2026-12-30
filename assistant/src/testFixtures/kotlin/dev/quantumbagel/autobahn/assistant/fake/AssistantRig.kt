@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.rail.RailCommands
@@ -130,6 +131,12 @@ class AssistantRig(
     /** What a rule's action says about the display it was asked for on. */
     actionPlace: Map<String, String> = emptyMap(),
     savedPlaces: List<SavedPlace> = emptyList(),
+    /** The windows Autobahn draws itself. The app has none; tests have some that need no app. */
+    val tiles: TileRegistry = TestTiles.registry(),
+    /** What a reset goes back to. */
+    defaultScreen: List<String> = listOf("tile:clock", "tile:media"),
+    /** The person's date, time and language, as the app tells the model; null: it isn't told. */
+    hereAndNow: () -> HereAndNow? = { null },
 ) {
     /** The phone is locked or its screen is off; null: apps can show. */
     var phoneAway: PhoneAway? = null
@@ -144,7 +151,6 @@ class AssistantRig(
     val signals: SignalRegistry = SignalRegistry.standard()
     val signalStore = SignalStore(signals, vehicleClock)
     val monitor = DrivingMonitor(signalStore, vehicleClock)
-    val tiles: TileRegistry = TestTiles.registry()
     val apps = FakeAppCatalog(FixtureCorpus.apps(corpus.apps))
     val paneRuntime = PaneRuntime(clock)
     val paneHost = SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, paneRuntime) { pkg ->
@@ -172,7 +178,7 @@ class AssistantRig(
         if (answer.allowed) DrivingVerdict.Allowed else DrivingVerdict.Restricted(answer.message)
     }
     val editor = ScreenEditor(
-        screenStore, tiles, clock, { profile }, driving, capability, defaults = { Screens.row(listOf("tile:clock", "tile:media")) },
+        screenStore, tiles, clock, { profile }, driving, capability, defaults = { Screens.row(defaultScreen) },
     )
     val dashboard = DashboardHost(
         editor, tiles, { profile }, paneRuntime, paneHost,
@@ -211,7 +217,7 @@ class AssistantRig(
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
-        permissions, memory, metrics, limits = limits, media = media, savedPlaces = this.savedPlaces,
+        permissions, memory, metrics, limits = limits, media = media, now = hereAndNow, savedPlaces = this.savedPlaces,
         player = player, offline = { offline }, asking = { asking },
     )
     val navigator = FakeRailNavigator()

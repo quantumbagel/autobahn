@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package dev.quantumbagel.autobahn.assistant.android.integration
+package dev.quantumbagel.autobahn.assistant.fake
 
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import kotlinx.serialization.json.JsonObject

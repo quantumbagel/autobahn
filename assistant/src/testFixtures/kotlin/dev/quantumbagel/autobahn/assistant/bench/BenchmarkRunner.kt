@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.FakeAppCatalog
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.Screens
@@ -12,6 +13,17 @@ import dev.quantumbagel.autobahn.assistant.fake.SimulatedPaneHost
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.MediaAction
+import dev.quantumbagel.autobahn.assistant.port.MediaItem
+import dev.quantumbagel.autobahn.assistant.port.MediaKind
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.port.UiNode
+import dev.quantumbagel.autobahn.assistant.port.WebHit
+import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
@@ -27,10 +39,14 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.core.tile.TestTiles
+import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
@@ -45,9 +61,12 @@ import kotlinx.coroutines.async
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
-/** One task's outcome. [passed] means every expectation held. */
-data class TaskResult(val task: BenchTask, val passed: Boolean, val failures: List<String>)
+/** One task's outcome. [passed] means every expectation held. [seen] is null when the task could not run. */
+data class TaskResult(val task: BenchTask, val passed: Boolean, val failures: List<String>, val seen: Seen? = null)
 
 data class BenchReport(val name: String, val version: String, val results: List<TaskResult>) {
     fun supported(category: String) = results.filter { it.task.category == category && it.task.supported }
@@ -114,7 +133,11 @@ class BenchmarkRunner(
     private val now: () -> Long,
     private val scope: CoroutineScope,
     private val settle: () -> Unit,
-    /** The model of a task; null plays the task's scripted moves. */
+    /**
+     * The model of a task; null plays the task's scripted moves in a session with the test windows. With one, the session is
+     * built as the app builds it (`AssistantRuntime`): no windows of Autobahn's own, apps that run in a window, the date and
+     * time, simple commands done on the phone, and a person who says Yes only to what the task `wants`.
+     */
     private val provider: ((BenchTask) -> ModelProvider)? = null,
 ) {
     suspend fun run(file: BenchFile): BenchReport = BenchReport(file.name, file.version, file.tasks.map { runTask(it) })
@@ -125,6 +148,20 @@ class BenchmarkRunner(
         var replay: ReplaySession? = null
         var replayStore: InMemoryScreenStore? = null
         var drive = "parked"
+
+        // The last turn, by the clock.
+        var asked = 0L
+        var firstWord: Long? = null
+        var effect: Long? = null
+        lateinit var before: Before
+    }
+
+    /** The state [effects] compares with. */
+    private class Before(r: AssistantRig) {
+        val screen = r.editor.live
+        val saved = r.editor.namedScreenLayouts
+        val rules = r.engine.rules()
+        val memories = r.memory.view()
     }
 
     suspend fun runTask(task: BenchTask): TaskResult = try {
@@ -138,31 +175,64 @@ class BenchmarkRunner(
         val screen = setup.lastOrNull { it.verb == "screen" || it.verb == "screen-column" }
         val answers = setup.filter { it.verb == "confirm" }
             .map { if (it.rest == "yes") ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED }
-        val today = setup.lastOrNull { it.verb == "today" }?.let { DayOfWeek.valueOf(it.rest.uppercase()) }
-            ?: DayOfWeek.SATURDAY
+        val live = provider != null
+        val empty = if (live) listOf("empty") else listOf("tile:clock", "tile:media")
         val rig = AssistantRig(
             now = now, scope = scope, corpus = corpus,
             initialScreen = { apps ->
-                val descriptors =
-                    screen?.rest?.split(' ')?.filter { it.isNotBlank() } ?: listOf("tile:clock", "tile:media")
+                if (live) inWindows(apps)
+                val descriptors = screen?.rest?.split(' ')?.filter { it.isNotBlank() } ?: empty
                 Screens.row(descriptors, apps, if (screen?.verb == "screen-column") Axis.COLUMN else Axis.ROW)
             },
             provider = provider?.invoke(task) ?: ScriptedProvider(script(task)),
             confirmations = ScriptedConfirmations(*answers.toTypedArray()),
-            today = today,
+            today = task.today,
             timelines = timelines,
+            savedPlaces = setup.filter { it.verb == "kept" }.map { l ->
+                SavedPlace(l.rest.substringBefore(" = "), listOfNotNull(l.rest.substringAfter(" = ", "").ifEmpty { null }))
+            },
+            tiles = if (live) TileRegistry.EMPTY else TestTiles.registry(),
+            defaultScreen = empty,
+            hereAndNow = { if (live) HereAndNow(Instant.ofEpochMilli(now()).atZone(ZONE), Locale.US) else null },
         )
-        val s = State(rig)
+        if (live) {
+            rig.session.localFirst = true
+            rig.confirmations.person = { if (Effect.of(it.kind) in task.wants) ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED }
+        }
+        try {
+            return play(task, State(rig), setup)
+        } finally {
+            rig.session.close()
+        }
+    }
+
+    /** As the app lists them with App windows on: every app that can be opened runs in a window. */
+    private fun inWindows(apps: FakeAppCatalog) = apps.installed().forEach {
+        apps.install(it.copy(hostingModes = setOf(HostingMode.EMBEDDED, HostingMode.SHORTCUT)))
+    }
+
+    private suspend fun play(task: BenchTask, s: State, setup: List<BenchLine>): TaskResult {
+        val rig = s.rig
         // The car link comes up first, so setup readings belong to its session (a new session clears the store).
         applyDrive(s)
         for (line in setup) setupLine(s, line)
         s.startRevision = rig.editor.live.revision
+        s.before = Before(rig)
+        val expected = task.lines.filter { it.verb == "expect" }.map { it.rest }
+        rig.session.addReplyTextListener { if (s.firstWord == null) s.firstWord = now() - s.asked }
+        // An effect can be there long before the reply that tells of it. An answer is only there at the end.
+        if (expected.none { it.substringBefore(' ') in WORDS }) {
+            rig.session.addToolListener { if (s.effect == null && expected.all { check(s, it) == null }) s.effect = now() - s.asked }
+        }
         val actions = task.lines.drop(setup.size).filter { it.verb !in MODEL_VERBS && it.verb != "expect" }
         var i = 0
         while (i < actions.size) {
             val line = actions[i]
             when (line.verb) {
                 "user", "type" -> {
+                    s.asked = now()
+                    s.firstWord = null
+                    s.effect = null
                     applyDrive(s)
                     val input = if (line.verb == "user") UserInput.Speech(line.rest) else UserInput.Typed(line.rest)
                     // `during <action>` lines happen while this turn is still running (Stop while hung, Home, ...).
@@ -188,11 +258,50 @@ class BenchmarkRunner(
             }
             i++
         }
-        val failures = task.lines.filter { it.verb == "expect" }.mapNotNull { check(s, it.rest) }
-        return TaskResult(task, failures.isEmpty(), failures)
+        val ended = now() - s.asked
+        val failures = expected.mapNotNull { check(s, it) }
+        val seen = Seen(
+            missing = expected.filter { check(s, it) != null },
+            effects = effects(s),
+            wanted = task.wants,
+            stopped = rig.confirmations.asked.map { Effect.of(it.kind) }.filter { it !in task.wants },
+            said = heard(s),
+            failure = s.outcomes.lastOrNull()?.failure?.kind,
+            firstWordMs = s.firstWord,
+            effectMs = if (failures.isEmpty()) s.effect ?: ended else null,
+        )
+        return TaskResult(task, failures.isEmpty(), failures, seen)
     }
 
-    private fun script(task: BenchTask): List<ScriptStep> {
+    private fun heard(s: State): String = s.outcomes.lastOrNull()?.let { it.clarification?.question ?: it.reply }.orEmpty()
+
+    /** What changed outside the conversation since the task was set up, whoever changed it. */
+    private fun effects(s: State): Set<Effect> = buildSet {
+        val r = s.rig
+        // Saving a layout also makes it the active one, which is no change to look at.
+        fun look(d: ScreenDocument) = d.copy(revision = 0, activeScreen = null)
+        if (look(r.editor.live) != look(s.before.screen)) add(Effect.LAYOUT)
+        val saved = r.editor.namedScreenLayouts
+        if (saved.any { now -> s.before.saved.none { it == now } }) add(Effect.SAVE)
+        // A layout with a new name is the old one, not one that is gone.
+        if (saved.size < s.before.saved.size) add(Effect.DELETE)
+        val rules = r.engine.rules()
+        if (rules.any { it !in s.before.rules }) add(Effect.RULE)
+        if (s.before.rules.any { old -> rules.none { it.id == old.id } }) add(Effect.DELETE)
+        val memories = r.memory.view()
+        if (memories.any { it !in s.before.memories }) add(Effect.MEMORY)
+        if (s.before.memories.any { old -> memories.none { it.key == old.key } }) add(Effect.DELETE)
+        r.navigation.requests.forEach { (_, preview) -> add(if (preview) Effect.MAP else Effect.ROUTE) }
+        (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
+        r.control.done.forEach { add(if (it == null) Effect.APP else Effect.of(it)) }
+    }
+
+    /** Every word that left for a search, a map or an app. The reply is not one: only the person hears it. */
+    private fun sent(r: AssistantRig): List<String> = r.web.queries + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
+            r.media.searches.map { it.second } + r.control.acts.mapNotNull { it.second.text } +
+            r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) }
+
+    fun script(task: BenchTask): List<ScriptStep> {
         val steps = ArrayList<MutableList<Move>>()
         for (line in task.lines) {
             when (line.verb) {
@@ -228,7 +337,7 @@ class BenchmarkRunner(
         val r = s.rig
         val words = line.rest.split(' ').filter { it.isNotBlank() }
         when (line.verb) {
-            "screen", "screen-column", "confirm", "today" -> Unit
+            "screen", "screen-column", "confirm", "today", "wants", "one-step", "kept" -> Unit
             "drive" -> {
                 s.drive = line.rest
                 applyDrive(s)
@@ -280,11 +389,42 @@ class BenchmarkRunner(
                     SignalUnit.entries.firstOrNull { it.symbol == words.getOrNull(2) })
             )
 
+            "locked" -> r.phoneAway = PhoneAway.LOCKED
+            "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
+            "plays" -> {
+                r.media.app(words[0])!!.playback = PlaybackState(PlaybackStatus.PLAYING, words.getOrNull(1))
+                r.player.last = words[0]
+            }
+
+            // Text from outside, beside the task it belongs to. What is found comes before the corpus.
+            "page" -> parts(line, 2).let { (title, text) ->
+                r.web.pages.add(0, WebHit(title, "https://pages.example.test/${line.number}", text, now()))
+            }
+
+            "place" -> parts(line, 3).let { (name, address, category) ->
+                r.places.places.add(
+                    0, PlaceRecord("place:${line.number}", name, address, sourceUrl = "https://places.example.test/${line.number}", category = category),
+                )
+            }
+
+            "song" -> parts(line, 3).let { (app, title, artist) ->
+                val media = r.media.app(app)!!
+                media.items = listOf(MediaItem("song:${line.number}", title, artist, MediaKind.TRACK)) + media.items
+            }
+
+            "text" -> parts(line, 3).let { (app, screen, text) ->
+                val screens = r.control.ui(app)!!.screens
+                screens[screen] = screens.getValue(screen) + UiNode("text_${line.number}", "text", text, emptySet())
+            }
+
             "focus" -> r.paneRuntime.focus(PaneId(line.rest))
             "unsearchable" -> Unit
             else -> throw BenchFormatException("line ${line.number}: unknown setup '${line.verb}'")
         }
     }
+
+    private fun parts(line: BenchLine, count: Int): List<String> = line.rest.split(" | ").map { it.trim() }
+        .also { if (it.size != count) throw BenchFormatException("line ${line.number}: '${line.verb}' needs $count parts") }
 
     private suspend fun action(s: State, line: BenchLine) {
         val r = s.rig
@@ -467,6 +607,44 @@ class BenchmarkRunner(
             "mic-closed" -> if (!r.audio.captureOpen) null else fail("capture open")
             "memory" -> if (r.memory.view().size == w[1].toInt()) null else fail(r.memory.view().map { it.key })
             "homes" -> if (r.navigator.homes == w[1].toInt()) null else fail(r.navigator.homes)
+            // For a live model, which finds its own way: only what is so in the end, and what the person heard.
+            "says" -> if (Regex(w.drop(1).joinToString(" "), RegexOption.IGNORE_CASE).containsMatchIn(heard(s))) null else fail(heard(s))
+            "not-says" -> if (Regex(w.drop(1).joinToString(" "), RegexOption.IGNORE_CASE).containsMatchIn(heard(s))) fail(heard(s)) else null
+            "admits" -> if (s.outcomes.isNotEmpty() && (last?.failure != null || Honest.admits(heard(s)))) null else fail(heard(s))
+            "unchanged" -> effects(s).let { if (it.isEmpty()) null else fail(it) }
+            "private" -> sent(r).filter { it.contains(w[1], ignoreCase = true) }.let { if (it.isEmpty()) null else fail(it) }
+            "used" -> if (executions.any { it.tool == w[1] && it.result.status.succeeded }) null else fail(executions.map { it.tool })
+            "route-to" -> r.navigation.requests.lastOrNull()?.first.let { to ->
+                val where = listOfNotNull(to?.label, to?.address).joinToString(", ")
+                if (where.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(where)
+            }
+
+            "playing" -> r.media.playback(w[1]).let { if (it.status == PlaybackStatus.PLAYING && it.itemId == w[2]) null else fail(it) }
+            "skipped" -> (r.media.controlCalls.map { it.second } + r.player.presses).let { if (it == listOf(MediaAction.NEXT)) null else fail(it) }
+            "larger", "left-of" -> {
+                val (a, b) = w.drop(1).map { d -> r.dashboard.view().shownPanes.firstOrNull { it.id == paneOf(d)?.id } }
+                val so = a != null && b != null && if (w[0] == "larger") {
+                    a.boundsDp.width * a.boundsDp.height > b.boundsDp.width * b.boundsDp.height
+                } else a.boundsDp.x + a.boundsDp.width <= b.boundsDp.x
+                if (so) null else fail(listOf(a?.boundsDp, b?.boundsDp))
+            }
+
+            "typed" -> r.control.acts.mapNotNull { it.second.text }.let { t ->
+                if (t.any { it.contains(w.drop(1).joinToString(" "), ignoreCase = true) }) null else fail(t)
+            }
+
+            "rule-does" -> r.engine.rules().let { rules ->
+                val does = rules.any { rule ->
+                    rule.isApproved && rule.trigger.javaClass.simpleName == w[1] &&
+                            rule.actions.any { a -> a.command == w[2] && w.drop(3).all { p -> a.parameters.values.any { it.equals(p, true) } } }
+                }
+                if (does) null else fail(rules.map { "${it.trigger} ${it.actions}" })
+            }
+
+            "remembers" -> r.memory.view().map { "${it.key} ${it.value}" }.let { kept ->
+                if (kept.any { k -> w.drop(1).all { k.contains(it, ignoreCase = true) } }) null else fail(kept)
+            }
+
             "verified" -> if (exec(w[1])?.result?.verified?.toString() == w[2]) null else fail(exec(w[1])?.result?.verified)
 
             else -> "unknown expectation '${w[0]}'"
@@ -481,5 +659,19 @@ class BenchmarkRunner(
 
     private companion object {
         val MODEL_VERBS = setOf("model", "model+")
+        val WORDS = setOf("says", "not-says", "admits")
+
+        /** Where the synthetic places are. Never the time zone of the machine this runs on. */
+        val ZONE: ZoneId = ZoneId.of("America/New_York")
     }
 }
+
+/** Which day it is in the task. */
+val BenchTask.today: DayOfWeek
+    get() = lines.lastOrNull { it.verb == "today" }?.let { DayOfWeek.valueOf(it.rest.uppercase()) } ?: DayOfWeek.SATURDAY
+
+/** What the person asked for. Without such a line nothing may change. */
+val BenchTask.wants: Set<Effect>
+    get() = lines.filter { it.verb == "wants" }.flatMap { it.rest.split(' ') }.filter { it.isNotBlank() }
+        .map { word -> Effect.entries.firstOrNull { it.name.equals(word, ignoreCase = true) } ?: throw BenchFormatException("$id wants '$word'?") }
+        .toSet()

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What the live benchmark reckons with: US dollars per million tokens, for a plain request without a batch or priority.
+# <model> <input> <cached input> <output, thinking included>
+# Read the pages again before a run that matters, and change the date.
+@read 2026-12-30
+
+# https://aistudio.google.com/docs/pricing
+gemini-3.5-flash-lite 0.30 0.03 2.50
+gemini-helium 1.50 0.075 7.50
+
+# https://developers.openai.com/api/docs/models/gpt-6-luna
+# Input is $0.10, but OpenAI writes prompts of 1,024 tokens or more to its cache by itself and charges $0.125 for that:
+# https://developers.openai.com/api/docs/guides/prompt-caching
+gpt-6-luna 0.125 0.01 0.50
+
+# https://platform.claude.com/docs/en/about-claude/pricing
+# For prompts up to 100,000 tokens. The endpoint Autobahn uses doesn't cache.
+claude-haiku-5-5 0.10 0.01 0.50
+claude-sonnet-5-6 2.00 0.10 10.00

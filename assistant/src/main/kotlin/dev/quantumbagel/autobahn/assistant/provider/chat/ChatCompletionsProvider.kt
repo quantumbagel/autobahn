@@ -360,13 +360,18 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         }
     }
 
-    /** The counts in a body's or a chunk's `usage`; only JSON integers count. */
+    /**
+     * The counts in a body's or a chunk's `usage`; only JSON integers count. Google leaves thinking out of
+     * `completion_tokens` but has it in the total, and charges for it: what the total has beyond the prompt was generated.
+     */
     private fun usage(root: JsonObject): ModelUsage? {
         val usage = root["usage"] as? JsonObject ?: return null
         fun JsonObject.tokens(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
+        val prompt = usage.tokens("prompt_tokens")
+        val generated = usage.tokens("total_tokens")?.let { total -> prompt?.let { total - it } }
         return ModelUsage(
-            usage.tokens("prompt_tokens"),
-            usage.tokens("completion_tokens"),
+            prompt,
+            listOfNotNull(usage.tokens("completion_tokens"), generated).maxOrNull(),
             (usage["prompt_tokens_details"] as? JsonObject)?.tokens("cached_tokens"),
         )
     }

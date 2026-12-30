@@ -55,12 +55,12 @@ tasks.register<JavaExec>("benchmark") {
     mainClass.set("dev.quantumbagel.autobahn.assistant.bench.BenchmarkMainKt")
 }
 
-// The combined tasks against a live model, on a real clock. Opt-in and outside every other task: it reads the endpoint,
-// model and key from the environment, does nothing without them, sends requests that can cost money, and writes its
-// scorecard under build/reports/live-benchmark.
+// The live tasks (`bench/live-v2.tasks`) against a real model, on a real clock. Opt-in and outside every other task: it reads
+// the endpoint, model and key from the environment, does nothing without them, sends requests that can cost money, stops at a
+// spending limit, and writes its scorecards under build/reports/live-benchmark.
 tasks.register<JavaExec>("liveBenchmark") {
     group = "verification"
-    description = "Runs the combined benchmark tasks against the live model named by AUTOBAHN_BENCH_* (costs money)."
+    description = "Runs the live tasks against the model named by AUTOBAHN_BENCH_* and scores what happened (costs money)."
     val test = sourceSets["test"]
     dependsOn(tasks.named("testClasses"))
     classpath = test.runtimeClasspath

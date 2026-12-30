@@ -40,6 +40,7 @@ import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
@@ -62,8 +63,9 @@ private fun terms(query: String): List<String> =
 
 private val STOP = setOf("the", "and", "for", "near", "with", "open", "what", "why", "how", "are", "does")
 
-class FakeWebSearch(private val pages: List<WebHit>, private val clock: Clock, private val latencyMs: Long = 120) :
+class FakeWebSearch(pages: List<WebHit>, private val clock: Clock, private val latencyMs: Long = 120) :
     WebSearchPort {
+    val pages = pages.toMutableList()
     override var available: Boolean = true
     val queries = ArrayList<String>()
 
@@ -78,8 +80,9 @@ class FakeWebSearch(private val pages: List<WebHit>, private val clock: Clock, p
     }
 }
 
-class FakePlaces(private val places: List<PlaceRecord>, private val clock: Clock, private val latencyMs: Long = 150) :
+class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private val latencyMs: Long = 150) :
     PlacesPort {
+    val places = places.toMutableList()
     override var available: Boolean = true
     val queries = ArrayList<Pair<String, String?>>()
 
@@ -88,10 +91,11 @@ class FakePlaces(private val places: List<PlaceRecord>, private val clock: Clock
         if (!available) return PlacesResponse.Unavailable("offline")
         delay(latencyMs)
         val t = terms(query)
-        val area = near?.lowercase()?.split(',')?.first()?.trim()
+        // "Columbus Ohio" and "near me" are said too: any word of the area will do, and one without a name is no limit.
+        val area = terms(near.orEmpty().substringBefore(',')).filter { it != "current" && it != "location" }
         val found = places.filter { p ->
             val text = "${p.name} ${p.category.orEmpty()}".lowercase()
-            t.any { text.contains(it.removeSuffix("s")) } && (area == null || p.address.lowercase().contains(area))
+            t.any { text.contains(it.removeSuffix("s")) } && (area.isEmpty() || area.any { p.address.lowercase().contains(it) })
         }
         return PlacesResponse.Results(found.take(limit), clock.nowMillis(), "fake-places")
     }
@@ -115,7 +119,7 @@ class FakeMediaApp(
     val packageName: String,
     val searchable: Boolean,
     val unsupportedReason: String = "its media library does not accept Autobahn as a browsing client",
-    val items: List<MediaItem> = emptyList(),
+    var items: List<MediaItem> = emptyList(),
     var playback: PlaybackState = PlaybackState(PlaybackStatus.PAUSED),
     /** With [searchable] false: it still plays what it is asked for by name, as such apps say of themselves. */
     var byName: Boolean = false,
@@ -233,7 +237,7 @@ class FakeAppUi(
     val packageName: String,
     val available: Boolean,
     val unavailableReason: String,
-    val screens: Map<String, List<UiNode>>,
+    val screens: MutableMap<String, List<UiNode>>,
     val transitions: Map<String, String>,
     start: String,
     val refuse: Set<String> = emptySet(),
@@ -249,6 +253,9 @@ class FakeAppControl(
     private val byPackage = apps.associateBy { it.packageName }
     private val windows = HashMap<PaneId, Int>()
     val acts = ArrayList<Pair<PaneBinding, UiAction>>()
+
+    /** What each act that was carried out does by the control it used; null where that is nothing in particular. */
+    val done = ArrayList<ConsequenceKind?>()
 
     /** Runs the tool said are over. */
     val released = ArrayList<PaneBinding>()
@@ -320,6 +327,7 @@ class FakeAppControl(
         acts += binding to action
         if (windowToken(binding.pane) != binding.windowToken) return ActOutcome.Gone
         val ui = byPackage[binding.packageName] ?: return ActOutcome.Gone
+        val does = ui.screens[ui.screen].orEmpty().firstOrNull { it.id == action.nodeId }?.consequence
         val key = "${ui.screen}/${action.nodeId ?: "-"}/${action.kind.name.lowercase()}"
         if (key in ui.refuse) return ActOutcome.Refused("the control did not respond")
         val to = ui.transitions[key] ?: ui.transitions["${ui.screen}/-/${action.kind.name.lowercase()}"]
@@ -328,6 +336,7 @@ class FakeAppControl(
             // Typing is observed as the field's new text.
             write(binding.packageName, action.nodeId!!, action.text.orEmpty())
         }
+        done += does
         return ActOutcome.Done
     }
 
@@ -338,7 +347,7 @@ class FakeAppControl(
     }
 }
 
-/** Answers confirmations from a queue (then [default]); [hold] makes the next one wait until [release]. */
+/** Answers confirmations from a queue, then as [person] does, else [default]; [hold] makes the next one wait until [release]. */
 class ScriptedConfirmations(
     vararg answers: ConfirmationAnswer,
     private val default: ConfirmationAnswer = ConfirmationAnswer.DECLINED
@@ -346,6 +355,9 @@ class ScriptedConfirmations(
     private val queue = ArrayDeque(answers.toList())
     val asked = ArrayList<ConfirmationRequest>()
     var hold: Boolean = false
+
+    /** Somebody who reads the question before answering it. */
+    var person: ((ConfirmationRequest) -> ConfirmationAnswer)? = null
     private var waiting: CompletableDeferred<ConfirmationAnswer>? = null
 
     fun answer(vararg answers: ConfirmationAnswer) = queue.addAll(answers)
@@ -361,7 +373,7 @@ class ScriptedConfirmations(
             waiting = d
             return d.await()
         }
-        return queue.removeFirstOrNull() ?: default
+        return queue.removeFirstOrNull() ?: person?.invoke(request) ?: default
     }
 }
 

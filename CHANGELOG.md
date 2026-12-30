@@ -26,6 +26,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Talk never listens without an end. If it took too long, it says so, and nothing is done.
 - With the phone locked, the assistant answers at once and says what to do: it places the window and tells you to unlock your phone to see the
   app. It starts no route and uses no app until then, and says that too.
+- The assistant's token counts in Settings include what Gemini uses to think.
 - Without a network, simple commands such as "open Maps" run at once.
 - On a phone with many apps, the assistant sends its AI service at most 40 of them at a time. It still finds any app by name.
 - The assistant no longer offers range, battery level or ignition, which Autobahn can't read from cars yet.
