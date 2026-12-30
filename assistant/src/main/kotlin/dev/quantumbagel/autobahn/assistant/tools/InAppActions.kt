@@ -37,6 +37,11 @@ object InAppActions {
         "enviar", "responder", "compartir", "publicar", "invitar", "invia", "rispondi", "condividi", "pubblica", "invita",
         "compartilhar", "convidar", "versturen", "verzenden", "stuur", "antwoorden", "delen", "uitnodigen",
     )
+    /** Those of [MESSAGE] that send, whatever the app. */
+    private val SEND = setOf(
+        "send", "post", "publish", "tweet", "senden", "envoyer", "publier", "enviar", "publicar", "invia", "pubblica", "versturen",
+        "verzenden", "stuur",
+    )
     private val CALL = setOf(
         "call", "dial", "ring", "facetime", "anrufen", "appeler", "llamar", "chiama", "ligar", "bellen",
     )
@@ -120,6 +125,9 @@ object InAppActions {
             else -> null
         }
     }
+
+    /** Pressing a button that says this sends what was written. Others with a word for messages may only open a place to write. */
+    fun sends(label: String?): Boolean = words(label).any { it in SEND }
 
     /**
      * The consequence of doing [kind] on [node] (null for Back), or null when it is benign. [typed] is the text of a

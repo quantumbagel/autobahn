@@ -60,7 +60,7 @@ internal class WorkflowRunner(
         workflow: Workflow,
         text: String?,
         execute: suspend (String, JsonObject) -> ToolExecution,
-        approveTyping: suspend (String) -> Boolean,
+        approveTyping: suspend (app: String, question: String) -> Boolean,
     ): WorkflowRun {
         // The tool trims what it types, so the person is asked about the trimmed text too.
         val typed = text?.trim().orEmpty()
@@ -135,7 +135,7 @@ internal class WorkflowRunner(
     private inner class Replay(
         private val text: String,
         private val execute: suspend (String, JsonObject) -> ToolExecution,
-        private val approveTyping: suspend (String) -> Boolean,
+        private val approveTyping: suspend (app: String, question: String) -> Boolean,
     ) {
         private val editor = dashboard.editor
 
@@ -253,7 +253,7 @@ internal class WorkflowRunner(
             fun fieldIn(execution: ToolExecution): ResultItem? =
                 if (execution.reports(run, app, window, emptyList())) execution.textField() else null
             val into = fieldIn(looked) ?: return untouched("The app doesn't show exactly one text field.")
-            if (!approveTyping(question(app))) return Stop("You said no, so nothing was typed.", declined = true)
+            if (!approveTyping(app, question(app))) return Stop("You said no, so nothing was typed.", declined = true)
 
             // The question may have been open for long. Without an app this only continues the run, and fails if it ended.
             lost(app)?.let { return it }
@@ -290,7 +290,7 @@ internal class WorkflowRunner(
             val into = shown.searchField()
                 ?: return untouched("The app doesn't show exactly one search field that can be submitted.", had)
             lost(app, had)?.let { return it }
-            if (!approveTyping(searchQuestion(app))) return Stop("You said no. ${had ?: "Nothing was typed."}", declined = true)
+            if (!approveTyping(app, searchQuestion(app))) return Stop("You said no. ${had ?: "Nothing was typed."}", declined = true)
 
             lost(app, had)?.let { return it }
             val again = execute(APP_ACTION, obj("op" to "inspect"))

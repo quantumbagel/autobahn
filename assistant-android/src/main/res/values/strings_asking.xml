@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Assistant, When to ask: what the assistant asks about before it does it. -->
+<resources>
+    <string name="assistant_asking_title">When to ask</string>
+    <string name="assistant_asking_now">Now: %1$s</string>
+    <string name="assistant_asking_first">Ask first</string>
+    <string name="assistant_asking_first_detail">It asks before everything listed below.</string>
+    <string name="assistant_asking_lasting">Ask only for what can’t be undone</string>
+    <string name="assistant_asking_lasting_detail">It plays music, resets the layout, turns on automations and remembers things without asking. You can take those back.</string>
+    <string name="assistant_asking_never">Don’t ask</string>
+    <string name="assistant_asking_never_detail">It does what your request needs, including sending, calling and deleting.</string>
+    <string name="assistant_asking_custom">Custom</string>
+    <string name="assistant_asking_always">Always up to you: spending money, passwords, Android’s permission questions and imported automations.</string>
+
+    <!-- One switch per topic under this heading. On: it asks. -->
+    <string name="assistant_asking_before">Ask before</string>
+    <string name="assistant_asking_messages">Sending a message</string>
+    <string name="assistant_asking_messages_detail">Replies and posts too. If it typed words you didn’t say, it always asks.</string>
+    <string name="assistant_asking_calls">Calling someone</string>
+    <string name="assistant_asking_calls_detail">If it typed a name or number you didn’t say, it always asks.</string>
+    <string name="assistant_asking_routes">Starting a route</string>
+    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on.</string>
+    <string name="assistant_asking_playback">Playing something you didn’t ask for</string>
+    <string name="assistant_asking_new_apps">Using an app for the first time</string>
+    <string name="assistant_asking_new_apps_detail">If off, it can use any app it needs, and what it reads on that app’s screen goes to your provider. The app then stays allowed. If you turn one off in App permissions, it asks about that one again.</string>
+    <string name="assistant_asking_app_deletions">Deleting inside apps</string>
+    <string name="assistant_asking_app_deletions_detail">Also typing over text that’s already there.</string>
+    <string name="assistant_asking_saved_layouts">Deleting or replacing a saved layout</string>
+    <string name="assistant_asking_lost">This can’t be undone.</string>
+    <string name="assistant_asking_layout_reset">Resetting the layout</string>
+    <string name="assistant_asking_layout_reset_detail">Closes every app and set. One Undo brings them back.</string>
+    <string name="assistant_asking_new_automations">Turning on an automation</string>
+    <string name="assistant_asking_new_automations_detail">If off, a new one can run before you’ve seen what it does. You can turn it off or delete it under Automations.</string>
+    <string name="assistant_asking_automation_deletions">Deleting an automation</string>
+    <string name="assistant_asking_remembering">Remembering something new</string>
+    <string name="assistant_asking_remembering_detail">A preference or a workflow. You can remove it under Memory.</string>
+    <string name="assistant_asking_forgetting">Forgetting something it remembers</string>
+    <string name="assistant_asking_forgetting_detail">Also putting something else in its place. This can’t be undone.</string>
+
+    <string name="assistant_asking_steps">Steps inside apps</string>
+    <string name="assistant_asking_steps_detail">Buttons such as OK or Save, buttons without a name, and typing words you didn’t say. Autobahn can’t always tell what a button does, so one of these can also send or delete something.</string>
+    <string name="assistant_asking_steps_every">Every step</string>
+    <string name="assistant_asking_steps_once">Once per task</string>
+    <string name="assistant_asking_steps_once_detail">One yes covers more steps like it in the same app, until the task is done.</string>
+
+    <string name="assistant_asking_unasked">When it doesn’t ask</string>
+    <string name="assistant_asking_locked">Also while the phone is locked</string>
+    <string name="assistant_asking_locked_detail">If off, it asks about everything while the phone is locked or its screen is off, because anyone in the car could be talking.</string>
+
+    <!-- App permissions, while new apps are not asked about -->
+    <string name="assistant_asking_apps_note">You chose not to be asked about new apps, so each one is allowed here when it’s first used. If you turn one off, the assistant asks about it again.</string>
+</resources>

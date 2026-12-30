@@ -49,9 +49,10 @@ are grouped by benchmark, corpus, provider and timeline.
    - `AVAILABILITY`: the capability is switched on and its port is present.
    - `APP_PERMISSION`: the per-app control grant. Denied by default, asked for once at the point of need (see below).
    - `CONFIRMATION`: a `CONSEQUENTIAL` call names its `Assessment.consequence`, or states in `noConsequenceBecause` why it
-     has none this time. The gate refuses one that does neither. Every question goes through `Gate.confirm` to
-     `ConfirmationPort`, with text built in code that says exactly what will happen. The user answers by touch or a spoken
-     yes or no; the model can't answer. Pressing Talk doesn't cancel a waiting confirmation.
+     has none this time. The gate refuses one that does neither. Every question goes through `Gate.confirm`, which first
+     looks whether the user wants to be asked ([When to ask](#when-to-ask)), and then to `ConfirmationPort`, with text built
+     in code that says exactly what will happen. The user answers by touch or a spoken yes or no; the model can't answer.
+     Pressing Talk doesn't cancel a waiting confirmation.
    - Availability and the grant are then checked again, since confirming takes time.
 5. **Execute** through `DrivingMonitor.guarded`, bounded by `toolTimeoutMs`. Driving state blocks nothing today:
    `:vehicle` permits every capability in every state. Layout tools submit `EditRequest`s with the call's request id and
@@ -62,7 +63,7 @@ are grouped by benchmark, corpus, provider and timeline.
    `data` envelope. A message that names an app, a layout or a display (`ToolResult.outsideWords`) goes into `data` too, and
    ids that aren't plain tokens are sent as hashes. App screen text is withheld unless that app's `SHARE_SCREEN` grant is on.
 
-**What needs confirmation:**
+**What needs confirmation,** unless the user [chose otherwise](#when-to-ask):
 
 - starting or previewing navigation the user didn't ask for (a preview also opens a map app)
 - starting any route that would end one already running
@@ -70,8 +71,8 @@ are grouped by benchmark, corpus, provider and timeline.
 - approving or deleting an automation, or deleting a named screen
 - saving under the name of a saved layout, which replaces it for good (a new name saves at once)
 - resetting the layout, which closes every app and set on that display and removes the pins (one Undo brings them back)
-- sending a message or spending money
-- remembering a preference
+- sending a message, calling or spending money
+- remembering a preference, and separately replacing or forgetting one: the question then says what is lost
 
 "Asked for" is a conservative check of the user's own words in this turn (`tools/PersonWords.kt`: English, plus the
 plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address
@@ -79,8 +80,12 @@ made of words the user said. Words it doesn't recognize lead to a question, neve
 
 Inside an app (`InAppActions`), opening a tab, a list row or the app's search doesn't ask, and neither does closing a
 popup. Menu and dialog entries, switches, and any label with a word for money, messages, calls, deletion or an account
-do. Enter (`submit`) runs without asking only in a search field. Password, payment and system-permission nodes are never
+do. Enter (`submit`) runs without asking only in a search field. Typing over text that is already in a field asks with both
+texts, except in a search field or over what the same run typed. Password, payment and system-permission nodes are never
 operated: the app-action run ends and hands over to the user.
+
+What was confirmed is what runs. If the layout, automation or preference named in a question is another one by the time of the
+yes, the call is refused.
 
 **Allowing an app.** The question (`ConsequenceKind.ALLOW_APP`) comes up when an app is first needed, and only if the
 app can be operated at all. A yes is the grant itself; it is saved and shown in settings. For `app_action` it also
@@ -96,11 +101,39 @@ aloud. Only Talk opens the microphone for the answer (`Microphone.talkForAnswer`
 turn and before its reply. An app that started playing is paused if it may be controlled, and the result says so either
 way. If playback can't be observed, the result says that once and doesn't claim silence.
 
+## When to ask
+
+The user can turn questions off by kind. `gate/Asking.kt` has the choices, `AskingPort` reads them, and `Gate.confirm` alone
+applies them, at every question, so a change counts at once. Without a choice the gate asks, as it does when the port
+throws.
+
+- `AskingTopic` groups the `ConsequenceKind`s into what a settings page shows. A kind in no topic can't be turned off. That
+  is `SPEND_MONEY`, and every new kind until somebody puts it into a topic. Choices are kept by kind, so a kind added to a
+  topic later asks until the user chooses again.
+- Most topics ask every time or never. `APP_STEPS` (`SUBMIT_IN_APP`, `UNCLASSIFIED_APP_ACTION`) has `ONCE_PER_TASK` too: one
+  yes covers more steps of these two kinds in the same app until the turn ends, and the question says so.
+- `AskingPreset.LASTING_ONLY` asks about what can't be taken back. Four topics can: playback, resetting the layout, a new
+  automation and a new preference or workflow. In-app steps can't, so it asks at every one.
+- A question that isn't asked isn't counted. Everything else stays: availability, grants, the checks before and after
+  `execute`, and the result. No tool knows about the choices.
+
+**It still asks:**
+
+- if `Consequence.always` is set, because what would be sent, or to whom, isn't in the user's words. `app_action` sets it once
+  it has typed something the user didn't say (`InAppActions.dictated`), for each step in that app that sends, calls or can't
+  be told from one, also in later turns, until a Send button was pressed;
+- if anything in `Consequence.also` asks. Enter outside a search field may send, so it asks if messages do;
+- while the phone is locked or its screen is off (`PhoneLockPort`), unless `AskingChoices.whileLocked`;
+- to allow an app, or its screen, that the user has allowed and turned off again (`AppPermissions.withdrawn`).
+
+With `ALLOW_APP` turned off, the first use of an app saves both grants, so its screen goes to the provider from then on.
+Whoever offers the choice has to say that.
+
 ## Ports the Android app implements
 
 `ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
-`PhoneLockPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+`PhoneLockPort`, `AskingPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
 `CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
 them. If a port is missing, `StandardTools.registry` leaves its tools out.

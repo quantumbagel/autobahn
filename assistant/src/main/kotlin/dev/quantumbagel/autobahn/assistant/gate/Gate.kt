@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -43,19 +44,30 @@ interface GrantStore {
 
     /** [packageName]'s grants after a change (an empty set when it has none). Called for every grant and revoke that changed something. */
     fun save(packageName: String, grants: Set<Grant>)
+
+    /** Whether the person had allowed [packageName] this and has taken it back since. */
+    fun withdrawn(packageName: String, grant: Grant): Boolean = false
 }
+
+/** What counts as taken back once the grants change from [before] to [now]. */
+fun Set<Grant>.withdrawnAfter(before: Set<Grant>, now: Set<Grant>): Set<Grant> = this + (before - now) - now
 
 /** A [GrantStore] in memory. [initial] seeds it, for a host that restores grants some other way. */
 class InMemoryGrantStore(initial: Map<String, Set<Grant>> = emptyMap()) : GrantStore {
     private val data = HashMap<String, Set<Grant>>(initial)
+    private val withdrawn = HashMap<String, Set<Grant>>()
 
     @Synchronized
     override fun load(): Map<String, Set<Grant>> = data.toMap()
 
     @Synchronized
     override fun save(packageName: String, grants: Set<Grant>) {
+        withdrawn[packageName] = withdrawn[packageName].orEmpty().withdrawnAfter(data[packageName].orEmpty(), grants)
         if (grants.isEmpty()) data.remove(packageName) else data[packageName] = grants.toSet()
     }
+
+    @Synchronized
+    override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in withdrawn[packageName].orEmpty()
 }
 
 /**
@@ -105,6 +117,10 @@ class AppPermissions(private val store: GrantStore = InMemoryGrantStore()) : Per
 
     fun granted(packageName: String, grant: Grant): Boolean =
         synchronized(lock) { grants[packageName]?.contains(grant) == true }
+
+    /** The person took this back, which holds also where they'd rather not be asked. In doubt they did. */
+    fun withdrawn(packageName: String, grant: Grant): Boolean =
+        runCatching { store.withdrawn(packageName, grant) }.getOrDefault(true)
 
     override fun controlGranted(packageName: String): Boolean = granted(packageName, Grant.CONTROL)
 
@@ -158,6 +174,9 @@ sealed interface GateVerdict {
  * no holds until the conversation ends or the person allows the app themselves. One that was allowed without its screen
  * (for a search of its library, say) is asked about once more when a call works from the screen; a no there stops nothing,
  * the app is then used without its text.
+ *
+ * **When to ask** ([asking]) is the person's choice by kind, and decided only here, in [confirm]. It leaves out the question
+ * and nothing else: every other check, the look at the effect and the report stay.
  */
 class Gate(
     private val switches: CapabilitySwitch,
@@ -169,6 +188,8 @@ class Gate(
     private val appName: (String) -> String = { it },
     /** A question came up, for a host that says it aloud. Null: it was answered or dropped. */
     private val onQuestion: (Consequence?) -> Unit = {},
+    private val asking: AskingPort = AskingPort.ALWAYS,
+    private val lock: PhoneLockPort = PhoneLockPort { null },
 ) {
     /** Confirmations currently waiting for the person (End clears them by cancelling the task). */
     @Volatile
@@ -177,6 +198,11 @@ class Gate(
 
     /** Where a spoken answer goes while a question waits. */
     private var spoken: CompletableDeferred<ConfirmationAnswer>? = null
+
+    /** A yes that answers later steps of [kinds] in [app] too, in the same task and while [choices] are what they were. */
+    private class Covered(val task: Long, val app: String, val kinds: Set<ConsequenceKind>, val choices: AskingChoices)
+
+    private var covered = emptyList<Covered>()
 
     /** Apps the person said no to in this conversation, or stopped allowing during it. */
     private val refused = HashSet<String>()
@@ -211,7 +237,7 @@ class Gate(
 
     private fun refusal(reason: String) = blocked(GateStage.APP_PERMISSION, ResultStatus.NOT_PERMITTED, reason)
 
-    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean): GateVerdict.Blocked? {
+    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long): GateVerdict.Blocked? {
         if (synchronized(refused) { app in refused }) {
             return refusal("You haven't allowed that app. You can in Assistant settings, App permissions.")
         }
@@ -221,7 +247,8 @@ class Gate(
         } else {
             "Let the assistant search and control $name?"
         }
-        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words))) {
+        val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && permissions.withdrawn(app, Grant.SHARE_SCREEN)
+        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)) {
             synchronized(refused) { refused += app }
             return refusal("You didn't allow that app. Nothing was done.")
         }
@@ -235,11 +262,12 @@ class Gate(
     }
 
     /** The app may be used, and a call works from its screen, which may not be shared. */
-    private suspend fun shareScreen(tool: Tool, app: String) {
+    private suspend fun shareScreen(tool: Tool, app: String, task: Long) {
         if (permissions.shareGranted(app) || synchronized(refused) { app in unshared }) return
         val name = appName(app)
         val words = "Let the assistant read $name's screen? What it reads there goes to your AI provider."
-        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words))) {
+        val withdrawn = permissions.withdrawn(app, Grant.SHARE_SCREEN)
+        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)) {
             synchronized(refused) { unshared += app }
             return
         }
@@ -250,7 +278,8 @@ class Gate(
         }
     }
 
-    suspend fun check(tool: Tool, assessment: Assessment, localWorkflow: Boolean = false): GateVerdict {
+    /** [task] tells one request of the person's from another, see [Asking.ONCE_PER_TASK]. */
+    suspend fun check(tool: Tool, assessment: Assessment, task: Long, localWorkflow: Boolean = false): GateVerdict {
         unavailable(tool)?.let { return it }
         // A mistake in the tool, found before anybody is asked anything: without the words there is no fair question.
         if (tool.sensitivity == Sensitivity.CONSEQUENTIAL && assessment.consequence == null &&
@@ -264,14 +293,14 @@ class Gate(
         // Local replay never asks to regain a revoked grant or to share anything with a model.
         notAllowed(assessment)?.let { app ->
             if (localWorkflow) return refusal("This workflow needs permission to control the app. Nothing was done there.")
-            allow(tool, app, assessment.readsScreen)?.let { return it }
+            allow(tool, app, assessment.readsScreen, task)?.let { return it }
         }
         if (!localWorkflow) {
-            assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it) }
+            assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
         }
         monitor.recheck()
         assessment.consequence?.let { consequence ->
-            if (!confirm(tool.name, consequence)) {
+            if (!confirm(tool.name, consequence, task)) {
                 return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, "Not confirmed. Nothing was done.")
             }
             // Approval cannot override a switch or grant revoked while the question was on screen.
@@ -281,11 +310,29 @@ class Gate(
         return GateVerdict.Pass
     }
 
+    /** What the person wants to be asked about now. What can't be read, and a locked phone unless they said so, asks. */
+    private fun choices(): AskingChoices {
+        val chosen = runCatching { asking.choices() }.getOrDefault(AskingChoices())
+        return if (chosen.whileLocked || lock.away() == null) chosen else AskingChoices()
+    }
+
     /**
-     * Asks through the confirmation port and counts it; a spoken answer ([answer]) counts as much as a touch, and the
-     * first of the two is it. Cancellation propagates (Stop and End dismiss the sheet).
+     * True without a question where the person wants none about this. Otherwise asks through the confirmation port and counts
+     * it; a spoken answer ([answer]) counts as much as a touch, and the first of the two is it. Cancellation propagates (Stop
+     * and End dismiss the sheet).
      */
-    suspend fun confirm(toolName: String, consequence: Consequence): Boolean {
+    suspend fun confirm(toolName: String, wanted: Consequence, task: Long): Boolean {
+        val choices = choices()
+        val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
+        fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
+        val anyway = wanted.always || wanted.also.any(::open)
+        if (!anyway && !open(wanted.kind)) return true
+        val once = wanted.app != null && !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK
+        val consequence = if (!once) wanted else wanted.copy(
+            whatWillHappen = wanted.whatWillHappen +
+                    " A yes also covers more steps like this in ${appName(wanted.app!!)} until this task is done.",
+            covers = wanted.covers + AskingTopic.APP_STEPS.kinds,
+        )
         metrics.confirmationAsked(consequence.kind)
         pendingConfirmations++
         val said = CompletableDeferred<ConfirmationAnswer>()
@@ -306,8 +353,14 @@ class Gate(
             if (spoken === said) spoken = null
             onQuestion(null)
         }
-        if (answer != ConfirmationAnswer.APPROVED) metrics.count(Counter.CONFIRMATIONS_DECLINED)
-        return answer == ConfirmationAnswer.APPROVED
+        if (answer != ConfirmationAnswer.APPROVED) {
+            metrics.count(Counter.CONFIRMATIONS_DECLINED)
+            return false
+        }
+        if (consequence.app != null && consequence.covers.isNotEmpty()) {
+            covered = covered.filter { it.task == task } + Covered(task, consequence.app, consequence.covers, choices)
+        }
+        return true
     }
 
     private fun blocked(

@@ -185,7 +185,7 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | AI provider key, Gemini Live key, duplex Talk key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
-| Assistant settings, per-app grants, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Assistant settings, per-app grants, your choices in **When to ask**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
@@ -209,8 +209,8 @@ Settings → Backup & restore writes one JSON document (`autobahn-profile`, sche
 **The file is personal.** A saved place can be your home address, so keep the file where only you can read it.
 
 **Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
-places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, kept memory, notification
-access and recent places. An automation's approval and run times are left out too, so an imported automation does
+places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask**,
+kept memory, notification access and recent places. An automation's approval and run times are left out too, so an imported automation does
 nothing until you approve it on this device. The format has no field for
 gear-delivery settings or known car displays.
 
@@ -277,6 +277,22 @@ and to whom.
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
 phone. If you say no, it does not ask again in that conversation.
 
+**When the assistant asks.** By default it asks before it sends, calls, deletes, remembers, uses an app for the first time or
+does anything else that matters. In Settings → Assistant → **When to ask** you can turn that off, for each kind of action or
+for all at once. It leaves out the question and nothing else: the assistant still checks the result and says what it did.
+
+- **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission
+  questions are never operated. An imported automation waits for your approval.
+- **Words you didn't say:** if the assistant typed something in an app that wasn't in your own words, it asks before it sends
+  or calls there. This way a message or web page it has read can't have something sent in your name.
+- **A locked phone:** while the phone is locked or its screen is off, it asks about everything, because anyone in the car could
+  be talking. **Also while the phone is locked** turns this off.
+- **New apps without a question:** the assistant may then use any app your request needs. **Control this app** and **Share its
+  screen with your provider** are both turned on for it and stay on, so what it reads on that app's screen goes to your
+  provider. An app you turn off again is asked about the next time.
+- **Steps inside apps without a question:** Autobahn can't always tell what a button does. One without a name, or in a language it
+  doesn't know, could send or delete something.
+
 **What requests contain.**
 
 - The provider gets only the fields each tool declares. Outside text (titles, snippets, names, addresses, app labels,
@@ -324,7 +340,8 @@ can see.
 - The turns you used for teaching can still be in ordinary provider history. The workflow library and recognized
   workflow commands are not added to task-model history. The voice service can hear the name and any fresh input;
   Autobahn returns a short status instead of the workflow's details. A later task can still see the resulting layout.
-- Replaying text entry or search requires **Control this app** to be on and a new confirmation. A submitted query goes
+- Replaying text entry or search requires **Control this app** to be on and a new confirmation, unless you turned off the
+  question about steps inside apps. A submitted query goes
   to the target app, which may send it to its own service. The field and input are validated locally, also when screen
   sharing is off. Autobahn does not submit a workflow through an ambiguous search field.
 - On the Memory page you can forget workflows or copy a readable Markdown version to the system clipboard. Markdown is
@@ -522,7 +539,7 @@ status. It uses that for:
 - **rules approved with "only in Park".** They keep that condition because you approved it. Rules proposed since this
   change do not have it
 
-Driving does not change app permissions, the screen-sharing switch, confirmations of consequential actions or the App
+Driving does not change app permissions, the screen-sharing switch, when the assistant asks you or the App
 windows target policy. See [vehicle/README.md](../vehicle/README.md) for how Park is worked out.
 
 ## Reporting a vulnerability

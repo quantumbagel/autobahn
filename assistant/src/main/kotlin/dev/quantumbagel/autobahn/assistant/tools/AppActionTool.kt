@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
@@ -148,6 +149,9 @@ class AppActionTool(
         var lastKey: String? = null
         var repeats = 0
         var lastScreen: AppScreen? = null
+
+        /** What this run typed last. Typing over it loses nothing of the person's. */
+        var typed: String? = null
         var stepCount = 0
         var ended: RunEnd? = null
             set(value) {
@@ -155,6 +159,7 @@ class AppActionTool(
                     // Keep the step counts for the report, not the inspected labels or previous typed text.
                     lastScreen = null
                     lastKey = null
+                    typed = null
                     control.release(binding)
                 }
                 field = value
@@ -163,6 +168,12 @@ class AppActionTool(
 
     private var run: Run? = null
     private var runs = 0
+
+    /**
+     * Apps in which something was typed that the person didn't say. It stays in the app when a run or a request is over, so
+     * this does too, until it is sent.
+     */
+    private val unsaid = HashSet<String>()
 
     /** The active run's binding, for tests and the UI. */
     val activeBinding: PaneBinding? get() = run?.takeIf { it.ended == null }?.binding
@@ -266,11 +277,12 @@ class AppActionTool(
             current.repeats = repeats
             return end(current, ctx, RunEnd.REPEAT_LIMIT)
         }
-        // Confirm unless code positively classifies the step as benign navigation (InAppActions).
-        InAppActions.classify(kind, node, args.string("text"), ctx.userText)?.let { c ->
-            // The confirmation is shown on this phone only and never sent to the provider, so it names the control by
-            // its own label even when screen sharing is off: the person must know exactly what they approve.
-            if (!ctx.confirm(Consequence(c, whatWillHappen(current, kind, node, args.string("text"))))) {
+        // Asked now: the inspection after the step replaces the one that [screen] is from.
+        val empty = if (kind == UiActionKind.TYPE) control.emptyFields(current.binding) else emptySet()
+        val text = args.string("text")
+        val consequence = consequence(current, kind, node, text, empty, ctx.userText)
+        if (consequence != null) {
+            if (!ctx.confirm(consequence)) {
                 return ctx.result(
                     this,
                     ResultStatus.DECLINED,
@@ -285,9 +297,12 @@ class AppActionTool(
         current.cost += bounds.actCost
         current.stepCount++
         metrics?.count(Counter.APP_ACTION_STEPS)
-        // Asked now: the inspection after the step replaces the one that [screen] is from.
-        val empty = if (kind == UiActionKind.TYPE) control.emptyFields(current.binding) else emptySet()
-        val outcome = control.act(current.binding, UiAction(kind, node?.id, args.string("text")))
+        val outcome = control.act(current.binding, UiAction(kind, node?.id, text))
+        // Also where the app was gone before it could show what it took.
+        if (kind == UiActionKind.TYPE && outcome != ActOutcome.Stale && outcome !is ActOutcome.Refused) {
+            current.typed = text
+            if (!InAppActions.dictated(text, ctx.userText)) unsaid += current.binding.packageName
+        }
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(current))
         when (outcome) {
             ActOutcome.Gone -> return end(current, ctx, RunEnd.PANE_REPLACED)
@@ -320,6 +335,7 @@ class AppActionTool(
         val typing = kind == UiActionKind.TYPE
         val worked = if (typing) arrived(node, args.string("text"), screen, empty, after) else after != screen
         current.steps += Step(current.steps.size + 1, kind.name.lowercase(), node?.id, observed = worked)
+        if (worked && kind == UiActionKind.CLICK && InAppActions.sends(node?.label)) unsaid -= current.binding.packageName
         current.lastScreen = after
         handOverIfSensitive(current, after, ctx)?.let { return it }
         return observation(
@@ -363,9 +379,43 @@ class AppActionTool(
         )
     }
 
+    /**
+     * What the person has to agree to before this step; null when code positively classifies it as benign ([InAppActions]) and
+     * nothing is lost by it. [empty]: the fields that show no text of their own.
+     *
+     * The question is shown on this phone only and never sent to the provider, so it names the control by its own label even
+     * when screen sharing is off: the person must know exactly what they approve.
+     */
+    private fun consequence(r: Run, kind: UiActionKind, node: UiNode?, text: String?, empty: Set<String>, userText: String): Consequence? {
+        val app = r.binding.packageName
+        val does = InAppActions.classify(kind, node, text, userText)
+        val draft = node?.takeIf { kind == UiActionKind.TYPE && it.role != InAppActions.SEARCH_FIELD && it.id !in empty }
+            ?.label?.trim()?.takeIf { it.isNotEmpty() && it != text && it != r.typed }
+        if (draft != null) {
+            return Consequence(
+                ConsequenceKind.REPLACE_CONTENT,
+                "Replace \"$draft\" with \"${text.orEmpty()}\" in ${appName(r)}. What's there now is lost.",
+                app, also = setOfNotNull(does),
+            )
+        }
+        if (does == null) return null
+        val enter = kind == UiActionKind.SUBMIT
+        // Whatever sends or calls, and whatever code can't tell from it.
+        val maySend = enter || does == ConsequenceKind.SEND_MESSAGE || does == ConsequenceKind.PLACE_CALL ||
+                kind == UiActionKind.CLICK && does == ConsequenceKind.UNCLASSIFIED_APP_ACTION
+        return Consequence(
+            does, whatWillHappen(r, kind, node, text), app,
+            also = if (enter) setOf(ConsequenceKind.SEND_MESSAGE) else emptySet(),
+            always = maySend && app in unsaid,
+        )
+    }
+
+    private fun appName(r: Run): String =
+        host.editor.live.layout.content(r.binding.pane)?.let { host.label(it) } ?: r.binding.packageName
+
     /** Exactly the step that will be taken, in words: the verb, the control by its label, and the app by its name. */
     private fun whatWillHappen(r: Run, kind: UiActionKind, node: UiNode?, text: String?): String {
-        val app = host.editor.live.layout.content(r.binding.pane)?.let { host.label(it) } ?: r.binding.packageName
+        val app = appName(r)
         val control =
             node?.label?.let { "\"$it\"" } ?: node?.let { "an unlabelled ${it.role}" } ?: "the app"
         return when (kind) {

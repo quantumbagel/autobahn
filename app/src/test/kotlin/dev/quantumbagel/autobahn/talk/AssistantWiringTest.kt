@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
@@ -29,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkNotice
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
@@ -66,6 +68,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -272,6 +275,29 @@ class AssistantWiringTest {
         assertTrue(testScheduler.currentTime - from <= 1_000)
         assertTrue(rig.home.onCar.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == music.packageName })
         assertTrue("the model was not asked", rig.endpoint.requests.isEmpty())
+    }
+
+    @Test
+    fun aChoiceInWhenToAskCountsAtOnceExceptBehindTheLock() = runTest {
+        val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
+        val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(packages = listOf(music))).ready()
+        fun asked(words: String): Boolean {
+            rig.host.onTalkIntent(TalkIntent.Send(words))
+            rig.step()
+            return rig.runtime.talk.value.confirmation != null
+        }
+        assertTrue(asked("Remember app Music as First tunes"))
+        rig.runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(AskingPreset.LASTING_ONLY))
+        rig.host.onTalkIntent(TalkIntent.Stop)
+        rig.step()
+        assertEquals(AskingPreset.LASTING_ONLY, rig.runtime.settings.value.settings.asking.preset)
+        assertFalse(asked("Remember app Music as Second tunes"))
+        assertTrue(rig.runtime.session!!.lastOutcome!!.reply.startsWith("Saved."))
+        assertTrue("it can't be brought back", asked("Forget workflow Second tunes"))
+        rig.host.onTalkIntent(TalkIntent.Stop)
+        rig.step()
+        rig.home.phoneLocked = true
+        assertTrue(asked("Remember app Music as Third tunes"))
     }
 
     @Test

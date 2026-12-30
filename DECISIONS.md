@@ -136,7 +136,8 @@ simulation or parked.
 
 ## Automations
 
-- Rules are local, deterministic, previewable and approved before execution. Imported rules need new approval. Preserve
+- Rules are local, deterministic, previewable and approved before execution. The person approves each rule, or has chosen
+  under [When to ask](#assistant) that the assistant may turn on the ones they ask it for. Imported rules always need new approval. Preserve
   conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
@@ -152,9 +153,14 @@ simulation or parked.
   models are chosen separately, and credentials are bound to the chosen service. Suggested models don't come with an
   account. A saved model never changes without a press, even after its maker shuts it down. Android speech is the default;
   live voice and duplex are opt-in. Say who receives data and what may cost money.
-- Verify effects before reporting success. Ask before consequential actions. Leave passwords, payments and permission
-  dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
+- Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
+  Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.
+- **The person decides when it asks.** Decided 2026-12-30, because some people trust it enough to let it go ahead. They choose by kind of
+  action. It asks about everything until they do, and about any new kind. Turning a question off removes the question, not
+  a check, a permission or the report. Spending money always asks. So does sending or calling when the text or the recipient
+  didn't come from the person's own words, or a stranger's message could make it send something. While the phone is
+  locked everything asks, unless a separate switch says otherwise.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;
   the gate refuses anything else.
@@ -170,7 +176,7 @@ simulation or parked.
 
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
   out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never put
-  credentials, app grants or automation approvals into portable backups. A shared layout is not a full backup.
+  credentials, app grants, choices of when to ask or automation approvals into portable backups. A shared layout is not a full backup.
 - Original work is GPL-3.0-or-later. Keep third-party licenses, notices and provenance. Don't commit real car
   captures, even redacted, or ship anything we don't have the rights to.
 - Don't rewrite published history. Don't install, remove, configure or erase anything on a personal device without
@@ -279,3 +285,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |
 | 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
+| 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |

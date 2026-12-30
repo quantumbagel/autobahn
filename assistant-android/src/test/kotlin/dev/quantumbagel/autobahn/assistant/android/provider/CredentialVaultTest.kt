@@ -8,6 +8,8 @@ import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsSto
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -239,6 +241,29 @@ class CredentialVaultTest {
         assertEquals("model-x", reloaded.provider.model)
         assertTrue(reloaded.granted("org.example.music", Grant.CONTROL))
         assertFalse(reloaded.granted("org.example.music", Grant.SHARE_SCREEN))
+    }
+
+    @Test
+    fun `when to ask is kept on this phone only and asks where it can't be read`() {
+        val kv = InMemoryKeyValueStore()
+        val store = AssistantSettingsStore(kv)
+        assertEquals("nothing changes for who never chose", AskingPreset.ASK_FIRST, store.state.value.asking.preset)
+        val before = store.export().toString()
+        store.update { it.copy(asking = it.asking.with(AskingPreset.NEVER).copy(whileLocked = true)) }
+        store.setGrant("org.example.music", Grant.CONTROL, true)
+        store.setGrant("org.example.music", Grant.CONTROL, false)
+        assertEquals("never in an export", before, store.export().toString())
+
+        val reloaded = AssistantSettingsStore(kv)
+        assertEquals(store.state.value.asking, reloaded.state.value.asking)
+        val permissions = AppPermissions(reloaded.grantStore)
+        assertTrue("turned off by the person, so asked about", permissions.withdrawn("org.example.music", Grant.CONTROL))
+        assertFalse(permissions.withdrawn("org.example.music", Grant.SHARE_SCREEN))
+
+        kv.keys().filter { it.startsWith("asking.") }.forEach { kv.put(it, "?") }
+        val unreadable = AssistantSettingsStore(kv).state.value.asking
+        assertEquals(AskingPreset.ASK_FIRST, unreadable.preset)
+        assertFalse(unreadable.whileLocked)
     }
 
     @Test

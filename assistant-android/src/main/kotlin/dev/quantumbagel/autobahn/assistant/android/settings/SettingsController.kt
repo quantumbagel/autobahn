@@ -14,6 +14,9 @@ import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultException
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.Asking
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
+import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.Preference
@@ -32,7 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, PROVIDER, VOICE, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, PROVIDER, VOICE, ASKING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -199,6 +202,13 @@ sealed interface SettingsIntent {
     data class SetVerbosity(val verbosity: Verbosity) : SettingsIntent
 
     data class SetGrant(val packageName: String, val grant: Grant, val on: Boolean) : SettingsIntent
+
+    data class SetAsking(val topic: AskingTopic, val asking: Asking) : SettingsIntent
+
+    data class SetAskingPreset(val preset: AskingPreset) : SettingsIntent
+
+    /** What is not asked about isn't either while the phone is locked. */
+    data class SetAskingWhileLocked(val on: Boolean) : SettingsIntent
 
     data object RefreshApps : SettingsIntent
 
@@ -451,6 +461,9 @@ class SettingsController(
                 onChanged(store.state.value)
             }
 
+            is SettingsIntent.SetAsking -> change { it.copy(asking = it.asking.with(intent.topic, intent.asking)) }
+            is SettingsIntent.SetAskingPreset -> change { it.copy(asking = it.asking.with(intent.preset)) }
+            is SettingsIntent.SetAskingWhileLocked -> change { it.copy(asking = it.asking.copy(whileLocked = intent.on)) }
             SettingsIntent.RefreshApps -> refreshApps()
             SettingsIntent.Refresh -> refresh()
             is SettingsIntent.SetMediaAccess -> {

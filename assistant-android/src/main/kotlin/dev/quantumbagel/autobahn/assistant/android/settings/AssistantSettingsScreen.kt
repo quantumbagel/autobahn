@@ -75,6 +75,8 @@ import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
 import dev.quantumbagel.autobahn.assistant.android.ui.labelLines
 import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
+import dev.quantumbagel.autobahn.assistant.gate.Asking
+import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
@@ -85,7 +87,7 @@ import kotlinx.coroutines.delay
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * The main page lists what a person wants, in this order: the switch, Voice, Provider, Search, Memory, App
+ * The main page lists what a person wants, in this order: the switch, Voice, Provider, Search, Memory, When to ask, App
  * permissions, Media access, Assisted control, Privacy. Each page says what is sent where once, at the control it
  * concerns; the Privacy page has the long form.
  */
@@ -110,6 +112,7 @@ fun AssistantSettingsScreen(
             SettingsPage.MAIN -> R.string.assistant_settings_title
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
+            SettingsPage.ASKING -> R.string.assistant_asking_title
             SettingsPage.APPS -> R.string.assistant_settings_apps
             SettingsPage.SEARCH -> R.string.assistant_settings_search
             SettingsPage.MEDIA -> R.string.assistant_settings_media
@@ -130,6 +133,7 @@ fun AssistantSettingsScreen(
                 onIntent(ModelPageAction(state.modelRevision, it))
             }
 
+            SettingsPage.ASKING -> AskingPage(state, onIntent)
             SettingsPage.APPS -> AppsPage(state, onIntent)
             SettingsPage.SEARCH -> SearchPage(state, onIntent)
             SettingsPage.MEDIA -> MediaPage(state, onIntent)
@@ -142,7 +146,7 @@ fun AssistantSettingsScreen(
 
 /** The order of the main page's rows: what a person looks for first comes first. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.APPS,
+    SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.APPS,
     SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.PRIVACY,
 )
 
@@ -532,6 +536,8 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
             else pluralStringResource(R.plurals.assistant_ui_memory_summary, state.memory.size, state.memory.size),
         )
 
+        SettingsPage.ASKING -> PageRow(stringResource(R.string.assistant_asking_title), stringResource(s.asking.label()))
+
         SettingsPage.APPS ->
             PageRow(stringResource(R.string.assistant_settings_apps), stringResource(R.string.assistant_settings_apps_detail))
 
@@ -812,6 +818,7 @@ private fun LiveSettings(state: AssistantSettingsUiState, used: VoiceMode, onInt
 private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     // The same for every app, so it is said once.
     Note(stringResource(R.string.assistant_apps_intro))
+    if (state.settings.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER) Note(stringResource(R.string.assistant_asking_apps_note))
     Note(stringResource(R.string.assistant_apps_control_detail))
     Note(stringResource(R.string.assistant_apps_share_detail))
     if (state.apps.any { it.control is ControlAvailability.Unavailable }) {

@@ -287,27 +287,31 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.DELETE_AUTOMATION, ConsequenceKind.DELETE_CONTENT ->
         R.string.assistant_confirm_delete
 
-    ConsequenceKind.REPLACE_NAMED_SCREEN -> R.string.assistant_confirm_replace
+    ConsequenceKind.REPLACE_NAMED_SCREEN, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.REPLACE_CONTENT ->
+        R.string.assistant_confirm_replace
+
     ConsequenceKind.RESET_LAYOUT -> R.string.assistant_confirm_reset
     ConsequenceKind.SEND_MESSAGE -> R.string.assistant_confirm_send
     ConsequenceKind.PLACE_CALL -> R.string.assistant_confirm_call
     ConsequenceKind.REMEMBER_PREFERENCE -> R.string.assistant_confirm_remember
+    ConsequenceKind.FORGET_PREFERENCE -> R.string.assistant_confirm_forget
     // A navigation request may be a route or only a map; money and in-app steps are said in the sentence.
     ConsequenceKind.START_NAVIGATION, ConsequenceKind.SPEND_MONEY, ConsequenceKind.SUBMIT_IN_APP,
     ConsequenceKind.UNCLASSIFIED_APP_ACTION -> R.string.assistant_confirm_yes
 }
 
-/** [confirmVerb] for a whole question: the workflow commands ask under kinds whose verb is another tool's. */
+/** [confirmVerb] for a whole question: a workflow is saved under a kind whose verb is another tool's. */
 internal fun confirmVerb(c: ConfirmationUi): Int = when {
     c.tool == WORKFLOW && c.kind == ConsequenceKind.REMEMBER_PREFERENCE -> R.string.assistant_confirm_save
-    c.tool == WORKFLOW && c.kind == ConsequenceKind.DELETE_CONTENT -> R.string.assistant_confirm_forget
     else -> confirmVerb(c.kind)
 }
 
 /** What a yes means beyond the step the question names. */
 internal fun confirmNote(c: ConfirmationUi): Int? = when {
     c.kind == ConsequenceKind.ALLOW_APP -> R.string.assistant_confirm_lasts
-    c.kind == ConsequenceKind.REMEMBER_PREFERENCE && c.tool != WORKFLOW -> R.string.assistant_confirm_shared
+    c.kind == ConsequenceKind.REMEMBER_PREFERENCE && c.tool != WORKFLOW || c.kind == ConsequenceKind.REPLACE_PREFERENCE ->
+        R.string.assistant_confirm_shared
+
     else -> null
 }
 

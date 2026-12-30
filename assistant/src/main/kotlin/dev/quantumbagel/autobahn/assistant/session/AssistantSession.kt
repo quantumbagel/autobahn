@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.AskingPort
 import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
 import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
@@ -20,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
@@ -154,6 +156,8 @@ class AssistantSession(
     val workflows: WorkflowBook = WorkflowBook(),
     /** The phone has no network the model could be reached on now. True only when that is certain; asked as a turn starts. */
     private val offline: () -> Boolean = { false },
+    /** What the person wants to be asked about before it is done. */
+    asking: AskingPort = AskingPort.ALWAYS,
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -161,6 +165,8 @@ class AssistantSession(
         switches, permissions, monitor, confirmations, metrics,
         appName = { app -> apps?.installed()?.firstOrNull { it.packageName == app }?.label ?: app },
         onQuestion = ::question,
+        asking = asking,
+        lock = dashboard?.lock ?: PhoneLockPort { null },
     )
     private val selectionContext = SelectionContext()
     private val resolver = ReferenceResolver(selectionContext, dashboard, apps, tiles)
@@ -669,7 +675,7 @@ class AssistantSession(
         val local = workflow.handle(
             task.input.text, task.pendingAnswer,
             confirm = { consequence ->
-                val approved = task.answering { gate.confirm("workflow", consequence) }
+                val approved = task.answering { gate.confirm("workflow", consequence, task.turnId) }
                 currentCoroutineContext().ensureActive()
                 approved && isCurrent(task)
             },
@@ -897,7 +903,7 @@ class AssistantSession(
             finish(task, classify(task), result.message, started)
         } else {
             val plan = Workflow("Window arrangement", checkNotNull(steps))
-            val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, name, args) }, { false })
+            val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, name, args) }, { _, _ -> false })
             val status = when {
                 result.completed -> TurnStatus.COMPLETED
                 task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
@@ -1338,7 +1344,7 @@ class AssistantSession(
         }
         val assessment = tool.assess(toolArgs, ctx)
         // Any check may ask the person something: to allow an app, or to confirm.
-        val verdict = task.answering { gate.check(tool, assessment, localWorkflow = task.workflowCommand) }
+        val verdict = task.answering { gate.check(tool, assessment, task.turnId, localWorkflow = task.workflowCommand) }
         when (verdict) {
             is GateVerdict.Blocked -> return ToolExecution(
                 call.id, tool.name, args,
@@ -1450,7 +1456,7 @@ class AssistantSession(
         override fun isCurrent(): Boolean = isCurrent(task)
 
         override suspend fun confirm(consequence: Consequence): Boolean =
-            task.answering { gate.confirm(toolName, consequence) }
+            task.answering { gate.confirm(toolName, consequence, task.turnId) }
 
         override fun committed(message: String, facts: Map<String, JsonElement>) {
             // In effect whatever becomes of the task, so that "undo that" covers it too.

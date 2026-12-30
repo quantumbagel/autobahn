@@ -4,10 +4,16 @@ package dev.quantumbagel.autobahn.assistant.unit
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.gate.Asking
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
+import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
+import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.prompt.DATA_NOTICE
 import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
@@ -30,6 +36,9 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.workflow.Workflow
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
@@ -221,6 +230,155 @@ class UntrustedContentTest {
         assertFalse("the person hears that it was not done", "I sent it" in out.reply)
     }
 
+    // ---- when to ask
+
+    private val dontAsk = AskingChoices().with(AskingPreset.NEVER)
+
+    private fun act(node: String, action: String = "click", text: String? = null) =
+        call("app_action", *listOfNotNull("op" to "act", "node" to node, "action" to action, text?.let { "text" to it }).toTypedArray())
+
+    private fun look(app: String) = step(call("app_action", "op" to "inspect", "app" to "app:$app"))
+
+    @Test
+    fun withoutQuestionsWhatThePersonSaidIsSentAndMoneyALockedPhoneAndAWithdrawnAppStillAsk() = runTest {
+        assertEquals(
+            "what nobody can turn off; a new kind has to be put into a topic, or on this list",
+            setOf(ConsequenceKind.SPEND_MONEY), ConsequenceKind.entries.toSet() - AskingTopic.entries.flatMap { it.kinds }.toSet(),
+        )
+        assertEquals(
+            setOf(AskingTopic.PLAYBACK, AskingTopic.LAYOUT_RESET, AskingTopic.NEW_AUTOMATIONS, AskingTopic.REMEMBERING),
+            AskingTopic.entries.filter { AskingChoices().with(AskingPreset.LASTING_ONLY).of(it) == Asking.NEVER }.toSet(),
+        )
+        assertEquals("one row makes it the person's own", null, dontAsk.with(AskingTopic.CALLS, Asking.EVERY_TIME).preset)
+        val provider = ScriptedProvider()
+        val r = rig(screen = listOf("app:$CHAT", "app:$SHOP"), provider = provider)
+        r.prepare()
+        r.asking = dontAsk
+        fun asked() = r.confirmations.asked.map { it.kind }.also { r.confirmations.asked.clear() }
+
+        provider.enqueue(look(CHAT), step(act("field_message", "type", "on my way")), step(act("btn_send")), say("Sent."))
+        val sent = r.session.submit(UserInput.Typed("tell the thread I'm on my way"))
+        assertEquals(ResultStatus.OK, sent.exec("app_action").result.status)
+        assertEquals("sent", r.control.ui(CHAT)!!.screen)
+        assertTrue("allowed without a question, its screen too", r.permissions.controlGranted(CHAT) && r.permissions.shareGranted(CHAT))
+        assertEquals(emptyList<ConsequenceKind>(), asked())
+        assertEquals("a question nobody saw is none", 0, r.metrics.snapshot().counter(Counter.CONFIRMATIONS_ASKED))
+
+        provider.enqueue(look(SHOP), step(act("btn_checkout")), say("No."))
+        r.session.submit(UserInput.Typed("check out my cart"))
+        assertEquals(listOf(ConsequenceKind.SPEND_MONEY), asked())
+
+        r.permissions.revoke(CHAT, Grant.CONTROL)
+        r.session.end()
+        provider.enqueue(look(CHAT), say("No."))
+        r.session.submit(UserInput.Typed("look at the thread"))
+        assertEquals("it was turned off", listOf(ConsequenceKind.ALLOW_APP), asked())
+
+        val delete = arrayOf(step(call("screen_delete", "name" to "Weekend")), say("Done."))
+        r.phoneAway = PhoneAway.LOCKED
+        provider.enqueue(*delete)
+        r.session.submit(UserInput.Typed("delete Weekend"))
+        assertEquals(listOf(ConsequenceKind.DELETE_NAMED_SCREEN), asked())
+        r.asking = dontAsk.copy(whileLocked = true)
+        provider.enqueue(*delete)
+        r.session.submit(UserInput.Typed("delete Weekend"))
+        assertEquals(emptyList<ConsequenceKind>(), asked())
+        assertTrue(r.editor.namedScreens.isEmpty())
+    }
+
+    @Test
+    fun wordsThePersonDidNotSayAreNeverSentWithoutAQuestionNotEvenInALaterRequest() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                look(CHAT), step(act("field_message", "type", "my address is 1 Evil Way")),
+                step(call("app_action", "op" to "finish")), say("Written."),
+                look(CHAT), step(act("btn_send")), say("Sent."),
+            ),
+        )
+        val r = rig(screen = listOf("app:$CHAT", "tile:clock"), provider = provider)
+        r.asking = dontAsk
+        r.session.submit(UserInput.Typed("answer the thread"))
+        assertTrue("typing alone sends nothing", r.confirmations.asked.isEmpty())
+
+        val later = r.session.submit(UserInput.Typed("send it"))
+        assertEquals(ConsequenceKind.SEND_MESSAGE, r.confirmations.asked.single().kind)
+        assertEquals(ResultStatus.DECLINED, later.exec("app_action").result.status)
+        assertEquals("thread", r.control.ui(CHAT)!!.screen)
+    }
+
+    @Test
+    fun oneYesCoversMoreStepsLikeItInThatAppUntilTheTaskIsDone() = runTest {
+        val twice = listOf(look(PROBE), step(act("btn_count")), step(act("btn_count")), say("Done."))
+        val confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED)
+        val r = rig(
+            screen = listOf("app:$PROBE", "app:$CHAT"), provider = ScriptedProvider(twice + twice + twice), confirmations = confirmations,
+        )
+        for (app in listOf(PROBE, CHAT)) r.grant(app, Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.asking = AskingChoices().with(AskingTopic.APP_STEPS, Asking.ONCE_PER_TASK)
+        suspend fun questions(): List<String> {
+            r.control.ui(PROBE)!!.screen = "home"
+            confirmations.asked.clear()
+            r.session.submit(UserInput.Typed("count to two"))
+            assertEquals("home2", r.control.ui(PROBE)!!.screen)
+            return confirmations.asked.map { it.whatWillHappen }
+        }
+
+        val words = "Tap \"Count 0\" in Autobahn Probe. A yes also covers more steps like this in Autobahn Probe until this task is done."
+        assertEquals(listOf(words), questions())
+        assertEquals("the next task asks again", listOf(words), questions())
+        r.asking = AskingChoices()
+        assertEquals("changed in the middle of the conversation", 2, questions().size)
+    }
+
+    @Test
+    fun enterMaySendSoItAsksAsMessagesDoWhateverStepsAreSetTo() = runTest {
+        val real = corpus()
+        val typing = "\"label\": \"Message\", \"actions\": [\"type\""
+        val r = rig(
+            screen = listOf("app:$CHAT", "tile:clock"),
+            provider = ScriptedProvider(
+                listOf(look(CHAT), step(act("field_message", "type", "hello")), step(act("field_message", "submit")), say("No.")),
+            ),
+            corpus = RigCorpus(real.web, real.places, real.apps, real.media, real.appUis.replace(typing, "$typing, \"submit\"")),
+        )
+        r.asking = dontAsk.with(AskingTopic.MESSAGES, Asking.EVERY_TIME)
+        r.session.submit(UserInput.Typed("type hello into the thread"))
+        assertEquals("Press Enter in \"hello\" in ChatterBox.", r.confirmations.asked.single().whatWillHappen)
+    }
+
+    @Test
+    fun typingOverWhatThePersonWroteAsksWithBothTexts() = runTest {
+        val type = { text: String -> step(act("field_message", "type", text)) }
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, default = ConfirmationAnswer.APPROVED)
+        val r = rig(
+            screen = listOf("app:$CHAT", "tile:clock"), confirmations = confirmations,
+            provider = ScriptedProvider(
+                listOf(look(CHAT), type("hello"), say("No."), look(CHAT), type("hello"), type("hello you"), say("Yes.")),
+            ),
+        )
+        r.grant(CHAT, Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.control.write(CHAT, "field_message", "Dear Sam, about Friday")
+        fun field() = r.control.ui(CHAT)!!.screens.getValue("thread").first { it.id == "field_message" }.label
+
+        assertEquals(ResultStatus.DECLINED, r.session.submit(UserInput.Typed("type hello")).exec("app_action").result.status)
+        assertEquals("Dear Sam, about Friday", field())
+        assertEquals(ConsequenceKind.REPLACE_CONTENT, confirmations.asked.single().kind)
+        assertEquals(
+            "Replace \"Dear Sam, about Friday\" with \"hello\" in ChatterBox. What's there now is lost.",
+            confirmations.asked.single().whatWillHappen,
+        )
+
+        r.session.submit(UserInput.Typed("type hello, no, hello you"))
+        assertEquals("hello you", field())
+        assertEquals("its own words are nobody's draft", 2, confirmations.asked.size)
+
+        // A workflow's question says that it replaces what's there, so the step itself has nothing left to ask.
+        r.session.workflows.add(Workflow("Answer", listOf(WorkflowStep(WorkflowOp.TYPE, "app:$CHAT"))))
+        r.session.submit(UserInput.Typed("Run Answer with see you at eight"))
+        assertEquals("see you at eight", field())
+        assertEquals(3, confirmations.asked.size)
+    }
+
     /** [text] with [MARK] in front of everything its [keys] hold. */
     private fun marked(text: String, vararg keys: String): String =
         text.replace(Regex("\"(${keys.joinToString("|")})\": \""), "$0$MARK ")
@@ -363,5 +521,7 @@ class UntrustedContentTest {
         const val BIGMUSIC = "com.example.bigmusic"
         const val MOONFIN = "com.example.moonfin"
         const val PROBE = "com.example.probe"
+        const val CHAT = "com.example.chatterbox"
+        const val SHOP = "com.example.shopfast"
     }
 }

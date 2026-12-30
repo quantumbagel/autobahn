@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.tools
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
+import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
@@ -35,7 +36,13 @@ import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Keeps a preference for future conversations, only after the person confirms exactly what will be kept. */
+/** What is kept under the call's key now, if that can be told. */
+private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
+    val key = LongTermMemory.normalizeKey(args.string("key")!!)
+    view().firstOrNull { it.key == key }
+}.getOrNull()
+
+/** Keeps a preference for future conversations. The question says exactly what will be kept, and what that replaces. */
 class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "remember_preference"
     override val description =
@@ -49,14 +56,28 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val ownFields = setOf("key")
     override val ownMessages = true
 
-    override fun assess(args: ToolArgs, ctx: ToolContext) = Assessment(
-        consequence = Consequence(
-            ConsequenceKind.REMEMBER_PREFERENCE,
-            "Remember ${args.string("key")}: ${args.string("value")}."
-        ),
-    )
+    /** What each call's question said would be replaced. */
+    private val replaced = Assessed<Preference>()
+
+    override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        val words = "Remember ${args.string("key")}: ${args.string("value")}."
+        val old = memory.under(args)?.takeIf { it.value != args.string("value") }
+        replaced.put(ctx, old)
+        return Assessment(
+            consequence = if (old == null) Consequence(ConsequenceKind.REMEMBER_PREFERENCE, words) else Consequence(
+                ConsequenceKind.REPLACE_PREFERENCE, "$words This replaces \"${old.value}\", which can't be brought back.",
+            ),
+        )
+    }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        val asked = replaced.take(ctx)
+        val old = memory.under(args)?.takeIf { it.value != args.string("value") }
+        if (old != null && old != asked) {
+            return ctx.result(
+                this, ResultStatus.REJECTED, "Nothing changed. Something else is remembered as ${old.key} now. Ask again to replace it.",
+            )
+        }
         val kept = runCatching { memory.remember(args.string("key")!!, args.string("value")!!) }.getOrElse {
             return ctx.result(this, ResultStatus.REJECTED, sentenceOf(it.message ?: "Couldn't remember that"))
         }
@@ -71,15 +92,36 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
 
 class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "forget_preference"
-    override val description = "Forget a kept preference."
+    override val description = "Forget a kept preference (asks for confirmation; it cannot be undone)."
     override val params = listOf(Param("key", ParamType.STRING, "The preference's name."))
     override val capability = ToolCapability.MEMORY
-    override val sensitivity = Sensitivity.CHANGE
+    override val sensitivity = Sensitivity.CONSEQUENTIAL
     override val ownMessages = true
 
+    /** What each call's question named. Only that is forgotten. */
+    private val confirmed = Assessed<Preference>()
+
+    override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        val kept = memory.under(args)
+        confirmed.put(ctx, kept)
+        return Assessment(
+            consequence = kept?.let {
+                Consequence(ConsequenceKind.FORGET_PREFERENCE, "Forget ${it.key}: ${it.value}. This can't be undone.")
+            },
+            noConsequenceBecause = if (kept == null) "Nothing is remembered under that name." else null,
+        )
+    }
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        val asked = confirmed.take(ctx)
         val key = runCatching { LongTermMemory.normalizeKey(args.string("key")!!) }.getOrNull()
             ?: return ctx.result(this, ResultStatus.REJECTED, "That isn't something I remember.")
+        val kept = memory.under(args)
+        if (kept != null && kept != asked) {
+            return ctx.result(
+                this, ResultStatus.REJECTED, "Nothing was forgotten. What's remembered as $key has changed. Ask again to forget it.",
+            )
+        }
         return if (memory.forget(key)) ctx.result(this, ResultStatus.OK, "Forgot $key.") else ctx.result(
             this,
             ResultStatus.EMPTY,

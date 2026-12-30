@@ -137,6 +137,9 @@ object PlainResults {
         ConsequenceKind.SEND_MESSAGE -> "Send the message?"
         ConsequenceKind.SPEND_MONEY -> "Go on to a step that can cost money?"
         ConsequenceKind.REMEMBER_PREFERENCE -> "Remember that?"
+        ConsequenceKind.REPLACE_PREFERENCE -> "Remember that instead of what was kept?"
+        ConsequenceKind.FORGET_PREFERENCE -> "Forget it?"
+        ConsequenceKind.REPLACE_CONTENT -> "Type over the text that's there?"
         ConsequenceKind.PLACE_CALL -> "Place the call?"
         ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION -> "Do the next step in the app?"
     }

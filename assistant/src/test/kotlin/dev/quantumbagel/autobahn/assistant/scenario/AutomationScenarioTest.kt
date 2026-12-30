@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.corpus
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.support.timeline
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
@@ -38,6 +39,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -269,6 +271,34 @@ class AutomationScenarioTest {
         assertEquals("asked again, not remembered", 2, confirmations.asked.size)
         assertTrue(r.engine.rules().single().isApproved)
         assertTrue(r.monitor.recheck().decision.restricted)
+    }
+
+    @Test
+    fun aYesDeletesTheRuleItWasAboutAndNoOther() = runTest {
+        val delete = listOf(step(call("automation_delete", "rule" to "morning")), say("All right."))
+        val confirmations = ScriptedConfirmations().apply { hold = true }
+        val r = rig(provider = ScriptedProvider(delete + delete), confirmations = confirmations)
+        fun save(id: String, name: String) =
+            r.engine.propose(AutomationRule(id, name, Trigger.CarConnected, actions = listOf(ActionSpec("previous_screen"))))
+        save("a", "Morning music")
+
+        // While the question is open the rule goes, and another one the same word means is there.
+        val replaced = async { r.session.submit(UserInput.Speech("Delete the morning one")) }
+        settle(1_000)
+        assertEquals("Delete the automation \"Morning music\".", confirmations.asked.single().whatWillHappen)
+        r.engine.delete("a")
+        save("b", "Morning map")
+        confirmations.release(ConfirmationAnswer.APPROVED)
+        assertEquals(ResultStatus.REJECTED, replaced.await().exec("automation_delete").result.status)
+        assertEquals(listOf("b"), r.engine.rules().map { it.id })
+
+        // The word means two of them by now, but the question named one.
+        val named = async { r.session.submit(UserInput.Speech("Delete the morning one")) }
+        settle(1_000)
+        save("c", "Morning news")
+        confirmations.release(ConfirmationAnswer.APPROVED)
+        assertEquals(ResultStatus.OK, named.await().exec("automation_delete").result.status)
+        assertEquals(listOf("c"), r.engine.rules().map { it.id })
     }
 
     @Test

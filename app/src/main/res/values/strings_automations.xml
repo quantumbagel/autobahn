@@ -3,7 +3,7 @@
 <!-- Automations. -->
 <resources>
     <string name="automations_ask">Or ask the assistant: “Open my music when I park.”</string>
-    <string name="automations_about">Automations run only on this device and only as you approved them.</string>
+    <string name="automations_about">Automations run only on this device, and only the ones you turned on or asked the assistant for.</string>
     <string name="automations_file_problem">Couldn\'t read your saved automations. They were set aside, not deleted.</string>
     <string name="automations_file_problem_left">Couldn\'t read your saved automations. Changes here last only until the app restarts.</string>
     <string name="automations_file_problem_left_more">The file couldn\'t be set aside. It was left unchanged and won\'t be overwritten. %1$s</string>

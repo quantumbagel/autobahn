@@ -365,7 +365,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         }
         return when (engine.approve(d.rule.id, d.preview.fingerprint, "user")) {
             is RuleChange.Changed -> ctx.result(
-                this, ResultStatus.OK, "The automation is on, as you approved it.",
+                this, ResultStatus.OK, "The automation is on.",
                 facts = mapOf(
                     "rule_id" to JsonPrimitive(d.rule.id),
                     "state" to JsonPrimitive("approved"),
@@ -495,8 +495,12 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
     override val ownFields = setOf("rule_id", "saved", "failure")
     override val ownMessages = true
 
+    /** The rule each call's question named. Only that one is deleted, whichever one the same words mean by then. */
+    private val confirmed = Assessed<AutomationRule>()
+
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val rule = (findRule(host, args.string("rule"), ctx) as? RuleRef.Found)?.rule
+        confirmed.put(ctx, rule)
         return Assessment(
             driving = Capability.AUTOMATION_EDITING,
             consequence = rule?.let {
@@ -510,8 +514,21 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val (rule, ask) = ruleOrAsk(host, args, ctx)
-        if (rule == null) return ask!!
+        val asked = confirmed.take(ctx)
+        val rule = if (asked != null) {
+            host.engine.rules().firstOrNull { it.id == asked.id } ?: return ctx.result(this, ResultStatus.REJECTED, "It was already gone.")
+        } else {
+            val (found, ask) = ruleOrAsk(host, args, ctx)
+            found ?: return ask!!
+        }
+        // Another rule can have been saved under the same id meanwhile, or this one changed.
+        if (asked == null || asked.name != rule.name || asked.fingerprint != rule.fingerprint) {
+            return ctx.result(
+                this, ResultStatus.REJECTED,
+                "Nothing was deleted. The automation \"${rule.name}\" isn't the one you confirmed. Ask again to delete it.",
+                outsideWords = true,
+            )
+        }
         val change = host.engine.delete(rule.id)
         if (change is RuleChange.NotSaved) return notSaved(this, ctx, change)
         return if (change is RuleChange.Changed) {

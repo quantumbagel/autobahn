@@ -247,7 +247,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
 }
 
 /** What a tool's `assess` found for each call, for its `execute`. Bounded: a call that is declined never gets there. */
-private class Assessed<T : Any> {
+internal class Assessed<T : Any> {
     private val byCall = object : LinkedHashMap<String, T>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean = size > 64
     }

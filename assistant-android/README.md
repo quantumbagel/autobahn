@@ -456,7 +456,12 @@ readings (`vehicle_reading`), media titles and artists, and web and place result
 pane's app by package and label, whatever the sharing grant. Only screen _contents_ depend on the grant.
 
 Control and screen sharing are separate per-app switches, both off by default. They are stored in the assistant settings
-and read and written by `:assistant`'s `AppPermissions` through `AssistantSettingsStore.grantStore`.
+and read and written by `:assistant`'s `AppPermissions` through `AssistantSettingsStore.grantStore`. The store also keeps
+which of them were turned off again.
+
+**When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, then a
+row per topic. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at
+each question. What can't be read asks. [`:assistant`](../assistant/README.md#when-to-ask) has the rules.
 
 This module never stores transcripts, conversations or recordings, and never stores or sends screenshots, account data
 or location. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,

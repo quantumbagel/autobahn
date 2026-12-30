@@ -864,6 +864,7 @@ class AssistantRuntime internal constructor(
             perms, memory, metrics, media = media, now = ::hereAndNow, savedPlaces = deps.savedPlaces,
             player = deps.player, workflows = workflows,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
+            asking = { store.state.value.asking },
         )
         session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
         sessionRef = session

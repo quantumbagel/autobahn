@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -150,7 +151,7 @@ class PrivacyBoundaryTest {
         val provider = ScriptedProvider(
             listOf(REMEMBER, say("Kept."), say("Take $ROUTE."), forget, say("The green fades first.")),
         )
-        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
+        val r = rig(provider = provider, confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED))
         r.session.submit(UserInput.Typed("Remember that I drive home by $ROUTE past the orchard"))
         r.session.submit(UserInput.Typed("Which way do I drive home?"))
         val before = provider.requests.size
@@ -176,6 +177,37 @@ class PrivacyBoundaryTest {
             val answered = request.messages.filterIsInstance<ModelMessage.ToolOutput>().map { it.callId }
             assertEquals("$i: every call has its output", called, answered)
         }
+    }
+
+    @Test
+    fun whatIsRememberedIsLostOnlyAfterAYesToExactlyThat() = runTest {
+        val other = step(call("remember_preference", "key" to "route home", "value" to "the motorway"))
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED, ConfirmationAnswer.DECLINED, ConfirmationAnswer.DECLINED)
+        val provider = ScriptedProvider(
+            listOf(REMEMBER, say("Kept."), other, say("All right."), step(FORGET), say("All right."), step(FORGET), say("All right.")),
+        )
+        val r = rig(provider = provider, confirmations = confirmations)
+        suspend fun ask(words: String) = r.session.submit(UserInput.Typed(words)).executions.single().result.status
+        val old = "$ROUTE past the orchard"
+
+        ask("Remember that I drive home by $ROUTE past the orchard")
+        assertEquals(ResultStatus.DECLINED, ask("Remember that I drive home on the motorway"))
+        assertEquals(ResultStatus.DECLINED, ask("Forget how I drive home"))
+        assertEquals(
+            listOf(ConsequenceKind.REMEMBER_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.FORGET_PREFERENCE),
+            confirmations.asked.map { it.kind },
+        )
+        assertTrue(confirmations.asked.drop(1).all { old in it.whatWillHappen })
+        assertEquals(old, r.memory.view().single().value)
+
+        // Changed in settings while the question is open: the yes was to forgetting something else.
+        confirmations.hold = true
+        val late = async { ask("Forget how I drive home") }
+        settle(1_000)
+        r.memory.edit("route home", "the ferry")
+        confirmations.release(ConfirmationAnswer.APPROVED)
+        assertEquals(ResultStatus.REJECTED, late.await())
+        assertEquals("the ferry", r.memory.view().single().value)
     }
 
     @Test

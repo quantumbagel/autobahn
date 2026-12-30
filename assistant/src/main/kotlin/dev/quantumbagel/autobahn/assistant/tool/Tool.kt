@@ -86,13 +86,24 @@ enum class ConsequenceKind {
     DELETE_AUTOMATION,
     SEND_MESSAGE,
     SPEND_MONEY,
+
+    /** Keeping a preference or a workflow, under a name nothing has yet. */
     REMEMBER_PREFERENCE,
+
+    /** Keeping a preference in place of another one, which is lost. */
+    REPLACE_PREFERENCE,
+
+    /** Losing a preference or a workflow for good. */
+    FORGET_PREFERENCE,
 
     /** A call from inside an app ("Call", "Dial"). */
     PLACE_CALL,
 
     /** Deleting or clearing something inside an app. */
     DELETE_CONTENT,
+
+    /** Typing over text that is already in an app's field, which loses it. */
+    REPLACE_CONTENT,
 
     /** Confirming, submitting, allowing or saving something inside an app. */
     SUBMIT_IN_APP,
@@ -102,7 +113,18 @@ enum class ConsequenceKind {
 }
 
 /** Exactly what will happen, in words built by code from resolved data, shown before anything runs. */
-data class Consequence(val kind: ConsequenceKind, val whatWillHappen: String)
+data class Consequence(
+    val kind: ConsequenceKind,
+    val whatWillHappen: String,
+    /** The app this is a step in, where one yes can cover more than this step. */
+    val app: String? = null,
+    /** What it does besides, or may turn out to do. The person is asked unless they want no question about any of it. */
+    val also: Set<ConsequenceKind> = emptySet(),
+    /** What a yes to these words has answered as well, for the rest of the task in [app]. */
+    val covers: Set<ConsequenceKind> = emptySet(),
+    /** Asked whatever the person chose, because what would be sent, or to whom, did not come from their own words. */
+    val always: Boolean = false,
+)
 
 /**
  * A tool's description of one concrete call, for the gate: which app it touches, which grant it needs, which driving

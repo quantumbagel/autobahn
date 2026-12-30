@@ -144,7 +144,7 @@ internal class WorkflowConversation(
                 }
                 "forget workflow", "delete workflow" -> {
                     val saved = book.find(arg) ?: return missing()
-                    if (!confirm(Consequence(ConsequenceKind.DELETE_CONTENT, "Forget the workflow “${saved.name}”?"))) return no("Nothing was forgotten.")
+                    if (!confirm(Consequence(ConsequenceKind.FORGET_PREFERENCE, "Forget the workflow “${saved.name}”?"))) return no("Nothing was forgotten.")
                     if (book.find(arg) !== saved) return no("That workflow changed. Nothing was forgotten.")
                     book.forget(arg)
                     done("Workflow forgotten.")
@@ -158,8 +158,11 @@ internal class WorkflowConversation(
                     val engine = runner ?: return no("The dashboard isn't ready.")
                     last = null
                     running(saved)
-                    val result = engine.run(saved, command.text, execute) { question ->
-                        confirm(Consequence(ConsequenceKind.UNCLASSIFIED_APP_ACTION, question)) && book.find(saved.name) === saved
+                    val result = engine.run(saved, command.text, execute) { app, question ->
+                        // The question says that what is in the field goes.
+                        val covers = setOf(ConsequenceKind.REPLACE_CONTENT)
+                        confirm(Consequence(ConsequenceKind.UNCLASSIFIED_APP_ACTION, question, app, covers = covers)) &&
+                                book.find(saved.name) === saved
                     }
                     if (result.completed) done(result.message) else no(result.message)
                 }

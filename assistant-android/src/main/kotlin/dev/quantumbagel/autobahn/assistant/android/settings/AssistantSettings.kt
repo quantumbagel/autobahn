@@ -6,11 +6,15 @@ import androidx.core.content.edit
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.ProviderTarget
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.Asking
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.GrantStore
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.gate.withdrawnAfter
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -95,6 +99,10 @@ data class AssistantSettings(
     /** The person turned on assisted control (they still enable the accessibility service in Android). */
     val assistedControlOptIn: Boolean = false,
     val grants: Map<String, Set<Grant>> = emptyMap(),
+    /** What was allowed once and turned off again: asked about also where [asking] says not to. */
+    val withdrawn: Map<String, Set<Grant>> = emptyMap(),
+    /** What the assistant asks about before it does it. */
+    val asking: AskingChoices = AskingChoices(),
     val webMode: SearchMode = SearchMode.OFF,
     val placesMode: SearchMode = SearchMode.OFF,
     val geminiLive: Boolean = false,
@@ -113,6 +121,12 @@ data class AssistantSettings(
     val duplexVoice: String = "",
 ) {
     fun granted(packageName: String, grant: Grant): Boolean = grants[packageName]?.contains(grant) == true
+
+    internal fun withGrants(packageName: String, now: Set<Grant>): AssistantSettings {
+        fun Map<String, Set<Grant>>.of(value: Set<Grant>) = if (value.isEmpty()) this - packageName else this + (packageName to value)
+        val off = withdrawn[packageName].orEmpty().withdrawnAfter(grants[packageName].orEmpty(), now)
+        return copy(grants = grants.of(now.toSet()), withdrawn = withdrawn.of(off))
+    }
 }
 
 /** Reads and writes [AssistantSettings]; [state] is the current value. Not a place for keys or tokens. */
@@ -129,8 +143,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
     internal fun flush(): Boolean = kv.flush()
 
     fun setGrant(packageName: String, grant: Grant, on: Boolean) = update { s ->
-        val now = s.grants[packageName].orEmpty().let { if (on) it + grant else it - grant }
-        s.copy(grants = if (now.isEmpty()) s.grants - packageName else s.grants + (packageName to now))
+        s.withGrants(packageName, s.grants[packageName].orEmpty().let { if (on) it + grant else it - grant })
     }
 
     /**
@@ -148,9 +161,9 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
     val grantStore: GrantStore = object : GrantStore {
         override fun load(): Map<String, Set<Grant>> = state.value.grants
 
-        override fun save(packageName: String, grants: Set<Grant>) = update { s ->
-            s.copy(grants = if (grants.isEmpty()) s.grants - packageName else s.grants + (packageName to grants.toSet()))
-        }
+        override fun save(packageName: String, grants: Set<Grant>) = update { it.withGrants(packageName, grants) }
+
+        override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in state.value.withdrawn[packageName].orEmpty()
     }
 
     /** Copies the stored grants into a fresh [AppPermissions]. Prefer `AppPermissions(grantStore)`. */
@@ -161,8 +174,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
 
     /**
      * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
-     * token), no grants (they belong to this phone's apps), no opt-in to duplex Talk (it belongs to this phone's
-     * microphone).
+     * token), no grants (they belong to this phone's apps), no choice of when to ask (it is made on this phone), no opt-in
+     * to duplex Talk (it belongs to this phone's microphone).
      */
     fun export(): JsonObject {
         val s = state.value
@@ -197,11 +210,26 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         return SearchMode.entries.firstOrNull { it.name == saved } ?: SearchMode.OFF
     }
 
+    private fun loadGrants(prefix: String): Map<String, Set<Grant>> = kv.keys().filter { it.startsWith(prefix) }.associate { key ->
+        key.removePrefix(prefix) to kv.get(key).orEmpty().split(',')
+            .mapNotNull { g -> Grant.entries.firstOrNull { it.name == g } }.toSet()
+    }.filterValues { it.isNotEmpty() }
+
+    private fun saveGrants(prefix: String, grants: Map<String, Set<Grant>>) {
+        kv.keys().filter { it.startsWith(prefix) }.forEach { kv.put(it, null) }
+        for ((pkg, g) in grants) kv.put(prefix + pkg, g.joinToString(",") { it.name })
+    }
+
+    /** What can't be read is asked about. */
+    private fun loadAsking(): AskingChoices = runCatching {
+        val byKind = ConsequenceKind.entries.mapNotNull { kind ->
+            val saved = kv.get(ASKING + kind.name)
+            Asking.entries.firstOrNull { it.name == saved }?.let { kind to it }
+        }
+        AskingChoices(byKind.toMap(), whileLocked = kv.get(ASKING_LOCKED) == "true")
+    }.getOrDefault(AskingChoices())
+
     private fun load(): AssistantSettings {
-        val grants = kv.keys().filter { it.startsWith(GRANT) }.associate { key ->
-            key.removePrefix(GRANT) to kv.get(key).orEmpty().split(',')
-                .mapNotNull { g -> Grant.entries.firstOrNull { it.name == g } }.toSet()
-        }.filterValues { it.isNotEmpty() }
         return AssistantSettings(
             enabled = kv.get(ENABLED) == "true",
             provider = ProviderSettings(
@@ -217,7 +245,9 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             placesEndpoint = kv.get(PLACES).orEmpty(),
             mediaAccessOptIn = kv.get(MEDIA_ACCESS) == "true",
             assistedControlOptIn = kv.get(ASSISTED_CONTROL) == "true",
-            grants = grants,
+            grants = loadGrants(GRANT),
+            withdrawn = loadGrants(WITHDRAWN),
+            asking = loadAsking(),
             geminiLive = kv.get(GEMINI_LIVE) == "true",
             liveModel = kv.get(LIVE_MODEL) ?: defaults.liveModel,
             liveVoice = kv.get(LIVE_VOICE) ?: defaults.liveVoice,
@@ -254,8 +284,10 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(PLACES, s.placesEndpoint.ifBlank { null })
         kv.put(MEDIA_ACCESS, s.mediaAccessOptIn.toString())
         kv.put(ASSISTED_CONTROL, s.assistedControlOptIn.toString())
-        kv.keys().filter { it.startsWith(GRANT) }.forEach { kv.put(it, null) }
-        for ((pkg, g) in s.grants) kv.put(GRANT + pkg, g.joinToString(",") { it.name })
+        saveGrants(GRANT, s.grants)
+        saveGrants(WITHDRAWN, s.withdrawn)
+        ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
+        kv.put(ASKING_LOCKED, s.asking.whileLocked.toString())
     }
 
     companion object {
@@ -283,5 +315,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val MEDIA_ACCESS = "media.notification_access_opt_in"
         private const val ASSISTED_CONTROL = "control.assisted_opt_in"
         private const val GRANT = "grant."
+        private const val WITHDRAWN = "withdrawn."
+        private const val ASKING = "asking."
+        private const val ASKING_LOCKED = "asking.while_locked"
     }
 }

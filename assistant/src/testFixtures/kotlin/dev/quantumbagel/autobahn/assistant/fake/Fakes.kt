@@ -256,6 +256,22 @@ class FakeAppControl(
     /** The next acts find that the control changed since it was read. */
     var staleActs = 0
 
+    /** Fields that show text of their own by now; the corpus lists each with only its hint. */
+    private val filled = HashSet<Pair<String, String>>()
+
+    /** The person has written [text] in a field of the app's present screen. */
+    fun write(packageName: String, node: String, text: String) {
+        val ui = byPackage.getValue(packageName)
+        val nodes = ui.screens.getValue(ui.screen)
+        (ui.screens as MutableMap)[ui.screen] = nodes.map { if (it.id == node) it.copy(label = text) else it }
+        filled += packageName to node
+    }
+
+    override fun emptyFields(binding: PaneBinding): Set<String> = byPackage[binding.packageName]?.let { ui ->
+        ui.screens[ui.screen].orEmpty().filter { UiActionKind.TYPE in it.actions }.map { it.id }
+            .filter { binding.packageName to it !in filled }.toSet()
+    }.orEmpty()
+
     /** Called while the tool waits for the screen to settle after an act. */
     var onSettle: (PaneBinding) -> Unit = {}
 
@@ -310,10 +326,7 @@ class FakeAppControl(
         if (to != null) ui.screen = to
         else if (action.kind == UiActionKind.TYPE) {
             // Typing is observed as the field's new text.
-            val nodes = ui.screens[ui.screen].orEmpty()
-            (ui.screens as? MutableMap)?.set(
-                ui.screen,
-                nodes.map { if (it.id == action.nodeId) it.copy(label = action.text) else it })
+            write(binding.packageName, action.nodeId!!, action.text.orEmpty())
         }
         return ActOutcome.Done
     }

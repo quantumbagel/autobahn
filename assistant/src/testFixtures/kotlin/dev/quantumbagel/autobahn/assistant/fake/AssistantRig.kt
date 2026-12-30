@@ -7,6 +7,7 @@ import java.util.Locale
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
@@ -133,6 +134,9 @@ class AssistantRig(
     /** The phone is locked or its screen is off; null: apps can show. */
     var phoneAway: PhoneAway? = null
 
+    /** What the person chose in "When to ask". */
+    var asking = AskingChoices()
+
     /** The phone has no network. */
     var offline = false
     val clock: Clock = Clock { now() }
@@ -208,7 +212,7 @@ class AssistantRig(
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
         permissions, memory, metrics, limits = limits, media = media, savedPlaces = this.savedPlaces,
-        player = player, offline = { offline },
+        player = player, offline = { offline }, asking = { asking },
     )
     val navigator = FakeRailNavigator()
     val rail = RailCommands(navigator, session)
