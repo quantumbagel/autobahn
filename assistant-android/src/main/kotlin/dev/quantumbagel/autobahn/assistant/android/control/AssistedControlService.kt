@@ -8,11 +8,13 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.annotation.RequiresApi
 
 /**
  * The accessibility service behind assisted control. It does nothing on its own: it reports events in apps the person
@@ -60,11 +62,28 @@ class AssistedControlService : AccessibilityService() {
         // getWindows() covers the phone's own display only.
         override fun windows(displayId: Int): List<A11yWindow>? = when {
             displayId == Display.DEFAULT_DISPLAY -> service.windows
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                service.windowsOnAllDisplays.get(displayId)?.takeIf { it.isNotEmpty() }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> listed(displayId) ?: if (forgets()) listed(displayId) else null
 
             else -> null
         }?.sortedByDescending { it.layer }?.map(::Window)
+
+        @RequiresApi(Build.VERSION_CODES.R)
+        private fun listed(displayId: Int) = service.windowsOnAllDisplays.get(displayId)?.takeIf { it.isNotEmpty() }
+
+        private var forgotAt = 0L
+
+        /**
+         * Android keeps a copy of that list in this process, and right after an update it went on without the window of an app that was there and
+         * drawn, for as long as anybody looked. The system had it all the time. Telling the service what it listens to, even if that is as
+         * before, drops the copy. Not at every look, for the copies of all controls go with it.
+         */
+        private fun forgets(): Boolean {
+            val now = SystemClock.uptimeMillis()
+            if (now - forgotAt < FORGETS_EVERY_MS) return false
+            forgotAt = now
+            service.serviceInfo = service.serviceInfo ?: return false
+            return true
+        }
 
         override fun displayOf(windowId: Int): Int? {
             if (service.windows.any { it.id == windowId }) return Display.DEFAULT_DISPLAY
@@ -177,6 +196,7 @@ class AssistedControlService : AccessibilityService() {
     }
 
     companion object {
+        private const val FORGETS_EVERY_MS = 500L
         private const val NO_PACKAGE = "dev.quantumbagel.autobahn.none"
 
         /** Asked for only while an app is being operated: an app such as a map sends them without end. */

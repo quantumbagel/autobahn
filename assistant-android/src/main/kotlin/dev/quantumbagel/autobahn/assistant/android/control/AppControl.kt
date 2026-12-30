@@ -41,9 +41,13 @@ object ControlReasons {
     const val WINDOWS_NEED_ANDROID_11: String =
         "using an app inside a window needs Android 11 or later"
 
-    /** The window runs, but Android lists nothing on its display. Not seen on a phone yet, so it is said when it happens. */
+    /** The window runs, but Android lists nothing on its display. */
     const val WINDOW_NOT_REPORTED: String =
-        "this device doesn't let me see apps inside windows"
+        "Android doesn't show me what is in its window right now. Try it once more"
+
+    /** Android's question lies over the app, and only the person may answer it. */
+    const val ASKS_PERMISSION: String =
+        "it asks for a permission. That one is yours to answer"
 
     /** An app that is in both displays' layouts runs once, in the car's window. */
     const val WINDOW_ON_CAR: String =
@@ -355,10 +359,14 @@ class AssistedAppControl(
         if (hosting.shownElsewhere(pane)) return ControlAvailability.Unavailable(ControlReasons.WINDOW_ON_CAR)
         // An app that is not running in its window (yet) is no matter of reach: it has no window token, which says so.
         val window = hosting.window(pane) ?: return ControlAvailability.Available(MECHANISM)
+        if (windowToken(pane) == null && asksPermission(pane)) return ControlAvailability.Unavailable(ControlReasons.ASKS_PERMISSION)
         // Where a window of ours was ever seen, the device does report them, and this app just isn't up yet.
         return if (h.windows(window.displayId) == null && !reported) ControlAvailability.Unavailable(ControlReasons.WINDOW_NOT_REPORTED, passing = true)
         else ControlAvailability.Available(MECHANISM)
     }
+
+    private fun asksPermission(pane: PaneId): Boolean =
+        hosting.window(pane)?.let { host()?.windows(it.displayId) }?.any(::isPermissionPrompt) == true
 
     override fun generation(pane: PaneId): Long? = hosting.window(pane)?.generation?.toLong()
 
@@ -531,6 +539,10 @@ class AssistedAppControl(
         if (found.windows.any { isPermissionPrompt(it) }) {
             return ActOutcome.Refused("a permission prompt is showing. That one is yours to answer")
         }
+        if (action.kind == UiActionKind.ADDRESS_BAR) {
+            val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("its address bar can't be opened here")
+            return own(binding, action) { hosting.addressBar(hosted) }
+        }
         if (action.kind == UiActionKind.BACK) {
             val hosted = found.place.hosted
             if (hosted != null) return own(binding, action) { hosting.back(hosted) }
@@ -611,7 +623,7 @@ class AssistedAppControl(
                 own(binding, action) { node.perform(a, null) }
             }
 
-            UiActionKind.BACK -> ActOutcome.Refused("unreachable")
+            UiActionKind.BACK, UiActionKind.ADDRESS_BAR -> ActOutcome.Refused("unreachable")
         }
     }
 
@@ -691,7 +703,7 @@ class AssistedAppControl(
         if (usable(app.packageName)?.seesOtherDisplays != true) return null
         return withTimeoutOrNull(bounds.appearMs) {
             var token: String? = null
-            while (token == null) {
+            while (token == null && !asksPermission(pane)) {
                 delay(APPEAR_POLL_MS)
                 token = windowToken(pane)
             }
@@ -1178,8 +1190,13 @@ class AssistedAppControl(
          */
         private fun onlySearches(node: A11yNode): Boolean {
             val message = node.inputType and CLASS_MASK == CLASS_TEXT && node.inputType and VARIATION_MASK in TEXT_MESSAGES
-            return searches(node) && !message && names(node).none { ALSO.containsMatchIn(it) }
+            return searches(node) && !message && names(node).none { ALSO.containsMatchIn(it.replace(ASKS_A_MACHINE, " ")) }
         }
+
+        /** "Search or ask YouTube": whoever is asked there is no person. */
+        private val ASKS_A_MACHINE = Regex(
+            "(or|oder|ou|o|of) (ask|frag\\p{L}*|demand\\p{L}*|pregunt\\p{L}*|chied\\p{L}*|pergunt\\p{L}*|vra\\p{L}*) (youtube|google|gemini|amazon|rufus|alexa|copilot|spotify|ai|ki|ia)\\b", RegexOption.IGNORE_CASE,
+        )
 
         private val CAMEL = Regex("(?<=\\p{Ll})(?=\\p{Lu})")
         private val SEARCH =

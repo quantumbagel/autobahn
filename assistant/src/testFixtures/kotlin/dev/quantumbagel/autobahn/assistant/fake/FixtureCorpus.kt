@@ -38,7 +38,7 @@ import java.time.DayOfWeek
  * - apps: `{"apps": [{"package", "label", "modes": [...], "media_browsable", "control"?}]}`
  * - media: `{"catalogs": [{"package", "searchable", "reason"?, "playback"?, "items": [{"id", "title", "artist"?, "kind"}]}]}`
  * - app UIs: `{"apps": [{"package", "available", "reason"?, "start", "screens": {"name": [node...]}}]}` where a node
- *   is `{"id", "role", "label"?, "actions": [...], "sensitive"?, "consequence"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
+ *   is `{"id", "role", "label"?, "actions": [...], "sensitive"?, "consequence"?, "web"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
  */
 object FixtureCorpus {
     private fun root(text: String): JsonObject = AssistantJson.parseToJsonElement(text) as JsonObject
@@ -130,11 +130,11 @@ object FixtureCorpus {
                     actions = no.arrOrEmpty("actions")
                         .map { UiActionKind.valueOf((it as JsonPrimitive).content.uppercase()) }.toSet(),
                     sensitive = no.str("sensitive")?.let { SensitiveKind.valueOf(it.uppercase()) },
-                    consequence = no.str("consequence")?.let { ConsequenceKind.valueOf(it.uppercase()) },
+                    consequence = no.str("consequence")?.let { ConsequenceKind.valueOf(it.uppercase()) }, web = no.bool("web") ?: false,
                 )
             }
-            (o.objOrNull("back") ?: JsonObject(emptyMap()))[screen]?.let {
-                transitions["$screen/-/back"] = (it as JsonPrimitive).content
+            for (key in listOf("back", "address_bar")) o.objOrNull(key)?.get(screen)?.let {
+                transitions["$screen/-/$key"] = (it as JsonPrimitive).content
             }
         }
         FakeAppUi(

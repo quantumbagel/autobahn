@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
@@ -19,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.support.corpus
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -144,6 +146,87 @@ class AppStepsTest {
         val tapped = r.ask("open Low Tide in Reelhouse", use("Reelhouse", "tap Low Tide"), say("ok"))
         assertEquals("several", tapped.last.fact("stopped"))
         assertEquals(3, (tapped.last.facts["candidates"] as JsonArray).size)
+    }
+
+    /** On a tablet the first result, an album, took the press and did nothing. Its playlist had "Play all" twice. */
+    @Test
+    fun aResultThatDoesNothingIsLeftForTheNextAndOfTwoButtonsThatPlayItAllTheFirstWillDo() = runTest {
+        val r = apps("reelhouse")
+        val out = r.ask("play Night Ferry in Reelhouse", use("Reelhouse", "play Night Ferry", then = "plays"), say("ok"))
+        assertEquals(out.last.message, "Night Ferry", r.media.playback("com.example.reelhouse").title)
+        assertEquals("Playlist - Night Ferry - 3 songs", (out.last.dataFacts["picked"] as JsonPrimitive).content)
+        assertTrue("${out.last.fact("step_ms")} ${out.last.facts["step_ms"]}", (out.last.facts["step_ms"] as JsonArray).sumOf { (it as JsonPrimitive).content.toInt() } < 8_000)
+
+        r.control.ui("com.example.reelhouse")!!.screen = "album"
+        assertEquals("ok", r.ask("play it all", use("Reelhouse", "tap Play all")).last.status.name.lowercase())
+    }
+
+    /**
+     * What a video app showed on a tablet: a player with an advertisement and no search, a search that speaks beside the one that is typed in, a
+     * suggestion of the very name that was typed, and an album that takes a press and does nothing.
+     */
+    private val clips = """{ "apps": [ { "package": "com.example.reelhouse", "available": true, "start": "player",
+        "back": { "player": "old" },
+        "screens": {
+          "player": [
+            { "id": "0.0", "role": "button", "label": "Video player", "actions": ["click"] },
+            { "id": "0.1", "role": "button", "label": "Skip ad \u00b7 Skip", "actions": ["click"] },
+            { "id": "0.2", "role": "list", "actions": ["scroll_forward"] }
+          ],
+          "old": [
+            { "id": "0.0", "role": "search", "label": "tide songs", "actions": ["click"], "to": { "click": "field" } },
+            { "id": "0.1", "role": "search", "label": "Clear", "actions": ["click"], "to": { "click": "wrong" } },
+            { "id": "0.2", "role": "search", "label": "Voice search", "actions": ["click"], "to": { "click": "wrong" } }
+          ],
+          "wrong": [ { "id": "0.0", "role": "button", "label": "Listening", "actions": ["click"] } ],
+          "field": [
+            { "id": "0.0", "role": "ROLE", "label": "Search or ask", "actions": ["type"], "to": { "type": "typing" } },
+            { "id": "0.1", "role": "search", "label": "Voice search", "actions": ["click"], "to": { "click": "wrong" } }
+          ],
+          "typing": [
+            { "id": "0.0", "role": "ROLE", "label": "", "actions": ["type" SUBMIT], "to": { "submit": "results" } },
+            { "id": "0.3", "role": "row", "label": "Night Ferry", "actions": ["click"], "to": { "click": "results" } }
+          ],
+          "results": [
+            { "id": "0.0", "role": "search", "label": "Night Ferry", "actions": ["click"], "to": { "click": "field" } },
+            { "id": "0.2", "role": "search", "label": "Voice search", "actions": ["click"], "to": { "click": "wrong" } },
+            { "id": "0.3", "role": "button", "label": "Sponsored - Songs of the night, Night Ferry and more", "actions": ["click"], "to": { "click": "wrong" } },
+            { "id": "0.4", "role": "button", "label": "Night Ferry, Album", "actions": ["click"] },
+            { "id": "0.5", "role": "button", "label": "Playlist - Night Ferry - 3 songs", "actions": ["click"], "to": { "click": "album" } }
+          ],
+          "album": [
+            { "id": "0.0", "role": "button", "label": "Play all", "actions": ["click"], "to": { "click": "player" }, "plays": "Night Ferry" },
+            { "id": "0.1", "role": "button", "label": "Play all", "actions": ["click"], "to": { "click": "player" }, "plays": "Night Ferry" }
+          ]
+        } } ] }"""
+
+    @Test
+    fun aVideoPlaysFromBehindAPlayerPastSuggestionsAndResultsThatDoNothing() = runTest {
+        for ((role, submit) in listOf("search_field" to ", \"submit\"", "text_field" to "")) {
+            val real = corpus()
+            val r = rig(screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = slow,
+                corpus = RigCorpus(real.web, real.places, real.apps, real.media, clips.replace("ROLE", role).replace("SUBMIT", submit)))
+            r.control.slowMs = 700
+            r.grant("com.example.reelhouse", Grant.CONTROL, Grant.SHARE_SCREEN)
+            // Its window moves to the display while it is looked at for the first time.
+            var moves = true
+            r.control.onInspect = { if (moves) { moves = false; r.control.replaceWindow(it.pane) } }
+            val out = r.ask("play Night Ferry in Reelhouse", use("Reelhouse", "play Night Ferry", then = "plays"), say("ok"))
+            assertEquals("$role ${out.last.message}", "Night Ferry", r.media.playback("com.example.reelhouse").title)
+            assertEquals("Playlist - Night Ferry - 3 songs", (out.last.dataFacts["picked"] as JsonPrimitive).content)
+            assertTrue("$role ${out.last.facts["step_ms"]}", (out.last.facts["step_ms"] as JsonArray).sumOf { (it as JsonPrimitive).content.toInt() } < 10_000)
+        }
+    }
+
+    @Test
+    fun aBrowserThatHidesItsAddressBarOpensItByItsKey() = runTest {
+        for (first in listOf(arrayOf("tap Search or type URL", "type trams.example.test"), arrayOf("type trams.example.test into the address bar"), arrayOf("go to trams.example.test"))) {
+            val r = apps("surfer")
+            val ui = r.control.ui("com.example.surfer")!!
+            ui.screen = "scrolled"
+            val out = r.ask("go to trams.example.test in Surfer", use("Surfer Browser", *first), say("ok"))
+            assertEquals("${first.toList()} ${out.last.message}", "page", ui.screen)
+        }
     }
 
     @Test

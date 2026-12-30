@@ -56,7 +56,9 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Using an app you name needs no question any more. Apps that hold money or passwords still ask the first time. Reading an app's screen is part of using it; **App permissions** has a switch for each app.
 - Inside an app only what matters asks: sending, calling, buying, deleting, and changes to an account. In chats, shops, ride and money apps it also asks about buttons it doesn't know. It never presses anything twice that could order or send,
   and calls a message sent only once it sees it in the chat.
-- "Open NASA's website in Chrome" opens it, in the browser you name.
+- "Open NASA's website in Chrome" opens it, in the browser you name, also when the page has scrolled the address bar away.
+- "Play" by voice in a video app gets past an advertisement, suggestions and results that do nothing. "Search" no longer presses the button for voice search.
+- Right after an update of Autobahn the assistant sees the apps in its windows again. If an app is asking you for a permission, it says so instead of waiting.
 - The assistant no longer talks about parking when no car is connected.
 - The assistant can now press buttons in apps made for televisions and in others that don't say that a button can be pressed, and search in them.
   It no longer stops with "you touched the app" when a browser changes its own address bar.

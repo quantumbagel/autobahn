@@ -159,7 +159,7 @@ class AppActionTool(
         Param("pane", ParamType.STRING, "Instead of app: its window.", required = false, ref = RefKind.PANE, offered = false),
         Param("op", ParamType.STRING, "The step.", required = false, allowed = listOf("inspect", "act", "finish"), offered = false),
         Param("node", ParamType.STRING, "For act: the control's id.", required = false, offered = false),
-        Param("action", ParamType.STRING, "For act.", required = false, allowed = UiActionKind.entries.map { it.name.lowercase() }, offered = false),
+        Param("action", ParamType.STRING, "For act.", required = false, allowed = (UiActionKind.entries - UiActionKind.ADDRESS_BAR).map { it.name.lowercase() }, offered = false),
         Param("text", ParamType.STRING, "For type.", required = false, offered = false),
         Param("enter", ParamType.BOOLEAN, "For type: false leaves out the Enter that follows in a field that looks something up.", required = false, offered = false),
     )
@@ -516,7 +516,7 @@ class AppActionTool(
 
     // ------------------------------------------------------------------ several steps in one call
 
-    private suspend fun steps(said: List<String>, args: ToolArgs, ctx: ToolContext): ToolResult {
+    private suspend fun steps(said: List<String>, args: ToolArgs, ctx: ToolContext, again: Boolean = false): ToolResult {
         val steps = said.map { s ->
             AppStep.of(s) ?: return ctx.result(
                 this, ResultStatus.REJECTED, "Nothing was done. \"$s\" is no step. Steps begin with tap, type, enter, back, scroll to, wait for or play.", outsideWords = true,
@@ -542,6 +542,8 @@ class AppActionTool(
             walked.playing?.let { "playing" to JsonPrimitive(it) }, steps.getOrNull(walked.done.size)?.let { "not_done" to JsonPrimitive(it.said) },
             walked.picked?.let { "picked" to JsonPrimitive(it) }, trail.did.takeIf { it.size > walked.done.size }?.let { "so_far" to toJson(it.takeLast(MOST_SO_FAR)) },
         ).toMap()
+        // A window that was only just opened or brought here can still move to its display while the app is looked at. Nothing was done yet then.
+        if (walked.ended != null && r.ended == RunEnd.PANE_REPLACED && r.steps.isEmpty() && !again && named != null && ctx.isCurrent()) return steps(said, args, ctx, again = true)
         walked.ended?.let { e -> return e.copy(facts = e.facts + facts, dataFacts = e.dataFacts + data) }
         val screen = walked.screen ?: return end(r, ctx, RunEnd.PANE_REPLACED)
         r.lastScreen = screen

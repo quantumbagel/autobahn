@@ -53,8 +53,8 @@ class TouchOnlyAppTest {
         }
     }
 
-    private class W(override val id: Int, override val root: N, override val box: Box? = Box(0, 0, 800, 600), override val system: Boolean = false) : A11yWindow {
-        override val packageName = if (system) "com.example.keyboard" else "com.example.app"
+    private class W(override val id: Int, override val root: N, override val box: Box? = Box(0, 0, 800, 600), override val system: Boolean = false, asks: Boolean = false) : A11yWindow {
+        override val packageName = if (asks) "com.google.android.permissioncontroller" else if (system) "com.example.keyboard" else "com.example.app"
         override val focused = !system
     }
 
@@ -133,6 +133,24 @@ class TouchOnlyAppTest {
         assertEquals(setOf(UiActionKind.CLICK), series.actions)
         assertEquals(ActOutcome.Done, click(series))
         assertEquals(200f to 250f, taps.last())
+    }
+
+    /** A video app asked for the microphone, and the assistant waited for its window and said that it hadn't come up. */
+    @Test
+    fun anAppThatAsksForAPermissionIsSaidToAskAtOnce() = runTest {
+        windows = listOf(W(3, button("Allow", Box(0, 0, 80, 80)), asks = true))
+        assertEquals(null, control.awaitWindow(pane))
+        assertEquals("nobody waits for that", 0, testScheduler.currentTime)
+        val app = PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App")
+        assertEquals(ControlReasons.ASKS_PERMISSION, (control.reach(pane, app) as ControlAvailability.Unavailable).reason)
+    }
+
+    @Test
+    fun aFieldInWhichAMachineIsAskedOnlyLooksThingsUpAndOneInWhichPeopleAreDoesNot() = runTest {
+        for ((hint, role) in listOf("Search or ask YouTube" to "search_field", "Search or ask the group" to "text_field", "Search or send a message" to "message_field")) {
+            windows = screen(N("android.widget.EditText", box = Box(100, 0, 700, 60), focusable = true, editable = true, hint = hint))
+            assertEquals(hint, role, look().nodes.single { it.label == hint }.role)
+        }
     }
 
     @Test

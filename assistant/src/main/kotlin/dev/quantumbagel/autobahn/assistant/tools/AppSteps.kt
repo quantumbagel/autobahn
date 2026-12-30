@@ -33,6 +33,9 @@ internal sealed interface AppStep {
         private val SITE = verb("go to|open|visit|navigate to")
         private val TYPE = verb("type|enter|write|search(?: for)?")
         private val INTO = Regex("[\"\u201c](.+)[\"\u201d] in(?:to)? (.+)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+        /** Without quotes only before what a field is called for sure: a text can have an "in" of its own. */
+        private val INTO_FIELD = Regex("(.+) in(?:to)? (.+)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         private val ENTER = Regex("(press )?(enter|submit|return)", RegexOption.IGNORE_CASE)
         private val BACK = Regex("(go |press )?back", RegexOption.IGNORE_CASE)
         private val SCROLL_TO = verb("scroll (?:down |up )?(?:to|until|for)")
@@ -54,7 +57,8 @@ internal sealed interface AppStep {
                     ?: rest(PLAY)?.let { play(said, it.trim(*QUOTES)) }
                     ?: rest(TAP)?.let { it.trim(*QUOTES) }?.let { if (SITE.matches(s) && SpokenAddress.of(it) != null) Type(said, it, AppName("address bar")) else Tap(said, AppName(it)) }
                     ?: rest(TYPE)?.let { t ->
-                        INTO.matchEntire(t)?.let { Type(said, it.groupValues[1], AppName(it.groupValues[2].trim(*QUOTES))) } ?: Type(said, t.trim(*QUOTES), null)
+                        (INTO.matchEntire(t) ?: INTO_FIELD.matchEntire(t)?.takeIf { AppName(it.groupValues[2]).isFieldName })
+                            ?.let { Type(said, it.groupValues[1].trim(*QUOTES), AppName(it.groupValues[2].trim(*QUOTES))) } ?: Type(said, t.trim(*QUOTES), null)
                     }
             }
         }
@@ -175,14 +179,20 @@ internal data class AppName(val said: String) {
         return if (NameWords.of(node.name) == words) 1 else null
     }
 
+    /** A browser's address bar, also by what stands in an empty one. */
+    val isAddressBar: Boolean get() = ADDRESS.matches(said.trim())
+
+    val isFieldName: Boolean get() = isAddressBar || SEARCH.matches(said.trim())
+
     /** Fields are called by what they are for, whatever stands in them: "the address bar", "search box". */
-    fun isField(node: UiNode): Boolean {
-        val kind = FIELD.matchEntire(said.trim())?.groupValues?.get(1)?.lowercase() ?: return false
-        return node.role == if (kind == "search") InAppActions.SEARCH_FIELD else InAppActions.ADDRESS_FIELD
-    }
+    fun isField(node: UiNode): Boolean =
+        node.role == if (isAddressBar) InAppActions.ADDRESS_FIELD else if (SEARCH.matches(said.trim())) InAppActions.SEARCH_FIELD else return false
 
     companion object {
-        private val FIELD = Regex("(?:the )?(search|address|url)(?: (?:bar|field|box))?", RegexOption.IGNORE_CASE)
+        private val SEARCH = Regex("(?:the )?search(?: (?:bar|field|box))?", RegexOption.IGNORE_CASE)
+        private val ADDRESS = Regex(
+            "(?:the )?(?:(?:web ?)?address|url|omnibox)(?: (?:and search )?(?:bar|field|box))?|search (?:google |the web )?or (?:type|enter) (?:an? |the )?(?:url|(?:web ?)?address|web ?site)", RegexOption.IGNORE_CASE,
+        )
         private val NUMBERED = Regex("^0*(\\d{1,3})\\s*[.):\\-\u2013\u00b7]")
 
         /** The lines of a label. A bare number among them (unseen episodes, a year) is about the thing and not its name. */
@@ -211,6 +221,11 @@ internal sealed interface AppChoice {
             val around = here.filter { UiActionKind.CLICK in it.actions && node.id.startsWith(it.id + ".") }.maxByOrNull { it.id.length }
             return around ?: node.takeIf { it.within == null }
         }
+
+        /** All that [name] fits and that can be pressed, the best first, without what somebody paid for. */
+        fun all(screen: AppScreen, name: AppName, may: (UiNode) -> Boolean): List<UiNode> = screen.nodes
+            .filter { !it.behind && UiActionKind.CLICK in it.actions && may(it) && !InAppWords.isAd(it.label) && !InAppWords.isAd(it.around) }
+            .mapNotNull { n -> name.fits(n)?.let { it to n } }.sortedBy { it.first }.map { it.second }
 
         /** What only says something: a heading, a line of text. */
         private fun UiNode.onlyText() = UiActionKind.CLICK !in actions || role == "view" || role == "heading" || role.endsWith("text") || role.endsWith("textview")

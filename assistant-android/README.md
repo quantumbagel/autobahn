@@ -519,7 +519,10 @@ a second press could count twice (sending, switches, "Next").
 - Everything else is as for any click: the same words decide whether it asks, and what it never presses stays out of reach. A control without
   a name isn't tapped while the screen has a password or payment control.
 - A text field that takes text only with the focus is tapped first. A search field without an Enter of its own gets the
-  keyboard's Enter key (`AppPaneHosting.enter`).
+  keyboard's Enter key (`AppPaneHosting.enter`). Ctrl and L (`addressBar`) go only to a browser.
+- Android's question for a permission is the person's to answer. While it lies over an app, `reach` says so at once.
+- Android keeps a copy of its list of windows in Autobahn's process. On a tablet that copy went on without the window of a running app after an update. If the display of a window isn't in it, the service sets its
+  own `serviceInfo` again, which drops the copy, at most twice a second (`AssistedControlService`).
 - An app that a window only links to is on the phone itself, where nothing is tapped.
 
 **Store policy.** App stores restrict this use (Play prohibits autonomous actions for non-accessibility tools), and the

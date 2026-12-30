@@ -572,6 +572,9 @@ What you are trusting:
   against the app's uid; anything else is refused, logged and counted.
 - **It acts only on panes Autobahn created** (pane id and generation). There is no command passthrough. It changes no
   settings but the one below, grants nothing and records nothing.
+- **It presses few keys.** Tab, the directions, their centre, Enter and Back, and Ctrl with L, which opens a browser's address bar. It refuses every other
+  key, so Autobahn can't type through it. Autobahn sends Ctrl with L only to a browser's window, when the assistant needs an address bar that a page has
+  scrolled away.
 - **It can reconnect Autobahn's own accessibility service.** An update of Autobahn can leave that service turned on in Android's settings
   without Android connecting it. The companion then takes Autobahn's entry out of Android's list of services that are turned on, and puts it back a moment
   later. It checks by itself that you have turned the service on and that Android is stuck with it, whatever Autobahn says. It never turns on a

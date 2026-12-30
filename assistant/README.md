@@ -575,17 +575,21 @@ A request to the model costs one to two seconds, whatever it is about. So `app_a
   clearly doesn't change. Every fixed time in `StepWalk` says why it is there.
 - **Finding.** What isn't there is looked for by scrolling: the row its neighbors are in, towards its number, else the page. A button that shows only another season opens the list of them.
 - **`play TITLE season S episode E`** is a way of its own, for any media app: its search, the title, the season, the episode, "Play" if one tap doesn't start it, and a look at what the player says. It starts from the
-  page that is open if that is the title's.
-- **Sites and fields.** "go to example.com" types the address into the address bar. "The address bar" and "the search box" mean the field that is for that, whatever stands in it.
+  page that is open if that is the title's. A player that lies over everything and has no search is left with Back first. Without a season it presses up to four things of that name until something plays: the first can
+  be a suggestion that only leads to the results, or a result that takes a press and does nothing.
+- **Sites and fields.** "go to example.com" types the address into the address bar. "The address bar" and "the search box" mean the field that is for that, whatever stands in it, and "Search" is never the button beside it
+  that listens. Where a page has scrolled a browser's address bar away, its key opens it (`UiActionKind.ADDRESS_BAR`).
 - **Enter** follows typing in a field that looks something up. In a field that only the way to it shows to be a search, it waits whether results come while typing. In any other field it could send
   what was typed, so it is a step of its own.
-- **The end.** `then` is checked by code: the app's player, the message on the page, a control that shows or is gone. The result says so, with the screen after the last step, which stays in the history until
+- **The end.** `then` is checked by code: the app's player, the message on the page, a control that shows or is gone. "Shows" something that nothing on the screen is called counts as not checked, since it is often
+  only a description. The result says so, with the screen after the last step, which stays in the history until
   the answer is given. A message only counts as sent once it is seen to stand on the page.
 - **A list is no way round anything.** Each press meets the same checks and questions as a single one, right before it happens. A touch, Stop or a "no" ends the list.
 - **Several of one name.** A tap stops and asks which. `play` takes the first that isn't an ad, and the result says which one it was.
 - **Stopping.** At the first step it can't place, the result has what was done, why it stopped, the screen and the ids of what could have been meant (`tap #0.2.1`). The model then gives the rest in one more call.
 - **Going nowhere.** That an app changed is no progress. A step that was taken from the same screen before isn't taken again, and four steps that lead nowhere new end the run for this request.
 - **Room.** A window less than 320 dp wide or high is made as big as it can be first, and stays so. An app that left its window is started in it again.
+  If the window moves to its display while it is looked at for the first time, the steps begin once more by themselves.
 
 `op`, `node`, `action`, `text` and `enter` do one step in a call. They aren't declared to a model (`Param.offered`). Saved workflows use them.
 

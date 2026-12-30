@@ -136,12 +136,19 @@
           { "id": "0.0.9", "role": "button", "label": "Low Tide \u00b7 Sponsored", "actions": ["click"], "to": { "click": "elsewhere" } },
           { "id": "0.0.10", "role": "button", "label": "Low Tide \u00b7 The Placeholders", "actions": ["click"], "to": { "click": "player" }, "plays": "Low Tide" },
           { "id": "0.0.11", "role": "button", "label": "Low Tide \u00b7 Cover night", "actions": ["click"], "to": { "click": "elsewhere" } },
+          { "id": "0.0.12", "role": "button", "label": "Night Ferry, Album", "actions": ["click"] },
+          { "id": "0.0.13", "role": "button", "label": "Playlist - Night Ferry - 3 songs", "actions": ["click"], "to": { "click": "album" } },
           { "id": "0.0.6", "role": "view", "label": "Elsewhere", "actions": ["click"] },
           { "id": "0.0.7", "role": "button", "label": "Skylark\n2021", "actions": ["click"], "to": { "click": "elsewhere" } },
           { "id": "0.0.8", "role": "button", "label": "Skylark: Bridge of Sorrows\n2022", "actions": ["click"], "to": { "click": "elsewhere" } },
           { "id": "0.1", "role": "button", "label": "Home", "actions": ["click"], "to": { "click": "home" } },
           { "id": "0.2", "role": "button", "label": "Search", "actions": ["click"], "to": { "click": "search" } },
           { "id": "0.3", "role": "button", "label": "Libraries", "actions": ["click"] }
+        ],
+        "album": [
+          { "id": "0.0.1", "role": "button", "label": "Play all", "actions": ["click"], "to": { "click": "player" }, "plays": "Night Ferry" },
+          { "id": "0.0.2", "role": "button", "label": "Share", "actions": ["click"] },
+          { "id": "0.0.3", "role": "button", "label": "Play all", "actions": ["click"], "to": { "click": "player" }, "plays": "Night Ferry" }
         ],
         "elsewhere": [
           { "id": "0.0.1", "role": "button", "label": "Request", "actions": ["click"] }
@@ -221,6 +228,7 @@
     },
     {
       "package": "com.example.surfer",
+      "address_bar": { "scrolled": "typing" },
       "available": true,
       "start": "news",
       "screens": {
@@ -229,6 +237,10 @@
           { "id": "btn_got_it", "role": "button", "label": "Got it", "actions": ["click"] },
           { "id": "link_signin", "role": "link", "label": "Sign in", "actions": ["click"], "to": { "click": "signin" } },
           { "id": "link_story", "role": "link", "label": "Tram opens on Mill Street", "actions": ["click"], "to": { "click": "story" } }
+        ],
+        "scrolled": [
+          { "id": "0", "role": "list", "web": true, "actions": ["scroll_forward"] },
+          { "id": "0.1", "role": "heading", "label": "All the news of the year", "web": true, "actions": [] }
         ],
         "typing": [
           { "id": "field_address", "role": "address_field", "label": "", "actions": ["click", "type"] },

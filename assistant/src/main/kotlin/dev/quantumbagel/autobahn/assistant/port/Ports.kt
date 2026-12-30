@@ -371,6 +371,9 @@ enum class UiActionKind {
     /** Enter on the keyboard in a text field: search, go, send, whatever the field makes of it. */
     SUBMIT,
     SCROLL_FORWARD, SCROLL_BACKWARD, BACK,
+
+    /** Opens a browser's address bar, also where a page has pushed it out of sight. On no control. */
+    ADDRESS_BAR,
 }
 
 /**

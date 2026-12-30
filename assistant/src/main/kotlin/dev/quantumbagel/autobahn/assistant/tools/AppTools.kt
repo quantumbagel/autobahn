@@ -316,7 +316,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         if (result.status == ResultStatus.UNSUPPORTED && "unsupported_reason" in result.facts) "I can't play something by name in that app from here." else result.message
 
     override val description =
-        "What plays now, and control of it: now only tells what it is, play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
+        "What plays now, and control of it: now only tells what it is, play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. YouTube, Netflix, Moonfin and other video apps take nothing by name: there app_action plays it. Without an app it is about whatever plays now, or for play the player that played last."
     override val params = listOf(
         Param("app", ParamType.STRING, "The media app. Only when the person named one or an item is played.", required = false, ref = RefKind.APP),
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(NOW) + MediaAction.entries.map { it.name.lowercase() }),

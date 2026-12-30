@@ -858,12 +858,19 @@ class WindowHost private constructor(private val appContext: Context) {
     }
 
     /** The Enter key in what has the focus in that app. As [tap]. */
-    fun enter(paneId: Int, generation: Int): Boolean {
+    fun enter(paneId: Int, generation: Int): Boolean = press(paneId, generation, android.view.KeyEvent.KEYCODE_ENTER)
+
+    /** Ctrl and L in that app: a browser opens its address bar with it, also one that a page has scrolled away. As [tap]. */
+    fun addressBar(paneId: Int, generation: Int): Boolean =
+        press(paneId, generation, android.view.KeyEvent.KEYCODE_L, android.view.KeyEvent.META_CTRL_ON or android.view.KeyEvent.META_CTRL_LEFT_ON)
+
+    private fun press(paneId: Int, generation: Int, key: Int, held: Int = 0): Boolean {
         checkMain()
         val session = pressable(paneId, generation) ?: return false
         val began = SystemClock.uptimeMillis()
+        if (held != 0) session.focus()
         for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
-            session.key(android.view.KeyEvent(began, SystemClock.uptimeMillis(), action, android.view.KeyEvent.KEYCODE_ENTER, 0))
+            session.key(android.view.KeyEvent(began, SystemClock.uptimeMillis(), action, key, 0, held))
         }
         return true
     }

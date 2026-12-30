@@ -65,6 +65,9 @@ interface AppPaneHosting {
     /** The Enter key in the field of [window] that has the focus. False as for [tap]. */
     suspend fun enter(window: HostedWindow): Boolean = false
 
+    /** The keys that open a browser's address bar (Ctrl and L), in [window]. False as for [tap]. */
+    suspend fun addressBar(window: HostedWindow): Boolean = false
+
     companion object {
         /** No App windows mode; split screen as before. What [dev.quantumbagel.autobahn.assistant.android.AssistantDeps] defaults to. */
         val NONE: AppPaneHosting = object : AppPaneHosting {

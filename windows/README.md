@@ -198,7 +198,7 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `touch` (one-way) | one touch event, display pixels, touch actions only | `InputManager.injectInputEvent` + `InputEvent.setDisplayId` (`INJECT_EVENTS`) |
 | `focus` | key focus to the pane's top task | `IActivityTaskManager.setFocusedTask` (`MANAGE_ACTIVITY_TASKS`) |
 | `back` | Back into the pane | as `touch` |
-| `key` | one edge of a key that moves or presses focus: Tab, the directions, their centre, Enter, with or without Shift (protocol 6) | as `touch` |
+| `key` | one edge of a key that moves or presses focus: Tab, the directions, their centre, Enter, with or without Shift, and Ctrl with L (protocol 6) | as `touch` |
 | `openLink` | a place or a route to the map app the pane was opened for, on the pane's display (protocol 6) | `IActivityTaskManager` start on the display, as `openPane` |
 | `moveTask` | top task of one pane onto another pane's display | `IActivityTaskManager.moveRootTaskToDisplay` (`MANAGE_ACTIVITY_TASKS`) |
 | `carConnected` | tells of a connected car, or that it is gone, with what the person lets it do behind the phone's lock (`CarMay`, protocol 8); see [below](#while-the-phone-is-locked) | `VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED` (`ADD_ALWAYS_UNLOCKED_DISPLAY`); `IDisplayManager.requestDisplayPower` (`MANAGE_DISPLAYS`); `/dev/uhid`; `IInputManager.addUniqueIdAssociationByPort` (`ASSOCIATE_INPUT_DEVICE_TO_DISPLAY`); `dumpsys trust`, `display`, `SurfaceFlinger` (`DUMP`) |
@@ -207,8 +207,8 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
 | `exit` | releases everything and ends the process | none |
 
-`WindowHost.tap` and `enter` press a place or Enter in a window for Autobahn itself (assisted control). They use `touch`, `focus` and `key` like
-a finger and a keyboard do, and refuse while the window takes no touches or shows something protected. The app asks its interaction gate first.
+`WindowHost.tap`, `enter` and `addressBar` press a place, Enter or Ctrl and L in a window for Autobahn itself (assisted control). They use `touch`, `focus` and `key` like
+a finger and a keyboard do, and refuse while the window takes no touches or shows something protected. The app asks its interaction gate first. Ctrl and L open a browser's address bar, also where a page has scrolled it away; the app sends them only to a browser's window.
 
 Since companion 1.4.0, `touch` only queues the event on the pane's input lane and returns. `resize`, and a `setSurface` with
 another size, make the pane settle. `focus` is skipped when the pane's display already has focus
@@ -248,7 +248,7 @@ ever shows `g`.
 
 **Keys into an app (companion 1.7.0, protocol 6).** `AppPaneView.key` and `AppPaneController.key` send the car's knob
 input to the app in a pane, behind the same interaction gate as a touch. `PaneKeys` accepts only keys that move the focus
-or press what has it: nothing that types, and none of Android's own keys. A denied surface on top refuses a press, but its
+or press what has it, and Ctrl with L: nothing that types, no other key with Ctrl, and none of Android's own keys. A denied surface on top refuses a press, but its
 release always goes through. An app that draws its own controls without Android focus can't be operated with the knob.
 
 **Handshake (protocol 2, now 8: companion 1.9.0).** The app answers the companion's hello, but reports the mode as `On` only

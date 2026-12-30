@@ -629,6 +629,15 @@ class AppContainer(
             override suspend fun enter(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
                 appInteraction.allowed() && windows.enter(window.number, window.generation)
             }
+
+            // In any other app these keys can mean anything.
+            override suspend fun addressBar(window: HostedWindow): Boolean {
+                val app = listOf(false, true).firstNotNullOfOrNull { onCar ->
+                    controller.stateOn(onCar).value.appPanes.values.firstOrNull { it.number == window.number }?.content?.packageName
+                }
+                if (withContext(Dispatchers.IO) { PageWindows.browsers(context) }.none { it.packageName == app }) return false
+                return withContext(Dispatchers.Main.immediate) { appInteraction.allowed() && windows.addressBar(window.number, window.generation) }
+            }
         },
         mode = { if (safeStart) ModeState.Off else windows.mode.value },
     )

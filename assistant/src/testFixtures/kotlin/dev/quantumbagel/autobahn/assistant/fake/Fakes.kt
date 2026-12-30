@@ -549,6 +549,7 @@ class FakeAppControl(
 
     /** Called by a test when an act should be observed as happening late or the window changes. */
     var beforeAct: (PaneBinding, UiAction) -> Unit = { _, _ -> }
+    var onInspect: (PaneBinding) -> Unit = {}
 
     fun ui(packageName: String): FakeAppUi? = byPackage[packageName]
 
@@ -584,6 +585,7 @@ class FakeAppControl(
         if (windowToken(binding.pane) != binding.windowToken) return null
         val ui = byPackage[binding.packageName] ?: return null
         val nodes = ui.screens[ui.screen].orEmpty()
+        onInspect(binding)
         return AppScreen(binding.windowToken, binding.packageName, nodes, title = nodes.firstOrNull { it.role == "title" }?.label, notice = nodes.any { it.role == "notice" })
     }
 

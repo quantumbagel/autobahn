@@ -66,6 +66,8 @@ class AppWindowsHosting(
 
     override suspend fun enter(window: HostedWindow): Boolean = on() && hand?.enter(window) == true
 
+    override suspend fun addressBar(window: HostedWindow): Boolean = on() && hand?.addressBar(window) == true
+
     /** True while apps can run inside panes. */
     fun on(): Boolean = embedded() == EmbeddedPanes.Available
 
@@ -84,4 +86,6 @@ interface WindowHand {
     suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean
 
     suspend fun enter(window: HostedWindow): Boolean
+
+    suspend fun addressBar(window: HostedWindow): Boolean
 }
