@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -164,7 +163,7 @@ internal fun BodyText(
 
 /**
  * A labelled button with an optional icon, at least [minHeight] dp tall: [primary] is filled with the accent (one per
- * screen), anything else is in the raised tone. Material's own button, so it has the theme's ripple and disabled look.
+ * screen), anything else is in the raised tone. Not Material's own button, which has no ring for the knob and keys, only a paler tone.
  */
 @Composable
 internal fun BigButton(
@@ -177,30 +176,34 @@ internal fun BigButton(
     padding: Dp = 16.dp,
     description: String? = null,
     enabled: Boolean = true,
+    /** It stands on a raised row, whose color it would otherwise have. */
+    onCard: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = Row14,
-        colors = if (primary) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
-            containerColor = c.surfaceVariant,
-            contentColor = c.onSurface,
-            disabledContainerColor = c.surfaceVariant.copy(alpha = 0.5f),
-            disabledContentColor = c.onSurfaceVariant,
-        ),
-        contentPadding = PaddingValues(horizontal = padding, vertical = 8.dp),
-        modifier = modifier
+    val (container, content) = when {
+        !enabled -> c.surfaceVariant.copy(alpha = 0.5f) to c.onSurfaceVariant
+        primary -> c.primary to c.onPrimary
+        else -> (if (onCard) c.surface else c.surfaceVariant) to c.onSurface
+    }
+    Row(
+        modifier
             .heightIn(min = minHeight.dp)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+            .clip(Row14)
+            .background(container)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .padding(horizontal = padding, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp), tint = content)
             Spacer(Modifier.width(8.dp))
         }
         Text(
             label,
             style = if (minHeight >= 76) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,
+            color = content,
+            textAlign = TextAlign.Center,
             maxLines = labelLines(),
             overflow = TextOverflow.Ellipsis,
         )

@@ -34,7 +34,7 @@ internal fun DuePanel(due: DueNow, onDone: () -> Unit, onLater: () -> Unit, modi
         Row(Modifier.padding(end = Dash.space3), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
             // There is nothing to add to a timer that ended hours ago.
             if (!(due.timer && due.call.late)) {
-                SecondaryButton(stringResource(if (due.timer) R.string.day_more else R.string.day_later), onLater, Modifier.weight(1f))
+                SecondaryButton(stringResource(if (due.timer) R.string.day_more else R.string.day_later), onLater, Modifier.weight(1f), onCard = true)
             }
             PrimaryButton(stringResource(if (due.ringsForMs != null) R.string.day_stop else R.string.day_done), onDone, Modifier.weight(1f))
         }

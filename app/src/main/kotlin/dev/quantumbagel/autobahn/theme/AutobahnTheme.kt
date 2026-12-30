@@ -150,10 +150,13 @@ internal fun colorScheme(p: Palette): ColorScheme {
 
 private val PRESS_AND_FOCUS = RingIndication(ripple())
 
-/** Material's own buttons draw no ring, so what has the focus is at least clearly toned. The rest is Material's default. */
+/**
+ * Almost everything has a ring, so the tone under it stays faint: a stronger one made the words of a lit button hard to read. It is a little more
+ * than Material's for its few buttons without a ring, in dialogs. The rest is Material's default.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 private val FOCUS_TONE = RippleConfiguration(
-    rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.36f, hoveredAlpha = 0.08f, pressedAlpha = 0.1f),
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.1f),
 )
 
 /**

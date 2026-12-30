@@ -54,6 +54,11 @@ class DayTest {
 
     @Test
     fun severalTimersRunByNameWithoutAModelAndRingOnTime() = runTest {
+        for (words in listOf("set a timer for 25 minutes", "start another timer for 25 minutes", "set my timer for 25 minutes", "new timer for 25 minutes")) {
+            val plain = day()
+            plain.hear(words)
+            assertEquals(words, null, plain.day.book.view().timers.single().name)
+        }
         val r = day()
         val first = r.hear("Timer for ten minutes.")
         assertEquals("Timer set for 10 minutes.", first.reply)

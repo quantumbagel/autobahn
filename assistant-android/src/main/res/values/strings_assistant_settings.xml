@@ -39,9 +39,9 @@
     <!-- The licence asks for the last sentence. -->
     <string name="assistant_ui_search_open_sent">OpenFreeMap learns which squares of the map, about 2 km wide, lie around you or the town, but not what you look for. Private.coffee gets the numbers of the places that were found, for their opening hours. Both learn that Autobahn asks, and see your IP address, not who you are. Your position itself stays on this phone. © OpenMapTiles, © OpenStreetMap contributors.</string>
     <string name="assistant_ui_search_google">Google Places</string>
-    <string name="assistant_ui_search_google_detail">Text Search (New), with regular opening hours</string>
+    <string name="assistant_ui_search_google_detail">With opening hours. Needs your own Google key.</string>
     <string name="assistant_ui_search_own">My own server</string>
-    <string name="assistant_ui_search_own_detail">Must use Autobahn’s JSON format</string>
+    <string name="assistant_ui_search_own_detail">For people who run a search service themselves</string>
     <string name="assistant_ui_search_missing_address">Not working yet. Save an address.</string>
     <string name="assistant_ui_search_missing_key">Not working yet. Save a key.</string>
     <string name="assistant_ui_search_token_moves">The access token belongs to the saved address. Saving another address removes it.</string>

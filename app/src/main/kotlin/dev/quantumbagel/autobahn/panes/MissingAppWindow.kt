@@ -71,7 +71,7 @@ private fun NotInstalled(app: String, onAction: (AppPaneAction) -> Unit) {
         ) {
             Text(
                 stringResource(R.string.window_not_installed, app),
-                style = type.titleMedium, color = palette.onSurface.toColor(), textAlign = TextAlign.Center,
+                style = if (LocalDashSurface.current == DashSurface.CAR) type.titleLarge else type.titleMedium, color = palette.onSurface.toColor(), textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             FlowRow(

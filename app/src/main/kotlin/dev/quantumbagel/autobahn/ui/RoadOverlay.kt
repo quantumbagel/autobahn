@@ -24,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,11 +39,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.day.DuePanel
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -73,8 +76,17 @@ internal fun RoadOverlay(container: AppContainer) {
     val due by container.day.ringer.due.collectAsState()
     val first = due.firstOrNull()
     if (call == null && instead == null && first == null) return
+    // Beside Talk where there is room, so that both can be read and closed. In the middle it would lie over it.
+    val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
-        val at = Modifier.align(Alignment.TopCenter)
+        val at = Modifier.align(
+            when {
+                !talking -> Alignment.TopCenter
+                LocalRailEdge.current.dock == DockPosition.END -> AbsoluteAlignment.TopLeft
+                LocalRailEdge.current.dock == DockPosition.BOTTOM || LocalRailEdge.current.dock == DockPosition.TOP -> Alignment.TopCenter
+                else -> AbsoluteAlignment.TopRight
+            },
+        )
         if (call != null) key(call.key) { CallCard(call, at) }
         else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
         else if (first != null) key(first.id) { DuePanel(first, { container.day.ringer.done(first.id) }, { container.day.ringer.later(first.id) }, at) }
@@ -113,7 +125,7 @@ private fun RouteQuestion(place: String, go: () -> Unit, keep: () -> Unit, modif
             style = MaterialTheme.typography.titleLarge, maxLines = 1 + labelLines(), overflow = TextOverflow.Ellipsis,
         )
         Row(Modifier.padding(end = Dash.space3), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-            SecondaryButton(stringResource(R.string.route_keep), keep, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.route_keep), keep, Modifier.weight(1f), onCard = true)
             PrimaryButton(stringResource(R.string.route_go), go, Modifier.weight(1f), icon = R.drawable.ic_navigation)
         }
     }
@@ -175,7 +187,7 @@ private fun CallCard(call: IncomingCall, modifier: Modifier) {
         ) {
             call.decline?.let {
                 SecondaryButton(
-                    stringResource(R.string.call_decline), { press(it) }, Modifier.weight(1f), enabled = !pressed,
+                    stringResource(R.string.call_decline), { press(it) }, Modifier.weight(1f), enabled = !pressed, onCard = true,
                 )
             }
             call.answer?.let {

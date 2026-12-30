@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="assistant_models_switch_detail">When off, Talk doesn’t listen. Only “Save, test and turn on” can send a request.</string>
+    <string name="assistant_models_switch_detail">When off, Talk doesn’t listen and sends nothing.</string>
     <string name="assistant_task_title">Provider and key</string>
     <string name="assistant_task_missing">Not set up</string>
     <string name="assistant_task_context">Your provider gets what you type or say, the assistant’s instructions and what a task needs, such as the date, time zone and language, your layout, selection, saved memories and what the assistant finds for you. Under Private data you choose which kinds stay on your phone.</string>
@@ -13,6 +13,6 @@
     <string name="assistant_task_custom">My own server</string>
     <string name="assistant_task_suggestions">Choose a suggestion or enter a model ID. Your account may not include every model listed.</string>
 
-    <string name="assistant_android_short">Your phone or its speech service hears you. Your provider gets the text and may charge you.</string>
+    <string name="assistant_android_short">Your provider gets what you say as text, and may charge you.</string>
     <string name="assistant_android_explained">Android speech uses your phone or its speech service to transcribe your words. Your provider gets the text. Android reads replies aloud.</string>
 </resources>

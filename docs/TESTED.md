@@ -69,11 +69,14 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   game's own buttons can't be pressed. Of eleven other requests ten worked; the eleventh, a route with no map open in the car, went to the phone and is fixed. Two
   replies claimed something about the phone's display that wasn't so, also fixed. The first sound of an answer came 4 s after the last word in the middle, later when an app had to be operated. This tablet's recognizer doesn't hear a lone "no".
   No person's voice, no car, no road noise and no locked phone (the tablet's PIN) were tried.
-- **Private data, Ready for the car and listening after a question** have only run in automated tests with stand-ins. Nobody has looked at the two pages or heard the microphone open after a question,
-  no live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
+- **The assistant's settings pages, Timers and lists, and Talk with its cards** were looked at on the emulator (2026-12-30), upright and on its side, on a simulated wide and compact car,
+  by day and at night, with normal and the largest letters, and gone through with the knob. The AI service, search, recognizer and voice were stand-ins, so it says nothing about how anything
+  sounds or how well it hears. No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
+  [Steps](DEVICE_CHECKS.md#assistant-and-voice).
 - **Messages, calls and contacts** (2026-12-30) have only run in automated tests with made-up people. No message was read from a real notification, no text sent, no call placed, answered or ended, also not with
   the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
-- **The car display opens nothing on the phone** (2026-12-30) has only been tested on the JVM. Nobody has seen the changed windows in a car or on the emulator. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
+- **The car display opens nothing on the phone** (2026-12-30). On the emulator, windows of an app that forbids being shown, that asks for a permission first and that isn't installed said so on a simulated
+  car, each with a button the knob reaches. Not in a car. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
   [had returned no words][tai]. No person's voice, no car and no other device has been tried.

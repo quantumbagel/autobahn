@@ -44,6 +44,8 @@ internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (Setting
     val ask = rememberPermissionQuestions { onIntent(SettingsIntent.PermissionsAnswered(it)) }
     Note(stringResource(R.string.assistant_ready_intro))
     Announced { if (state.needsWaiting == 0) Note(stringResource(R.string.assistant_ready_all)) }
+    // The same for each of them, so it is said once.
+    if (state.needs.any { it.step == NeedStep.SWITCH }) Note(stringResource(R.string.assistant_ready_switch))
     val questions = state.needs.filter { it.step == NeedStep.ASK }
     if (questions.size > 1) BigButton(
         stringResource(R.string.assistant_ready_allow_all), null,
@@ -80,7 +82,7 @@ private fun NeedCard(row: NeedRow, onPress: () -> Unit) {
         NeedStep.READY -> R.string.assistant_ready_allowed to null
         NeedStep.ASK -> null to R.string.assistant_ready_allow
         NeedStep.REFUSED -> R.string.assistant_ready_refused to R.string.assistant_assisted_app_info
-        NeedStep.SWITCH -> R.string.assistant_ready_switch to R.string.assistant_ready_open
+        NeedStep.SWITCH -> null to R.string.assistant_ready_open
         NeedStep.RESTRICTED -> R.string.assistant_ready_restricted to R.string.assistant_assisted_app_info
         NeedStep.STUCK -> R.string.assistant_ready_stuck to R.string.assistant_assisted_open
     }
@@ -95,7 +97,7 @@ private fun NeedCard(row: NeedRow, onPress: () -> Unit) {
         }
         button?.let {
             val label = stringResource(it)
-            BigButton(label, null, onPress, description = stringResource(R.string.assistant_ready_button_for, label, title))
+            BigButton(label, null, onPress, description = stringResource(R.string.assistant_ready_button_for, label, title), onCard = true)
         }
     }
 }

@@ -253,7 +253,7 @@ private fun NavRow(
                 detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (labelLines() > 1) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -700,9 +700,9 @@ private fun languageName(tag: String): String =
 private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
     Section(stringResource(R.string.assistant_ui_voice_how))
-    Note(stringResource(R.string.assistant_android_short))
     // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
     if (s.enabled) Note(recognitionText(state.recognition))
+    Note(stringResource(R.string.assistant_android_short))
     SwitchRow(
         stringResource(R.string.assistant_listen_after_questions),
         stringResource(R.string.assistant_listen_after_questions_detail), s.listenAfterQuestions,

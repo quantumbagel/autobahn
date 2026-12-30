@@ -44,6 +44,7 @@ import dev.quantumbagel.autobahn.car.input.CarInputMode
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 // What the knob, the pad and a keyboard need beyond Compose's own focus: a ring that can be seen from the driver's seat,
@@ -100,7 +101,9 @@ private class RingNode(private val source: InteractionSource) :
     override fun ContentDrawScope.draw() {
         if (!focused) return
         val palette = currentValueOf(LocalPalette)
-        drawFocusRing(palette.onSurface.toColor(), palette.surface.toColor(), Dash.controlCorner)
+        // What is as high as wide is a round button, and clips a ring with corners.
+        val round = abs(size.width - size.height) < 1f
+        drawFocusRing(palette.onSurface.toColor(), palette.surface.toColor(), if (round) (size.width / 2).toDp() else Dash.controlCorner)
     }
 }
 

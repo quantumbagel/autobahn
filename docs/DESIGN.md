@@ -78,7 +78,11 @@ style. Don't use emoji or text glyphs as icons.
 - `PrimaryButton`: one per screen or sheet. `SecondaryButton`: everything else.
 - `IconAction`: icon only, with a content description and a full-size target.
 - Talk's cards (`ui/TalkCards.kt` in `:assistant-android`): rows, facts and texts, for every tool. A new result picks one of them.
-- `EdgePage`: a page that comes out of the edge over the window beside it, as high as the windows are.
+- `EdgePage`: a page that comes out of the edge over the window beside it, as high as the windows are. Along the foot of an upright display it is as wide, and
+  70 % as high: an answer or a list there is longer than a window is high.
+- In the car, the answers to a question of the assistant's stand at the foot of its page and never scroll away, however long the message is. In letters above 130 % they
+  scroll with it.
+- A button on a raised row or panel has the surface's tone (`onCard`). In its own it can't be told from the row.
 - `SheetFrame`: a question over the dashboard, as tall as its content. It never covers the edge.
 - `Page`, `PlainPage`, `SectionTitle`, `Body`, `StatusRow`. An empty list says so in a `Body` line.
 - `LocalDashSurface` says whether you're drawing for the `PHONE` or the `CAR`. Components size themselves from it.
@@ -143,7 +147,7 @@ The side edge is 96 dp wide and the one at the foot 76 dp. While an app runs in 
 
 You can reach everything on the car display without touching it. Turning moves, tilting moves in a direction, pressing presses.
 
-- **A ring** marks the focus (`keyboardPress`, `focusRing`). Touching the screen hides it, so nothing stays lit under a finger.
+- **A ring** marks the focus (`keyboardPress`, `focusRing`), round on round buttons. The tone under it stays faint, so the words can be read. Touching the screen hides it, so nothing stays lit under a finger.
 - **Something always has the focus** once you use the knob. The first turn only shows where it is. A page takes the focus when it opens and
   gives it back when it goes. In the set view it starts on the set you are in, and what it lands on scrolls into sight.
 - **Each button is one stop.** The finger's press and the knob's are one control (`touchPress` beside `keyboardPress`).

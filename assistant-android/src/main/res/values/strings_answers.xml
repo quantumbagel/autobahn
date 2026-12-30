@@ -4,6 +4,8 @@
 <resources>
     <string name="assistant_answer_by_voice">Answer by voice</string>
     <string name="assistant_answer_hint">Or tap the microphone and say yes or no.</string>
+    <!-- The same while the microphone is open already. -->
+    <string name="assistant_answer_say">Or say yes or no.</string>
     <string name="assistant_answer_touch">Answer on the screen.</string>
     <string name="assistant_confirm_allow">Allow</string>
     <string name="assistant_confirm_save">Save</string>
@@ -21,5 +23,6 @@
     <string name="assistant_draft_change">Change</string>
     <string name="assistant_draft_change_said">Change by voice</string>
     <string name="assistant_draft_hint">Or tap the microphone to answer.</string>
+    <string name="assistant_answer_say_draft">Or say yes, no, or what to change.</string>
     <string name="assistant_draft_say">Say the new text, or what to change.</string>
 </resources>

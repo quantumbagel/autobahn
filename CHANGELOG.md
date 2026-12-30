@@ -83,6 +83,8 @@ Nothing has been released yet. The first version will be 0.1.0.
   "take me to the first one" starts the route. The places come from OpenStreetMap. Opening hours are there only where people have added them, and Autobahn says when it doesn't know. Google Places with a key of your own is still there.
   If you had never chosen a places service, this one is on now. Settings, Assistant, Search turns it off. It needs your approximate location, which you can allow under Ready for the car.
 - **"Where did I park?"** Turn on **Remember where I parked** in Settings, Car display. Only the last spot is kept, only on your phone.
+- In the car, No, Change and Send are always in sight, also under a long message. On a phone held upright, Talk shows whole answers instead of three lines.
+- With the knob, every button of the assistant has a ring, and what is lit can be read. The buttons for a timer, a reminder, a call and in **Ready for the car** look like buttons.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, where you are, and what plays.
 - **Record what happens.** If the assistant gets something wrong, turn this on in Settings, Assistant and try again. Autobahn then writes down each step on your phone, and you can share or delete it there. It is

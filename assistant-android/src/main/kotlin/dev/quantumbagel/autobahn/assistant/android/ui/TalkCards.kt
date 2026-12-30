@@ -402,23 +402,17 @@ internal val RING_ROOM = 6.dp
  * The visible side of `ConfirmationPort`: exactly what will happen, then No and the affirmative answer side by side. A message has
  * who gets it and all of its words above them, and Change between them: on the phone it is typed over, in the car it is said.
  * Only a press on the affirmative or a spoken yes runs it. Stop answers No; closing Talk answers nothing.
- * That a step can cost money is said first: the question itself only names the control.
+ * That a step can cost money is said first: the question itself only names the control. Without [answers] the buttons stand somewhere else.
  */
 @Composable
-internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {
+internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, answers: Boolean = true) {
     val type = MaterialTheme.typography
     val draft = c.draft
-    // The second press of a double one, or a press meant for the question before this one, is no answer to this one.
-    val since = remember(c.id) { SystemClock.uptimeMillis() }
     var typing by remember(c.id) { mutableStateOf(false) }
     var typed by remember(c.id, draft?.words?.spoken) {
         mutableStateOf(draft?.words?.text.orEmpty().let { TextFieldValue(it, TextRange(it.length)) })
     }
     val text = if (typing) typed.text else draft?.words?.text
-    fun answer(approved: Boolean) {
-        // Stopping what would go ahead is never too early.
-        if (c.goes && !approved || SystemClock.uptimeMillis() - since >= SETTLE_MS) onIntent(TalkIntent.Answer(c.id, approved, text.takeIf { approved }))
-    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
             Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -452,31 +446,43 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
             )
         }
         confirmNote(c)?.let { Caption(stringResource(it), car) }
-        Answers {
-            val height = if (car) 76 else 56
-            BigButton(
-                stringResource(if (c.goes) R.string.assistant_goes_cancel else R.string.assistant_confirm_no), null, { answer(false) }, primary = c.goes,
-                minHeight = height, padding = 8.dp,
-            )
-            if (draft != null && !typing) BigButton(
-                stringResource(R.string.assistant_draft_change), null, {
-                    if (car) onIntent(TalkIntent.Reword) else {
-                        onIntent(TalkIntent.Hold(c.id))
-                        typing = true
-                    }
-                },
-                minHeight = height, padding = 8.dp, enabled = !car || state.mic != MicState.MUTED_BY_POLICY,
-                description = if (car) stringResource(R.string.assistant_draft_change_said) else null,
-            )
-            BigButton(
-                stringResource(confirmVerb(c)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
-                enabled = draft == null || !text.isNullOrBlank(),
-            )
+        if (answers) AnswerButtons(state, c, onIntent, car, text, typing) {
+            onIntent(TalkIntent.Hold(c.id))
+            typing = true
         }
         // Something else was pressed or typed meanwhile: why nothing came of it.
         val pending = state.notice == TalkNotice.CONFIRMATION_PENDING
         val hint = if (pending) noticeText(TalkNotice.CONFIRMATION_PENDING) else if (c.goes) R.string.assistant_goes_hint else answerHint(state)
         Caption(stringResource(hint), car)
+    }
+}
+
+/** No, Change where there is a message, and the affirmative answer, which sends [text]. [type]: Change on the phone. */
+@Composable
+internal fun AnswerButtons(
+    state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, text: String? = c.draft?.words?.text, typing: Boolean = false, type: () -> Unit = {},
+) {
+    // The second press of a double one, or a press meant for the question before this one, is no answer to this one.
+    val since = remember(c.id) { SystemClock.uptimeMillis() }
+    fun answer(approved: Boolean) {
+        // Stopping what would go ahead is never too early.
+        if (c.goes && !approved || SystemClock.uptimeMillis() - since >= SETTLE_MS) onIntent(TalkIntent.Answer(c.id, approved, text.takeIf { approved }))
+    }
+    val height = if (car) 76 else 56
+    Answers {
+        BigButton(
+            stringResource(if (c.goes) R.string.assistant_goes_cancel else R.string.assistant_confirm_no), null, { answer(false) }, primary = c.goes,
+            minHeight = height, padding = 8.dp,
+        )
+        if (c.draft != null && !typing) BigButton(
+            stringResource(R.string.assistant_draft_change), null, { if (car) onIntent(TalkIntent.Reword) else type() },
+            minHeight = height, padding = 8.dp, enabled = !car || state.mic != MicState.MUTED_BY_POLICY,
+            description = if (car) stringResource(R.string.assistant_draft_change_said) else null,
+        )
+        BigButton(
+            stringResource(confirmVerb(c)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
+            enabled = c.draft == null || !text.isNullOrBlank(),
+        )
     }
 }
 

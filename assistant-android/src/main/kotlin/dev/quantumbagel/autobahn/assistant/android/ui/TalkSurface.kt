@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -151,8 +152,9 @@ internal fun stopLabel(s: TalkUiState): Int =
 /** How a waiting question can be answered besides the two buttons, or that it cannot. */
 internal fun answerHint(s: TalkUiState): Int = when {
     s.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_answer_touch
-    s.confirmation?.draft == null -> R.string.assistant_answer_hint
+    s.confirmation?.draft == null -> if (listening(s.mic)) R.string.assistant_answer_say else R.string.assistant_answer_hint
     s.confirmation.draft.words.rewording -> R.string.assistant_draft_say
+    listening(s.mic) -> R.string.assistant_answer_say_draft
     else -> R.string.assistant_draft_hint
 }
 
@@ -561,7 +563,8 @@ fun TalkSurface(
 /**
  * The car's Talk panel. The state and Close; one problem sentence; what you last said and the whole reply to it; a
  * confirmation, or clarification choices, or the last card, all of it (it scrolls); the round button with Start over; and
- * who hears the microphone. No text field (the car display has no keyboard), no history, no service or setup details.
+ * who hears the microphone. The answers to a confirmation take the place of these two, so that they are in sight however long it is.
+ * No text field (the car display has no keyboard), no history, no service or setup details.
  */
 @Composable
 fun CompactTalkSurface(
@@ -582,8 +585,11 @@ fun CompactTalkSurface(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
+        // In large letters they stand one below the other, which leaves too little for what they answer. They scroll with it then.
+        val asking = ready && state.confirmation != null
+        val question = state.confirmation?.takeIf { asking && labelLines() == 1 }
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(state, onClose, car = true, onCollapse = onToggleDetails)
+            Header(state, onClose, car = true, onCollapse = onToggleDetails) { if (asking) SecondaryButton(state, onIntent, car = true) }
             if (!ready) {
                 AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true)
                 return@Column
@@ -599,7 +605,7 @@ fun CompactTalkSurface(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) content@{
                 if (state.confirmation != null) {
-                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true) }
+                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true, answers = question == null) }
                     RecordingStatus(state, car = true)
                     return@content
                 }
@@ -628,7 +634,8 @@ fun CompactTalkSurface(
                 else latest.card?.let { CardView(it, onIntent, car = true, next = talkButton(state) == TalkButton.TALK) }
             }
         }
-        if (ready) Footer(state, onIntent, car = true, carMicrophone)
+        if (question != null) Column(Modifier.padding(top = 12.dp, end = 8.dp)) { AnswerButtons(state, question, onIntent, car = true) }
+        else if (ready && !asking) Footer(state, onIntent, car = true, carMicrophone)
     }
 }
 
@@ -656,7 +663,7 @@ private fun latestExchange(s: TalkUiState): Exchange {
  * the accent with three bars. Idle shows no word; the glyph then says "Microphone off" to a screen reader.
  */
 @Composable
-private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onCollapse: (() -> Unit)?) {
+private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onCollapse: (() -> Unit)?, more: @Composable () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val target = if (car) CAR_TARGET else PHONE_TARGET
     val word = stateWord(state)?.let { stringResource(it) }
@@ -692,7 +699,8 @@ private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onC
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (live && state.mic != MicState.REQUESTING) {
+            // In large letters the word fills the line, and it says the same.
+            if (live && state.mic != MicState.REQUESTING && labelLines() == 1) {
                 Spacer(Modifier.width(12.dp))
                 LevelBars(state.mic, c.primary, if (car) 24.dp else 18.dp)
             }
@@ -703,6 +711,7 @@ private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onC
                 onCollapse, modifier = Modifier.rotate(90f), size = target,
             )
         }
+        more()
         CloseButton(onClose, target)
     }
 }
@@ -882,9 +891,14 @@ internal fun voiceDetail(state: TalkUiState): Int? = when {
     else -> null
 }
 
+/** A phone on its side is lower than this, and a tablet isn't. */
+private const val LOW_DP = 480
+
 @Composable
 private fun VoiceNotes(state: TalkUiState, car: Boolean, carMicrophone: Boolean, minimized: Boolean) {
-    val line = voiceNote(state, carMicrophone, minimized)?.let { stringResource(it) }
+    // The car display and a phone on its side have no room to say it while nothing listens: there the answers and their buttons come first.
+    val low = car || LocalConfiguration.current.screenHeightDp < LOW_DP
+    val line = voiceNote(state, carMicrophone, minimized)?.takeIf { !low || state.mic == MicState.MUTED_BY_POLICY || capturing(state.mic) }?.let { stringResource(it) }
     val detail = if (car || minimized) null else voiceDetail(state)?.let { stringResource(it) }
     if (line != null && detail != null) VoiceDetails(line, detail)
     else line?.let { Caption(it, car, center = !minimized) }

@@ -50,8 +50,9 @@ internal class WebAnswers(private val sources: WebSources, private val opener: P
     private fun article(page: WebSource, reply: String): Card {
         val words = Snippets.glance(page.words, reply, MOST_LEAD)
         return Card(
-            page.title, if (words == null) Card.Rows(listOf(Row(page.site, action = read(page.id)))) else Card.Text(words), source = page.site,
-            asOfMs = page.published, note = "The page gives no date.".takeIf { page.published == null }, action = opener.button(page.id), about = "web:${page.id}",
+            page.title, if (words == null) Card.Rows(listOf(Row("Read this page", action = read(page.id)))) else Card.Text(words), source = page.site,
+            asOfMs = page.published, note = "The page gives no date.".takeIf { page.published == null }, // Where it can only be read, the row does that already.
+            action = if (words == null) opener.button(page.id, instead = null) else opener.button(page.id), about = "web:${page.id}",
         )
     }
 
