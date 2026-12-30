@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The Talk surface in duplex Talk, where the Gemini Live words would not be true. They name no service. -->
-<resources>
-    <string name="assistant_duplex_answer_hint">Answer on the screen. A spoken yes doesn’t count.</string>
-    <!-- One press ends a reply that plays, and the microphone stays open; without a reply it closes the microphone. -->
-    <string name="assistant_duplex_stop_listening">Silence reply, or stop listening</string>
-    <string name="assistant_duplex_reconnecting">Reconnecting to the voice service. Any running task continues.</string>
-</resources>

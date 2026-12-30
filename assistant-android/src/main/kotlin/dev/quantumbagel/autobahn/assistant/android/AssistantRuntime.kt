@@ -8,13 +8,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
 import dev.quantumbagel.autobahn.assistant.android.live.LiveConversation
 import dev.quantumbagel.autobahn.assistant.android.live.TalkWire
-import dev.quantumbagel.autobahn.assistant.android.live.TurnTranscriber
-import dev.quantumbagel.autobahn.assistant.android.live.DuplexUnavailable
-import dev.quantumbagel.autobahn.assistant.android.live.connectGeminiDuplex
-import dev.quantumbagel.autobahn.assistant.android.live.connectRealtime
-import dev.quantumbagel.autobahn.assistant.android.provider.ProviderTarget
-import dev.quantumbagel.autobahn.assistant.android.settings.DuplexProvider
-import dev.quantumbagel.autobahn.assistant.android.settings.duplexConfigured
 import kotlinx.serialization.json.JsonObject
 import dev.quantumbagel.autobahn.assistant.android.live.liveInstruction
 import dev.quantumbagel.autobahn.assistant.android.live.SessionActions
@@ -270,6 +263,9 @@ interface AssistantPlatform {
 
     fun vault(field: CredentialField): CredentialVault
 
+    /** Destroys the key of duplex Talk, which Autobahn no longer has, without opening it. True once it is verified gone. */
+    fun removeDuplexKey(): Boolean = true
+
     fun preferences(): PreferenceStore
 
     fun workflowStore(): WorkflowStore = InMemoryWorkflowStore()
@@ -283,11 +279,6 @@ interface AssistantPlatform {
     fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort
 
     fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm? = null
-
-    /** Null unless this exact route can capture with echo cancellation while playing. */
-    fun duplexPcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm? = null
-
-    fun turnTranscriber(): TurnTranscriber? = null
 
     fun carAudio(seam: CarAudioSeam, permission: () -> MicPermissionRequester?, scope: CoroutineScope): ManagedAudioPort
 
@@ -336,24 +327,6 @@ private const val WITHOUT_LIVE_MS = 60_000L
 /** A press that found Gemini out of reach within this time goes on without it, instead of asking for another press. */
 private const val SAME_PRESS_MS = 5_000L
 
-/** Protocol selection is independent: neither factory needs to know the other model. */
-internal class AssistantProviders(
-    transcriber: () -> TurnTranscriber? = { null },
-    val duplex: (AssistantSettings, CredentialVault, String, List<JsonObject>, String?) -> TalkWire =
-        { s, vault, instruction, tools, handle ->
-            when (s.duplexProvider) {
-                DuplexProvider.GEMINI -> connectGeminiDuplex(
-                    vault, s.duplexModel, s.duplexVoice, instruction, tools, handle, transcriber(),
-                )
-                DuplexProvider.REALTIME -> connectRealtime(vault, s.duplexEndpoint, s.duplexModel, s.duplexVoice, instruction, tools)
-                DuplexProvider.OFF -> throw DuplexUnavailable()
-            }
-        },
-    val task: (HttpPort, () -> ProviderTarget?, CredentialVault) -> ModelProvider = ::VaultChatProvider,
-)
-
-private val AssistantSettings.duplex get() = duplexProvider != DuplexProvider.OFF
-
 /** The live assistant: built when switched on, closed when switched off. */
 private class Live(
     val session: AssistantSession,
@@ -379,7 +352,6 @@ class AssistantRuntime internal constructor(
     private val platform: AssistantPlatform,
     scope: CoroutineScope,
     private val deps: AssistantDeps,
-    private val providers: AssistantProviders = AssistantProviders(transcriber = platform::turnTranscriber),
     private val connectVoice: (CredentialVault, String, String, String, List<JsonObject>, String?) -> TalkWire,
 ) {
     constructor(platform: AssistantPlatform, scope: CoroutineScope, deps: AssistantDeps) :
@@ -411,14 +383,6 @@ class AssistantRuntime internal constructor(
 
     /** The last capture of a conversation that ended: its microphone is released a little later. */
     private var recorded: Job? = null
-
-    // A rapid Stop, Talk, Stop can close another session before the first speaker has released focus.
-    private val releasing = mutableSetOf<Job>()
-
-    private suspend fun awaitAudioRelease() {
-        releasing.toList().forEach { it.join() }
-        releasing.removeAll { it.isCompleted }
-    }
 
     /** Gemini could not be reached: Talk uses Android's recognizer, and says so, until this job ends. */
     private var withoutLive: Job? = null
@@ -468,7 +432,10 @@ class AssistantRuntime internal constructor(
     init {
         platform.bindPoster(confinedPoster)
         platform.bindSounds(this.scope) { store.state.value.sounds && !deps.ringing() }
-        confined { apply(store.state.value) }
+        confined {
+            apply(store.state.value)
+            store.dropDuplexKey(platform::removeDuplexKey)
+        }
     }
 
     /**
@@ -487,12 +454,10 @@ class AssistantRuntime internal constructor(
      */
     suspend fun quiet() = withContext(serial) {
         live?.let { l ->
-            val state = l.talk.settled()
-            if (state.mic !in TalkController.IDLE || (state.duplex && conversation != null)) talkIntent(TalkIntent.Stop)
+            if (l.talk.settled().mic !in TalkController.IDLE) talkIntent(TalkIntent.Stop)
             talkFlow.value = l.talk.settled()
         }
         (conversation?.recording ?: recorded)?.join()
-        awaitAudioRelease()
     }
 
     private fun talkIntent(intent: TalkIntent) {
@@ -504,8 +469,7 @@ class AssistantRuntime internal constructor(
             talkFlow.value = off.value
             return
         }
-        if (intent == TalkIntent.Talk && (store.state.value.duplex || store.state.value.geminiLive)) {
-            // Duplex questions stay on screen, even if their original conversation is gone.
+        if (intent == TalkIntent.Talk && store.state.value.geminiLive) {
             if (l.session.pendingConfirmations > 0 && conversation == null) l.talk.onIntent(intent) else talkLive(l)
             return
         }
@@ -526,31 +490,26 @@ class AssistantRuntime internal constructor(
         if (!deps.captureAllowed() || policyMuted) return
         pressedAt = deps.clock.nowMillis()
         conversation?.let { it.press(); return }
-        val duplex = store.state.value.duplex
-        if (!duplex && withoutLive != null) return talkWithoutLive(l)
-        val configured = if (duplex) settings.value.duplexConfigured else settings.value.liveConfigured
-        if (availability() != TalkAvailability.READY || !configured) {
+        if (withoutLive != null) return talkWithoutLive(l)
+        if (availability() != TalkAvailability.READY || !settings.value.liveConfigured) {
             return l.talk.liveEnded(TalkNotice.LIVE_SETUP, null)
         }
         val settings = store.state.value
         val car = deps.useCarAudio()
         val seam =
             if (car) deps.carAudio() ?: return l.talk.liveEnded(null, AudioProblem.CAR_MICROPHONE_REFUSED) else null
-        val pcm = runCatching {
-            if (duplex) platform.duplexPcm(deps.micPermission, seam) else platform.livePcm(deps.micPermission, seam)
-        }.getOrNull()
+        val pcm = runCatching { platform.livePcm(deps.micPermission, seam) }.getOrNull()
             ?: return l.talk.liveEnded(TalkNotice.LIVE_AUDIO, null)
         // A task an earlier conversation left running goes on.
         l.session.prepareLiveAudio()
-        val actions = SessionActions(l.session, !duplex && settings.liveResearchAnswers)
-        val key = vaults.getValue(if (duplex) CredentialField.DUPLEX_KEY else CredentialField.GEMINI_LIVE_KEY)
+        val actions = SessionActions(l.session, settings.liveResearchAnswers)
+        val key = vaults.getValue(CredentialField.GEMINI_LIVE_KEY)
         lateinit var current: LiveConversation
         current = LiveConversation(
             scope, pcm,
             connect = { handle ->
-                val instruction = liveInstruction(hereAndNow(), store.state.value.provider.verbosity, duplex)
-                if (duplex) providers.duplex(settings, key, instruction, actions.declarations, handle)
-                else connectVoice(key, settings.liveModel, settings.liveVoice, instruction, actions.declarations, handle)
+                val instruction = liveInstruction(hereAndNow(), store.state.value.provider.verbosity)
+                connectVoice(key, settings.liveModel, settings.liveVoice, instruction, actions.declarations, handle)
             },
             actions = actions,
             allowed = {
@@ -564,9 +523,8 @@ class AssistantRuntime internal constructor(
                 if (conversation === current) {
                     conversation = null
                     recorded = current.recording ?: recorded
-                    pcm.released?.takeUnless { it.isCompleted }?.let { releasing.add(it) }
                     l.talk.liveEnded(notice, problem)
-                    if (!duplex && notice == TalkNotice.LIVE_UNREACHABLE) {
+                    if (notice == TalkNotice.LIVE_UNREACHABLE) {
                         goWithoutLive(l)
                         // Still the same press for the person; after a longer wait it takes another one.
                         if (deps.clock.nowMillis() - pressedAt <= SAME_PRESS_MS) talkWithoutLive(l) else pcm.failed()
@@ -574,11 +532,7 @@ class AssistantRuntime internal constructor(
                 }
             },
             notify = l.talk::liveNotice,
-            free = {
-                awaitAudioRelease()
-                deps.freeMicrophone()
-            },
-            duplex = duplex,
+            free = deps.freeMicrophone,
         )
         conversation = current
         current.start()
@@ -598,8 +552,7 @@ class AssistantRuntime internal constructor(
             delay(WITHOUT_LIVE_MS)
             while (l.session.mic?.state?.value.let { it != null && it != MicState.OFF && it != MicState.ERROR }) delay(1_000)
             withoutLive = null
-            val current = store.state.value
-            l.talk.voiceMode(current.duplex || current.geminiLive, current.duplex)
+            l.talk.voiceMode(store.state.value.geminiLive)
         }
     }
 
@@ -701,12 +654,10 @@ class AssistantRuntime internal constructor(
         val old = applied
         applied = s
         val taskChanged = s.provider.endpoint != old.provider.endpoint || s.provider.model != old.provider.model
-        val duplexChanged = s.duplexProvider != old.duplexProvider || s.duplexEndpoint != old.duplexEndpoint ||
-                s.duplexVoice != old.duplexVoice || s.duplexModel != old.duplexModel
-        val legacyChanged = s.geminiLive != old.geminiLive || s.liveVoice != old.liveVoice ||
+        val voiceChanged = s.geminiLive != old.geminiLive || s.liveVoice != old.liveVoice ||
                 s.liveModel != old.liveModel || s.liveFollowUps != old.liveFollowUps ||
                 s.liveResearchAnswers != old.liveResearchAnswers
-        if (taskChanged || s.provider.streaming != old.provider.streaming || duplexChanged || (!s.duplex && legacyChanged)) {
+        if (taskChanged || s.provider.streaming != old.provider.streaming || voiceChanged) {
             conversation?.close()
             // Do not carry chat history or a pending action to a newly selected endpoint.
             if (taskChanged) live?.talk?.onIntent(TalkIntent.End)
@@ -717,8 +668,8 @@ class AssistantRuntime internal constructor(
             return
         }
         val l = live ?: startLive() ?: return
-        if (s.geminiLive != old.geminiLive || s.duplexProvider != old.duplexProvider) backToLive()
-        l.talk.voiceMode(s.duplex || (s.geminiLive && withoutLive == null), s.duplex)
+        if (s.geminiLive != old.geminiLive) backToLive()
+        l.talk.voiceMode(s.geminiLive && withoutLive == null)
         l.session.localFirst = true
         l.session.settings = s.provider.reply
         l.talk.refresh()
@@ -747,7 +698,7 @@ class AssistantRuntime internal constructor(
         }
     }
 
-    private fun chatProvider(): ModelProvider = providers.task(
+    private fun chatProvider(): ModelProvider = VaultChatProvider(
         http(), { store.state.value.provider.target() }, vaults.getValue(CredentialField.PROVIDER_KEY),
     )
 
@@ -799,7 +750,6 @@ class AssistantRuntime internal constructor(
             poster = confinedPoster,
             whenFree = { open ->
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    awaitAudioRelease()
                     deps.freeMicrophone()
                     open()
                 }
@@ -869,8 +819,7 @@ class AssistantRuntime internal constructor(
         session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
         sessionRef = session
         session.mic?.captureAllowed = {
-            val s = store.state.value
-            !s.duplex && (!s.geminiLive || withoutLive != null) && deps.captureAllowed()
+            (!store.state.value.geminiLive || withoutLive != null) && deps.captureAllowed()
         }
         if (policyMuted) session.mic?.setPolicyMuted(true)
         audio.events = { e -> session.mic?.onAudio(e) }

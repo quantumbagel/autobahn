@@ -138,12 +138,10 @@ data class TalkUiState(
     val controlling: String? = null,
     /** How many older entries were dropped to keep the list bounded; the surface says that earlier messages are not shown. */
     val hiddenEarlier: Int = 0,
-    /** A streaming voice service hears Talk, not Android's recognizer: Gemini Live, or with [duplex] the duplex service. */
+    /** Gemini Live hears Talk, not Android's recognizer. */
     val geminiLive: Boolean = false,
     /** The task agent can keep working between Live voice turns. */
     val agentWorking: Boolean = false,
-    /** Only with [geminiLive]: the microphone stays open during replies and tasks, and questions are answered by touch alone. */
-    val duplex: Boolean = false,
     /** Steps in the workflow being recorded, 0 before the first; null when none is. It says nothing about the microphone. */
     val recordedSteps: Int? = null,
 ) {

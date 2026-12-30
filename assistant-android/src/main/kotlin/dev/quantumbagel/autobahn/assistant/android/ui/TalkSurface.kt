@@ -141,10 +141,10 @@ internal fun canInterruptReply(s: TalkUiState): Boolean = when {
 /** Finishing an utterance is Talk, not Stop. Keep Stop in place throughout a delegated task. */
 internal fun secondaryButton(s: TalkUiState): TalkButton? = when {
     s.availability != TalkAvailability.READY -> null
-    // A waiting question can be answered by voice, except in duplex; Stop, in the middle, declines it.
+    // A waiting question can be answered by voice; Stop, in the middle, declines it.
     s.confirmation != null -> when {
         listening(s.mic) -> TalkButton.STOP_LISTENING
-        s.duplex || s.mic == MicState.MUTED_BY_POLICY -> null
+        s.mic == MicState.MUTED_BY_POLICY -> null
         else -> TalkButton.TALK
     }
     s.geminiLive && listening(s.mic) -> if (s.agentWorking) TalkButton.STOP_LISTENING else TalkButton.STOP
@@ -152,29 +152,20 @@ internal fun secondaryButton(s: TalkUiState): TalkButton? = when {
     else -> null
 }
 
-/**
- * What a press on the open microphone does. Once something is said it finishes that instead of dropping it. In duplex it
- * ends a reply first, and the microphone stays open: [MicState] does not tell the two apart.
- */
-internal fun stopListeningLabel(s: TalkUiState): Int = when {
-    s.duplex -> R.string.assistant_duplex_stop_listening
-    s.mic == MicState.HEARING_SPEECH -> R.string.assistant_done_speaking
-    else -> R.string.assistant_stop_listening
-}
+/** What a press on the open microphone does. Once something is said it finishes that instead of dropping it. */
+internal fun stopListeningLabel(s: TalkUiState): Int =
+    if (s.mic == MicState.HEARING_SPEECH) R.string.assistant_done_speaking else R.string.assistant_stop_listening
 
 /** What Stop ends now, for a screen reader. */
 internal fun stopLabel(s: TalkUiState): Int = when {
     s.confirmation != null -> R.string.assistant_stop_declines
-    !s.duplex && !s.agentWorking && s.mic == MicState.HEARING_SPEECH -> R.string.assistant_cancel_request
+    !s.agentWorking && s.mic == MicState.HEARING_SPEECH -> R.string.assistant_cancel_request
     else -> R.string.assistant_stop
 }
 
 /** How a waiting question can be answered besides the two buttons, or that it cannot. */
-internal fun answerHint(s: TalkUiState): Int = when {
-    s.duplex -> R.string.assistant_duplex_answer_hint
-    s.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_answer_touch
-    else -> R.string.assistant_answer_hint
-}
+internal fun answerHint(s: TalkUiState): Int =
+    if (s.mic == MicState.MUTED_BY_POLICY) R.string.assistant_answer_touch else R.string.assistant_answer_hint
 
 /** The steps to show for a workflow being recorded, or null when there is nothing to show. */
 internal fun recordingSteps(s: TalkUiState): Int? = s.recordedSteps.takeIf { s.availability == TalkAvailability.READY }
@@ -249,7 +240,7 @@ internal fun retryIntent(s: TalkUiState): TalkIntent? {
 
 /** The action after a microphone problem. */
 fun problemAction(p: AudioProblem): TalkAction = when (p) {
-    AudioProblem.RECOGNIZER_ERROR, AudioProblem.FOCUS_LOST, AudioProblem.FOCUS_DENIED,
+    AudioProblem.RECOGNIZER_ERROR, AudioProblem.TIMED_OUT, AudioProblem.FOCUS_LOST, AudioProblem.FOCUS_DENIED,
     AudioProblem.CAR_MICROPHONE_REFUSED, AudioProblem.PERMISSION_NEEDS_PHONE -> TalkAction.TRY_AGAIN
 
     AudioProblem.PERMISSION_DENIED, AudioProblem.PERMISSION_REVOKED -> TalkAction.ALLOW_MICROPHONE
@@ -272,12 +263,9 @@ internal fun noticeAction(n: TalkNotice): TalkAction = when (n) {
     else -> TalkAction.NONE
 }
 
-/** The notice as this display can use it. [carMicrophone]: duplex Talk has no route through the car, however often it is tried. */
-internal fun shownNotice(s: TalkUiState, n: TalkNotice, car: Boolean, carMicrophone: Boolean): Pair<Int, TalkAction> = when {
-    s.duplex && carMicrophone && n == TalkNotice.LIVE_AUDIO -> R.string.assistant_duplex_no_car to TalkAction.OPEN_SETTINGS
-    car && n == TalkNotice.LIVE_SETUP -> R.string.assistant_notice_live_setup_car to noticeAction(n)
-    else -> (if (s.duplex) duplexNoticeText(n) else noticeText(n)) to noticeAction(n)
-}
+/** The notice as this display can use it. */
+internal fun shownNotice(n: TalkNotice, car: Boolean): Pair<Int, TalkAction> =
+    (if (car && n == TalkNotice.LIVE_SETUP) R.string.assistant_notice_live_setup_car else noticeText(n)) to noticeAction(n)
 
 /** The affirmative answer of a confirmation: its verb where the kind says exactly what happens, otherwise Yes. */
 fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
@@ -346,6 +334,7 @@ fun problemText(p: AudioProblem): Int = when (p) {
     AudioProblem.PERMISSION_NEEDS_PHONE -> R.string.assistant_problem_needs_phone
     AudioProblem.RECOGNIZER_UNAVAILABLE -> R.string.assistant_problem_recognizer_unavailable
     AudioProblem.RECOGNIZER_ERROR -> R.string.assistant_problem_recognizer_failed
+    AudioProblem.TIMED_OUT -> R.string.assistant_notice_live_timed_out
     AudioProblem.FOCUS_DENIED -> R.string.assistant_problem_focus_denied
     AudioProblem.FOCUS_LOST -> R.string.assistant_problem_focus_lost
     AudioProblem.CAR_RECOGNITION_UNAVAILABLE -> R.string.assistant_problem_car_recognition
@@ -526,7 +515,7 @@ private fun TalkBar(
             CloseButton(onClose, target)
         }
         if (ready) {
-            Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car, carMicrophone)
+            Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car)
             RecordingStatus(state, car, onOpen = onExpand)
             VoiceNotes(state, car, carMicrophone, minimized = true)
         }
@@ -597,7 +586,7 @@ fun TalkSurface(
                     RecordingStatus(state, car = false)
                     Conversation(state, onIntent, Modifier.weight(1f, fill = false))
                     ControlRun(state, car = false)
-                    Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false, carMicrophone)
+                    Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
                     TypedInput(state, onIntent, draft)
                 }
             }
@@ -660,7 +649,7 @@ fun CompactTalkSurface(
                 }
                 RecordingControls(state, onIntent, car = true)
                 // A previous exchange can fill the car panel. Keep what went wrong above it.
-                Problem(state, onIntent, null, null, car = true, carMicrophone)
+                Problem(state, onIntent, null, null, car = true)
                 val latest = latestExchange(state)
                 val clarification = state.clarification
                 val results = latest.results?.takeIf { clarification == null }
@@ -921,13 +910,11 @@ private fun Footer(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Bool
 internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean, minimized: Boolean): Int? = when {
     state.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_waits
     state.geminiLive && capturing(state.mic) -> when {
-        state.duplex -> R.string.assistant_duplex_streaming
         carMicrophone -> R.string.assistant_live_streaming_car
         else -> R.string.assistant_live_streaming
     }
 
-    state.geminiLive ->
-        if (state.duplex) R.string.assistant_duplex_voice_short else R.string.assistant_live_voice_short
+    state.geminiLive -> R.string.assistant_live_voice_short
 
     capturing(state.mic) -> when (state.recognition) {
         RecognitionMode.RECOGNIZER_SERVICE ->
@@ -948,7 +935,7 @@ internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean, minimized: Bo
 /** What else goes where, one press away from [voiceNote]. Not while something runs, listens or asks. */
 internal fun voiceDetail(state: TalkUiState): Int? = when {
     state.confirmation != null || state.agentWorking || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY -> null
-    state.geminiLive -> if (state.duplex) R.string.assistant_duplex_voice_detail else R.string.assistant_live_voice_detail
+    state.geminiLive -> R.string.assistant_live_voice_detail
     state.recognition == RecognitionMode.RECOGNIZER_SERVICE -> R.string.assistant_recognition_service
     else -> null
 }
@@ -1174,13 +1161,12 @@ private fun Problem(
     onOpenSettings: (() -> Unit)?,
     onAllowMicrophone: (() -> Unit)?,
     car: Boolean,
-    carMicrophone: Boolean,
 ) {
     val problem = state.micProblem
     val notice = state.notice.takeUnless { state.geminiLive && problem != null }
     val failure = state.failure
     val (text, action) = when {
-        notice != null -> shownNotice(state, notice, car, carMicrophone).let { (words, next) -> stringResource(words) to next }
+        notice != null -> shownNotice(notice, car).let { (words, next) -> stringResource(words) to next }
         problem != null -> shownProblem(problem, car).let { (words, next) -> stringResource(words) to next }
         failure != null -> stringResource(failureText(failure)) to failureAction(failure)
         else -> return
@@ -1223,13 +1209,6 @@ fun noticeText(n: TalkNotice): Int = when (n) {
     TalkNotice.LIVE_NO_SPEECH -> R.string.assistant_notice_live_no_speech
     TalkNotice.LIVE_TIMED_OUT -> R.string.assistant_notice_live_timed_out
     TalkNotice.WORKFLOW_NOT_SENT -> R.string.assistant_workflow_not_sent
-}
-
-/** [noticeText] in duplex, whose service need not be Gemini and which never listens another way instead. */
-internal fun duplexNoticeText(n: TalkNotice): Int = when (n) {
-    TalkNotice.LIVE_RECONNECTING -> R.string.assistant_duplex_reconnecting
-    TalkNotice.LIVE_UNREACHABLE -> R.string.assistant_notice_live_connection
-    else -> noticeText(n)
 }
 
 @Composable
@@ -1451,8 +1430,8 @@ private fun Choices(c: ClarificationUi, onIntent: (TalkIntent) -> Unit, car: Boo
 
 /**
  * The visible side of `ConfirmationPort`: exactly what will happen, then No and the affirmative answer side by side.
- * Only a press on the affirmative or, except in duplex, a spoken yes runs it; Stop, Close and Talk going off screen
- * answer No. That a step can cost money is said first: the question itself only names the control.
+ * Only a press on the affirmative or a spoken yes runs it; Stop, Close and Talk going off screen answer No.
+ * That a step can cost money is said first: the question itself only names the control.
  */
 @Composable
 private fun Confirmation(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {

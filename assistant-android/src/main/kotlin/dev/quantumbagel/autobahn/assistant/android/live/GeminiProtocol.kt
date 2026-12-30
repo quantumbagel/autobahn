@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -19,16 +18,11 @@ import java.util.Base64
 
 private const val EXTENDED_THINKING = "gemini-3.8-live-extended-thinking"
 
-private fun modelId(model: String) = model.trim().removePrefix("models/")
-
 // https://ai.google.dev/gemini-api/docs/live-tools#async-function-calling
 // Use default thinking. 3.1 Flash Live is synchronous only; don't guess capabilities for unknown IDs.
 private fun callsWithoutBlocking(id: String) =
     id == EXTENDED_THINKING || id == "gemini-live-1" || id == "gemini-4-live" ||
             id == "gemini-3.8-live" || id.startsWith("gemini-2.5-flash-native-audio-")
-
-/** Whether [model] goes on listening and talking while a call runs, which duplex needs. False for unknown models. */
-internal fun geminiSupportsDuplex(model: String): Boolean = callsWithoutBlocking(modelId(model))
 
 /** v1beta BidiGenerateContent JSON, not the Live Interactions or OpenAI protocol. */
 internal class GeminiProtocol(
@@ -38,16 +32,10 @@ internal class GeminiProtocol(
     private val declarations: List<JsonObject>,
     /** Carries on the conversation of an earlier connection ([TalkEvent.Resumable]); null starts a new one. */
     private val handle: String? = null,
-    /** The microphone stays open and Google finds the turns; otherwise the app marks each one. */
-    val duplex: Boolean = false,
 ) {
-    private val id = modelId(model)
+    private val id = model.trim().removePrefix("models/")
     private val extendedThinking = id == EXTENDED_THINKING
     private val async = callsWithoutBlocking(id)
-
-    init {
-        if (duplex && !async) throw DuplexUnavailable()
-    }
 
     fun setup(): String = buildJsonObject {
         require(id.isNotBlank() && '/' !in id && voice.isNotBlank())
@@ -65,8 +53,7 @@ internal class GeminiProtocol(
                 putJsonArray("parts") { addJsonObject { put("text", instruction) } }
             }
             putJsonObject("realtimeInputConfig") {
-                putJsonObject("automaticActivityDetection") { put("disabled", !duplex) }
-                if (duplex) put("activityHandling", "START_OF_ACTIVITY_INTERRUPTS")
+                putJsonObject("automaticActivityDetection") { put("disabled", true) }
             }
             // Asked for in every setup, so that Google names a handle to resume by.
             putJsonObject("sessionResumption") { handle?.let { put("handle", it) } }
@@ -90,11 +77,6 @@ internal class GeminiProtocol(
 
     fun activity(start: Boolean): String = buildJsonObject {
         putJsonObject("realtimeInput") { putJsonObject(if (start) "activityStart" else "activityEnd") {} }
-    }.toString()
-
-    /** The microphone was closed. Only with Google's own turn detection. */
-    fun streamEnd(): String = buildJsonObject {
-        putJsonObject("realtimeInput") { put("audioStreamEnd", true) }
     }.toString()
 
     fun audio(bytes: ByteArray): String = buildJsonObject {
@@ -141,33 +123,9 @@ private fun JsonObject.identifier(key: String): String = requireNotNull(string(k
     require(it.isNotBlank() && it.length <= 512)
 }
 
-/** A piece of the input transcription. [finished]: Google marked it as the end; false also when it said nothing about that. */
-internal data class GeminiInput(val text: String, val finished: Boolean) {
-    override fun toString(): String = "GeminiInput(${text.length} characters, $finished)"
-}
-
-/** [input] is what [events] has as [TalkEvent.Input], with the end mark, which can also come without any text. */
-internal class GeminiMessage(val events: List<TalkEvent>, val input: GeminiInput?)
-
-internal fun geminiMessage(message: String): GeminiMessage {
-    val root = Json.parseToJsonElement(message).jsonObject
-    return GeminiMessage(events(root), input(root))
-}
-
-internal fun geminiEvents(message: String): List<TalkEvent> = geminiMessage(message).events
-
-/**
- * Google's SDK has Transcription.finished, "the end of the transcription"; the v1beta reference does not list it. Nothing else
- * stands in for it: turnComplete, generationComplete and voiceActivity have no promised order against the transcription.
- */
-private fun input(root: JsonObject): GeminiInput? {
-    val piece = root["serverContent"]?.jsonObject?.get("inputTranscription")?.jsonObject ?: return null
-    val finished = piece["finished"] as? JsonPrimitive
-    return GeminiInput(piece.string("text").orEmpty(), finished?.isString == false && finished.booleanOrNull == true)
-}
-
 /** Decode a whole message before dispatching any calls. Metadata can accompany the message union. */
-private fun events(root: JsonObject): List<TalkEvent> = buildList {
+internal fun geminiEvents(message: String): List<TalkEvent> = buildList {
+    val root = Json.parseToJsonElement(message).jsonObject
     require("error" !in root)
     root["setupComplete"]?.let {
         require(it is JsonObject)

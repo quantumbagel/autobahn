@@ -20,15 +20,6 @@ internal const val CANCEL = "cancel_task"
 
 private const val APP_NOTE = "[Autobahn result]"
 
-private const val ASK_BY_VOICE =
-    """the app asks its own questions and hears the yes or no itself. When a result says a question is waiting, say
-it and ask the user to press Talk and say yes or no."""
-
-/** With the microphone always open a yes could be anyone's. */
-private const val ASK_ON_SCREEN =
-    """the app asks its own questions and only takes the answer on its screen. When a result says a question is waiting, say
-it and ask the user to answer it on the screen. A spoken yes does not answer it."""
-
 internal const val LIVE_INSTRUCTION =
     """You are Autobahn's spoken assistant. Answer ordinary questions yourself.
 For a compound request, call delegate_task ONCE for the whole request, even when you could do one part yourself.
@@ -42,7 +33,8 @@ workflow or start, finish or cancel recording; to list, run or forget workflows;
 saved layout or shortcut. The app matches saved names and handles approvals; never guess a name.
 "Cancel recording" goes to delegate_task, not cancel_task.
 Use cancel_task if the user asks to cancel a running task. You may keep talking while tasks run. Never infer or give
-approval: $ASK_BY_VOICE When a task ends, say from its results what worked and what did
+approval: the app asks its own questions and hears the yes or no itself. When a result says a question is waiting, say
+it and ask the user to press Talk and say yes or no. When a task ends, say from its results what worked and what did
 not. A completed turn is not proof that every requested action happened. Window placement does not confirm a page
 loaded, a playlist opened or a route started. Mention the missing part first when a request only partly worked.
 A failed or unavailable search is over. Never say you are still waiting or promise a later answer, even on follow-up.
@@ -52,8 +44,8 @@ A message that starts with $APP_NOTE is the app giving you the result of a task 
 Say it as you would say any result."""
 
 /** The instructions of one conversation: the rules above, the person's reply length, their date and time, and language. */
-internal fun liveInstruction(now: HereAndNow, verbosity: Verbosity, duplex: Boolean = false): String =
-    "${if (duplex) LIVE_INSTRUCTION.replace(ASK_BY_VOICE, ASK_ON_SCREEN) else LIVE_INSTRUCTION}\n${PromptBuilder.length(verbosity)} Speak the language the person speaks, also when you report results; " +
+internal fun liveInstruction(now: HereAndNow, verbosity: Verbosity): String =
+    "$LIVE_INSTRUCTION\n${PromptBuilder.length(verbosity)} Speak the language the person speaks, also when you report results; " +
             "when that is unclear, the phone's language.\n${now.sentence()}"
 
 /** The Talk model never gets the task registry, agent messages, app observations, credentials or device state. */

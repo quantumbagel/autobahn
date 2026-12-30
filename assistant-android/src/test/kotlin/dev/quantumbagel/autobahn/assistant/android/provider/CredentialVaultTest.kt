@@ -135,6 +135,10 @@ class CredentialVaultTest {
         assertNull(vault.use { it.reveal() })
         assertEquals(VaultState.Unreadable, vault.state.value)
         assertEquals(VaultState.Unreadable, CredentialVault(storage, cipher).state.value)
+        // The key of a feature that is gone is removed like this, without a vault that would open it.
+        assertEquals(RemoveResult.Removed, CredentialVault.erase(storage, cipher))
+        assertNull(storage.bytes)
+        assertEquals(false, cipher.keyExists())
     }
 
     @Test

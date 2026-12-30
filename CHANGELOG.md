@@ -21,6 +21,9 @@ Nothing has been released yet. The first version will be 0.1.0.
 - A phone call shows on the edge for as long as it lasts.
 - "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
 - "Remember that as…" works after Talk has closed by itself.
+- Talk in the car was reworked, because it could end without your words. You can pause for a second in the middle of a request. If your phone's
+  own recognizer lacks your language, its speech service takes over. Needs Android 13. Not yet tried in a car.
+- Talk never listens without an end. If it took too long, it says so, and nothing is done.
 - With the phone locked, the assistant answers at once and says what to do: it places the window and tells you to unlock your phone to see the
   app. It starts no route and uses no app until then, and says that too.
 - Without a network, simple commands such as "open Maps" run at once.
@@ -43,6 +46,7 @@ Nothing has been released yet. The first version will be 0.1.0.
   A new installation starts empty.
 - Gone too: Autobahn's own widgets (Navigation, Trip, Vehicle, Tire pressure, Clock, Media and Counter). Every window is an app now. Where a
   layout had one, the apps beside it fill its room. A layout that had nothing else is gone.
+- Gone too: the experimental duplex Talk. If you had it on, Talk uses Android speech now, and its key is deleted from your phone.
 - Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
   one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
   that is already guiding, else in Android's default app.

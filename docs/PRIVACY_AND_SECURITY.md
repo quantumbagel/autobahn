@@ -19,8 +19,7 @@ phone permission.
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
 | `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection. |
-| `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead; duplex Talk (experimental) does not run there at all. |
-| `MODIFY_AUDIO_SETTINGS` | `:assistant-android` | Call audio mode and the phone's speaker during duplex Talk, which is off by default. Android grants it at install without asking. |
+| `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
 | `ACCESS_NETWORK_STATE` | `:car`, `:assistant-android` | Network availability and loss during wireless projection. Whether there is a network at all when you ask the assistant something. |
@@ -184,7 +183,7 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | A counter for car session ids | Private preferences `autobahn-car-sessions` | One number; the id also has a random tag. Neither identifies the car. |
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
-| AI provider key, Gemini Live key, duplex Talk key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
+| AI provider key, Gemini Live key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
@@ -266,7 +265,6 @@ and to whom.
 | Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, the screen layout (with the app in each window), selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, media titles and artists, and web and place results. Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
 | Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
-| Duplex Talk (experimental, off) | Voice → **Duplex Talk**: its own service, model and key, then **Stream this phone's audio continuously**, Talk and `RECORD_AUDIO`. Phone microphone and speaker only | Talking over replies and while a task runs | Everything the microphone hears while it listens, including passengers and the radio, also during replies and tasks, goes to Google or to the realtime server you entered. That service also gets the date, time zone and phone language, a status and one sentence per action without names of apps, places or layouts, and the kind of question that is waiting. **Share names and answers with Gemini** does not apply. Transcripts of delegated requests and task context go to the separate task provider. You can approve actions only by touch. |
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
 | **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
@@ -313,13 +311,11 @@ playing, never what. This uses the same media access as the edge.
 - Autobahn bundles no key. New setups suggest one service (Gemini chat, from Google), but nothing is sent to it
   until you save a key for it.
 - Task requests use HTTPS (plain HTTP only to loopback, in debug builds). Gemini Live uses WSS to
-  `generativelanguage.googleapis.com`. Duplex Talk uses WSS only, to that Google address or the realtime server you
-  entered. Gemini Live and duplex Talk each send their own key in the upgrade header.
-- Autobahn never switches to another task provider by itself, and duplex Talk never switches to another service or voice
-  mode.
+  `generativelanguage.googleapis.com` and sends its own key in the upgrade header.
+- Autobahn never switches to another task provider by itself.
 - The task and voice providers may charge you and have their own retention and training policies.
 
-**What runs locally.** All Android modes handle exact English playback controls, undo, explicit named-layout switches
+**What runs locally.** Both voice modes handle exact English playback controls, undo, explicit named-layout switches
 and certain window edits on the phone. Those words can still be in the history sent with the next task request, and a
 cloud voice service hears whatever you say to it. Session usage counts task requests, timing and reported tokens in
 memory. It does not record what you said, estimate a price or make a network request.
@@ -347,15 +343,15 @@ can see.
 - On the Memory page you can forget workflows or copy a readable Markdown version to the system clipboard. Markdown is
   never executed.
 
-**Gemini duplex transcript check.** Besides the continuous Google stream, Autobahn passes a bounded copy of each
-utterance (up to 30 seconds) to Android's on-device recognizer through an in-memory pipe, never to a network recognition
-service. It stores no audio file and clears the clip on completion or cancellation. A recognizer that ignores the
-supplied audio might open its own microphone, so results without a complete pipe read are rejected. A partial transcript
-or a timeout never authorizes an action.
+**The car's microphone.** While you speak, Autobahn keeps the request in memory, up to 30 seconds, and passes it to the
+recognizer through an in-memory pipe. If the on-device recognizer lacks your language, the installed recognition service gets the
+same audio from its beginning, and Talk says that your phone's speech service hears you. No audio file is stored. A recognizer
+that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is
+refused, and it is released.
 
 **Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
 Separate local microphone checks discarded all samples. Only Gemini has been used live. The other task providers and the
-Realtime, search and places endpoints remain unverified. NVIDIA voice services are not supported.
+search and places endpoints remain unverified.
 
 ## How the credentials are stored
 
@@ -384,8 +380,7 @@ practical limit:** the characters reach the field through the keyboard's input c
 process (and in the keyboard's). Clearing drops those references but cannot zero them, so they stay on the heap until
 collected.
 
-**AI credentials.** The task provider key, the Gemini Live key, the duplex Talk key, and the search and places keys and
-tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
+**AI credentials.** The task provider key, the Gemini Live key, and the search and places keys and tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
 
 - **On screen,** settings show at most the last four characters and never more than a quarter of the value.
 - **In use,** a key is decrypted only for the duration of a request, and the buffer is wiped afterwards. It is sent only
@@ -399,8 +394,8 @@ tokens are separate credentials, each encrypted with AES-256-GCM under its own n
   password in it is refused, but a key placed in an endpoint's query string is accepted and stored there. The settings
   page warns when a saved endpoint's query has a parameter that looks like a key (`key`, `api_key`, `token`, `sig`,
   ...). Put keys in the key field.
-- **Duplex Talk** refuses a realtime address with a query. Changing its service or address turns duplex Talk off and
-  removes its key before the new address is saved.
+- **The key of duplex Talk,** which Autobahn no longer has, is removed the same way when the app starts after the update,
+  without being opened. If that can't be verified, each later start tries again.
 
 **Never in source control.** `.gitignore` blocks key and certificate file types, and `tools/secret-scan.py` fails on
 private keys, common API-key shapes, credential file names, certificate blocks outside an allowlist, and

@@ -41,9 +41,6 @@ enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
 enum class CredentialField {
     PROVIDER_KEY, SEARCH_TOKEN, PLACES_TOKEN, TAVILY_KEY, GOOGLE_PLACES_KEY, GEMINI_LIVE_KEY,
-
-    /** For the protocol and address of the saved duplex setup only; never the key of [GEMINI_LIVE_KEY]. */
-    DUPLEX_KEY,
 }
 
 enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
@@ -163,22 +160,6 @@ sealed interface SettingsIntent {
     data class SetLiveFollowUps(val on: Boolean) : SettingsIntent
     data class SetLiveResearchAnswers(val on: Boolean) : SettingsIntent
     data class SetSounds(val on: Boolean) : SettingsIntent
-
-    /**
-     * Saves the setup of duplex Talk and never turns it on. Another protocol or address first turns duplex Talk off, then
-     * removes the old key, and is saved only once that is verified: neither the opt-in nor the key was given for it.
-     */
-    data class SaveDuplex(
-        val provider: DuplexProvider,
-        val endpoint: String,
-        val model: String,
-        val voice: String,
-    ) : SettingsIntent {
-        override fun toString(): String = "SaveDuplex(provider=$provider, <redacted>)"
-    }
-
-    /** The person's opt-in to duplex Talk with the saved setup. On does nothing before the setup and its key are saved. */
-    data class SetDuplex(val on: Boolean) : SettingsIntent
 
     data class SetStreaming(val on: Boolean) : SettingsIntent
 
@@ -305,8 +286,7 @@ class SettingsController(
             intent is SettingsIntent.Connect ||
             intent is SettingsIntent.UseVoice || intent is SettingsIntent.SetGeminiLive || intent is SettingsIntent.SetLiveModel ||
             intent is SettingsIntent.SetLiveVoice || intent is SettingsIntent.SetLiveFollowUps ||
-            intent is SettingsIntent.SetLiveResearchAnswers ||
-            intent is SettingsIntent.SaveDuplex || intent is SettingsIntent.SetDuplex
+            intent is SettingsIntent.SetLiveResearchAnswers
         ) cancelProbe()
         when (intent) {
             is ModelPageAction -> if (intent.revision == state.value.modelRevision) onIntent(intent.action)
@@ -338,14 +318,8 @@ class SettingsController(
             is SettingsIntent.SetGeminiLive -> change { it.copy(geminiLive = intent.on) }
             is SettingsIntent.UseVoice -> {
                 refresh()
-                when (intent.mode) {
-                    VoiceMode.ANDROID -> change { it.copy(geminiLive = false, duplexProvider = DuplexProvider.OFF) }
-                    VoiceMode.GEMINI_LIVE -> if (state.value.liveConfigured) {
-                        change { it.copy(geminiLive = true, duplexProvider = DuplexProvider.OFF) }
-                    }
-
-                    VoiceMode.DUPLEX -> if (state.value.duplexConfigured) change { it.copy(duplexProvider = it.duplexTarget) }
-                }
+                val live = intent.mode == VoiceMode.GEMINI_LIVE
+                if (!live || state.value.liveConfigured) change { it.copy(geminiLive = live) }
             }
 
             is SettingsIntent.SetLiveModel -> if (validLiveModel(intent.model)) {
@@ -361,13 +335,6 @@ class SettingsController(
 
             is SettingsIntent.SetLiveFollowUps -> change { it.copy(liveFollowUps = intent.on) }
 
-            is SettingsIntent.SaveDuplex -> saveDuplex(intent)
-            is SettingsIntent.SetDuplex -> {
-                refresh()
-                if (!intent.on) change { it.copy(duplexProvider = DuplexProvider.OFF) }
-                else if (state.value.duplexConfigured) change { it.copy(duplexProvider = it.duplexTarget) }
-            }
-
             is SettingsIntent.SetModel -> {
                 mutable.update { it.copy(lastTestFailure = null) }
                 change { it.copy(provider = it.provider.copy(model = intent.model.trim())) }
@@ -379,18 +346,10 @@ class SettingsController(
                 if (intent.field == CredentialField.PROVIDER_KEY &&
                     (state.value.taskAddressBlocked || EndpointField.PROVIDER in state.value.endpointProblems)
                 ) return
-                // Without a saved setup nobody could tell whose key it is.
-                val duplex = intent.field == CredentialField.DUPLEX_KEY
-                if (duplex && !store.state.value.duplexSetUp) return
                 val address = store.state.value.searchAddress(intent.field)
                 if (address != null && !EndpointPolicy.isAllowed(address)) return
                 // The address is on disk before its key, or a restart could find the new key beside the old address.
-                val refused = when {
-                    duplex -> duplexKeyProblem(intent.text) ?: if (store.flush()) null else SecretProblem.STORAGE
-                    address != null && !store.flush() -> SecretProblem.STORAGE
-                    else -> null
-                }
-                val problem = refused ?: try {
+                val problem = if (address != null && !store.flush()) SecretProblem.STORAGE else try {
                     vaults.getValue(intent.field).set(intent.text)
                 } catch (e: VaultException) {
                     SecretProblem.STORAGE
@@ -563,36 +522,6 @@ class SettingsController(
                 )
             }
             if (result == ConnectionTestResult.Ok) change { it.copy(enabled = true) }
-        }
-    }
-
-    private fun saveDuplex(setup: SettingsIntent.SaveDuplex) {
-        val provider = setup.provider
-        val endpoint = if (provider == DuplexProvider.REALTIME) setup.endpoint.trim() else ""
-        if (!validDuplexModel(provider, setup.model) || !validDuplexEndpoint(provider, endpoint) ||
-            !validDuplexVoice(provider, setup.voice)
-        ) return
-        val moves = store.state.value.let { it.duplexTarget != provider || it.duplexEndpoint != endpoint }
-        if (moves) {
-            // On disk before the key goes: wherever this breaks off, duplex Talk is off and the old address stays.
-            change { it.copy(duplexProvider = DuplexProvider.OFF) }
-            val saved = store.flush()
-            mutable.update {
-                it.copy(
-                    credentialProblem = if (saved) it.credentialProblem?.takeUnless { p -> p.first == CredentialField.DUPLEX_KEY }
-                    else CredentialField.DUPLEX_KEY to SecretProblem.STORAGE
-                )
-            }
-            if (!saved) return
-            val vault = vaults.getValue(CredentialField.DUPLEX_KEY)
-            if (vault.state.value != VaultState.Empty) vault.remove()
-            if (vault.state.value != VaultState.Empty) {
-                refresh()
-                return onChanged(store.state.value)
-            }
-        }
-        change {
-            it.copy(duplexEndpoint = endpoint, duplexModel = setup.model.trim(), duplexVoice = setup.voice.trim())
         }
     }
 

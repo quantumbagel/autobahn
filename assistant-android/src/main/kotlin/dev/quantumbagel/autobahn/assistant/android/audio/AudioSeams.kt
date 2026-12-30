@@ -18,7 +18,13 @@ enum class RecognitionMode {
 }
 
 /** Recognition errors in words the UI can explain. */
-enum class SpeechError { PERMISSION, NETWORK, BUSY, SERVER, AUDIO, UNAVAILABLE, OTHER }
+enum class SpeechError {
+    PERMISSION, NETWORK, BUSY, SERVER, AUDIO, UNAVAILABLE,
+
+    /** Autobahn ended it: the longest request was reached, or the recognizer never answered. */
+    TIMED_OUT,
+    OTHER,
+}
 
 interface SpeechInputListener {
     fun onReady()
@@ -164,10 +170,6 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
 
 /**
  * On-device recognition with a fallback to the installed recognition service when the on-device one is unavailable
- * or lacks the language.
- */
-/**
- * On-device recognition with a fallback to the installed recognition service when the on-device one is unavailable
  * or lacks the language. Android 12+ often reports an on-device recognizer whose model for the phone's language is not
  * downloaded; it then fails every utterance with `ERROR_LANGUAGE_NOT_SUPPORTED` / `ERROR_LANGUAGE_UNAVAILABLE`
  * ([SpeechError.UNAVAILABLE]). Such an error before any speech starts the service for the same Talk, and the service
@@ -241,6 +243,9 @@ enum class AudioProblem {
     PERMISSION_NEEDS_PHONE,
     RECOGNIZER_UNAVAILABLE,
     RECOGNIZER_ERROR,
+
+    /** Listening took longer than it may ([SpeechError.TIMED_OUT]). */
+    TIMED_OUT,
     FOCUS_DENIED,
     FOCUS_LOST,
 
@@ -249,6 +254,13 @@ enum class AudioProblem {
 
     /** The car refused to open its microphone, or the microphone channel failed while listening. */
     CAR_MICROPHONE_REFUSED,
+}
+
+/** What a recognizer's error is to the person. Without the permission it can only have been taken away. */
+internal fun SpeechError.problem(): AudioProblem = when (this) {
+    SpeechError.PERMISSION -> AudioProblem.PERMISSION_REVOKED
+    SpeechError.TIMED_OUT -> AudioProblem.TIMED_OUT
+    else -> AudioProblem.RECOGNIZER_ERROR
 }
 
 /** Delivers work to the session's thread later, never from inside the call that caused it. */

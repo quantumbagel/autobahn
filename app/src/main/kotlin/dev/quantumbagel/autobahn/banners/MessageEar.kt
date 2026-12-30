@@ -44,6 +44,9 @@ enum class HearingProblem {
     MICROPHONE,
     SOUND_BUSY,
     NETWORK,
+
+    /** The longest reply was reached, or the recognizer never answered. */
+    TOOK_TOO_LONG,
     FAILED,
 }
 
@@ -123,7 +126,8 @@ internal class MessageEar(
             if (!focus.request(FocusPurpose.CAPTURE) { answer.complete(Heard.Not(HearingProblem.SOUND_BUSY)) }) {
                 return Heard.Not(HearingProblem.SOUND_BUSY)
             }
-            return withTimeoutOrNull(LONGEST_MS) { capture(input, answer, speaking) } ?: Heard.Silence
+            return withTimeoutOrNull(LONGEST_MS) { capture(input, answer, speaking) }
+                ?: Heard.Not(HearingProblem.TOOK_TOO_LONG).also { answer.complete(it) }
         } finally {
             val listened = active != null
             active = null
@@ -178,6 +182,7 @@ internal class MessageEar(
         SpeechError.NETWORK, SpeechError.SERVER -> HearingProblem.NETWORK
         SpeechError.AUDIO -> HearingProblem.MICROPHONE
         SpeechError.UNAVAILABLE -> HearingProblem.NO_RECOGNIZER
+        SpeechError.TIMED_OUT -> HearingProblem.TOOK_TOO_LONG
         SpeechError.BUSY, SpeechError.OTHER -> HearingProblem.FAILED
     }
 

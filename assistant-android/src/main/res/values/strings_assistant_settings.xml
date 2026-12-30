@@ -7,7 +7,6 @@
     <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
     <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
     <string name="assistant_ui_live_summary">Gemini Live: Google hears you while Talk listens</string>
-    <string name="assistant_ui_duplex_summary">Duplex Talk: %1$s hears everything while Talk is open</string>
     <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
     <string name="assistant_ui_search_needs_setup">needs setup</string>
     <string name="assistant_ui_access_waiting">On, but not allowed in Android yet</string>
@@ -24,15 +23,12 @@
     <!-- Voice: each choice says who hears it before it is pressed -->
     <string name="assistant_ui_voice_how">How Talk listens</string>
     <string name="assistant_ui_voice_not_used">Not in use yet. Talk still uses: %1$s.</string>
-    <string name="assistant_ui_duplex_who">The service you choose hears everything while Talk is open. This phone’s microphone and speaker only.</string>
     <string name="assistant_ui_use_android">Use Android speech</string>
     <string name="assistant_ui_use_live">Use Gemini Live</string>
     <string name="assistant_ui_use_live_first">Save a Google key first.</string>
     <string name="assistant_ui_live_sends">Everything your microphone picks up while Talk listens goes to Google, including people and sounds around you.</string>
     <string name="assistant_ui_live_resume">Google keeps the conversation for a time it decides, so that a dropped connection can continue.</string>
     <string name="assistant_ui_model_and_voice">Model and voice</string>
-    <string name="assistant_ui_duplex_setup">Service, model and voice</string>
-    <string name="assistant_ui_not_saved">Not saved yet</string>
     <string name="assistant_ui_replies">Replies</string>
     <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
     <string name="assistant_ui_voice_only_default">No other voices found yet.</string>

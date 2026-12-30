@@ -27,7 +27,6 @@
     <string name="assistant_allow_microphone">Open Android settings</string>
     <!-- After a sentence about the key, the address or the service, on the car. -->
     <string name="assistant_on_your_phone">Check Assistant settings on your phone.</string>
-    <string name="assistant_duplex_no_car">Duplex Talk can’t use your car’s microphone.</string>
 
     <!-- A result was tapped, which only chooses it. -->
     <string name="assistant_row_chosen">Chosen. Say or type what to do with it.</string>

@@ -69,7 +69,7 @@ internal fun androidMessageEar(
     val supplied by lazy {
         val platform =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context) else null
-        OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope), main)
+        OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope, main), main)
     }
 
     fun car(): Ear {

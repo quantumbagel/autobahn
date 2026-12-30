@@ -84,10 +84,14 @@ class AssistantWiringTest {
         val created = ArrayList<String>()
         override val ownPackage = "dev.quantumbagel.autobahn"
         override val poster: Poster = Poster { block -> scope.launch { block() } }
-        private val kv = InMemoryKeyValueStore()
+        val kv = InMemoryKeyValueStore()
+
+        /** Tries to remove the key of duplex Talk; only the last one succeeds. */
+        var duplexKeyRemovals = 0
 
         override fun settings(): KeyValueStore = kv
         override fun vault(field: CredentialField) = CredentialVault(MemorySecrets(), PlainCipher())
+        override fun removeDuplexKey() = ++duplexKeyRemovals == 2
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = SpecialAccessState()
@@ -156,11 +160,11 @@ class AssistantWiringTest {
         scope: TestScope,
         dir: java.nio.file.Path,
         live: () -> Boolean = { true },
-        tickMs: Long = 60_000
+        tickMs: Long = 60_000,
+        val platform: CountingPlatform = CountingPlatform(scope.backgroundScope),
     ) {
         val home = HomeFixture(scope)
         lateinit var deps: dev.quantumbagel.autobahn.assistant.android.AssistantDeps
-        val platform = CountingPlatform(scope.backgroundScope)
         val car = MutableStateFlow(CarStatus())
         val editorScope =
             CoroutineScope(scope.backgroundScope.coroutineContext + StandardTestDispatcher(scope.testScheduler))
@@ -222,6 +226,27 @@ class AssistantWiringTest {
         runCurrent()
         assertEquals(emptyList<String>(), s.platform.created)
         assertEquals(TalkMicrophone.PHONE, s.host.microphone())
+    }
+
+    @Test
+    fun whoeverHadDuplexTalkGetsAndroidSpeechAndItsKeyIsRemovedOnce() = runTest {
+        val platform = CountingPlatform(backgroundScope)
+        // Gemini Live had been chosen before duplex Talk was, and duplex Talk won.
+        platform.kv.put("live.enabled", "true")
+        platform.kv.put("duplex.provider", "REALTIME")
+        platform.kv.put("duplex.endpoint", "wss://voice.example.test/v1/realtime")
+        platform.kv.put("duplex.model", "voice-x")
+        for (tries in listOf(1, 2, 2)) {
+            // Each a new start of the app. The first removal can't be verified, so the second start tries again.
+            val s = Setup(this, temp.newFolder().toPath(), platform = platform)
+            s.home.controller.start()
+            s.host.start()
+            runCurrent()
+            assertEquals(false, s.host.runtime.settings.value.settings.geminiLive)
+            assertEquals(tries, platform.duplexKeyRemovals)
+            assertEquals(emptyList<String>(), platform.created)
+        }
+        assertEquals(emptyList<String>(), platform.kv.keys().filter { it.startsWith("duplex") })
     }
 
     @Test

@@ -4,16 +4,22 @@ package dev.quantumbagel.autobahn.assistant.android.audio
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -30,6 +36,9 @@ import kotlin.coroutines.resume
 interface AudioPipe {
     val write: OutputStream
 
+    /** Bytes written that the recognizer has not read yet. Safe from any thread. */
+    fun unread(): Int
+
     /** Idempotent and safe from any thread. */
     fun closeRead()
 
@@ -37,120 +46,311 @@ interface AudioPipe {
     fun closeWrite()
 }
 
-/** A recognition started on a pipe. */
-interface Listening {
-    /** No more audio is coming: deliver what was heard. */
-    fun stop()
+/** What a recognizer says about supplied audio. [onResult] is the one result of a recognizer that does not segment. */
+interface SegmentListener : SpeechInputListener {
+    /** A stretch of speech is over. Its words may still come. */
+    fun onSpeechEnd()
 
-    /** Drop the result and release the recognizer. */
+    /** The final words of one stretch of speech, possibly none. More can follow. */
+    fun onSegment(text: String)
+
+    /** The audio is over, and every segment was delivered. */
+    fun onSessionEnd()
+}
+
+/** A recognition started on a pipe. */
+fun interface Listening {
+    /** Drops the result, releases the recognizer, and closes the pipe's read end once the platform is done with it. */
     fun cancel()
 }
 
 /** The platform side of recognizing supplied audio (`RecognizerIntent.EXTRA_AUDIO_SOURCE`, Android 13 and later). */
 interface SuppliedAudioPlatform {
-    val support: SuppliedAudioSupport
-    val mode: RecognitionMode
+    /** Whether the phone has that recognizer. */
+    fun has(mode: RecognitionMode): Boolean
 
     fun pipe(): AudioPipe
 
-    /** Starts recognition that reads [pipe]'s read end. Callbacks arrive on the owner (main) thread. */
-    fun listen(pipe: AudioPipe, format: PcmFormat, listener: SpeechInputListener): Listening
+    /**
+     * Starts the recognizer of [mode] in a session that ends with the audio in [pipe], not at the first pause. Callbacks
+     * arrive on the owner (main) thread after this returned.
+     */
+    fun listen(mode: RecognitionMode, pipe: AudioPipe, format: PcmFormat, listener: SegmentListener): Listening
 }
 
 /**
- * Car microphone PCM into a recognizer through a pipe. The rule the platform's contract sets: the pipe's **read end
- * stays open until the recognizer is done with it** (a result, an error, or this capture cancelled). The platform
- * parcels the intent, and with it the file descriptor, to the recognition service after `startListening` returns, so
- * closing the read end right after starting (as Autobahn once did) hands the service a dead descriptor. The pump stops,
- * and the car microphone flow with it, on every end of the utterance.
+ * Car microphone PCM into a recognizer through a pipe. The session is segmented and ends with the audio. An ordinary one
+ * would not do: on a Samsung SM-X730 (API 37) it decodes supplied audio and then delivers a final result without words. So
+ * the end of the request is found here ([EndPointer], or [finish]), and the microphone closes then, whatever the recognizer
+ * does. [LONGEST_MS] and [ANSWER_MS] bound a person who never pauses and a recognizer that never answers: both end in
+ * [SpeechError.TIMED_OUT], and a request that was cut short is not acted on.
+ *
+ * The on-device recognizer comes first. If it lacks the language, the installed service gets the same audio from its
+ * beginning, for this capture and from then on, as in [FallbackSpeechInput]. For that the capture is kept in memory until it
+ * ends. The microphone stays open meanwhile and is never opened twice.
+ *
+ * The audio is handed over at a few times the speed of speech at most, and only as it is read. Given all at once, the same
+ * recognizer reads everything and silently drops what follows a pause. Silence is added at the end, because background
+ * noise, or speech up to the very end, otherwise leaves the last stretch open. Words from a recognizer that has read nothing
+ * came from elsewhere, such as the phone's own microphone: they are refused and it is released.
+ *
+ * The pipe's **read end stays open until the recognizer is done with it** (a result, an error, or this capture cancelled):
+ * the platform parcels the intent, and with it the file descriptor, to the recognition service after `startListening`
+ * returns.
  *
  * [platform] is null below Android 13, where supplied audio does not exist: [support] then says so, and nothing falls
- * back to the phone microphone. Owner (main) thread only, through [OwnerThreadPcmRecognizer].
+ * back to the phone microphone. Owner (main) thread only, through [OwnerThreadPcmRecognizer]; [owner] posts there.
  */
 class PipedPcmRecognizer(
     private val platform: SuppliedAudioPlatform?,
     private val scope: CoroutineScope,
+    private val owner: Poster,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : PcmRecognizer {
-    private var pipe: AudioPipe? = null
-    private var listening: Listening? = null
-    private var pump: Job? = null
+    private var capture: Capture? = null
+
+    /** The on-device recognizer lacked the language. */
+    @Volatile
+    private var onDeviceFailed = false
 
     override val support: SuppliedAudioSupport
-        get() = platform?.support
-            ?: SuppliedAudioSupport.Unavailable("the car microphone needs Android 13 or later")
+        get() = when {
+            platform == null -> SuppliedAudioSupport.Unavailable("the car microphone needs Android 13 or later")
+            mode == RecognitionMode.UNAVAILABLE -> SuppliedAudioSupport.Unavailable("no speech recognizer is installed")
+            else -> SuppliedAudioSupport.Supported
+        }
 
-    override val mode: RecognitionMode get() = platform?.mode ?: RecognitionMode.UNAVAILABLE
+    override val mode: RecognitionMode
+        get() = when {
+            platform == null -> RecognitionMode.UNAVAILABLE
+            !onDeviceFailed && platform.has(RecognitionMode.ON_DEVICE) -> RecognitionMode.ON_DEVICE
+            platform.has(RecognitionMode.RECOGNIZER_SERVICE) -> RecognitionMode.RECOGNIZER_SERVICE
+            else -> RecognitionMode.UNAVAILABLE
+        }
 
     override fun start(audio: Flow<ByteArray>, format: PcmFormat, listener: SpeechInputListener) {
-        val p = platform ?: return listener.onError(SpeechError.UNAVAILABLE)
         cancel()
-        val pipe = p.pipe()
-        this.pipe = pipe
-        val ending = object : SpeechInputListener {
-            override fun onReady() = listener.onReady()
-
-            override fun onSpeechBegin() = listener.onSpeechBegin()
-
-            override fun onResult(text: String) {
-                done(pipe)
-                listener.onResult(text)
-            }
-
-            override fun onNoSpeech() {
-                done(pipe)
-                listener.onNoSpeech()
-            }
-
-            override fun onError(error: SpeechError) {
-                done(pipe)
-                listener.onError(error)
-            }
-        }
-        listening = try {
-            p.listen(pipe, format, ending)
-        } catch (e: RuntimeException) {
-            this.pipe = null
-            pipe.closeWrite()
-            pipe.closeRead()
+        if (platform == null || mode == RecognitionMode.UNAVAILABLE) return listener.onError(SpeechError.UNAVAILABLE)
+        val c = Capture(platform, audio, LiveFrames(format, LIVE_MIC.sampleRate), listener)
+        capture = c
+        try {
+            c.listen()
+        } catch (e: Exception) {
+            c.end()
             throw e
         }
-        pump = scope.launch(io) {
-            try {
-                audio.collect { pipe.write.write(it) }
-            } catch (e: IOException) {
-                // The recognizer closed its end: this capture is over, and its end is reported through the listener.
-            } finally {
-                pipe.closeWrite()
-            }
-        }
+        c.microphone.start()
     }
 
-    /** No more car audio: the write end closes (end of stream), and the recognizer delivers what it heard. */
+    /** The person is done: the recognizer delivers what it heard. */
     override fun finish() {
-        pump?.cancel()
-        listening?.stop()
+        capture?.finish()
     }
 
     override fun cancel() {
-        val p = pipe ?: return
-        val l = listening
-        pump?.cancel()
-        pump = null
-        pipe = null
-        listening = null
-        try {
-            l?.cancel()
-        } finally {
-            p.closeWrite()
-            p.closeRead()
+        capture?.end()
+    }
+
+    private inner class Capture(
+        private val platform: SuppliedAudioPlatform,
+        audio: Flow<ByteArray>,
+        private val frames: LiveFrames,
+        private val listener: SpeechInputListener,
+    ) {
+        /** Everything since the microphone opened, for each recognizer from the start. Null: that was all. */
+        private val heard = MutableSharedFlow<ByteArray?>(replay = Int.MAX_VALUE)
+        val microphone: Job = scope.launch(io, CoroutineStart.LAZY) { hear(audio) }
+        private var session: Session? = null
+        private var ready = false
+
+        private suspend fun hear(audio: Flow<ByteArray>) {
+            val pointer = EndPointer(PAUSE_MS)
+            val ended = withTimeoutOrNull(LONGEST_MS) {
+                audio.takeWhile { chunk ->
+                    frames.accept(chunk) {
+                        pointer.accept(it)
+                        heard.emit(it)
+                    }
+                    !pointer.done
+                }.collect()
+            }
+            if (ended == null || pointer.full) owner.post { if (capture === this) fail(SpeechError.TIMED_OUT) }
+            else heard.emit(null)
+        }
+
+        fun listen() {
+            val s = Session(mode, platform.pipe())
+            s.listening = try {
+                platform.listen(s.mode, s.pipe, LIVE_MIC, s)
+            } catch (e: Exception) {
+                s.pipe.closeWrite()
+                s.pipe.closeRead()
+                throw e
+            }
+            session = s
+            s.start()
+        }
+
+        fun finish() {
+            microphone.cancel()
+            heard.tryEmit(null)
+        }
+
+        /** The microphone first: nothing the recognizer does can keep it open. */
+        fun end() {
+            microphone.cancel()
+            if (capture === this) capture = null
+            session?.release()
+            session = null
+        }
+
+        private fun fail(error: SpeechError) {
+            end()
+            listener.onError(error)
+        }
+
+        /** Said once, and also for a recognizer that forgets to: what follows counts only after it. */
+        private fun ready() {
+            if (ready) return
+            ready = true
+            listener.onReady()
+        }
+
+        /** One recognizer on this capture. */
+        private inner class Session(val mode: RecognitionMode, val pipe: AudioPipe) : SegmentListener {
+            lateinit var listening: Listening
+            private lateinit var work: Job
+
+            @Volatile
+            private var given = 0
+            private val segments = ArrayList<String>()
+            private var stretches = 0
+            private var behind = false
+            private val current get() = capture === this@Capture && session === this
+
+            fun start() {
+                work = scope.launch(io) {
+                    launch { supply() }
+                    microphone.join()
+                    delay(ANSWER_MS)
+                    owner.post { if (current) fail(SpeechError.TIMED_OUT) }
+                }
+            }
+
+            fun release() {
+                work.cancel()
+                try {
+                    listening.cancel()
+                } finally {
+                    pipe.closeWrite()
+                }
+            }
+
+            private suspend fun supply() {
+                try {
+                    heard.takeWhile { it != null }.collect { give(it!!) }
+                    repeat(SILENCE_MS / PIECE_MS) { give(ByteArray(PIECE_MS * BYTES_PER_MS)) }
+                } catch (_: IOException) {
+                    // The recognizer closed its end. How it ended is reported through the listener.
+                } finally {
+                    pipe.closeWrite()
+                }
+            }
+
+            /** Never more than a page in the pipe, so that writing does not block. */
+            private suspend fun give(pcm: ByteArray) {
+                while (pipe.unread() > UNREAD_MS * BYTES_PER_MS) delay(POLL_MS)
+                pipe.write.write(pcm)
+                given += pcm.size
+                delay((pcm.size / BYTES_PER_MS / SPEED).toLong())
+            }
+
+            private fun readNothing() = given - pipe.unread() <= 0
+
+            override fun onReady() {
+                if (current) ready()
+            }
+
+            override fun onSpeechBegin() {
+                if (!current) return
+                if (readNothing()) return fail(SpeechError.OTHER)
+                ready()
+                listener.onSpeechBegin()
+            }
+
+            override fun onSpeechEnd() {
+                if (stretches > segments.size) behind = true
+                stretches++
+            }
+
+            override fun onSegment(text: String) {
+                segments += text.trim()
+            }
+
+            /**
+             * A recognizer that falls behind the audio drops whole stretches of speech without an error. Every loss seen on a
+             * device had a second stretch end before the first one's words came. Half a request could mean something else.
+             */
+            override fun onSessionEnd() {
+                if (!current) return
+                if (behind && segments.count { it.isNotEmpty() } < stretches) fail(SpeechError.OTHER) else answer()
+            }
+
+            override fun onResult(text: String) {
+                if (!current) return
+                segments += text.trim()
+                answer()
+            }
+
+            override fun onNoSpeech() {
+                if (current) answer()
+            }
+
+            override fun onError(error: SpeechError) {
+                if (!current) return
+                if (error != SpeechError.UNAVAILABLE || mode != RecognitionMode.ON_DEVICE ||
+                    !platform.has(RecognitionMode.RECOGNIZER_SERVICE)
+                ) return fail(error)
+                onDeviceFailed = true
+                release()
+                session = null
+                try {
+                    listen()
+                } catch (e: Exception) {
+                    fail(startError(e))
+                }
+            }
+
+            private fun answer() {
+                val words = segments.filter { it.isNotEmpty() }.joinToString(" ")
+                if (words.isNotEmpty() && readNothing()) return fail(SpeechError.OTHER)
+                ready()
+                end()
+                if (words.isEmpty()) listener.onNoSpeech() else listener.onResult(words)
+            }
         }
     }
 
-    /** The recognizer is finished with [p]: release it all (a later capture's pipe is left alone). */
-    private fun done(p: AudioPipe) {
-        if (pipe !== p) return
-        cancel()
+    private companion object {
+        /** Longer than Gemini Live's: someone looking for the rest of a name is not done. Pressing Talk ends it at once. */
+        const val PAUSE_MS = 1_500
+
+        /** From the microphone opening to the end of the request. */
+        const val LONGEST_MS = 30_000L
+
+        /** For the recognizer to deliver after the last audio, or after it took over from the other one. */
+        const val ANSWER_MS = 10_000L
+
+        const val BYTES_PER_MS = 32
+        const val PIECE_MS = 20
+        const val SILENCE_MS = 1_000
+
+        /** A recognizer that starts late does not find more than this waiting for it. */
+        const val UNREAD_MS = 100
+        const val POLL_MS = 5L
+
+        /** Times the speed of speech. 4 and 6 kept every word on the one device measured, also with half its cores busy. */
+        const val SPEED = 6
     }
 }
 

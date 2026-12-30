@@ -306,6 +306,7 @@ and each skipped call gets an explicit cancelled result in the model history. Th
 | **Reconnect** (`onReconnect`) | stays closed until a new Talk | nothing restarts | kept | kept |
 | **Off screen** (`releaseCapture`) | a pending request or open capture is released | kept (the turn finishes and its reply is spoken) | kept | kept |
 | **Permission lost** (`AudioEvent.PermissionLost`) | released; `ERROR`; nothing retries | cancelled (`PERMISSION_LOST`) if capture was open | kept | kept |
+| **Listening takes too long** (the port's limit: `AudioEvent.CaptureError`) | released; `ERROR`; nothing retries, and what was heard is dropped | nothing runs; a waiting question stays | kept | kept |
 | **New input / Talk** while working | Talk listens (if allowed); new input: reply stops | interrupted | kept | kept (`NEW_INPUT`) / run ended (Talk) |
 | **Talk** while a confirmation waits | opens for the answer only | kept: the question stays | kept | kept |
 

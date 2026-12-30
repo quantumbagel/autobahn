@@ -80,7 +80,7 @@ private fun recognitionListener(listener: SpeechInputListener, done: () -> Unit)
 
     override fun onResults(results: Bundle?) {
         done()
-        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        val text = words(results)
         if (text.isBlank()) listener.onNoSpeech() else listener.onResult(text)
     }
 
@@ -89,6 +89,9 @@ private fun recognitionListener(listener: SpeechInputListener, done: () -> Unit)
     override fun onEvent(eventType: Int, params: Bundle?) = Unit
 }
 
+private fun words(results: Bundle?): String =
+    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+
 private fun recognizeIntent(context: Context): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
@@ -96,14 +99,18 @@ private fun recognizeIntent(context: Context): Intent = Intent(RecognizerIntent.
     putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
 }
 
-/** Recognition of PCM16 read from [source], which stays open until the recognizer is done, instead of a microphone. */
+/**
+ * Recognition of PCM16 read from [source], which stays open until the recognizer is done, instead of a microphone. It goes on
+ * through pauses, and ends with the audio.
+ */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal fun suppliedAudioIntent(context: Context, source: ParcelFileDescriptor, format: PcmFormat): Intent =
+private fun suppliedAudioIntent(context: Context, source: ParcelFileDescriptor, format: PcmFormat): Intent =
     recognizeIntent(context).apply {
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, format.channels)
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, format.sampleRate)
+        putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
     }
 
 /**
@@ -143,6 +150,13 @@ class AndroidSpeechInput(private val context: Context, private val onDevice: Boo
         recognizer = r
         r.setRecognitionListener(recognitionListener(listener) { release(r) })
         r.startListening(recognizeIntent(context))
+        // A recognizer ends at a pause by itself. One that never does must not keep the microphone.
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (recognizer === r) {
+                cancel()
+                listener.onError(SpeechError.TIMED_OUT)
+            }
+        }, LONGEST_MS)
     }
 
     override fun finish() {
@@ -163,6 +177,10 @@ class AndroidSpeechInput(private val context: Context, private val onDevice: Boo
         if (recognizer === r) recognizer = null
         // destroy() from inside a callback is allowed; posted so it runs after the callback returns.
         Handler(Looper.getMainLooper()).post { runCatching { r.destroy() } }
+    }
+
+    private companion object {
+        const val LONGEST_MS = 60_000L
     }
 }
 
@@ -360,8 +378,7 @@ class AndroidMicPermission(
 /**
  * The platform side of recognizing car microphone PCM: a `ParcelFileDescriptor` pipe whose read end goes into the
  * intent as `RecognizerIntent.EXTRA_AUDIO_SOURCE` (Android 13, API 33, and later; the platform builds this class only
- * there). The on-device recognizer is preferred when the phone has one; otherwise the installed recognition service.
- * [PipedPcmRecognizer] keeps the read end open until the recognizer is done. Main thread only.
+ * there). [PipedPcmRecognizer] chooses the recognizer and keeps the read end open until it is done. Main thread only.
  *
  * **Implemented but unverified**: whether a given recognizer honours a supplied source must be checked on each device.
  * Autobahn never opens the phone microphone itself for a car Talk, but a recognizer that ignores the extra may record
@@ -369,38 +386,37 @@ class AndroidMicPermission(
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class AndroidSuppliedAudio(private val context: Context) : SuppliedAudioPlatform {
-    private val onDevice: Boolean get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-
-    override val support: SuppliedAudioSupport
-        get() = if (onDevice || SpeechRecognizer.isRecognitionAvailable(context)) {
-            SuppliedAudioSupport.Supported
-        } else {
-            SuppliedAudioSupport.Unavailable("no speech recognizer is installed")
-        }
-
-    override val mode: RecognitionMode
-        get() = when {
-            onDevice -> RecognitionMode.ON_DEVICE
-            SpeechRecognizer.isRecognitionAvailable(context) -> RecognitionMode.RECOGNIZER_SERVICE
-            else -> RecognitionMode.UNAVAILABLE
-        }
+    override fun has(mode: RecognitionMode): Boolean = when (mode) {
+        RecognitionMode.ON_DEVICE -> SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        RecognitionMode.RECOGNIZER_SERVICE -> SpeechRecognizer.isRecognitionAvailable(context)
+        RecognitionMode.UNAVAILABLE -> false
+    }
 
     override fun pipe(): AudioPipe = PfdPipe(ParcelFileDescriptor.createPipe())
 
-    override fun listen(pipe: AudioPipe, format: PcmFormat, listener: SpeechInputListener): Listening {
-        val read = (pipe as PfdPipe).read
-        val r = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
-        r.setRecognitionListener(recognitionListener(listener) {})
-        r.startListening(suppliedAudioIntent(context, read, format))
-        return object : Listening {
-            override fun stop() = r.stopListening()
-
-            override fun cancel() {
-                try {
-                    r.cancel()
-                } finally {
-                    // destroy() from inside a callback is allowed; posted so it runs after the callback returns.
-                    Handler(Looper.getMainLooper()).post { runCatching { r.destroy() } }
+    override fun listen(mode: RecognitionMode, pipe: AudioPipe, format: PcmFormat, listener: SegmentListener): Listening {
+        val r = if (mode == RecognitionMode.ON_DEVICE) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        else SpeechRecognizer.createSpeechRecognizer(context)
+        r.setRecognitionListener(object : RecognitionListener by recognitionListener(listener, {}) {
+            override fun onEndOfSpeech() = listener.onSpeechEnd()
+            override fun onSegmentResults(segmentResults: Bundle) = listener.onSegment(words(segmentResults))
+            override fun onEndOfSegmentedSession() = listener.onSessionEnd()
+        })
+        try {
+            r.startListening(suppliedAudioIntent(context, (pipe as PfdPipe).read, format))
+        } catch (e: RuntimeException) {
+            r.destroy()
+            throw e
+        }
+        return Listening {
+            try {
+                r.cancel()
+            } finally {
+                // The platform hands the descriptor over from a message of its own on this thread, after startListening.
+                // Posted behind it, so the read end is not closed under a start that is still queued.
+                Handler(Looper.getMainLooper()).post {
+                    runCatching { r.destroy() }
+                    pipe.closeRead()
                 }
             }
         }
@@ -411,8 +427,15 @@ class AndroidSuppliedAudio(private val context: Context) : SuppliedAudioPlatform
         val read: ParcelFileDescriptor = fds[0]
         private val writeFd: ParcelFileDescriptor = fds[1]
         override val write: java.io.OutputStream = ParcelFileDescriptor.AutoCloseOutputStream(writeFd)
+        private val waiting = java.io.FileInputStream(read.fileDescriptor)
         private val readClosed = java.util.concurrent.atomic.AtomicBoolean(false)
         private val writeClosed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        override fun unread(): Int = try {
+            waiting.available()
+        } catch (_: java.io.IOException) {
+            0
+        }
 
         override fun closeRead() {
             if (readClosed.compareAndSet(false, true)) runCatching { read.close() }

@@ -170,5 +170,6 @@ internal fun hearingProblem(problem: HearingProblem): Int = when (problem) {
     HearingProblem.MICROPHONE -> R.string.message_mic_failed
     HearingProblem.SOUND_BUSY -> R.string.message_sound_busy
     HearingProblem.NETWORK -> R.string.message_no_network
+    HearingProblem.TOOK_TOO_LONG -> dev.quantumbagel.autobahn.assistant.android.R.string.assistant_notice_live_timed_out
     HearingProblem.FAILED -> R.string.message_hear_failed
 }

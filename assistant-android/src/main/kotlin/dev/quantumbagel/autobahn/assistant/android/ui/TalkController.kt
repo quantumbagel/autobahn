@@ -46,11 +46,10 @@ class TalkController(
     /** The person, or something they did, ended this capture: that nothing was heard is no news. */
     private var released = false
 
-    /** [live]: Gemini Live or duplex Talk, not Android's recognizer. [duplex] says which, and means nothing without [live]. */
-    internal fun voiceMode(live: Boolean, duplex: Boolean = false) {
-        val both = live && duplex
-        if (mutable.value.geminiLive == live && mutable.value.duplex == both) return
-        mutable.update { it.copy(geminiLive = live, duplex = both, notice = null, micProblem = null) }
+    /** [live]: Gemini Live, not Android's recognizer. */
+    internal fun voiceMode(live: Boolean) {
+        if (mutable.value.geminiLive == live) return
+        mutable.update { it.copy(geminiLive = live, notice = null, micProblem = null) }
     }
 
     internal fun liveState(mic: MicState, working: Boolean) {
@@ -198,8 +197,7 @@ class TalkController(
         when (intent) {
             TalkIntent.Talk -> when {
                 !ready -> needsSetup()
-                // Duplex never listens with Android's recognizer instead, which would take a spoken yes.
-                (mutable.value.duplex || !session.talk()) && session.pendingConfirmations > 0 ->
+                !session.talk() && session.pendingConfirmations > 0 ->
                     mutable.update { it.copy(notice = TalkNotice.CONFIRMATION_PENDING) }
             }
 

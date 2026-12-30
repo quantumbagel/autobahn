@@ -23,8 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One Talk route. Both streams are signed little-endian PCM16 mono, without a container. Cancel and join
- * capture before the first reply samples: only one direction may hold focus. Only a route opened as duplex
- * ([DuplexPcmSession]) captures and plays at the same time. Close cancels all pending work.
+ * capture before the first reply samples: only one direction may hold focus. Close cancels all pending work.
  */
 interface LivePcm : AutoCloseable {
     suspend fun permission(): MicAnswer
@@ -37,12 +36,6 @@ interface LivePcm : AutoCloseable {
 
     /** The conversation broke off: said with [TalkSound.FAILURE], which outlasts [close]. */
     fun failed() = Unit
-
-    /**
-     * Completes after [close], once capture and playback have both let go of their devices, focus and route. Join it before
-     * another microphone opens. Null for a route that captures or plays, never both: joining the collector is enough there.
-     */
-    val released: Job? get() = null
 
     override fun close()
 }
@@ -66,7 +59,7 @@ internal class CarOutput(private val sink: PcmSink) : LiveOutput {
     }
 }
 
-internal suspend fun askPermission(granted: () -> Boolean, requester: () -> MicPermissionRequester?): MicAnswer {
+private suspend fun askPermission(granted: () -> Boolean, requester: () -> MicPermissionRequester?): MicAnswer {
     if (granted()) return MicAnswer.GRANTED
     val activity = requester() ?: return MicAnswer.NEEDS_PHONE
     // An Activity can answer after cancellation or more than once. It retains only this one answer.
@@ -81,7 +74,7 @@ internal suspend fun askPermission(granted: () -> Boolean, requester: () -> MicP
 }
 
 /** Platform failures reach the caller as [message] alone, without their cause. */
-internal suspend fun <T> sanitized(message: String, block: suspend () -> T): T = try {
+private suspend fun <T> sanitized(message: String, block: suspend () -> T): T = try {
     block()
 } catch (e: CancellationException) {
     throw e

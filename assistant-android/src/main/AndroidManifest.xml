@@ -8,7 +8,6 @@
     to fail first. Nothing about the network is kept or sent.
   - RECORD_AUDIO: speech input. Asked at run time only when the person first presses Talk; denying it leaves typed
     conversation working.
-  - MODIFY_AUDIO_SETTINGS: communication mode and speaker routing during opt-in duplex Talk.
   The <queries> entries are package-visibility declarations (no QUERY_ALL_PACKAGES): launcher activities and media
   browser services for the app catalog, the speech recognizer and text-to-speech services, and map apps for geo: and
   navigation links.
@@ -20,7 +19,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <queries>
         <intent>

@@ -151,8 +151,11 @@ simulation or parked.
 
 - **Off by default.** Voice and text share one session for conversation and actions. Providers are replaceable, task and voice
   models are chosen separately, and credentials are bound to the chosen service. Suggested models don't come with an
-  account. A saved model never changes without a press, even after its maker shuts it down. Android speech is the default;
-  live voice and duplex are opt-in. Say who receives data and what may cost money.
+  account. A saved model never changes without a press, even after its maker shuts it down. Say who receives data and what
+  may cost money.
+- **One voice path, 2026-12-30.** Android speech, the default. Three ways to listen meant three sets of faults, and only the
+  experimental one had what a car needs. Duplex Talk is gone. Gemini Live stays opt-in, as it is, until Android speech has passed
+  a voice test, and then goes too. A person who had duplex on gets Android speech, never another paid service.
 - Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
   Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.
@@ -167,10 +170,6 @@ simulation or parked.
 - One microphone owner at a time. Never silently reopen capture. Stop cancels work; End also ends capture and clears
   transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
-- Duplex stays experimental. An adapter must support interruption during a tool call, bind calls to user turns and keep
-  audio, keys and task context separated. NVIDIA VoiceChat 11B was not adopted because interruption was unsupported and
-  its reference server required an 80 GB GPU. See [adapter requirements](assistant-android/README.md#adding-a-talk-service)
-  for sources and proposed, unmeasured latency targets.
 
 ## Privacy and release
 
@@ -286,3 +285,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
+| 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

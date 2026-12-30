@@ -58,6 +58,10 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   reopened; Amazon Music kept running. Nobody tapped, typed or played anything in them.
 - **Assistant by voice.** Nine turns on the tablet mostly missed their goal, and some replies claimed work that hadn't
   happened. We've changed it since but haven't repeated those turns; they're the [baseline][e26].
+- **Speech in the car.** Android's recognizers haven't been tried with a car's microphone on any device. On the tablet, an ordinary
+  session [returned no words][tai] for audio Autobahn supplied, and a segmented one did. Car speech has used a segmented one since
+  2026-12-30, tested only with a made-up recognizer. The [first check](DEVICE_CHECKS.md#assistant-and-voice) needs no car.
+- **Duplex Talk** was removed on 2026-12-30. The [tablet results][tai] about it are about code that is gone.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts.
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.

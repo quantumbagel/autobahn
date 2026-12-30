@@ -531,6 +531,14 @@ class TalkLifecycleTest {
         r.assertIdle("recognizer error", MicState.ERROR)
         assertEquals(AudioProblem.RECOGNIZER_ERROR, r.runtime.talk.value.micProblem)
 
+        // The recognizer never answers, and the platform's wrapper gave up on it.
+        r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        r.phoneRecognizer.error(dev.quantumbagel.autobahn.assistant.android.audio.SpeechError.TIMED_OUT)
+        r.step()
+        r.assertIdle("recognizer that never answers", MicState.ERROR)
+        assertEquals(AudioProblem.TIMED_OUT, r.runtime.talk.value.micProblem)
+
         // No speech engine: the reply is shown, the indicator does not stay on speaking.
         r = rig()
         r.voice.available = false

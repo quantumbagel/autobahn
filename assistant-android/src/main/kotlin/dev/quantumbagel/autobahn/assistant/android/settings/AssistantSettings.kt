@@ -82,9 +82,6 @@ data class ProviderSettings(
 
 enum class SearchMode { OFF, CUSTOM, DIRECT }
 
-/** The protocol of duplex Talk. Anything but [OFF] is the person's opt-in to it, for the saved address only. */
-enum class DuplexProvider { OFF, GEMINI, REALTIME }
-
 /**
  * Everything the assistant settings keep in ordinary preferences. All opt-ins default to off; per-app grants default
  * to denied. Nothing here is a secret.
@@ -112,13 +109,6 @@ data class AssistantSettings(
     val liveResearchAnswers: Boolean = false,
     /** Short sounds when Talk starts and stops listening, and when it fails. */
     val sounds: Boolean = true,
-    /** Not [OFF][DuplexProvider.OFF]: Talk is duplex, whatever [geminiLive] says, and never falls back to it. */
-    val duplexProvider: DuplexProvider = DuplexProvider.OFF,
-    /** Blank for Gemini, whose address is fixed. The duplex fields stay when duplex Talk is turned off. */
-    val duplexEndpoint: String = "",
-    val duplexModel: String = "",
-    /** Blank: the realtime server's own choice. */
-    val duplexVoice: String = "",
 ) {
     fun granted(packageName: String, grant: Grant): Boolean = grants[packageName]?.contains(grant) == true
 
@@ -174,8 +164,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
 
     /**
      * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
-     * token), no grants (they belong to this phone's apps), no choice of when to ask (it is made on this phone), no opt-in
-     * to duplex Talk (it belongs to this phone's microphone).
+     * token), no grants (they belong to this phone's apps), no choice of when to ask (it is made on this phone).
      */
     fun export(): JsonObject {
         val s = state.value
@@ -194,9 +183,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             "live_voice" to s.liveVoice,
             "live_follow_ups" to s.liveFollowUps,
             "sounds" to s.sounds,
-            "duplex_endpoint" to EndpointPolicy.withoutQuery(s.duplexEndpoint),
-            "duplex_model" to s.duplexModel,
-            "duplex_voice" to s.duplexVoice,
             "search_endpoint" to EndpointPolicy.withoutQuery(s.searchEndpoint),
             "places_endpoint" to EndpointPolicy.withoutQuery(s.placesEndpoint),
             "secrets_included" to false,
@@ -229,7 +215,25 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         AskingChoices(byKind.toMap(), whileLocked = kv.get(ASKING_LOCKED) == "true")
     }.getOrDefault(AskingChoices())
 
+    /**
+     * Duplex Talk won over Gemini Live. Whoever had it on gets Android speech, not another paid service they once chose. What
+     * is left of it says that its key is still to be removed ([dropDuplexKey]).
+     */
+    private fun endDuplex() {
+        if (kv.get(DUPLEX_PROVIDER).let { it != null && it != "OFF" }) {
+            kv.put(GEMINI_LIVE, "false")
+            kv.put(DUPLEX_PROVIDER, "OFF")
+        }
+        DUPLEX_SETUP.forEach { if (kv.get(it) != null) kv.put(it, null) }
+    }
+
+    /** Asks once for [remove], which says whether the key of duplex Talk is verified gone, and again after a restart if not. */
+    internal fun dropDuplexKey(remove: () -> Boolean) {
+        if (kv.get(DUPLEX_PROVIDER) != null && remove()) kv.put(DUPLEX_PROVIDER, null)
+    }
+
     private fun load(): AssistantSettings {
+        endDuplex()
         return AssistantSettings(
             enabled = kv.get(ENABLED) == "true",
             provider = ProviderSettings(
@@ -254,10 +258,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             liveFollowUps = kv.get(LIVE_FOLLOW_UPS) == "true",
             liveResearchAnswers = kv.get(LIVE_RESEARCH_ANSWERS) == "true",
             sounds = kv.get(SOUNDS) != "false",
-            duplexProvider = DuplexProvider.entries.firstOrNull { it.name == kv.get(DUPLEX_PROVIDER) } ?: DuplexProvider.OFF,
-            duplexEndpoint = kv.get(DUPLEX_ENDPOINT).orEmpty(),
-            duplexModel = kv.get(DUPLEX_MODEL).orEmpty(),
-            duplexVoice = kv.get(DUPLEX_VOICE).orEmpty(),
         )
     }
 
@@ -274,10 +274,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(LIVE_FOLLOW_UPS, s.liveFollowUps.toString())
         kv.put(LIVE_RESEARCH_ANSWERS, s.liveResearchAnswers.toString())
         kv.put(SOUNDS, s.sounds.toString())
-        kv.put(DUPLEX_PROVIDER, s.duplexProvider.name)
-        kv.put(DUPLEX_ENDPOINT, s.duplexEndpoint.ifBlank { null })
-        kv.put(DUPLEX_MODEL, s.duplexModel.ifBlank { null })
-        kv.put(DUPLEX_VOICE, s.duplexVoice.ifBlank { null })
         kv.put("$SEARCH.mode", s.webMode.name)
         kv.put("$PLACES.mode", s.placesMode.name)
         kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
@@ -300,10 +296,10 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val LIVE_FOLLOW_UPS = "live.follow_ups"
         private const val LIVE_RESEARCH_ANSWERS = "live.research_answers"
         private const val SOUNDS = "talk.sounds"
+
+        /** Settings of duplex Talk, which Autobahn no longer has: the provider it was on for, or "OFF". */
         private const val DUPLEX_PROVIDER = "duplex.provider"
-        private const val DUPLEX_ENDPOINT = "duplex.endpoint"
-        private const val DUPLEX_MODEL = "duplex.model"
-        private const val DUPLEX_VOICE = "duplex.voice"
+        private val DUPLEX_SETUP = listOf("duplex.endpoint", "duplex.model", "duplex.voice")
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"

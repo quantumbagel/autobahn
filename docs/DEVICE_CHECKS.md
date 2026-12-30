@@ -162,15 +162,31 @@ Use rules you can throw away.
 
 Use a debug build unless a step says otherwise, and a provider you have set up yourself.
 
+Start with the check that needs no car and no key. The device's speech engine makes a sentence, and its recognizers get that the
+way they get a car's microphone. Nothing is played or recorded. Use an Android 13+ device with English speech recognition and an English voice, unlocked.
+Build `:assistant-android:assembleDebugAndroidTest`, then:
+
+```sh
+adb install -r -t assistant-android/build/outputs/apk/androidTest/debug/assistant-android-debug-androidTest.apk
+adb shell am instrument -w -r -e carSpeech true -e class dev.quantumbagel.autobahn.assistant.android.audio.CarSpeechDeviceTest dev.quantumbagel.autobahn.assistant.android.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Expect four passes. For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
+about the app: this test package has no microphone permission, on purpose.
+
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
    microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
+   - Say "take me to", wait a second, and add a place. Expect one request with both parts.
+   - Press Talk and say nothing. Expect "Didn't hear anything." after about 8 seconds.
+   - Repeat the first two at 100 km/h, spoken by a passenger. Record when it cut off and when it went on listening.
+   - Dictate a reply to a message in the car. It uses the same path.
    - Check that the phone microphone wasn't used: `adb shell dumpsys audio` (recording configurations: no `MIC` source
      session for Autobahn's uid during the Talk) and `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
      (last access time must not change for a car Talk).
    - Repeat with the on-device recognizer off (Settings, system, languages, on-device recognition) to see whether the
      installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone microphone, record that per
      recognizer.
-   - On Android 12, Talk on the car shows "car recognition unavailable".
+   - On Android 12, Talk on the car says "Your car's microphone needs Android 13 or later."
 2. **Car reply audio.** With the same setup, ask anything. Expect the reply through the car's speakers, in the
    voice chosen in Settings.
    - While it speaks, `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one
@@ -181,11 +197,12 @@ Use a debug build unless a step says otherwise, and a provider you have set up y
    - Call the phone while Talk listens: Talk stops.
 3. **On-device recognizer without the language.** Use an Android 12+ phone with an on-device recognizer and the
    phone's language model not downloaded. The first Talk on the phone must still hear you, and the Talk screen must then
-   say speech is recognized by the installed service.
+   say speech is recognized by the installed service. The first Talk in the car must do the same, with your first words.
 4. **Microphone permission asked on the car first.** Fresh install, `RECORD_AUDIO` never asked, Autobahn not in
    front on the phone. Talk on the car surface must say to allow the microphone on the phone, not "denied".
-5. **Background phone microphone.** Use a car without a microphone (or the bench), with the phone locked, and
-   Talk from the car surface. Record whether recognition hears anything or fails with a permission error.
+5. **Background phone microphone.** Use the bench, with the phone locked, and Talk from the car surface. Record whether
+   recognition hears anything or fails with a permission error. In a car without a microphone, Talk must say "Couldn't
+   use your car's microphone."
 6. **Cleartext only to loopback in debug.** In a debug build, an endpoint
    `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (for example by a test app or `adb reverse
    tcp:<port> tcp:<port>` to a mock server on the computer) must pass Test connection, and the settings page must refuse
@@ -210,10 +227,9 @@ Use a debug build unless a step says otherwise, and a provider you have set up y
 11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
     on a short display and with large text, check that the recording controls and the whole confirmation are reachable
     by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
-12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Live and duplex
-    send microphone audio to the voice service. Cover quiet, road noise, a change in noise, pauses inside names, a
-    passenger talking (a passenger's yes must not approve anything in duplex), and an audible reply for echo. Record
-    false starts and cut-off words. Car and headset duplex stay unsupported until measured.
+12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Gemini Live sends
+    microphone audio to Google. Cover quiet, road noise, a change in noise, pauses inside names and a passenger talking,
+    in Gemini Live and with Android speech in the car. Record false starts and cut-off words.
 13. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
 

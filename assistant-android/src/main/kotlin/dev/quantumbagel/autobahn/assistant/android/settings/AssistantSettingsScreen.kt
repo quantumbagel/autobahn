@@ -423,10 +423,7 @@ internal fun CredentialBlock(
     label: String = stringResource(R.string.assistant_key_label),
 ) {
     val vault = state.credentials[field] ?: VaultState.Empty
-    val problem = state.credentialProblem?.takeIf { it.first == field }?.second?.let {
-        val characters = field == CredentialField.DUPLEX_KEY && it == SecretProblem.CONTAINS_WHITESPACE
-        stringResource(if (characters) R.string.assistant_duplex_key_characters else secretText(it))
-    }
+    val problem = state.credentialProblem?.takeIf { it.first == field }?.second?.let { stringResource(secretText(it)) }
     val change: @Composable () -> Unit = {
         if (allowEntry) {
             key(field, vault) {
@@ -558,7 +555,6 @@ private fun voiceRow(state: AssistantSettingsUiState): PageRow {
     val ready = when (s.voiceMode) {
         VoiceMode.ANDROID -> true
         VoiceMode.GEMINI_LIVE -> state.liveConfigured && state.taskConfigured
-        VoiceMode.DUPLEX -> state.duplexConfigured && state.taskConfigured
     }
     val detail = when (s.voiceMode) {
         VoiceMode.ANDROID -> stringResource(R.string.assistant_android_mode)
@@ -569,12 +565,6 @@ private fun voiceRow(state: AssistantSettingsUiState): PageRow {
                 else -> R.string.assistant_ui_live_summary
             }
         )
-
-        VoiceMode.DUPLEX -> when {
-            !state.duplexConfigured -> stringResource(R.string.assistant_duplex_missing)
-            !state.taskConfigured -> stringResource(R.string.assistant_duplex_needs_task)
-            else -> stringResource(R.string.assistant_ui_duplex_summary, duplexRecipient(s.duplexProvider, s.duplexEndpoint))
-        }
     }
     return PageRow(stringResource(R.string.assistant_settings_voice), detail, warning = !ready)
 }
@@ -650,14 +640,12 @@ fun testResultStatus(r: ConnectionTestResult): Int? = when (r) {
 private fun VoiceMode.label(): Int = when (this) {
     VoiceMode.ANDROID -> R.string.assistant_android_mode
     VoiceMode.GEMINI_LIVE -> R.string.assistant_live_mode
-    VoiceMode.DUPLEX -> R.string.assistant_duplex_title
 }
 
 /** Who gets what, the cost and the fallback, before a mode is chosen. */
 private fun VoiceMode.whoHears(): Int = when (this) {
     VoiceMode.ANDROID -> R.string.assistant_android_short
     VoiceMode.GEMINI_LIVE -> R.string.assistant_live_short
-    VoiceMode.DUPLEX -> R.string.assistant_ui_duplex_who
 }
 
 /**
@@ -685,7 +673,6 @@ private fun VoicePage(state: AssistantSettingsUiState, onRefresh: () -> Unit, on
     when (shown) {
         VoiceMode.ANDROID -> AndroidVoice(state, used, onRefresh, onIntent)
         VoiceMode.GEMINI_LIVE -> LiveSettings(state, used, onIntent)
-        VoiceMode.DUPLEX -> DuplexSettings(state, onIntent)
     }
     Section(stringResource(R.string.assistant_ui_replies))
     val lengths = listOf(
@@ -1119,7 +1106,7 @@ private fun PrivacyPage() {
     )
     PrivacyGroup(
         R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained, R.string.assistant_live_disclosure,
-        R.string.assistant_ui_live_resume, R.string.assistant_duplex_privacy, R.string.assistant_workflows_voice,
+        R.string.assistant_ui_live_resume, R.string.assistant_workflows_voice,
     )
     PrivacyGroup(
         R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media,

@@ -186,26 +186,18 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
     }
 
     /**
-     * Removes the secret and **verifies** it: destroys the wrapping key, overwrites the file with a marker that holds
-     * no key material, deletes it, then checks that the file is gone and the key no longer exists. Every step runs even
-     * if one fails. Anything not confirmed gone is [RemoveResult.Unverified] and the state says so; the secret is not
-     * used again in this process either way.
+     * Removes the secret and **verifies** it ([erase]). Anything not confirmed gone is [RemoveResult.Unverified] and the
+     * state says so; the secret is not used again in this process either way.
      */
     @Synchronized
     fun remove(): RemoveResult {
         revision++
         removed = true
-        runCatching { cipher.destroyKey() }
-        runCatching { storage.write(byteArrayOf(TOMBSTONE)) }
-        runCatching { storage.delete() }
-        val fileRemains = runCatching { storage.read() != null }.getOrDefault(true)
-        val keyRemains = runCatching { cipher.keyExists() != false }.getOrDefault(true)
-        return if (!fileRemains && !keyRemains) {
-            mutable.value = VaultState.Empty
-            RemoveResult.Removed
-        } else {
-            mutable.value = VaultState.RemovalUnverified(fileRemains, keyRemains)
-            RemoveResult.Unverified(fileRemains, keyRemains)
+        return erase(storage, cipher).also {
+            mutable.value = when (it) {
+                RemoveResult.Removed -> VaultState.Empty
+                is RemoveResult.Unverified -> VaultState.RemovalUnverified(it.fileRemains, it.keyRemains)
+            }
         }
     }
 
@@ -298,6 +290,19 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
 
         /** What a removed vault's file holds if deleting it failed: no key material. */
         private const val TOMBSTONE: Byte = 0
+
+        /**
+         * Destroys the wrapping key, overwrites the file with a marker that holds no key material, deletes it, then checks
+         * that the file is gone and the key no longer exists. Every step runs even if one fails, and none opens the secret.
+         */
+        internal fun erase(storage: SecretStorage, cipher: SecretCipher): RemoveResult {
+            runCatching { cipher.destroyKey() }
+            runCatching { storage.write(byteArrayOf(TOMBSTONE)) }
+            runCatching { storage.delete() }
+            val fileRemains = runCatching { storage.read() != null }.getOrDefault(true)
+            val keyRemains = runCatching { cipher.keyExists() != false }.getOrDefault(true)
+            return if (fileRemains || keyRemains) RemoveResult.Unverified(fileRemains, keyRemains) else RemoveResult.Removed
+        }
 
         fun problem(text: String): SecretProblem? = when {
             text.isEmpty() -> SecretProblem.BLANK

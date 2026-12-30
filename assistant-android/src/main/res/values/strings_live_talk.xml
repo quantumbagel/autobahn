@@ -8,7 +8,7 @@
     <string name="assistant_live_agent_working">Also working on your task</string>
     <string name="assistant_live_interject">Tap the microphone to add something.</string>
 
-    <!-- Shared by Gemini Live and duplex Talk, so these name neither. -->
+    <!-- Some are also said about Android speech, so these name no service. -->
     <string name="assistant_notice_live_setup">Finish setting up Talk in Assistant settings.</string>
     <string name="assistant_notice_live_setup_car">Finish setting up Talk on your phone.</string>
     <string name="assistant_notice_live_connection">Couldn’t connect to the voice service. Check your connection.</string>

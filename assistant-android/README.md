@@ -56,10 +56,10 @@ provider connections and credentials; [device tests](src/androidTest/) exercise 
    A failed test stays on the main page and on **Provider and key** until a test passes or the setup changes. It is kept
    in memory only. An assistant that is on can be turned off whatever is wrong with its setup.
 
-2. **Choose a voice.** **Voice → How Talk listens** has three modes: Android speech (the default, no Live key), Gemini
-   Live and [duplex Talk](#duplex-talk-experimental-off-by-default). Choosing one only shows its settings, and the page
-   says which mode Talk still uses. **Use Android speech** or **Use Gemini Live** switches (`SettingsIntent.UseVoice`),
-   as one change that also turns duplex off. Switching ends an open voice conversation.
+2. **Choose a voice.** **Voice → How Talk listens** has two modes: Android speech (the default, no Live key) and Gemini
+   Live. Choosing one only shows its settings, and the page says which mode Talk still uses. **Use Android speech** or
+   **Use Gemini Live** switches (`SettingsIntent.UseVoice`). Switching ends an open voice conversation. Gemini Live
+   [goes too](../DECISIONS.md#assistant) once Android speech has passed a voice test.
 
    For Gemini Live, save a separate Google Gemini API key, then press **Use Gemini Live**; saving the key alone doesn't
    switch. The suggested model, under **Model and voice**, is `gemini-3.8-live`; use an audio model that supports
@@ -114,78 +114,20 @@ depends on the selected model. You can build and run the JVM fixtures without a 
 - **The task provider can't be reached** (`NETWORK`, `TIMEOUT`). The session handles
   [simple English commands](../assistant/README.md#without-the-model) itself.
 
-### Duplex Talk (experimental, off by default)
+### Shared by both modes
 
-Duplex listens while it speaks and while a task runs.
-
-- **Separate setup.** Service, address, model, voice and key (`DUPLEX_KEY`) are separate from the task provider's and
-  Gemini Live's, and nothing is copied between them. In **Voice**, choose **Duplex Talk**, save **Service, model and
-  voice**, save its key, then turn on **Stream this phone's audio continuously**. Changing the service or address turns
-  duplex off and removes the key first. There is no connection test. Turning the switch off returns to the mode used
-  before; using another mode turns it off too. The task provider must be set up too.
-- **Two protocols.** _Gemini Live, duplex_ uses Google's fixed address and only model IDs known to support non-blocking
-  calls (suggested: `gemini-3.8-live`). _Realtime voice server_ uses the OpenAI Realtime GA protocol at a `wss://`
-  address you enter, without user name, query or fragment. The server must accept `server_vad` with `create_response`
-  off and input transcription (`gpt-4o-transcribe` is requested). **NVIDIA is not supported:** there is no adapter for
-  its voice models.
-- **Phone audio only.** It needs `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, an echo canceller other than AOSP's software
-  one, no call, and no output but the phone's own. **Car audio, Bluetooth and wired headsets are unsupported.** With
-  those, Talk reports a problem and sends nothing. It never falls back to another voice mode, service or microphone.
-- **When it acts.** A tool call runs only if it is bound to the newest user turn and that turn's final transcript
-  arrives within 5 s. Otherwise the model is told to ask again. One action per turn. The task agent gets the transcript,
-  never the model's arguments. Questions are answered by touch only; a spoken yes doesn't count.
-- **Controls.** Speaking over a reply silences it. Talk silences a reply, or else closes or reopens the microphone, and
-  the task keeps going. Stop ends the conversation and the task. The conversation also ends after 45 s of quiet (120 s
-  while a task runs) or five minutes.
-- **Lost connection.** It retries for 45 s with the microphone closed. Gemini can resume; Realtime starts a new
-  conversation.
-
-**Local commands and cost.** All Android voice modes can do exact playback controls, undo, explicit saved-layout
+**Local commands and cost.** Both modes can do exact playback controls, undo, explicit saved-layout
 switches, supported window edits and saved workflows without the task model. A cloud voice service still hears spoken
 commands and may charge for them. **Provider and key → Session usage** shows task requests, latency, local turns, rate
 limits, workflow runs, skipped calls and token totals with coverage. It doesn't measure the voice service or estimate a
 bill.
 
-**Gemini duplex commands** need Android 13+ and on-device recognition for the spoken language. Live models can leave out
-`inputTranscription.finished`, so there is no final transcript to rely on. `TurnAudio` therefore copies at most 30
-seconds from the same capture, and `AndroidTurnTranscriber` sends that clip to Android's on-device recognizer. Only a
-complete segmented result that matches Google's words can authorize a call. If the recognizer is unavailable, the clip
-is interrupted or too long, or the two disagree, the user may have to repeat. The Realtime adapter uses its own final
-transcript.
-
-**Noise and interruptions.** Live and duplex detection use 20 ms windows of 16 kHz PCM and carry incomplete windows
-across packets. After three seconds, the quietest recent 100 ms can raise the detection threshold. A brief bump doesn't
-reset the 900 ms end pause. Ambient sound can still cause false starts, especially during warm-up. The Gemini clip uses
-one-second blocks up to 30 seconds; an overlong clip is discarded, never truncated into a command. Pausing drops duplex
-calls that haven't started, but not work already running.
-
-### Adding a Talk service
-
-The Talk model and the task model are chosen separately, and any Talk service must work with any task provider. For a
-new protocol, write one `live/TalkWire` adapter with its own tests. The session, tools and task provider don't change.
-The full contract is in `TalkWire`'s KDoc. An adapter may be offered as duplex only if:
-
-- It keeps hearing, speaking and calling while a call is unanswered. If the protocol blocks on a call, the adapter
-  acknowledges receipt at once and delivers the result later. An acknowledgement never means that something was done.
-- It binds each call to one user turn, or says that it doesn't know. A missing, old or repeated turn runs nothing.
-- It never replays an action after a reconnect, and never switches to turn-taking, another service or another
-  microphone.
-- It keeps vendor events, formats and credentials to itself. The Talk model gets no task key, tool list or screen
-  content, and the task model gets no audio. Only `AssistantSession` resolves names, asks, acts and says what happened.
-
-Test it with overlapping speech, a correction, a cancel and a late result while a slow task runs, then on every audio
-route you offer it for. An open socket or a passed connection test proves none of this.
-
-We considered NVIDIA's VoiceChat 11B and didn't build it. Its [known
-limitations](https://github.com/NVIDIA-NeMo/Speech/tree/nemotron-labs-voicechat#known-limitations) include no
-interruption while a tool runs, which fails the first requirement, and its [reference
-server](https://github.com/NVIDIA-NeMo/Speech/blob/nemotron-labs-voicechat/voicechat_realtime_instructions/prerequisites.md)
-asks for a GPU with 80 GB of memory. Check both again before reconsidering it.
-
-**Before duplex leaves experimental.** The proposed p95 targets are under 200 ms from speech to silence, under 500 ms to
-a verified local playback command, and under one second to a useful reply on a warm connection. Report cold starts and
-each route separately. Any unauthorized, repeated or post-cancel action, false success or open microphone means it stays
-experimental.
+**Finding the end of a request.** `audio/SpeechDetector.kt` does it for Gemini Live and for the car's microphone. It measures 20 ms
+windows of 16 kHz PCM, however the source batches its packets. After three seconds, the quietest recent 100 ms can raise the
+detection threshold, so that steady road noise counts as quiet. A brief bump doesn't restart the end pause: 900 ms in Gemini
+Live, 1.5 s for the car's microphone, so that a pause inside a name doesn't cut it off. Without any speech it ends after 7 s, and
+always after 30 s. Ambient sound can still cause false starts, especially in the first seconds, and a passenger who goes on
+talking keeps it open. The numbers haven't been measured in a car.
 
 ## Saved workflows
 
@@ -266,16 +208,27 @@ never contains the key or the body. It works while the assistant is off, and pre
 microphone and spoken replies in the car.
 
 - Microphone PCM from `:car` goes into a pipe whose read end is `RecognizerIntent.EXTRA_AUDIO_SOURCE`. This needs
-  **Android 13 (API 33+)**; below that, Talk fails with "car recognition unavailable on this Android version". The read
-  end must stay open until the recognizer is done: closing it right after `startListening` is too early. The on-device
-  recognizer is preferred.
+  **Android 13 (API 33+)**; below that, Talk fails with "Your car's microphone needs Android 13 or later." The read
+  end must stay open until the recognizer is done: closing it right after `startListening` is too early.
+- The session is **segmented** (`EXTRA_SEGMENTED_SESSION`) and ends with the audio. On the one tablet tried, an ordinary session decoded
+  supplied audio and then delivered no words. So `SpeechDetector` ends the request, or Talk pressed again, and the car's
+  microphone closes then, before the recognizer answers. Its segments are joined into one request.
+- The audio is handed over as it is read, at most six times as fast as speech, with a second of silence at the end. Given all at once,
+  that recognizer dropped what followed a pause. If a stretch of speech is lost all the same, or words come from a
+  recognizer that hasn't read the audio, nothing is acted on and Talk says that speech recognition failed.
+- The on-device recognizer comes first. If it lacks the language, the installed recognition service gets the same audio
+  from its beginning, for that request and from then on. The request is kept in memory for this until it ends, and the microphone
+  isn't opened again.
+- **Limits.** A request may take 30 s, and the recognizer has 10 s to answer after its end. Past either, everything is released,
+  Talk says "That took too long." and nothing is acted on. On the phone's own microphone the limit is 60 s in all.
+- A reply dictated in the car (`:app`'s `MessageEar`) uses the same `PipedPcmRecognizer`.
 - Reply audio goes through `synthesizeToFile` into a temporary file in the app's cache (`cacheDir/assistant-tts/`), in
   parts under the input limit, with the configured voice. It is read only after the engine reports it complete, because
   the real WAV header is written last, which a pipe can't take. Every file is deleted, and leftovers are removed at
   start.
 - Autobahn never opens the phone microphone for a car Talk. If the car's audio disappears between the choice and the
-  capture, Talk fails and says so. A recognizer that ignores the supplied source could still record from the phone
-  microphone on its own; [check 1](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether one does.
+  capture, Talk fails and says so. A recognizer that ignores the supplied source could still open the phone's
+  microphone on its own, until it is released at its first sign of speech; [check 1](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether one does.
 
 ### Apps, media and navigation
 
@@ -443,7 +396,6 @@ never sends the device's location. Answer:
 | None (default) | — | Home, screens, car screen. With the assistant off there is no session, HTTP port, recognizer, speech engine, media connection or accessibility listener. | Nothing |
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools | Words, instructions, the date, time zone and phone language, screen layout, selection and saved preferences go to the chosen provider. Queries go to the search/places endpoints. Search terms go to media apps on the phone |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies | Audio goes to the recognizer. It stays on the phone with on-device recognition; otherwise it goes to the installed service under its terms (the Talk screen says which) |
-| Duplex Talk (experimental) | Its own setup, key and switch, then Talk and `RECORD_AUDIO`; phone audio only | Listening during replies and tasks | All microphone audio while it listens goes to the duplex service. See [Privacy and security](../docs/PRIVACY_AND_SECURITY.md) |
 | Notification access | Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing; notifications are never read |
 | Accessibility (assisted control) | Opting in inside Autobahn enables a disabled service; then turn on Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant, on the phone and in windows | That app's screen text goes to the provider only if its separate screen-sharing grant is on |
 
@@ -639,10 +591,10 @@ screen. On the phone, that means Autobahn's activity is in the foreground, where
 car surface, while the phone is locked or Autobahn is behind another app, uses the **car's** microphone (supplied
 audio), never the phone's.
 
-One gap remains. A car that offers no microphone gets phone-microphone Talk (Talk says so), started from the car surface
-with Autobahn possibly in the background. Android may not let the recognizer record then. No `microphone`
-foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
-[Check 5](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether a phone allows it.
+A car that offers no microphone gets no Talk: it says "Couldn't use your car's microphone." and never opens the phone's. Only the
+simulated car uses the phone's microphone, with Autobahn possibly in the background, where Android may not let the recognizer
+record. No `microphone` foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
+[Check 5](../docs/DEVICE_CHECKS.md#assistant-and-voice) covers both.
 
 ## Wiring it into the app
 

@@ -158,13 +158,9 @@ class PhoneAudioPort(
 
         override fun onError(error: SpeechError) = deliver(token) {
             endCapture()
-            if (error == SpeechError.PERMISSION) {
-                fail(AudioProblem.PERMISSION_REVOKED)
-                AudioEvent.PermissionLost
-            } else {
-                fail(AudioProblem.RECOGNIZER_ERROR)
-                AudioEvent.CaptureError("recognizer: ${error.name.lowercase()}")
-            }
+            fail(error.problem())
+            if (error == SpeechError.PERMISSION) AudioEvent.PermissionLost
+            else AudioEvent.CaptureError("recognizer: ${error.name.lowercase()}")
         }
     }
 

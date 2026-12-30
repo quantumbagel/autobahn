@@ -22,8 +22,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.CarOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.ChunkedSpeechOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.FallbackSpeechInput
 import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
-import dev.quantumbagel.autobahn.assistant.android.audio.AndroidTurnTranscriber
-import dev.quantumbagel.autobahn.assistant.android.live.TurnTranscriber
 import dev.quantumbagel.autobahn.assistant.android.audio.MainPoster
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
@@ -39,8 +37,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.Poster
 import dev.quantumbagel.autobahn.assistant.android.audio.RouteSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.SoundOrder
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
-import dev.quantumbagel.autobahn.assistant.android.audio.androidCallMode
-import dev.quantumbagel.autobahn.assistant.android.audio.androidDuplexPcm
 import dev.quantumbagel.autobahn.assistant.android.audio.androidLivePcm
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
@@ -59,6 +55,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PreferenceFiles
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.FileSecretStorage
 import dev.quantumbagel.autobahn.assistant.android.provider.KeystoreSecretCipher
+import dev.quantumbagel.autobahn.assistant.android.provider.RemoveResult
 import dev.quantumbagel.autobahn.assistant.android.provider.UrlConnectionHttpPort
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsStore
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
@@ -135,13 +132,15 @@ class AndroidAssistantPlatform(
     override fun settings(): KeyValueStore =
         SharedPreferencesStore(context.getSharedPreferences(AssistantSettingsStore.PREFS_NAME, Context.MODE_PRIVATE))
 
-    override fun vault(field: CredentialField): CredentialVault {
-        val name = field.name.lowercase()
-        return CredentialVault(
-            FileSecretStorage(File(dir, "vault-$name.bin")),
-            KeystoreSecretCipher(KeystoreSecretCipher.aliasFor(name))
-        )
-    }
+    override fun vault(field: CredentialField): CredentialVault =
+        field.name.lowercase().let { CredentialVault(sealedFile(it), cipher(it)) }
+
+    override fun removeDuplexKey(): Boolean =
+        "duplex_key".let { CredentialVault.erase(sealedFile(it), cipher(it)) == RemoveResult.Removed }
+
+    private fun sealedFile(name: String) = FileSecretStorage(File(dir, "vault-$name.bin"))
+
+    private fun cipher(name: String) = KeystoreSecretCipher(KeystoreSecretCipher.aliasFor(name))
 
     override fun preferences(): PreferenceStore = PreferenceFiles.store(context.noBackupFilesDir)
 
@@ -155,16 +154,6 @@ class AndroidAssistantPlatform(
 
     override fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm =
         androidLivePcm(context, permission, car, sounds(car))
-
-    /** One for all sessions: the next Talk can begin while the last one still gives the phone's audio back. */
-    private val callMode by lazy { androidCallMode(context) }
-    private val transcriber by lazy { AndroidTurnTranscriber(context) }
-
-    override fun turnTranscriber(): TurnTranscriber = transcriber
-
-    /** Null for a car, and on a phone that cannot be shown to cancel its echo: nothing else takes its place. */
-    override fun duplexPcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm? =
-        androidDuplexPcm(context, permission, car, sounds(car), callMode)
 
     override fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort {
         // One speech engine per switch-on; PhoneAudioPort.close() shuts it down.
@@ -199,7 +188,7 @@ class AndroidAssistantPlatform(
             FileSynthesizer(output, { File(context.cacheDir, "assistant-tts") }).also { it.clearLeftovers() }
         return CarAudioPort(
             seam,
-            OwnerThreadPcmRecognizer(PipedPcmRecognizer(supplied, scope), main),
+            OwnerThreadPcmRecognizer(PipedPcmRecognizer(supplied, scope, main), main),
             synthesizer,
             AndroidMicPermission(context, permission),
             scope,

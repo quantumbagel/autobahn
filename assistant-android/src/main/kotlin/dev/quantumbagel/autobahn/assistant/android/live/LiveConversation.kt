@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.live
 
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
+import dev.quantumbagel.autobahn.assistant.android.audio.EndPointer
 import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
 import dev.quantumbagel.autobahn.assistant.android.audio.MicAnswer
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkNotice
@@ -34,8 +35,7 @@ import kotlinx.serialization.json.JsonObject
  * is lost, and the person presses Talk to say it again. A task keeps running across it, and also when the conversation
  * ends for any reason but the person's own.
  *
- * It takes turns: the microphone is closed while a reply plays. With `duplex` it is a [DuplexConversation] instead, which
- * needs an [audio] and a wire made for that and never becomes this one.
+ * It takes turns: the microphone is closed while a reply plays.
  */
 internal class LiveConversation(
     private val parent: CoroutineScope,
@@ -52,14 +52,10 @@ internal class LiveConversation(
     private val notify: (TalkNotice) -> Unit = {},
     /** Returns once nothing else of the host's has the microphone. Before every capture. */
     private val free: suspend () -> Unit = {},
-    duplex: Boolean = false,
 ) {
     private enum class Opened { READY, REFUSED, UNREACHABLE }
 
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
-    private val simultaneous: DuplexConversation? = if (!duplex) null else DuplexConversation(
-        scope, parent, audio, connect, actions, allowed, state, transcript, ended, notify, free,
-    )
     private var socket: TalkWire? = null
     private var ready = false
     private var closed = false
@@ -85,7 +81,6 @@ internal class LiveConversation(
 
     /** The last capture. It is over only when the microphone is released, a little after [capture] was dropped. */
     var recording: Job? = null
-        get() = if (simultaneous != null) simultaneous.recording else field
         private set
     private var playback: Job? = null
     private var queue: Channel<ByteArray>? = null
@@ -115,10 +110,9 @@ internal class LiveConversation(
 
     /** A running call the server gave up on while its question waited. The work goes on; nothing is reported to it. */
     private var forgotten: String? = null
-    val capturing get() = simultaneous?.capturing ?: (capture != null || mic == MicState.REQUESTING)
+    val capturing get() = capture != null || mic == MicState.REQUESTING
 
     fun start() {
-        if (simultaneous != null) return simultaneous.start()
         if (!permitted()) return
         update(MicState.REQUESTING)
         scope.launch {
@@ -273,7 +267,6 @@ internal class LiveConversation(
     }
 
     fun press() {
-        if (simultaneous != null) return simultaneous.press()
         if (!permitted()) return
         when {
             // While a question waits, ending a capture must not end the work that asked it.
@@ -522,8 +515,6 @@ internal class LiveConversation(
                 renew()
             }
 
-            // Only a duplex wire has these, and it is never given to this conversation.
-            is TalkEvent.InputStarted, is TalkEvent.FinalInput -> Unit
             is TalkEvent.Input -> when {
                 answering -> {
                     if (answer.length < 512) answer.append(event.text.take(512 - answer.length))
@@ -559,7 +550,6 @@ internal class LiveConversation(
 
     /** A question of the running task came up: Gemini says that one waits, where the model can be told before the task ends. */
     fun question(kind: ConsequenceKind) {
-        if (simultaneous != null) return simultaneous.question(kind)
         val call = running?.takeIf { it.id != forgotten && it.id != carried } ?: return
         if (permitted()) socket?.progress(call.id, call.name, questionResponse(kind))
     }
@@ -648,7 +638,6 @@ internal class LiveConversation(
     }
 
     fun close(notice: TalkNotice? = null, problem: AudioProblem? = null) {
-        if (simultaneous != null) return simultaneous.close(notice, problem)
         if (closed) return
         closed = true
         // The person's Stop ends their task too. A lost connection, a call, silence or a time limit only ends the talking.
