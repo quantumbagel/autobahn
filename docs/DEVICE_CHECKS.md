@@ -171,7 +171,7 @@ adb install -r -t assistant-android/build/outputs/apk/androidTest/debug/assistan
 adb shell am instrument -w -r -e carSpeech true -e class dev.quantumbagel.autobahn.assistant.android.audio.CarSpeechDeviceTest dev.quantumbagel.autobahn.assistant.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Expect four passes. For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
+Expect `OK (4 tests)`; the one for `service` may be skipped. For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a

@@ -18,9 +18,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -71,6 +73,8 @@ class CarSpeechDeviceTest {
 
     private fun check(test: String, mode: RecognitionMode, noise: Int = 0) {
         val (outcome, words) = listen(test, mode, runBlocking { spoken() }, noise)
+        // An installed service can want the permission from this APK, which must not have it. That says nothing about the app.
+        assumeFalse("the service wants RECORD_AUDIO", mode == RecognitionMode.RECOGNIZER_SERVICE && outcome == SpeechError.PERMISSION.name)
         assertEquals("words", outcome)
         assertTrue("not every word was recognized", normal(words) == SAID.joinToString(" "))
     }
@@ -117,9 +121,13 @@ class CarSpeechDeviceTest {
             val end = withTimeout(60_000) { outcome.await() }
             val answered = SystemClock.elapsedRealtime()
             delay(500)
+            // A recognizer that refuses at once ends it before the microphone opened or the sentence was over.
+            val spoken = withTimeoutOrNull(1_000) { spokenAt.await() }
+            val closed = withTimeoutOrNull(1_000) { closedAt.await() }
             report(
                 test, "outcome" to end.first, "right" to (normal(end.second) == SAID.joinToString(" ")),
-                "closedMs" to closedAt.await() - spokenAt.await(), "answerMs" to answered - spokenAt.await(),
+                "closedMs" to (if (spoken != null && closed != null) closed - spoken else "never"),
+                "answerMs" to (if (spoken != null) answered - spoken else "early"),
                 "pipesLeft" to openPipes() - before,
             )
             assertEquals("pipes left open", 0, openPipes() - before)

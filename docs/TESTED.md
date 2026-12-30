@@ -58,9 +58,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   reopened; Amazon Music kept running. Nobody tapped, typed or played anything in them.
 - **Assistant by voice.** Nine turns on the tablet mostly missed their goal, and some replies claimed work that hadn't
   happened. We've changed it since but haven't repeated those turns; they're the [baseline][e26].
-- **Speech in the car.** Android's recognizers haven't been tried with a car's microphone on any device. On the tablet, an ordinary
-  session [returned no words][tai] for audio Autobahn supplied, and a segmented one did. Car speech has used a segmented one since
-  2026-12-30, tested only with a made-up recognizer. The [first check](DEVICE_CHECKS.md#assistant-and-voice) needs no car.
+- **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
+  microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
+  [had returned no words][tai]. No person's voice, no car and no other device has been tried.
 - **Duplex Talk** was removed on 2026-12-30. The [tablet results][tai] about it are about code that is gone.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts.
@@ -77,8 +77,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
   hasn't been tried.
-- **AI services.** Only Gemini has been used live: `gemini-3.5-flash-lite` for tasks and `gemini-3.8-live` for voice. The other suggested
-  models come from their makers' documentation (2026-12-30) and haven't been tried with a key.
+- **AI services.** `gemini-3.5-flash-lite` has done tasks in the app, and `gemini-3.8-live` voice. On 2026-12-30 the live benchmark ran with that Gemini
+  model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
+  `gemini-helium` and `claude-sonnet-5-6` come from their makers' documentation and haven't been tried.
 
 ## Adding a result
 
@@ -93,3 +94,4 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [twin]: evidence/windows/tab-s11-api37-20261220/README.md
 [tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md
 [tai]: evidence/assistant-tablet-2026-12-25.md
+[tcs]: evidence/assistant/tab-s11-api37-20261230/README.md
