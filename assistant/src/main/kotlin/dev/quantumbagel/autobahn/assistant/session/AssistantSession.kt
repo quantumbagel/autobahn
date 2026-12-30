@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
@@ -941,7 +942,8 @@ class AssistantSession(
                     val disclosed = if (execution.onPhone) OnPhone.result(execution) else Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
                     if (tool?.latestOnly == true && tool.showsAnew(execution.result)) supersede(call.name)
-                    history += ModelMessage.ToolOutput(call.id, call.name, disclosed)
+                    execution.result.picture?.let { onlyPicture(it) }
+                    history += ModelMessage.ToolOutput(call.id, call.name, disclosed, execution.result.picture)
                     if (execution.result.status == ResultStatus.NEEDS_CLARIFICATION) {
                         closeOpenCalls(task, "not run: waiting for the person to clarify")
                         val c = Clarification(
@@ -975,6 +977,7 @@ class AssistantSession(
             return bounded(task, reply, started, if (rounds < limits.maxToolRounds) "rounds in apps" else "rounds")
         } finally {
             closeOpenCalls(task, "cancelled")
+            onlyPicture(null)
         }
     }
 
@@ -1303,6 +1306,16 @@ class AssistantSession(
         task.lastWords = words
         history += ModelMessage.Assistant(groundedReply(task, OnPhone.recorded(task.executions, last.text), toProvider = true))
         return finish(task, TurnStatus.BOUNDED, words, started)
+    }
+
+    /** Of the pictures of apps only [newest] is kept, and none once the turn is over. */
+    private fun onlyPicture(newest: Picture?) {
+        for (i in history.indices) {
+            val m = history[i] as? ModelMessage.ToolOutput ?: continue
+            if (m.picture == null || m.picture === newest) continue
+            m.picture.drop()
+            history[i] = m.copy(picture = null)
+        }
     }
 
     /** What [tool] showed before is out of date: only how each of those calls ended stays in the history. */

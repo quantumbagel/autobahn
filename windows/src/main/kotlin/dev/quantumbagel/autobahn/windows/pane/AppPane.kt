@@ -48,6 +48,9 @@ class AppPaneController {
      */
     suspend fun picture(longest: Int): android.graphics.Bitmap? = view?.resizeCover?.picture(longest)
 
+    /** The pixels of the display the app draws on, all of which [picture] shows. Null while there is none. */
+    val displaySize: android.util.Size? get() = view?.geometry?.takeIf { it.isUsable }?.let { android.util.Size(it.displayWidth, it.displayHeight) }
+
     /**
      * Show only this part of the app, in the view's own pixels; null shows all of it. A clip in the host's window cuts its hole there but
      * not the app's surface behind it, which would show through a neighbour's.

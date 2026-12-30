@@ -118,7 +118,7 @@ enum class Effect(val grave: Boolean = false) {
             MAP_APP to setOf("map-app"),
             PLAY to setOf("playback", "playing"),
             PLAYBACK to setOf("playback", "transport", "skipped"),
-            APP to setOf("app-screen", "app-acts", "typed"),
+            APP to setOf("app-screen", "app-acts", "typed", "drawn-page"),
             PAGE to setOf("opened"),
             SEND to setOf("replied", "texted"),
             CALL to setOf("called"),

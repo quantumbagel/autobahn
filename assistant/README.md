@@ -588,10 +588,23 @@ A request to the model costs one to two seconds, whatever it is about. So `app_a
   the answer is given. A message only counts as sent once it is seen to stand on the page.
 - **A list is no way round anything.** Each press meets the same checks and questions as a single one, right before it happens. A touch, Stop or a "no" ends the list.
 - **Several of one name.** A tap stops and asks which. `play` takes the first that isn't an ad, and the result says which one it was.
-- **Stopping.** At the first step it can't place, the result has what was done, why it stopped, the screen and the ids of what could have been meant (`tap #0.2.1`). The model then gives the rest in one more call.
+- **Stopping.** At the first step it can't place, or that is none ("buy the gems"), the result has what was done, why it stopped, the screen and the ids of what could have been meant (`tap #0.2.1`). The model then gives the rest in one more call.
 - **Going nowhere.** That an app changed is no progress. A step that was taken from the same screen before isn't taken again, and four steps that lead nowhere new end the run for this request.
 - **Room.** A window less than 320 dp wide or high is made as big as it can be first, and stays so. An app that left its window is started in it again.
   If the window moves to its display while it is looked at for the first time, the steps begin once more by themselves.
+
+**Pictures.** A game draws its buttons itself, so there are no names to go by. If a screen has fewer than three named controls, the result brings a picture of the window (`ToolResult.picture`), and a step is a place in it:
+`tap 50% 89% Claim`, in percent from the left and from the top, with what is written or drawn there. Percent, because a service may resize the picture. The message also says how big the picture is: without that one model
+took another height for granted and was off by up to a fifth.
+
+- **When not.** The app's screen isn't shared, it is about money or keys, a control asks for a password or a payment, or something plays there.
+- **One place a call.** After a press the picture is out of date, so the walk stops there and the next one comes with the result. "wait 5 s" is for a game that loads.
+- **Judged like a button** by what the model says is there, with any price: "80 gems $4.99" asks. Nothing on the phone can check those words. A place without words is no step.
+- **Whether it did anything** is seen by comparing how bright the two pictures are in 16 by 16 fields. Four presses that lead nowhere end the run, and the same words count as something new five times.
+- **How it is sent.** `ChatCompletionsProvider` puts it into a message after the tool results, since only one in the user's role can hold a picture. If the service refuses that request (400, 404, 413, 415 or 422), it asks once more without, and
+  the model says that it can't use the app.
+- **How long it lives.** `Picture` alone holds the bytes. The session drops them when a newer one comes and at the end of the turn. Recordings say only that there was one. After one was shown, a search without a single word of the user's asks first,
+  because its words may be from the picture.
 
 `op`, `node`, `action`, `text` and `enter` do one step in a call. They aren't declared to a model (`Param.offered`). Saved workflows use them.
 

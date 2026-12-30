@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.DayOfWeek
+import kotlin.math.abs
 
 // Every port the Android app implements. Each has a deterministic fake in `fake/` that tests and the benchmark use.
 
@@ -425,6 +426,27 @@ data class AppScreen(
     val notice: Boolean = false, val loading: Boolean = false,
 )
 
+/**
+ * What an app's window shows, as a picture ([jpeg]), for an app that draws its buttons itself. Only this object holds it, in memory, until [drop].
+ *
+ * @param look how bright it is in a few places, row by row: enough to tell whether something changed, and nothing to recognize.
+ */
+class Picture(jpeg: ByteArray, val width: Int, val height: Int, private val look: ByteArray) {
+    @Volatile
+    var jpeg: ByteArray? = jpeg
+        private set
+
+    fun drop() {
+        jpeg = null
+    }
+
+    /** How different [other] looks, from 0 for not at all to 255. */
+    fun differs(other: Picture): Int =
+        if (look.isEmpty() || look.size != other.look.size) 255 else look.indices.sumOf { abs((look[it].toInt() and 0xff) - (other.look[it].toInt() and 0xff)) } / look.size
+
+    override fun toString(): String = "a picture, $width by $height"
+}
+
 /** [anyway]: also where the control offers nothing of the kind. In a window a place can be tapped, and a field gets Enter from the keyboard. */
 data class UiAction(val kind: UiActionKind, val nodeId: String? = null, val text: String? = null, val anyway: Boolean = false)
 
@@ -489,6 +511,15 @@ interface AppControlPort {
     fun emptyFields(binding: PaneBinding): Set<String> = emptySet()
 
     suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome
+
+    /**
+     * What the app shows now, once it stands still or a moment has passed. Null where no picture may be taken: the app protects its screen, asks for a
+     * password or a payment, isn't in front there or isn't in a window of Autobahn's.
+     */
+    suspend fun picture(binding: PaneBinding): Picture? = null
+
+    /** One press of a finger where the last [picture] shows something: [x] of its width from the left and [y] of its height from the top, 0 to 1. */
+    suspend fun touch(binding: PaneBinding, x: Float, y: Float): ActOutcome = ActOutcome.Refused("nothing can be pressed by its place here")
 
     /** Waits until something changed in the app since the last [inspect], for at most [withinMs]. False when nothing did, as far as can be told. */
     suspend fun changed(binding: PaneBinding, withinMs: Long): Boolean {

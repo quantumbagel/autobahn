@@ -14,7 +14,9 @@ import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
@@ -149,7 +151,9 @@ class AppActionTool(
                 "\"scroll to Reviews\", \"wait for Results\", \"back\", \"enter\". \"play Skylark season 2 episode 2\" is a whole way in any media app: it searches, opens and starts it. " +
                 "Code finds each control by its name as soon as it shows, and stops where none fits. Then plan the rest from the screen you get, again in one call. " +
                 "Something without a name goes by its id: \"tap #0.2.1\". What you get back is the screen after the last step: answer from it, don't look again. Send something only when asked to. " +
-                "If the app says that it can't, don't try again: tell the person what it says."
+                "If the app says that it can't, don't try again: tell the person what it says. " +
+                "Of an app with hardly any names on it, such as a game, you get a picture. Then one step is a place in it, in percent from the left and from the top, with what is written or drawn there, any price too: " +
+                "\"tap 50% 89% Claim\". One place in a call, then comes the next picture. \"wait 5 s\" while it loads."
     override val params = listOf(
         Param("app", ParamType.STRING, "The app.", required = false, ref = RefKind.APP),
         Param("steps", ParamType.STRINGS, "The whole way, in order. Without them you only look.", required = false),
@@ -228,6 +232,10 @@ class AppActionTool(
 
         /** What the app's page calls itself, as last seen. */
         var title: String? = null
+
+        /** The picture the model was shown last, and whether something in it was pressed since. */
+        var picture: Picture? = null
+        var touched = false
 
         /** What this run typed last. Typing over it loses nothing of the person's. */
         var typed: String? = null
@@ -333,6 +341,7 @@ class AppActionTool(
     override fun onTurnOver() {
         run?.takeIf { it.ended == null }?.let {
             it.resting = true
+            it.picture = null
             control.release(it.binding)
         }
     }
@@ -355,6 +364,9 @@ class AppActionTool(
         handOverToDialog(current, screen, ctx)?.let { return it }
         current.lastScreen = screen
         val trail = trail(current, ctx)
+        val picture = picture(current, screen, ctx)
+        // What an app draws itself changes without any of its controls.
+        if (picture != null && current.picture?.let { it.differs(picture) < CHANGED } != true) trail.drewAnew(clock.nowMillis())
         val again = trail.looked(screen, find)
         if (trail.staring) return end(current, ctx, RunEnd.CIRCLE)
         val more = when {
@@ -365,6 +377,7 @@ class AppActionTool(
         return observation(
             current, screen, ctx,
             (if (find == null) "I can see ${screen.nodes.size} controls." else "${screen.nodes.size} controls have one of those words.") + more,
+            pictured = { picture },
         )
     }
 
@@ -494,7 +507,8 @@ class AppActionTool(
         precheck(r, ctx, bounds.actCost)?.let { return it }
         // The yes was for what stood there then. Meanwhile another chat or dialog can have come, with a button that looks the same.
         val now = control.inspect(r.binding) ?: return end(r, ctx, RunEnd.PANE_REPLACED)
-        val same = node?.let { n -> now.nodes.firstOrNull { it.id == n.id && it.role == n.role && it.label == n.label } }
+        // A place in a picture is none of the app's controls, and stays what the person said yes to.
+        val same = node?.let { n -> if (n.id == PLACE) n else now.nodes.firstOrNull { it.id == n.id && it.role == n.role && it.label == n.label } }
         val again = if (node != null && same == null) null else consequence(r, kind, same, text, now, control.emptyFields(r.binding), ctx)
         if (again?.kind != consequence.kind || again.whatWillHappen != consequence.whatWillHappen) return lookAgain(r, ctx)
         return null
@@ -517,11 +531,7 @@ class AppActionTool(
     // ------------------------------------------------------------------ several steps in one call
 
     private suspend fun steps(said: List<String>, args: ToolArgs, ctx: ToolContext, again: Boolean = false): ToolResult {
-        val steps = said.map { s ->
-            AppStep.of(s) ?: return ctx.result(
-                this, ResultStatus.REJECTED, "Nothing was done. \"$s\" is no step. Steps begin with tap, type, enter, back, scroll to, wait for or play.", outsideWords = true,
-            )
-        }
+        val steps = said.map(AppStep::of)
         val named = args.app("app")?.packageName
         val r = run?.takeIf { it.ended == null && args.pane("pane") == null && (named == null || named == it.binding.packageName) }
             ?: start(args, ctx).let { (r, failure) -> failure?.let { return it } ?: r!! }
@@ -620,6 +630,12 @@ class AppActionTool(
             return screen
         }
 
+        override suspend fun pause(ms: Long) {
+            delay(ms)
+            // Asked for, and so no time in which nothing happened.
+            trail.movedAtMs += ms
+        }
+
         /** The step before this led to [screen]. */
         fun arrived(screen: AppScreen?) {
             val t = taken ?: return
@@ -653,6 +669,29 @@ class AppActionTool(
                 unsaid -= r.binding.packageName
                 r.waiting = false
             }
+            return AppHands.Used.DONE
+        }
+
+        override suspend fun touch(place: AppStep.Place, screen: AppScreen): AppHands.Used? {
+            if (r.picture == null) return null
+            arrived(screen)
+            fun over(result: ToolResult) = AppHands.Used.OVER.also { end = result }
+            precheck(r, ctx, bounds.actCost)?.let { return over(it) }
+            val asked = clock.nowMillis()
+            judged(r, UiActionKind.CLICK, UiNode(PLACE, "button", place.name, setOf(UiActionKind.CLICK)), null, screen, ctx)?.let { return over(it) }
+            waitedMs += clock.nowMillis() - asked
+            r.cost += bounds.actCost
+            r.stepCount++
+            metrics?.count(Counter.APP_ACTION_STEPS)
+            when (control.touch(r.binding, place.x, place.y)) {
+                ActOutcome.Gone -> return over(end(r, ctx, RunEnd.PANE_REPLACED))
+                ActOutcome.Stale -> return AppHands.Used.STALE
+                is ActOutcome.Refused -> return AppHands.Used.REFUSED
+                ActOutcome.Done -> Unit
+            }
+            r.steps += Step(r.steps.size + 1, "touch", null, observed = false)
+            r.touched = true
+            trail.touched(place.name, clock.nowMillis())
             return AppHands.Used.DONE
         }
 
@@ -899,15 +938,37 @@ class AppActionTool(
         return end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, SensitiveKind.SYSTEM_PERMISSION_DIALOG.name.lowercase())
     }
 
-    private fun observation(
+    /**
+     * A picture of what the app shows, where its controls say too little: a game draws its buttons itself. Only of an app whose screen is shared,
+     * and never of one that holds money or keys or asks for a password or a payment. What plays is no page to find a way on.
+     */
+    private suspend fun picture(r: Run, screen: AppScreen, ctx: ToolContext): Picture? {
+        val app = r.binding.packageName
+        if (!ctx.permissions.shareGranted(app) || SensitiveApps.matches(app, appName(r)) || screen.notice || screen.nodes.any { it.sensitive != null }) return null
+        if (playback(app)?.status == PlaybackStatus.PLAYING) return null
+        val named = screen.nodes.count { n -> !n.behind && (n.label ?: n.name) != null && (UiActionKind.CLICK in n.actions || UiActionKind.TYPE in n.actions) }
+        return if (named >= ENOUGH_NAMED) null else control.picture(r.binding)
+    }
+
+    private suspend fun observation(
         r: Run,
         screen: AppScreen,
         ctx: ToolContext,
         message: String,
-        status: ResultStatus = ResultStatus.OK
+        status: ResultStatus = ResultStatus.OK,
+        pictured: suspend () -> Picture? = { picture(r, screen, ctx) },
     ): ToolResult {
         val share = ctx.permissions.shareGranted(r.binding.packageName)
         r.title = screen.title
+        val picture = pictured()
+        // The app's controls don't change with what it draws, so whether a press did anything is seen in the pictures.
+        val still = r.touched && picture != null && r.picture?.let { it.differs(picture) < CHANGED } == true
+        if (r.touched && !still) {
+            r.steps.lastOrNull()?.observed = true
+            trail(r, ctx).drewAnew(clock.nowMillis())
+        }
+        r.touched = false
+        r.picture = picture
         val tried = trail(r, ctx).tried(screen)
         val items = screen.nodes.map { n ->
             val fields = linkedMapOf<String, JsonElement>(
@@ -934,6 +995,8 @@ class AppActionTool(
             if (screen.left > 0) add("${screen.left} more aren't listed: scroll, or inspect with find.")
             if (screen.loading) add("It is still loading.")
             if (!share) add("I can't read the app's text because screen sharing is off for it.")
+            if (picture != null) add("Hardly anything here has a name, so there is a picture of it.")
+            if (still) add("It looks as it did before the press, which may have done nothing.")
         }
         return ctx.result(
             this,
@@ -947,7 +1010,7 @@ class AppActionTool(
                 if (screen.notice) put("app_message", JsonPrimitive(true))
             },
             dataFacts = if (!share) emptyMap() else listOfNotNull(screen.title?.let { "title" to JsonPrimitive(it) }, tried?.let { "tried" to JsonPrimitive(it) }).toMap(),
-        )
+        ).copy(picture = picture)
     }
 
     private fun finish(ctx: ToolContext, end: RunEnd): ToolResult {
@@ -1034,6 +1097,15 @@ class AppActionTool(
             ConsequenceKind.SEND_MESSAGE, ConsequenceKind.PLACE_CALL, ConsequenceKind.DELETE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT,
         )
         const val ABOUT_CHARS = 140
+
+        /** What a place in a picture has for an id. */
+        const val PLACE = "place"
+
+        /** With so many named controls the names are enough. */
+        const val ENOUGH_NAMED = 3
+
+        /** A game never stands quite still. Below this, of 255, only something small moved. */
+        const val CHANGED = 3
 
         /** So many words tell a message from the others. A longer one is cut off on the page. */
         const val SENT_WORDS = 8

@@ -337,7 +337,7 @@ Your AI service answers better when it has what a request is about, so results m
 - **Turning one off** ends the conversation, because its earlier messages could repeat that data. It doesn't take back what the service has.
 - **Login codes and one-time passwords** never go out, whatever the switches say. Before a text from a message or an app's screen is sent, Autobahn looks for words about
   codes and passwords in more than 30 languages. If it finds one, it takes out the numbers, codes and links of that text and leaves the rest. It can miss a code in a message that
-  has no such word, or has it in another language.
+  has no such word, or has it in another language. It can't read a [picture of an app](#over-the-internet), so a code that an app draws there would go out.
 - **An app's screen** has [its own switch for each app](#over-the-internet), and doesn't depend on these.
 - **Google's free tier.** Google [says](https://aistudio.google.com/docs/pricing) that it uses what you send on the free tier of the Gemini API to improve its products, and doesn't on the
   paid tier (read 2026-12-30). Autobahn can't see which tier a key has. With a Google address the setup and this page say so.
@@ -366,6 +366,12 @@ on, so what the assistant reads on that app's screen goes to your AI service, no
 passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. That's why it also asks when an app you only named shows a page with a password or
 payment field, before anything from that page goes out. If you say no, it does not ask again in that
 conversation. An app you turned off is asked about again, also when you name it. To be asked about every app, choose **Everything** under **When to ask**.
+
+**Pictures of an app's window.** Some apps, such as games, draw their buttons themselves, and Android can't tell the assistant what they are called. Of such an app **a picture of its window goes to your AI
+provider**, with everything on it, when the assistant is asked to use the app and finds fewer than three buttons with a name. The switch **Share its screen with your provider** covers this too: off, no picture is taken. None is taken of
+an app about money or passwords, of a page on which Android reports a password or payment field, of an app that forbids pictures of its screen, or while Android asks for a permission. Autobahn can't see what an
+app draws itself, so it can't tell if a game draws a password or a price there. The picture is up to 1,024 pixels long, stays in memory, and is gone from the phone when the next one is taken or the answer is given. Your provider keeps what
+it was sent by its own rules. A press at a place in such a picture is judged by what the AI model says is written there, so a wrong word there can lead to a wrong press without a question.
 
 **When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, changes your calendar, closes the car display, or uses an app for the first time that you didn't name. What does no harm just happens, and it
 says what it did: routes, music, new or changed automations, the volume and other settings, something new to remember, closing windows and steps inside apps. In Settings → Assistant → **When to ask** you can have it ask about
@@ -728,7 +734,7 @@ can be if you pause in it. Nothing is sent early for a minute after your service
 - **What is written while it is on:** what the assistant heard and said, what was sent to your AI service and what came back, each tool call with its result (also what you keep from your AI
   service under **Privacy**), the questions and your answers, the words on the screens of apps it uses (also of apps whose screen you don't share), your windows, and
   announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
-- **What never is:** sound, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all
+- **What never is:** sound, pictures of apps, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all
   words of a turn that is about a password, and of the next one if the assistant mentioned a password. It recognizes these by their form and by the words around them, so it can miss one that looks like something else. **Look through a recording before you share it.**
 - **Where and how long:** private files on this phone, in no backup, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest
   above 100 MB. Turning it off keeps the files until you tap **Delete recordings**. Uninstalling deletes them too.

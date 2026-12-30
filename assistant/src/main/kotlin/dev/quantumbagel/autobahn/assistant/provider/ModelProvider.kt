@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.provider
 
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.tool.ToolDeclaration
 import kotlinx.serialization.json.JsonObject
 
@@ -40,8 +41,11 @@ sealed interface ModelMessage {
 
     data class Assistant(val text: String, val toolCalls: List<ToolCallRequest> = emptyList()) : ModelMessage
 
-    /** A tool's result after disclosure filtering: only declared fields, outside text inside `data` envelopes. */
-    data class ToolOutput(val callId: String, val name: String, val content: JsonObject) : ModelMessage
+    /**
+     * A tool's result after disclosure filtering: only declared fields, outside text inside `data` envelopes. [picture]: what the app's window showed
+     * then. Only the newest one of a turn is still there.
+     */
+    data class ToolOutput(val callId: String, val name: String, val content: JsonObject, val picture: Picture? = null) : ModelMessage
 }
 
 /**

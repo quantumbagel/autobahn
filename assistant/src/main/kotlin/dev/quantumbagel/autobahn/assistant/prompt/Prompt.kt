@@ -94,6 +94,9 @@ object Disclosure {
     private val SESSION_FACTS =
         setOf("unknown_tool", "problem", "stale", "driving_code", "playback_started", "playback_paused", PHONE)
 
+    /** With this result came a picture. It stays said when the picture is gone. */
+    internal fun pictured(content: JsonObject): Boolean = PICTURED in content
+
     fun forProvider(result: ToolResult, tool: Tool?, permissions: PermissionView): JsonObject {
         val fields = linkedMapOf<String, JsonElement>(
             "result_id" to JsonPrimitive(result.resultId),
@@ -120,6 +123,7 @@ object Disclosure {
             })
         }
         if (data.isNotEmpty()) fields["data"] = envelope(data, tool)
+        if (result.picture != null) fields[PICTURED] = JsonPrimitive(true)
         result.textFrom?.let { fields[TEXT_FROM] = JsonPrimitive(it.name.lowercase()) }
         if (result.clarification.isNotEmpty()) {
             fields["candidates"] =
@@ -182,6 +186,7 @@ object Disclosure {
 
     /** Where a result says itself whose text it holds, instead of its tool. */
     private const val TEXT_FROM = "text_from"
+    private const val PICTURED = "picture_follows"
 
     fun textFrom(sent: JsonObject): OutsideText? =
         (sent[TEXT_FROM] as? JsonPrimitive)?.content?.let { kind -> OutsideText.entries.firstOrNull { it.name.lowercase() == kind } }

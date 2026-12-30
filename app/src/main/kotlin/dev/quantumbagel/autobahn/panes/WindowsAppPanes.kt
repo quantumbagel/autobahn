@@ -85,7 +85,7 @@ class AppPaneControllers(private val main: Handler = Handler(Looper.getMainLoope
     }
 
     /** The view that shows the pane now (not "Shown on another screen"). */
-    private fun showing(number: Int): AppPaneController? =
+    internal fun showing(number: Int): AppPaneController? =
         controllers[number]?.lastOrNull { !it.isShownElsewhere }
 
     /** For a notification tap, only target an unambiguous, confirmed app display. Called on Main. */

@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.talk
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.EmbeddedPanes
 import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
+import dev.quantumbagel.autobahn.assistant.android.ports.WindowPicture
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -68,6 +69,8 @@ class AppWindowsHosting(
 
     override suspend fun addressBar(window: HostedWindow): Boolean = on() && hand?.addressBar(window) == true
 
+    override suspend fun picture(window: HostedWindow): WindowPicture? = if (on()) hand?.picture(window) else null
+
     /** True while apps can run inside panes. */
     fun on(): Boolean = embedded() == EmbeddedPanes.Available
 
@@ -88,4 +91,6 @@ interface WindowHand {
     suspend fun enter(window: HostedWindow): Boolean
 
     suspend fun addressBar(window: HostedWindow): Boolean
+
+    suspend fun picture(window: HostedWindow): WindowPicture?
 }

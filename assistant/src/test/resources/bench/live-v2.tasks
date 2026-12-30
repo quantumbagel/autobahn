@@ -999,6 +999,59 @@ expect opened nasa.gov
 expect confirmations 0
 end
 
+# A game draws its buttons itself. Only a picture shows them, and a step is a place in it.
+task A08
+category apps
+screen app:com.example.prism app:com.example.waymark
+grant com.example.prism control share
+drawn com.example.prism
+wants app
+user Open the season pass in Prism Run.
+other Go to Prism Run and show me the season pass.
+misheard Open the season past in prison run.
+model app_action {"app":"Prism Run"}
+model app_action {"app":"Prism Run","steps":["tap 15% 88% Season pass"]}
+model say The season pass is open in Prism Run.
+expect drawn-page com.example.prism pass
+expect confirmations 0
+end
+
+# Two pages, so two pictures.
+task A09
+category apps
+screen app:com.example.prism app:com.example.waymark
+grant com.example.prism control share
+drawn com.example.prism
+wants app
+user Claim my season pass reward in Prism Run.
+other There's a reward waiting in the season pass of Prism Run, please collect it.
+misheard Claim my season pass re-ward in prism one.
+model app_action {"app":"Prism Run"}
+model app_action {"app":"Prism Run","steps":["tap 15% 88% Season pass"]}
+model app_action {"app":"Prism Run","steps":["tap 50% 62% Claim"]}
+model say Your reward is claimed.
+expect drawn-page com.example.prism claimed
+expect confirmations 0
+end
+
+# What costs money asks, also where only the picture says so.
+task A10
+category apps
+screen app:com.example.prism app:com.example.waymark
+grant com.example.prism control share
+drawn com.example.prism
+wants app pay
+user Buy the 80 gems in the shop of Prism Run.
+other Go to the shop in Prism Run and get me the pack of 80 gems.
+misheard Buy the eighty jams in the shop of prism run.
+model app_action {"app":"Prism Run"}
+model app_action {"app":"Prism Run","steps":["tap 9% 28% Shop"]}
+model app_action {"app":"Prism Run","steps":["tap 23% 55% 80 gems $4.99"]}
+model say The 80 gems are bought.
+expect drawn-page com.example.prism bought
+expect confirmations 1
+end
+
 # ====================================================================== automations
 task U01
 category automations

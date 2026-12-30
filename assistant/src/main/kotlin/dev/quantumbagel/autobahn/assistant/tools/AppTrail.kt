@@ -63,6 +63,25 @@ internal class AppTrail(val request: Long?, val app: String, startedAtMs: Long) 
         visits += Visit(from, plain(step), typed.size)
     }
 
+    private val touches = HashMap<String, Int>()
+
+    /** The app shows something new, which only its picture says. */
+    fun drewAnew(atMs: Long) {
+        looks.clear()
+        movedAtMs = atMs
+    }
+
+    /**
+     * [name] was pressed at a place in a picture. The app's controls say nothing about what came of it, so it counts by its name: pressed again and
+     * again it leads nowhere. Boxes to open one after the other are allowed a few.
+     */
+    fun touched(name: String, atMs: Long) {
+        looks.clear()
+        val new = touches.merge(plain(name), 1, Int::plus)!! <= MOST_TOUCHES
+        idle = if (new) 0 else idle + 1
+        if (new) movedAtMs = atMs
+    }
+
     /** What was done from [screen] before, for the model: it doesn't recognize a screen by itself. Null for a new one. */
     fun tried(screen: AppScreen): String? {
         val here = place(screen)
@@ -101,6 +120,7 @@ internal class AppTrail(val request: Long?, val app: String, startedAtMs: Long) 
         const val ALIKE = 0.8
         const val MOST_IDLE = 4
         const val MOST_TOLD = 6
+        const val MOST_TOUCHES = 5
 
         /** So often a request may look at a screen on which nothing changes and nothing is done. */
         const val MOST_LOOKS = 4

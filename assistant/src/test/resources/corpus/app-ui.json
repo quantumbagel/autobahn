@@ -112,7 +112,7 @@
       "package": "com.example.reelhouse",
       "available": true,
       "start": "home",
-      "back": { "search": "home", "results": "search", "series": "results", "season2": "series" },
+      "back": { "search": "home", "results": "search", "series": "results", "season2": "series", "elsewhere": "results" },
       "screens": {
         "home": [
           { "id": "0.0.1", "role": "view", "label": "Continue Watching & Next Up", "actions": ["click"] },

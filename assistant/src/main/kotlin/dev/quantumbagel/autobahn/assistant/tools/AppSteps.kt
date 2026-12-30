@@ -24,7 +24,21 @@ internal sealed interface AppStep {
     /** The way every media app has: its search, the title, then a season and an episode, until it plays. */
     data class Play(override val said: String, val title: String, val season: Int?, val episode: Int?) : AppStep
 
+    /** A place in the picture of an app that draws its buttons itself, 0 to 1 from the left and from the top. [name]: what is to be seen there. */
+    data class Place(override val said: String, val x: Float, val y: Float, val name: String) : AppStep
+
+    /** Nothing that can be done in an app by itself: "buy the gems". The walk stops there and shows the app. */
+    data class None(override val said: String) : AppStep
+
+    /** For what only takes time: a game that loads. */
+    data class Pause(override val said: String, val ms: Long) : AppStep
+
     companion object {
+        private val PLACE = Regex(
+            "(?:tap|press|click|touch|choose|select)(?: on| at)?\\s+(\\d{1,3}(?:\\.\\d+)?)\\s?%\\s*[,;x/]?\\s*(\\d{1,3}(?:\\.\\d+)?)\\s?%[\\s,:;-]*(.*)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        )
+        private val PAUSE = Regex("wait(?: for)? (\\d{1,2})\\s?(?:s|sec|secs|seconds?)?", RegexOption.IGNORE_CASE)
+        private const val LONGEST_PAUSE_S = 10L
         private val QUOTES = "\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb".toCharArray()
         private fun verb(words: String) = Regex("(?:$words)[: ]\\s*(.+)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         private val TAP = verb("tap(?: on)?|press|click(?: on)?|open|choose|select|pick|go to|visit|navigate to")
@@ -38,16 +52,24 @@ internal sealed interface AppStep {
         private val INTO_FIELD = Regex("(.+) in(?:to)? (.+)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         private val ENTER = Regex("(press )?(enter|submit|return)", RegexOption.IGNORE_CASE)
         private val BACK = Regex("(go |press )?back", RegexOption.IGNORE_CASE)
-        private val SCROLL_TO = verb("scroll (?:down |up )?(?:to|until|for)")
+        private val SCROLL_TO = verb("scroll (?:down |up )?(?:to|until|for)|find|look for")
         private val SCROLL = Regex("scroll( down| up)?", RegexOption.IGNORE_CASE)
         private val WAIT = verb("wait(?: for| until)?")
         private val PLAY = verb("play|watch|listen to")
         private val NUMBERS = Regex("^(.*?)[,:]?\\s*\\bseason (\\d+)(?:.*?\\bepisode (\\d+))?\\b.*$")
 
-        /** Null for something that is no step. */
-        fun of(said: String): AppStep? {
+        fun of(said: String): AppStep = parsed(said) ?: None(said)
+
+        private fun parsed(said: String): AppStep? {
             val s = said.trim().trimEnd('.')
             fun rest(r: Regex) = r.matchEntire(s)?.groupValues?.get(1)?.trim()
+            PLACE.matchEntire(s)?.destructured?.let { (x, y, name) ->
+                val at = x.toFloat() / 100 to y.toFloat() / 100
+                val called = name.trim().trim(*QUOTES)
+                // Without what it is nobody can judge the press, and outside the picture there is nothing.
+                return if (at.first in 0f..1f && at.second in 0f..1f && called.any(Char::isLetterOrDigit)) Place(said, at.first, at.second, called) else null
+            }
+            PAUSE.matchEntire(s)?.let { return Pause(said, it.groupValues[1].toLong().coerceAtMost(LONGEST_PAUSE_S) * 1_000) }
             return when {
                 ENTER.matches(s) -> Enter(said)
                 BACK.matches(s) -> Back(said)
@@ -148,6 +170,7 @@ internal object NameWords {
 internal data class AppName(val said: String) {
     val id: String? = said.takeIf { it.startsWith("#") }?.drop(1)?.trim()
     private val words = NameWords.of(said)
+    private val together = words.joinToString("")
 
     /** "Season 2" is one of several of a kind, told apart by a number. */
     val kind: String? = words.takeIf { it.size == 2 && !it[0].all(Char::isDigit) && it[1].all(Char::isDigit) }?.first()
@@ -170,6 +193,11 @@ internal data class AppName(val said: String) {
             val whole = NameWords.of(label)
             if (parts.firstOrNull() == words || whole == words) return 0
             if (words in parts) return 1
+            // A recognizer writes "sky lark" for Skylark, and the other way round.
+            if (together.length >= SHORTEST_TOGETHER) {
+                if (parts.any { it.joinToString("") == together }) return 1
+                if (parts.any { p -> p.indices.any { i -> (i + 1..p.size).any { p.subList(i, it).joinToString("") == together } } }) return 3
+            }
             if ((parts + listOf(whole)).any { it.size == words.size && it.sorted() == words.sorted() }) return 2
             if (parts.any { p -> p.size > words.size && p.windowed(words.size).any { it == words } }) return 3
             if (whole.containsAll(words)) return 4
@@ -193,6 +221,7 @@ internal data class AppName(val said: String) {
         private val ADDRESS = Regex(
             "(?:the )?(?:(?:web ?)?address|url|omnibox)(?: (?:and search )?(?:bar|field|box))?|search (?:google |the web )?or (?:type|enter) (?:an? |the )?(?:url|(?:web ?)?address|web ?site)", RegexOption.IGNORE_CASE,
         )
+        private const val SHORTEST_TOGETHER = 5
         private val NUMBERED = Regex("^0*(\\d{1,3})\\s*[.):\\-\u2013\u00b7]")
 
         /** The lines of a label. A bare number among them (unseen episodes, a year) is about the thing and not its name. */

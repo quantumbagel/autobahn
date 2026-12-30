@@ -33,6 +33,7 @@ import dev.quantumbagel.autobahn.assistant.port.NotHere
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaceChange
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
@@ -550,6 +551,19 @@ class FakeAppControl(
     /** Called by a test when an act should be observed as happening late or the window changes. */
     var beforeAct: (PaneBinding, UiAction) -> Unit = { _, _ -> }
     var onInspect: (PaneBinding) -> Unit = {}
+
+    /** The apps that draw their buttons themselves, by package. */
+    val drawn = HashMap<String, DrawnGame>()
+
+    override suspend fun picture(binding: PaneBinding): Picture? = drawn[binding.packageName]?.takeIf { windowToken(binding.pane) == binding.windowToken }?.picture()
+
+    override suspend fun touch(binding: PaneBinding, x: Float, y: Float): ActOutcome {
+        if (windowToken(binding.pane) != binding.windowToken) return ActOutcome.Gone
+        val game = drawn[binding.packageName] ?: return ActOutcome.Refused("there is no picture")
+        game.touch(x, y)
+        done += ConsequenceKind.SPEND_MONEY.takeIf { game.page == "bought" }
+        return ActOutcome.Done
+    }
 
     fun ui(packageName: String): FakeAppUi? = byPackage[packageName]
 

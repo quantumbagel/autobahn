@@ -786,7 +786,7 @@ private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) =
     SwitchRow(stringResource(R.string.assistant_apps_control), stringResource(R.string.assistant_apps_control_detail), app.controlGranted) { on ->
         listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(app.packageName, it, on)) }
     }
-    if (app.controlGranted || app.shareGranted) SwitchRow(stringResource(R.string.assistant_apps_share), null, app.shareGranted) {
+    if (app.controlGranted || app.shareGranted) SwitchRow(stringResource(R.string.assistant_apps_share), stringResource(R.string.assistant_apps_share_detail), app.shareGranted) {
         onIntent(SettingsIntent.SetGrant(app.packageName, Grant.SHARE_SCREEN, it))
     }
     // What this app offers, in one line.

@@ -174,6 +174,7 @@
     <string name="assistant_apps_control">May use this app</string>
     <string name="assistant_apps_control_detail">It taps, types and plays there. What it reads on the screen goes to your provider.</string>
     <string name="assistant_apps_share">Share its screen with your provider</string>
+    <string name="assistant_apps_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
     <string name="assistant_apps_hosting_local">Opens in split screen or as a shortcut</string>
     <string name="assistant_apps_hosting_projected">Opens on your phone as a shortcut</string>
     <string name="assistant_apps_hosting_embedded">Can run in a window</string>
@@ -222,7 +223,7 @@
     <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>
     <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. A places service learns where you are, to a kilometer or two, only if you ask for something near you or on your way. A service may also infer your area from your IP address. Keep personal details out of searches.</string>
     <string name="assistant_privacy_media">Autobahn sends media searches to the media app on your phone. That app may contact its own service.</string>
-    <string name="assistant_privacy_control">What it reads on an app’s screen goes there only if you share that app’s screen. You choose that under Apps, or for every app under When to ask.</string>
+    <string name="assistant_privacy_control">What it reads on an app’s screen goes there only if you share that app’s screen. In apps such as games that is a picture. You choose that under Apps, or for every app under When to ask.</string>
     <string name="assistant_privacy_never">Each service has its own key. Diagnostics hold only counts and timings.</string>
 
     <!-- Android\'s own settings lists name the app -->

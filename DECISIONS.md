@@ -220,6 +220,8 @@ simulation or parked.
 - **An unknown button asks where it could do harm, and only there.** Since 2026-12-30, after a review found 19 ways past the first rules. Media apps, browsers and maps stay without questions. In chats, shops, ride and money apps
   "nobody knows what it does" means ask, once per app and request. A press is judged for the real control that takes it, again after every yes, and is never repeated where it could order or send twice.
 - **What offers no click is pressed by touch,** only in Autobahn's own windows and by the way a finger's touch takes. Since 2026-12-30. Apps made for televisions name their buttons and say of none that it can be pressed.
+- **An app that draws its own buttons is shown to the model as a picture,** under the same switch as its text. Decided 2026-12-30 by the owner. Without one, games can't be used at all. It is taken only where names are too few,
+  never with a password or payment field that Android reports, and kept nowhere. The price: nothing on the phone can read what is drawn, so a press is judged by the model's words alone.
 - **What decides who sees, hears or may do something isn't changed by voice.** Since 2026-12-30. Anyone in the car can speak, and a stranger's text can steer a model. So
   private data, When to ask, permissions, keys, App windows, which messages show and apps behind the lock are set by hand on the phone, and the assistant says where. How things look
   and read, and whose messages come up, can be changed by voice, because each can be set back.

@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
@@ -625,6 +626,34 @@ class AssistedAppControl(
 
             UiActionKind.BACK, UiActionKind.ADDRESS_BAR -> ActOutcome.Refused("unreachable")
         }
+    }
+
+    /** What was last shown of an app, and how big its display is. */
+    private class Pictured(val token: String, val width: Int, val height: Int)
+
+    private var pictured: Pictured? = null
+
+    /** The window of [binding] while nothing but the app is in front there and nothing on it is to be kept from the service. */
+    private fun shownAlone(binding: PaneBinding): HostedWindow? {
+        val h = usable(binding.packageName) ?: return null
+        val found = current(h, binding) ?: return null
+        if (found.windows.any { isPermissionPrompt(it) } || readAll(h, binding, found)?.any { it.node.sensitive != null } != false) return null
+        return found.place.hosted
+    }
+
+    override suspend fun picture(binding: PaneBinding): Picture? {
+        val shown = hosting.picture(shownAlone(binding) ?: return null) ?: return null
+        // While it was taken a password can have been asked for.
+        if (shownAlone(binding) == null) return null.also { shown.picture.drop() }
+        pictured = Pictured(binding.windowToken, shown.displayWidth, shown.displayHeight)
+        return shown.picture
+    }
+
+    override suspend fun touch(binding: PaneBinding, x: Float, y: Float): ActOutcome {
+        val size = pictured?.takeIf { it.token == binding.windowToken } ?: return ActOutcome.Refused("I haven't seen a picture of it")
+        if (usable(binding.packageName)?.let { current(it, binding) } == null) return ActOutcome.Gone
+        val hosted = shownAlone(binding) ?: return ActOutcome.Refused("something on it is off limits")
+        return own(binding, UiAction(UiActionKind.CLICK)) { hosting.tap(hosted, x * size.width, y * size.height) }
     }
 
     /** [node], pressed as a finger does it: one tap in it, at a place where nothing else is. */

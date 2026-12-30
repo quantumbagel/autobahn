@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ports
 
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.core.screen.PaneId
 
 /** Whether the host can run other apps inside its panes ([dev.quantumbagel.autobahn.core.screen.HostingMode.EMBEDDED]). */
@@ -68,6 +69,12 @@ interface AppPaneHosting {
     /** The keys that open a browser's address bar (Ctrl and L), in [window]. False as for [tap]. */
     suspend fun addressBar(window: HostedWindow): Boolean = false
 
+    /**
+     * What [window] shows, once it stands still or a moment has passed, for the caller to keep in memory only. Null when the app protects its
+     * screen, or it can't be copied.
+     */
+    suspend fun picture(window: HostedWindow): WindowPicture? = null
+
     companion object {
         /** No App windows mode; split screen as before. What [dev.quantumbagel.autobahn.assistant.android.AssistantDeps] defaults to. */
         val NONE: AppPaneHosting = object : AppPaneHosting {
@@ -75,3 +82,6 @@ interface AppPaneHosting {
         }
     }
 }
+
+/** A [picture] of a window, and the size of the display its app draws on: the pixels that [AppPaneHosting.tap] takes. */
+class WindowPicture(val picture: Picture, val displayWidth: Int, val displayHeight: Int)

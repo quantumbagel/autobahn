@@ -33,6 +33,9 @@ class Provenance(request: ModelRequest, registry: ToolRegistry) {
 
     private val sources = ArrayList<Source>()
 
+    /** A picture of an app was shown to it, and nobody here can read the words in it. */
+    private var pictured = false
+
     /** Words that can go anywhere: the person's, Autobahn's own, and those of public pages. */
     private val free = HashSet<String>()
 
@@ -70,6 +73,10 @@ class Provenance(request: ModelRequest, registry: ToolRegistry) {
                 val kind = Disclosure.textFrom(m.content) ?: registry[m.name]?.outsideText ?: OutsideText.OTHER
                 val texts = Disclosure.outsideTexts(m.content)
                 read(kind, texts)
+                if (Disclosure.pictured(m.content)) {
+                    pictured = true
+                    if (kind.byStrangers) present += kind
+                }
                 (m.content["message"] as? JsonPrimitive)?.let { free += telling(it.content) }
                 if (kind.isPrivate && (texts.isNotEmpty() || SUPERSEDED in m.content)) since += kind
             }
@@ -106,7 +113,7 @@ class Provenance(request: ModelRequest, registry: ToolRegistry) {
             val taken = search.filter { it in source.words && it !in mine }
             taken.any(::isNumber) || taken.isNotEmpty() && search.none { it in mine } ||
                     search.zipWithNext().any { (a, b) -> a in taken && b in taken && setOf(a, b) in source.pairs }
-        }.map { it.from }.distinct()
+        }.map { it.from }.distinct().ifEmpty { if (pictured && search.isNotEmpty() && search.none { it in mine }) listOf(OutsideText.APP_SCREEN.from) else emptyList() }
         if (from.isEmpty()) return null
         return Consequence(
             ConsequenceKind.SEARCH_FOR_READ_WORDS,

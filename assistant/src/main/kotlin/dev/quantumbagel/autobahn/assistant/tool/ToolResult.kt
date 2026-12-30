@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tool
 
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.json.JsonElement
@@ -103,6 +104,7 @@ data class SourceLink(val url: String, val title: String? = null)
  * @param question a question of Autobahn's own to end with, said after [message]: "Next, reply or stop?" It stands by itself because
  *   the microphone opens for its answer, and never for a question that somebody else wrote and [message] quotes.
  * @param card what the person sees of it, beside the reply. Never sent to a provider.
+ * @param picture what an app showed. The provider gets it for the rest of the turn at most, and nothing keeps it.
  */
 data class ToolResult(
     val resultId: String,
@@ -125,6 +127,7 @@ data class ToolResult(
     val textFrom: OutsideText? = null,
     val undo: String? = null,
     val question: String? = null,
+    val picture: Picture? = null,
 ) {
     /**
      * What there is to show: [card], else the names of what can be chosen. An empty list is nothing to look at, and where the

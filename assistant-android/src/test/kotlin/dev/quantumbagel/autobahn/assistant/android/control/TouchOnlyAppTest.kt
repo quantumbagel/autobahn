@@ -4,10 +4,12 @@ package dev.quantumbagel.autobahn.assistant.android.control
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.EmbeddedPanes
 import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
+import dev.quantumbagel.autobahn.assistant.android.ports.WindowPicture
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
+import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
@@ -61,6 +63,8 @@ class TouchOnlyAppTest {
     private var windows: List<W> = emptyList()
     private var listed = true
     private var entered = 0
+    private var taken: Picture? = null
+    private var whileTaken: () -> Unit = {}
     private val taps = ArrayList<Pair<Float, Float>>()
     private var takenOver = 0
     private val pane = PaneId("p1")
@@ -69,6 +73,7 @@ class TouchOnlyAppTest {
         override fun embedded() = EmbeddedPanes.Available
         override fun window(pane: PaneId) = HostedWindow(1, 1, displayId = 7)
         override suspend fun enter(window: HostedWindow) = true.also { entered++ }
+        override suspend fun picture(window: HostedWindow) = WindowPicture(Picture(ByteArray(1), 100, 50, ByteArray(1)), 1_600, 900).also { taken = it.picture; whileTaken() }
         override suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean {
             taps += x to y
             // The app sees a finger: whatever is there gets the focus and does what it does. It also says that it was clicked.
@@ -143,6 +148,25 @@ class TouchOnlyAppTest {
         assertEquals("nobody waits for that", 0, testScheduler.currentTime)
         val app = PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App")
         assertEquals(ControlReasons.ASKS_PERMISSION, (control.reach(pane, app) as ControlAvailability.Unavailable).reason)
+    }
+
+    @Test
+    fun aPlaceInAPictureIsAPlaceOnTheDisplayAndNothingSecretIsPicturedOrPressed() = runTest {
+        val password = N("android.widget.EditText", box = Box(0, 0, 400, 60), editable = true, isPassword = true)
+        windows = screen(N(box = Box(0, 0, 800, 600)))
+        assertTrue("nobody has seen it yet", control.touch(binding, 0.5f, 0.5f) is ActOutcome.Refused)
+        val first = control.picture(binding)
+        assertTrue(first != null && first === taken)
+        assertEquals(ActOutcome.Done, control.touch(binding, 0.25f, 0.5f))
+        assertEquals("the display is bigger than the picture", listOf(400f to 450f), taps)
+
+        whileTaken = { windows = screen(password) }
+        assertEquals("it came up meanwhile", null, control.picture(binding))
+        assertEquals("and that picture is gone", null, taken!!.jpeg)
+        assertTrue(control.touch(binding, 0.25f, 0.5f) is ActOutcome.Refused)
+        taken = null
+        assertEquals(null to null, control.picture(binding) to taken)
+        assertEquals(1, taps.size)
     }
 
     @Test

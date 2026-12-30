@@ -20,6 +20,7 @@ class AppNamesTest {
         for ((name, label) in listOf(
             "Skylark" to "11\nSkylark\n2021", "Season 2" to "Season 2\nSeason 2", "Episode 8" to "EPISODE 8\nUP NEXT", "season two" to "Season 2", "Staffel 2" to "2. Staffel",
             "Second season" to "Season 2", "S2 E2" to "Season 2 Episode 2", "Musica" to "M\u00fasica", "NASA's site" to "NASA\u2019s site",
+            "Sky Lark" to "11\nSkylark\n2021", "Skylark" to "Sky Lark: Bridge of Sorrows",
         )) assertNotNull("$name in $label", fits(name, label))
         assertEquals("exactly it before what only contains it", listOf(0, 3), listOf(fits("Skylark", "Skylark\n2021"), fits("Skylark", "Skylark: Bridge of Sorrows\n2022")))
         assertNotNull(fits("Episode 2", "S2:E2 - Watch It Go"))
@@ -45,7 +46,12 @@ class AppNamesTest {
         for (s in listOf("go to example.com", "open www.example.com")) assertEquals(s, "address bar", (AppStep.of(s) as AppStep.Type).into?.said)
         assertEquals("a page of the app, and no site", "Settings", tap("go to Settings"))
         assertTrue(AppName("the address bar").isField(UiNode("0.1", "address_field", "news.example.test", emptySet())))
-        assertNull(AppStep.of("dance"))
+        for (s in listOf("dance", "tap 50% 62%", "tap 120% 20% Claim")) assertEquals(AppStep.None(s), AppStep.of(s))
+        for (s in listOf("tap 50% 62.5% Claim", "tap at 50%, 62.5% \"Claim\"", "press 50 % 62.5 %: Claim")) {
+            assertEquals(s, Triple(0.5f, 0.625f, "Claim"), (AppStep.of(s) as AppStep.Place).let { Triple(it.x, it.y, it.name) })
+        }
+        assertEquals("a name with a number in it is a name", "50 songs", tap("tap 50 songs"))
+        assertEquals(5_000L, (AppStep.of("wait 5 s") as AppStep.Pause).ms)
         assertEquals(AppGoal.Plays(null), AppGoal.of("plays"))
         for (s in listOf("Skylark season 2 plays", "Skylark season 2 is playing", "plays Skylark season 2")) assertEquals(s, AppGoal.Plays("Skylark season 2"), AppGoal.of(s))
         assertEquals(AppGoal.Shows(AppName("Season 2")), AppGoal.of("shows Season 2"))

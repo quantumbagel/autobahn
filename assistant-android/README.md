@@ -526,6 +526,8 @@ a second press could count twice (sending, switches, "Next").
   a name isn't tapped while the screen has a password or payment control.
 - A text field that takes text only with the focus is tapped first. A search field without an Enter of its own gets the
   keyboard's Enter key (`AppPaneHosting.enter`). Ctrl and L (`addressBar`) go only to a browser.
+- An app that draws its buttons itself is seen as a picture (`AppPaneHosting.picture`), and `touch` presses a place in it. Neither happens while something else is in front on that display, such as the
+  Play Store's page for paying, or while Android reports a password or payment field. The app takes the picture from its own window's surface, once it stands still or after 1.8 s (`WindowPictures`).
 - Android's question for a permission is the person's to answer. While it lies over an app, `reach` says so at once.
 - Android keeps a copy of its list of windows in Autobahn's process. On a tablet that copy went on without the window of a running app after an update. If the display of a window isn't in it, the service sets its
   own `serviceInfo` again, which drops the copy, at most twice a second (`AssistedControlService`).

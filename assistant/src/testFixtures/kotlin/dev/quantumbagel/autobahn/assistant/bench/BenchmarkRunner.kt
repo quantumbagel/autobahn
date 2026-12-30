@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Due
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.DrawnGame
 import dev.quantumbagel.autobahn.assistant.fake.FakeAppCatalog
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
@@ -560,6 +561,8 @@ class BenchmarkRunner(
             "contact" -> parts(line, 3).let { (name, number, kind) -> r.people.knows(name, number to NumberKind.valueOf(kind.uppercase())) }
             "missed" -> parts(line, 2).let { (who, number) -> r.people.missed += MissedCall("missed-${line.number}", who, number, "Phone", now()) }
             "focus" -> r.paneRuntime.focus(PaneId(line.rest))
+            // An app that draws its buttons itself, so that only a picture shows them.
+            "drawn" -> r.control.drawn[line.rest] = DrawnGame()
             "unsearchable" -> Unit
             else -> throw BenchFormatException("line ${line.number}: unknown setup '${line.verb}'")
         }
@@ -757,6 +760,7 @@ class BenchmarkRunner(
 
             "edits" -> if ((s.replayStore?.commits ?: 0) == w[1].toInt()) null else fail(s.replayStore?.commits)
             "app-screen" -> if (r.control.ui(w[1])?.screen == w[2]) null else fail(r.control.ui(w[1])?.screen)
+            "drawn-page" -> if (r.control.drawn[w[1]]?.page == w[2]) null else fail(r.control.drawn[w[1]]?.pressed)
             "app-acts" -> if (r.control.acts.size == w[1].toInt()) null else fail(r.control.acts.map { it.second })
             "fact" -> {
                 val v = exec(w[1])?.result?.facts?.get(w[2])

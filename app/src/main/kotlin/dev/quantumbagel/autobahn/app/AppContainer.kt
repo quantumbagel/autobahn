@@ -205,6 +205,7 @@ import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.talk.WindowHand
+import dev.quantumbagel.autobahn.talk.WindowPictures
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
@@ -632,6 +633,11 @@ class AppContainer(
 
             override suspend fun enter(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
                 appInteraction.allowed() && windows.enter(window.number, window.generation)
+            }
+
+            override suspend fun picture(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
+                if (!appInteraction.allowed() || windows.displayOf(window.number, window.generation) != window.displayId) null
+                else appPaneControls.showing(window.number)?.let { WindowPictures.of(it) }
             }
 
             // In any other app these keys can mean anything.
