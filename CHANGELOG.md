@@ -59,8 +59,20 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
   one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
   that is already guiding, else in Android's default app.
+- **Sets by voice.** "Make a new set with Maps and Spotify", "go back to the last set", "the one with the calendar", "close this set", "what do
+  I have open?" Closing an app works wherever it is open.
+- Ask for an app, and it opens where a tap would put it. If it's open in another set, you go there. If the set is full, the oldest window makes
+  room and stays open. The answer says what happened, and the edge offers Undo. Automations that open an app do the same.
+- "Bigger" and "smaller" go to the places where a line rests. New: "make them even", "as big as it goes", "put Maps away", "bring it back".
+- **The other display by voice.** "Put it on the car", "close it on my phone". If the car isn't connected, the assistant says so.
+- "Go back in Spotify", "open this on my phone" and "try again" work by voice without Android's accessibility service.
+- "Last set", "next set", "new set with Maps", "put Maps away", "bring it back" and "make them even" are done on the phone, also without a
+  network.
+- Asked to close one app, the assistant closes only that one, also if it heard the words wrong. Closing everything takes your own words or a yes.
+- "Undo that" after going to another set goes straight back. Before, an older change could flash up on the way.
+- The assistant no longer pins apps, since nothing shows a pin. An app you had pinned is sorted like the others in Apps.
 - Saving a layout by voice under a name you already use now asks before it replaces the old one. A new name saves at once.
-- Asked to reset the layout, the assistant first says what that closes, and waits for a yes.
+- Asked to close everything or start over, the assistant first says what that closes, and waits for a yes.
 - **When to ask,** in Settings, Assistant. Choose what the assistant asks you before it does it: everything, only what can't be undone, or
   nothing, and each kind of action by itself. Nothing changes until you choose. It always asks before spending money, and before it sends
   words you didn't say.

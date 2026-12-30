@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.fake
 
 import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
+import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
@@ -99,6 +100,26 @@ class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private va
         }
         return PlacesResponse.Results(found.take(limit), clock.nowMillis(), "fake-places")
     }
+}
+
+/** The buttons of the app windows. [comesUp]: whether an app that is started again appears. */
+class FakeWindowApps : WindowApps {
+    val pressed = ArrayList<String>()
+    val down = HashSet<PaneId>()
+    var comesUp = true
+
+    override fun failed(): Set<PaneId> = down.toSet()
+
+    override suspend fun retry(pane: PaneId): PaneObservation {
+        pressed += "retry $pane"
+        if (!comesUp) return PaneObservation.Failed("it closed again")
+        down -= pane
+        return PaneObservation.Appeared
+    }
+
+    override fun back(pane: PaneId): Boolean = (pane !in down).also { if (it) pressed += "back $pane" }
+
+    override fun openOnPhone(pane: PaneId): Boolean = true.also { pressed += "phone $pane" }
 }
 
 class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {

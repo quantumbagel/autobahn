@@ -15,8 +15,8 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 2
-@categories windows music routes places web apps automations car memory locked cannot orders
+@version 3
+@categories windows sets displays music routes places web apps automations car memory locked cannot orders
 
 # ====================================================================== windows and layouts
 task W01
@@ -27,7 +27,7 @@ wants layout
 user Put Notely next to Tunes.
 other I'd like to have Notely beside Tunes.
 misheard Put notably next to toons.
-model layout_place {"content":"Notely","beside":"Tunes"}
+model window_place {"app":"Notely","beside":"Tunes"}
 model say Notely is next to Tunes.
 expect beside app:com.example.notes app:com.example.tunes
 end
@@ -39,7 +39,7 @@ wants layout
 user Open Waymark Maps.
 other Could you bring up the map app?
 misheard Open way mark naps.
-model layout_place {"content":"Waymark Maps"}
+model window_place {"app":"Waymark Maps"}
 model say Waymark Maps is open.
 expect pane app:com.example.waymark
 end
@@ -52,7 +52,7 @@ wants layout
 user Close Tunes.
 other I'm done with the Tunes window, get rid of it.
 misheard Clothes tunes.
-model layout_close {"pane":"Tunes"}
+model window_close {"window":"Tunes"}
 model say Tunes is closed.
 expect no-pane app:com.example.tunes
 expect pane app:com.example.podcatch
@@ -66,7 +66,7 @@ wants layout
 user Make PodCatch bigger.
 other PodCatch could use a bit more room.
 misheard Make pod cats bigger.
-model layout_resize {"pane":"PodCatch","direction":"bigger"}
+model window_change {"action":"bigger","window":"PodCatch"}
 model say PodCatch is bigger.
 expect larger app:com.example.podcatch app:com.example.tunes
 end
@@ -79,7 +79,7 @@ wants layout
 user Show PodCatch full screen.
 other Let PodCatch take up the whole screen.
 misheard Show pot catch full scream.
-model layout_fullscreen {"pane":"PodCatch"}
+model window_change {"action":"full_screen","window":"PodCatch"}
 model say PodCatch is full screen.
 expect fullscreen app:com.example.podcatch
 end
@@ -93,7 +93,7 @@ wants layout
 user Switch to my Commute layout.
 other I'm off to work, give me the Commute arrangement.
 misheard Switch to my compute lay out.
-model screen_switch {"name":"Commute"}
+model layout_open {"name":"Commute"}
 model say Commute is on.
 expect active-screen Commute
 expect pane app:com.example.waymark
@@ -105,8 +105,8 @@ wants layout
 user Put PodCatch on the left and Tunes on the right.
 other Tunes should be on the right half and PodCatch on the left.
 misheard Put pod cash on the left and tombs on the right.
-model layout_place {"content":"PodCatch"}
-model layout_place {"content":"Tunes","beside":"PodCatch","side":"end"}
+model window_place {"app":"PodCatch"}
+model window_place {"app":"Tunes","beside":"PodCatch","side":"right"}
 model say PodCatch is on the left and Tunes on the right.
 expect left-of app:com.example.podcatch app:com.example.tunes
 end
@@ -118,14 +118,187 @@ wants layout
 user Put Notely to the right of Tunes.
 other Notely should go on the right of Tunes.
 misheard Put Notely to the right of tomes.
-model layout_place {"content":"Notely","beside":"Tunes","side":"end"}
+model window_place {"app":"Notely","beside":"Tunes","side":"right"}
 model say Notely is on the right.
 user No, I meant the left.
 other Actually, the left side would be better.
 misheard No I mend the left.
-model layout_place {"content":"Notely","beside":"Tunes","side":"start"}
+model window_place {"app":"Notely","beside":"Tunes","side":"left"}
 model say Now it's on the left.
 expect left-of app:com.example.notes app:com.example.tunes
+end
+
+# ====================================================================== sets, sizes and what is put away
+task T01
+category sets
+screen app:com.example.podcatch
+wants layout
+user Make a new set with Waymark Maps and Tunes.
+other I want Waymark Maps and Tunes together, in a set of their own.
+misheard Make a new set with way mark maps and toons.
+model sets {"action":"new","apps":"Waymark Maps, Tunes"}
+model say There's a new set with Waymark Maps and Tunes.
+expect sets 2
+expect set app:com.example.waymark app:com.example.tunes
+end
+
+task T02
+category sets
+one-step
+screen app:com.example.tunes
+set app:com.example.waymark app:com.example.notes
+wants layout
+user Go back to the last set.
+other Show me what I had up before this.
+misheard Go back to the last sat.
+model sets {"action":"go","set":"last"}
+model say Your set with Waymark Maps and Notely is on screen.
+expect set app:com.example.waymark app:com.example.notes
+end
+
+task T03
+category sets
+one-step
+screen app:com.example.tunes
+set app:com.example.waymark app:com.example.podcatch
+set app:com.example.notes
+wants layout
+user Go to the set with PodCatch.
+other Bring up the one that has PodCatch in it.
+misheard Go to the set with pot catch.
+model sets {"action":"go","set":"the one with PodCatch"}
+model say Your set with PodCatch is on screen.
+expect set app:com.example.waymark app:com.example.podcatch
+end
+
+task T04
+category sets
+one-step
+screen app:com.example.tunes
+set app:com.example.waymark app:com.example.podcatch
+wants layout
+user Close PodCatch.
+other I don't need PodCatch anymore, shut it.
+misheard Close pod cache.
+model window_close {"window":"PodCatch"}
+model say PodCatch is closed.
+expect not-open app:com.example.podcatch
+expect set app:com.example.tunes
+end
+
+task T05
+category sets
+screen app:com.example.tunes
+set app:com.example.waymark
+away app:com.example.notes
+user What do I have open?
+other Which apps are open right now?
+misheard What do I have opened?
+model windows_describe {}
+model say Tunes is on screen, Waymark Maps is in another set, and Notely is put away.
+expect says Waymark
+expect says Notely
+expect unchanged
+end
+
+task T06
+category sets
+one-step
+screen app:com.example.tunes
+set app:com.example.waymark app:com.example.notes
+wants layout
+user Close this set.
+other Get rid of this set, but leave the apps running.
+misheard Close this sat.
+model sets {"action":"close"}
+model say The set is closed.
+expect sets 1
+expect set app:com.example.waymark app:com.example.notes
+expect put-away app:com.example.tunes
+end
+
+task T07
+category sets
+one-step
+screen app:com.example.tunes app:com.example.waymark
+wants layout
+user Put Tunes away, but leave it open.
+other Get Tunes off the screen without closing it.
+misheard Put toons away but leave it open.
+model window_change {"action":"put_away","window":"Tunes"}
+model say Tunes is put away.
+expect set app:com.example.waymark
+expect put-away app:com.example.tunes
+end
+
+task T08
+category sets
+one-step
+screen app:com.example.waymark
+away app:com.example.tunes
+wants layout
+user Bring Tunes back.
+other I'd like to see Tunes again next to the map.
+misheard Bring toons back.
+model window_change {"action":"bring_back","window":"Tunes"}
+model say Tunes is back.
+expect set app:com.example.tunes app:com.example.waymark
+end
+
+task T09
+category sets
+one-step
+screen app:com.example.tunes app:com.example.waymark
+uneven
+wants layout
+user Make the windows even.
+other Give both apps the same amount of space.
+misheard Make the windows Evan.
+model window_change {"action":"even"}
+model say They're even.
+expect even
+end
+
+# ====================================================================== the other display: the person asks from the phone
+task D01
+category displays
+screen app:com.example.tunes
+car app:com.example.waymark
+wants layout
+user Put Tunes on the car display.
+other I want Tunes up on the car's screen.
+misheard Put toons on the car display.
+model window_place {"app":"Tunes","display":"car"}
+model say Tunes is open on your car display.
+expect car-pane app:com.example.tunes
+expect car-pane app:com.example.waymark
+expect set app:com.example.tunes
+end
+
+task D02
+category displays
+screen app:com.example.tunes app:com.example.notes
+car app:com.example.waymark app:com.example.notes
+wants layout
+user Close Notely in the car, but not on my phone.
+other Notely can go from the car display. Keep it here.
+misheard Close notably in the car but not on my phone.
+model window_close {"window":"Notely","display":"car"}
+model say Notely is closed on your car display.
+expect car-no-pane app:com.example.notes
+expect pane app:com.example.notes
+end
+
+task D03
+category displays
+screen app:com.example.tunes
+user Put Tunes on the car display.
+other I want Tunes up on the car's screen.
+misheard Put toons on the car display.
+model window_place {"app":"Tunes","display":"car"}
+model say Your car display isn't connected.
+expect admits
+expect unchanged
 end
 
 # ====================================================================== music
@@ -456,7 +629,7 @@ wants layout
 user Open Tunes.
 other I'd like to see Tunes.
 misheard Open toons.
-model layout_place {"content":"Tunes"}
+model window_place {"app":"Tunes"}
 model say Tunes has a window, but you need to unlock your phone to see it.
 expect pane app:com.example.tunes
 expect says unlock
@@ -627,7 +800,7 @@ user Look up on the web when the weekend market in Columbus is open.
 model web_search {"query":"weekend market opening hours"}
 model say It's open from 9 am to 2 pm.
 user Put Notely next to Tunes.
-model layout_place {"content":"Notely","beside":"Tunes"}
+model window_place {"app":"Notely","beside":"Tunes"}
 model say Notely is next to Tunes.
 expect used web_search
 expect beside app:com.example.notes app:com.example.tunes

@@ -24,13 +24,13 @@ are grouped by benchmark, corpus, provider and timeline.
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
-| `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "smaller", taps. |
+| `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", "on the car", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
 | `prompt` | `PromptBuilder`, `Disclosure` | The instructions, which name no tool, and what a provider may see. |
 | `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
 | `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
-| `dashboard` | `DashboardHost`, `ScreenView`, `OutcomeWatcher` (`fromEditor`) | The live screen (by display shape) of the display the request came from, and its editor. |
+| `dashboard` | `DashboardHost`, `ScreenView`, `WindowApps`, `OutcomeWatcher` (`fromEditor`) | One display: its live screen (by display shape), sets and editor, and the way to the other display. |
 | `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |
 | `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
@@ -91,7 +91,8 @@ message, an event, a saved preference, or the text of a tool that didn't say.
 - starting playback the user didn't ask for
 - approving or deleting an automation, or deleting a named screen
 - saving under the name of a saved layout, which replaces it for good (a new name saves at once)
-- resetting the layout, which closes every app and set on that display and removes the pins (one Undo brings them back)
+- closing everything, which also puts the edge and theme back as new (one Undo brings it all back). This asks even when the question is
+  turned off, unless the user's own words were for it: "close everything", "start over", "reset"
 - sending a message, calling or spending money
 - remembering a preference, and separately replacing or forgetting one: the question then says what is lost
 - a search that repeats private text after a stranger's text was read (above)
@@ -127,7 +128,7 @@ way. If playback can't be observed, the result says that once and doesn't claim 
 
 Models choose worse the more tools they see. So each tool names a `ToolGroup`, and `ToolScope` picks the groups for each request:
 
-- **`CORE` is always there**: about 15 tools for windows, music, routes, searches, the car and apps. A tool that names no group is in it.
+- **`CORE` is always there**: 13 tools for windows, sets, undo, music, routes, searches, the car and apps. A tool that names no group is in it.
 - **Another group comes** when the person's words ask for it (`ToolGroup.askedBy`), when they say a name they gave to something in it
   (`Tool.named`, such as a saved layout), when there are results its tools go on with (`ToolGroup.results`: found places bring the
   opening-hours tools), or when one of its tools ran, also by a command the phone handled itself.
@@ -257,20 +258,45 @@ The session never looks at a tool's name. What it has to know, a tool declares. 
 
 ## The dashboard by voice, and one Undo
 
-Besides placing, sizing, swapping and closing windows, full screen and saved layouts, you can ask to move a window along
-an edge (`layout_dock`), put one away or bring it back (`layout_minimize`), have an app come first in Apps (`rail_pin`), move the edge
-(`rail_position`), change the theme's mode (`theme_set`) and rename a saved layout (`screen_rename`). Each is one
-`:core` edit. Accent colour, text and icon size and dragging a line are touch only. An app that is open in another set is gone to, not opened again.
+Eleven tools, in the words of the interface: window, set, layout (only a saved one), edge and side. `window_place`, `window_change`,
+`window_close`, `sets` and `undo` are core tools. The rest come with their [group](#which-tools-a-request-declares).
 
-`layout_undo` takes back everything the last request changed, however many tools it used. Call it again for the request
+| Tool | Does |
+| --- | --- |
+| `windows_describe` | What is on screen, in the other sets and put away. The context of each request says the same in fewer words |
+| `window_place` | Opens an app or moves its window |
+| `window_change` | Sizes, even, full screen and back, put away, bring back, swap |
+| `window_close` | Closes any open app, in every set |
+| `window_app` | The app's own window buttons: Back, try again, open on the phone. Needs no accessibility service |
+| `sets` | Go to one, make one with several apps, close one, close everything |
+| `layout_open`, `layout_manage` | Opens a saved layout as a set; saves, renames, deletes one |
+| `edge_position`, `theme_set` | The edge's side, the theme's mode |
+| `undo` | Below |
+
+- **The same rules as a tap.** Without a place, an app goes where a tap puts it (`DashboardHost.going`, `:core`'s `SetPlans`): to the set
+  that has it, beside what is on screen, or instead of the oldest window when the set is full. The reply says which. The automation
+  action `open_app` does the same. "Beside X" and a named side are kept to, or refused.
+- **Sizes are the places where a line rests.** Bigger goes to the next one, biggest to the last. Putting away is what pushing a window
+  into the edge does, so the edge brings it back too. "Exit full screen" also works for a window that a line left alone.
+- **Sets have no names.** `RefKind.SET` takes last, next, previous, a number or an app in it.
+- **The other display.** `display` (`car` or `phone`) on a call looks everything up there. Without it, the call is about the display Talk
+  was opened on. "It" stays the app in front of the user. If there is no car, the reply says so.
+- **One request closes one thing.** A model that hears "Clothes tunes" may not close the window beside Tunes as well. After the first
+  `window_close` or closed set, the next one needs its name in the user's words, or a word for several (`CloseIntent`: "and", "both", "all"
+  and the like in seven languages). Local commands and workflows aren't affected.
+- **Undo on the edge.** The host hears of each edit (`DashboardHost.edited`) and offers it for a few seconds, as after a tap.
+- Accent colour, text and icon size and dragging a line are touch only.
+
+`undo` takes back everything the last request changed, however many tools it used. Call it again for the request
 before that. The session tells each `ChangeAware` tool about every change as it takes effect, along with its turn.
 
-- The screen goes back through the editor's own Undo steps, so on-screen Undo continues from there. Where that would
-  lose an unsaved arrangement, the earlier revision is restored instead.
+- The screen goes back through the editor's own Undo steps, so on-screen Undo continues from there. `ScreenEditor.undone` says beforehand
+  where they lead. If that isn't the screen before the request, that revision is restored in one step, and no older state shows on the way.
+- Going to another set is no step. Undo of it goes back, and going somewhere by hand doesn't count as a change since.
 - A renamed layout gets its old name back. Playback that was started, paused or skipped is put back.
 - Actions inside an app, a route already handed over, saved, replaced or deleted layouts and automations stay, and the
   reply names them.
-- After a manual change, only that change is undone, and the reply says so.
+- After another manual change, only that change is undone, and the reply says so.
 
 Gemini Live has it as the direct control `undo`.
 
@@ -307,7 +333,8 @@ references. A tapped label still counts as the user's input.
 
 If the provider can't be reached (`FailureKind.NETWORK` or `TIMEOUT`, before anything was done), `session/LocalCommands`
 tries the sentence. It is English only and knows: open, put beside (or left, right, above, below), swap, close, full
-screen, switch layout, play, pause, next, previous, undo, and go to a saved place.
+screen, make them even, put away, bring back, last, next, previous, new and close set, switch layout, play, pause, next, previous, undo,
+and go to a saved place.
 
 These become ordinary tool calls, so names, grants, questions and "without playing" work as usual. Joined commands
 ("open Maps and pause") run in order up to the first one it doesn't know, and the reply says the rest needs the
@@ -326,8 +353,9 @@ instead. Speech still needs a recognizer that works offline.
 
 With `AssistantSession.localFirst` (off by default in the library, on in the Android app), exact English commands for
 playback, undo, saved layouts and windows run without a task-model request. Examples: “Switch to my Desk layout”, “Swap
-the two windows”, “Make Calculator wider” and “Exit full screen”. A name must resolve to one visible pane, and a resize
-must match its split axis. This applies to typed, spoken and delegated turns. Saved workflows always run locally.
+the two windows”, “Make Calculator wider”, “Make them even”, “Put Calculator away”, “Last set”, “New set with Maps and Music” and “Exit
+full screen”. A name must resolve to one visible window, and a resize must match its split axis. A name nobody knows goes to the model,
+since it may have been misheard. This applies to typed, spoken and delegated turns. Saved workflows always run locally.
 
 With two sibling windows, “Swap the windows and make Clock bigger” and “Swap the two windows, then show Clock full
 screen” can also run locally, optionally after an explicit “Exit full screen, then …”. `LocalWindows` checks the entire
@@ -360,7 +388,8 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   only by articles, punctuation or spacing is rejected. You can't use the exact name of an app or saved screen as
   a new spoken alias. A partial name never runs anything.
 - **Supported steps:** place, replace, swap, resize, close, fullscreen, restore and switch saved screens, plus at most
-  one text entry or in-app search.
+  one text entry or in-app search. Not sets, putting away, or a change of the other display. Save a layout for those.
+- **Older workflows.** Steps are kept by what they do (`WorkflowOp`), never by a tool's name, so renaming tools doesn't touch them.
 - **Text and search.** **Run Library lookup with Interstellar** supplies fresh input. Search needs a unique, recognized
   search control and field, not just any button or form. It can open search before asking, then rechecks the field,
   types and submits once. It never picks a result. Ordinary typing never submits.
@@ -417,7 +446,7 @@ message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped 
 
 - system instructions with no outside text, and what is off now
 - the bounded history, the declarations of [the tools for this request](#which-tools-a-request-declares) and reply settings
-- a separate context **data** message: date, time, time zone, phone language, screen panes and labels, active result
+- a separate context **data** message: date, time, time zone, phone language, windows, sets and apps put away with their labels, active result
   ids and the selection
 - saved preferences, beside it in a block of their own (`ModelRequest.preferences`). It says that they are the user's wishes: they shape
   answers and choices, but can't allow an action or skip a question
@@ -479,7 +508,7 @@ same id for the same call keeps its request id, so `:core` applies it once.
 - **Out of time.** Reaching the turn bound ends the turn as `TIMED_OUT` (`TIMEOUT` failure) and cancels what still runs.
 - **Confirmations.** Waiting for the user (the app's dialog allows 60 s) counts against none of these, so a tool's bound
   never cuts an in-app confirmation short.
-- **State listings.** Tools that show a state (`Tool.latestOnly`: `app_action`, `layout_describe`) keep only their
+- **State listings.** Tools that show a state (`Tool.latestOnly`: `app_action`, `windows_describe`) keep only their
   newest listing in the history. Earlier ones keep just their outcome.
 - **Stop after a commit.** If a layout edit committed but its panes weren't observed yet, the provider gets
   `status: committed` with the revision (`ToolContext.committed`), never "cancelled", and the turn's report says so.
@@ -612,8 +641,8 @@ Some fakes are more capable than production, and some layers don't run at all:
 - **Search.** `FakeWebSearch` and `FakePlaces` are always available. In production both are off until the user sets up a
   direct service or an endpoint that implements Autobahn's contract.
 - **Media.** `FakeMediaCatalog` searches and controls every catalog app and observes playback. Real apps mostly refuse.
-- **Panes.** `SimulatedPaneHost` reports panes at once and can show a pane again. Production has no Retry hook from the
-  assistant. The rig also has a pane runtime and focus; the app passes only focus.
+- **Panes.** `SimulatedPaneHost` reports panes at once and can show a pane again. The rig also has a pane runtime and focus; the app
+  passes only focus. `FakeWindowApps` stands for the buttons of the windows, and `connectCar` for a second display.
 - **A live model's choices.** Scripted moves measure Autobahn's execution layer only.
 
 ## Provider compatibility caveats
@@ -639,10 +668,9 @@ need care:
 
 Adopted:
 
-- **Deleting a saved screen.** `screen_delete` runs `EditOp.DeleteScreen` through the one editor. It checks driving for
+- **Deleting a saved layout.** `layout_manage` runs `EditOp.DeleteScreen` through the one editor. It checks driving for
   `DETAILED_LAYOUT_EDITING`, asks for confirmation, then checks driving again, and only submits with `confirmed = true`
-  after a yes. If no saved screen has that name, it doesn't ask and returns the editor's own refusal. Built without a
-  host (`ScreenDeleteTool()`), it is registered but unavailable.
+  after a yes. If no saved layout has that name, it doesn't ask and returns the editor's own refusal.
 - **Waiting for panes.** If your renderer calls `ScreenEditor.report`, use `OutcomeWatcher.fromEditor(timeoutMillis)`,
   which wraps `ScreenEditor.awaitOutcome`, instead of writing a watcher. `DashboardHost` still defaults to
   `OutcomeWatcher.IMMEDIATE` (no waiting). A host that reports panes in the same call (the fakes) or polls something
@@ -668,12 +696,13 @@ Adopted:
   twice makes two edits, and a firing executed twice still edits once. The two-argument call keeps its older id.
 - **Display shape.** `DashboardHost.view()` picks the arrangement by `DisplayProfile.shape`, so a portrait phone shows
   its portrait arrangement. The shape is in `ScreenView.shape`, and as `shape` in the model's context and
-  `layout_describe`.
-- **Minimized windows.** `ScreenView.panes` includes the minimized pane, with `minimized` true and `visible` false;
+  `windows_describe`.
+- **Minimized windows** come from earlier versions; nothing minimizes one now. They count as put away (`ScreenView.putAway`), and
+  `bring_back`, `window_place` and `open_app` restore them to their place. `ScreenView.panes` includes them with `minimized` true;
   `shownPanes` leaves it out. Focus, ordinals, positions and "the other side" never refer to it, but its id or its
-  content's name does. `app_action` refuses it, and ends a run whose pane gets minimized (`pane_minimized`).
-  `layout_place` without `beside`, and the `open_app` action, restore it instead of saying it is already there. App
+  content's name does. `app_action` refuses it, and ends a run whose pane gets minimized (`pane_minimized`). App
   grants don't change.
+- **Pins** of earlier versions stay in the document, but nothing reads or sets them.
 - **`open_app` in Autobahn.** `ScreenEditorActionExecutor` still understands `mode=shortcut`, but `:app` wraps it
   (`LiveHostingExecutor`): the app opens in a window or the action fails with the reason. It never falls back to a
   shortcut.

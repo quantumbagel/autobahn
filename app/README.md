@@ -64,7 +64,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 | `DeskWindow` | One window: an app, its corners, and its last picture until the app has drawn itself again |
 | `DeskLines`, `DeskSizes` | A line as a control, and the drawings a press on it brings out |
 | `DeskEdge` | The six places, and Undo |
-| `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each display remembers of its sets and `Pictures`. Shared with `HomeController` |
+| `DeskPlans`, `DeskMemory` | `:core`'s `SetPlans` as the intents of a hand, and its `SetMemory` with the `Pictures`. Shared with `HomeController` and the assistant |
 | `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view, which is kept composed out of sight while it is closed |
 | `Carry`, `Pull` | An app in the hand, and one that is pulled out of the edge |
 | `Pictures` | How apps looked last, on one display. In memory only, and empty while the phone's lock stops the apps there. `AppContainer` drops them with the app, with the lock, and 5 s after another app covers Autobahn |

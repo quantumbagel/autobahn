@@ -112,7 +112,7 @@ class ProviderLoopbackTest {
         assertEquals(JsonPrimitive("auto"), r.json["tool_choice"])
         assertNull("some servers refuse a field they don't know", r.json["reasoning_effort"])
         val tools = (r.json["tools"] as JsonArray).map { ((it as JsonObject)["function"] as JsonObject)["name"]!!.jsonPrimitive.content }
-        assertTrue(tools.toString(), "layout_place" in tools && "more_tools" in tools && "automation_propose" !in tools)
+        assertTrue(tools.toString(), "window_place" in tools && "more_tools" in tools && "automation_propose" !in tools)
         val m = messages(r)
         val contextIndex = m.indexOfFirst { (it as JsonObject)["content"]?.jsonPrimitive?.content?.contains("autobahn_context_data") == true }
         assertEquals("the context message is right before the newest user message", m.size - 2, contextIndex)
@@ -123,7 +123,7 @@ class ProviderLoopbackTest {
     @Test
     fun aToolCallRunsTheRealToolAndItsOutputIsSentBack() = loopback(screen = listOf("tile:clock")) {
         server.enqueue(
-            Full(200, toolCalls(Triple("call_a1", "layout_place", """{"content":"tile:trip","beside":"p1"}"""))),
+            Full(200, toolCalls(Triple("call_a1", "window_place", """{"app":"tile:trip","beside":"p1"}"""))),
             Full(200, text("The trip is next to the clock.")),
         )
         val out = ask("put the trip next to the clock")
@@ -171,8 +171,8 @@ class ProviderLoopbackTest {
     // 6
     @Test
     fun streamedToolCallFragmentsWrittenSevenBytesAtATimeAssembleAndRunOnce() = loopback(streaming = true, screen = listOf("tile:clock")) {
-        val stream = sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_s1","type":"function","function":{"name":"layout_place","arguments":""}}]}}]}""") +
-            sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"content\":\"tile:"}}]}}]}""") +
+        val stream = sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_s1","type":"function","function":{"name":"window_place","arguments":""}}]}}]}""") +
+            sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"app\":\"tile:"}}]}}]}""") +
             sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"trip\",\"beside\":\"p1\"}"}}]}}]}""") +
             finish("tool_calls") + DONE
         val bytes = stream.toByteArray()
@@ -191,7 +191,7 @@ class ProviderLoopbackTest {
         val before = rig.editor.live.revision
         server.enqueue(
             Stream(
-                listOf(Part(delta("Let me ") + sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"layout_close","arguments":"{\"pane\":"}}]}}]}"""))),
+                listOf(Part(delta("Let me ") + sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"window_close","arguments":"{\"window\":"}}]}}]}"""))),
                 end = LoopbackServer.End.CUT,
             ),
         )
@@ -272,7 +272,7 @@ class ProviderLoopbackTest {
 
     @Test
     fun theTurnBoundEndsATurnWhoseRoundsKeepGoing() = loopback(limits = SessionLimits(providerTimeoutMs = 5_000, turnTimeoutMs = 600), screen = listOf("tile:clock")) {
-        repeat(2) { server.enqueue(Full(200, toolCalls(Triple("d$it", "layout_describe", "{}")))) }
+        repeat(2) { server.enqueue(Full(200, toolCalls(Triple("d$it", "windows_describe", "{}")))) }
         server.enqueue(Silent)
         val out = ask("describe forever")
         assertEquals(TurnStatus.TIMED_OUT, out.status)
@@ -306,7 +306,7 @@ class ProviderLoopbackTest {
     @Test
     fun blankToolCallIdsDoNotCollide() = loopback(screen = listOf("tile:media", "tile:weather")) {
         server.enqueue(
-            Full(200, toolCalls(Triple("", "layout_place", """{"content":"tile:trip","beside":"p1"}"""), Triple("", "layout_place", """{"content":"tile:clock","beside":"p2"}"""))),
+            Full(200, toolCalls(Triple("", "window_place", """{"app":"tile:trip","beside":"p1"}"""), Triple("", "window_place", """{"app":"tile:clock","beside":"p2"}"""))),
             Full(200, text("Both added.")),
         )
         val out = ask("add the trip and the clock")
@@ -400,7 +400,7 @@ class ProviderLoopbackTest {
     @Test
     fun consecutiveRoundsReuseTheConnection() = loopback(screen = listOf("tile:clock")) {
         server.enqueue(
-            Full(200, toolCalls(Triple("c1", "layout_describe", "{}"))),
+            Full(200, toolCalls(Triple("c1", "windows_describe", "{}"))),
             Full(200, text("It shows the clock.")),
         )
         assertEquals(TurnStatus.COMPLETED, ask("what is on screen").status)

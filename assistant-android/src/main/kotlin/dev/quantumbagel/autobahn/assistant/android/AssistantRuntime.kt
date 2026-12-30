@@ -66,8 +66,10 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkNotice
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.UiConfirmationPort
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
+import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
@@ -91,11 +93,13 @@ import dev.quantumbagel.autobahn.assistant.tools.AutomationHost
 import dev.quantumbagel.autobahn.assistant.tools.StandardPorts
 import dev.quantumbagel.autobahn.assistant.tools.StandardTools
 import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.arrange.SetMemory
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import kotlinx.coroutines.CoroutineDispatcher
@@ -182,6 +186,16 @@ class AssistantDeps(
     val modeSwitch: () -> ModeSwitch? = { null },
     /** Whether an editor's display is still there, for "undo that" after the car is gone. */
     val isOpen: (ScreenEditor) -> Boolean = { true },
+    /** Which of the two displays [editor] is of. */
+    val displayKind: () -> DisplayKind = { DisplayKind.PHONE },
+    /** The other display while there is one, for a request that names it. */
+    val otherDisplay: () -> DashboardHost? = { null },
+    /** What that display remembers of its sets, shared with the host's own way to put apps there. Null: the assistant's own. */
+    val setMemory: (() -> SetMemory)? = null,
+    /** The apps in that display's windows; null when they can't be reached. */
+    val windowApps: () -> WindowApps? = { null },
+    /** A tool has edited a display, see [DashboardHost.edited]. */
+    val edited: (ScreenEditor, ScreenDocument, Boolean) -> Unit = { _, _, _ -> },
     /** The places the person keeps, for "go to work", also while the model cannot be reached. It gets their names at most. */
     val savedPlaces: SavedPlacesPort? = null,
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
@@ -220,24 +234,17 @@ object BuiltInToolNames {
         "media_control",
         "navigate",
         "vehicle_reading",
-        "layout_describe",
-        "layout_place",
-        "layout_resize",
-        "layout_swap",
-        "layout_close",
-        "layout_fullscreen",
-        "screen_save",
-        "screen_switch",
-        "screen_delete",
-        "layout_undo",
-        "screen_rename",
-        "layout_dock",
-        "layout_minimize",
-        "rail_pin",
-        "rail_position",
+        "windows_describe",
+        "window_place",
+        "window_change",
+        "window_close",
+        "window_app",
+        "sets",
+        "layout_open",
+        "layout_manage",
+        "edge_position",
         "theme_set",
-        "layout_reset",
-        "layout_recover",
+        "undo",
         "app_action",
         "automation_propose",
         "automation_list",
@@ -738,6 +745,11 @@ class AssistantRuntime internal constructor(
             modeSwitch = deps.modeSwitch,
             isOpen = deps.isOpen,
             lock = deps.phoneLock,
+            kind = deps.displayKind,
+            other = deps.otherDisplay,
+            memory = deps.setMemory ?: SetMemory().let { { it } },
+            apps = deps.windowApps,
+            edited = deps.edited,
         )
         val phone = platform.phoneAudio(deps.micPermission)
         val audio = RoutedAudioPort(

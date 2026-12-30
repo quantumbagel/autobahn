@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.headunit.HeadUnitFaults
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
@@ -158,17 +159,48 @@ class ProductTest {
         app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(100)
 
-        app.ask("Open Music", "layout_place" to """{"content":"app:$MUSIC"}""")
+        app.ask("Open Music", "window_place" to """{"app":"app:$MUSIC"}""")
         val failed = app.musicOnCar
         app.musicIs(HostState.Failed("gone"))
         assertTrue(app.report, "You can try again" in app.report)
 
-        app.ask("Try again", "layout_recover" to """{"action":"retry"}""")
+        app.ask("Try again", "window_app" to """{"action":"retry"}""")
         assertEquals("the same window", failed.number, app.musicOnCar.number)
         assertTrue("a new attempt", app.musicOnCar.generation > failed.generation)
         app.musicIs(HostState.FrameSeen(3), HostState.AppConfirmed(3, "$MUSIC/.Main"), HostState.Interactive(3, "$MUSIC/.Main"))
         assertTrue(app.report, "Every window appeared" in app.report)
         assertFalse(app.phoneShowsMusic)
+    }
+
+    /** Asked on the phone about the car. What the assistant did there can be taken back on the car's own edge, as after a tap. */
+    @Test
+    fun theCarIsChangedFromThePhoneWhenItIsNamedAndItsEdgeOffersUndo() = runTest {
+        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        app.home.send(SurfaceIntent.RailTapped(RailItem.Talk))
+        app.after(100)
+        val put = "window_place" to """{"app":"app:$MUSIC","display":"car"}"""
+        app.ask("Put Music on the car", put)
+        assertTrue(app.report, "Your car display isn't connected" in app.report)
+
+        app.plugIn()
+        val phone = app.home.state.document!!
+        app.ask("Put Music on the car", put)
+        app.musicIs(HostState.FrameSeen(3), HostState.AppConfirmed(3, "$MUSIC/.Main"), HostState.Interactive(3, "$MUSIC/.Main"))
+        assertTrue(app.report, "on your car display" in app.report)
+        val running = app.musicOnCar
+        assertEquals("the phone stays as it is", phone, app.home.state.document)
+        assertTrue(app.home.onCar.offer != null && app.home.state.offer == null)
+
+        // Closed by voice it goes on until Undo has gone, and comes back as it was.
+        app.ask("Close Music in the car", "window_close" to """{"window":"Music","display":"car"}""")
+        assertTrue(app.home.onCar.document!!.openPanes.none { (it.content as? PaneContent.App)?.packageName == MUSIC })
+        assertEquals(running.generation, app.home.controller.apps.value[running.number])
+        app.home.sendOnCar(EditIntent.TakeBack(app.home.onCar.offer!!))
+        app.after(100)
+        assertEquals("the very same one", running.number to running.generation, app.musicOnCar.let { it.number to it.generation })
+
+        app.ask("Go back in Music on the car", "window_app" to """{"action":"back","window":"Music","display":"car"}""")
+        assertEquals("back ${running.number}", app.home.appCalls.last())
     }
 }
 

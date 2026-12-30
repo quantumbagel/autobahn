@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tool
 
+import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.json.bool
 import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
@@ -18,15 +19,28 @@ enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"),
 
 /**
  * Which symbolic references an argument accepts. The session resolves them in code before the tool runs, so a tool
- * receives a concrete item, pane, content, app or size step and never parses "that one" itself.
+ * receives a concrete item, pane, content, app, set or display and never parses "that one" itself.
  */
 enum class RefKind(val accepts: String) {
     NONE(""),
     ITEM("an item id, 'that one', 'the other one' or 'the second one'"),
-    PANE("a pane id, an app's name, 'focused', 'that one', 'the other side', 'left', 'right', 'top' or 'bottom'"),
+
+    /** A window on screen. */
+    PANE("a window id, an app's name, 'focused', 'that one', 'the other side', 'left', 'right', 'top' or 'bottom'"),
+
+    /** A window on screen, or any other app that is open: in another set, or put away. */
+    OPEN("a window id, the name of any open app, 'focused', 'that one', 'the other side', 'left', 'right', 'top' or 'bottom'"),
     CONTENT("an app's name, 'app:<package>' or 'that one'"),
+
+    /** The same, several of them. */
+    CONTENTS("app names, separated by commas"),
     APP("an app's name, its package or 'that one'"),
-    SIZE_STEP("'smaller' or 'bigger'"),
+
+    /** Sets have no names. */
+    SET("'last' (the one before this), 'next', 'previous', a number, or an app in it"),
+
+    /** Which display the call is about: all the other references are looked up there. Without it, the one asked from. */
+    DISPLAY(""),
 }
 
 data class Param(
@@ -221,12 +235,16 @@ sealed interface Resolved {
     /** Content to place; [existingPane] is the pane that already has it, if any (it may be minimized). */
     data class Content(val content: PaneContent, val existingPane: PaneId?, val item: ResultItem? = null) : Resolved
 
+    data class Contents(val all: List<Content>) : Resolved
+
     data class App(val packageName: String, val label: String) : Resolved
 
-    data class Step(val step: SizeStep) : Resolved
-}
+    /** By its id in the document. */
+    data class Set(val id: Int) : Resolved
 
-enum class SizeStep { SMALLER, BIGGER }
+    /** [other]: not the one the person asks from. */
+    data class Display(val host: DashboardHost, val other: Boolean) : Resolved
+}
 
 /** A call's arguments: the raw JSON plus every reference argument already resolved. */
 class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> = emptyMap()) {
@@ -250,7 +268,12 @@ class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> 
 
     fun app(name: String): Resolved.App? = resolved[name] as? Resolved.App
 
-    fun step(name: String): SizeStep? = (resolved[name] as? Resolved.Step)?.step
+    fun contents(name: String): List<Resolved.Content> = (resolved[name] as? Resolved.Contents)?.all.orEmpty()
+
+    fun set(name: String): Int? = (resolved[name] as? Resolved.Set)?.id
+
+    /** The display the call names, if it does. */
+    val display: Resolved.Display? get() = resolved.values.firstNotNullOfOrNull { it as? Resolved.Display }
 }
 
 /** Grants as a tool may read them. */
@@ -273,6 +296,12 @@ interface ToolContext {
      * no such check can be true then. Never sent anywhere by tools.
      */
     val userText: String
+
+    /**
+     * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did: a command the phone
+     * understood, a step of a workflow, something scheduled.
+     */
+    val chosenIn: Long? get() = null
 
     /** The kinds of text by strangers that the model had read when it made this call. Empty also when no model made it. */
     val read: Set<OutsideText> get() = emptySet()

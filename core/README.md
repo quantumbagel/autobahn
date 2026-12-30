@@ -204,6 +204,8 @@ before and which apps rest in none. A document from before there were sets has o
   that is in another set goes to that set, unless it is asked for beside something here. `ClosePane` and `CloseApp` close it everywhere.
 - **Edits:** `Arrange` puts the windows of a set where a tree says, `VisitSet`, `NewSet`, `CloseSet`, `MoveSet`, `CloseApp`. Going to a set
   is no step for Undo.
+- **`SetPlans`** turns a document into what `Arranger` works on, and a tap on an app into an edit. Home, the assistant and automations use it,
+  with one `SetMemory` per display for what the document doesn't keep.
 - **`Arranger`** is the one place that knows how windows stand: where a new one goes, where a line can rest and who leaves, what a drop
   comes to and in which words. It is pure, for one display (`ArrangeRooms`), and knows nothing of documents.
 - **`forDisplay`** gives another display the sets that have room there.

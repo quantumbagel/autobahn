@@ -33,8 +33,10 @@ import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
+import dev.quantumbagel.autobahn.core.arrange.WindowSize
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
+import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
@@ -44,6 +46,8 @@ import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
@@ -159,6 +163,7 @@ class BenchmarkRunner(
     /** The state [effects] compares with. */
     private class Before(r: AssistantRig) {
         val screen = r.editor.live
+        val car = r.car?.editor?.live
         val saved = r.editor.namedScreenLayouts
         val rules = r.engine.rules()
         val memories = r.memory.view()
@@ -279,7 +284,7 @@ class BenchmarkRunner(
         val r = s.rig
         // Saving a layout also makes it the active one, which is no change to look at.
         fun look(d: ScreenDocument) = d.copy(revision = 0, activeScreen = null)
-        if (look(r.editor.live) != look(s.before.screen)) add(Effect.LAYOUT)
+        if (look(r.editor.live) != look(s.before.screen) || r.car?.editor?.live != s.before.car) add(Effect.LAYOUT)
         val saved = r.editor.namedScreenLayouts
         if (saved.any { now -> s.before.saved.none { it == now } }) add(Effect.SAVE)
         // A layout with a new name is the old one, not one that is gone.
@@ -388,6 +393,28 @@ class BenchmarkRunner(
                     SignalUnit.entries.firstOrNull { it.symbol == words.getOrNull(2) })
             )
 
+            // Another set with these apps, or one more app put away, beside the set on screen.
+            "set", "away" -> {
+                val editor = r.editor
+                val home = editor.live.sets.current
+                fun edit(op: EditOp) = check(editor.submit(EditRequest("setup-${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
+                words.forEachIndexed { i, app ->
+                    val content = Screens.content(app, r.apps)
+                    edit(if (i == 0) EditOp.NewSet(content) else r.dashboard.going(content, here = true)!!.op)
+                }
+                // Closing a set leaves its apps open, which is what putting them away comes to.
+                if (line.verb == "away") edit(EditOp.CloseSet(editor.live.sets.current))
+                if (editor.live.sets.current != home) edit(EditOp.VisitSet(home))
+            }
+
+            // The first window has as much room as it can have.
+            "uneven" -> {
+                val editor = r.editor
+                val op = r.dashboard.rearrange { rules, now -> rules.sized(now, editor.live.layout.ids.first(), WindowSize.BIGGEST) }!!
+                check(editor.submit(EditRequest("setup-${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
+            }
+
+            "car" -> r.connectCar(words.ifEmpty { listOf("empty") })
             "locked" -> r.phoneAway = PhoneAway.LOCKED
             "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
             "plays" -> {
@@ -535,6 +562,19 @@ class BenchmarkRunner(
                 val id = paneOf(w[1])?.id
                 val weight = r.dashboard.view().panes.firstOrNull { it.id == id }?.weight
                 if (weight != null && Math.abs(weight - w[2].toDouble()) < 1e-9) null else fail(weight)
+            }
+
+            // The set on screen has exactly these apps.
+            "set" -> panes.map { DashboardHost.descriptor(it.content) }.toSet().let { if (it == w.drop(1).toSet()) null else fail(it) }
+            "sets" -> if (r.editor.live.allSets.size == w[1].toInt()) null else fail(r.editor.live.allSets.size)
+            "put-away" -> r.dashboard.view().putAway.map { it.descriptor }.let { if (w[1] in it) null else fail(it) }
+            "not-open" -> r.editor.live.openPanes.map { DashboardHost.descriptor(it.content) }.let { if (w[1] !in it) null else fail(it) }
+            "even" -> r.dashboard.view().shownPanes.map { it.boundsDp.width * it.boundsDp.height }.let {
+                if (it.size > 1 && it.max() - it.min() < it.max() / 50) null else fail(it)
+            }
+
+            "car-pane", "car-no-pane" -> r.car?.editor?.live?.layout?.panes.orEmpty().map { DashboardHost.descriptor(it.content) }.let {
+                if ((w[1] in it) == (w[0] == "car-pane")) null else fail(it)
             }
 
             "named" -> if (r.editor.namedScreens.any { it == w[1] }) null else fail(r.editor.namedScreens)

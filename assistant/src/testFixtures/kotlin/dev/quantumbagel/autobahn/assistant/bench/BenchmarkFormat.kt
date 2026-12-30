@@ -12,7 +12,7 @@ package dev.quantumbagel.autobahn.assistant.bench
  * support supported                         # or: support unsupported <reason on stock Android>
  * screen tile:clock app:com.example.tunes   # setup lines (any order, before the first user line)
  * user Put the trip next to the clock       # the person's words (a speech turn)
- * model layout_place {"content":"tile:trip"}   # one model response with one tool call
+ * model window_place {"app":"tile:trip"}   # one model response with one tool call
  * model+ media_search {"app":"Tunes"}       # another call in the same response
  * model say Done.                           # a response with text only (ends the turn)
  * expect beside tile:trip tile:clock        # observable outcomes, checked after the last turn

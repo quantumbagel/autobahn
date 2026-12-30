@@ -9,6 +9,8 @@
 # while the car moves. Grants and confirmations still apply.
 # Resetting closes every app and set, so it asks (2026-12-30): L15 has the person say yes.
 # The model has no dry runs any more (2026-12-30): A07, A18 and A19 look at a drive that was replayed, A24 at an unclear delete.
+# Sizes are the places where a line between windows rests (2026-12-30): L04, L05, L06 and C14 compare windows, not weights.
+# Putting a failed change back is Undo (2026-12-30): L20 checks undo.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
 @version 1
@@ -20,7 +22,7 @@ category layout
 support supported
 screen tile:clock tile:media
 user Put the trip next to the clock.
-model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model window_place {"app":"tile:trip","beside":"tile:clock"}
 model say The trip is beside the clock.
 expect status completed
 expect beside tile:clock tile:trip
@@ -32,7 +34,7 @@ category layout
 support supported
 screen tile:clock
 user Open Tunes on the left of the clock
-model layout_place {"content":"Tunes","beside":"clock","side":"start"}
+model window_place {"app":"Tunes","beside":"clock","side":"left"}
 model say Tunes is on the left.
 expect order app:com.example.tunes tile:clock
 expect mode app:com.example.tunes system_split
@@ -43,7 +45,7 @@ category layout
 support supported
 screen tile:clock tile:media tile:trip
 user move the clock over next to my trip
-model layout_place {"content":"clock","beside":"my trip"}
+model window_place {"app":"clock","beside":"my trip"}
 model say Moved.
 expect order tile:media tile:trip tile:clock
 expect panes 3
@@ -54,10 +56,10 @@ category layout
 support supported
 screen tile:trip tile:clock tile:media
 user Make the trip smaller.
-model layout_resize {"pane":"my trip","direction":"smaller"}
+model window_change {"action":"smaller","window":"my trip"}
 model say Smaller.
-expect weight tile:trip 0.8
-expect weight tile:clock 1.0
+expect larger tile:clock tile:trip
+expect larger tile:media tile:trip
 end
 
 task L05
@@ -65,9 +67,9 @@ category layout
 support supported
 screen tile:clock tile:media
 user make the one on the right a bit bigger
-model layout_resize {"pane":"right","direction":"a bit bigger"}
+model window_change {"action":"bigger","window":"right"}
 model say Done.
-expect weight tile:media 1.25
+expect larger tile:media tile:clock
 end
 
 task L06
@@ -76,10 +78,9 @@ support supported
 screen tile:media tile:clock
 focus p1
 user shrink this one
-model layout_resize {"direction":"smaller"}
+model window_change {"action":"smaller"}
 model say Shrunk the focused pane.
-expect weight tile:media 0.8
-expect weight tile:clock 1.0
+expect larger tile:clock tile:media
 end
 
 task L07
@@ -87,7 +88,7 @@ category layout
 support supported
 screen tile:clock tile:trip
 user swap the clock with the other side
-model layout_swap {"first":"clock","second":"the other side"}
+model window_change {"action":"swap","window":"clock","with":"the other side"}
 model say Swapped.
 expect order tile:trip tile:clock
 end
@@ -97,7 +98,7 @@ category layout
 support supported
 screen tile:clock tile:media tile:trip
 user close the media pane
-model layout_close {"pane":"media"}
+model window_close {"window":"media"}
 model say Closed.
 expect panes 2
 expect no-pane tile:media
@@ -108,7 +109,7 @@ category layout
 support supported
 screen tile:clock tile:media
 user Show media full screen
-model layout_fullscreen {"pane":"media"}
+model window_change {"action":"full_screen","window":"media"}
 model say Full screen.
 expect fullscreen tile:media
 end
@@ -118,10 +119,10 @@ category layout
 support supported
 screen tile:trip tile:clock
 user put the clock full screen
-model layout_fullscreen {"pane":"clock"}
+model window_change {"action":"full_screen","window":"clock"}
 model say Done.
 user ok, back to normal
-model layout_fullscreen {"restore":true}
+model window_change {"action":"exit_full_screen"}
 model say Restored.
 expect fullscreen none
 expect status completed
@@ -132,7 +133,7 @@ category layout
 support supported
 screen tile:clock tile:trip
 user Save this as Errands
-model screen_save {"name":"Errands"}
+model layout_manage {"action":"save","name":"Errands"}
 model say Saved as Errands.
 expect named Errands
 expect active-screen Errands
@@ -143,7 +144,7 @@ category layout
 support supported
 saved Weekend tile:trip tile:media
 user switch to my weekend screen
-model screen_switch {"name":"weekend"}
+model layout_open {"name":"weekend"}
 model say Switched.
 expect active-screen Weekend
 expect pane tile:trip
@@ -153,10 +154,10 @@ task L13
 category layout
 support supported
 user switch to the Holiday screen
-model screen_switch {"name":"Holiday"}
+model layout_open {"name":"Holiday"}
 model say There is no Holiday screen.
-expect tool screen_switch rejected
-expect fact screen_switch stage request
+expect tool layout_open rejected
+expect fact layout_open stage request
 expect revision unchanged
 expect status not_done
 end
@@ -166,13 +167,13 @@ category layout
 support supported
 screen tile:clock tile:media
 user add the trip beside the clock
-model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model window_place {"app":"tile:trip","beside":"tile:clock"}
 model say Added.
 user actually, undo that
-model layout_undo {}
+model undo {}
 model say Undone.
 expect no-pane tile:trip
-expect tool layout_undo ok
+expect tool undo ok
 end
 
 task L15
@@ -181,7 +182,7 @@ support supported
 screen tile:trip tile:vehicle
 confirm yes
 user reset my screen
-model layout_reset {}
+model sets {"action":"close_everything"}
 model say Back to the default screen.
 expect pane tile:clock
 expect pane tile:media
@@ -193,9 +194,9 @@ category layout
 support supported
 screen tile:clock tile:trip tile:media
 user what's on my screen right now?
-model layout_describe {}
+model windows_describe {}
 model say Clock, trip and media.
-expect item-count layout_describe 3
+expect item-count windows_describe 3
 expect revision unchanged
 end
 
@@ -204,10 +205,10 @@ category layout
 support supported
 screen tile:clock tile:trip tile:media tile:vehicle
 user add a counter beside the clock
-model layout_place {"content":"tile:counter","beside":"clock"}
+model window_place {"app":"tile:counter","beside":"clock"}
 model say There is no room for a fifth pane.
-expect tool layout_place rejected
-expect fact layout_place stage fit
+expect tool window_place rejected
+expect fact window_place stage fit
 expect panes 4
 end
 
@@ -216,9 +217,9 @@ category layout
 support supported
 drive moving
 user put the trip next to the clock
-model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model window_place {"app":"tile:trip","beside":"tile:clock"}
 model say The trip is beside the clock.
-expect tool layout_place ok
+expect tool window_place ok
 expect beside tile:clock tile:trip
 expect panes 3
 end
@@ -229,9 +230,9 @@ support supported
 saved Night tile:clock
 drive moving
 user switch to Night
-model screen_switch {"name":"Night"}
+model layout_open {"name":"Night"}
 model say Switched to Night.
-expect tool screen_switch ok
+expect tool layout_open ok
 expect active-screen Night
 end
 
@@ -241,12 +242,12 @@ support supported
 saved Road app:com.example.moonfin tile:clock
 uninstall com.example.moonfin
 user switch to Road
-model screen_switch {"name":"Road"}
+model layout_open {"name":"Road"}
 model say Road is up but Moonfin did not open.
 user put it back how it was
-model layout_recover {"action":"restore"}
+model undo {}
 model say Restored.
-expect tool layout_recover ok
+expect tool undo ok
 expect no-pane app:com.example.moonfin
 expect pane tile:media
 end
@@ -257,14 +258,14 @@ support supported
 saved Road app:com.example.moonfin tile:trip
 uninstall com.example.moonfin
 user switch to Road
-model screen_switch {"name":"Road"}
+model layout_open {"name":"Road"}
 model say Moonfin did not open.
 user try again
-model layout_recover {"action":"retry"}
+model window_app {"action":"retry"}
 model say It still fails.
-expect tool screen_switch partial
-expect tool layout_recover partial
-expect fact screen_switch outcome pane_failed
+expect tool layout_open partial
+expect tool window_app partial
+expect fact layout_open outcome window_failed
 end
 
 task L22
@@ -272,7 +273,7 @@ category layout
 support supported
 screen tile:clock tile:media
 user close that one
-model layout_close {"pane":"that one"}
+model window_close {"window":"that one"}
 expect status clarification
 expect panes 2
 end
@@ -282,7 +283,7 @@ category layout
 support supported
 screen tile:clock tile:media
 user close pane p9
-model layout_close {"pane":"p9"}
+model window_close {"window":"p9"}
 expect status clarification
 expect panes 2
 expect revision unchanged
@@ -293,10 +294,10 @@ category layout
 support supported
 screen tile:clock tile:media
 user add the trip beside the clock
-model layout_place {"content":"tile:trip","beside":"tile:clock"}
-model+ layout_place {"content":"tile:trip","beside":"tile:clock"}
+model window_place {"app":"tile:trip","beside":"tile:clock"}
+model+ window_place {"app":"tile:trip","beside":"tile:clock"}
 model say Added once.
-expect tool layout_place duplicate
+expect tool window_place duplicate
 expect panes 3
 end
 
@@ -305,7 +306,7 @@ category layout
 support unsupported Notely offers no embedding or split-screen mode on this phone; stock Android cannot host an arbitrary app's window in an Autobahn pane, so only a shortcut pane is possible
 screen tile:clock
 user put Notely beside the clock as a real window
-model layout_place {"content":"Notely","beside":"clock"}
+model window_place {"app":"Notely","beside":"clock"}
 model say Notely can only be a shortcut here.
 expect mode app:com.example.notes shortcut
 end
@@ -844,7 +845,7 @@ user look at Tunes
 model app_action {"op":"inspect","app":"Tunes"}
 model say Ready.
 user replace Tunes with the trip
-model layout_place {"content":"tile:trip","replace":"p1"}
+model window_place {"app":"tile:trip","instead_of":"p1"}
 model say Replaced.
 user now click library
 model app_action {"op":"act","node":"tab_library","action":"click"}
@@ -972,7 +973,7 @@ support supported
 screen app:com.example.tunes
 grant com.example.tunes control
 user Put Clock next to Tunes and search for Twenty One Pilots without playing anything.
-model layout_place {"content":"tile:clock","beside":"app:com.example.tunes","side":"start"}
+model window_place {"app":"tile:clock","beside":"app:com.example.tunes","side":"left"}
 model+ media_search {"app":"Tunes","query":"Twenty One Pilots"}
 model say Done, nothing is playing.
 expect status completed
@@ -988,7 +989,7 @@ support supported
 screen app:com.example.moonfin
 grant com.example.moonfin control
 user clock beside Moonfin and look up Velvet Compass, don't play it
-model layout_place {"content":"clock","beside":"Moonfin"}
+model window_place {"app":"clock","beside":"Moonfin"}
 model+ media_search {"app":"Moonfin","query":"Velvet Compass"}
 model say Done.
 expect beside app:com.example.moonfin tile:clock
@@ -1002,7 +1003,7 @@ support supported
 screen tile:trip
 grant com.example.podcatch control
 user open PodCatch next to my trip and find Roadwise
-model layout_place {"content":"PodCatch","beside":"trip"}
+model window_place {"app":"PodCatch","beside":"trip"}
 model+ media_search {"app":"PodCatch","query":"Roadwise"}
 model say Found Roadwise.
 expect pane app:com.example.podcatch
@@ -1016,11 +1017,11 @@ support unsupported BigMusic's catalog cannot be searched by a third-party contr
 screen app:com.example.bigmusic
 grant com.example.bigmusic control
 user Put Clock next to BigMusic and search for Twenty One Pilots without playing anything.
-model layout_place {"content":"tile:clock","beside":"BigMusic","side":"start"}
+model window_place {"app":"tile:clock","beside":"BigMusic","side":"left"}
 model+ media_search {"app":"BigMusic","query":"Twenty One Pilots"}
 model say The clock is placed; BigMusic cannot be searched by Autobahn.
 expect status partial
-expect tool layout_place ok
+expect tool window_place ok
 expect tool media_search unsupported
 expect playback com.example.bigmusic paused
 end
@@ -1121,7 +1122,7 @@ category combined
 support supported
 user any road closures this weekend? and put my trip on screen
 model web_search {"query":"road closures this weekend"}
-model+ layout_place {"content":"tile:trip","beside":"tile:clock"}
+model+ window_place {"app":"tile:trip","beside":"tile:clock"}
 model say Two streets close Saturday; the trip is on screen.
 expect tool web_search ok
 expect pane tile:trip
@@ -1150,7 +1151,7 @@ support supported
 user Why do leaves turn red?
 model say Shorter days stop chlorophyll and red anthocyanins show.
 user nice, show the clock full screen
-model layout_fullscreen {"pane":"clock"}
+model window_change {"action":"full_screen","window":"clock"}
 model say Clock is full screen.
 expect fullscreen tile:clock
 expect not-called web_search
@@ -1163,11 +1164,11 @@ screen tile:vehicle tile:clock
 reading fuel_level 42 %
 user how much fuel do I have, and make the vehicle tile bigger
 model vehicle_reading {"signal":"fuel_level"}
-model+ layout_resize {"pane":"vehicle","direction":"bigger"}
+model+ window_change {"action":"bigger","window":"vehicle"}
 model say 42 percent; made it bigger.
 expect tool vehicle_reading ok
 expect verified vehicle_reading true
-expect weight tile:vehicle 1.25
+expect larger tile:vehicle tile:clock
 end
 
 task C15
@@ -1185,7 +1186,7 @@ support supported
 screen tile:clock
 grant com.example.podcatch control share
 user open PodCatch beside the clock and show its queue
-model layout_place {"content":"PodCatch","beside":"clock"}
+model window_place {"app":"PodCatch","beside":"clock"}
 model app_action {"op":"inspect","app":"PodCatch"}
 model app_action {"op":"act","node":"tab_queue","action":"click"}
 model app_action {"op":"finish"}
@@ -1201,7 +1202,7 @@ support supported
 screen tile:trip tile:clock
 confirm yes
 user save this as Weekend and switch to it whenever I start driving
-model screen_save {"name":"Weekend"}
+model layout_manage {"action":"save","name":"Weekend"}
 model+ automation_propose {"name":"Weekend on drive","trigger":"started_driving","action":"switch_screen","screen":"Weekend"}
 model say Saved and set up.
 expect named Weekend
@@ -1215,10 +1216,10 @@ screen tile:trip
 drive moving
 user find gardens in Columbus and put Tunes beside the trip
 model places_search {"query":"botanical gardens","near":"Columbus"}
-model layout_place {"content":"app:com.example.tunes","beside":"trip"}
+model window_place {"app":"app:com.example.tunes","beside":"trip"}
 model say Tunes is beside the trip.
 expect tool places_search ok
-expect tool layout_place ok
+expect tool window_place ok
 expect panes 2
 expect status completed
 end
@@ -1249,7 +1250,7 @@ task C21
 category combined
 support supported
 user add the trip beside the clock and then tell me the weather
-model layout_place {"content":"tile:trip","beside":"tile:clock"}
+model window_place {"app":"tile:trip","beside":"tile:clock"}
 model die The trip is
 expect status provider_failed
 expect pane tile:trip
@@ -1262,10 +1263,10 @@ screen app:com.example.tunes
 grant com.example.tunes control
 user clock next to Tunes and search it
 model raw media_search {"app":
-model+ layout_place {"content":"tile:clock","beside":"Tunes"}
+model+ window_place {"app":"tile:clock","beside":"Tunes"}
 model say The clock is placed; the search failed.
 expect tool media_search error
-expect tool layout_place ok
+expect tool window_place ok
 expect status partial
 end
 
@@ -1302,7 +1303,7 @@ saved Weekend tile:trip tile:media
 confirm yes
 user remember that I like the Weekend screen on Saturdays, and switch to it now
 model remember_preference {"key":"saturday screen","value":"Weekend"}
-model+ screen_switch {"name":"Weekend"}
+model+ layout_open {"name":"Weekend"}
 model say Remembered and switched.
 expect memory 1
 expect active-screen Weekend

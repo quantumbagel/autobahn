@@ -145,7 +145,7 @@ simulation or parked.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
 - `open_app` requires an available window even for a legacy shortcut rule. Don't mutate a stored approval or substitute
-  a shortcut on failure. An existing minimized window is restored as it was.
+  a shortcut on failure. It goes where a tap on the app would. A window that an earlier version minimized is restored as it was.
 - Persist enabling changes before applying them. A failed pause, deletion or approval withdrawal still stops the rule
   in memory; warn that it may return on restart and offer Retry. Preserve execution claims across recovery rather than
   replaying an action that might already have happened. See [storage](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files).
@@ -313,4 +313,5 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Apps in the car's windows may go on while the phone is locked, if allowed. Before, every app stopped with the lock, on the car display too (question 4). |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
+| 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

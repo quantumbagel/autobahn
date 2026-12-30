@@ -107,6 +107,33 @@ class ArrangerTest {
         }
     }
 
+    /** "Bigger", "as small as it goes" and "even" end where a line rests, and what was put away comes back where it was. */
+    @Test
+    fun sizesInWordsAreThePlacesWhereLinesRest() {
+        val profile = DisplayProfile("d", 1163, 480, 160)
+        val rules = Arranger(ArrangeRooms.of(profile, DockPosition.START, RectDp(112.0, 8.0, 1043.0, 464.0)))
+        val (a, b, c) = listOf("a", "b", "c").map(::PaneId)
+        fun width(s: Standing, id: PaneId) = rules.places(s).getValue(id).width
+        val two = rules.seat(rules.standing(LayoutNode.Leaf(a)), b).next
+        val rests = rules.rests(two, rules.lines(two).single()).filter { it.brink == null }.map { width(it.next, b) }.sorted()
+        assertEquals("narrow, even and wide", 3, rests.size)
+        assertEquals(rests[1], width(rules.sized(two, b, WindowSize.BIGGER)!!, b), 0.01)
+        assertEquals(rests[2], width(rules.sized(two, b, WindowSize.BIGGEST)!!, b), 0.01)
+        assertEquals(null, rules.sized(two, b, WindowSize.SMALLER))
+        val even = rules.evened(two)
+        assertEquals(width(even, a), width(even, b), 0.01)
+        assertEquals("as the line's own even", rests[1], width(rules.sized(two, b, WindowSize.EVEN)!!, b), 0.01)
+        assertEquals(null, rules.sized(even, b, WindowSize.EVEN))
+
+        val left = rules.putAway(two, b)!!
+        assertEquals(listOf(a), left.tree.leaves())
+        assertEquals(two.tree, rules.broughtBack(left)!!.tree)
+        assertEquals("nothing goes with the last window", null, rules.putAway(left, a))
+        val three = rules.evened(rules.standing(LayoutNode.Split(Axis.ROW, listOf(a, b, c).map { LayoutNode.Leaf(it) })))
+        assertEquals(1, listOf(a, b, c).map { Math.round(width(three, it)) }.distinct().size)
+        assertTrue("both of its lines count", width(rules.sized(three, b, WindowSize.BIGGEST)!!, b) > width(three, b))
+    }
+
     private fun room(d: JsonObject): ArrangeRoom {
         val (x, y, w, h) = d["area"]!!.jsonArray.map { it.jsonPrimitive.double }
         val edge = when (d["edge"]!!.text) {

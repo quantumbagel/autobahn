@@ -270,6 +270,9 @@ enum class PhoneAway(val todo: String) {
 fun interface PhoneLockPort {
     /** Null while apps can show. */
     fun away(): PhoneAway?
+
+    /** The phone itself is locked or asleep, also where its apps go on in the car: then anyone there could be speaking. */
+    fun locked(): Boolean = away() != null
 }
 
 // ---------------------------------------------------------------- app control

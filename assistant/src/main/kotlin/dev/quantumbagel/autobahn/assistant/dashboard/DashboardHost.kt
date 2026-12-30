@@ -2,20 +2,34 @@
 package dev.quantumbagel.autobahn.assistant.dashboard
 
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
+import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.arrange.Going
+import dev.quantumbagel.autobahn.core.arrange.SetMemory
+import dev.quantumbagel.autobahn.core.arrange.SetPlans
+import dev.quantumbagel.autobahn.core.arrange.Standing
+import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.nodeAt
+import dev.quantumbagel.autobahn.core.screen.openPanes
+import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.screen.pathOf
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 
@@ -60,6 +74,21 @@ data class PaneView(
     val minimized: Boolean = false,
 )
 
+/** An app that is open, wherever it is. */
+data class OpenApp(val id: PaneId, val content: PaneContent, val descriptor: String, val label: String)
+
+/** One set, by its place among them, from 1. [last]: the one that "last set" goes to. */
+data class SetView(val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean)
+
+/** The two displays, as a person and the tools name them. */
+enum class DisplayKind {
+    PHONE,
+    CAR,
+    ;
+
+    val word: String get() = name.lowercase()
+}
+
 /** The live screen: what is where, which pane has focus, and the revision the view was taken at. */
 data class ScreenView(
     val revision: Long,
@@ -75,6 +104,10 @@ data class ScreenView(
      * 800 dp car and a portrait phone are both [SizeClass.COMPACT]). Defaults to what [sizeClass] alone implies.
      */
     val shape: DisplayShape = if (sizeClass == SizeClass.COMPACT) DisplayShape.COMPACT_LANDSCAPE else DisplayShape.WIDE,
+    /** Every set in its order, the one on screen among them. */
+    val sets: List<SetView> = emptyList(),
+    /** Open, but in no set: what the edge brings back, the latest last. A window minimized by an earlier version is among them. */
+    val putAway: List<OpenApp> = emptyList(),
 ) {
     /** The panes a person can point at by place, focus or "the other one": every one but the minimized. */
     val shownPanes: List<PaneView> get() = panes.filterNot { it.minimized }
@@ -97,6 +130,21 @@ data class ScreenView(
 
 typealias ModeSwitch = (mode: ThemeMode, requestId: String) -> EditResult.Rejected?
 
+/** The app in a window, as the window's own buttons reach it. No accessibility service is needed. */
+interface WindowApps {
+    /** The windows whose app didn't come up, or is gone. */
+    fun failed(): Set<PaneId>
+
+    /** Starts the app of [pane] again and waits for it, for a while. Null: it isn't known yet how that went. */
+    suspend fun retry(pane: PaneId): PaneObservation?
+
+    /** Presses Back in the app of [pane]. False when no app runs there. */
+    fun back(pane: PaneId): Boolean
+
+    /** Opens the app of [pane] on the phone itself, outside Autobahn. False when there is none. */
+    fun openOnPhone(pane: PaneId): Boolean
+}
+
 /**
  * Everything the layout tools need from the dashboard: the [ScreenEditor] of the display the person is asking from (the
  * only way to change the screen), the tile registry for names, that display, pane runtime state (generations, focus) and
@@ -112,7 +160,7 @@ class DashboardHost(
     private val focus: () -> PaneId? = { panes?.focused },
     /**
      * Called when Retry asks the host to show a pane's content again. Null when the host has no such hook: then
-     * `layout_recover retry` says it is not available instead of claiming a retry that nothing carries out.
+     * `window_app retry` says it is not available instead of claiming a retry that nothing carries out.
      */
     val showAgain: ((PaneId, PaneContent) -> Unit)? = null,
     /** Which display that is, in words that follow "on" ("your car display"); null while there is only one. */
@@ -126,6 +174,16 @@ class DashboardHost(
     val isOpen: (ScreenEditor) -> Boolean = { true },
     /** The phone's lock, behind which no app shows, whatever its window's state was before. */
     val lock: PhoneLockPort = PhoneLockPort { null },
+    /** Which of the two displays this is. */
+    val kind: () -> DisplayKind = { DisplayKind.PHONE },
+    /** The other display, for a request that names it; null while there is none. */
+    private val other: () -> DashboardHost? = { null },
+    /** What is remembered of this display's sets, shared with whatever else puts apps there. */
+    private val memory: () -> SetMemory = SetMemory().let { { it } },
+    /** The apps in its windows; null when the host can't reach them. */
+    val apps: () -> WindowApps? = { null },
+    /** A tool has edited [ScreenEditor]'s display, which looked like that before. Where the last is true, its edge may offer to take it back. */
+    val edited: (ScreenEditor, ScreenDocument, Boolean) -> Unit = { _, _, _ -> },
 ) {
     /** A host with one display. */
     constructor(
@@ -142,6 +200,43 @@ class DashboardHost(
 
     val editor: ScreenEditor get() = editorNow()
     private val solver = LayoutSolver()
+    private val plans = SetPlans(solver, FitValidator(tiles, solver))
+
+    /** The display called [kind]: this one, the other one, or null when that isn't there. */
+    fun on(kind: DisplayKind): DashboardHost? = if (kind == this.kind()) this else other()?.takeIf { it.kind() == kind }
+
+    /** The display that isn't this one, while there is one. */
+    fun elsewhere(): DashboardHost? = other()
+
+    /** [content] as it is open here, if it is, however it was opened: an app is one app. */
+    fun asOpen(content: PaneContent): PaneContent = (content as? PaneContent.App)?.let { app ->
+        editor.live.openPanes.firstOrNull { (it.content as? PaneContent.App)?.packageName == app.packageName }?.content
+    } ?: content
+
+    /** What a tap on [content] comes to, wherever it is open. Null: it is on screen. With [here]: into the set on screen, also from another. */
+    fun going(content: PaneContent, here: Boolean = false): Going? {
+        val doc = editor.live
+        val same = asOpen(content)
+        return if (!here) plans.going(doc, same, profile(), memory())
+        else if (doc.paneIdFor(same).let { it in doc.layout.ids && !doc.layout.isMinimized(it) }) null
+        else plans.seated(doc, same, profile(), memory()) ?: Going(EditOp.NewSet(same))
+    }
+
+    /**
+     * The windows on screen put as [how] says, by the rules that lines and hands go by: null when nothing is open there or [how]
+     * finds nothing to do. What the edge brings back is remembered, as after a hand. [whole]: also those behind a full-screen window.
+     */
+    fun rearrange(whole: Boolean = false, how: (Arranger, Standing) -> Standing?): EditOp.Arrange? {
+        val doc = editor.live.let { if (whole) it.copy(fullscreen = null) else it }
+        val here = doc.allSets.first { it.id == doc.sets.current }
+        val rules = plans.rules(doc, profile())
+        val now = plans.standing(doc, here, rules, profile()) ?: return null
+        val next = how(rules, memory().standing(here.id, now)) ?: return null
+        memory().remember(here.id, next)
+        return plans.arrange(doc, next, emptyMap(), null)
+    }
+
+    private fun open(pane: Pane) = OpenApp(pane.id, pane.content, descriptor(pane.content), label(pane.content))
 
     fun view(): ScreenView {
         val doc = editor.live
@@ -168,6 +263,12 @@ class DashboardHost(
             doc.revision, p.sizeClass, arrangement, panes,
             focus()?.takeIf { f -> panes.any { it.id == f && !it.minimized } },
             doc.fullscreen, doc.activeScreen, editor.namedScreens, p.shape,
+            sets = doc.allSets.mapIndexed { i, set ->
+                val apps = set.layout.shownPanes.filter { it.content != PaneContent.Empty }.map(::open)
+                SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id)
+            },
+            putAway = (doc.layout.minimizedPanes.asReversed().mapNotNull { id -> doc.layout.panes.firstOrNull { it.id == id } } + doc.sets.resting)
+                .filter { it.content != PaneContent.Empty }.map(::open),
         )
     }
 

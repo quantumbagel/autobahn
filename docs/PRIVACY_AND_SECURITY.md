@@ -150,11 +150,8 @@ distance, turn, road and arrival time in memory until the next update, for at mo
 displays, on the car display also while the phone is locked. They are never stored, logged or given to the assistant.
 While a route is running, Autobahn asks before the assistant, an automation or a shared place ends it.
 
-### Temporary windows and media
+### Media
 
-- **Temporary windows** can launch a third-party app before the notification destination opens. Optional retention
-  leaves one dismissed app running offscreen without touch until it is replaced or released. The app is not suspended:
-  audio and other background activity may continue. Android can reclaim an app at any time.
 - **Media artwork.** With notification access, the edge can show the cover of what plays on
   the dashboard, including on the car display. It keeps a thumbnail of at most 256 × 256 pixels, in memory only.
   Autobahn does not fetch artwork URLs or send covers to the assistant.
@@ -262,7 +259,7 @@ and to whom.
 | Setting or permission | How you turn it on | What it enables | What leaves the phone |
 | --- | --- | --- | --- |
 | None (default) | Nothing to do | Home, screens, the car screen. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists. | Nothing. |
-| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, the screen layout (with the app in each window), selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, media titles and artists, and web and place results. Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open (the app in each window, in your other sets, put away, and on the other display if a car is connected), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, media titles and artists, and web and place results. Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
 | Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
@@ -319,8 +316,8 @@ playing, never what. This uses the same media access as the edge.
 - Autobahn never switches to another task provider by itself.
 - The task and voice providers may charge you and have their own retention and training policies.
 
-**What runs locally.** Both voice modes handle exact English playback controls, undo, explicit named-layout switches
-and certain window edits on the phone. Those words can still be in the history sent with the next task request, and a
+**What runs locally.** Both voice modes handle exact English playback controls, undo, explicit named-layout switches,
+going to a set and certain window edits on the phone. Those words can still be in the history sent with the next task request, and a
 cloud voice service hears whatever you say to it. Session usage counts task requests, timing and reported tokens in
 memory. It does not record what you said, estimate a price or make a network request.
 

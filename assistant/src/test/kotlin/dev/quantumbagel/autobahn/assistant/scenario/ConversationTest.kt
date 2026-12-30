@@ -81,7 +81,7 @@ class ConversationTest {
                 ScriptedProvider.react { v -> listOf(Move.Say("I found ${(v.lastOutput("places_search")!!["items"] as JsonArray).size} gardens open on Saturday.")) },
                 step(call("places_compare", "by" to "closes_latest")),
                 say("That one closes later."),
-                step(call("layout_place", "content" to "that one", "beside" to "my trip")),
+                step(call("window_place", "app" to "that one", "beside" to "my trip")),
                 say("A place has no window."),
                 goToThatOne,
                 say("On the way."),
@@ -116,7 +116,7 @@ class ConversationTest {
         assertEquals(Selection.Item(search.resultId, "place:cmh-orchid"), r.session.selection.selected)
 
         val before = r.editor.live
-        val placed = r.session.submit(UserInput.Speech("Put that one beside my trip.")).exec("layout_place").result
+        val placed = r.session.submit(UserInput.Speech("Put that one beside my trip.")).exec("window_place").result
         assertEquals(ResultStatus.REJECTED, placed.status)
         assertEquals("That can't be shown in a window.", placed.message)
         assertEquals(before, r.editor.live)
@@ -337,7 +337,7 @@ class ConversationTest {
     @Test
     fun aLongAppListIsCutShortAndEveryAppIsStillFoundByName() = runTest {
         val provider = ScriptedProvider(listOf(
-            step(call("installed_apps")), step(call("layout_place", "content" to "the second one")), say("There."),
+            step(call("installed_apps")), step(call("window_place", "app" to "the second one")), say("There."),
             step(call("installed_apps", "query" to "app 1")), say("Many."),
             step(call("installed_apps", "query" to "APP 149")), say("That one."),
         ))
@@ -351,7 +351,7 @@ class ConversationTest {
         val sent = provider.requests[1].messages.filterIsInstance<ModelMessage.ToolOutput>().single().content.toString()
         assertTrue("${sent.length} characters for the model", sent.length < 10_000)
         assertTrue(sent, "110 more" in sent)
-        assertEquals("app:com.example.number1.application", out.fact("layout_place", "content"))
+        assertEquals("app:com.example.number1.application", out.fact("window_place", "app"))
 
         val some = r.session.submit(UserInput.Typed("which are called app 1?")).exec("installed_apps").result
         assertEquals("an exact name comes first", "app:com.example.number1.application", some.items.first().id)

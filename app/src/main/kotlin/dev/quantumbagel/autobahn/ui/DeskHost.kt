@@ -120,7 +120,7 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             val id = open[pkg] ?: return null
             if (pkg == playing) return resources.getString(R.string.where_playing)
             if (pkg == guiding) return resources.getString(R.string.where_guiding)
-            if (id in doc.layout.ids) return resources.getString(R.string.where_on_screen)
+            if (doc.layout.shownPanes.any { it.id == id }) return resources.getString(R.string.where_on_screen)
             val home = doc.sets.others.firstOrNull { id in it.layout.ids } ?: return resources.getString(R.string.where_resting)
             val with = home.layout.panes.filter { it.id != id }
             return when (with.size) {
@@ -138,7 +138,7 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
         val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }
             .map { DeskApp(it.content, titleOf(it.content), true, where(it.content.key)) }
         val all = (known.values + others).sortedBy { it.label.lowercase() }
-        DeskApps(all, (doc.rail.shortcuts.map { it.packageName } + recent + open.keys).distinct())
+        DeskApps(all, (recent + open.keys).distinct())
     }
 }
 

@@ -16,8 +16,8 @@ internal fun sentenceOf(reason: String): String {
     return if (capital.last() in ".!?") capital else "$capital."
 }
 
-/** Why nothing was done to a minimized window, in `:core`'s own words for it. */
-internal const val WINDOW_MINIMIZED: String = "That window is minimized. Restore it first."
+/** Why nothing was done in a window that is out of sight. */
+internal const val WINDOW_AWAY: String = "That window is put away. Bring it back first."
 
 /** "1 window", "2 windows". */
 internal fun windows(count: Int): String = if (count == 1) "1 window" else "$count windows"

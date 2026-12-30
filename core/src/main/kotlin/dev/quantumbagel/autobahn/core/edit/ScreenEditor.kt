@@ -178,6 +178,24 @@ class ScreenEditor(
 
     val undoAvailable: Boolean get() = temp != null || state.undoAvailable
 
+    /** The screen that [steps] Undos in a row would lead to, or null when there are not so many. Nothing changes. */
+    fun undone(steps: Int): ScreenDocument? {
+        var doc = live
+        var target = state.head.undoTarget
+        var left = state.head.undoSteps
+        for (i in 1..steps) {
+            if (i == 1 && temp != null) {
+                doc = saved
+                continue
+            }
+            val entry = target?.takeIf { left > 0 }?.let { state.entry(it) } ?: return null
+            doc = entry.document.withoutDanglingName().looked()
+            target = entry.undoTarget
+            left = minOf(left - 1, entry.undoSteps)
+        }
+        return doc
+    }
+
     val namedScreens: List<String> get() = state.named.map { it.name }
 
     /** The saved screens with their layouts (every arrangement), in saved order: for export and previews. */
@@ -438,6 +456,8 @@ class ScreenEditor(
             val namedChange: NamedChange? = null,
             /** Said instead of the first fit problem ([Plan.Ready.noRoom]). */
             val noRoom: String? = null,
+            /** [EditResult.Committed.step]. */
+            val step: Boolean = true,
         ) : Planned
 
         data class Refused(val reason: String) : Planned
@@ -516,6 +536,7 @@ class ScreenEditor(
                     p.named,
                     namedChange = p.namedChange,
                     noRoom = p.noRoom,
+                    step = p.step && p.namedChange == null,
                 )
             }
         }
@@ -596,10 +617,12 @@ class ScreenEditor(
                     )
                 }
                 result =
-                    EditResult.Committed(request.requestId, live.revision, temp != null, emptySet(), before.revision)
+                    EditResult.Committed(request.requestId, live.revision, temp != null, emptySet(), before.revision, step = false)
             } else {
-                result =
-                    EditResult.Committed(request.requestId, revision, false, affected(before, doc), before.revision)
+                result = EditResult.Committed(
+                    request.requestId, revision, false, affected(before, doc), before.revision,
+                    step = planned.step,
+                )
             }
         }
         highestRevision = maxOf(highestRevision, result.revision)

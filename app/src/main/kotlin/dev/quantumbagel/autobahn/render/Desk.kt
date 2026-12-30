@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.arrange.Line
 import dev.quantumbagel.autobahn.core.arrange.Rest
+import dev.quantumbagel.autobahn.core.arrange.SetMemory
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -73,37 +74,9 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
     }
 }
 
-/**
- * What the document does not keep about each set of one display: who came first, and what the edge brings back. A finger, the assistant and
- * a key all put an app at the same place because they share it. Any thread, but for its [pictures].
- */
-class DeskMemory {
-    private val sets = HashMap<Int, Standing>()
-
+/** [SetMemory] of one display, with the last [pictures] of its windows, which belong to the main thread. */
+class DeskMemory : SetMemory() {
     internal val pictures = Pictures()
-
-    /** [now], the set [id] as the document has it, with what is remembered of it. */
-    @Synchronized
-    fun standing(id: Int, now: Standing): Standing {
-        val known = sets[id]
-        val ids = now.tree.leaves()
-        val next = if (known == null) now else now.copy(
-            work = known.work, back = (known.back ?: now.back)?.takeIf { b -> b.leaves().all { it in now.open && it !in ids } },
-            order = known.order.filter { it in ids } + ids.filter { it !in known.order },
-        )
-        sets[id] = next
-        return next
-    }
-
-    @Synchronized
-    fun remember(id: Int, standing: Standing) {
-        sets[id] = standing
-    }
-
-    @Synchronized
-    fun forget(others: Collection<Int>) {
-        sets.keys.retainAll(others.toSet())
-    }
 }
 
 /**

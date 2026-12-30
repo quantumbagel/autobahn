@@ -91,6 +91,9 @@ sealed interface Lack {
 
 data class Seat(val next: Standing, val outcome: Outcome)
 
+/** A size as somebody asks for it in words. The places where lines rest say what it is. */
+enum class WindowSize { SMALLER, BIGGER, SMALLEST, BIGGEST, EVEN }
+
 /** A line between windows, or the one at the edge that brings a window back ([ref] is null). */
 data class Line(
     val ref: DividerRef?,
@@ -227,6 +230,44 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         if (s.tree is Leaf && s.tree.leaves().single() == id) return s
         val last = if (s.ground == id) s.tree.leaves().firstOrNull { it != id } else s.ground
         return s.with(Leaf(id), ground = id, back = last?.let { Leaf(it, s.work) })
+    }
+
+    /** Without [id], which goes into the edge: with one window left, the line there brings it back. Null when it was the only one. */
+    fun putAway(s: Standing, id: PaneId): Standing? =
+        without(s, id)?.let { if (it.tree is Leaf) it.copy(back = Leaf(id)) else it }
+
+    /** What was put away beside a window that stands alone, back beside it. Null when there is nothing, or no room. */
+    fun broughtBack(s: Standing): Standing? = if (s.tree is Split) null else
+        edgeRests(s).filter { it.brink == null && it.next.tree is Split }.minByOrNull { abs(it.at - s.work) }?.next
+
+    // ---- Sizes that are asked for in words -----------------------------------------------------------------------------
+
+    /** All windows as even as they can be. */
+    fun evened(s: Standing): Standing {
+        fun even(n: LayoutNode): LayoutNode = if (n is Split) n.copy(children = n.children.map { even(it).withWeight(1.0) }) else n
+        return s.with(even(s.tree))
+    }
+
+    /**
+     * [id] at the next place where one of the lines beside it rests, or as far as they go. The lines are those of the group it stands in.
+     * Null when it has that size already, or stands alone. No window goes by it.
+     */
+    fun sized(s: Standing, id: PaneId, to: WindowSize): Standing? {
+        val path = s.tree.pathOf(id)?.takeIf { it.isNotEmpty() } ?: return null
+        val axis = (s.tree.nodeAt(path.dropLast(1)) as Split).axis
+        fun length(of: Standing) = places(of).getValue(id).let { if (axis == Axis.ROW) it.width else it.height }
+        val now = length(s)
+        val rests = lines(s).filter { it.ref?.splitPath == path.dropLast(1) && (it.ref.index == path.last() || it.ref.index == path.last() - 1) }
+            .flatMap { rests(s, it) }.filter { it.brink == null }
+        val sizes = rests.map { it.next to length(it.next) }.filter { abs(it.second - now) >= 1 }
+        val (less, more) = sizes.partition { it.second < now }
+        return when (to) {
+            WindowSize.SMALLER -> less.maxByOrNull { it.second }
+            WindowSize.SMALLEST -> less.minByOrNull { it.second }
+            WindowSize.BIGGER -> more.minByOrNull { it.second }
+            WindowSize.BIGGEST -> more.maxByOrNull { it.second }
+            WindowSize.EVEN -> rests.filter { it.outcome == Outcome.Even }.map { it.next to length(it.next) }.firstOrNull { abs(it.second - now) >= 1 }
+        }?.first
     }
 
     // ---- Lines ---------------------------------------------------------------------------------------------------------

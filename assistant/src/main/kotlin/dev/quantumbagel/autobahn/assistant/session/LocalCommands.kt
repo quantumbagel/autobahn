@@ -45,26 +45,37 @@ internal object LocalCommands {
     private const val PUT = "(?:put|place|move|show|open)"
     private const val GO = "(?:go to|navigate to|drive to|drive me to|take me to|bring me to|get me to|head to|directions to|route to|start navigation to)"
     private const val FULL = "(?:in |into |to )?full ?screen(?: mode)?"
-    private val SIDES = mapOf("left" to "start", "right" to "end", "top" to "top", "bottom" to "bottom", "above" to "top", "below" to "bottom")
+    private val SIDES = mapOf("left" to "left", "right" to "right", "top" to "top", "bottom" to "bottom", "above" to "top", "below" to "bottom")
+
+    // Of the sets and the windows on screen, also for [LocalWindows].
+    internal const val SETS_GO = "(?:(?:go|switch|take me|change) (?:back )?(?:to )?)?(?:the |my )?(last|next|previous) set"
+    internal const val SETS_NEW = "(?:(?:make|open|start|create) )?(?:me )?(?:a )?new set(?: (?:with|for|of) (.+))?"
+    internal const val SETS_CLOSE = "close (?:this|the|the current) set"
+    internal const val EVEN = "(?:make|turn) (?:them|both|all|everything|(?:both |all |all the |the (?:two )?|these )windows|both windows)(?: of them)? " +
+            "(?:even|equal|the same size)|even (?:them |(?:the |both )?windows )?out(?: (?:the |both )?windows)?"
 
     private fun one(tool: String, vararg args: Pair<String, Any?>, names: List<Pair<RefKind, String>> = emptyList()) =
         Plan.Steps(listOf(Step(tool, obj(*args), names)))
 
     private fun place(what: String, beside: String, side: String) = one(
-        "layout_place", "content" to what, "beside" to beside, "side" to side,
+        "window_place", "app" to what, "beside" to beside, "side" to side,
         names = listOf(RefKind.CONTENT to what, RefKind.PANE to beside),
     )
 
-    private fun fullscreen(pane: String?) =
-        if (pane == null) one("layout_fullscreen")
-        else one("layout_fullscreen", "pane" to pane, names = listOf(RefKind.PANE to pane))
+    /** [action] of the window called [name], or of the one in use. */
+    private fun change(action: String, name: String? = null) =
+        if (name == null || name in POINTING) one("window_change", "action" to action)
+        else one("window_change", "action" to action, "window" to name, names = listOf(RefKind.OPEN to name))
+
+    /** Words for the window in use, or the one put away last. */
+    private val POINTING = setOf("it", "this", "that", "this one", "that one", "this window", "that window", "the window", "what was there")
 
     /** The saved layout called [name], if there is one. */
     private fun switch(name: String, here: Here): Plan? =
-        here.screens.firstOrNull { same(it, name) }?.let { one("screen_switch", "name" to it) }
+        here.screens.firstOrNull { same(it, name) }?.let { one("layout_open", "name" to it) }
 
     private fun open(what: String, here: Here): Plan {
-        val content = one("layout_place", "content" to what, names = listOf(RefKind.CONTENT to what))
+        val content = one("window_place", "app" to what, names = listOf(RefKind.CONTENT to what))
         return if (here.known(RefKind.CONTENT, what)) content else switch(what, here) ?: content
     }
 
@@ -90,22 +101,31 @@ internal object LocalCommands {
     }
 
     private val RULES = listOf(
-        Rule("undo(?: that| it| the last change)?") { _, _ -> one("layout_undo") },
-        Rule("(?:exit|leave|end|stop|close|quit) full ?screen(?: mode)?") { _, _ -> one("layout_fullscreen", "restore" to true) },
-        Rule("(?:go |switch |make it |show it )?$FULL") { _, _ -> fullscreen(null) },
-        Rule("full ?screen (.+)") { (x), _ -> fullscreen(x) },
-        Rule("(?:make |show |put |open |display )?(.+?) $FULL") { (x), _ -> fullscreen(x) },
+        Rule("undo(?: that| it| the last change)?") { _, _ -> one("undo") },
+        Rule("(?:exit|leave|end|stop|close|quit) full ?screen(?: mode)?") { _, _ -> change("exit_full_screen") },
+        Rule("(?:go |switch |make it |show it )?$FULL") { _, _ -> change("full_screen") },
+        Rule("full ?screen (.+)") { (x), _ -> change("full_screen", x) },
+        Rule("(?:make |show |put |open |display )?(.+?) $FULL") { (x), _ -> change("full_screen", x) },
         Rule("swap(?: (?:the |both )?(?:two )?(?:windows|sides|apps|panes|them|places))?") { _, _ ->
-            one("layout_swap", "first" to "first")
+            one("window_change", "action" to "swap", "window" to "first")
         },
         Rule("swap (.+?) (?:and|with|for) (.+)") { (x, y), _ ->
-            one("layout_swap", "first" to x, "second" to y, names = listOf(RefKind.PANE to x, RefKind.PANE to y))
+            one("window_change", "action" to "swap", "window" to x, "with" to y, names = listOf(RefKind.PANE to x, RefKind.PANE to y))
         },
+        Rule(SETS_GO) { (which), _ -> one("sets", "action" to "go", "set" to which) },
+        Rule(SETS_NEW) { (apps), _ ->
+            if (apps.isEmpty()) one("sets", "action" to "new")
+            else one("sets", "action" to "new", "apps" to apps, names = listOf(RefKind.CONTENTS to apps))
+        },
+        Rule(SETS_CLOSE) { _, _ -> one("sets", "action" to "close") },
+        Rule(EVEN) { _, _ -> change("even") },
+        Rule("put away (.+)|put (.+?) away") { (x, y), _ -> change("put_away", x.ifEmpty { y }) },
+        Rule("bring back (.+)|bring (.+?) back") { (x, y), _ -> change("bring_back", x.ifEmpty { y }) },
         Rule("(?:switch to|change to|go to|open|load|show|use) (?:the |my )?(?:layout|screen) (.+)") { (x), here ->
-            switch(x, here) ?: one("screen_switch", "name" to x)
+            switch(x, here) ?: one("layout_open", "name" to x)
         },
         Rule("(?:switch to|change to|go to|open|load|show|use) (?:the |my )?(.+?) (?:layout|screen)") { (x), here ->
-            switch(x, here) ?: one("screen_switch", "name" to x)
+            switch(x, here) ?: one("layout_open", "name" to x)
         },
         Rule("(?:play|resume|unpause)(?: (?:the |my )?(?:music|song|playback|it))?") { _, here -> media("play", null, here) },
         Rule("(?:pause|(?:pause|stop) (?:the |my )?(?:music|song|playback|playing|it))") { _, here -> media("pause", null, here) },
@@ -118,9 +138,9 @@ internal object LocalCommands {
         Rule("$PUT (.+?) (?:to the |on the )?(left|right) of (.+)") { (x, side, y), _ -> place(x, y, SIDES.getValue(side)) },
         Rule("$PUT (.+?) (above|below) (.+)") { (x, side, y), _ -> place(x, y, SIDES.getValue(side)) },
         Rule("$PUT (.+?) (?:on|at|to|in) (?:the )?(left|right|top|bottom)(?: side| half)?") { (x, side), _ ->
-            place(x, side, SIDES.getValue(side))
+            one("window_place", "app" to x, "side" to SIDES.getValue(side), names = listOf(RefKind.CONTENT to x))
         },
-        Rule("close (.+)") { (x), _ -> one("layout_close", "pane" to x, names = listOf(RefKind.PANE to x)) },
+        Rule("close (.+)") { (x), _ -> one("window_close", "window" to x, names = listOf(RefKind.OPEN to x)) },
         Rule("$GO (.+)") { (x), here -> go(x, here) },
         Rule("(?:switch|change) to (.+)") { (x), here -> open(x, here) },
         Rule("(?:open|show|launch|start|add|bring up) (?:me )?(.+)") { (x), here -> open(x, here) },
@@ -204,7 +224,7 @@ internal object LocalCommands {
         val name = match.groupValues[1].ifEmpty { match.groupValues[2] }
         if (JOINED.containsMatchIn(name)) return null
         val saved = screens.singleOrNull { same(it, name) } ?: return null
-        return Step("screen_switch", obj("name" to saved))
+        return Step("layout_open", obj("name" to saved))
     }
 
     private val UNFINISHED = Regex("[?:;\u2026\"]|\\.\\.|[,\u2013\u2014-]\\s*$")
@@ -216,7 +236,7 @@ internal object LocalCommands {
     suspend fun exact(text: String, around: Around): Step? {
         if (UNFINISHED.containsMatchIn(text)) return null
         val t = plain(text).replace(POLITE, "").trim()
-        if (UNDO.matches(t)) return if (around.cutShort) null else Step("layout_undo", obj())
+        if (UNDO.matches(t)) return if (around.cutShort) null else Step("undo", obj())
         TRANSPORTS.firstOrNull { it.whole.matches(t) }?.let {
             if (around.chosen && VAGUE.matches(t) || !around.player(it.action)) return null
             return Step("media_control", obj("action" to it.action))

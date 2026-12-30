@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
 import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
 import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
@@ -50,8 +51,9 @@ object VehicleBridge {
 /**
  * Runs automation actions by editing the screen through the one [dev.quantumbagel.autobahn.core.edit.ScreenEditor].
  *
- * - `open_app` (`package`, optional `label`, `mode`): adds a pane for the app unless it is already on screen. When its
- *   window is minimized, that window is restored as it is (`mode` is for a new pane).
+ * - `open_app` (`package`, optional `label`, `mode`): goes to the app as a tap on it does ([DashboardHost.going]) unless it is already on
+ *   screen: to the set that has it, or into a window beside the others, also when the set is full. A window that an earlier version
+ *   minimized is restored as it is (`mode` is for an app that isn't open).
  * - `switch_screen` (`name`): switches to a saved screen.
  * - `previous_screen`: switches back to the saved screen shown before this one ([previousScreen]).
  * - `full_screen` (`package`, optional `label`): shows that app's window alone; `exit_full_screen` puts it back.
@@ -91,7 +93,7 @@ class ScreenEditorActionExecutor(
     private suspend fun run(action: ActionSpec, requestId: String): ActionResult {
         val h = host()
         val editor = h.editor
-        // The app the edit puts on screen: in a new pane, or in the minimized one it restores.
+        // The app the edit puts on screen: in a new window, in its own in another set, or in the minimized one it restores.
         var app: PaneContent.App? = null
         val op = when (action.command) {
             OPEN_APP -> {
@@ -109,8 +111,9 @@ class ScreenEditorActionExecutor(
                         HostingMode.entries.firstOrNull { it.name.equals(m, ignoreCase = true) }
                     } ?: HostingMode.SHORTCUT
                     val added = PaneContent.App(pkg, mode, action.parameters["label"])
-                    app = added
-                    EditOp.AddPane(added)
+                    val going = checkNotNull(h.going(added)) { "it is not on screen" }
+                    app = editor.live.openPanes.map { it.content }.filterIsInstance<PaneContent.App>().firstOrNull { it.packageName == pkg } ?: added
+                    going.op
                 }
             }
 
@@ -148,8 +151,8 @@ class ScreenEditorActionExecutor(
             is EditResult.Committed -> {
                 val shortcut = app != null && app.mode != HostingMode.EMBEDDED
                 if (shortcut) {
-                    // The one pane added or restored.
-                    r.affectedPanes.forEach { editor.report(r.requestId, it, PaneObservation.Appeared) }
+                    r.affectedPanes.filter { (editor.live.layout.content(it) as? PaneContent.App)?.mode != HostingMode.EMBEDDED }
+                        .forEach { editor.report(r.requestId, it, PaneObservation.Appeared) }
                 }
                 when (val outcome = observe(h, r)) {
                     is EditOutcome.PaneFailed -> ActionResult.Failed(
@@ -162,6 +165,8 @@ class ScreenEditorActionExecutor(
 
                     else -> if (shortcut && op is EditOp.RestorePane) {
                         ActionResult.Partial("${shown(app)} is back on your layout as ${withArticle(app.presentation.words)}.")
+                    } else if (op is EditOp.VisitSet) {
+                        ActionResult.Done("${shown(app)} was open in another set, which is on screen now.")
                     } else if (shortcut) {
                         ActionResult.Partial(
                             "${shown(app)} was placed as a shortcut because App windows is off or unavailable.",

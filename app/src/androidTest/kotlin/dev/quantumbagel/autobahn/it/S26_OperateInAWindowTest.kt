@@ -155,7 +155,7 @@ class S26_OperateInAWindowTest {
                 scripted.finished && assistant.runtime.session?.lastOutcome != null
             }
             val outcome = checkNotNull(assistant.runtime.session?.lastOutcome)
-            assertEquals(listOf("layout_place"), outcome.executions.map { it.tool })
+            assertEquals(listOf("window_place"), outcome.executions.map { it.tool })
             Device.await("Brave actually has an interactive window", 30_000) {
                 (Device.home.document?.layout?.content(pane) as? PaneContent.App)?.packageName == BRAVE &&
                     Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE
@@ -274,9 +274,9 @@ class S26_OperateInAWindowTest {
             val field = nodes.firstOrNull { "\"type\"" in it["fields"].toString() }
             typed = typed || WORDS in field.toString()
             val call = when {
-                browser && results.isEmpty() -> "layout_place" to obj("content" to "app:$BRAVE", "replace" to "p1")
+                browser && results.isEmpty() -> "window_place" to obj("app" to "app:$BRAVE", "instead_of" to "p1")
                 browser -> null
-                results.isEmpty() -> "layout_place" to obj("content" to "app:${Device.CLOCK_APP}", "beside" to PROBE, "side" to "end")
+                results.isEmpty() -> "window_place" to obj("app" to "app:${Device.CLOCK_APP}", "beside" to PROBE, "side" to "right")
                 screen == null -> "app_action" to obj("op" to "inspect", "app" to PROBE)
                 typed || field == null || steps.size > MAX_STEPS -> null
                 else -> "app_action" to obj(

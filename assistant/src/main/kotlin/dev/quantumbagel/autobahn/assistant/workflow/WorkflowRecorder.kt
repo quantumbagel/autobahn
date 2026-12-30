@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.assistant.json.long
 import dev.quantumbagel.autobahn.assistant.json.str
 import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
-import dev.quantumbagel.autobahn.assistant.tool.SizeStep
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tools.InAppActions
@@ -109,6 +108,8 @@ internal class WorkflowRecorder {
     private fun expect(tool: String, args: ToolArgs, screen: ScreenView?): Check? {
         if (tool in READS) return { _, _ -> true }
         if (REFERENCES.any { args.string(it) != null && args.resolved(it) == null }) return null
+        // A step says nothing of a display: it is played back on the one that is asked from.
+        if (args.display?.other == true) return null
         if (tool == "app_action" && args.string("op") == "finish") return finish()
         if (screen == null || left?.let { screen.isStill(it) } == false) return null
         if (tool == "app_action") return when (args.string("op")) {
@@ -119,28 +120,29 @@ internal class WorkflowRecorder {
         // From looking at the app until what is done in it is a step, nothing else may change.
         if (midway) return null
         return when (tool) {
-            "layout_place" -> place(args, screen)
-            "layout_swap" -> swap(args, screen)
-            "layout_resize" -> resize(args, screen)
-            "layout_close" -> args.pane("pane")?.let { onPane(WorkflowOp.CLOSE, it, screen) }
-            "layout_fullscreen" ->
-                if (args.bool("restore") == true) edit(WorkflowStep(WorkflowOp.RESTORE), screen)
-                else (args.pane("pane") ?: screen.focusedOrOnly())?.let { onPane(WorkflowOp.FULLSCREEN, it, screen) }
+            "window_place" -> place(args, screen)
+            "window_change" -> when (val action = args.string("action")?.lowercase()) {
+                "swap" -> swap(args, screen)
+                "bigger", "smaller" -> (args.pane("window") ?: screen.focusedOrOnly())?.let { onPane(WorkflowOp.RESIZE, it, screen, action) }
+                "full_screen" -> (args.pane("window") ?: screen.focusedOrOnly())?.let { onPane(WorkflowOp.FULLSCREEN, it, screen) }
+                "exit_full_screen" -> if (screen.fullscreen == null) null else edit(WorkflowStep(WorkflowOp.RESTORE), screen)
+                else -> null
+            }
 
-            "screen_switch" -> switch(args, screen)
+            "window_close" -> args.pane("window")?.let { onPane(WorkflowOp.CLOSE, it, screen) }
+            "layout_open" -> switch(args, screen)
             else -> null
         }
     }
 
     private fun place(args: ToolArgs, screen: ScreenView): Check? {
-        val content = args.content("content") ?: return null
+        val content = args.content("app") ?: return null
         val target = reference(content.content) ?: return null
         val showing = screen.panes.filter { reference(it.content) == target }.map { it.id }
         if (showing != listOfNotNull(content.existingPane)) return null
-        val side = args.string("side")?.lowercase()
-        if (side != null && Side.entries.none { it.name.lowercase() == side }) return null
+        val side = args.string("side")?.lowercase()?.let { KEPT_SIDES[it] ?: return null }
 
-        val replace = args.pane("replace")
+        val replace = args.pane("instead_of")
         val beside = args.pane("beside")
         val step = when {
             replace != null -> {
@@ -153,30 +155,18 @@ internal class WorkflowRecorder {
                 WorkflowOp.PLACE, target, screen.reference(beside) ?: return null, side ?: Side.END.name.lowercase(),
             )
 
-            // Restored to its own place: the tool does not use a side here.
-            showing.isNotEmpty() -> WorkflowStep(WorkflowOp.PLACE, target)
             else -> WorkflowStep(WorkflowOp.PLACE, target, option = side.orEmpty())
         }
-        return edit(step, screen, "content" to target)
+        return edit(step, screen, "app" to target)
     }
 
     private fun swap(args: ToolArgs, screen: ScreenView): Check? {
-        val first = args.pane("first") ?: return null
-        val second = args.pane("second") ?: screen.oppositeOf(first) ?: return null
+        val first = args.pane("window") ?: screen.focusedOrOnly() ?: return null
+        val second = args.pane("with") ?: screen.oppositeOf(first) ?: return null
         val step = WorkflowStep(
             WorkflowOp.SWAP, screen.reference(first) ?: return null, screen.reference(second) ?: return null,
         )
-        return edit(step, screen, "first" to first.value, "second" to second.value)
-    }
-
-    private fun resize(args: ToolArgs, screen: ScreenView): Check? {
-        val pane = args.pane("pane") ?: screen.focusedOrOnly() ?: return null
-        val size = when (args.step("direction")) {
-            SizeStep.BIGGER -> "bigger"
-            SizeStep.SMALLER -> "smaller"
-            null -> return null
-        }
-        return onPane(WorkflowOp.RESIZE, pane, screen, size)
+        return edit(step, screen, "window" to first.value, "with" to second.value)
     }
 
     private fun switch(args: ToolArgs, screen: ScreenView): Check? {
@@ -186,7 +176,7 @@ internal class WorkflowRecorder {
     }
 
     private fun onPane(op: WorkflowOp, pane: PaneId, screen: ScreenView, option: String = ""): Check? =
-        screen.reference(pane)?.let { edit(WorkflowStep(op, it, option = option), screen, "pane" to pane.value) }
+        screen.reference(pane)?.let { edit(WorkflowStep(op, it, option = option), screen, "window" to pane.value) }
 
     /**
      * One committed layout change, made to [screen] itself and to what [about] says, with every window seen to appear, that
@@ -336,12 +326,15 @@ internal class WorkflowRecorder {
         only { it.role == InAppActions.SEARCH && !it.behind && "click" in it.actions }?.takeIf { !it.asks }
 
     private companion object {
-        val READS = setOf("installed_apps", "layout_describe")
+        val READS = setOf("installed_apps", "windows_describe")
 
         /** Arguments the session resolves. One that is there and was not resolved is never guessed at. */
-        val REFERENCES = listOf("content", "beside", "replace", "first", "second", "pane", "direction", "app")
+        val REFERENCES = listOf("app", "beside", "instead_of", "window", "with", "pane", "display")
 
-        /** Not "minimized": then a window the step was about went off screen while it was awaited. */
+        /** The side a tool takes, and how a step has always kept it. */
+        val KEPT_SIDES = mapOf("left" to "start", "right" to "end", "top" to "top", "bottom" to "bottom")
+
+        /** Not "put_away": then a window the step was about went off screen while it was awaited. */
         val SETTLED = setOf("all_appeared", "nothing_to_observe")
 
         fun reference(content: PaneContent): String? = when (content) {

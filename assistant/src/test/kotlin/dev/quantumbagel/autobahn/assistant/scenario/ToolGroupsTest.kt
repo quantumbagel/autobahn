@@ -50,7 +50,7 @@ class ToolGroupsTest {
         assertEquals("a follow-up says nothing of what it is about", rules, ask("and only once a day"))
 
         // The name of something they made, in a language nothing here knows.
-        assertTrue("screen_switch" in ask("prze\u0142\u0105cz na dojazd"))
+        assertTrue("layout_open" in ask("prze\u0142\u0105cz na dojazd"))
         assertFalse("place_hours" in provider.tools)
         assertTrue("found places can be compared at once", "places_compare" in ask("gardens in Columbus?", "places_search"))
 
@@ -58,7 +58,7 @@ class ToolGroupsTest {
         assertEquals("a new conversation", first, ask("hello"))
         r.session.localFirst = true
         r.session.submit(UserInput.Typed("switch to my Dojazd layout"))
-        assertTrue("what the phone did by itself was talked about too", "screen_delete" in ask("now get rid of it"))
+        assertTrue("what the phone did by itself was talked about too", "layout_manage" in ask("now get rid of it"))
     }
 
     @Test
@@ -112,7 +112,7 @@ class ToolGroupsTest {
 
     @Test
     fun withSixtyToolsARequestStaysSmallAndTheGroupUnusedForLongestLeavesFirst() = runTest {
-        val topics = listOf("messages", "calendar", "timers", "weather", "lists", "calls")
+        val topics = listOf("messages", "calendar", "news", "timers", "weather", "lists", "calls")
         val more = topics.flatMap { t -> (1..5).map { example("${t}_$it", ToolGroup(t, "read and change $t", t)) } }
         val provider = ScriptedProvider()
         val r = rig(provider = provider, extraTools = more)

@@ -5,17 +5,17 @@ import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
-import dev.quantumbagel.autobahn.assistant.tools.LayoutFullscreenTool
-import dev.quantumbagel.autobahn.assistant.tools.LayoutPlaceTool
-import dev.quantumbagel.autobahn.assistant.tools.LayoutUndoTool
 import dev.quantumbagel.autobahn.assistant.tools.MediaControlTool
+import dev.quantumbagel.autobahn.assistant.tools.UndoTool
+import dev.quantumbagel.autobahn.assistant.tools.WindowChangeTool
+import dev.quantumbagel.autobahn.assistant.tools.WindowPlaceTool
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** A host may wrap the built-in placement tool to enforce its own app-window policy. */
 interface LivePlacementWrapper : Tool {
-    val placement: LayoutPlaceTool?
+    val placement: WindowPlaceTool?
 }
 
 /** A closed subset of the built-ins, not a projection of provider or extension metadata. */
@@ -60,18 +60,18 @@ internal class LiveControl private constructor(
                     args.takeIf { ("app" !in it || it.text("app") != null) && it.text("action") in actions }
                 })
 
-            val fullscreen = registry["layout_fullscreen"]
-            if (fullscreen is LayoutFullscreenTool && hasDashboard) add(
+            val change = registry["window_change"]
+            if (change is WindowChangeTool && hasDashboard) add(
                 LiveControl(
-                    "layout_fullscreen", fullscreen, "Show one pane full screen, or restore the layout.",
+                    "full_screen", change, "Show one window full screen, or bring the others back.",
                     obj(
-                        "pane" to obj(
+                        "window" to obj(
                             "type" to "STRING",
-                            "description" to "Pane reference; defaults to the focused pane."
+                            "description" to "Window reference; defaults to the one in use."
                         ),
                         "restore" to obj(
                             "type" to "BOOLEAN",
-                            "description" to "True to exit full screen. Omit pane then."
+                            "description" to "True to exit full screen. Omit window then."
                         ),
                     ),
                     emptyList(),
@@ -79,24 +79,25 @@ internal class LiveControl private constructor(
                     val restore = (args["restore"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
                     when {
                         "restore" in args && restore == null -> null
-                        "pane" in args && (restore == true || args.text("pane") == null) -> null
-                        else -> args
+                        "window" in args && (restore == true || args.text("window") == null) -> null
+                        restore == true -> obj("action" to "exit_full_screen")
+                        else -> JsonObject(args.filterKeys { it == "window" } + obj("action" to "full_screen"))
                     }
                 })
 
-            val undo = registry["layout_undo"]
-            if (undo is LayoutUndoTool && hasDashboard) add(
+            val undo = registry["undo"]
+            if (undo is UndoTool && hasDashboard) add(
                 LiveControl(
                     "undo", undo, "Undo everything the user's last request changed. Call it once for \"undo that\".",
                     obj(), emptyList(),
                 ) { it })
 
-            val place = registry["layout_place"]
-            if ((place is LayoutPlaceTool || (place is LivePlacementWrapper && place.placement != null)) &&
+            val place = registry["window_place"]
+            if ((place is WindowPlaceTool || (place is LivePlacementWrapper && place.placement != null)) &&
                 hasApps && hasDashboard
             ) add(
                 LiveControl(
-                    "open_app", place, "Add an installed app to the dashboard without interacting with it.",
+                    "open_app", place, "Open an installed app in a window, or go to the set it is open in, without interacting with it.",
                     obj(
                         "app" to obj(
                             "type" to "STRING",
@@ -105,7 +106,7 @@ internal class LiveControl private constructor(
                     ),
                     listOf("app"),
                 ) { args ->
-                    args.text("app")?.takeIf(packageId::matches)?.let { obj("content" to "app:$it") }
+                    args.text("app")?.takeIf(packageId::matches)?.let { obj("app" to "app:$it") }
                 })
         }
     }

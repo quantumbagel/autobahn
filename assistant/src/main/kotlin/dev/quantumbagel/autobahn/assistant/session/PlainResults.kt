@@ -104,7 +104,7 @@ object PlainResults {
         ConsequenceKind.APPROVE_AUTOMATION -> "Approve the automation?"
         ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.DELETE_AUTOMATION, ConsequenceKind.DELETE_CONTENT -> "Delete it?"
         ConsequenceKind.REPLACE_NAMED_SCREEN -> "Replace the saved layout?"
-        ConsequenceKind.RESET_LAYOUT -> "Close everything and reset the layout?"
+        ConsequenceKind.RESET_LAYOUT -> "Close everything and start over?"
         ConsequenceKind.SEND_MESSAGE -> "Send the message?"
         ConsequenceKind.SPEND_MONEY -> "Go on to a step that can cost money?"
         ConsequenceKind.REMEMBER_PREFERENCE -> "Remember that?"

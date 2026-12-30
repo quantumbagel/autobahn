@@ -32,7 +32,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
-import dev.quantumbagel.autobahn.assistant.tool.WINDOW_MINIMIZED
+import dev.quantumbagel.autobahn.assistant.tool.WINDOW_AWAY
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -466,7 +466,7 @@ class AppActionTool(
         }
         behindLock(ctx)?.let { return null to it }
         if (view.pane(pane)?.minimized == true) {
-            return null to ctx.result(this, ResultStatus.REJECTED, WINDOW_MINIMIZED)
+            return null to ctx.result(this, ResultStatus.REJECTED, WINDOW_AWAY)
         }
         // An app that was just opened gets a moment to appear. One the mechanism cannot see is refused with the reason.
         val token = control.awaitWindow(pane)

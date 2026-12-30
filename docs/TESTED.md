@@ -57,6 +57,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 
 - **App windows on the tablet.** All three apps opened 3 out of 3 times. Moonfin and Google Maps restarted when closed and
   reopened; Amazon Music kept running. Nobody tapped, typed or played anything in them.
+- **Sets, the other display and the window buttons through the assistant** have only run with scripted models and test doubles. No device yet.
 - **Assistant by voice.** Nine turns on the tablet mostly missed their goal, and some replies claimed work that hadn't
   happened. We've changed it since but haven't repeated those turns; they're the [baseline][e26].
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's

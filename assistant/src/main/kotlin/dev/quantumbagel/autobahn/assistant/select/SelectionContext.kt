@@ -101,8 +101,8 @@ class SelectionContext(private val maxSets: Int = MAX_SETS) : SelectionView {
 
             is Selection.Pane -> if (screen != null) {
                 val pane = screen.pane(target.pane)
-                    ?: return SelectOutcome.Refused("That window is no longer on your layout.")
-                if (pane.minimized) return SelectOutcome.Refused("That window is minimized.")
+                    ?: return SelectOutcome.Refused("That window isn't on screen anymore.")
+                if (pane.minimized) return SelectOutcome.Refused("That window is put away.")
             }
         }
         current = target

@@ -38,38 +38,45 @@ above.
 
 ## Fewer tools at once
 
-Since 2026-12-30 a request declares about 15 tools that most requests need, plus the
-[groups](../assistant/README.md#which-tools-a-request-declares) the conversation is about. Before, it declared all 36. Measured that day: the
-requests of all 45 live tasks in every wording, with scripted moves, counted with OpenAI's `o200k` tokenizer. Other models count
-differently. No model was asked, so this shows size and not whether a model chooses better.
+Since 2026-12-30 a request declares the tools that most requests need, plus the
+[groups](../assistant/README.md#which-tools-a-request-declares) the conversation is about. Before, it declared all 36. Later that day 18 tools
+for windows, layouts and look became 11, although sets, the other display and the window buttons were added. That leaves 26 tools, 13 of them
+in every request.
 
-| Input tokens | All tools | Groups |
-| --- | ---: | ---: |
-| Tool declarations, smallest | 5,333 | 2,699 |
-| Tool declarations, largest | 5,333 | 3,358 |
-| Instructions | 620 | 446 |
-| First request, median | 6,125 | 3,318 |
-| Any request, median | 6,310 | 3,528 |
-| Whole task, median | 12,471 | 7,035 |
+Measured that day: the requests of the same 45 live tasks in every wording, with scripted moves, counted with OpenAI's `o200k` tokenizer. Other
+models count differently. No model was asked, so this shows size and not whether a model chooses better.
 
-| Task | All tools: requests, tokens | Groups: requests, tokens |
-| --- | ---: | ---: |
-| "Why do leaves turn red in autumn?" | 1, 6,111 | 1, 3,303 |
-| "Take me to work." | 2, 12,386 | 2, 6,770 |
-| "I'm off to work, give me the Commute arrangement." | 2, 12,459 | 2, 7,785 |
-| "Open PodCatch whenever I park." | 2, 12,509 | 2, 8,211 |
-| "Play Chlorine in Tunes." | 3, 19,110 | 2, 6,801 |
-| Find a garden, then go to the one that closes later | 5, 34,905 | 5, 21,853 |
+| Input tokens | All 36 tools | Groups | Groups, and 11 window tools |
+| --- | ---: | ---: | ---: |
+| Tools declared | 36 | 16 to 21 | 14 to 17 |
+| Tool declarations, smallest | 5,333 | 2,699 | 2,583 |
+| Tool declarations, largest | 5,333 | 3,358 | 3,242 |
+| Instructions | 620 | 446 | 480 |
+| First request, median | 6,125 | 3,318 | 3,221 |
+| Any request, median | 6,310 | 3,528 | 3,434 |
+| Whole task, median | 12,471 | 7,035 | 6,779 |
+
+With the 12 tasks about sets and the other display, 57 in all, the medians are 3,225, 3,414 and 6,724.
+
+| Task | All 36 tools: requests, tokens | Groups | Groups, and 11 window tools |
+| --- | ---: | ---: | ---: |
+| "Why do leaves turn red in autumn?" | 1, 6,111 | 1, 3,303 | 1, 3,175 |
+| "Take me to work." | 2, 12,386 | 2, 6,770 | 2, 6,592 |
+| "I'm off to work, give me the Commute arrangement." | 2, 12,459 | 2, 7,785 | 2, 7,163 |
+| "Open PodCatch whenever I park." | 2, 12,509 | 2, 8,211 | 2, 8,033 |
+| "Play Chlorine in Tunes." | 3, 19,110 | 2, 6,801 | 2, 6,623 |
+| Find a garden, then go to the one that closes later | 5, 34,905 | 5, 21,853 | 5, 21,384 |
+| "I want Waymark Maps and Tunes together, in a set of their own." | not possible | not possible | 2, 6,731 |
 
 "Play Chlorine" also saves a request, because `media_control` takes a name and searches by itself.
 
-**With 60 tools** (made-up ones about as long as ours, in groups of four or five):
+**With 60 tools** (ours, and copies of them under other names in groups of five):
 
 | Request | All tools | Groups | Tools declared |
 | --- | ---: | ---: | ---: |
-| "Pause the music" | 10,511 | 3,387 | 16 |
-| After a second topic | 10,530 | 4,251 | 21 |
-| After five topics or more | 10,610 | 5,829 | 29 |
+| "Pause the music" | 10,380 | 3,270 | 14 |
+| After a second topic | about the same | 3,940 | 19 |
+| After five topics or more | about the same | up to 5,987 | 29 |
 
 It levels off there, because a group leaves once there would be more than 30 tools.
 
@@ -79,7 +86,7 @@ It levels off there, because a group leaves once there would be more than 30 too
   the word lists.
 - A group that comes changes the tool list, so a service that caches the start of a request reads that request again in full. After that the list
   stays the same.
-- Six of the tools that are always there each explain `base_revision` in about 40 tokens.
+- `base_revision` isn't declared any more. Only what the phone understood by itself names the revision it was meant for.
 
 ## One request
 

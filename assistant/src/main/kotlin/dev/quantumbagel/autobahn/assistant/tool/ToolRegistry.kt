@@ -66,7 +66,7 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
         internal fun declare(name: String, description: String, params: List<Param>): ToolDeclaration {
             val properties = params.associate { p ->
                 val text = when {
-                    p.ref == RefKind.NONE -> p.description
+                    p.ref.accepts.isEmpty() -> p.description
                     p.orName -> "${p.description} Accepts a name, or ${p.ref.accepts}."
                     else -> "${p.description} Accepts ${p.ref.accepts}."
                 }

@@ -305,11 +305,13 @@ internal class ToolRunner(
     private fun unresolved(call: Call, tool: Tool, raw: JsonObject, resolved: MutableMap<String, Resolved>): ToolExecution? {
         val errand = call.errand
         var anchor: PaneId? = null
-        for (p in tool.params) {
+        var at: DashboardHost? = null
+        // The display first: the others are about what is on it.
+        for (p in tool.params.sortedBy { it.ref != RefKind.DISPLAY }) {
             if (p.ref == RefKind.NONE) continue
             val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
             if (p.orName && !errand.resolver.pointsAtItem(text)) continue
-            when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
+            when (val r = errand.resolver.resolve(p.ref, text, anchor, at)) {
                 is Resolution.Ok -> {
                     val value = r.value
                     // The conversational resolver folds case. Direct placement must match the installed ID exactly.
@@ -321,6 +323,7 @@ internal class ToolRunner(
                     }
                     resolved[p.name] = value
                     if (value is Resolved.Pane) anchor = value.pane
+                    if (value is Resolved.Display) at = value.host
                     if (value is Resolved.Item) {
                         errand.selection.select(Selection.Item(value.set.resultId, value.item.id), SelectedBy.VOICE)
                     }
@@ -330,7 +333,7 @@ internal class ToolRunner(
                     ResultStatus.NEEDS_CLARIFICATION, r.question, r.candidates, r.stale, outsideWords = r.outsideWords,
                 )
 
-                is Resolution.Invalid -> return call.ended(ResultStatus.REJECTED, r.reason)
+                is Resolution.Invalid -> return call.ended(ResultStatus.REJECTED, r.reason, outsideWords = r.outsideWords)
             }
         }
         return null
@@ -425,6 +428,7 @@ internal class ToolRunner(
         override val requestId: String = errand.requestId(request.id)
         override val nowMs: Long get() = clock.nowMillis()
         override val userText: String get() = if (by == Asker.SCHEDULED) "" else errand.words
+        override val chosenIn: Long? get() = if (by == Asker.TURN) errand.id else null
         override val read: Set<OutsideText> get() = given?.strangers.orEmpty()
         override val selection: SelectionView get() = errand.selection
         override val permissions: PermissionView get() = this@ToolRunner.permissions

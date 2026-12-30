@@ -155,26 +155,30 @@ internal class WorkflowRunner(
                     screen.showing(step.target).isNotEmpty() -> untouched("What it adds is already open in a window.")
                     else -> screen.missing(step.other)
                         ?: (if (screen.showing(step.other).single().visible) null else untouched(HIDDEN))
-                        ?: edit(step, screen, "layout_place", "content" to step.target, "replace" to screen.id(step.other))
+                        ?: edit(step, screen, "window_place", "app" to step.target, "instead_of" to screen.id(step.other))
                 }
 
                 WorkflowOp.SWAP -> screen.missing(step.target) ?: screen.missing(step.other) ?: screen.covered()
-                    ?: edit(step, screen, "layout_swap", "first" to screen.id(step.target), "second" to screen.id(step.other))
+                    ?: edit(step, screen, "window_change", "action" to "swap", "window" to screen.id(step.target), "with" to screen.id(step.other))
 
                 WorkflowOp.RESIZE -> screen.missing(step.target) ?: screen.covered()
-                    ?: edit(step, screen, "layout_resize", "pane" to screen.id(step.target), "direction" to step.option)
+                    ?: edit(step, screen, "window_change", "action" to step.option, "window" to screen.id(step.target))
 
                 WorkflowOp.CLOSE -> screen.missing(step.target, mayBeMinimized = true)
-                    ?: edit(step, screen, "layout_close", "pane" to screen.id(step.target))
+                    ?: edit(step, screen, "window_close", "window" to screen.id(step.target))
 
                 WorkflowOp.FULLSCREEN -> screen.missing(step.target, mayBeMinimized = true)
-                    ?: edit(step, screen, "layout_fullscreen", "pane" to screen.id(step.target))
+                    ?: edit(step, screen, "window_change", "action" to "full_screen", "window" to screen.id(step.target))
 
-                WorkflowOp.RESTORE -> edit(step, screen, "layout_fullscreen", "restore" to true)
+                WorkflowOp.RESTORE ->
+                    // The tool would bring back what was put away otherwise, and that is not what was kept.
+                    if (screen.fullscreen == null) untouched("No window is full screen.")
+                    else edit(step, screen, "window_change", "action" to "exit_full_screen")
+
                 WorkflowOp.SCREEN -> {
                     val name = savedScreen(screen.namedScreens, step.target)
                     if (name == null) untouched("That layout isn't saved anymore.")
-                    else edit(step, screen, "screen_switch", "name" to name)
+                    else edit(step, screen, "layout_open", "name" to name)
                 }
 
                 WorkflowOp.TYPE -> inApp(step.target, screen, NOT_FINISHED) { app, window, looked -> enter(app, window, looked) }
@@ -192,16 +196,16 @@ internal class WorkflowRunner(
                 if (existing?.minimized == true) return untouched(MINIMIZED)
                 // A new window ends full screen; one that is only moved would be moved out of sight.
                 return screen.missing(step.other) ?: (if (existing == null) null else screen.covered()) ?: edit(
-                    step, screen, "layout_place", "content" to step.target, "beside" to screen.id(step.other),
-                    "side" to step.option.ifEmpty { null },
+                    step, screen, "window_place", "app" to step.target, "beside" to screen.id(step.other), "side" to SIDES[step.option],
                 )
             }
             return when {
                 existing == null ->
-                    edit(step, screen, "layout_place", "content" to step.target, "side" to step.option.ifEmpty { null })
-                // The tool would leave it, or put it back, where it was, and that is not what the step says.
-                step.option.isNotEmpty() -> untouched("That window is already open and can't be moved to a side by itself.")
-                existing.minimized -> edit(step, screen, "layout_place", "content" to step.target)
+                    edit(step, screen, "window_place", "app" to step.target, "side" to SIDES[step.option])
+                existing.minimized -> edit(step, screen, "window_place", "app" to step.target)
+                step.option.isNotEmpty() -> screen.covered()
+                    ?: if (screen.arrangement.spans(existing.id, Side.valueOf(step.option.uppercase()))) null
+                    else edit(step, screen, "window_place", "app" to step.target, "side" to SIDES[step.option])
                 existing.visible -> null
                 else -> untouched(HIDDEN)
             }
@@ -361,16 +365,19 @@ internal class WorkflowRunner(
         val FINISH = obj("op" to "finish")
 
         /** Arguments a layout tool repeats in its facts. */
-        val SUBJECTS = setOf("content", "pane", "first", "second", "name")
+        val SUBJECTS = setOf("app", "window", "with", "name")
 
-        /** As for the recorder: "pending" and "minimized" were not seen to work. */
+        /** A step's side as the tool takes it. */
+        val SIDES = mapOf("start" to "left", "end" to "right", "top" to "top", "bottom" to "bottom")
+
+        /** As for the recorder: "pending" and "put_away" were not seen to work. */
         val SETTLED = setOf("all_appeared", "nothing_to_observe")
 
         const val CHANGED = "The layout or display changed meanwhile."
         const val CHANGED_SINCE = "The layout or display changed meanwhile, so I couldn't confirm the step."
         const val NOT_IN_FULL = "The layout changed, but I couldn't confirm the whole step."
         const val AMBIGUOUS = "More than one window matches."
-        const val MINIMIZED = "A window it needs is minimized."
+        const val MINIMIZED = "A window it needs is put away."
         const val HIDDEN = "That window is behind a full-screen window."
         const val COVERED = "A window is full screen, so the change couldn't be checked."
         const val NOT_ALLOWED = "The assistant isn't allowed to control that app."
@@ -393,12 +400,10 @@ internal class WorkflowRunner(
         }
 
         fun toolOf(op: WorkflowOp): String = when (op) {
-            WorkflowOp.PLACE, WorkflowOp.REPLACE -> "layout_place"
-            WorkflowOp.SWAP -> "layout_swap"
-            WorkflowOp.RESIZE -> "layout_resize"
-            WorkflowOp.CLOSE -> "layout_close"
-            WorkflowOp.FULLSCREEN, WorkflowOp.RESTORE -> "layout_fullscreen"
-            WorkflowOp.SCREEN -> "screen_switch"
+            WorkflowOp.PLACE, WorkflowOp.REPLACE -> "window_place"
+            WorkflowOp.SWAP, WorkflowOp.RESIZE, WorkflowOp.FULLSCREEN, WorkflowOp.RESTORE -> "window_change"
+            WorkflowOp.CLOSE -> "window_close"
+            WorkflowOp.SCREEN -> "layout_open"
             WorkflowOp.TYPE, WorkflowOp.SEARCH -> APP_ACTION
         }
 
@@ -511,7 +516,8 @@ internal class WorkflowRunner(
 internal fun WorkflowStep.isSeen(before: ScreenView, after: ScreenView): Boolean {
     fun ScreenView.one(reference: String): PaneView? = panes.singleOrNull { it.descriptor == reference }
     val named = (before.panes + after.panes).filter { it.descriptor == target || it.descriptor == other }.map { it.id }.toSet()
-    fun ScreenView.rest() = panes.filter { it.id !in named }.map { Triple(it.id, it.content, it.minimized) }
+    // An empty window stands for "nothing is open", and goes with the first app.
+    fun ScreenView.rest() = panes.filter { it.id !in named && it.content != PaneContent.Empty }.map { Triple(it.id, it.content, it.minimized) }
     if (after.shape != before.shape || (op != WorkflowOp.SCREEN && after.rest() != before.rest())) return false
 
     val was = before.one(target)
@@ -531,7 +537,6 @@ internal fun WorkflowStep.isSeen(before: ScreenView, after: ScreenView): Boolean
         WorkflowOp.RESIZE -> arranged && was != null && now != null && now.id == was.id &&
             if (option == "bigger") now.area > was.area else now.area < was.area
 
-        // The last window is emptied instead.
         WorkflowOp.CLOSE -> was != null && (after.pane(was.id)?.content ?: PaneContent.Empty) == PaneContent.Empty
         WorkflowOp.FULLSCREEN -> was != null && now?.id == was.id && after.fullscreen == was.id
         WorkflowOp.RESTORE -> before.fullscreen != null && arranged

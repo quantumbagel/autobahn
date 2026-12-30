@@ -244,7 +244,8 @@ sealed interface EditResult {
 
     /**
      * The screen is now [revision] (saved, unless [temporary]). [affectedPanes] are the panes whose content must now
-     * appear; [ScreenEditor.outcome] resolves once the host has reported them.
+     * appear; [ScreenEditor.outcome] resolves once the host has reported them. [step]: one Undo takes it back. Going to
+     * another set and naming a layout are no steps.
      */
     data class Committed(
         override val requestId: String,
@@ -252,6 +253,7 @@ sealed interface EditResult {
         val temporary: Boolean,
         val affectedPanes: Set<PaneId>,
         val previousRevision: Long,
+        val step: Boolean = true,
     ) : EditResult
 }
 

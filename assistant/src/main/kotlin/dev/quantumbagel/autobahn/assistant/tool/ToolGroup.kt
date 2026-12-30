@@ -62,24 +62,35 @@ class ToolGroup(
         )
 
         val LAYOUTS = ToolGroup(
-            "layouts", "saved layouts: save, switch to, rename or delete one; close everything and start over",
-            "layout*", "arrangement*", "save this", "save it", "save the screen", "saved", "start over", "reset*",
-            "anordnung*", "speicher*", "zurucksetz*", "disposition*", "enregistre*", "reinitialis*", "disposicion*", "diseno*", "guarda*",
-            "restablec*", "disposizion*", "salva*", "ripristin*", "disposic*", "redefin*", "indeling*", "opslaan", "bewaar*",
+            "layouts", "saved layouts: save what is on screen under a name, open, rename or delete one",
+            "layout*", "arrangement*", "save this", "save it", "save the screen", "save these", "saved",
+            "anordnung*", "speicher*", "disposition*", "enregistre*", "disposicion*", "diseno*", "guarda*",
+            "disposizion*", "salva*", "disposic*", "indeling*", "opslaan", "bewaar*",
         )
 
         val WINDOWS = ToolGroup(
-            "windows", "move a window along a whole edge, minimize it or bring it back, retry a window that didn't appear",
-            "minimi*", "put away", "bring back", "hide", "restore*", "edge", "dock*", "try again", "retry", "didn't appear",
-            "ausblenden", "wiederherstell*", "rand", "masque*", "reduis*", "bord", "reessay*", "oculta*", "borde", "reintent*",
-            "nascond*", "bordo", "riprova*", "esconde*", "borda", "verberg*", "opnieuw",
+            "windows", "what is open and where; for the app in a window: go back in it, start it again after it failed, open it on the phone's own screen",
+            "have open*", "is open here", "what's open", "what is open", "apps are open", "windows are open", "apps open", "on my screen", "on the screen",
+            "on screen", "try again", "retry", "didn't appear", "didn't open", "won't open", "go back in*", "go back one", "step back", "back one step",
+            "on my phone", "on the phone",
+            "ist offen", "sind offen", "geoffnet", "habe ich offen", "auf dem bildschirm", "nochmal", "noch mal", "erneut", "geh zuruck", "gehe zuruck",
+            "auf dem handy", "auf meinem handy", "auf dem telefon", "auf meinem telefon",
+            "est ouvert*", "sont ouvert*", "applis ouvertes", "a l'ecran", "sur l'ecran", "reessa*", "reviens en arriere", "retourne en arriere",
+            "sur mon telephone", "sur le telephone",
+            "tengo abiert*", "esta abiert*", "estan abiert*", "en pantalla", "en la pantalla", "reintent*", "intentalo de nuevo", "vuelve atras",
+            "en mi telefono", "en el telefono", "en mi movil", "en el movil",
+            "ho aperto", "e aperto", "sono apert*", "sullo schermo", "riprova*", "torna indietro", "sul mio telefono", "sul telefono",
+            "tenho abert*", "esta abert*", "estao abert*", "na tela", "no ecra", "tenta* de novo", "tente novamente", "volta* atras",
+            "no meu telefone", "no telefone", "no meu telemovel", "no telemovel", "no meu celular", "no celular",
+            "heb ik open", "staat er open", "staan er open", "op het scherm", "opnieuw", "ga terug in", "op mijn telefoon", "op de telefoon",
         )
 
         val LOOK = ToolGroup(
-            "look", "day or night theme, the edge Autobahn's own buttons are on, pinned apps",
-            "theme*", "dark*", "light mode", "day mode", "night mode", "contrast*", "pin", "pins", "pinned", "unpin*", "buttons", "edge",
-            "dunkel*", "helles", "tagmodus", "nachtmodus", "kontrast*", "anheft*", "anpinnen", "knopfe", "sombre", "clair", "epingl*",
-            "boutons", "oscuro", "claro", "tema", "botones", "scuro", "chiaro", "pulsanti", "escuro", "botoes", "donker*", "thema", "knoppen",
+            "look", "day or night theme, and the side of the display that the edge with the time and Autobahn's buttons is on",
+            "theme*", "dark*", "light mode", "day mode", "night mode", "contrast*", "buttons", "edge",
+            "dunkel*", "helles", "tagmodus", "nachtmodus", "kontrast*", "knopfe", "rand", "sombre", "clair",
+            "boutons", "bord", "oscuro", "claro", "tema", "botones", "borde", "scuro", "chiaro", "pulsanti", "bordo", "escuro", "botoes", "borda",
+            "donker*", "thema", "knoppen",
         )
 
         val AUTOMATIONS = ToolGroup(

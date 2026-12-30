@@ -23,13 +23,18 @@ import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
+import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.pane.PaneObservation
+import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
@@ -39,6 +44,7 @@ import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
+import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
@@ -199,6 +205,66 @@ class AssistantHost(
     private fun displayName(display: TalkSurfaceKind): String? =
         if (controller.carEditor == null) null else displayWords(display)
 
+    private fun kindOf(display: TalkSurfaceKind) = if (display == TalkSurfaceKind.CAR) DisplayKind.CAR else DisplayKind.PHONE
+
+    /** The display asked from as it is now: the phone, once the car is gone. */
+    private fun askedNow(): TalkSurfaceKind = if (editorOn(asked) == null) TalkSurfaceKind.PHONE else asked
+
+    /** Each display for whoever names it: an automation, or a request made on the other one. */
+    private val displays: Map<TalkSurfaceKind, DashboardHost> = TalkSurfaceKind.entries.associateWith { display ->
+        val onCar = display == TalkSurfaceKind.CAR
+        DashboardHost(
+            { checkNotNull(editorOn(display)) { "Home has not opened its editor" } }, registry, { profileOf(display) }, outcomes = watcher,
+            focus = { controller.stateOn(onCar).value.focusedApp },
+            showAgain = { pane, _ -> editorOn(display)?.let { controller.showAgain(it, pane) } },
+            display = { displayName(display) }, modeSwitch = { modeSwitchOn(display) },
+            isOpen = ::isOpen, lock = lockOn { display }, kind = { kindOf(display) }, other = { otherThan(display) },
+            memory = { controller.deskMemory(AppDisplay.of(onCar)) }, apps = { windowAppsOn(display) }, edited = controller::edited,
+        )
+    }
+
+    private fun otherThan(display: TalkSurfaceKind): DashboardHost? =
+        TalkSurfaceKind.entries.first { it != display }.takeIf { editorOn(it) != null }?.let(displays::getValue)
+
+    private fun isOpen(editor: ScreenEditor) = editor === controller.editor || editor === controller.carEditor
+
+    private fun modeSwitchOn(display: TalkSurfaceKind): ModeSwitch = { mode, requestId -> controller.setMode(display == TalkSurfaceKind.CAR, mode, requestId) }
+
+    /** Apps can go on in the car while the phone is locked. That opens them there, and leaves the phone as locked as it is. */
+    private fun lockOn(display: () -> TalkSurfaceKind) = object : PhoneLockPort {
+        override fun away(): PhoneAway? = when (phoneLock(display())) {
+            PhoneLock.OPEN -> null
+            PhoneLock.LOCKED -> PhoneAway.LOCKED
+            PhoneLock.ASLEEP -> PhoneAway.ASLEEP
+        }
+
+        override fun locked(): Boolean = phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
+    }
+
+    /** The buttons of the app windows on [display]. The assistant runs on the editor's worker, as they need. */
+    private fun windowAppsOn(display: TalkSurfaceKind): WindowApps? = editorOn(display)?.let { editor ->
+        val state = controller.stateOn(display == TalkSurfaceKind.CAR)
+        object : WindowApps {
+            override fun failed(): Set<PaneId> = state.value.appPanes.filterValues { it.state == PaneState.FAILED }.keys
+
+            override suspend fun retry(pane: PaneId): PaneObservation? {
+                controller.showAgain(editor, pane)
+                val slot = withTimeoutOrNull(ScreenEditor.OUTCOME_TIMEOUT_MILLIS) {
+                    state.map { it.appPanes[pane] }.first { it == null || it.state == PaneState.INTERACTIVE || it.state == PaneState.FAILED }
+                }
+                return when (slot?.state) {
+                    PaneState.INTERACTIVE -> PaneObservation.Appeared
+                    PaneState.FAILED -> PaneObservation.Failed(slot.reason ?: "It didn't appear.")
+                    else -> null
+                }
+            }
+
+            override fun back(pane: PaneId): Boolean = controller.goBack(editor, pane)
+
+            override fun openOnPhone(pane: PaneId): Boolean = controller.openOnPhone(editor, pane)
+        }
+    }
+
     private fun askFrom(display: TalkSurfaceKind) {
         if (asked == display) return
         asked = display
@@ -209,13 +275,8 @@ class AssistantHost(
     private fun executorOn(display: TalkSurfaceKind) = LiveHostingExecutor(
         ScreenEditorActionExecutor(
             previousScreen = { trails.getValue(display).previous },
-            setMode = { mode, requestId -> controller.setMode(display == TalkSurfaceKind.CAR, mode, requestId) },
-        ) {
-            DashboardHost(
-                checkNotNull(editorOn(display)) { "Home has not opened its editor" }, registry, { profileOf(display) },
-                outcomes = watcher,
-            )
-        },
+            setMode = modeSwitchOn(display),
+        ) { displays.getValue(display) },
         capability, unavailableWords, hostingWords,
     )
 
@@ -328,22 +389,17 @@ class AssistantHost(
             launcherApps = launcherApps?.let { apps -> { apps().map { ResolvedComponent(it.packageName, it.label) } } },
             units = { units().system },
             display = { displayName(asked) },
-            modeSwitch = {
-                val onCar = asked == TalkSurfaceKind.CAR
-                val switch: ModeSwitch = { mode, requestId -> controller.setMode(onCar, mode, requestId) }
-                switch
-            },
-            isOpen = { it === controller.editor || it === controller.carEditor },
+            modeSwitch = { modeSwitchOn(asked) },
+            isOpen = ::isOpen,
+            displayKind = { kindOf(askedNow()) },
+            otherDisplay = { otherThan(askedNow()) },
+            setMemory = { controller.deskMemory(AppDisplay.of(askedNow() == TalkSurfaceKind.CAR)) },
+            windowApps = { windowAppsOn(askedNow()) },
+            edited = controller::edited,
             savedPlaces = savedPlaces,
             player = player,
             ringing = ringing,
-            phoneLock = {
-                when (phoneLock(asked)) {
-                    PhoneLock.OPEN -> null
-                    PhoneLock.LOCKED -> PhoneAway.LOCKED
-                    PhoneLock.ASLEEP -> PhoneAway.ASLEEP
-                }
-            },
+            phoneLock = lockOn { asked },
             unreadable = ReadingSupport.NEVER,
         ),
     )

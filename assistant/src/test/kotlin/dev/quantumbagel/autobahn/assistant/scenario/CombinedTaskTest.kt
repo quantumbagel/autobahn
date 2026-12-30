@@ -38,7 +38,7 @@ class CombinedTaskTest {
     private fun script(app: String, appRef: String, artist: String) = ScriptedProvider(
         listOf(
             step(
-                call("layout_place", "content" to "tile:clock", "beside" to appRef, "side" to "start"),
+                call("window_place", "app" to "tile:clock", "beside" to appRef, "side" to "left"),
                 call("media_search", "app" to app, "query" to artist),
             ),
             ScriptedProvider.react { v ->
@@ -78,7 +78,7 @@ class CombinedTaskTest {
             r.session.submit(UserInput.Speech("Put Clock next to Tunes and search for Twenty One Pilots without playing anything."))
 
         assertEquals(out.report.toString(), TurnStatus.COMPLETED, out.status)
-        val place = out.exec("layout_place").result
+        val place = out.exec("window_place").result
         assertEquals(ResultStatus.OK, place.status)
         assertEquals(JsonPrimitive(r.editor.live.revision), place.facts["revision"])
         assertTrue(r.editor.live.revision > revisionBefore)
@@ -157,7 +157,7 @@ class CombinedTaskTest {
         val out = r.session.submit(UserInput.Typed("Clock beside Moonfin, and look up Velvet Compass"))
 
         assertEquals(out.report.toString(), TurnStatus.PARTIAL, out.status)
-        val place = out.exec("layout_place").result
+        val place = out.exec("window_place").result
         assertEquals(ResultStatus.REJECTED, place.status)
         assertEquals(JsonPrimitive("fit"), place.facts["stage"])
         assertTrue(place.message, place.message.contains("No room for Clock on Small car. Close Trip first."))
@@ -178,15 +178,15 @@ class CombinedTaskTest {
             r.session.submit(UserInput.Speech("Put Clock next to BigMusic and search for Twenty One Pilots without playing anything."))
 
         assertEquals(out.report.toString(), TurnStatus.PARTIAL, out.status)
-        assertEquals(ResultStatus.OK, out.exec("layout_place").result.status)
+        assertEquals(ResultStatus.OK, out.exec("window_place").result.status)
         val search = out.exec("media_search").result
         assertEquals(ResultStatus.UNSUPPORTED, search.status)
         assertTrue(search.items.isEmpty())
         assertTrue(search.message.contains("allow-listed callers"))
         assertTrue(out.reply.contains(search.message))
-        assertTrue(out.reply.contains(out.exec("layout_place").result.message))
+        assertTrue(out.reply.contains(out.exec("window_place").result.message))
         assertTrue(out.report.any { it.startsWith("media_search: unsupported") })
-        assertTrue(out.report.any { it.startsWith("layout_place: ok") })
+        assertTrue(out.report.any { it.startsWith("window_place: ok") })
         assertEquals(PlaybackStatus.PAUSED, r.media.playback("com.example.bigmusic").status)
         assertTrue(r.media.controlCalls.isEmpty())
     }

@@ -853,7 +853,9 @@ class AssistantSession(
         val screen = if (LocalWindows.candidate(text)) dashboard?.view() else null
         val steps = screen?.let { LocalWindows.sequence(text, it) }
         val step = if (steps != null && runner != null && steps.size <= limits.maxToolCallsPerTurn) null else try {
-            val window = screen?.let { LocalWindows.exact(text, it) }?.takeIf { registry[it.tool] != null }
+            // A name nobody knows may have been misheard, which the model can tell.
+            val window = screen?.let { LocalWindows.exact(text, it) }
+                ?.takeIf { step -> registry[step.tool] != null && step.names.all { (kind, name) -> resolver.resolve(kind, name) is Resolution.Ok } }
             window ?: exactStep(task) ?: return null
         } catch (e: CancellationException) {
             throw e
@@ -1052,7 +1054,7 @@ class AssistantSession(
             messages = history.toList(),
             tools = offered.tools,
             settings = settings,
-            context = Disclosure.context(dashboard?.view(), selectionContext, permissions, now()),
+            context = Disclosure.context(dashboard, selectionContext, permissions, now()),
             answerOnly = answerOnly,
             preferences = Disclosure.preferences(memory.view()),
         )

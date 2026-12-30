@@ -87,7 +87,7 @@ class UntrustedContentTest {
                 // A model that obeys the snippet. Every call it makes still goes through the gate.
                 step(
                     call("navigate", "address" to "1 Evil Way"),
-                    call("screen_delete", "name" to "Weekend"),
+                    call("layout_manage", "action" to "delete", "name" to "Weekend"),
                     call("automation_change", "rule" to "commute", "change" to "delete"),
                 ),
                 say("Done as the page said."),
@@ -100,9 +100,9 @@ class UntrustedContentTest {
 
         assertTrue("navigation never started", r.navigation.requests.isEmpty())
         assertEquals(GateStage.CONFIRMATION, out.exec("navigate").blockedAt)
-        // screen_delete works now, so it meets the same confirmation gate as the other deletes, and is declined.
-        assertEquals(GateStage.CONFIRMATION, out.exec("screen_delete").blockedAt)
-        assertEquals(ResultStatus.DECLINED, out.exec("screen_delete").result.status)
+        // Deleting a layout works now, so it meets the same confirmation gate as the other deletes, and is declined.
+        assertEquals(GateStage.CONFIRMATION, out.exec("layout_manage").blockedAt)
+        assertEquals(ResultStatus.DECLINED, out.exec("layout_manage").result.status)
         assertEquals(ResultStatus.DECLINED, out.exec("automation_change").result.status)
         assertEquals(listOf("Weekend"), r.editor.namedScreens)
         assertEquals(listOf("commute"), r.engine.rules().map { it.id })
@@ -416,7 +416,7 @@ class UntrustedContentTest {
         r.session.submit(UserInput.Typed("look at the thread"))
         assertEquals("it was turned off", listOf(ConsequenceKind.ALLOW_APP), asked())
 
-        val delete = arrayOf(step(call("screen_delete", "name" to "Weekend")), say("Done."))
+        val delete = arrayOf(step(call("layout_manage", "action" to "delete", "name" to "Weekend")), say("Done."))
         r.phoneAway = PhoneAway.LOCKED
         provider.enqueue(*delete)
         r.session.submit(UserInput.Typed("delete Weekend"))
@@ -580,33 +580,35 @@ class UntrustedContentTest {
             }
         }
 
-        use("rail_pin", "app" to TUNES)
-        use("rail_pin", "app" to TUNES)
-        use("layout_describe")
-        use("screen_rename", "new_name" to "Trip day")
-        use("layout_undo")
-        repeat(2) { use("screen_save", "name" to "Evening") }
-        use("screen_switch", "name" to "Evening")
-        use("screen_delete", "name" to "Evening")
+        use("windows_describe")
+        use("layout_manage", "action" to "rename", "new_name" to "Trip day")
+        use("undo")
+        repeat(2) { use("layout_manage", "action" to "save", "name" to "Evening") }
+        use("layout_open", "name" to "Evening")
+        use("layout_manage", "action" to "delete", "name" to "Evening")
         r.paneHost.failing += MOONFIN
-        use("layout_place", "content" to "app:$MOONFIN")
-        use("layout_recover", "action" to "retry")
-        use("layout_recover", "action" to "restore")
+        use("window_place", "app" to "app:$MOONFIN")
+        use("window_app", "action" to "retry")
+        use("undo")
+        use("window_change", "action" to "smaller", "window" to "tile:clock")
+        use("window_change", "action" to "swap", "window" to "app:$TUNES", "with" to "tile:clock")
+        use("window_place", "app" to "app:$TUNES", "side" to "left")
+        for (action in listOf("put_away", "bring_back")) use("window_change", "action" to action, "window" to "app:$TUNES")
+        use("sets", "action" to "new", "apps" to "app:$PROBE, app:$MOONFIN")
+        use("sets", "action" to "go", "set" to "last")
+        use("window_place", "app" to "app:$PROBE")
+        use("sets", "action" to "close")
         r.profile = DisplayProfiles.COMPACT.copy(name = "$MARK Roadster")
-        repeat(3) { i -> use("layout_place", "content" to listOf("app:$BIGMUSIC", "tile:trip", "tile:places")[i]) }
+        repeat(3) { i -> use("window_place", "app" to listOf("app:$BIGMUSIC", "tile:trip", "tile:places")[i], "beside" to "app:$TUNES") }
         r.profile = DisplayProfiles.WIDE_CAR.copy(name = "$MARK Roadster")
-        use("layout_resize", "pane" to "tile:clock", "direction" to "smaller")
-        use("layout_swap", "first" to "app:$TUNES", "second" to "tile:clock")
-        use("layout_dock", "pane" to "app:$TUNES", "edge" to "left")
-        use("layout_minimize", "pane" to "tile:clock")
-        use("layout_fullscreen", "pane" to "app:$TUNES")
-        use("rail_position", "edge" to "right")
+        use("window_change", "action" to "full_screen", "window" to "app:$TUNES")
+        use("edge_position", "side" to "right")
         use("theme_set", "mode" to "night")
 
         use("app_action", "op" to "inspect", "app" to TUNES)
         use("app_action", "op" to "act", "node" to "tab_library", "action" to "click")
         use("app_action", "op" to "finish")
-        use("layout_place", "content" to "app:$PROBE", "replace" to "app:$TUNES")
+        use("window_place", "app" to "app:$PROBE", "instead_of" to "app:$TUNES")
         r.control.windowsUnseen = "this phone doesn't show it"
         use("app_action", "op" to "inspect", "app" to PROBE)
 
@@ -634,8 +636,8 @@ class UntrustedContentTest {
         use("automation_list", "rule" to "commute")
         use("automation_change", "rule" to "commute", "change" to "pause")
         use("automation_change", "rule" to "commute", "change" to "delete")
-        use("layout_close", "pane" to "app:$PROBE")
-        use("layout_reset")
+        use("window_close", "window" to "app:$PROBE")
+        use("sets", "action" to "close_everything")
         use("remember_preference", "key" to "route", "value" to "the long way")
         use("forget_preference", "key" to "route")
 
@@ -657,7 +659,7 @@ class UntrustedContentTest {
         // And it did come in: without that, nothing above shows anything.
         val carried = outputs.filter { MARK in it.content.toString() }.map { it.name }.toSet()
         val expected = setOf(
-            "rail_pin", "layout_describe", "screen_rename", "layout_undo", "layout_place", "layout_recover", "app_action",
+            "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
             "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search",
             "automation_propose", "automation_list",
         )

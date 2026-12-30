@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
@@ -132,7 +133,7 @@ class AssistantRig(
     /** The windows Autobahn draws itself. The app has none; tests have some that need no app. */
     val tiles: TileRegistry = TestTiles.registry(),
     /** What a reset goes back to. */
-    defaultScreen: List<String> = listOf("tile:clock", "tile:media"),
+    private val defaultScreen: List<String> = listOf("tile:clock", "tile:media"),
     /** The person's date, time and language, as the app tells the model; null: it isn't told. */
     hereAndNow: () -> HereAndNow? = { null },
 ) {
@@ -178,12 +179,42 @@ class AssistantRig(
     val editor = ScreenEditor(
         screenStore, tiles, clock, { profile }, driving, capability, defaults = { Screens.row(defaultScreen) },
     )
-    val dashboard = DashboardHost(
-        editor, tiles, { profile }, paneRuntime, paneHost,
-        appLabel = { pkg -> apps.installed().firstOrNull { it.packageName == pkg }?.label },
+    private val labels = { pkg: String -> apps.installed().firstOrNull { it.packageName == pkg }?.label }
+
+    /** The car's display while a car is connected. It has windows and sets of its own; the person asks from the phone. */
+    var car: DashboardHost? = null
+        private set
+
+    /** What the tools said of their edits to the display that has an edge: whether Undo may be offered. */
+    val offers = ArrayList<Boolean>()
+    val windowApps = FakeWindowApps()
+    val dashboard: DashboardHost = DashboardHost(
+        { editor }, tiles, { profile }, paneRuntime, paneHost, labels,
         showAgain = paneHost::show,
+        display = { if (car == null) null else "your phone" },
+        isOpen = { it === editor || it === car?.editor },
         lock = { phoneAway },
+        other = { car },
+        apps = { windowApps },
+        edited = { _, _, undoable -> offers += undoable },
     )
+
+    fun connectCar(screen: List<String> = listOf("empty")) {
+        val runtime = PaneRuntime(clock)
+        val own = ScreenEditor(
+            InMemoryScreenStore(Screens.row(screen, apps), clock), tiles, clock, { DisplayProfiles.WIDE_CAR }, driving, capability,
+            defaults = { Screens.row(defaultScreen) },
+        )
+        car = DashboardHost(
+            { own }, tiles, { DisplayProfiles.WIDE_CAR }, runtime,
+            SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, runtime) { labels(it) ?: it }, labels,
+            display = { "your car display" }, lock = { phoneAway }, kind = { DisplayKind.CAR }, other = { dashboard },
+        )
+    }
+
+    fun disconnectCar() {
+        car = null
+    }
     val web = FakeWebSearch(FixtureCorpus.web(corpus.web), clock)
     val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)
     val media = FakeMediaCatalog(FixtureCorpus.media(corpus.media), clock)

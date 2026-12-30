@@ -297,7 +297,7 @@ class AssistantWiringTest {
         rig.step()
 
         val outcome = rig.runtime.session!!.lastOutcome!!
-        assertTrue(outcome.reply, outcome.reply.startsWith("Layout changed on your car display. Unlock your phone to see the app."))
+        assertTrue(outcome.reply, outcome.reply.startsWith("Music is open beside Clock on your car display. Unlock your phone to see the app."))
         assertTrue(testScheduler.currentTime - from <= 1_000)
         assertTrue(rig.home.onCar.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == music.packageName })
         assertTrue("the model was not asked", rig.endpoint.requests.isEmpty())
@@ -331,6 +331,16 @@ class AssistantWiringTest {
         rig.step()
         rig.home.phoneLocked = true
         assertTrue(asked("Remember app Music as Third tunes"))
+
+        // Apps that go on in the car don't unlock the phone: whoever is there could be speaking.
+        rig.host.onTalkIntent(TalkIntent.Stop)
+        rig.home.connectCar()
+        rig.projectRealCar()
+        rig.home.carGoesOn = true
+        rig.host.openTalk(TalkSurfaceKind.CAR)
+        rig.step()
+        assertNull("apps show there", rig.phoneLock.away())
+        assertTrue(asked("Remember app Music as Fourth tunes"))
     }
 
     @Test

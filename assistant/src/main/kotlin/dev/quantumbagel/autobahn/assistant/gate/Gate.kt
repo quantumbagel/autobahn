@@ -334,7 +334,7 @@ class Gate(
     /** What the person wants to be asked about now. What can't be read, and a locked phone unless they said so, asks. */
     private fun choices(): AskingChoices {
         val chosen = runCatching { asking.choices() }.getOrDefault(AskingChoices())
-        return if (chosen.whileLocked || lock.away() == null) chosen else AskingChoices()
+        return if (chosen.whileLocked || !lock.locked()) chosen else AskingChoices()
     }
 
     /**

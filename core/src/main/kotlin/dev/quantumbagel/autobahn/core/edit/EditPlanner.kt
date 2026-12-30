@@ -469,7 +469,7 @@ internal class EditPlanner(
         val most = displays.minOfOrNull { it.maxWindows } ?: profile.maxWindows
         if (layout.panes.size >= most) {
             val close = room.smallestFirst(live, profile).firstOrNull()?.let { " Close ${fit.label(it.content)} first." }
-            return Plan.Ready(asked, EditKind.DETAILED, noRoom = "A layout holds at most $most windows." + close.orEmpty())
+            return Plan.Ready(asked, EditKind.DETAILED, noRoom = "A set holds at most $most windows." + close.orEmpty())
         }
         val askedFits = fits(asked)
         if (askedFits && (pane.content != PaneContent.Empty || room.holdsAnything(asked, id, displays))) {

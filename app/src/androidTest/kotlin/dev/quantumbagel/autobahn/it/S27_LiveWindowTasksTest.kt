@@ -91,9 +91,9 @@ class S27_LiveWindowTasksTest {
             override suspend fun respond(request: ModelRequest, sink: ModelSink) {
                 check(++rounds <= 30 && hosting.on() && c.car.state.value.phase == CarLinkPhase.NONE)
                 val screen = request.context.getValue("screen").jsonObject
-                val clean = JsonObject(screen - "named_screens" - "active_screen")
-                check(screen.getValue("panes").jsonArray.all {
-                    val content = it.jsonObject.getValue("content").jsonPrimitive.content
+                val clean = JsonObject(screen - setOf("saved_layouts", "layout", "sets", "put_away"))
+                check(screen.getValue("windows").jsonArray.all {
+                    val content = it.jsonObject.getValue("shows").jsonPrimitive.content
                     content.removePrefix("app:") in labels
                 })
                 real.respond(request.copy(context = JsonObject(request.context + ("screen" to clean))), sink)
@@ -127,10 +127,9 @@ class S27_LiveWindowTasksTest {
                 return real.act(binding, action).also { if (it == ActOutcome.Done) writes++ }
             }
         }
-        val log = LayoutRecoveryLog()
+        val log = EditLog()
         val tools = ToolRegistry.of(listOf(
-            InstalledAppsTool(apps), LayoutPlaceTool(dashboard, log), LayoutSwapTool(dashboard, log),
-            LayoutResizeTool(dashboard, log), LayoutCloseTool(dashboard, log), LayoutFullscreenTool(dashboard, log),
+            InstalledAppsTool(apps), WindowPlaceTool(dashboard, log), WindowChangeTool(dashboard, log), WindowCloseTool(dashboard, log),
             AppActionTool(restricted, dashboard, c.clock),
         ))
         return AssistantSession(
@@ -261,8 +260,8 @@ class S27_LiveWindowTasksTest {
 
     /** The pane showing [pkg], from the request the scripted model was sent. */
     private fun sentPane(view: ScriptView, pkg: String): String =
-        view.request.context.getValue("screen").jsonObject.arrOrEmpty("panes").map { it.jsonObject }
-            .single { it.str("content") == "app:$pkg" }.str("pane")!!
+        view.request.context.getValue("screen").jsonObject.arrOrEmpty("windows").map { it.jsonObject }
+            .single { it.str("shows") == "app:$pkg" }.str("window")!!
 
     /** The only field that takes text, from this turn's newest look at the app: node ids of an earlier one are stale. */
     private fun sentField(view: ScriptView): String =
@@ -349,7 +348,7 @@ class S27_LiveWindowTasksTest {
 
                 script.enqueue(
                     ScriptedProvider.react { view ->
-                        listOf(Move.Call("layout_place", obj("content" to "app:$CALC", "beside" to sentPane(view, PROBE), "side" to "end")))
+                        listOf(Move.Call("window_place", obj("app" to "app:$CALC", "beside" to sentPane(view, PROBE), "side" to "right")))
                     },
                     ScriptedProvider.say("Done."),
                 )
@@ -361,7 +360,7 @@ class S27_LiveWindowTasksTest {
                 script.enqueue(
                     ScriptedProvider.react { view ->
                         listOf(
-                            Move.Call("layout_resize", obj("pane" to sentPane(view, CALC), "direction" to "bigger")),
+                            Move.Call("window_change", obj("action" to "bigger", "window" to sentPane(view, CALC))),
                             Move.Call("app_action", obj("op" to "inspect", "pane" to sentPane(view, PROBE))),
                         )
                     },

@@ -2,15 +2,17 @@
 package dev.quantumbagel.autobahn.assistant.select
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
+import dev.quantumbagel.autobahn.assistant.dashboard.OpenApp
 import dev.quantumbagel.autobahn.assistant.dashboard.PaneView
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
+import dev.quantumbagel.autobahn.assistant.dashboard.SetView
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
-import dev.quantumbagel.autobahn.assistant.tool.SizeStep
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -34,7 +36,7 @@ sealed interface Resolution {
     ) : Resolution
 
     /** Cannot mean anything here (an app that is not installed, a result that cannot be placed). */
-    data class Invalid(val reason: String) : Resolution
+    data class Invalid(val reason: String, val outsideWords: Boolean = false) : Resolution
 }
 
 /**
@@ -47,10 +49,14 @@ sealed interface Resolution {
  * - ordinals `first` … `tenth`, `last`, `2`, `2nd`, `#2`, `number 2`;
  * - panes: `focused`, `current`, `other side`/`opposite`/`other pane` (the sibling in a two-pane split),
  *   `left`/`start`, `right`/`end`, `top`, `bottom`, pane ids, `tile:<id>`, `app:<package>`, tile and app names;
- * - size steps: `smaller`/`shrink`/`narrower`, `bigger`/`larger`/`grow`/`wider`.
  *
- * A minimized pane is reached only by its id or by the name of what it shows, and by name only when no shown pane has
- * it: focus, ordinals, positions and "the other side" are about what is on screen, and it is never offered as a choice.
+ * - sets: `last` (the one that was on screen before), `next`, `previous`, a number, an app in it.
+ *
+ * An app that is put away or in another set is reached only by its name: focus, ordinals, positions and "the other side" are about what is
+ * on screen, and it is never offered as a choice.
+ *
+ * With a display that is not the one asked from, everything is looked up there. "It" and "that one" still mean what the person has in front
+ * of them, so they are that app, wherever it is on the other display.
  */
 class ReferenceResolver(
     private val selection: SelectionView,
@@ -58,17 +64,76 @@ class ReferenceResolver(
     private val apps: AppCatalogPort?,
     private val tiles: TileRegistry?,
 ) {
-    /** Resolves [text] as a [kind] reference. [anchor] is a pane already referenced in the same call. */
-    fun resolve(kind: RefKind, text: String, anchor: PaneId? = null): Resolution {
+    /** Resolves [text] as a [kind] reference. [anchor] is a pane already referenced in the same call, [at] the display the call names. */
+    fun resolve(kind: RefKind, text: String, anchor: PaneId? = null, at: DashboardHost? = null): Resolution {
+        if (at != null && at.editor !== dashboard?.editor) return there(kind, text, anchor, at)
         val n = normalize(text)
         if (n.isEmpty()) return Resolution.Invalid("I didn't catch which one.")
         return when (kind) {
             RefKind.NONE -> Resolution.Invalid("I can't use that here.")
             RefKind.ITEM -> item(n, text)
             RefKind.PANE -> pane(n, text, anchor)
+            RefKind.OPEN -> pane(n, text, anchor, anywhere = true)
             RefKind.CONTENT -> content(n, text)
+            RefKind.CONTENTS -> contents(text)
             RefKind.APP -> app(n, text, anchor)
-            RefKind.SIZE_STEP -> step(n)
+            RefKind.SET -> set(n)
+            RefKind.DISPLAY -> display(n)
+        }
+    }
+
+    /** On the display [at], which is not the one the person looks at. */
+    private fun there(kind: RefKind, text: String, anchor: PaneId?, at: DashboardHost): Resolution {
+        val other = ReferenceResolver(NothingChosen(selection), at, apps, tiles)
+        if (normalize(text) !in SELECTION_WORDS || kind != RefKind.PANE && kind != RefKind.OPEN && kind != RefKind.CONTENT) return other.resolve(kind, text, anchor)
+        // "It" is in front of the person: an app there, or something that was found.
+        val meant = when (val r = content(normalize(text), text)) {
+            is Resolution.Ok -> (r.value as Resolved.Content).content
+            else -> return if (kind == RefKind.CONTENT) r else other.resolve(kind, "focused", anchor)
+        }
+        return other.resolve(kind, DashboardHost.descriptor(meant), anchor)
+    }
+
+    /** What was found stays, but a window that was chosen is not one on another display. */
+    private class NothingChosen(private val from: SelectionView) : SelectionView by from {
+        override val selected: Selection? get() = from.selected?.takeIf { it is Selection.Item }
+    }
+
+    private fun display(n: String): Resolution {
+        val kind = DisplayKind.entries.firstOrNull { it.word == n } ?: return Resolution.Invalid("Which display, the car's or the phone's?")
+        val host = dashboard?.on(kind)
+            ?: return Resolution.Invalid(if (kind == DisplayKind.CAR) "Your car display isn't connected, so nothing was changed." else "There's no phone display to use.")
+        return Resolution.Ok(Resolved.Display(host, other = host.editor !== dashboard.editor))
+    }
+
+    // ------------------------------------------------------------------ sets
+
+    private fun set(n: String): Resolution {
+        val sets = view()?.sets.orEmpty()
+        val here = sets.indexOfFirst { it.current }
+        fun ask(among: List<SetView>) = Resolution.NeedsClarification("Which set do you mean?", among.map { Candidate("${it.number}", it.said()) })
+        fun ok(set: SetView) = Resolution.Ok(Resolved.Set(set.id))
+        val which = n.removeSuffix(" set").removePrefix("set ").trim()
+        if (which in THIS_SET) return sets.getOrNull(here)?.let(::ok) ?: Resolution.Invalid("There are no sets.")
+        if (sets.size < 2 && (which in OTHER_SET || which == "last" || which == "next" || which == "previous")) return Resolution.Invalid("There's only one set.")
+        when {
+            which == "last" -> sets.firstOrNull { it.last }?.let { return ok(it) }
+            which == "next" -> return ok(sets[(here + 1) % sets.size])
+            which == "previous" -> return ok(sets[(here + sets.size - 1) % sets.size])
+            which in OTHER_SET -> return if (sets.size == 2) ok(sets[1 - here]) else ask(sets.filterNot { it.current })
+        }
+        ordinal(which)?.let { i ->
+            return sets.getOrNull(i)?.let(::ok) ?: Resolution.Invalid(if (sets.size == 1) "There's only one set." else "There are only ${sets.size} sets.")
+        }
+        val app = which.removePrefix("one ").removePrefix("with ").removePrefix("the ").removePrefix("app:")
+        val exact = sets.filter { set -> set.apps.any { normalize(it.label) == app || it.descriptor == "app:$app" || it.descriptor == app } }
+        val found = exact.ifEmpty { sets.filter { set -> set.apps.any { normalize(it.label).contains(app) } } }
+        // Somebody who asks for the set with an app doesn't mean the one in front of them.
+        val meant = if (found.size > 1) found.filterNot { it.current } else found
+        return when (meant.size) {
+            1 -> ok(meant.single())
+            0 -> Resolution.NeedsClarification("No set has \"$app\". Which set do you mean?", sets.map { Candidate("${it.number}", it.said()) })
+            else -> ask(meant)
         }
     }
 
@@ -186,12 +251,13 @@ class ReferenceResolver(
 
     // ------------------------------------------------------------------ panes
 
-    private fun pane(n: String, raw: String, anchor: PaneId?): Resolution {
-        val v = view() ?: return Resolution.Invalid("There's no layout to refer to.")
+    /** [anywhere]: also an app that is open but not on screen, by its name. */
+    private fun pane(n: String, raw: String, anchor: PaneId?, anywhere: Boolean = false): Resolution {
+        val v = view() ?: return Resolution.Invalid("There are no windows here.")
         v.panes.firstOrNull { it.id.value == raw.trim() }?.let { return Resolution.Ok(Resolved.Pane(it.id)) }
         if (PaneId.PATTERN.matches(raw.trim()) && PANE_ID_SHAPE.matches(raw.trim())) {
             return Resolution.NeedsClarification(
-                "That window is no longer on your layout. Which one do you mean?",
+                "That window isn't on screen anymore. Which one do you mean?",
                 paneCandidates(v.shownPanes),
                 stale = true
             )
@@ -213,15 +279,28 @@ class ReferenceResolver(
                         normalize(pane.label.substringBeforeLast(" (", "")) == n && n.isNotBlank()
             }
         }
+        if (matches.isEmpty()) unseen(v, n)?.let { (app, where) ->
+            return if (anywhere) Resolution.Ok(Resolved.Pane(app.id)) else Resolution.Invalid("${app.label} isn't on screen. $where", outsideWords = true)
+        }
         return when (matches.size) {
             1 -> Resolution.Ok(Resolved.Pane(matches.single().id))
-            0 -> Resolution.NeedsClarification(
-                "No window shows \"$n\". Which window do you mean?",
-                paneCandidates(v.shownPanes)
-            )
+            0 -> if (anywhere) Resolution.NeedsClarification("\"$n\" isn't open. Which one do you mean?", v.everythingOpen().map { Candidate(it.descriptor, it.label) })
+            else Resolution.NeedsClarification("No window shows \"$n\". Which window do you mean?", paneCandidates(v.shownPanes))
             else -> Resolution.NeedsClarification("More than one window matches. Which one?", paneCandidates(matches))
         }
     }
+
+    /** The one open app called [n] that is not on screen, and where it is. */
+    private fun unseen(v: ScreenView, n: String): Pair<OpenApp, String>? {
+        val away = v.putAway.map { it to "It's put away." }
+        val others = v.sets.filterNot { it.current }.flatMap { set -> set.apps.map { it to "It's in set ${set.number}." } }
+        val all = (away + others).filter { (app, _) -> v.shownPanes.none { it.id == app.id } }.distinctBy { it.first.id }
+        fun by(matches: (OpenApp) -> Boolean) = all.filter { matches(it.first) }.takeIf { it.isNotEmpty() }
+        return (by { it.descriptor == n || it.descriptor.substringAfter(':') == n } ?: by { normalize(it.label) == n }
+            ?: by { normalize(it.label).contains(n) })?.singleOrNull()
+    }
+
+    private fun ScreenView.everythingOpen(): List<OpenApp> = (sets.flatMap { it.apps } + putAway).distinctBy { it.id }
 
     private fun named(panes: List<PaneView>, n: String): List<PaneView> =
         panes.filter { it.descriptor == n || it.descriptor == "app:$n" || it.descriptor == "tile:$n" }
@@ -240,7 +319,7 @@ class ReferenceResolver(
         when (val s = selection.selected) {
             is Selection.Pane -> {
                 val p = v.pane(s.pane) ?: return Resolution.NeedsClarification(
-                    "That window is no longer on your layout. Which one do you mean?",
+                    "That window isn't on screen anymore. Which one do you mean?",
                     paneCandidates(v.shownPanes),
                     stale = true
                 )
@@ -261,7 +340,7 @@ class ReferenceResolver(
     }
 
     private fun minimized(v: ScreenView): Resolution = Resolution.NeedsClarification(
-        "That window is minimized. Which one do you mean?",
+        "That window is put away. Which one do you mean?",
         paneCandidates(v.shownPanes),
         stale = true
     )
@@ -290,7 +369,7 @@ class ReferenceResolver(
 
     private fun byPosition(v: ScreenView, edge: Edge): Resolution {
         val visible = v.panes.filter { it.visible }
-        if (visible.isEmpty()) return Resolution.Invalid("There are no windows on your layout.")
+        if (visible.isEmpty()) return Resolution.Invalid("Nothing is open here.")
         val key: (PaneView) -> Double = when (edge) {
             Edge.LEFT -> { p -> p.boundsDp.x }
             Edge.RIGHT -> { p -> -(p.boundsDp.x + p.boundsDp.width) }
@@ -305,6 +384,20 @@ class ReferenceResolver(
 
     // ------------------------------------------------------------------ content and apps
 
+    /** One name, or several joined by commas or "and". A name that has one of them in it is tried whole first. */
+    private fun contents(raw: String): Resolution {
+        val whole = content(normalize(raw), raw)
+        val parts = raw.split(LIST).map { it.trim() }.filter { it.isNotEmpty() }
+        if (whole is Resolution.Ok || parts.size < 2) return if (whole is Resolution.Ok) Resolution.Ok(Resolved.Contents(listOf(whole.value as Resolved.Content))) else whole
+        val all = parts.map { part ->
+            when (val r = content(normalize(part), part)) {
+                is Resolution.Ok -> r.value as Resolved.Content
+                else -> return r
+            }
+        }
+        return Resolution.Ok(Resolved.Contents(all.distinctBy { it.content }))
+    }
+
     private fun content(n: String, raw: String): Resolution {
         val v = view()
         if (n.startsWith("tile:")) return tile(n.removePrefix("tile:"), v)
@@ -312,6 +405,11 @@ class ReferenceResolver(
         if (n in SELECTION_WORDS && selection.selected is Selection.Pane) {
             val p = v?.pane((selection.selected as Selection.Pane).pane)
             if (p != null) return Resolution.Ok(Resolved.Content(p.content, p.id))
+        }
+        // With nothing found or chosen it is the window that was touched last, or the only one.
+        if (n in SELECTION_WORDS && selection.selected == null && selection.activeSet == null) {
+            val window = v?.let { it.focused?.let(it::pane) ?: it.shownPanes.singleOrNull() }?.takeIf { it.content != PaneContent.Empty }
+            if (window != null) return Resolution.Ok(Resolved.Content(window.content, window.id))
         }
         val looksLikeItem =
             n in SELECTION_WORDS || n in OTHER_WORDS || ordinal(n) != null || selection.findItem(raw.trim()) != null
@@ -400,12 +498,6 @@ class ReferenceResolver(
     private fun appFromContent(c: PaneContent.App): Resolution =
         Resolution.Ok(Resolved.App(c.packageName, installed(c.packageName)?.label ?: c.label ?: c.packageName))
 
-    private fun step(n: String): Resolution = when {
-        SMALLER.any { n.contains(it) } -> Resolution.Ok(Resolved.Step(SizeStep.SMALLER))
-        BIGGER.any { n.contains(it) } -> Resolution.Ok(Resolved.Step(SizeStep.BIGGER))
-        else -> Resolution.Invalid("Say smaller or bigger.")
-    }
-
     // ------------------------------------------------------------------ helpers
 
     private fun view(): ScreenView? = dashboard?.view()
@@ -449,8 +541,17 @@ class ReferenceResolver(
             "right" to Edge.RIGHT, "end" to Edge.RIGHT, "right side" to Edge.RIGHT,
             "top" to Edge.TOP, "upper" to Edge.TOP, "bottom" to Edge.BOTTOM, "lower" to Edge.BOTTOM,
         )
-        private val SMALLER = listOf("smaller", "shrink", "narrower", "less", "reduce")
-        private val BIGGER = listOf("bigger", "larger", "grow", "wider", "more", "enlarge")
+        private val THIS_SET = setOf("this", "current", "this one", "it")
+        private val OTHER_SET = setOf("other", "other one")
+        private val LIST = Regex("\\s*,\\s*(?:and\\s+)?|\\s+and\\s+", RegexOption.IGNORE_CASE)
+
+        /** "Maps and Spotify", for a choice between sets. */
+        fun SetView.said(): String = said(apps.map { it.label })
+
+        /** "Maps, Spotify and Notes". */
+        fun said(names: List<String>): String =
+            if (names.size < 2) names.firstOrNull() ?: "nothing" else names.dropLast(1).joinToString(", ") + " and " + names.last()
+
         private val ORDINALS =
             listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
         private val ORDINAL_DIGITS = Regex("(?:#|number |no )?([0-9]{1,2})(?:st|nd|rd|th)?")

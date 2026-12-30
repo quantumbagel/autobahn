@@ -145,8 +145,8 @@ class LiveBenchmarkTest {
         listOf(
             Part(
                 sse(
-                    """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"layout_place",""" +
-                            """"arguments":"{\"content\":\"$what\",\"beside\":\"Tunes\"}"}}]}}]}""",
+                    """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"window_place",""" +
+                            """"arguments":"{\"app\":\"$what\",\"beside\":\"Tunes\"}"}}]}}]}""",
                 ),
             ),
             // 250 tokens of thinking, which Google counts in the total only.

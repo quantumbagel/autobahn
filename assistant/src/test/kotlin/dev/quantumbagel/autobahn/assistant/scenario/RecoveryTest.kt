@@ -183,12 +183,12 @@ class RecoveryTest {
 
     @Test
     fun malformedToolCallsChangeNothing() = runTest {
-        val provider = ScriptedProvider(listOf(step(Move.RawCall("layout_close", "{\"pane\": ")), say("Sorry.")))
+        val provider = ScriptedProvider(listOf(step(Move.RawCall("window_close", "{\"window\": ")), say("Sorry.")))
         val r = rig(provider = provider)
         r.park()
         val before = r.editor.live
         val out = r.session.submit(UserInput.Typed("close it"))
-        assertEquals(ResultStatus.ERROR, out.exec("layout_close").result.status)
+        assertEquals(ResultStatus.ERROR, out.exec("window_close").result.status)
         assertEquals(before, r.editor.live)
         assertEquals(1L, r.metrics.snapshot().counter(Counter.MALFORMED_TOOL_CALLS))
     }
@@ -263,7 +263,7 @@ class RecoveryTest {
 
     @Test
     fun aRepeatedChangeInOneTurnIsNotAppliedTwice() = runTest {
-        val place = call("layout_place", "content" to "tile:trip", "beside" to "p1")
+        val place = call("window_place", "app" to "tile:trip", "beside" to "p1")
         val provider = ScriptedProvider(listOf(step(place, place), say("Done.")))
         val r = rig(provider = provider)
         r.park()
@@ -276,11 +276,11 @@ class RecoveryTest {
 
     @Test
     fun aRetriedCallIdReturnsTheRecordedResultWithoutSecondExecution() = runTest {
-        val provider = ScriptedProvider(listOf(step(call("layout_close", "pane" to "p2").copy(id = "same")), say("ok")))
+        val provider = ScriptedProvider(listOf(step(call("window_close", "window" to "p2").copy(id = "same")), say("ok")))
         val r = rig(screen = listOf("tile:clock", "tile:trip", "tile:media"), provider = provider)
         r.park()
         val out = r.session.submit(UserInput.Typed("close the trip"))
-        val requestId = (out.exec("layout_close").result.facts["request_id"] as JsonPrimitive).content
+        val requestId = (out.exec("window_close").result.facts["request_id"] as JsonPrimitive).content
         val revision = r.editor.live.revision
         // The same request id reaching the editor again (a retry) does not execute again.
         r.editor.submit(EditRequest(requestId, EditSource.VOICE, revision, EditOp.ClosePane(PaneId("p3"))))
@@ -395,7 +395,7 @@ class RecoveryTest {
     @Test
     fun behindThePhonesLockNothingIsWaitedForAskedForOrClaimed() = runTest {
         val provider = ScriptedProvider(listOf(
-            step(call("layout_place", "content" to "Autobahn Probe", "beside" to "p1")),
+            step(call("window_place", "app" to "Autobahn Probe", "beside" to "p1")),
             step(call("app_action", "op" to "inspect", "app" to "Tunes")),
             step(call("navigate", "address" to "1 Main Street")),
             say("Unlock your phone."),
@@ -409,7 +409,7 @@ class RecoveryTest {
 
         assertTrue("answered at once", testScheduler.currentTime - from < 1_000)
         assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.probe" })
-        assertEquals("Layout changed. Unlock your phone to see the app.", out.exec("layout_place").result.message)
+        assertEquals("Autobahn Probe is beside Tunes. Unlock your phone to see the app.", out.exec("window_place").result.message)
         assertEquals(ResultStatus.UNAVAILABLE, out.exec("app_action").result.status)
         assertEquals("Unlock your phone first. Nothing was done in the app.", out.exec("app_action").result.message)
         assertEquals(ResultStatus.UNAVAILABLE, out.exec("navigate").result.status)

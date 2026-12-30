@@ -19,6 +19,8 @@ import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,10 +74,14 @@ class SetsTest {
         assertEquals(setOf("maps", "music", "mail"), e.open())
 
         // There and back again is no step for Undo.
-        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        assertFalse((e.run(EditOp.VisitSet(e.live.lastSet!!.id)) as EditResult.Committed).step)
         assertEquals(first, e.live.layout)
         e.run(EditOp.VisitSet(e.live.lastSet!!.id))
-        e.run(EditOp.Undo)
+        val expected = e.undone(1)!!
+        val earlier = e.undone(2)!!
+        assertTrue((e.run(EditOp.Undo) as EditResult.Committed).step)
+        assertTrue("known before it was done", e.live.sameContentAs(expected) && e.undone(1)!!.sameContentAs(earlier))
+        assertNull(e.undone(50))
         assertEquals("Undo took back the last change, not the visits", listOf("mail"), e.shown())
         e.add(music)
 

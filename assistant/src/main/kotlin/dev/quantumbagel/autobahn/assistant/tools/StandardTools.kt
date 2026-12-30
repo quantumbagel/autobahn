@@ -182,26 +182,19 @@ object StandardTools {
         ports.navigation?.let { tools += NavigateTool(it, ports.savedPlaces, dashboard?.lock ?: PhoneLockPort { null }) }
         tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->
-            val log = LayoutRecoveryLog()
+            val log = EditLog()
             tools += listOf(
-                LayoutDescribeTool(host),
-                LayoutPlaceTool(host, log),
-                LayoutResizeTool(host, log),
-                LayoutSwapTool(host, log),
-                LayoutCloseTool(host, log),
-                LayoutFullscreenTool(host, log),
-                ScreenSaveTool(host, log),
-                ScreenSwitchTool(host, log),
-                ScreenDeleteTool(host, log),
-                ScreenRenameTool(host, log),
-                LayoutDockTool(host, log),
-                LayoutMinimizeTool(host, log),
-                RailPinTool(host, log),
-                RailPositionTool(host, log),
+                WindowsDescribeTool(host),
+                WindowPlaceTool(host, log),
+                WindowChangeTool(host, log),
+                WindowCloseTool(host, log),
+                WindowAppTool(host, log),
+                SetsTool(host, log),
+                LayoutOpenTool(host, log),
+                LayoutManageTool(host, log),
+                EdgePositionTool(host, log),
                 ThemeTool(host, log),
-                LayoutUndoTool(host, log, ports.media, ports.player),
-                LayoutResetTool(host, log),
-                LayoutRecoverTool(host, log),
+                UndoTool(host, log, ports.media, ports.player),
             )
             ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics) }
         }

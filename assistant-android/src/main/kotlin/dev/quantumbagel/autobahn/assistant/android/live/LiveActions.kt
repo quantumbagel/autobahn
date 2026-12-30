@@ -103,12 +103,12 @@ internal fun questionResponse(kind: ConsequenceKind): JsonObject =
  */
 internal fun taskResponse(result: TurnOutcome, share: Boolean): JsonObject {
     result.workflowNotice?.let { return obj("status" to result.status.name.lowercase(), "result" to it) }
-    if (result.status == TurnStatus.COMPLETED && result.executions.lastOrNull()?.tool == "layout_describe" &&
-        result.executions.all { it.tool == "layout_describe" }
+    if (result.status == TurnStatus.COMPLETED && result.executions.lastOrNull()?.tool == "windows_describe" &&
+        result.executions.all { it.tool == "windows_describe" }
     ) {
         val layout = result.executions.last().result
         if (layout.verified && layout.status == ResultStatus.OK) {
-            val visible = layout.items.filter { it.kind == "pane" && it.fields["visible"] == JsonPrimitive(true) }
+            val visible = layout.items.filter { it.kind == "window" && it.fields["visible"] == JsonPrimitive(true) }
             val summary = if (visible.size == 1) "1 window is visible." else "${visible.size} windows are visible."
             // Only dashboard labels, never the task model's prose, pane contents or names of hidden apps.
             val names = if (share) visible.filter { it.appContentOf == null }.mapNotNull {

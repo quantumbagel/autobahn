@@ -466,11 +466,8 @@ class HomeController(
             }
 
             is SurfaceIntent.AppPaneButton -> when (intent.action) {
-                AppPaneAction.OPEN_ON_PHONE -> appPanes.slots(on)[intent.pane]?.let {
-                    ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
-                        if (appPanes.leftToPhone(intent.pane, on)) publishApps()
-                        effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
-                    }
+                AppPaneAction.OPEN_ON_PHONE -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+                    openOnPhone(editor, intent.pane)
                 }
 
                 AppPaneAction.INSTALL -> appPanes.slots(on)[intent.pane]?.let {
@@ -480,7 +477,7 @@ class HomeController(
                 AppPaneAction.CLOSE -> edit(editor, EditIntent.CloseApp(intent.pane), null)
 
                 // `:windows` asks the interaction gate for this Back too; a refusal comes back as a declined-input hint.
-                AppPaneAction.BACK -> appPanes.slots(on)[intent.pane]?.let { appControl.back(it.number) }
+                AppPaneAction.BACK -> goBack(editor, intent.pane)
 
                 AppPaneAction.RETRY -> retryApp(editor, intent.pane)
             }
@@ -757,7 +754,9 @@ class HomeController(
         val car = carKeyOf(editor)
         val before = editor.live
         val result = screens.submit(car, translator.request(intent, before.revision, source))
-        if (result is EditResult.Committed) offerUndo(editor, intent, before)
+        if (result is EditResult.Committed) {
+            edited(editor, before, intent is ArrangeIntent && intent !is EditIntent.TakeBack && intent !is EditIntent.VisitSet)
+        }
         when (result) {
             is EditResult.Rejected -> if (announceRejection) {
                 // A drag produces many requests; say a repeated reason once (the same kind with the same sentence).
@@ -799,16 +798,17 @@ class HomeController(
     private val touched = HashMap<AppDisplay, List<PaneId>>()
 
     /**
-     * The edge offers Undo for what has opened, closed or changed place, for a few seconds. An app that was closed is kept until then, so
-     * that it comes back as it was.
+     * [editor]'s display was edited, by a hand or by the assistant, and looked like [before]. The edge offers Undo for what has opened, closed
+     * or changed place, for a few seconds, if the edit is one to take back ([undoable]). An app that was closed is kept until then, so that
+     * it comes back as it was. Call it right after the edit, on the editor's worker.
      */
-    private fun offerUndo(editor: ScreenEditor, intent: EditIntent, before: ScreenDocument) {
+    fun edited(editor: ScreenEditor, before: ScreenDocument, undoable: Boolean) {
         val on = displayOf(editor)
         val now = editor.live
+        val shape = (if (on == AppDisplay.CAR) carProfile() else profile).shape
         closing.remove(on)?.wait?.cancel()
-        val changed = intent is ArrangeIntent && intent !is EditIntent.TakeBack && intent !is EditIntent.VisitSet &&
-                before.allSets.map { it.id to it.layout.arrangementFor(profile.shape).places() } !=
-                now.allSets.map { it.id to it.layout.arrangementFor(profile.shape).places() }
+        val changed = undoable && before.allSets.map { it.id to it.layout.arrangementFor(shape).places() } !=
+                now.allSets.map { it.id to it.layout.arrangementFor(shape).places() }
         val offer = if (changed) UndoOffer(before.revision, now.revision) else null
         (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = offer) }
         if (offer == null) return
@@ -859,7 +859,25 @@ class HomeController(
      */
     fun showAgain(editor: ScreenEditor, pane: PaneId) {
         val on = displayOf(editor)
-        if (appPanes.slots(on)[pane]?.state != PaneState.INTERACTIVE && appPanes.again(pane, on)) publishApps()
+        if (appPanes.slots(on)[pane]?.state == PaneState.INTERACTIVE || !appPanes.again(pane, on)) return
+        // What was said of the attempt before is over.
+        everywhere { it.copy(notice = it.notice?.takeIf { n -> n.recovery?.pane != pane || layoutOf(n.recovery.requestId) !== editor }) }
+        publishApps()
+    }
+
+    /** Back in the app of [pane], as the window's own button does it. False when none runs there. Call on the editor's worker. */
+    fun goBack(editor: ScreenEditor, pane: PaneId): Boolean {
+        val slot = appPanes.slots(displayOf(editor))[pane]?.takeIf { it.state != PaneState.FAILED } ?: return false
+        appControl.back(slot.number)
+        return true
+    }
+
+    /** The app of [pane] as a normal app on the phone, as the window's own button does it. False when there is none. Call on the editor's worker. */
+    fun openOnPhone(editor: ScreenEditor, pane: PaneId): Boolean {
+        val on = displayOf(editor)
+        val slot = appPanes.slots(on)[pane] ?: return false
+        if (appPanes.leftToPhone(pane, on)) publishApps()
+        return effectFlow.tryEmit(HomeEffect.LaunchApp(slot.content.packageName, slot.label))
     }
 
     /** Saved, but an app did not appear: say so, with Retry and Restore. */

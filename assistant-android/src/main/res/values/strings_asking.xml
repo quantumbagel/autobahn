@@ -7,7 +7,7 @@
     <string name="assistant_asking_first">Ask first</string>
     <string name="assistant_asking_first_detail">It asks before everything listed below.</string>
     <string name="assistant_asking_lasting">Ask only for what can’t be undone</string>
-    <string name="assistant_asking_lasting_detail">It plays music, resets the layout, turns on automations and remembers things without asking. You can take those back.</string>
+    <string name="assistant_asking_lasting_detail">It plays music, closes everything if you ask, turns on automations and remembers things without asking. You can take those back.</string>
     <string name="assistant_asking_never">Don’t ask</string>
     <string name="assistant_asking_never_detail">It does what your request needs, including sending, calling and deleting.</string>
     <string name="assistant_asking_custom">Custom</string>
@@ -30,7 +30,7 @@
     <string name="assistant_asking_app_deletions_detail">Also typing over text that’s already there.</string>
     <string name="assistant_asking_saved_layouts">Deleting or replacing a saved layout</string>
     <string name="assistant_asking_lost">This can’t be undone.</string>
-    <string name="assistant_asking_layout_reset">Resetting the layout</string>
+    <string name="assistant_asking_layout_reset">Closing everything and starting over</string>
     <string name="assistant_asking_layout_reset_detail">Closes every app and set. One Undo brings them back.</string>
     <string name="assistant_asking_new_automations">Turning on an automation</string>
     <string name="assistant_asking_new_automations_detail">If off, a new one can run before you’ve seen what it does. You can turn it off or delete it under Automations.</string>

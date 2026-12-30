@@ -51,7 +51,7 @@ object PlayIntent {
     /** "put on some jazz", "put the album on": a play request only when nothing in the sentence is about the layout. */
     private val PUT_ON = Regex("\\bput\\s+(\\w+\\s+){0,3}?on\\b", RegexOption.IGNORE_CASE)
     private val LAYOUT = Regex(
-        "\\b(left|right|top|bottom|beside|next to|side|tile|pane|panel|screen|half|corner|layout|dashboard|rail|trip|clock)\\b",
+        "\\b(left|right|top|bottom|beside|next to|side|tile|pane|panel|screen|half|corner|layout|dashboard|sets?|windows?|edge|car|phone|display|rail|trip|clock)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val NEGATED = Regex(
@@ -77,6 +77,31 @@ object PlayIntent {
     /** "but don't play it", "without playing anything": nothing may start to play in this turn. */
     fun forbidden(text: String): Boolean =
         plain(text).let { NEGATED.containsMatchIn(it) || NEGATED_ELSEWHERE.containsMatchIn(it) }
+}
+
+/** What the person's own words ask to close: more than one thing, or all of it. */
+object CloseIntent {
+    /** Two things joined, or a word for several. The model may then close several, one after another. */
+    private val SEVERAL = words(
+        "and", "both", "all", "them", "these", "those", "others", "every(thing)?", "two", "three", "apps", "windows", "sets",
+        "und", "beide[ns]?", "alle[ns]?", "zwei", "drei", "et", "tou(t|s|tes)", "deux", "trois", "fenêtres", "applis", "applications",
+        "y", "e", "amb[oa]s", "tod[oa]s?", "dos", "tres", "ventanas", "aplicaciones",
+        "entramb[ie]", "tutt[eio]", "due", "tre", "finestre", "tudo", "dois", "duas", "janelas",
+        "en", "beide", "allemaal", "twee", "drie", "vensters",
+    )
+    private val EVERYTHING = words(
+        "(close|clear|quit|remove|shut|reset) ([\\p{L}']+ ){0,2}?(everything|it all|all|screen|display|dashboard)", "start (over|again|fresh|from scratch)", "reset",
+        "alles ([\\p{L}]+ ){0,2}?(schließen|zu(machen)?|weg)", "(schließe?|mach) ([\\p{L}]+ ){0,2}?alle[s]?", "von vorne", "zurücksetzen", "setze? ([\\p{L}]+ ){0,3}?zurück",
+        "ferme[rz]? (tout|toutes|tous)", "réinitialise[rz]?", "recommence[rz]?",
+        "cierra (todo|todos|todas)", "cerrar todo", "restablece[r]?", "empieza de nuevo",
+        "chiudi (tutt[eio])", "chiudere tutto", "ripristina[re]?", "ricomincia",
+        "fecha[r]? (tudo|todos|todas)", "redefin[ei]r?", "recomeça[r]?",
+        "sluit alles", "alles sluiten", "begin opnieuw", "opnieuw beginnen",
+    )
+
+    fun several(text: String): Boolean = plain(text).let { SEVERAL.containsMatchIn(it) || ',' in it }
+
+    fun everything(text: String): Boolean = EVERYTHING.containsMatchIn(plain(text))
 }
 
 /** Whether the person's own words ask to be taken somewhere, or for a route. */

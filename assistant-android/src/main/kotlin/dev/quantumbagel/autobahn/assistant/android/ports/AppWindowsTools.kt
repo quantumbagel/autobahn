@@ -2,7 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.ports
 
 import dev.quantumbagel.autobahn.assistant.session.LivePlacementWrapper
-import dev.quantumbagel.autobahn.assistant.tools.LayoutPlaceTool
+import dev.quantumbagel.autobahn.assistant.tools.WindowPlaceTool
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * else changes:
  *
  * - `installed_apps`: the result gets the fact [FIELD] (`on`, `off`, `unsupported`), once for all apps.
- * - `layout_place`: a *new* app pane that would only be a shortcut, while the mode exists but is off or unsupported,
+ * - `window_place` and `sets`: a *new* app window that would only be a shortcut, while the mode exists but is off or unsupported,
  *   is answered `UNSUPPORTED` with that hint and nothing is submitted. Everything else (an `EMBEDDED` pane, an app
  *   already on screen, a tile, a host without the mode) goes to the real tool and `:core`'s own capability check,
  *   which reads the live mode again, so a mode that drops in between is refused there.
@@ -31,14 +31,15 @@ import kotlinx.serialization.json.JsonPrimitive
 object AppWindowsTools {
     const val FIELD: String = "app_windows"
     const val INSTALLED_APPS: String = "installed_apps"
-    const val LAYOUT_PLACE: String = "layout_place"
+    const val WINDOW_PLACE: String = "window_place"
+    const val SETS: String = "sets"
 
     fun adapt(registry: ToolRegistry, hosting: AppPaneHosting, catalog: AndroidAppCatalog): ToolRegistry =
         ToolRegistry.of(
             registry.all.map { t ->
                 when (t.name) {
                     INSTALLED_APPS -> InstalledAppsWithHint(t, hosting)
-                    LAYOUT_PLACE -> PlaceWithHint(t, hosting, catalog)
+                    WINDOW_PLACE, SETS -> PlaceWithHint(t, hosting, catalog)
                     else -> t
                 }
             },
@@ -64,7 +65,7 @@ private class InstalledAppsWithHint(private val inner: Tool, private val hosting
     override val guidance: String
         get() = listOfNotNull(
             inner.guidance,
-            "When ${AppWindowsTools.FIELD} is off, apps could run inside a pane once the person turns App windows on in Settings, App windows; say that rather than only refusing.",
+            "When ${AppWindowsTools.FIELD} is off, apps could run in a window once the person turns App windows on in Settings, App windows; say that rather than only refusing.",
         ).joinToString(" ")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -79,13 +80,14 @@ private class PlaceWithHint(
     private val hosting: AppPaneHosting,
     private val catalog: AndroidAppCatalog,
 ) : Tool by inner, LivePlacementWrapper {
-    override val placement = inner as? LayoutPlaceTool
+    override val placement = inner as? WindowPlaceTool
     override val ownFields get() = inner.ownFields + setOf(AppWindowsTools.FIELD, "unsupported_reason")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val c = args.content("content")
-        val app = c?.content as? PaneContent.App
-        if (app != null && c.existingPane == null && app.mode == HostingMode.SHORTCUT) {
+        val new = (listOfNotNull(args.content("app")) + args.contents("apps"))
+            .firstOrNull { it.existingPane == null && (it.content as? PaneContent.App)?.mode == HostingMode.SHORTCUT }
+        val app = new?.content as? PaneContent.App
+        if (app != null) {
             val now = hosting.embedded()
             val hint = AppWindowsTools.hint(now)
             val launchable =
@@ -93,13 +95,13 @@ private class PlaceWithHint(
             if (hint != null && launchable) {
                 val message = when (hint) {
                     AppWindowsHint.OFF ->
-                        "${app.packageName} can run inside a pane only with App windows on, and App windows are off. The person can turn them on in Settings, App windows. Nothing was changed."
+                        "${app.packageName} can run in a window only with App windows on, and App windows are off. The person can turn them on in Settings, App windows. Nothing was changed."
 
                     AppWindowsHint.UNSUPPORTED ->
-                        "${app.packageName} cannot run inside a pane on this phone: App windows are not supported here. Nothing was changed."
+                        "${app.packageName} cannot run in a window on this phone: App windows are not supported here. Nothing was changed."
                 }
                 val facts = buildMap {
-                    put("content", JsonPrimitive("app:${app.packageName}"))
+                    if (inner is WindowPlaceTool) put("app", JsonPrimitive("app:${app.packageName}"))
                     put(AppWindowsTools.FIELD, JsonPrimitive(hint.wire))
                     (now as? EmbeddedPanes.Unsupported)?.let { put("unsupported_reason", JsonPrimitive(it.reason)) }
                 }
