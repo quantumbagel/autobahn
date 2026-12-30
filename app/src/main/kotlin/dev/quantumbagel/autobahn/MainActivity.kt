@@ -19,12 +19,16 @@ import androidx.compose.runtime.produceState
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.places.LocationAccess
 import dev.quantumbagel.autobahn.prefs.Navigator
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OneDashboard
 import dev.quantumbagel.autobahn.prefs.Route
 import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.ui.AutobahnApp
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Local mode's host. Thin: the application already started the controller (which reads the saved layout before
@@ -40,6 +44,18 @@ class MainActivity : ComponentActivity() {
     private var micGranted: Boolean? = null
     private lateinit var askMic: ActivityResultLauncher<String>
     private lateinit var askNotifications: ActivityResultLauncher<String>
+    private var located: CompletableDeferred<Boolean>? = null
+    private lateinit var askLocation: ActivityResultLauncher<Array<String>>
+
+    /** On the phone the first request that needs a position may ask in place. */
+    private val locationQuestion: suspend () -> Boolean = {
+        withContext(Dispatchers.Main.immediate) {
+            CompletableDeferred<Boolean>().also {
+                located = it
+                askLocation.launch(LocationAccess.ROUGH.toTypedArray())
+            }.await()
+        }
+    }
 
     private var pendingOthers: ((Boolean) -> Unit)? = null
     private lateinit var askOthers: ActivityResultLauncher<Array<String>>
@@ -79,6 +95,11 @@ class MainActivity : ComponentActivity() {
         askOthers = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
             pendingOthers?.invoke(granted.isNotEmpty() && granted.values.all { it })
             pendingOthers = null
+        }
+        askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            container.locationAccess.refresh()
+            located?.complete(container.locationAccess.rough)
+            located = null
         }
         enableEdgeToEdge()
         container.controller.start()
@@ -123,6 +144,8 @@ class MainActivity : ComponentActivity() {
         container.micPermission = requester
         container.askNotifications = ask
         container.permissions = others
+        container.askLocation = locationQuestion
+        container.onInFront()
         // The user may have switched 12/24 h or the time zone while away.
         container.clockService.refresh()
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -136,6 +159,7 @@ class MainActivity : ComponentActivity() {
         if (container.micPermission === requester) container.micPermission = null
         if (container.askNotifications === ask) container.askNotifications = null
         if (container.permissions === others) container.permissions = null
+        if (container.askLocation === locationQuestion) container.askLocation = null
         super.onPause()
     }
 

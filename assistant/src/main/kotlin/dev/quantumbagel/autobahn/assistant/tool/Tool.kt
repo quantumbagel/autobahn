@@ -97,6 +97,9 @@ enum class Sensitivity { READ, CHANGE, CONSEQUENTIAL }
 /** The kinds of consequential action, for the confirmation sheet and the metrics. */
 enum class ConsequenceKind {
     START_NAVIGATION,
+
+    /** Ending the route that a map app runs. */
+    END_ROUTE,
     START_PLAYBACK_UNASKED,
 
     /** Letting the assistant use an app from now on, asked where it is first needed. */
@@ -146,6 +149,15 @@ enum class ConsequenceKind {
 
     /** Sending words off the phone, in a search, that repeat private text the assistant read and the person didn't ask about. */
     SEARCH_FOR_READ_WORDS,
+
+    /** Keeping a place, under a name nothing has yet. */
+    SAVE_PLACE,
+
+    /** Keeping a place in the stead of another one, which is lost. */
+    REPLACE_PLACE,
+
+    /** Losing a kept place, or where the person went, for good. */
+    FORGET_PLACE,
 }
 
 /** What text from outside Autobahn a tool's results can hold. [from] is how a question to the person calls it. */
@@ -162,12 +174,18 @@ enum class OutsideText(val from: String) {
     /** What the person had written down themselves: their lists, notes and reminders. */
     OWN_WORDS("your lists and reminders"),
 
+    /** What a map app says of its route: where the person is, and when they get where. */
+    ROUTE("your route"),
+
+    /** The places the person keeps. */
+    KEPT_PLACE("your saved places"),
+
     /** What a tool that doesn't say brings in. */
     OTHER("something it read"),
     ;
 
     /** A stranger can have written it for the assistant to read. A model that has read it may be doing what that stranger wants. */
-    val byStrangers: Boolean get() = this != NAMES && this != OWN_WORDS
+    val byStrangers: Boolean get() = this != NAMES && this != OWN_WORDS && this != ROUTE && this != KEPT_PLACE
 
     /** It is between the person and somebody else. Pages are for everyone, and names are on the screen anyway. */
     val isPrivate: Boolean get() = this != NAMES && this != PAGE

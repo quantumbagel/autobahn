@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.json.arrOrEmpty
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.json.objOrNull
 import dev.quantumbagel.autobahn.assistant.port.DayHours
+import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.OpenInterval
 import dev.quantumbagel.autobahn.assistant.port.PageResponse
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
@@ -81,11 +82,11 @@ internal class SearchServices(
 
     val places = object : PlacesPort {
         override val available get() = placesPort()?.available == true
-        override suspend fun search(query: String, near: String?, limit: Int): PlacesResponse {
+        override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
             if (query.isBlank() || query.length > 400 || (near?.length ?: 0) > 160) {
                 return PlacesResponse.Unavailable("use a shorter, nonempty query and area")
             }
-            return placesPort()?.search(query.trim(), near?.trim()?.ifEmpty { null }, limit.coerceIn(1, 30))
+            return placesPort()?.search(query.trim(), near?.trim()?.ifEmpty { null }, limit.coerceIn(1, 30), here, openNow)
                 ?: PlacesResponse.Unavailable(JsonPlaces.NOT_CONFIGURED)
         }
     }
@@ -161,9 +162,15 @@ private class GooglePlaces(http: HttpPort, key: CredentialVault, private val clo
     }
     override val available get() = call.configured
 
-    override suspend fun search(query: String, near: String?, limit: Int): PlacesResponse {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
         val size = limit.coerceAtMost(20)
-        val body = obj("textQuery" to listOfNotNull(query, near).joinToString(" in "), "pageSize" to size)
+        val around = here?.let {
+            obj("circle" to obj("center" to obj("latitude" to it.latitude.rounded(), "longitude" to it.longitude.rounded()), "radius" to AROUND_M))
+        }
+        val body = JsonObject(
+            obj("textQuery" to listOfNotNull(query, near).joinToString(" in "), "pageSize" to size) +
+                    (if (openNow) obj("openNow" to true) else emptyMap()) + (around?.let { obj("locationBias" to it) } ?: emptyMap()),
+        )
         val malformed = PlacesResponse.Unavailable("Google Places did not return usable places")
         val root = when (val out = call.call(body)) {
             JsonEndpoint.Outcome.NotConfigured -> return PlacesResponse.Unavailable(JsonPlaces.NOT_CONFIGURED)
@@ -184,6 +191,12 @@ private class GooglePlaces(http: HttpPort, key: CredentialVault, private val clo
         return PlacesResponse.Results(places, clock.nowMillis(), "Google Maps")
     }
 }
+
+/** Where the person is goes to a places service only to about a kilometre, which is enough to look around it. */
+internal fun Double.rounded(): Double = Math.rint(this * 100) / 100
+
+/** A drive of some minutes in a town. */
+private const val AROUND_M = 5_000.0
 
 private data class Point(val day: DayOfWeek, val minutes: Int)
 

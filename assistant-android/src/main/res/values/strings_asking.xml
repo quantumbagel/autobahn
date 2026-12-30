@@ -21,7 +21,7 @@
     <string name="assistant_asking_calls">Calling someone</string>
     <string name="assistant_asking_calls_detail">If off, you see who for a few seconds and can stop it. It still asks about a name or number you didn’t say.</string>
     <string name="assistant_asking_routes">Starting a route</string>
-    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on. If off, it tells you when that route ends.</string>
+    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends or changes the route you’re on. If off, it tells you what became of that route.</string>
     <string name="assistant_asking_playback">Playing something you didn’t ask for</string>
     <string name="assistant_asking_searches">Searching for words you didn’t say</string>
     <string name="assistant_asking_searches_detail">When a search repeats something private that it read in an app or remembers about you, and you didn’t ask it to look that up.</string>

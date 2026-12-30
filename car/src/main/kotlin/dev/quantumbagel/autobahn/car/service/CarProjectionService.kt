@@ -44,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -63,6 +64,7 @@ class CarProjectionService : Service() {
     private var host: CarProjectionHost? = null
     private var stateJob: Job? = null
     private var stopJob: Job? = null
+    private var locateJob: Job? = null
     private var foreground = false
     private var lastStartId = 0
     private var stopping = false
@@ -403,7 +405,7 @@ class CarProjectionService : Service() {
             // Setup may have ended before a host could replace the ongoing notification with a result.
             val flags = if (keepResult) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE
             ServiceCompat.stopForeground(this@CarProjectionService, flags)
-            foreground = false
+            leftForeground()
             // Only if no newer start arrived meanwhile (that one entered the foreground and has work to do).
             stopSelfResult(lastStartId)
         }
@@ -425,11 +427,12 @@ class CarProjectionService : Service() {
         port.abandonPermission()
         host?.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        foreground = false
+        leftForeground()
         stopSelf()
     }
 
     override fun onDestroy() {
+        leftForeground()
         port.abandonPermission()
         runCatching { unregisterReceiver(detachReceiver) }
         forgetKept()
@@ -460,7 +463,32 @@ class CarProjectionService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(LinkState.Idle, CarProjection.config), type)
         }
         foreground = outcome == ForegroundOutcome.Started
+        if (foreground) followLocation()
         return outcome
+    }
+
+    private fun leftForeground() {
+        foreground = false
+        locateJob?.cancel()
+        locateJob = null
+        CarProjection.noteLocating(false)
+    }
+
+    /** Adds the type `location` while the person allows it, and tries again when Autobahn comes to the front: see [ForegroundStart.locate]. */
+    private fun followLocation() {
+        val locate = CarProjection.config?.locate ?: return
+        locateJob?.cancel()
+        locateJob = scope.launch {
+            combine(locate, CarProjection.inUse) { wanted, _ -> wanted }.collect { wanted ->
+                val may = CarProjection.locating.value
+                if (wanted == may) return@collect
+                val current = notification(host?.link?.state?.value ?: LinkState.Idle, CarProjection.config, host?.state?.value?.waitingForCarScreen == true)
+                val start = { type: Int -> ServiceCompat.startForeground(this@CarProjectionService, NOTIFICATION_ID, current, type) }
+                val sdk = Build.VERSION.SDK_INT
+                val outcome = if (wanted) ForegroundStart.locate(sdk, start) else ForegroundStart.enter(sdk, start)
+                CarProjection.noteLocating(wanted && outcome == ForegroundOutcome.Started)
+            }
+        }
     }
 
     private fun ensureChannel() {

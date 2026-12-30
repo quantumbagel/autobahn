@@ -196,7 +196,13 @@ new process starts with nothing opened, so the driver's leftovers after a proces
 The service then stops itself. Going by the AOSP sources, that should not trigger Android's "did not call
 startForeground" crash.
 
-The type is `connectedDevice` on every level. From Android 14 it needs `FOREGROUND_SERVICE_CONNECTED_DEVICE` and one
+The service starts with the type `connectedDevice` on every level. While the user allows location (`CarProjectionConfig.locate`), it adds the type
+`location` in a second step (`ForegroundStart.locate`), because Android lets an app that isn't on screen see where the phone is only
+through such a service. From Android 14 it needs `FOREGROUND_SERVICE_LOCATION`, the permission, location turned on, and a start while the app was in
+use. If Android refuses, the session goes on without it, and it is tried again when Autobahn comes to the front (`CarProjection.onInUse`).
+`CarProjection.locating` says whether it holds. This module never reads a position.
+
+For `connectedDevice`, from Android 14 it needs `FOREGROUND_SERVICE_CONNECTED_DEVICE` and one
 listed prerequisite, which the declared `CHANGE_NETWORK_STATE` (a normal permission) satisfies. `onTimeout` (Android
 14/15+, not expected for this type) ends the session and the service. `onDestroy` releases everything, also after a
 swipe from recents when Android chooses to destroy the service. A low-memory kill runs no code: the kernel closes the

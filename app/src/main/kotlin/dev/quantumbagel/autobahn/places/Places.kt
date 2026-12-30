@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.places
 
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.PlaceChange
+import dev.quantumbagel.autobahn.assistant.port.Way
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -32,8 +35,7 @@ enum class PlacePin { HOME, WORK }
 
 /**
  * A place the person entered ([saved] when they kept it): a name and, where they gave one, an address or a position.
- * With neither, as every place was at first, the name is what the map app looks for. Autobahn has no geocoder and no
- * location of its own.
+ * With neither, as every place was at first, the name is what the map app looks for.
  */
 @Serializable
 data class Place(
@@ -185,7 +187,7 @@ class PlacesService(
      * While a route is running it asks first, unless the person has said already that this may end it ([replace]). Null for
      * a label with nothing in it.
      */
-    suspend fun navigate(label: String, onCar: Boolean = false, replace: Boolean = false): NavOutcome? {
+    suspend fun navigate(label: String, onCar: Boolean = false, replace: Boolean = false, avoid: Set<Avoid> = emptySet()): NavOutcome? {
         val clean = clean(label) ?: return null
         val place = withContext(serial) {
             ensureLoaded()
@@ -193,7 +195,7 @@ class PlacesService(
                 ?: Place(clean)
         }
         if (!replace && routing()) return ask(place)
-        return start(place, onCar)
+        return start(place, onCar, avoid)
     }
 
     private fun ask(place: Place): NavOutcome {
@@ -232,12 +234,14 @@ class PlacesService(
 
     fun keepRoute() = publish { it.copy(instead = null) }
 
-    private suspend fun start(place: Place, onCar: Boolean): NavOutcome {
+    private suspend fun start(place: Place, onCar: Boolean, avoid: Set<Avoid> = emptySet()): NavOutcome {
         publish { it.copy(instead = null) }
         return withContext(io) {
-            val to = place.destination()
+            val to = place.destination().copy(way = Way(avoid = avoid))
             val here = window(to, onCar)
             val outcome = if (here != null) NavOutcome.Opened(place.label, here.app, !here.route, inWindow = true)
+            // The phone is in a pocket: on its own screen nobody would see the route.
+            else if (onCar) NavOutcome.Failed(place.label, "the map didn't open on your car display")
             else when (val r = navigation.navigate(to, preview = false)) {
                 is NavigationResponse.Requested ->
                     NavOutcome.Opened(place.label, r.app, r.shown == NavigationShown.PLACE_ONLY)
@@ -272,6 +276,52 @@ class PlacesService(
             if (index < 0) rest + clean else rest.toMutableList().apply { add(minOf(index, size), clean) }
         }
     }
+
+    /** The kept places that keeping [place] would lose. */
+    suspend fun losing(place: Place): List<Place> = withContext(serial) {
+        ensureLoaded()
+        lost(stored.orEmpty(), place)
+    }
+
+    private fun lost(places: List<Place>, place: Place) = (conflict(places, place) as? PlaceConflict.Replaces)?.places.orEmpty()
+
+    /** [store], if [losing] is still exactly what it would lose: that is what the person said yes to. */
+    suspend fun store(place: Place, losing: List<Place>): PlaceChange = onList { places ->
+        when {
+            conflict(places, place) == PlaceConflict.Full -> PlaceChange.FULL
+            lost(places, place) != losing -> PlaceChange.GONE
+            else -> if (put(place)) PlaceChange.DONE else PlaceChange.NOT_STORED
+        }
+    }
+
+    /** Gives [place] the name [to]. Home stays Home. A place that was only its name keeps that as what the map app looks for. */
+    suspend fun rename(place: Place, to: String): PlaceChange = onList { places ->
+        val name = clean(to)
+        when {
+            name == null || place !in places -> PlaceChange.GONE
+            places.any { it.saved && it != place && (same(it.label, name) || it.alsoCalled.any { word -> same(word, name) }) } -> PlaceChange.TAKEN
+            else -> stored { all ->
+                all.filterNot { it != place && same(it.label, name) }
+                    .map { if (it == place) it.copy(label = name, address = it.address ?: it.label.takeIf { _ -> !it.hasPosition }) else it }
+            }
+        }
+    }
+
+    suspend fun remove(place: Place): PlaceChange = onList { places -> if (place !in places) PlaceChange.GONE else stored { it - place } }
+
+    /** Forgets where the person went, and keeps what they saved. */
+    suspend fun clearRecent(): PlaceChange = onList { stored { all -> all.filter { it.saved } } }
+
+    /** Every place, those that were kept first. */
+    suspend fun all(): List<Place> = withContext(serial) {
+        ensureLoaded()
+        stored.orEmpty()
+    }
+
+    private fun stored(block: (List<Place>) -> List<Place>) = if (change(block)) PlaceChange.DONE else PlaceChange.NOT_STORED
+
+    private suspend fun onList(work: (List<Place>) -> PlaceChange): PlaceChange =
+        toTheEnd { withContext(serial) { if (ensureLoaded()) work(stored.orEmpty()) else PlaceChange.NOT_STORED } } ?: PlaceChange.NOT_STORED
 
     /** The places the person kept, for a backup. */
     suspend fun kept(): List<Place> = withContext(serial) {

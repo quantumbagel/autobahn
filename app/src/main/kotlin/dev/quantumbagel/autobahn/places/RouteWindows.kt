@@ -63,21 +63,24 @@ internal class RouteWindows(
     /** The map app to open in the car when no window there has one; null while none can start there. */
     private val instead: (apps: List<MapApp>) -> MapApp? = { null },
     private val main: CoroutineContext,
+    /** The map app the person wants routes in, while no other one has a route. Reads a file, so not on the main thread. */
+    private val wanted: () -> String? = { null },
+    /** That app took the route in its window. */
+    private val started: (packageName: String, to: NavDestination) -> Unit = { _, _ -> },
 ) {
-    /** Whether [open] would find a window with a map there now. */
-    suspend fun shows(onCar: Boolean): Boolean {
-        val apps = mapApps().associateBy { it.packageName }
-        return withContext(main) { choose(shown(onCar).first(), apps) != null }
-    }
+    /** The map app whose window would take a route now. On a worker. */
+    fun taker(shown: ShownWindows, apps: List<MapApp>): MapApp? =
+        apps.associateBy { it.packageName }.let { all -> choose(shown, all, wanted())?.let { all[it.packageName] } }
 
     /** Null when no window took it. */
     suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean): WindowRoute? {
         val apps = mapApps().associateBy { it.packageName }
         // Asks Android too, so not on the main thread.
         val otherwise = if (onCar) instead(apps.values.toList())?.packageName else null
+        val wanted = wanted()
         return withContext(main) {
             val now = shown(onCar)
-            val there = choose(now.first(), apps)
+            val there = choose(now.first(), apps, wanted)
             val chosen = there?.packageName ?: otherwise ?: return@withContext null
             if (there == null || there.minimized) restore(chosen, onCar)
             // Just added, restored or settling after a resize: a moment later it can take the place.
@@ -86,13 +89,15 @@ internal class RouteWindows(
             }?.windows?.first { it.packageName == chosen && it.ready } ?: return@withContext null
             val links = MapLinks.of(window.packageName, destination, preview)
             val taken = open(window.number, window.generation, links.map { it.uri }) ?: return@withContext null
+            if (links[taken].route) started(window.packageName, destination)
             WindowRoute(apps.getValue(window.packageName).label, links[taken].route)
         }
     }
 
-    /** Of several map windows: the one with a route already, the large one, one that can guide, the first. */
-    private fun choose(shown: ShownWindows, apps: Map<String, MapApp>): AppWindow? {
+    /** Of several map windows: the one with a route already, the large one, one that can guide, the first. Of a chosen app only its own. */
+    private fun choose(shown: ShownWindows, apps: Map<String, MapApp>, wanted: String?): AppWindow? {
         val maps = shown.windows.filter { it.packageName in apps }
+        if (wanted != null && wanted in apps && guiding() == null) return maps.firstOrNull { it.packageName == wanted }
         return maps.firstOrNull { it.packageName == guiding() }
             ?: maps.firstOrNull { it.packageName == shown.large }
             ?: maps.firstOrNull { apps.getValue(it.packageName).guides }

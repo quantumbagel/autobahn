@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -125,7 +127,10 @@ private fun CardHead(s: ShownCard, car: Boolean) {
             card.source != null && time != null -> stringResource(R.string.assistant_card_source_time, card.source!!, time)
             time != null -> stringResource(R.string.assistant_card_time, time)
             else -> card.source
-        }?.let { Caption(it, car) }
+        }?.let { words ->
+            val page = card.sourceUrl.takeUnless { car }
+            if (page == null) Caption(words, car) else SourceLink(words, page)
+        }
         card.note?.let { Caption(it, car) }
         if (!s.verified) BodyText(
             s.unverifiedReason?.takeIf { !car }?.let { stringResource(R.string.assistant_unverified, it) }
@@ -133,6 +138,18 @@ private fun CardHead(s: ShownCard, car: Boolean) {
             warning = true,
         )
     }
+}
+
+/** The source of a card that wants to be linked to. Where no app opens web pages nothing happens. */
+@Composable
+private fun SourceLink(words: String, page: String) {
+    val browser = LocalUriHandler.current
+    Text(
+        words,
+        Modifier.clickable(onClickLabel = stringResource(R.string.assistant_open_source), role = Role.Button) { runCatching { browser.openUri(page) } }
+            .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 /** The time of day, or the day when it was another one. */

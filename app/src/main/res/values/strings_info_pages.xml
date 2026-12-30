@@ -25,7 +25,7 @@
     <string name="info_perm_consents_title">Messages, calls and next turn</string>
     <string name="info_perm_consents">Each has its own switch in Settings, Notifications, over the same Android access. Autobahn doesn\'t save what they say.</string>
     <string name="info_perm_wireless_title">Wireless car connection</string>
-    <string name="info_perm_wireless">Uses Bluetooth and Wi-Fi. Android may ask for nearby devices or, on Android 12 and earlier, precise location. Autobahn doesn\'t read your location.</string>
+    <string name="info_perm_wireless">Uses Bluetooth and Wi-Fi. Android may ask for nearby devices or, on Android 12 and earlier, precise location. Connecting doesn\'t read where you are.</string>
     <string name="info_perm_files_title">Files</string>
     <string name="info_perm_files">A file you pick is read once. A backup folder stays open to Autobahn until you turn backup off. It never asks for all your files.</string>
     <string name="info_perm_people_title">Contacts, calls and text messages</string>

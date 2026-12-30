@@ -89,11 +89,14 @@ sealed interface PlacesResponse {
     data class Unavailable(val reason: String) : PlacesResponse
 }
 
-/** A places directory with structured opening hours. */
+/**
+ * A places directory with structured opening hours. [here]: look around this position, rounded, because the person asked for what is near
+ * them. [openNow]: a service that can leaves out what is closed; what it returns is checked all the same.
+ */
 interface PlacesPort {
     val available: Boolean
 
-    suspend fun search(query: String, near: String?, limit: Int): PlacesResponse
+    suspend fun search(query: String, near: String?, limit: Int, here: Here.At? = null, openNow: Boolean = false): PlacesResponse
 }
 
 // ---------------------------------------------------------------- installed apps
@@ -214,18 +217,65 @@ sealed interface PlayerAnswer {
 
 // ---------------------------------------------------------------- navigation
 
-/** A place the person keeps. [name] is theirs for it; [also] are words that mean the same one ("home"). */
-data class SavedPlace(val name: String, val also: List<String> = emptyList()) {
+/** The two places that everybody has. */
+enum class PlaceRole { HOME, WORK }
+
+/**
+ * A place the person keeps, or was last at. [name] is theirs for it; [also] are words that mean the same one ("home"). With neither
+ * address nor position the map app looks for the name.
+ */
+data class SavedPlace(
+    val name: String,
+    val also: List<String> = emptyList(),
+    val address: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val role: PlaceRole? = null,
+) {
     // Where someone lives does not belong in a log.
     override fun toString(): String = "SavedPlace"
 }
 
-/** The places the person keeps on this phone, and going to one as their own tap on it does. They never leave the phone. */
+/** What became of a change to the kept places. */
+enum class PlaceChange {
+    DONE,
+
+    /** There is no such place, or it isn't what it was any more. */
+    GONE,
+
+    /** Another one has that name. */
+    TAKEN,
+    FULL,
+
+    /** The list couldn't be read or written, and is as it was. */
+    NOT_STORED,
+}
+
+/**
+ * The places the person keeps on this phone, those they went to last, and going to one as their own tap on it does. Nothing that was
+ * kept is replaced or removed here without being named: whoever calls has asked the person about exactly that.
+ */
 interface SavedPlacesPort {
     suspend fun list(): List<SavedPlace>
 
-    /** Goes to the kept place called [name], in place of a running route: whoever calls asks first, or says so. */
-    suspend fun go(name: String): NavigationResponse
+    /** Where they went last without keeping it, the latest first. */
+    suspend fun recent(): List<SavedPlace> = emptyList()
+
+    /** Goes to the place called [name], in place of a running route: whoever calls asks first, or says so. */
+    suspend fun go(name: String, avoid: Set<Avoid> = emptySet()): NavigationResponse
+
+    /** The kept places that keeping [place] would lose. */
+    suspend fun losing(place: SavedPlace): List<SavedPlace> = emptyList()
+
+    /** Keeps [place] in the stead of [losing], if those are still all it would lose. */
+    suspend fun keep(place: SavedPlace, losing: List<SavedPlace>): PlaceChange = PlaceChange.NOT_STORED
+
+    suspend fun rename(place: SavedPlace, name: String): PlaceChange = PlaceChange.NOT_STORED
+
+    suspend fun forget(place: SavedPlace): PlaceChange = PlaceChange.NOT_STORED
+
+    /** Forgets where they went, and keeps what they kept. */
+    suspend fun clearRecent(): PlaceChange = PlaceChange.NOT_STORED
 }
 
 data class NavDestination(
@@ -234,6 +284,7 @@ data class NavDestination(
     val address: String?,
     val latitude: Double?,
     val longitude: Double?,
+    val way: Way = Way.PLAIN,
 )
 
 /**
@@ -469,4 +520,7 @@ interface RailNavigator {
 /** Which day it is where the car is, for "open today". */
 fun interface Today {
     fun weekday(): DayOfWeek
+
+    /** The time there, in minutes after midnight. Null when it isn't known. */
+    fun minuteOfDay(): Int? = null
 }

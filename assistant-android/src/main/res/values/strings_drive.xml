@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The person's places and where they are. -->
+<resources>
+    <!-- Read out for the line that names a card's source and opens its page. -->
+    <string name="assistant_open_source">Open the source</string>
+
+    <!-- The yes to "End the route in Maps." -->
+    <string name="assistant_confirm_end_route">End route</string>
+
+    <!-- Settings, Assistant, When to ask. -->
+    <string name="assistant_asking_new_places">Saving a new place</string>
+    <string name="assistant_asking_new_places_detail">If off, it tells you what it saved. You can have it forget the place again.</string>
+    <string name="assistant_asking_places">Replacing or forgetting a saved place</string>
+    <string name="assistant_asking_places_detail">Also forgetting where you went lately. This can’t be undone.</string>
+</resources>

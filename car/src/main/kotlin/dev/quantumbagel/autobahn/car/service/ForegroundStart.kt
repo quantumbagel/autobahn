@@ -38,6 +38,12 @@ sealed interface ForegroundOutcome {
  *   `FOREGROUND_SERVICE_CONNECTED_DEVICE` plus one listed prerequisite: the manifest's `CHANGE_NETWORK_STATE` (a normal
  *   permission, so always granted) or USB access to the accessory; a missing one is a `SecurityException`.
  *
+ * - [locate]: the same service again, once it is in the foreground, with the type `location` added. Android 10 and later let an app
+ *   that isn't on screen see where the phone is only through such a service. From Android 14 it is refused with a `SecurityException` without
+ *   the location permission, with location turned off, and when the service was started while Autobahn wasn't in use. It is a
+ *   step of its own so that none of this can keep the car from starting: refused, the service stays as it was.
+ *   ([Android's rules](https://developer.android.com/develop/background-work/services/fgs/service-types#location), read 2026-12-30.)
+ *
  * In AOSP (knowledge, not observed here) a `startForeground` that throws has already cleared the service's
  * "must call startForeground" obligation, so the service may then stop itself without the "did not call
  * startForeground" crash; nothing an app can do avoids that crash if a platform behaves otherwise.
@@ -50,6 +56,9 @@ object ForegroundStart {
 
     fun enter(sdkInt: Int, startForeground: (type: Int) -> Unit): ForegroundOutcome =
         attempt(sdkInt) { startForeground(TYPE) }
+
+    fun locate(sdkInt: Int, startForeground: (type: Int) -> Unit): ForegroundOutcome =
+        attempt(sdkInt) { startForeground(TYPE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) }
 
     private fun attempt(sdkInt: Int, call: () -> Unit): ForegroundOutcome = try {
         call()

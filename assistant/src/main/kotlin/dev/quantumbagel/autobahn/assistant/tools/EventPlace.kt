@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
+import dev.quantumbagel.autobahn.assistant.tool.ResultItem
+import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import kotlinx.serialization.json.JsonPrimitive
+
 /**
  * What an event says about where it is. Anybody can send an invitation, so its place is a stranger's text: it is only ever looked for
  * on a map, and only where the person asks to go there.
@@ -40,6 +45,9 @@ internal sealed interface EventPlace {
         /** Text that says more than where: a sentence, or something in brackets. */
         private val MORE = Regex("[()\\[\\]{}<>\"!?;:=*]")
 
+        /** "12 Main Street", of the parts of an address. */
+        fun isStreet(part: String): Boolean = NUMBER.containsMatchIn(part) && STREET.containsMatchIn(part)
+
         fun of(raw: String?): EventPlace {
             val said = raw?.filter { !it.isISOControl() || it.isWhitespace() }?.replace(BIDI, "")?.replace(SPACES, " ")?.trim().orEmpty()
             if (said.isEmpty()) return None
@@ -55,3 +63,22 @@ internal sealed interface EventPlace {
         private val BIDI = Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]")
     }
 }
+
+/** Null where this is no event. */
+internal fun ResultItem.eventPlace(): EventPlace? =
+    if (kind == CalendarTool.KIND) EventPlace.of((fields["place"] as? JsonPrimitive)?.content) else null
+
+/** Why this event leads nowhere. Null where it does, and for everything that is no event. */
+internal fun ResultItem.nowhere(): String? = when (eventPlace()) {
+    EventPlace.None -> "That event doesn't say where it is. Tell me the address, or let me look for the place."
+    EventPlace.Online -> "That event is online or a call, so there is nowhere to drive."
+    else -> null
+}
+
+/** Whoever sent the invitation wrote its place. It counts as the person's wish where they mean that event, and as an address. */
+internal fun ResultItem.eventMeant(ctx: ToolContext): Boolean =
+    eventPlace().let { it is EventPlace.There && it.address } && CalendarIntent.means(ctx.userText, ReferenceResolver.label(this))
+
+/** What a question adds where one of [items] is an event whose place is no address. */
+internal fun unclearPlace(vararg items: ResultItem?): String =
+    if (items.any { (it?.eventPlace() as? EventPlace.There)?.address == false }) " That is all the event says about where it is, so the map may find another place." else ""

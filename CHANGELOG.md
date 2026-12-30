@@ -31,7 +31,7 @@ Nothing has been released yet. The first version will be 0.1.0.
   then "move it to one" or "cancel it". It covers every calendar your phone shows. Autobahn asks before it changes anything, checks that the change is in your calendar
   before it says so, and can undo an event it just added. If others are invited, it always asks and says that they may be told. An event it adds has no reminder of its own.
 - "Take me to my next meeting" goes to the event's place. If that isn't clearly an address, Autobahn tells you what it says and asks. For an online meeting
-  it says that there is nowhere to drive.
+  it says that there is nowhere to drive. "Take me to my next meeting and get gas on the way" is one trip.
 - **The phone by voice.** "Louder", "volume to half", "mute", "do not disturb", "flashlight" and, on the phone, "brighter". If Android or your car doesn't go along, Autobahn says so.
   It can't switch Bluetooth, Wi-Fi or the hotspot, because Android doesn't let apps.
 - **Autobahn by voice.** "Mute Slack." "Show Slack's messages again." "Only calls for this drive." "Why did the car disconnect?" "Is my phone too warm?" "Bigger text."
@@ -60,8 +60,15 @@ Nothing has been released yet. The first version will be 0.1.0.
   setup offer it at the end. In the car Autobahn no longer asks for the microphone on your phone. It tells you once where you can allow it later.
 - **Nothing you press in the car opens on your phone any more.** An app that can't be shown in the car says so in its window, with Close, and Try again where that can help. A notification
   that can't be opened there stays in the list for later.
+- **Your route.** "What's my next turn?", "When do we arrive?", "How far is it?" work at once, also without a network. "Stop at the pharmacy first" and "avoid tolls" send Google Maps the whole route again,
+  and Autobahn tells you all of it. "Stop navigation" ends the route where the map app lets it. "Use Waze for routes" chooses your map app. In the car a route now always opens on the car display. "Undo that"
+  brings back the route from before, if Autobahn started it, or ends the new one where the map app lets it. Not yet tried with real map apps.
+- **Your places by voice.** "Home is 12 Example Street", "save this place as Work", "rename it", "forget that place", "what places have I saved?", "clear my recent places". Nothing you saved is replaced or forgotten without a question.
+- **Weather.** "Will it rain in Columbus tonight?", "Do I need a jacket?", "Will it rain at my dentist appointment?", "Any warnings?" For now, today by the hour and a week, by Open-Meteo, without a key. Warnings are for the US only.
+- **Near you.** "Find a café near me", "open now". Without a places service the search opens in your map app. This needs your approximate location, which you can allow under Ready for the car.
+- **"Where did I park?"** Turn on **Remember where I parked** in Settings, Car display. Only the last spot is kept, only on your phone.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
-  Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, and what plays.
+  Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, where you are, and what plays.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
 - If your key is for Google's Gemini, Autobahn says what Google does with your data on its free tier.
 - Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.
@@ -112,9 +119,8 @@ Nothing has been released yet. The first version will be 0.1.0.
   layout had one, the apps beside it fill its room. A layout that had nothing else is gone.
 - Gone too: Gemini Live and the experimental duplex Talk. Talk has one way to listen now: your phone's speech recognition, in the car and out of it, with
   the AI service you chose. If you used one of the two, Settings says so once. Their keys are deleted from your phone, whether you used them or not; your provider's key stays.
-- Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
-  one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
-  that is already guiding, else in Android's default app.
+- Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, to correct it or to forget it, or let an automation go there. You can also
+  save one by sharing it from your map app. A route opens in the map window you have open, else in the map app that is already guiding, else in the one you chose by asking Talk, else in Android's default app.
 - **Sets by voice.** "Make a new set with Maps and Spotify", "go back to the last set", "the one with the calendar", "close this set", "what do
   I have open?" Closing an app works wherever it is open.
 - Ask for an app, and it opens where a tap would put it. If it's open in another set, you go there. If the set is full, the oldest window makes

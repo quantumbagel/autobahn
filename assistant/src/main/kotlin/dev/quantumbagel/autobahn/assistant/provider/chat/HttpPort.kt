@@ -28,6 +28,10 @@ open class HttpPortException(val kind: FailureKind, message: String) : IOExcepti
 interface HttpPort {
     suspend fun post(request: HttpRequest): HttpResponse
 
+    /** Reads [url]. */
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): HttpResponse =
+        throw HttpPortException(FailureKind.NOT_CONFIGURED, "this transport doesn't read addresses")
+
     /** Posts and hands the response body to [onLine] line by line as it arrives; returns the HTTP status. */
     suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int
 }

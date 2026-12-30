@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.PlaceChange
+import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.Player
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -14,14 +17,45 @@ import dev.quantumbagel.autobahn.carlink.CarMediaKeys
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.places.NavOutcome
+import dev.quantumbagel.autobahn.places.Place
+import dev.quantumbagel.autobahn.places.PlacePin
 import dev.quantumbagel.autobahn.places.PlacesService
 
-/** The kept places and "Go", for the assistant: the map window of the display that asked, and the recents. */
-internal class KeptPlaces(private val places: PlacesService, private val onCar: () -> Boolean) : SavedPlacesPort {
-    override suspend fun list(): List<SavedPlace> = places.kept().map { SavedPlace(it.label, it.alsoCalled) }
+/**
+ * The person's places for the assistant, which is the only way to correct or remove one: all that [PlacesService] can do. [onCar]: a route opens on
+ * the car display. [called]: Home and Work as Autobahn writes them.
+ */
+internal class KeptPlaces(
+    private val places: PlacesService, private val called: (PlacePin) -> String, private val onCar: () -> Boolean,
+) : SavedPlacesPort {
+    private fun of(p: Place) = SavedPlace(p.label, p.alsoCalled, p.address, p.latitude, p.longitude, p.pin?.let { PlaceRole.valueOf(it.name) })
 
-    override suspend fun go(name: String): NavigationResponse =
-        when (val went = places.navigate(name, onCar(), replace = true)) {
+    private fun of(p: SavedPlace): Place = p.role?.let { PlacePin.valueOf(it.name) }.let { pin ->
+        Place(pin?.let(called) ?: p.name, saved = true, p.address, p.latitude, p.longitude, pin)
+    }
+
+    override suspend fun list(): List<SavedPlace> = places.kept().map(::of)
+
+    override suspend fun recent(): List<SavedPlace> = places.all().filterNot { it.saved }.map(::of)
+
+    override suspend fun losing(place: SavedPlace): List<SavedPlace> = places.losing(of(place)).map(::of)
+
+    override suspend fun keep(place: SavedPlace, losing: List<SavedPlace>): PlaceChange {
+        val now = places.losing(of(place))
+        return if (now.map(::of) == losing) places.store(of(place), now) else PlaceChange.GONE
+    }
+
+    private suspend fun on(place: SavedPlace, change: suspend (Place) -> PlaceChange) =
+        places.all().firstOrNull { of(it) == place }?.let { change(it) } ?: PlaceChange.GONE
+
+    override suspend fun rename(place: SavedPlace, name: String): PlaceChange = on(place) { places.rename(it, name) }
+
+    override suspend fun forget(place: SavedPlace): PlaceChange = on(place, places::remove)
+
+    override suspend fun clearRecent(): PlaceChange = places.clearRecent()
+
+    override suspend fun go(name: String, avoid: Set<Avoid>): NavigationResponse =
+        when (val went = places.navigate(name, onCar(), replace = true, avoid)) {
             is NavOutcome.Opened -> NavigationResponse.Requested(
                 went.app, guidanceObserved = false,
                 when {

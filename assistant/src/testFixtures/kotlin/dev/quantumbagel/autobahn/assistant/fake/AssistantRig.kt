@@ -268,6 +268,10 @@ class AssistantRig(
     val media = FakeMediaCatalog(FixtureCorpus.media(corpus.media), clock)
     val navigation = FakeNavigation()
     val savedPlaces = FakeSavedPlaces(savedPlaces, navigation)
+    val route = FakeRoute(navigation)
+    val here = FakeHere()
+    val parked = FakeParkedCar()
+    val weather = FakeWeather(clock)
     val player = FakePlayer(media, apps)
     val control = FakeAppControl(
         FixtureCorpus.appUis(corpus.appUis),
@@ -301,7 +305,7 @@ class AssistantRig(
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports, calendar, phone, own),
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports, calendar, phone, own, route, here, parked, weather),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),

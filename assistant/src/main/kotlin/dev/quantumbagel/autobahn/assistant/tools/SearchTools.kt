@@ -3,7 +3,13 @@ package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.port.DayHours
+import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.HerePort
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
+import dev.quantumbagel.autobahn.assistant.port.NavigationPort
+import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.OpenInterval
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
@@ -13,6 +19,8 @@ import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
+import dev.quantumbagel.autobahn.assistant.tool.Consequence
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
@@ -34,6 +42,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.dayWord
+import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tool.sha
 import kotlinx.serialization.json.JsonArray
@@ -52,6 +61,12 @@ object PlaceHours {
         null -> OnDay.UNKNOWN
         DayHours.Closed -> OnDay.CLOSED
         is DayHours.Open -> OnDay.OPEN
+    }
+
+    /** The same at one [minute] of [day]. The night before can still be going on. */
+    fun statusAt(hours: WeeklyHours?, day: DayOfWeek, minute: Int): OnDay {
+        fun open(on: DayOfWeek, at: Int) = (hours?.on(on) as? DayHours.Open)?.intervals.orEmpty().any { at >= it.opensMin && at < it.closesMin }
+        return if (open(day, minute) || open(day.minus(1), minute + 1_440)) OnDay.OPEN else if (status(hours, day) == OnDay.UNKNOWN) OnDay.UNKNOWN else OnDay.CLOSED
     }
 
     fun clock(minutes: Int): String = String.format(Locale.ROOT, "%02d:%02d", (minutes / 60) % 24, minutes % 60) +
@@ -145,43 +160,97 @@ private fun PlacesPort.availability(): Availability = if (available) Availabilit
  * Places with structured opening hours per weekday. "Open on a day" is computed here from the hours; a place without
  * hours for that day is reported as unknown (listed separately), never assumed open or closed.
  */
-class PlacesSearchTool(private val port: PlacesPort, private val today: Today) : Tool {
+class PlacesSearchTool(
+    private val port: PlacesPort,
+    private val today: Today,
+    private val here: HerePort? = null,
+    /** Shows a search on the map, which knows where the person is, where Autobahn can't search itself. */
+    private val map: NavigationPort? = null,
+    private val lock: PhoneLockPort = PhoneLockPort { null },
+) : Tool {
     override val name = "places_search"
-    override val plain = PlainWords.search("Places were searched.", "searching for places")
+    override val plain = PlainWords.search("Places were searched.", "searching for places") {
+        "The map app got the search. What it found is on the map.".takeIf { _ -> SHOWN_ON_MAP in it.facts }
+    }
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val wordsOut = WordsOut("Search for places:", "query", "near")
     override val description =
-        "Find places (parks, shops, restaurants...) with their address, opening hours per weekday and source."
+        "Find places (parks, shops, gas stations...) with their address, opening hours per weekday and source. Without a places service it shows the search on the map."
     override val params = listOf(
         Param("query", ParamType.STRING, "What kind of place or its name."),
-        Param("near", ParamType.STRING, "A city or area.", required = false),
+        Param("near", ParamType.STRING, "A city or area, or $ME for around the person, also when they name none.", required = false),
+        Param("on_route", ParamType.BOOLEAN, "true if it should be on the way.", required = false),
         Param(
             "open_on",
             ParamType.STRING,
-            "Keep only places known to be open on this day. Those with unknown hours are listed apart.",
+            "Keep only places known to be open on this day, or now. Those with unknown hours are listed apart.",
             required = false,
-            allowed = PlaceHours.DAY_WORDS
+            allowed = PlaceHours.DAY_WORDS + NOW
         ),
         Param("limit", ParamType.INTEGER, "1 to 10, default 5.", required = false),
     )
     override val capability = ToolCapability.PLACES
-    override val sensitivity = Sensitivity.READ
+    override val sensitivity get() = if (port.available) Sensitivity.READ else Sensitivity.CHANGE
     override val ownFields = setOf(
         "hours", "latitude", "longitude", "day", "open_on_day", "opens_at", "closes_at", "count", "searched_at_ms", "open_on",
-        "excluded_closed_ids", "hours_unknown_ids",
+        "excluded_closed_ids", "hours_unknown_ids", "around_person", SHOWN_ON_MAP,
     )
-    override val outsideFields = setOf("name", "address", "source", "category")
+    override val outsideFields = setOf("name", "address", "source", "category", "app")
     override val ownMessages = true
     override val guidance =
         "Use only the requested search terms and named area. Cite sources. These are regular hours, not holiday guarantees. Don't search again for a follow-up about the same places."
 
-    override fun availability(): Availability = port.availability()
+    override fun availability(): Availability =
+        if (!port.available && map?.available == true) Availability.Available else port.availability()
+
+    override fun changed(result: ToolResult): Boolean = SHOWN_ON_MAP in result.facts
+
+    private fun onMap(args: ToolArgs) =
+        listOfNotNull(args.string("query"), args.string("near")?.takeUnless { it.lowercase() in AROUND_ME }).joinToString(" near ")
+
+    /**
+     * The map app looks for it, around where the person is if they named no place. It counts like a preview of a route. While one runs, nobody can tell
+     * what that app does with it, which is said.
+     */
+    private suspend fun showOnMap(args: ToolArgs, ctx: ToolContext, why: String): ToolResult {
+        lock.away()?.let { return ctx.result(this, ResultStatus.UNAVAILABLE, "$why ${it.todo}, then ask again to see the search on the map.", facts = it.fact()) }
+        val words = onMap(args)
+        val runs = map?.routeRunning == true
+        val question = "Search the map for $words? " + if (runs) "This can end the route you are on." else "No route is started."
+        if (!ctx.confirm(Consequence(ConsequenceKind.START_NAVIGATION, question, askedFor = ctx.said(args.string("query"))))) {
+            return ctx.result(this, ResultStatus.DECLINED, "Not confirmed. The map stays as it is.")
+        }
+        return when (val r = map?.navigate(NavDestination(null, words, null, null, null), preview = true) ?: NavigationResponse.Unavailable("there is no map app")) {
+            is NavigationResponse.Unavailable -> ctx.result(
+                this, ResultStatus.UNAVAILABLE, "$why The map couldn't show it either: ${r.reason}.", verified = false, unverifiedReason = r.reason, outsideWords = true,
+            )
+
+            is NavigationResponse.Requested -> ctx.result(
+                this, ResultStatus.OK, "$why So I opened \"$words\" as a search in ${r.app}. Choose one there." + if (runs) " If that ended your route, ask me to start it again." else "",
+                verified = false,
+                unverifiedReason = "I can't see what ${r.app} found.",
+                facts = mapOf(SHOWN_ON_MAP to JsonPrimitive(true), "app" to JsonPrimitive(r.app)), outsideWords = true,
+            )
+        }
+    }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        if (!port.available) return showOnMap(args, ctx, "No places service is set up.")
         val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 10)
-        val day = PlaceHours.parseDay(args.string("open_on"), today)
-        val response = port.search(args.string("query").orEmpty(), args.string("near"), maxOf(limit * 3, 10))
+        val openNow = args.string("open_on")?.lowercase() == NOW
+        val day = if (openNow) today.weekday() else PlaceHours.parseDay(args.string("open_on"), today)
+        val area = args.string("near")?.takeUnless { it.lowercase() in AROUND_ME }
+        val onRoute = args.bool("on_route") == true
+        // The position goes to the service only if they want what is near them.
+        val around = if (area != null || !onRoute && args.string("near") == null) null else here.look(ctx, precise = false)
+        if (around is Here.Unknown) {
+            val why = "${around.why.words} "
+            return if (map?.available == true && ctx.said(args.string("query"))) showOnMap(args, ctx, why.trim())
+            else ctx.result(this, ResultStatus.UNAVAILABLE, "${why}Or name a town.", verified = false, unverifiedReason = around.why.words)
+        }
+        val position = around as? Here.At
+        val response = port.search(args.string("query").orEmpty(), area, maxOf(limit * 3, 10), position, openNow)
         val r = when (response) {
             is PlacesResponse.Unavailable -> return ctx.result(
                 this,
@@ -193,7 +262,10 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
 
             is PlacesResponse.Results -> response
         }
-        val byStatus = r.places.groupBy { if (day == null) PlaceHours.OnDay.OPEN else PlaceHours.status(it.hours, day) }
+        val minute = if (openNow) today.minuteOfDay() else null
+        val byStatus = r.places.groupBy {
+            if (day == null) PlaceHours.OnDay.OPEN else if (minute != null) PlaceHours.statusAt(it.hours, day, minute) else PlaceHours.status(it.hours, day)
+        }
         val kept = byStatus[PlaceHours.OnDay.OPEN].orEmpty().take(limit)
         val closed = byStatus[PlaceHours.OnDay.CLOSED].orEmpty()
         val unknown = byStatus[PlaceHours.OnDay.UNKNOWN].orEmpty()
@@ -211,10 +283,12 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
                 dataFacts["hours_unknown"] = JsonArray(unknown.map { obj("id" to placeId(it.id), "name" to it.name) })
             }
         }
-        val dayWords = day?.let { " open on ${dayWord(it.name.lowercase())}" } ?: ""
+        if (position != null) facts["around_person"] = JsonPrimitive(true)
+        val dayWords = if (openNow) " open now" else day?.let { " open on ${dayWord(it.name.lowercase())}" } ?: ""
         val extra = buildList {
-            if (closed.isNotEmpty()) add(" ${closed.size} closed that day and left out.")
-            if (unknown.isNotEmpty()) add(" ${unknown.size} with unknown hours that day listed separately.")
+            if (closed.isNotEmpty()) add(" ${closed.size} closed ${if (openNow) "now" else "that day"} and left out.")
+            if (unknown.isNotEmpty()) add(" ${unknown.size} with unknown hours ${if (openNow) "" else "that day "}listed separately.")
+            if (onRoute && position != null) add(" They are near where you are now. I can't check which ones are on your route.")
         }.joinToString("")
         return ctx.result(
             this, if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
@@ -256,6 +330,15 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
         }
         val id = placeId(p.id)
         return ResultItem(id = id, kind = "place", fields = fields)
+    }
+
+    private companion object {
+        const val ME = "me"
+        const val NOW = "now"
+        const val SHOWN_ON_MAP = "shown_on_map"
+
+        /** What a model may put where a town belongs. */
+        val AROUND_ME = setOf(ME, "here", "nearby", "near me", "my location", "current location", "around me", "my current location", "close by")
     }
 }
 

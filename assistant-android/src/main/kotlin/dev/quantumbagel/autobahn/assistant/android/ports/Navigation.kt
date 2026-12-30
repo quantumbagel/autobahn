@@ -10,10 +10,12 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.view.Display
 import androidx.core.net.toUri
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.RouteApp
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -45,15 +47,29 @@ data class MapLink(val uri: String, val route: Boolean)
  */
 object MapLinks {
     fun of(packageName: String?, d: NavDestination, preview: Boolean = false): List<MapLink> {
+        // Never one that leaves a stop out: it would replace the route by another one.
+        if (d.way.stops.isNotEmpty()) return if (packageName == GOOGLE_MAPS && !preview) listOf(MapLink(wholeTrip(d), route = true)) else emptyList()
         val at = coordinates(d)
+        val avoid = d.way.avoid
+        val foot = d.way.onFoot
         val words = encoded(words(d))
         val name = encoded(d.label)
-        val common = MapLink(IntentNavigation.navigationUri(d), route = true)
+        val common = MapLink(
+            IntentNavigation.navigationUri(d) + when {
+                foot -> "&mode=w"
+                packageName == GOOGLE_MAPS && avoid.isNotEmpty() -> "&avoid=" + avoid.joinToString("") { it.name.take(1).lowercase() }
+                else -> ""
+            },
+            route = true,
+        )
         val place = MapLink(IntentNavigation.geoUri(d), route = false)
         val links = when {
             packageName == null -> listOf(common, place)
+            // It guides cars only.
+            packageName == WAZE && foot -> listOf(place)
             packageName == WAZE -> listOf(
-                if (at != null) MapLink("waze://?ll=${encoded(at)}&navigate=yes", route = true)
+                if (at != null) MapLink("waze://?ll=${encoded(at)}&navigate=yes${wazeAvoids(avoid)}", route = true)
+                else if (avoid.isNotEmpty()) MapLink("waze://?q=$words&navigate=yes${wazeAvoids(avoid)}", route = true)
                 else MapLink("waze://?q=$words", route = false),
                 common, place,
             ).sortedByDescending { it.route }
@@ -62,7 +78,7 @@ object MapLinks {
                 val (lat, lon) = at.split(',')
                 listOf(
                     MapLink(
-                        "osmand.api://navigate?dest_lat=$lat&dest_lon=$lon&dest_name=$name&profile=car&force=true",
+                        "osmand.api://navigate?dest_lat=$lat&dest_lon=$lon&dest_name=$name&profile=${if (foot) "pedestrian" else "car"}&force=true",
                         route = true,
                     ),
                     common, place,
@@ -93,6 +109,37 @@ object MapLinks {
         return if (preview) links.filterNot { it.route } else links
     }
 
+    /**
+     * Google's own address for a route with stops, which only its app is given. Without a start it begins where the phone is.
+     * [Read 2026-12-30](https://developers.google.com/maps/documentation/urls/get-started).
+     */
+    private fun wholeTrip(d: NavDestination): String {
+        // The line between two stops must not come out of a name.
+        fun one(p: NavDestination) = encoded(coordinates(p) ?: words(p).replace('|', ' '))
+        val stops = d.way.stops.joinToString("%7C", transform = ::one)
+        val avoid = d.way.avoid.takeIf { it.isNotEmpty() }?.joinToString("%2C", "&avoid=") { it.words }.orEmpty()
+        return "$GOOGLE_ROUTE&destination=${one(d)}&waypoints=$stops&travelmode=driving&dir_action=navigate$avoid"
+    }
+
+    /** [Read 2026-12-30](https://developers.google.com/waze/deeplinks). */
+    private fun wazeAvoids(avoid: Set<Avoid>): String = avoid.joinToString("") {
+        when (it) {
+            Avoid.TOLLS -> "&avoid_tolls=true"
+            Avoid.HIGHWAYS -> "&avoid_freeways=true"
+            Avoid.FERRIES -> "&avoid_ferries=true"
+        }
+    }
+
+    /** What [app] takes from another app's link, beyond where to go. */
+    fun takes(app: MapApp): RouteApp = when (app.packageName) {
+        GOOGLE_MAPS -> RouteApp(app.packageName, app.label, stops = 9, avoid = Avoid.entries.toSet())
+        WAZE -> RouteApp(app.packageName, app.label, avoid = Avoid.entries.toSet())
+        else -> RouteApp(app.packageName, app.label)
+    }
+
+    /** The link that ends the route of [packageName]. Only OsmAnd has one. */
+    fun end(packageName: String): String? = "osmand.api://stop_navigation".takeIf { packageName.startsWith(OSMAND) }
+
     /** Whether [packageName] has a route link of its own. */
     fun guides(packageName: String): Boolean = packageName == WAZE || packageName.startsWith(OSMAND)
 
@@ -109,14 +156,16 @@ object MapLinks {
         listOfNotNull(d.label.takeIf { it.isNotBlank() }, d.address?.takeIf { it.isNotBlank() && it != d.label })
             .joinToString(", ")
 
+    private const val GOOGLE_MAPS = "com.google.android.apps.maps"
+    private const val GOOGLE_ROUTE = "https://www.google.com/maps/dir/?api=1"
     private const val WAZE = "com.waze"
     private const val OSMAND = "net.osmand"
     private const val ORGANIC_MAPS = "app.organicmaps"
 }
 
 /**
- * What the app around this module knows about maps, read at every request: the map app that is [guiding] now, which a new route goes to
- * as well, and a window that shows a map app on the display that asked. [window] answers null when there is none or it did
+ * What the app around this module knows about maps, read at every request: the map app that is [guiding] now or that the person chose,
+ * which a new route goes to, and a window that shows a map app on the display that asked. [window] answers null when there is none or it did
  * not take the place.
  */
 class MapHost(
@@ -126,6 +175,10 @@ class MapHost(
     val routeRunning: () -> Boolean = { false },
     /** The phone's own screen is locked or off: what opens there would run unseen, and Android doesn't even say whether it did. */
     val phoneAway: () -> Boolean = { false },
+    /** A car shows Autobahn, and the phone is in a pocket: a route opens there or not at all. */
+    val inCar: () -> Boolean = { false },
+    /** [app] was given the route to `to`. Null when Android's chooser may have picked another. */
+    val started: (app: String?, to: NavDestination) -> Unit = { _, _ -> },
 ) {
     companion object {
         /** Set once by the app, before the assistant starts. */
@@ -161,17 +214,19 @@ class IntentNavigation(
     override suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse {
         val host = host()
         host.window(destination, preview)?.let { return it }
+        if (host.inCar()) return NavigationResponse.Unavailable("the map didn't open on your car display")
         if (host.phoneAway()) return NavigationResponse.Unavailable("no map could open in a window, and your phone is locked or its screen is off")
         val apps = launcher.mapApps()
-        // With no route running Android's own default takes it, or its chooser asks.
+        // With no route running and no app chosen Android's own default takes it, or its chooser asks.
         val app = host.guiding()?.takeIf { guiding -> apps.any { it.packageName == guiding } }
         var refused: String? = null
         for (link in MapLinks.of(app, destination, preview)) {
             val intent = ViewIntent(link.uri, app)
             val label = launcher.handlerLabel(intent) ?: continue
-            if (launcher.launch(intent)) return NavigationResponse.Requested(
-                label, false, if (link.route) NavigationShown.OPENED_ON_PHONE else NavigationShown.PLACE_ONLY,
-            )
+            if (launcher.launch(intent)) {
+                if (link.route) host.started(app ?: apps.firstOrNull { it.label == label }?.packageName, destination)
+                return NavigationResponse.Requested(label, false, if (link.route) NavigationShown.OPENED_ON_PHONE else NavigationShown.PLACE_ONLY)
+            }
             refused = label
         }
         return NavigationResponse.Unavailable(

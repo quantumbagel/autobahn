@@ -76,7 +76,7 @@ object RequestRules {
     fun checkLink(link: String?): String? = when {
         link.isNullOrEmpty() || link.length > MAX_LINK -> "link length"
         link.any { it.isISOControl() || it.isWhitespace() } -> "link characters"
-        link.substringBefore(':', "") !in MAP_SCHEMES -> "link scheme"
+        link.substringBefore(':', "") !in MAP_SCHEMES && !link.startsWith(GOOGLE_ROUTE) -> "link scheme"
         else -> null
     }
 
@@ -106,6 +106,9 @@ object RequestRules {
     /** DOWN, UP, MOVE, CANCEL, POINTER_DOWN, POINTER_UP (MotionEvent values). */
     private val TOUCH_ACTIONS = setOf(0, 1, 2, 3, 5, 6)
     private val MAP_SCHEMES = setOf("geo", "google.navigation", "waze", "om", "osmand.api")
+
+    /** Google Maps takes a route with stops only as this address. Which app gets it is the pane's, never a browser. */
+    private const val GOOGLE_ROUTE = "https://www.google.com/maps/dir/?api=1&"
     private const val MAX_LINK = 2_000
     private val DISPLAY_NAME = Regex("[a-z][a-z0-9-]{0,39}")
 }

@@ -32,8 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * "Undo that": takes back everything the person's last request changed, in one step, however many tools it took and on
  * whichever display that was, also when "undo" is said on another one. A second "undo" takes back the request before it.
  * The windows, sets, edge and theme return to how they were before it, a renamed layout gets its name back, and playback the
- * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a route handed
- * over, a saved or deleted layout, a car display that is gone) is named, never passed over.
+ * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a saved or deleted layout, a car display that is gone) is named, never passed over.
  *
  * When windows were changed by hand since (going to another set is no change), only the last change on that display is undone, whoever made it, as the
  * on-screen Undo does: going back further would silently take the person's own change with it.
@@ -50,7 +49,7 @@ class UndoTool(
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, an automation, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, an automation, a new or renamed place, a route, the map app for routes, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */
@@ -141,7 +140,9 @@ class UndoTool(
         }
         if (result.tool != "media_control" || !playback(request, result)) request.stays += when (result.tool) {
             "app_action", "window_app" -> "What was done in the app stays."
-            "navigate" -> "The navigation app already has the destination."
+            "navigate", "route_change" -> RoutesBefore.HANDED_OVER
+            "map_app" -> "The map app for routes stays. You can name another one."
+            "place_keep" -> "What changed in your saved places stays."
             "media_control" -> MUSIC_STAYS
             "remember_preference" -> "What you asked me to remember stays."
             "forget_preference" -> "What you asked me to forget doesn't come back."

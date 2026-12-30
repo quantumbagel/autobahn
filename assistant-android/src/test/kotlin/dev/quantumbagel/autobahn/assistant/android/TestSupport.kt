@@ -89,6 +89,8 @@ class RecordingHttp(var respond: (HttpRequest) -> HttpResponse = { HttpResponse(
         return respond(request)
     }
 
+    override suspend fun get(url: String, headers: Map<String, String>): HttpResponse = post(HttpRequest(url, headers, ""))
+
     override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int {
         requests += request
         lines.forEach { onLine(it) }

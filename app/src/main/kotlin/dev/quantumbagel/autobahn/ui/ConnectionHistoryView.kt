@@ -139,7 +139,7 @@ internal fun healthReport(
     context: Context, facts: HealthFacts, connections: List<ConnectionRecord>, includeCar: Boolean,
 ): List<String> = HealthReport.lines(facts, connections, includeCar, appVersion(context), Build.VERSION.SDK_INT)
 
-private fun appVersion(context: Context): String =
+internal fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 
 @Composable

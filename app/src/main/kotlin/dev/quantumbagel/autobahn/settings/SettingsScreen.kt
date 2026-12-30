@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,7 +62,9 @@ import dev.quantumbagel.autobahn.day.DayPage
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.media.MusicSettings
+import dev.quantumbagel.autobahn.onboarding.SetupDevice
 import dev.quantumbagel.autobahn.onboarding.SetupPage
+import dev.quantumbagel.autobahn.places.ParkingSettings
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.prefs.SettingsSection
 import dev.quantumbagel.autobahn.theme.Dash
@@ -371,6 +374,8 @@ private fun PageFor(
         SettingsPage.CAR_SCREEN -> scrolling {
             CarScreenContent(container, ui, palette) { onOpen(SettingsPage.APP_WINDOWS) }
             MusicSettings(container.musicPreferences)
+            val context = LocalContext.current
+            ParkingSettings(container.parking, container.locationAccess) { SetupDevice(context).appInfo() }
         }
 
         // The library's own screen, with its own pages and Back; it reads the app's MaterialTheme.

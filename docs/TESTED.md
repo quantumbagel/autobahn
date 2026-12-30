@@ -49,9 +49,13 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Assistant tasks | Yes, scripted model | [Yes][e24], scripted model | [Five window tasks][tai], live Gemini, typed | | |
 | Assistant by voice | The microphone and its answers, with stand-ins | | [Synthesized speech in a simulated car][tvoice], real recognizer, `claude-sonnet-5-6` and apps | | |
 | Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; not games | | |
+| Route questions, stops and ending a route by voice | Yes, with stand-ins for the map apps | | | | |
+| Saving, correcting and forgetting places by voice | Yes | | | | |
+| Weather and US warnings | Yes, with canned answers | | | | |
+| Position, also with the phone locked, and the parking spot | The rules, without Android's part | | | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice | | |
 
-Not tried on any device: real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
+Not tried on any device: a real map app's notification, stops handed to Google Maps, looking up a position in a car session, real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
 
 ## Results worth knowing

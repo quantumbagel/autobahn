@@ -179,7 +179,7 @@ internal object LocalCommands {
 
     private const val MOST_PARTS = 5
 
-    private fun single(t: String, here: Here): Plan? = RULES.firstNotNullOfOrNull { rule ->
+    private fun single(t: String, here: Here): Plan? = (DrivePhrases.of(t) ?: DrivePhrases.mapApp(t))?.let { Plan.Steps(listOf(it)) } ?: RULES.firstNotNullOfOrNull { rule ->
         rule.regex.matchEntire(t)?.let { rule.plan(it.groupValues.drop(1), here) }
     }
 
@@ -238,6 +238,8 @@ internal object LocalCommands {
      * sentence with more in it is never partly taken: the model gets all of it, or none.
      */
     suspend fun exact(text: String, around: Around): Step? {
+        // Before the question mark, which makes everything else the model's.
+        DrivePhrases.of(plain(text).replace(POLITE, "").trim(), around.chosen)?.let { return it }
         if (UNFINISHED.containsMatchIn(text)) return null
         val t = plain(text).replace(POLITE, "").trim()
         if (UNDO.matches(t)) return if (around.cutShort) null else Step("undo", obj())

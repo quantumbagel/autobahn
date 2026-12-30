@@ -221,8 +221,13 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 **`NavigationPort`: `ports.IntentNavigation`, `MapLinks`, `MapHost`.**
 
 - The host's map window on the display that asked comes first (`MapHost.window`; the app opens it through `:windows`)
-  and is reported as `SHOWN_IN_PANE`. Asked for in the car, the app opens one there if none is open. Otherwise the phone opens a route link, if the map app that is guiding already
+  and is reported as `SHOWN_IN_PANE`. Asked for in the car, the app opens one there if none is open. Otherwise the phone opens a route link, if the map app that is guiding already or that the user chose
   (`MapHost.guiding`), or without one Android's default, takes it, or else a link that shows the place (`PLACE_ONLY`).
+- During a car session (`MapHost.inCar`) nothing opens on the phone's own screen: a map window in the car takes the route, or it isn't started.
+- **Stops and what to avoid** are part of the destination (`NavDestination.way`). A link replaces the route that runs, so `MapLinks` gives an app all of a route or
+  nothing. `MapLinks.takes` says what each takes: Google Maps nine stops, tolls, highways and ferries; Waze the last three; others neither.
+  `MapLinks.end` is OsmAnd's link to end its route. Written from Google's, Waze's and OsmAnd's documentation, unverified on a device.
+- `MapHost.started` hears of every route that was handed over, so that the app knows where it goes.
 - Behind the phone's lock `:assistant` doesn't ask this port (`AssistantDeps.phoneLock`), unless it is asked from the car and apps go on
   there. The place then goes to a window or nowhere: while the phone's own screen is locked or off (`MapHost.phoneAway`), nothing is opened
   on it, for an automation or a shared place either.
@@ -241,14 +246,21 @@ have independent choices, with Off and custom JSON. New installs have no default
 
 **`PageOpener`** has no implementation here; the app passes one (`AssistantDeps.pageOpener`).
 
+**`WeatherPort`: `ports.WeatherServices`.** Open-Meteo for forecasts and names of towns, and the US National Weather Service for warnings, both without a key. Positions go out
+with two decimals, the User-Agent names the app, its version (`AssistantDeps.version`) and its repository, and nothing of the user or phone, and answers are kept in memory for 20 minutes (warnings 2). Warnings are asked for only in US time zones; elsewhere the
+answer is null, which the tool tells as "I can only look up official warnings in the US", never as "none". An answer that can't be read is a failure, not good weather. The card links to Open-Meteo, as its licence
+asks. [What each service gets](../docs/PRIVACY_AND_SECURITY.md#weather-and-places-near-you).
+
+Open-Meteo's limits (10,000 calls a day) count by address and application. Ask them before a release that many people install.
+
 **`AppControlPort`: `control.UnavailableAppControl` (default), `control.AssistedAppControl` (opt-in).** See [Assisted
 control](#assisted-control-shipped-opt-in-off-by-default).
 
 ### Ports supplied by the app, and the rest
 
-**`PlayerPort`, `SavedPlacesPort`.** This module has no implementation; the app passes its own (`AssistantDeps.player`,
-`savedPlaces`). Autobahn passes the same objects a tap uses: the player its playback keys press (`CarMediaKeys`) and the
-saved places (`PlacesService`).
+**`PlayerPort`, `SavedPlacesPort`, `RoutePort`, `HerePort`, `ParkedCarPort`.** This module has no implementation; the app passes its own (`AssistantDeps.player`,
+`savedPlaces`, `route`, `here`, `parked`). Autobahn passes the same objects a tap uses: the player its playback keys press (`CarMediaKeys`) and the
+saved places (`PlacesService`). The route is what the map app's notification says (`AppRoutes`), and `AndroidHere` is the only code that looks up a position.
 
 **`MessagesPort`, `CallsPort`.** The app passes both (`AssistantDeps.messages`, `calls`), because it has the notification access.
 [Its README](../app/README.md#messages-and-calls-for-the-assistant-banners) says how they work.
@@ -294,7 +306,7 @@ the address removes the token first, and the new address is saved only when the 
 the old address stays and the page asks to remove the token again. The other kind's token isn't touched.
 
 Turning one on lets the model search during Talk, more than once per request, and each search can cost money. A query
-can contain words from the conversation and a named area, never the device's position. Results go back to the task
+can contain words from the conversation and a named area. A places search also has the position, with two decimals, if the user asked for something near them or on their way. Results go back to the task
 provider, marked as outside text.
 
 | Direct service | Request | What is used |
@@ -370,8 +382,8 @@ Web search request: `{"query": "why do leaves turn red", "limit": 5}`. If the se
 
 `published` (ISO-8601) or `published_at_ms` are optional. `snippet` should be the page's own words: scores are checked against it. A result without a title or an `http(s)` URL is dropped.
 
-Places request: `{"query": "botanical gardens", "near": "Columbus, Ohio", "limit": 10}`. `near` may be null; Autobahn
-never sends the device's location. Answer:
+Places request: `{"query": "botanical gardens", "near": "Columbus, Ohio", "limit": 10}`. `near` may be null. If the user wants what is near them, it is, and
+`"latitude"` and `"longitude"` (two decimals) are there. `"open_now": true` is there if the place should be open; Autobahn checks the hours itself too. Answer:
 
 ```json
 {
@@ -445,8 +457,7 @@ kept out of exports in the same way). A new kind of a built-in tool goes into `B
 the two. Turning one off is an End first, as for a shared screen. The page and the setup say what Google's free tier does with the data when the address
 is Google's (`EndpointPolicy.isGoogle`). [`:assistant`](../assistant/README.md#what-stays-on-the-phone) has the rules.
 
-This module never stores transcripts, conversations or recordings, and never stores or sends screenshots, account data
-or location. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,
+This module never stores transcripts, conversations, recordings or location, and never stores or sends screenshots or account data. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,
 `res/xml/assistant_data_extraction_rules.xml` and `assistant_full_backup_content.xml` hold the exclusions for the app to
 reference or copy.
 

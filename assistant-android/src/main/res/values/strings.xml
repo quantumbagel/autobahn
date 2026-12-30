@@ -201,7 +201,7 @@
     <string name="assistant_search_token">Access token (optional)</string>
     <string name="assistant_search_unverified">So far only Tavily has been tried for real. The others follow their documentation.</string>
     <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
-    <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. Autobahn never adds your location. Charges may apply to searches, opening hours and tests.</string>
+    <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. If you ask for something near you or on your way, the places service also gets where you are, to about a kilometer. Charges may apply to searches, opening hours and tests.</string>
 
     <!-- Settings: media access -->
     <string name="assistant_media_body">Some apps allow play and pause only through notification access. In Android settings, turn on Autobahn media. It doesn\'t read notification content or show notifications.</string>
@@ -231,7 +231,7 @@
 
     <!-- Settings: privacy, the long form of what each page says at its control -->
     <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>
-    <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. Autobahn never adds your location, but a service may infer your area from your IP address. Keep personal details out of searches.</string>
+    <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. The places service gets where you are, to about a kilometer, only if you ask for something near you or on your way. A service may also infer your area from your IP address. Keep personal details out of searches.</string>
     <string name="assistant_privacy_media">Autobahn sends media searches to the media app on your phone. That app may contact its own service.</string>
     <string name="assistant_privacy_control">With assisted control, an app\'s screen text goes to your provider only if that app\'s screen is shared. You allow this app by app, or for every app it uses under When to ask.</string>
     <string name="assistant_privacy_never">Each service has its own key. Diagnostics hold only counts and timings.</string>

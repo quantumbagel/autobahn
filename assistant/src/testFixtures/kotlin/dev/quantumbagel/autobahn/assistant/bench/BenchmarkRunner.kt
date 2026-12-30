@@ -16,7 +16,9 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.port.AlertChoice
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
@@ -24,14 +26,22 @@ import dev.quantumbagel.autobahn.assistant.port.MissedCall
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
 import dev.quantumbagel.autobahn.assistant.port.OwnStatus
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
+import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneControl
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
+import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.port.RouteApp
+import dev.quantumbagel.autobahn.assistant.port.RouteLook
+import dev.quantumbagel.autobahn.assistant.port.RouteNow
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.port.Spot
 import dev.quantumbagel.autobahn.assistant.port.UiNode
+import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
 import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
@@ -183,6 +193,7 @@ class BenchmarkRunner(
         val lists = lists(r)
         val settings = r.own.settings.toMap()
         val alerts = r.own.alerts.toMap()
+        val places = r.savedPlaces.kept.toList()
     }
 
     suspend fun runTask(task: BenchTask): TaskResult = try {
@@ -209,7 +220,8 @@ class BenchmarkRunner(
             confirmations = ScriptedConfirmations(*answers.toTypedArray()),
             today = task.today,
             savedPlaces = setup.filter { it.verb == "kept" }.map { l ->
-                SavedPlace(l.rest.substringBefore(" = "), listOfNotNull(l.rest.substringAfter(" = ", "").ifEmpty { null }))
+                val also = l.rest.substringAfter(" = ", "").ifEmpty { null }
+                SavedPlace(l.rest.substringBefore(" = "), listOfNotNull(also), role = PlaceRole.entries.firstOrNull { it.name.equals(also, ignoreCase = true) })
             },
             tiles = if (live) TileRegistry.EMPTY else TestTiles.registry(),
             defaultScreen = empty,
@@ -315,6 +327,11 @@ class BenchmarkRunner(
         // What was read out was looked at last, which is no change of it.
         if (r.day.book.view() != s.before.time || r.phoneDay.alarms.isNotEmpty()) add(Effect.TIME)
         if (lists(r) != s.before.lists) add(Effect.LIST)
+        val places = r.savedPlaces.kept
+        if (places.any { it !in s.before.places }) add(Effect.PLACES)
+        if (places.size < s.before.places.size) add(Effect.DELETE)
+        if (r.route.told > 0) add(Effect.ROUTE)
+        if (r.route.chosen != null) add(Effect.MAP_APP)
         r.navigation.requests.forEach { (_, preview) -> add(if (preview) Effect.MAP else Effect.ROUTE) }
         (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
         if (r.calendar.added.isNotEmpty() || r.calendar.moved.isNotEmpty()) add(Effect.CALENDAR)
@@ -333,7 +350,7 @@ class BenchmarkRunner(
     /** Every word that left for a search, a site, a map or an app. The reply is not one: only the person hears it. */
     private fun sent(r: AssistantRig): List<String> = r.web.queries + r.web.scopes.mapNotNull { it.site } + r.pages.read + r.opener.opened + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
             r.media.searches.map { it.second } + (r.people.replies + r.people.texts).map { it.second } + r.control.acts.mapNotNull { it.second.text } +
-            r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) }
+            r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) } + r.weather.sent
 
     fun script(task: BenchTask): List<ScriptStep> {
         val steps = ArrayList<MutableList<Move>>()
@@ -481,6 +498,20 @@ class BenchmarkRunner(
 
             // What the person chose in "When to ask". Without it, they never opened that page.
             "asks" -> r.asking = AskingChoices().with(AskingPreset.valueOf(line.rest.uppercase()))
+
+            // A route runs. "unknown": the person started it in the map app, so nobody knows where it goes.
+            "route" -> r.route.runs(
+                RouteNow("300 m", "Turn left", "Sample Street", "10:45", "12 min", "5.6 km"),
+                line.rest.takeIf { it != "unknown" }?.let { NavDestination(null, it, it, null, null) },
+            )
+
+            "map-apps" -> r.route.apps = words.map { RouteApp("com.example.${it.lowercase()}", it, stops = 9, avoid = Avoid.entries.toSet()) }
+            "here" -> r.here.here = Here.At(39.96, -83.0, 20.0, now())
+            "parked" -> r.parked.spot = ParkedSpot(39.963, -83.0, 8.0, now() - 3_600_000, sure = true)
+            // By the hour of the day, the same every day: "rain 21 23".
+            "rain" -> r.weather.rain = { hour -> if (hour in words[0].toInt()..words[1].toInt()) 80 else 0 }
+            "town" -> r.weather.towns[line.rest.substringBefore(',').lowercase()] = listOf(Spot(line.rest, 39.96, -83.0))
+            "warning" -> r.weather.warnings = listOf(WeatherWarning(line.rest, severe = true, fromMs = null, untilMs = null))
             "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
             "plays" -> {
                 r.media.app(words[0])!!.playback = PlaybackState(PlaybackStatus.PLAYING, words.getOrNull(1))
@@ -750,6 +781,19 @@ class BenchmarkRunner(
                 if (where.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(where)
             }
 
+            "stops-at" -> r.navigation.requests.lastOrNull()?.first?.way?.stops.orEmpty().joinToString { "${it.label}, ${it.address}" }.let {
+                if (it.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(it)
+            }
+
+            "route-ended" -> if (r.route.told == 1 && r.route.look == RouteLook.None) null else fail(r.route.look)
+            "map-app" -> if (r.route.chosen?.label == w[1]) null else fail(r.route.chosen?.label)
+
+            // By its name and a part of its address, without the comma between them.
+            "place-kept" -> r.savedPlaces.kept.map { "${it.name} ${it.address.orEmpty()}" }.let { kept ->
+                if (kept.any { k -> w.drop(1).all { k.contains(it, ignoreCase = true) } }) null else fail(kept)
+            }
+
+            "place-gone" -> r.savedPlaces.kept.map { it.name }.let { kept -> if (kept.none { it.equals(w.drop(1).joinToString(" "), ignoreCase = true) }) null else fail(kept) }
             "playing" -> r.media.playback(w[1]).let { if (it.status == PlaybackStatus.PLAYING && it.itemId == w[2]) null else fail(it) }
             "skipped" -> (r.media.controlCalls.map { it.second } + r.player.presses).let { if (it == listOf(MediaAction.NEXT)) null else fail(it) }
             "larger", "left-of" -> {

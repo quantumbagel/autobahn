@@ -385,7 +385,7 @@ before that. The session tells each `ChangeAware` tool about every change as it 
 - After another manual change, only that change is undone, and the reply says so.
 
 A tool that can take back its own changes is a `TakesBack`: its result names the change (`ToolResult.undo`), and undo hands that back, the newest first. Timers, reminders and lists do
-that, a new or changed automation, something newly remembered, an added event, the phone's controls, Autobahn's settings and whose messages come up.
+that, a new or changed automation, something newly remembered, an added event, the phone's controls, Autobahn's settings, whose messages come up, a new or renamed place, the choice of map app and the route.
 
 Each display has its own layout, so requests are remembered per display. "Undo that" works from either display and names
 the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed stays as it was and the reply says so.
@@ -510,12 +510,41 @@ When several saved places match, the user sees the names and the model gets refe
 by its number or name starts the route. If the model picked it after reading a stranger's text, the question names the place. End, a disconnect, another such question or successful navigation retires the
 references. A tapped label still counts as the user's input.
 
+## The drive: route, places, parking, weather
+
+| Tool | Does |
+| --- | --- |
+| `route_status` | The next turn, arrival, and what is left, from the map app's notification (`RoutePort.look`). Says so when the app doesn't tell or Autobahn may not look |
+| `route_change` | Adds a stop, leaves out tolls, highways or ferries, ends the route |
+| `map_app` | Tells and chooses the app that takes routes. `automatic` gives the choice back to Android |
+| `saved_places`, `place_keep` | Lists, saves, corrects, renames and forgets the user's places, and clears the recent ones |
+| `parked_car` | Where the car was left, and the way there on foot |
+| `weather` | Now, by the hour, and a week, with official warnings |
+
+- **A route never loses its end.** A map app takes a stop only as part of a whole new route. So `route_change` needs the destination: from the route Autobahn started (`RoutePort.trip`), or from the
+  user, whom it asks. The reply names every stop and the end, and so does the question, for whoever wants one. Someone who changed the destination in the map app itself hears the old one and can correct it.
+- **An event is a destination or a stop too,** in `route_change` as in `navigate`, by the same rule (`EventPlace`). So "take me to my next meeting and get gas on the way" is one trip, handed over at once or as a
+  route and then a stop. For that, a model may name an item by its exact id from any list it read for the same request (`Errand.read`). In any other case the newest list counts.
+- **Undo gives the map app the whole route from before again** (`RoutesBefore`), if Autobahn knows where that went. If none ran before, it ends the new one. All that one request did to the route is one change.
+- **What an app can't do is said before anybody is asked.** `RouteApp` says how many stops and what to avoid it takes.
+- **A route has ended only when it is seen to.** `RouteEnd.Told` is told as "it still shows one".
+- **`place_keep` asks from `execute`** (`ToolContext.confirm`), because only the stored list says what would be lost. `SavedPlacesPort.keep` gets exactly what the question named and
+  refuses if that has changed. Replacing and forgetting ask (`SAVED_PLACES`); a new place is harmless (`NEW_PLACES`), and "undo that" takes it back, as it does a new name and the choice of map app. An address they didn't say, after a stranger's text was read, always asks.
+- **An address is no preference.** `remember_preference` refuses one (`Addresses`), because preferences go out with every request.
+- **Near me.** `places_search` looks up a position only for `near: me` or `on_route`. Without a places service, or without a position, the search goes to the map app, which knows where it is, and the reply says so.
+  On the way means near where the user is now, and the reply says that too.
+- **`weather` makes its answer in code** (`WeatherWords`): yes or no first, then from when. A severe warning is told whatever was asked. On a route Autobahn started, whoever asks about the weather here
+  also hears about the destination, if that is more than 30 km away. With `at`, an event or a found place, it takes the event's day and the town in the address. No words of the event leave the phone, so nothing is asked.
+- **`HerePort` is asked only when a request needs a position.** Its `NotHere` says why there is none, and what to do.
+
+`session/DrivePhrases` answers the commonest of these in English without the model or a network.
+
 ## Without the model
 
 If the provider can't be reached (`FailureKind.NETWORK` or `TIMEOUT`, before anything was done), `session/LocalCommands`
 tries the sentence. It is English only and knows: open, put beside (or left, right, above, below), swap, close, full
 screen, make them even, put away, bring back, last, next, previous, new and close set, switch layout, play, pause, next, previous, undo,
-and go to a saved place.
+go to a saved place, "what's my next turn", "when do we arrive", "how far is it", "stop navigation", "use Waze for routes", "where did I park" and "what places have I saved".
 
 Timers, reminders, alarms, lists and notes work too (`session/LocalDay`), such as "timer for ten minutes", "remind me at five to call Sam" and "add
 milk to the shopping list".

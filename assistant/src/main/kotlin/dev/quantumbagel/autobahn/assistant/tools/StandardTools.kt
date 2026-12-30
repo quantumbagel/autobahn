@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.tools
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
@@ -15,17 +16,21 @@ import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.people.PeopleDesk
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
+import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
+import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.WebPagePort
+import dev.quantumbagel.autobahn.assistant.port.WeatherPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -47,8 +52,8 @@ import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
-import kotlinx.serialization.json.JsonPrimitive
 import java.util.Locale
+import kotlinx.serialization.json.JsonPrimitive
 
 /** What is kept under the call's key now, if that can be told. */
 private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
@@ -65,7 +70,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     override val group = ToolGroup.MEMORY
     override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
-        "Keep something for future conversations, only when the person asks to remember it."
+        "Keep something for future conversations, only when the person asks to remember it. It is sent with every request, so never keep an address or where a place is: place_keep does that."
     override val params = listOf(
         Param("key", ParamType.STRING, "A short name, such as weekend_screen."),
         Param("value", ParamType.STRING, "What to remember."),
@@ -79,6 +84,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     private val replaced = Assessed<Preference>()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        if (Addresses.isOne(args.string("key"), args.string("value"))) return Assessment(noConsequenceBecause = "It is an address, which is refused.")
         val words = "Remember ${args.string("key")}: ${args.string("value")}."
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         replaced.put(ctx, old)
@@ -93,6 +99,10 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        if (Addresses.isOne(args.string("key"), args.string("value"))) return ctx.result(
+            this, ResultStatus.REJECTED,
+            "Not remembered this way, because it would be sent with every request. An address belongs with your saved places, which stay on your phone.",
+        )
         val asked = replaced.take(ctx)
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         if (old != null && old != asked) {
@@ -182,6 +192,10 @@ class StandardPorts(
     val calendar: CalendarPort? = null,
     val phone: PhoneControlsPort? = null,
     val autobahn: AutobahnPort? = null,
+    val route: RoutePort? = null,
+    val here: HerePort? = null,
+    val parked: ParkedCarPort? = null,
+    val weather: WeatherPort? = null,
     /** The language of the phone. */
     val language: () -> Locale = { Locale.ENGLISH },
 )
@@ -202,7 +216,10 @@ object StandardTools {
         unreadable: Set<SignalId> = emptySet(),
         /** What the person calls their contacts, and whom they write to here. */
         peopleBook: PeopleBook = PeopleBook(),
+        hour24: () -> Boolean = { true },
     ): ToolRegistry {
+        val lock = dashboard?.lock ?: PhoneLockPort { null }
+        val read = { Units(units(), Locale.ROOT, hour24()) }
         val tools = ArrayList<Tool>()
         ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }
         val pages = WebSources()
@@ -210,7 +227,7 @@ object StandardTools {
         ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
         ports.opener?.let { tools += WebOpenTool(it, dashboard?.lock ?: PhoneLockPort { null }) }
         ports.places?.let {
-            tools += PlacesSearchTool(it, ports.today)
+            tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock)
             tools += PlacesCompareTool(it, ports.today)
             tools += PlaceHoursTool(it, ports.today)
         }
@@ -219,7 +236,14 @@ object StandardTools {
             tools += MediaSearchTool(it)
             tools += MediaControlTool(it, ports.player)
         }
-        ports.navigation?.let { tools += NavigateTool(it, ports.savedPlaces, dashboard?.lock ?: PhoneLockPort { null }) }
+        ports.navigation?.let { nav ->
+            val before = RoutesBefore(nav, ports.route, lock)
+            tools += NavigateTool(nav, ports.savedPlaces, lock, ports.route, before)
+            ports.route?.let { tools += listOf(RouteStatusTool(it), RouteChangeTool(it, nav, ports.savedPlaces, lock, before), MapAppTool(it)) }
+        }
+        ports.savedPlaces?.let { tools += listOf(SavedPlacesTool(it), PlaceKeepTool(it, ports.here, ports.route)) }
+        ports.parked?.let { tools += ParkedCarTool(it, ports.here, ports.navigation, lock, read) }
+        ports.weather?.let { tools += WeatherTool(it, ports.here, ports.savedPlaces, ports.route, read) }
         tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->
             val log = EditLog()

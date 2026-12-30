@@ -13,7 +13,7 @@ analytics and no crash reporting, and Android backup and device transfer are off
 
 This table was compared on 2026-12-26 with the merged release manifest of `:app` built that day
 (`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`). The app itself declares
-the permissions for the battery, for timers and alarms, and for Do Not Disturb; its libraries add the others. The rows for contacts, calls, text messages, the calendar and Do Not Disturb came on 2026-12-30, from the source. There is no
+the permissions for the battery, for timers and alarms, and for Do Not Disturb; its libraries add the others. The rows for contacts, calls, text messages, the calendar, Do Not Disturb and location came on 2026-12-30, from the source. There is no
 background location, storage or camera permission, none to read text messages or the call log, and none to read the phone's state.
 
 | Permission | From | What it is for, and when it is first used |
@@ -30,7 +30,10 @@ background location, storage or camera permission, none to read text messages or
 | `ACCESS_NETWORK_STATE` | `:car`, `:assistant-android` | Network availability and loss during wireless projection. Whether there is a network at all when you ask the assistant something. |
 | `ACCESS_WIFI_STATE` | `:car` | Checks only whether Wi-Fi is on, to tell you before and after a wireless attempt. |
 | `BLUETOOTH` (API ≤30), `BLUETOOTH_CONNECT` (API 31+) | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery. |
-| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (API ≤32) | `:car` | Wireless setup requests both to join the car's Wi-Fi. You have to allow precise location; Autobahn does not read your location. |
+| `ACCESS_COARSE_LOCATION` | `:car` | Where you are, approximately, when you ask for the weather or something near you. Allowed under **Ready for the car**, or in place on the phone the first time you ask. See [where you are](#where-you-are). |
+| `ACCESS_FINE_LOCATION` | `:car` | Only to remember where you parked, or to save the place you are at. Asked when you turn on **Remember where I parked** (Settings → Car display). |
+| Both, on API ≤32 | `:car` | Wireless setup requests both to join the car's Wi-Fi, and you have to allow precise location. Connecting doesn't read where you are. From Android 13 on wireless setup asks for nearby devices instead, never for location. |
+| `FOREGROUND_SERVICE_LOCATION` | `:car` | Lets a car session look up where you are while the phone is locked, if you allowed location. The session asks Android for this only then. |
 | `NEARBY_WIFI_DEVICES` (API 33+) | `:car` | Joins the car's Wi-Fi (`neverForLocation`). |
 | `ACCESS_LOCAL_NETWORK` (API 37+) | `:car` | Connects to the car's local TCP endpoint. |
 | `WAKE_LOCK` | `:car` | A partial wake lock (processor only) during a car session, so the picture and touches do not stop. Released when the session ends. |
@@ -70,7 +73,7 @@ background location, storage or camera permission, none to read text messages or
   shortened map link it has only the words beside it. It shows what it found, and nothing is kept or opened until you
   press Save or Go. Saved places hold the address or position, in `files/places/places.json` and in any backup you make.
   The last eight places you went to without saving are in that file too, so that automations can use them, but never in a
-  backup. Nothing in Autobahn removes a single place at present. Clearing the app's storage in Android removes them all.
+  backup. Ask the assistant to correct, rename or forget a place, or to clear the recent ones.
 - **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one
   layout file you share. It can reach only `cache/shared-layouts/`, which holds that file until the next share.
 - **The App windows provider** (`:windows`, exported): guarded by `INJECT_EVENTS`, a permission no installed app can
@@ -162,9 +165,23 @@ sound. Reading aloud, dictation and Talk stop when it rings. If you then press T
 
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
 distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
-displays, on the car display also while the phone is locked. They are never stored or logged. No tool of the assistant reads them yet;
-**Places and route** under [Private data](#private-data-by-kind) decides about any that does.
+displays, on the car display also while the phone is locked. They are never stored or logged. If you ask the assistant about your route, it reads them;
+**Places and route** under [Private data](#private-data-by-kind) decides whether your AI service gets them. It also keeps that notification's button for ending
+the route, and presses it only when you ask to end navigation. It takes a button only if its whole label says so, it belongs to the map app, opens no screen and needs no
+unlocking (Android 12+).
 While a route is running, Autobahn asks before an automation or a shared place ends it. The assistant just starts the new one and says that it takes the place of the old one.
+
+### Where you are
+
+Autobahn has one place in its code that looks up a position (`:app`'s `places/Here.kt`).
+
+- **When.** When you ask for the weather, for something near you or on your way, how far away you parked, or to save the place you are at. And if you turned on
+  **Remember where I parked**, when the car says it's in Park or a session with it ends. It never follows you, and never looks in the background: only while Autobahn is on your phone's screen
+  or a car is connected.
+- **How.** It takes the last position your phone knew if that is fresh enough, else it asks once, for up to 8 seconds. It uses Android's own location service, not a library of Google's.
+- **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or turn the switch off.
+  It isn't in any backup.
+- **Who gets it.** The [weather and places services](#weather-and-places-near-you), rounded to about a kilometer. Your AI service never gets the coordinates.
 
 ### Media
 
@@ -205,6 +222,8 @@ While a route is running, Autobahn asks before an automation or a shared place e
 | Your lists and notes | `noBackupFilesDir/day/lists.json` | Your text, what is done, and whether you said it yourself. Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose. Not in a backup, because notes hold whatever you say. |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
+| Where you parked last, and whether to remember it | Private preferences `parking` | One spot. Turning **Remember where I parked** off deletes it. Not in a backup. |
+| The map app you chose for routes | Private preferences `map-app` | A package name. Not in a backup. |
 | The app that played music last, and whether to resume it when the car connects | Private preferences `music` | A package name and one switch. Not in a backup. |
 | App windows | Nothing | The companion keeps no data and records nothing. |
 
@@ -295,14 +314,15 @@ and to whom.
 
 Your AI service answers better when it has what a request is about, so results may go there. You decide by kind, in Settings → Assistant →
 **Private data**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
-**Messages**, **Calls and contacts**, **Calendar**, **Places and route** and **What plays**. It also names the service that gets them.
+**Messages**, **Calls and contacts**, **Calendar**, **Places and route**, **Where you are** and **What plays**. It also names the service that gets them.
 
 | Kind | What goes out if it is on |
 | --- | --- |
 | Messages | For messages you ask about: who wrote, in which app, how long ago and what, up to ten conversations with 300 characters each, or 1,500 of one you want whole. The text and recipient of what you send |
 | Calls and contacts | Of the person you name, up to five contacts that fit, with their number and its kind. Who calls, or whom you called |
-| Calendar | The events a question is about, at most 20: title, time, place, and whether they repeat. Never notes, guests or which account they are in |
-| Places and route | Places that a search found, with address, coordinates, opening hours and source. Which app a route was handed to, and where it opened. Automations that start a route, with the place they go to |
+| Calendar | The events a question is about, at most 20: title, time, place, and whether they repeat. Never notes, guests or which account they are in. With this off, your route, a place you save and the weather stay on the phone too, because an event's place can be in them |
+| Places and route | Places that a search found, with address, coordinates, opening hours and source. Your saved and recent places with their addresses, if you ask for them or change one. Which app a route was handed to, and where it opened. Of the route that runs: the next turn, road, arrival time, what is left, and its destination and stops if Autobahn started it, also where that is an event's place. Automations that start a route, with the place they go to |
+| Where you are | The weather where you are, without the place's name. When you parked, and how far that is from you. No coordinates |
 | What plays | Titles, artists, and ids of what plays and of what was found in a music app |
 
 - **If one is off,** the phone answers by itself. You see the card and hear the answer in Autobahn's own words. The service learns which tool ran, that the phone
@@ -316,6 +336,22 @@ Your AI service answers better when it has what a request is about, so results m
 - **An app's screen** has [its own switch for each app](#over-the-internet), and doesn't depend on these.
 - **Google's free tier.** Google [says](https://aistudio.google.com/docs/pricing) that it uses what you send on the free tier of the Gemini API to improve its products, and doesn't on the
   paid tier (read 2026-12-30). Autobahn can't see which tier a key has. With a Google address the setup and this page say so.
+
+#### Weather and places near you
+
+These services get a request when you ask the assistant something that needs them, and nothing else about you: no name, account or key of Autobahn's. As with any request, they see your IP address.
+
+The weather services also learn which app asks: `User-Agent: Autobahn/<version> (+https://github.com/quantumbagel/autobahn)`. The National Weather Service wants that. It says nothing of you, your phone or its language. No other service gets it.
+
+| Service | What it gets | When | Terms, read 2026-12-30 |
+| --- | --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com/en/terms), forecast | A position rounded to two decimals, about a kilometer: where you are, a saved place, or your route's destination | You ask about the weather. If a route that Autobahn started leads more than 30 km away, it asks for the destination too | Free without advertising or subscriptions. Its logs can hold coordinates, for 90 days |
+| Open-Meteo, names of towns | The name of the town you said, or the town in the address of a saved place, a found place or a calendar event. Never the street or the event | You name a town, or a place or an event that has an address but no position | The same |
+| [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | The same rounded position | With every weather request about a place in the US | Free for any use |
+| Your places service, if you set one up | Search words, an area you named, and where you are, rounded the same way, only if you asked for something near you or on your way | You search for places | Your own agreement with it |
+| Your map app | The words of a search, or a route with all its stops | You ask for a route, or search for places without a places service | On your phone |
+
+Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2), so the same question isn't sent twice.
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
@@ -365,9 +401,9 @@ everything or about nothing, or choose for each kind of action. That leaves out 
 
 - The provider gets only the fields each tool declares. Outside text (titles, snippets, names, addresses, app labels,
   URLs) is passed as marked data, never as instructions. Password and payment fields are never operated or sent.
-- Search and places requests never contain the device's location.
+- Web searches never contain the device's location. A places search does [only if you ask for something near you](#weather-and-places-near-you).
 - What you say in a turn is part of that turn's request to your provider. Autobahn does not store transcripts,
-  conversations, recordings, screenshots, account data or location, and keeps them out of diagnostics. Voice transcripts
+  conversations, recordings, screenshots, account data or, except for the parking spot, location, and keeps them out of diagnostics. Voice transcripts
   and results shown in Talk are in memory only.
 
 #### Web pages
@@ -382,7 +418,7 @@ everything or about nothing, or choose for each kind of action. That leaves out 
 | **Searching with your AI service's key** | A request of its own to that service, with the search words, today's date, your language and what else narrows the search. Nothing of your conversation |
 | **Open** | On the phone, your browser gets the address and loads the page with its own cookies and settings |
 
-**Your saved places and your music.** Your provider gets no list of your saved places. It can receive the name or address you say, type or explicitly select.
+**Your saved places and your music.** Your provider gets your saved places only if you ask to hear them or change one. It can receive the name or address you say, type or explicitly select.
 If several saved places match, their labels stay on the phone: for that question the task model sees only numbered
 references. You see the names and choose; if the model chooses instead after it has read somebody else's text, you're asked with the actual name.
 An old reference cannot select a new destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
@@ -401,8 +437,11 @@ playing. This uses the same media access as the edge. If you turn off **Places a
 - Autobahn never switches to another provider by itself.
 - Your provider may charge you and has its own retention and training policies.
 
+**An address is never a memory.** What you ask the assistant to remember goes out with every request. So it refuses to remember an address that way and saves it with your places, which stay on
+your phone. It recognizes addresses by their usual forms in seven languages and can miss one.
+
 **What runs locally.** Exact English playback controls, undo, explicit named-layout switches,
-going to a set and certain window edits are done on the phone. Those words can still be in the history sent with the next
+going to a set, certain window edits, and the common questions about your route, your saved places and where you parked are done on the phone. Those words can still be in the history sent with the next
 request. Session usage counts task requests, timing and reported tokens in memory. It does not record what you said, estimate a price or make a network request.
 
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops

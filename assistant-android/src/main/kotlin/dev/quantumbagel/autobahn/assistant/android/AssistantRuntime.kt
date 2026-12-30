@@ -33,9 +33,12 @@ import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
 import dev.quantumbagel.autobahn.assistant.android.ports.SearchServices
 import dev.quantumbagel.autobahn.assistant.android.ports.WebPages
+import dev.quantumbagel.autobahn.assistant.android.ports.WeatherServices
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchCheck
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
+import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
+import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAcceptance
@@ -89,6 +92,7 @@ import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
+import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
@@ -211,6 +215,13 @@ class AssistantDeps(
     /** Messages in the phone's notifications, and its calls: the app has the notification access for them. */
     val messages: MessagesPort? = null,
     val calls: CallsPort? = null,
+    /** The route a map app runs, and which app takes the next one. */
+    val route: RoutePort? = null,
+    /** Where the person is, looked up only when a request needs it. */
+    val here: HerePort? = null,
+    val parked: ParkedCarPort? = null,
+    /** The person reads 20:05, not 8:05 PM. */
+    val hour24: () -> Boolean = { true },
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
     val player: PlayerPort? = null,
     /** The phone's lock, which hides every app in a window and holds back what would open on the phone. */
@@ -229,6 +240,8 @@ class AssistantDeps(
     val autobahn: AutobahnPort? = null,
     /** What the host's own features need from Android: a row each on "Ready for the car". */
     val needs: List<CarNeed> = emptyList(),
+    /** The host's version. The weather services are told which app asks. */
+    val version: String = "dev",
 ) {
     init {
         val clash = extraTools.map { it.name }.filter { it in BuiltInToolNames.ALL }
@@ -291,11 +304,18 @@ object BuiltInToolNames {
         "call_start",
         "call_control",
         "contact_name",
+        "route_status",
+        "route_change",
+        "map_app",
+        "saved_places",
+        "place_keep",
+        "parked_car",
+        "weather",
     )
 
     /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
     val PRIVATE_DATA: Set<PrivateData> = setOf(
-        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
+        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.LOCATION, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
     )
 }
 
@@ -447,6 +467,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private var permissions: AppPermissions? = null
     private var sharedHttp: HttpPort? = null
     private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock) }
+    private val weather by lazy { WeatherServices(::http, deps.clock, deps.version) }
 
     /** The Talk surface's state, on or off. */
     val talk: StateFlow<TalkUiState> = talkFlow.asStateFlow()
@@ -791,13 +812,17 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             phone = deps.phoneControls,
             autobahn = deps.autobahn,
             language = Locale::getDefault,
+            route = deps.route,
+            here = deps.here,
+            parked = deps.parked,
+            weather = weather,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()
         val standard =
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,
-                unreadable = deps.unreadable, peopleBook = people,
+                unreadable = deps.unreadable, peopleBook = people, hour24 = deps.hour24,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)

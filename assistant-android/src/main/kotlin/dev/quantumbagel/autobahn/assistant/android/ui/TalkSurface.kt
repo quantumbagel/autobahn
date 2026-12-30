@@ -259,7 +259,7 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.MOVE_EVENT -> R.string.assistant_confirm_move
     ConsequenceKind.CLOSE_CAR_DISPLAY -> R.string.assistant_confirm_close
 
-    ConsequenceKind.REPLACE_NAMED_SCREEN, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.REPLACE_CONTENT ->
+    ConsequenceKind.REPLACE_NAMED_SCREEN, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.REPLACE_CONTENT, ConsequenceKind.REPLACE_PLACE ->
         R.string.assistant_confirm_replace
 
     ConsequenceKind.RESET_LAYOUT -> R.string.assistant_confirm_reset
@@ -267,7 +267,9 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.PLACE_CALL -> R.string.assistant_confirm_call
     ConsequenceKind.SEARCH_FOR_READ_WORDS -> R.string.assistant_confirm_search
     ConsequenceKind.REMEMBER_PREFERENCE -> R.string.assistant_confirm_remember
-    ConsequenceKind.FORGET_PREFERENCE -> R.string.assistant_confirm_forget
+    ConsequenceKind.FORGET_PREFERENCE, ConsequenceKind.FORGET_PLACE -> R.string.assistant_confirm_forget
+    ConsequenceKind.SAVE_PLACE -> R.string.assistant_confirm_save
+    ConsequenceKind.END_ROUTE -> R.string.assistant_confirm_end_route
     // A navigation request may be a route or only a map; money and in-app steps are said in the sentence.
     ConsequenceKind.START_NAVIGATION, ConsequenceKind.SPEND_MONEY, ConsequenceKind.SUBMIT_IN_APP,
     ConsequenceKind.UNCLASSIFIED_APP_ACTION -> R.string.assistant_confirm_yes

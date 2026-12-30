@@ -437,7 +437,8 @@ fails with `NOT_CONFIRMED`. An app that ends underneath another screen is report
 
 **A place or a route in the pane (companion 1.7.0, protocol 6).** `WindowHost.openLink(paneId, generation, links)` hands
 the pane's app the first link it accepts, on the pane's display, and says which one Android started. The companion
-(`openLink`) takes only `geo:`, `google.navigation:`, `waze:`, `om:` and `osmand.api:` links of at most 2,000 characters
+(`openLink`) takes only `geo:`, `google.navigation:`, `waze:`, `om:` and `osmand.api:` links, and Google Maps' address for a route with stops
+(`https://www.google.com/maps/dir/?api=1&`, no other web address), of at most 2,000 characters
 without spaces or control characters (`RequestRules.checkLink`), only for the app the pane was opened for, and only
 through an exported activity the target policy allows. It never logs the link. A refusal opens nothing, and Autobahn then
 uses the phone.

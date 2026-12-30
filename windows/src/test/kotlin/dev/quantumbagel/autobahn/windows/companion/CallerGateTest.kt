@@ -68,9 +68,10 @@ class CallerGateTest {
             "geo:39.96,-83.0?q=39.96,-83.0(Garden)", "google.navigation:q=1%20Park%20Road",
             "waze://?ll=39.96%2C-83.0&navigate=yes", "om://search?query=garden",
             "osmand.api://navigate?dest_lat=39.96&dest_lon=-83.0",
+            "https://www.google.com/maps/dir/?api=1&destination=Home&waypoints=Garden&dir_action=navigate",
         )) assertNull(link, RequestRules.checkLink(link))
         for (link in listOf(
-            null, "", "geo", "https://example.com", "intent://x#Intent;end", "file:///sdcard/x", "content://x/y", "tel:1",
+            null, "", "geo", "https://example.com", "https://www.google.com/search?q=x", "https://www.google.com.example.com/maps/dir/?api=1&x", "intent://x#Intent;end", "file:///sdcard/x", "content://x/y", "tel:1",
             "GEO:1,2", " geo:1,2", "geo:1,2\nx", "geo:1 2", "geo:" + "1".repeat(2_000),
         )) assertNotNull("$link", RequestRules.checkLink(link))
     }

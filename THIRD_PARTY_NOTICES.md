@@ -76,6 +76,15 @@ build. The two AIDL files in `:windows` are Autobahn's own source.
 - The icons are vector drawables made for Autobahn.
 - Test fixtures (screen documents, signal timelines, the assistant's corpus) are synthetic and written for Autobahn.
 
+## Data from services
+
+Autobahn bundles none of this. The app fetches it when the user asks about the weather, and names the sources on the card and in Settings, About.
+
+- **Weather data by [Open-Meteo.com](https://open-meteo.com/)**, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([licence](https://open-meteo.com/en/licence)). Autobahn rounds it and sums it up
+  in a sentence.
+- Names of towns by [GeoNames](https://www.geonames.org/), through Open-Meteo, also under CC BY 4.0.
+- Weather warnings by the [US National Weather Service](https://www.weather.gov/documentation/services-web-api), free for any use.
+
 ## Code from other projects
 
 None. The car-link protocol's ids and field numbers come from public projects, listed in

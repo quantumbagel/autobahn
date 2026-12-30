@@ -96,6 +96,14 @@ internal class Errand(
     /** Call id -> the key of its `:core` request id. */
     private val requestKeys = HashMap<String, String>()
 
+    /**
+     * The item with exactly this [id], from any list that was read for this request: a meeting and a stop on the way there come from two of
+     * them. By any other words, and for a list from an earlier request, the newest one counts.
+     */
+    fun read(id: String): Resolution? = selection.findItem(id.trim())
+        ?.takeIf { (set, _) -> set.verified && executions.any { it.result.resultId == set.resultId } }
+        ?.let { (set, item) -> Resolution.Ok(Resolved.Item(set, item)) }
+
     fun requestId(callId: String): String = "$requestPrefix-${requestKeys[callId] ?: callId}"
 
     /**
@@ -318,7 +326,7 @@ internal class ToolRunner(
             if (p.ref == RefKind.NONE) continue
             val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
             if (p.orName && !errand.resolver.pointsAtItem(text)) continue
-            when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
+            when (val r = (if (p.ref == RefKind.ITEM) errand.read(text) else null) ?: errand.resolver.resolve(p.ref, text, anchor)) {
                 is Resolution.Ok -> {
                     val value = r.value
                     resolved[p.name] = value

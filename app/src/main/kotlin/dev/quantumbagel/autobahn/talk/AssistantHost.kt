@@ -38,6 +38,9 @@ import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
+import dev.quantumbagel.autobahn.assistant.port.HerePort
+import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
+import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
 import dev.quantumbagel.autobahn.carlink.CarStatus
@@ -169,6 +172,10 @@ class AssistantHost(
     private val awayTickMs: Long = 15_000,
     /** The person's kept places, gone to as their own tap on one does. */
     private val savedPlaces: SavedPlacesPort? = null,
+    /** The route a map app runs, where the phone is and where the car stands. */
+    private val route: RoutePort? = null,
+    private val here: HerePort? = null,
+    private val parked: ParkedCarPort? = null,
     /** The player their playback keys are for. */
     private val player: PlayerPort? = null,
     /** The phone rings: Talk makes no sound over it. */
@@ -189,6 +196,7 @@ class AssistantHost(
     private val own: AutobahnPort? = null,
     /** What the app's own features need from Android, for the page "Ready for the car". */
     private val needs: List<CarNeed> = emptyList(),
+    private val version: String = "dev",
     /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
     private val sayMicrophoneNotAllowed: () -> Unit = {},
     /** The person's timers, reminders and lists. */
@@ -421,6 +429,10 @@ class AssistantHost(
             pageOpener = openPage?.let { open ->
                 PhonePageOpener({ asked == TalkSurfaceKind.CAR }, { (onScreen.value[TalkSurfaceKind.PHONE] ?: 0) > 0 }, open)
             },
+            route = route,
+            here = here,
+            parked = parked,
+            hour24 = { units().hour24 },
             player = player,
             ringing = ringing,
             calling = calling,
@@ -438,6 +450,7 @@ class AssistantHost(
             phoneControls = phoneControls,
             autobahn = own,
             needs = needs,
+            version = version,
         ),
     )
 

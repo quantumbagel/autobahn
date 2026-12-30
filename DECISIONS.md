@@ -66,8 +66,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **No "Where to?", 2026-12-30.** The page for typing, saying or picking a destination is gone, with its place editor, its choice of map
   app and Autobahn's own keyboard on the car display. Only the Navigation widget opened it. Saved places stay, Home and Work too: Talk and
   automations go to them, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it.
-  Renaming and removing one is left to Talk, which can't do it yet. A route goes to a map window on the same display. The car opens one if
-  none is there, because the phone is meant to be away while it is connected. On the phone it goes to the app that is guiding already, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
+  Renaming and removing one is left to Talk. A route goes to a map window on the same display. The car opens one if
+  none is there, because the phone is meant to be away while it is connected. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
   still kept, because automations offer them and use their addresses.
 - Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
@@ -221,6 +221,14 @@ simulation or parked.
   someone's apps and places is not worth that. Its guesses are compared with the names on the phone.
 - **The assistant changes only the display Talk was opened on,** decided 2026-12-30. The owner's reason: "Ideally your phone or tablet is away
   when plugged into the car." Asked for something on the other display, it says that it can't.
+- **A route opens in the car during a session, never on the phone's screen,** decided 2026-12-30, also when it is asked for on the phone. Only the button **Go on this phone** for a shared place, and an
+  automation set to the phone, still open it there, because somebody chose exactly that.
+- **A changed route is always the whole route.** Since 2026-12-30. Map apps take a stop only with a new route. Autobahn sends one only if it knows where it ends, and says all of it. It asks for the
+  destination rather than guess. It ends a route only by OsmAnd's command or the map app's own, clearly labeled button.
+- **The position is looked up on request and kept only as the last parking spot,** with a switch of its own. Since 2026-12-30. No background location and no history of where someone was. A spot that
+  may be wrong is said to be.
+- **Weather without a key,** from Open-Meteo, with US warnings from the National Weather Service. Since 2026-12-30. MET Norway wants a contact address and a proxy, which don't fit an app without a server.
+  The weather services learn that Autobahn asks, in which version, and where its source is. Reading web pages keeps a plain User-Agent.
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;

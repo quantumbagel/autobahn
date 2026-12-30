@@ -41,6 +41,8 @@ private fun AskingTopic.words(): Pair<Int, Int?> = when (this) {
     AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display to R.string.assistant_asking_car_display_detail
     AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering to R.string.assistant_asking_remembering_detail
     AskingTopic.FORGETTING -> R.string.assistant_asking_forgetting to R.string.assistant_asking_forgetting_detail
+    AskingTopic.NEW_PLACES -> R.string.assistant_asking_new_places to R.string.assistant_asking_new_places_detail
+    AskingTopic.SAVED_PLACES -> R.string.assistant_asking_places to R.string.assistant_asking_places_detail
 }
 
 private fun Asking.label(): Int = when (this) {

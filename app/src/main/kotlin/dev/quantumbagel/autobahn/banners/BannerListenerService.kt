@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.places.RouteNotice
 import dev.quantumbagel.autobahn.places.RouteNotices
 import dev.quantumbagel.autobahn.places.routeAhead
+import dev.quantumbagel.autobahn.places.routeExit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -173,7 +174,7 @@ class BannerListenerService : NotificationListenerService() {
         going?.let(phoneCalls::goOn)
     }
 
-    /** Only a map app's ongoing notification is looked at, and only its three lines of text. */
+    /** Only a map app's ongoing notification is looked at, and only its three lines of text and its button that ends the route. */
     private fun offerTurn(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         if (!RouteNotices.known(pkg)) return
@@ -190,7 +191,9 @@ class BannerListenerService : NotificationListenerService() {
             ),
         )
         // Map apps have other ongoing notifications too, such as a download: those are no route.
-        if (turn != null || notification.category == Notification.CATEGORY_NAVIGATION) routeAhead.update(sbn.key, pkg, turn)
+        if (turn != null || notification.category == Notification.CATEGORY_NAVIGATION) {
+            routeAhead.update(sbn.key, pkg, turn, notification.routeExit(applicationContext, pkg))
+        }
         else routeAhead.end(sbn.key)
     }
 

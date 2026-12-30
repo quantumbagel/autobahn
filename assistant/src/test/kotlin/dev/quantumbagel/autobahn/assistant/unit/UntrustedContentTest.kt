@@ -18,11 +18,20 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.LiveCall
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
+import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
+import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.RouteApp
+import dev.quantumbagel.autobahn.assistant.port.RouteNow
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
+import dev.quantumbagel.autobahn.assistant.port.Spot
+import dev.quantumbagel.autobahn.assistant.port.Way
+import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
 import dev.quantumbagel.autobahn.assistant.prompt.DATA_NOTICE
 import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
@@ -424,7 +433,7 @@ class UntrustedContentTest {
             "what does harm asks whoever never chose; so does everything if the choice can't be read",
             setOf(
                 AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS,
-                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.CALENDAR, AskingTopic.CAR_DISPLAY, AskingTopic.FORGETTING,
+                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.CALENDAR, AskingTopic.CAR_DISPLAY, AskingTopic.FORGETTING, AskingTopic.SAVED_PLACES,
             ),
             AskingTopic.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
         )
@@ -794,6 +803,25 @@ class UntrustedContentTest {
         use("list", "action" to "read", "list" to "all")
         use("list", "action" to "check", "items" to "milk")
         use("undo")
+        val spot = NavDestination(null, "$MARK gate", "$MARK gate", 41.5, -81.7)
+        r.route.runs(RouteNow("300 m", "$MARK left", "$MARK road", "10:45 $MARK", "$MARK min", "$MARK km"), spot.copy(way = Way(listOf(spot))))
+        r.route.apps = listOf(RouteApp("com.example.waymark", "$MARK Maps", 9, Avoid.entries.toSet()))
+        use("route_status")
+        use("route_change", "action" to "add_stop", "stop" to "the old mill", "avoid" to "tolls")
+        use("route_change", "action" to "end")
+        use("map_app", "app" to "Maps")
+        r.savedPlaces.recent += SavedPlace("$MARK cafe", address = "$MARK street 1")
+        use("place_keep", "action" to "save", "name" to "cabin", "place" to "5 Old Road")
+        use("saved_places", "which" to "recent")
+        use("place_keep", "action" to "forget", "name" to "cafe")
+        use("place_keep", "action" to "forget", "name" to "cabin")
+        r.here.here = Here.At(40.0, -83.0, 10.0, 0)
+        r.parked.spot = ParkedSpot(40.1, -83.0, 8.0, 0, sure = false)
+        for (action in listOf("where", "go", "remember", "forget")) use("parked_car", "action" to action)
+        r.weather.towns["town"] = listOf(Spot("$MARK town", 40.0, -83.0))
+        r.weather.warnings = listOf(WeatherWarning("$MARK warning", true, null, null))
+        use("weather", "place" to "town")
+        use("weather", "when" to "week")
 
         use("automation_propose", "name" to "Tunes", "trigger" to "became_parked", "action" to "open_app", "app" to TUNES)
         use("automation_list")
@@ -839,6 +867,8 @@ class UntrustedContentTest {
                 "messages_read" to setOf(PrivateData.MESSAGES), "message_reply" to setOf(PrivateData.MESSAGES), "message_handle" to setOf(PrivateData.MESSAGES),
                 "message_send" to setOf(PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS), "call_start" to setOf(PrivateData.CALLS_AND_CONTACTS),
                 "call_control" to setOf(PrivateData.CALLS_AND_CONTACTS), "contact_name" to setOf(PrivateData.CALLS_AND_CONTACTS),
+                "route_status" to places + PrivateData.CALENDAR, "route_change" to places + PrivateData.CALENDAR, "saved_places" to places, "place_keep" to places + PrivateData.CALENDAR,
+                "parked_car" to setOf(PrivateData.LOCATION), "weather" to setOf(PrivateData.LOCATION, PrivateData.CALENDAR),
             ),
             r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )
@@ -859,6 +889,7 @@ class UntrustedContentTest {
             "automation_propose", "automation_list", "timer", "reminder", "list",
             "messages_read", "message_reply", "message_send", "message_handle", "call_start", "call_control", "contact_name",
             "calendar_read", "calendar_change", "autobahn",
+            "route_status", "route_change", "map_app", "saved_places", "place_keep", "parked_car", "weather",
         )
         assertEquals(emptySet<String>(), expected - carried)
     }

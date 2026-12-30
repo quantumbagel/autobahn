@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.json.str
 
+import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
@@ -164,7 +165,8 @@ class JsonWebSearch(
 
 /**
  * [PlacesPort] against a user-configured endpoint (for example a places API proxy). Contract in the README: POST
- * `{"query", "near"?, "limit"}`, answer `{"service"?, "places": [{"id", "name", "address"?, "latitude"?,
+ * `{"query", "near"?, "limit"}`, with `"latitude"` and `"longitude"` (two decimals) if the person wants what is near them and `"open_now": true`
+ * if it should be open; answer `{"service"?, "places": [{"id", "name", "address"?, "latitude"?,
  * "longitude"?, "category"?, "source_url", "hours"?}]}` where `hours` uses `:assistant`'s weekday form
  * (`{"saturday": {"status": "open", "intervals": [{"opens": "09:00", "closes": "17:00"}]}}`). A weekday that is
  * missing, malformed or `"unknown"` stays unknown. **Unverified against any live service.**
@@ -179,8 +181,8 @@ class JsonPlaces(
 
     override val available: Boolean get() = call.configured
 
-    override suspend fun search(query: String, near: String?, limit: Int): PlacesResponse =
-        when (val o = call.call(obj("query" to query, "near" to near, "limit" to limit))) {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse =
+        when (val o = call.call(body(query, near, limit, here, openNow))) {
             JsonEndpoint.Outcome.NotConfigured -> PlacesResponse.Unavailable(NOT_CONFIGURED)
             is JsonEndpoint.Outcome.Failed -> PlacesResponse.Unavailable(o.reason)
             is JsonEndpoint.Outcome.Ok -> {
@@ -196,6 +198,12 @@ class JsonPlaces(
                 }
             }
         }
+
+    private fun body(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean) = JsonObject(
+        obj("query" to query, "near" to near, "limit" to limit) +
+                (here?.let { obj("latitude" to it.latitude.rounded(), "longitude" to it.longitude.rounded()) } ?: emptyMap()) +
+                if (openNow) obj("open_now" to true) else emptyMap(),
+    )
 
     private fun place(e: JsonElement): PlaceRecord? {
         val o = e as? JsonObject ?: return null

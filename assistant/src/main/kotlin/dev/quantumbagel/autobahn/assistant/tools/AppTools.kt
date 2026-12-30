@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
@@ -25,8 +26,10 @@ import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.Player
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
+import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
+import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
@@ -46,6 +49,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.TakenBack
+import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
@@ -594,7 +599,9 @@ class NavigateTool(
     private val navigation: NavigationPort,
     private val places: SavedPlacesPort? = null,
     private val lock: PhoneLockPort = PhoneLockPort { null },
-) : Tool, LifecycleAware {
+    private val route: RoutePort? = null,
+    private val before: RoutesBefore = RoutesBefore(navigation, route, lock),
+) : Tool, LifecycleAware, TakesBack {
     /** How many times "Which one?" was asked. It is part of every ref, so that none is ever used again. */
     private var questions = 0L
 
@@ -622,7 +629,8 @@ class NavigateTool(
     override val params = listOf(
         Param("destination", ParamType.STRING, "A place result, or a calendar event to go to.", required = false, ref = RefKind.ITEM),
         Param("address", ParamType.STRING, "When there is no place result: the place in the person's words, without a street or city they didn't say. Put a name right that was clearly misheard.", required = false),
-        Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
+        Param("place", ParamType.STRING, "A saved place or one they went to lately, as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
+        Param("avoid", ParamType.STRING, "tolls, highways or ferries, if the person wants a route without them.", required = false),
         Param(
             "mode",
             ParamType.STRING,
@@ -633,7 +641,7 @@ class NavigateTool(
     )
     override val capability = ToolCapability.NAVIGATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
-    override val ownFields = setOf("place_id", "preview", "shown", REPLACED)
+    override val ownFields = setOf("place_id", "preview", "shown", "avoid", REPLACED)
     override val outsideFields = setOf("app")
     override val ownMessages = true
 
@@ -644,7 +652,8 @@ class NavigateTool(
         // Nothing can be started, so there is nothing to ask: execute says why.
         held = lock.away()?.let { ctx.callId to it }
         if (held != null) return Assessment(noConsequenceBecause = "Behind the phone's lock no route starts.")
-        if (nowhere(args) != null) return Assessment(noConsequenceBecause = "The event has no place to go to.")
+        val item = args.item("destination")?.item
+        if (item?.nowhere() != null) return Assessment(noConsequenceBecause = "The event has no place to go to.")
         val preview = args.string("mode") == "preview"
         val ref = ref(args)
         val d = if (ref == null) destination(args) else null
@@ -662,9 +671,8 @@ class NavigateTool(
         }
         val against = !preview && NavigationIntent.forbidden(ctx.userText)
         // An event's place is a stranger's text, also where the model hasn't read it: the person keeps it on the phone, or no model was asked.
-        val event = place(args)
-        val unclear = if ((event as? EventPlace.There)?.address == false) " That is all the event says about where it is, so the map may find another place." else ""
-        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words + unclear, askedFor = own, always = against || event != null && !own))
+        val always = against || item?.eventPlace() != null && !own
+        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words + unclearPlace(item), askedFor = own, always = always))
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -673,20 +681,25 @@ class NavigateTool(
         (lock.away() ?: held?.takeIf { it.first == ctx.callId }?.second)?.let {
             return ctx.result(this, ResultStatus.UNAVAILABLE, "No route was started. ${it.todo}, then ask again.", facts = it.fact())
         }
-        nowhere(args)?.let { return ctx.result(this, ResultStatus.REJECTED, it) }
+        args.item("destination")?.item?.nowhere()?.let { return ctx.result(this, ResultStatus.REJECTED, it) }
         val ref = ref(args)
-        val d = if (ref == null) destination(args) else null
+        val own = args.item("destination")?.item?.takeIf { it.kind == SAVED_PLACE }
+        val d = if (ref == null && own == null) destination(args) else null
         val preview = args.string("mode") == "preview"
         // Looked at before the new one is under way.
+        val was = before.now()
         val running = !preview && navigation.routeRunning
         val kept = when {
             ref != null -> offered[ref]?.let { keptPlace(it, exactly = true) } ?: Kept.None
+            own != null -> keptPlace(ReferenceResolver.label(own), exactly = true)
             d != null -> null
             else -> args.string("place")?.let { keptPlace(it) }
         }
+        val wanted = Avoid.of(args.string("avoid"))
+        val avoid = if (preview) emptySet() else wanted.filter { it in route?.app()?.avoid.orEmpty() }.toSet()
         val response = when {
-            d != null -> navigation.navigate(d, preview)
-            kept is Kept.One && places != null && !preview -> places.go(kept.place.name)
+            d != null -> navigation.navigate(d.copy(way = Way(avoid = avoid)), preview)
+            kept is Kept.One && places != null && !preview -> places.go(kept.place.name, avoid)
             // The map is asked for the name alone, which only an address or a position behind it would make sense of.
             kept is Kept.One -> return ctx.result(this, ResultStatus.UNSUPPORTED, "A saved place can only be gone to, not previewed.")
             kept is Kept.Several -> {
@@ -720,7 +733,11 @@ class NavigateTool(
 
             is NavigationResponse.Requested -> ctx.result(
                 this, ResultStatus.OK,
-                requestedMessage(r, preview) + if (ends) " $REPLACES" else "",
+                requestedMessage(r, preview) + (if (ends) " $REPLACES" else "") + when {
+                    preview || wanted.isEmpty() -> ""
+                    avoid == wanted -> " Without ${avoid.joinToString(" or ") { it.words }}."
+                    else -> " ${r.app} doesn't take what to avoid from another app. You can choose it in ${r.app}'s own route settings."
+                },
                 verified = r.guidanceObserved,
                 unverifiedReason = when {
                     r.guidanceObserved -> null
@@ -732,11 +749,13 @@ class NavigateTool(
                     "place_id" to (d?.placeId?.let { JsonPrimitive(plainId(it)) } ?: JsonNull),
                     "preview" to JsonPrimitive(preview),
                     "shown" to JsonPrimitive(r.shown.name.lowercase()),
-                ) + if (ends) mapOf(REPLACED to JsonPrimitive(true)) else emptyMap(),
+                ) + (if (ends) mapOf(REPLACED to JsonPrimitive(true)) else emptyMap()) + if (avoid.isEmpty()) emptyMap() else mapOf("avoid" to JsonArray(avoid.map { JsonPrimitive(it.words) })),
                 outsideWords = true,
-            )
+            ).copy(undo = if (preview || r.shown == NavigationShown.PLACE_ONLY) null else before.changed(ctx, was))
         }
     }
+
+    override suspend fun takeBack(token: String): TakenBack = before.takeBack(token)
 
     /** Stop and new words keep the question open: an answer to it is new words too. */
     override fun onCancelled(cause: CancelCause) {
@@ -759,20 +778,8 @@ class NavigateTool(
     private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean {
         val item = args.item("destination")?.item
             ?: return ctx.said(args.string("address") ?: args.string("place"))
-        // Whoever sent the invitation wrote its place. It counts where the person means that event, and as an address.
-        place(args)?.let { return it is EventPlace.There && it.address && CalendarIntent.means(ctx.userText, ReferenceResolver.label(item)) }
-        return "address" in item.fields || "latitude" in item.fields
-    }
-
-    /** What the event says of its place, if the destination is one. */
-    private fun place(args: ToolArgs): EventPlace? = args.item("destination")?.item?.takeIf { it.kind == CalendarTool.KIND }
-        ?.let { EventPlace.of((it.fields["place"] as? JsonPrimitive)?.content) }
-
-    /** Why the event that was named leads nowhere. */
-    private fun nowhere(args: ToolArgs): String? = when (place(args)) {
-        EventPlace.None -> "That event doesn't say where it is. Tell me the address, or let me look for the place."
-        EventPlace.Online -> "That event is online or a call, so there is nowhere to drive."
-        else -> null
+        if (item.eventPlace() != null) return item.eventMeant(ctx)
+        return item.kind == SAVED_PLACE || "address" in item.fields || "latitude" in item.fields
     }
 
     private sealed interface Kept {
@@ -781,10 +788,10 @@ class NavigateTool(
         data object None : Kept
     }
 
-    /** [exactly]: the place of that very name, which may fit others too. */
+    /** [exactly]: the place of that very name, which may fit others too. One they only went to counts where none they keep fits. */
     private suspend fun keptPlace(name: String, exactly: Boolean = false): Kept {
-        val all = places?.list().orEmpty()
-        val found = if (exactly) all.filter { it.name == name } else SavedPlaces.match(name, all)
+        fun fits(all: List<SavedPlace>) = if (exactly) all.filter { it.name == name } else SavedPlaces.match(name, all)
+        val found = fits(places?.list().orEmpty()).ifEmpty { fits(places?.recent().orEmpty()) }
         return when (found.size) {
             0 -> Kept.None
             1 -> Kept.One(found.single())
@@ -805,15 +812,7 @@ class NavigateTool(
     }
 
     private fun destination(args: ToolArgs): NavDestination? {
-        place(args)?.let { return (it as? EventPlace.There)?.let { there -> NavDestination(null, there.text, there.text, null, null) } }
-        args.item("destination")?.item?.let { item ->
-            val address = (item.fields["address"] as? JsonPrimitive)?.content
-            return NavDestination(
-                item.id, ReferenceResolver.label(item), address,
-                (item.fields["latitude"] as? JsonPrimitive)?.content?.toDoubleOrNull(),
-                (item.fields["longitude"] as? JsonPrimitive)?.content?.toDoubleOrNull(),
-            )
-        }
+        args.item("destination")?.item?.let { return it.destination() }
         return args.string("address")?.let { NavDestination(null, it, it, null, null) }
     }
 

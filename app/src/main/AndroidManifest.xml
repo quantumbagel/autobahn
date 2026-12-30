@@ -5,7 +5,8 @@
   the person taps Allow there; and to appear in Android's list of apps that may change Do Not Disturb, which the person
   turns on there themselves, for "turn on do not disturb" by voice. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
-  opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions;
+  opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions; the same location permissions are
+  asked for apart from it, for the weather, places nearby and the parking spot;
   :assistant-android INTERNET for configured providers and
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets the pin picker list launchable apps and lets a pinned shortcut be opened; it is a

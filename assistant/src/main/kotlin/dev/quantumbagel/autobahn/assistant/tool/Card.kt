@@ -7,11 +7,13 @@ import kotlinx.serialization.json.JsonObject
  * What a result looks like on the screen. The tool that has the result fills it in; the phone and the car draw it by its [shape]
  * and never look at which tool it came from.
  *
- * Every word is shown as it is, as plain text: nothing in it is read as markup or as a link. None of it goes to a provider, which
+ * Every word is shown as it is, as plain text: nothing in it is read as markup or as a link, but for [sourceUrl]. None of it goes to a provider, which
  * gets only what [Tool.ownFields] and [Tool.outsideFields] name.
  *
  * @param title a few words over it, an article's headline, or a person's name.
  * @param source who says so, where Autobahn didn't find it out itself.
+ * @param sourceUrl a page of theirs, for a service that wants to be linked to. Only ever an address of Autobahn's own code, never one that
+ *   came with a result. The phone opens it in the browser at a press; the car, which has none, shows [source] alone.
  * @param asOfMs when that was so, where its age matters.
  * @param note one more line of Autobahn's own.
  * @param action the one thing to do with all of it.
@@ -22,6 +24,7 @@ data class Card(
     val title: String,
     val shape: Shape,
     val source: String? = null,
+    val sourceUrl: String? = null,
     val asOfMs: Long? = null,
     val note: String? = null,
     val action: CardAction? = null,

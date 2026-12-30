@@ -21,7 +21,7 @@ enum class Asking {
 enum class AskingTopic(vararg kinds: ConsequenceKind, val harmless: Boolean = false) {
     MESSAGES(ConsequenceKind.SEND_MESSAGE),
     CALLS(ConsequenceKind.PLACE_CALL),
-    ROUTES(ConsequenceKind.START_NAVIGATION, harmless = true),
+    ROUTES(ConsequenceKind.START_NAVIGATION, ConsequenceKind.END_ROUTE, harmless = true),
     PLAYBACK(ConsequenceKind.START_PLAYBACK_UNASKED, harmless = true),
 
     /** What a search service has been sent stays with it. */
@@ -44,7 +44,11 @@ enum class AskingTopic(vararg kinds: ConsequenceKind, val harmless: Boolean = fa
     /** The way back takes the phone or its cable, which nobody has in hand in the car. */
     CAR_DISPLAY(ConsequenceKind.CLOSE_CAR_DISPLAY),
     REMEMBERING(ConsequenceKind.REMEMBER_PREFERENCE, harmless = true),
-    FORGETTING(ConsequenceKind.FORGET_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE);
+    FORGETTING(ConsequenceKind.FORGET_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE),
+
+    /** Forgotten again, a new place leaves everything as it was. */
+    NEW_PLACES(ConsequenceKind.SAVE_PLACE, harmless = true),
+    SAVED_PLACES(ConsequenceKind.REPLACE_PLACE, ConsequenceKind.FORGET_PLACE);
 
     val kinds: Set<ConsequenceKind> = kinds.toSet()
 

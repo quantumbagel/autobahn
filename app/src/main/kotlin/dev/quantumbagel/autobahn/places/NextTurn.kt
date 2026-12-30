@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.places
 
 import dev.quantumbagel.autobahn.app.InternalProblems
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,6 +25,8 @@ data class NextTurn(
     val road: String?,
     val eta: String?,
     val left: String?,
+    /** All the way to the end of the route, unlike [distance]. */
+    val distanceLeft: String? = null,
 ) {
     // Where someone drives does not belong in a log.
     override fun toString(): String = "NextTurn($packageName)"
@@ -73,6 +76,7 @@ internal object RouteNotices {
             notice.packageName, distance,
             turn = said.ifEmpty { null }, road = road.takeUnless { it == said },
             eta = rest.firstNotNullOfOrNull(::clock), left = rest.firstOrNull(DURATION::matches),
+            distanceLeft = rest.firstOrNull(DISTANCE::matches),
         )
     }
 
@@ -92,7 +96,7 @@ internal object RouteNotices {
 internal val routeAhead by lazy { RouteAhead(InternalProblems.mainScope()) }
 
 /** The route a map app is running, as its own notification says. Only in memory. Main thread. */
-internal class RouteAhead(private val scope: CoroutineScope) {
+internal class RouteAhead(private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
     private val current = MutableStateFlow<NextTurn?>(null)
 
     /** Null also when the app's words were not understood, or are old. */
@@ -104,8 +108,35 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     private var key: String? = null
     private var expiry: Job? = null
 
-    fun update(key: String, packageName: String, turn: NextTurn?) {
+    /** Presses the app's own button that ends its route. Null when its notification has none that is surely it. */
+    var exit: (() -> Boolean)? = null
+        private set
+
+    private class Started(val app: String?, val to: NavDestination, val atMs: Long)
+
+    @Volatile
+    private var started: Started? = null
+
+    /** Autobahn gave [app] the route to [to]. Null: Android's chooser may have picked another app. Any thread. */
+    fun started(app: String?, to: NavDestination) {
+        started = Started(app, to, now())
+    }
+
+    /**
+     * Where the route goes that Autobahn asked for last. Null once it has ended, or when another app guides now. Any thread. [seen]: map apps'
+     * notifications can be read, so one that shows no route soon after it was asked has none. Otherwise it counts for the length of a long drive.
+     */
+    fun trip(seen: Boolean): NavDestination? = started?.takeIf { s ->
+        when (active.value) {
+            null -> now() - s.atMs in 0..(if (seen) BEGINS_MS else UNSEEN_MS)
+            s.app -> true
+            else -> s.app == null
+        }
+    }?.to
+
+    fun update(key: String, packageName: String, turn: NextTurn?, exit: (() -> Boolean)? = null) {
         this.key = key
+        this.exit = exit
         active.value = packageName
         current.value = turn
         expiry?.cancel()
@@ -116,11 +147,21 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     }
 
     fun end(key: String) {
-        if (key == this.key) clear()
+        if (key != this.key) return
+        clear()
+        // A map app that has just got another route takes the old one's notification down first.
+        started = started?.takeIf { now() - it.atMs in 0..TAKES_OVER_MS }
     }
 
+    /** Its app ended it, as Autobahn asked it to. */
+    fun over() {
+        started = null
+    }
+
+    /** It can't be seen any more, which doesn't say that it is over. */
     fun clear() {
         key = null
+        exit = null
         expiry?.cancel()
         active.value = null
         current.value = null
@@ -129,5 +170,11 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     companion object {
         /** Map apps post at least every few hundred metres. Silent this long, the turn may be behind. */
         const val STALE_MS: Long = 180_000
+
+        private const val TAKES_OVER_MS = 10_000L
+
+        /** The person may have to press Start in the map app first. */
+        private const val BEGINS_MS = 3 * 60_000L
+        private const val UNSEEN_MS = 6 * 60 * 60_000L
     }
 }

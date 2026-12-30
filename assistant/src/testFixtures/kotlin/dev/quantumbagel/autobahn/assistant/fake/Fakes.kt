@@ -7,10 +7,14 @@ import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
+import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
+import dev.quantumbagel.autobahn.assistant.port.Forecast
+import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
@@ -25,7 +29,11 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PageResponse
+import dev.quantumbagel.autobahn.assistant.port.NotHere
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
+import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
+import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
+import dev.quantumbagel.autobahn.assistant.port.PlaceChange
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
@@ -35,13 +43,27 @@ import dev.quantumbagel.autobahn.assistant.port.Player
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
+import dev.quantumbagel.autobahn.assistant.port.RouteApp
+import dev.quantumbagel.autobahn.assistant.port.RouteApps
+import dev.quantumbagel.autobahn.assistant.port.RouteEnd
+import dev.quantumbagel.autobahn.assistant.port.RouteLook
+import dev.quantumbagel.autobahn.assistant.port.RouteNow
+import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.SearchScope
+import dev.quantumbagel.autobahn.assistant.port.SourceName
+import dev.quantumbagel.autobahn.assistant.port.Spot
 import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
+import dev.quantumbagel.autobahn.assistant.port.Way
+import dev.quantumbagel.autobahn.assistant.port.WeatherAnswer
+import dev.quantumbagel.autobahn.assistant.port.WeatherDay
+import dev.quantumbagel.autobahn.assistant.port.WeatherHour
+import dev.quantumbagel.autobahn.assistant.port.WeatherPort
+import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
 import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WebPage
 import dev.quantumbagel.autobahn.assistant.port.WebPagePort
@@ -62,6 +84,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 // Deterministic fakes of every port, driven by synthetic corpora. Used by the tests, the benchmark and a simulated
 // drive. They never touch the network, a clock other than the injected one, or real apps.
@@ -122,8 +148,12 @@ class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private va
     override var available: Boolean = true
     val queries = ArrayList<Pair<String, String?>>()
 
-    override suspend fun search(query: String, near: String?, limit: Int): PlacesResponse {
+    /** The positions that were sent along, one for each query. */
+    val around = ArrayList<Here.At?>()
+
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
         queries += query to near
+        around += here
         if (!available) return PlacesResponse.Unavailable("offline")
         delay(latencyMs)
         val t = terms(query)
@@ -263,11 +293,141 @@ class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatal
 }
 
 /** The person's kept places. Going to one asks [navigation] for its name, as a place without an address does. */
-class FakeSavedPlaces(private val kept: List<SavedPlace>, private val navigation: NavigationPort) : SavedPlacesPort {
-    override suspend fun list(): List<SavedPlace> = kept
+class FakeSavedPlaces(kept: List<SavedPlace>, private val navigation: NavigationPort) : SavedPlacesPort {
+    val kept = kept.toMutableList()
+    val recent = ArrayList<SavedPlace>()
 
-    override suspend fun go(name: String): NavigationResponse =
-        navigation.navigate(NavDestination(null, kept.first { it.name == name }.name, null, null, null), preview = false)
+    override suspend fun list(): List<SavedPlace> = kept.toList()
+
+    override suspend fun recent(): List<SavedPlace> = recent.toList()
+
+    override suspend fun go(name: String, avoid: Set<Avoid>): NavigationResponse =
+        navigation.navigate(NavDestination(null, (kept + recent).first { it.name == name }.name, null, null, null, Way(avoid = avoid)), preview = false)
+
+    override suspend fun losing(place: SavedPlace): List<SavedPlace> =
+        kept.filter { it != place && (it.name.equals(place.name, ignoreCase = true) || place.role != null && it.role == place.role) }
+
+    override suspend fun keep(place: SavedPlace, losing: List<SavedPlace>): PlaceChange {
+        if (losing(place) != losing) return PlaceChange.GONE
+        kept -= losing.toSet()
+        kept += place
+        return PlaceChange.DONE
+    }
+
+    override suspend fun rename(place: SavedPlace, name: String): PlaceChange {
+        if (kept.any { it.name.equals(name, ignoreCase = true) }) return PlaceChange.TAKEN
+        val at = kept.indexOf(place).takeIf { it >= 0 } ?: return PlaceChange.GONE
+        kept[at] = place.copy(name = name)
+        return PlaceChange.DONE
+    }
+
+    override suspend fun forget(place: SavedPlace): PlaceChange = if (kept.remove(place) || recent.remove(place)) PlaceChange.DONE else PlaceChange.GONE
+
+    override suspend fun clearRecent(): PlaceChange = PlaceChange.DONE.also { recent.clear() }
+}
+
+/** A map app's route, as its notification would tell it. Autobahn started it if [trip] is set. */
+class FakeRoute(private val navigation: FakeNavigation) : RoutePort {
+    var look: RouteLook = RouteLook.None
+    var trip: NavDestination? by navigation::started
+    var apps = listOf(RouteApp("com.example.waymark", "Waymark Maps", stops = 9, avoid = Avoid.entries.toSet()))
+    var chosen: RouteApp? = null
+
+    /** What the app does when it is told to end its route; null: it can't be told. */
+    var ends: Boolean? = true
+    var told = 0
+
+    fun runs(now: RouteNow?, to: NavDestination? = null) {
+        look = RouteLook.Running(navigation.app, now)
+        navigation.routeRunning = true
+        trip = to
+    }
+
+    override fun look(): RouteLook = look
+
+    override fun trip(): NavDestination? = trip
+
+    override fun app(): RouteApp? = chosen ?: apps.firstOrNull()
+
+    override suspend fun end(): RouteEnd {
+        if (look !is RouteLook.Running) return RouteEnd.NoRoute
+        val works = ends ?: return RouteEnd.NoWay(navigation.app)
+        told++
+        if (!works) return RouteEnd.Told(navigation.app)
+        look = RouteLook.None
+        navigation.routeRunning = false
+        trip = null
+        return RouteEnd.Ended(navigation.app)
+    }
+
+    override fun apps() = RouteApps(apps, chosen, app().takeIf { look is RouteLook.Running })
+
+    override fun choose(packageName: String?): Boolean {
+        chosen = apps.firstOrNull { it.packageName == packageName }
+        return true
+    }
+}
+
+class FakeHere(var here: Here = Here.Unknown(NotHere.NOT_ALLOWED)) : HerePort {
+    /** Whether each look had to be precise. */
+    val asked = ArrayList<Boolean>()
+
+    override suspend fun now(precise: Boolean): Here = here.also { asked += precise }
+}
+
+class FakeParkedCar : ParkedCarPort {
+    override var on = true
+    override var inCar = false
+    var spot: ParkedSpot? = null
+
+    override suspend fun spot(): ParkedSpot? = spot
+
+    override suspend fun keep(at: Here.At): Boolean {
+        spot = ParkedSpot(at.latitude, at.longitude, at.accuracyM, at.atMs, sure = true)
+        return true
+    }
+
+    override suspend fun forget() {
+        spot = null
+    }
+}
+
+/** Dry and mild everywhere, except where a test says otherwise. A day has the same hours as every other. */
+class FakeWeather(private val clock: Clock) : WeatherPort {
+    override val source = SourceName("Weather data by weather.example.test", "https://weather.example.test/")
+    var available = true
+    val towns = HashMap<String, List<Spot>>()
+
+    /** The chance of rain at an hour of any day, by the place's own clock. */
+    var rain: (hour: Int) -> Int = { 0 }
+
+    /** Null: nobody is asked there. */
+    var warnings: List<WeatherWarning>? = emptyList()
+    val sent = ArrayList<String>()
+    var zone: ZoneId = ZoneOffset.UTC
+
+    override suspend fun find(name: String): WeatherAnswer<List<Spot>> {
+        sent += name
+        if (!available) return WeatherAnswer.Unavailable("no connection")
+        return WeatherAnswer.Found((towns[name.lowercase()] ?: towns[name.substringBefore(',').lowercase()]).orEmpty())
+    }
+
+    override suspend fun forecast(at: Spot): WeatherAnswer<Forecast> {
+        sent += "${at.latitude},${at.longitude}"
+        if (!available) return WeatherAnswer.Unavailable("no connection")
+        val now = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone).truncatedTo(ChronoUnit.HOURS)
+        fun hour(i: Int) = now.plusHours(i.toLong()).let { t ->
+            val chance = rain(t.hour)
+            WeatherHour(t.toInstant().toEpochMilli(), 12.0, 10.0, chance, if (chance >= 50) 1.0 else 0.0, if (chance >= 50) 61 else 3, 12.0, 24.0)
+        }
+        val days = (0..7).map { d ->
+            val chance = (0..23).maxOf(rain)
+            WeatherDay(now.toLocalDate().plusDays(d.toLong()), 8.0, 15.0, chance, if (chance >= 50) 4.0 else 0.0, if (chance >= 50) 61 else 3, 24.0)
+        }
+        return WeatherAnswer.Found(Forecast(zone, hour(0), (0..180).map(::hour), days, clock.nowMillis()))
+    }
+
+    override suspend fun warnings(at: Spot, zone: ZoneId): WeatherAnswer<List<WeatherWarning>>? = warnings?.let { WeatherAnswer.Found(it) }
 }
 
 class FakeNavigation(var app: String = "Maps") : NavigationPort {
@@ -277,11 +437,15 @@ class FakeNavigation(var app: String = "Maps") : NavigationPort {
     /** A map app is running a route. */
     override var routeRunning: Boolean = false
 
+    /** Where the route goes that was handed over last. */
+    var started: NavDestination? = null
+
     /** Where the fake says the request ended up (the default says nothing, as ports written before this field did). */
     var shown: NavigationShown = NavigationShown.UNSPECIFIED
 
     override suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse {
         requests += destination to preview
+        if (!preview) started = destination
         return NavigationResponse.Requested(app, guidanceObserved = false, shown = shown)
     }
 }
@@ -518,7 +682,11 @@ class FakeRailNavigator : RailNavigator {
 }
 
 class FixedToday(var day: DayOfWeek) : Today {
+    var minute: Int? = null
+
     override fun weekday(): DayOfWeek = day
+
+    override fun minuteOfDay(): Int? = minute
 }
 
 /**

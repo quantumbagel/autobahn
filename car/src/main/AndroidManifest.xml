@@ -22,13 +22,21 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <!--
+        Two uses, asked for apart. Wireless setup asks for both up to Android 12, where joining the car's Wi-Fi needs them
+        (WirelessProjection.requiredPermissions); from Android 13 on it asks for nearby devices instead, and never for these.
+        The app asks for the approximate one for the weather and what is near, and for the precise one only to note where the
+        car is parked. There is no background location.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- So that a position can be looked up in the car while the phone is locked, if the person allowed location at all. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!--
         A normal permission listed by Android 14+ as one of the prerequisites for the connectedDevice
         foreground-service type. Also needed to request the car Wi-Fi network.
@@ -76,7 +84,7 @@
         <service
             android:name=".service.CarProjectionService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|location" />
     </application>
 
 </manifest>

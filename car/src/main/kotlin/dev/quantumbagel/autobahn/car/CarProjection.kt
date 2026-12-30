@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the car screen shows and who hears its keys. [content] is composed in the car presentation. */
@@ -67,6 +68,11 @@ class CarProjectionConfig(
     val openApp: PendingIntent? = null,
     /** Something of the car's failed that nothing else handles. It is only told; the rest of the session carries on. */
     val onFailure: (Throwable) -> Unit = {},
+    /**
+     * The person lets Autobahn see where the phone is, so a session may look also behind the lock ([CarProjection.locating]). Nothing
+     * here ever looks.
+     */
+    val locate: StateFlow<Boolean> = MutableStateFlow(false),
     /** Drawing [CarUi.content] failed. Called on the main thread before it is drawn again, so its cause can be left out. */
     val onPictureFailure: (Throwable) -> Unit = {},
 ) {
@@ -216,6 +222,23 @@ object CarProjection {
     internal fun offerCable(offered: Boolean) {
         _cableOffered.value = offered
     }
+
+    private val _locating = MutableStateFlow(false)
+
+    /** The running session may look up where the phone is, also while the phone is locked. */
+    val locating: StateFlow<Boolean> = _locating.asStateFlow()
+
+    internal fun noteLocating(on: Boolean) {
+        _locating.value = on
+    }
+
+    private val _inUse = MutableStateFlow(0)
+
+    /** Counts how often Autobahn came to the front of the phone. */
+    internal val inUse: StateFlow<Int> = _inUse.asStateFlow()
+
+    /** Autobahn is in front on the phone: what Android refuses a session that began behind the lock, it may allow now. */
+    fun onInUse() = _inUse.update { it + 1 }
 
     /** Says goodbye on the wireless connection and goes on over the cable. */
     fun switchToCable(context: Context): ForegroundOutcome = CarProjectionService.switchToCable(context)

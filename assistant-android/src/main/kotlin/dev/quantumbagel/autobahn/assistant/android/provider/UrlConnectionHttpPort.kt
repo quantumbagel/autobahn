@@ -113,6 +113,18 @@ class UrlConnectionHttpPort(
         }
     }
 
+    override suspend fun get(url: String, headers: Map<String, String>): HttpResponse = exchange(url) { conn ->
+        withContext(io) {
+            cancellable {
+                conn.requestMethod = "GET"
+                configure(conn, headers)
+                val status = conn.responseCode
+                val stream = if (status >= 400) conn.errorStream else conn.inputStream
+                HttpResponse(status, stream?.use { readCapped(it, limits.maxBodyBytes) } ?: "")
+            }
+        }
+    }
+
     override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int =
         exchange(request.url) { conn ->
             coroutineScope {

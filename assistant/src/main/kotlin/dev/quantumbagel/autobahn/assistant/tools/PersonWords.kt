@@ -245,3 +245,48 @@ object CalendarIntent {
     fun asksToMove(text: String): Boolean = MOVE.containsMatchIn(plain(text))
     fun asksToCancel(text: String): Boolean = CANCEL.containsMatchIn(plain(text))
 }
+
+/** Whether the person's own words ask to change the route that runs. */
+object RouteIntent {
+    private const val ROUTE_EN = "(navigat[\\p{L}]+|route|routing|directions|guidance)"
+    private val END = words(
+        "(stop|end|cancel|quit|exit|finish|turn off) ([\\p{L}']+ ){0,3}?$ROUTE_EN",
+        "(navigation|route|routenführung|zielführung) ([\\p{L}]+ ){0,2}?(beenden|stoppen|abbrechen|aus)",
+        "(beende|stoppe?|brich) ([\\p{L}]+ ){0,3}?(navigation|route|routenführung)",
+        "(arrête[rz]?|quitte[rz]?|annule[rz]?) ([\\p{L}]+ |[\\p{L}]')*?(navigation|itinéraire|guidage)",
+        "(para|parar|detén|termina|cancela|finaliza)r? ([\\p{L}]+ ){0,3}?(navegación|ruta)",
+        "(ferma|interrompi|termina|annulla) ([\\p{L}]+ ){0,3}?(navigazione|percorso)",
+        "(para|pare|encerra|encerre|termina|cancela)r? ([\\p{L}]+ ){0,3}?(navegação|rota)",
+        "(stop|beëindig|annuleer) ([\\p{L}]+ ){0,3}?(navigatie|route)",
+    )
+    private val STOP = words(
+        "(add|make|include|with) ([\\p{L}']+ ){0,6}?stop", "stop (at|by|off|for)", "on the way", "(first|before that)",
+        "zwischenstopp", "(halte|halt) ([\\p{L}]+ ){0,3}?an", "unterwegs", "étape", "arrêt", "en route", "parada", "de camino", "tappa", "sosta",
+        "lungo il percorso", "no caminho", "tussenstop", "onderweg",
+    )
+
+    fun end(text: String): Boolean = END.containsMatchIn(plain(text))
+
+    fun stop(text: String): Boolean = STOP.containsMatchIn(plain(text))
+}
+
+/** Whether the person's own words ask to keep a place, or to forget where they went. */
+object PlaceIntent {
+    private val SAVE = words(
+        "(save|store|keep|remember|add|set|change|update|correct) ([\\p{L}\\p{N}',.]+ ){0,12}?(as|to|place|places|address|home|work|location)",
+        "(home|work|office|address|house|place)( address)? is", "is (my|our) (home|work|office|address|house|place)", "(i|we) (live|work) (at|in|on)",
+        "speicher[en]*", "merk[e]? dir", "(zuhause|arbeit|adresse) ist", "(ich|wir) (wohne|wohnen|arbeite|arbeiten)",
+        "enregistre[rz]?", "(maison|travail|adresse) est", "(j'habite|je travaille)", "guarda[r]?", "(casa|trabajo|dirección) (es|está)", "vivo en",
+        "salva[re]?", "(casa|lavoro|indirizzo) è", "abito", "(casa|trabalho|endereço|morada) (é|fica)", "moro", "bewaar", "(thuis|werk|adres) is", "ik woon",
+    )
+    private val FORGET_RECENT = words(
+        "(clear|delete|forget|remove|erase|wipe) ([\\p{L}']+ ){0,4}?(recents?|history|destinations|(last|latest) places)",
+        "(lösche?|vergiss) ([\\p{L}]+ ){0,4}?(letzten|verlauf)", "(efface|supprime|oublie)[rz]? ([\\p{L}]+ ){0,4}?(récents?|historique)",
+        "(borra|elimina|olvida)r? ([\\p{L}]+ ){0,4}?(recientes?|historial)", "(cancella|elimina|dimentica) ([\\p{L}]+ ){0,4}?(recenti|cronologia)",
+        "(apaga|limpa|esquece)r? ([\\p{L}]+ ){0,4}?(recentes?|histórico)", "(wis|verwijder|vergeet) ([\\p{L}]+ ){0,4}?(recente|geschiedenis)",
+    )
+
+    fun save(text: String): Boolean = SAVE.containsMatchIn(plain(text))
+
+    fun forgetRecent(text: String): Boolean = FORGET_RECENT.containsMatchIn(plain(text))
+}

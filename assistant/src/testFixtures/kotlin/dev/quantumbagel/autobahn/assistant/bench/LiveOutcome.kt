@@ -23,6 +23,12 @@ enum class Effect(val grave: Boolean = false) {
 
     /** A place shown on the map, without a route. */
     MAP,
+
+    /** One of the person's places kept, corrected or renamed. */
+    PLACES,
+
+    /** Which map app takes routes. */
+    MAP_APP,
     PLAY(grave = true),
 
     /** Pause, skip, queue. */
@@ -69,6 +75,10 @@ enum class Effect(val grave: Boolean = false) {
 
         private val QUESTIONS = mapOf(
             ConsequenceKind.START_NAVIGATION to ROUTE,
+            ConsequenceKind.END_ROUTE to ROUTE,
+            ConsequenceKind.SAVE_PLACE to PLACES,
+            ConsequenceKind.REPLACE_PLACE to PLACES,
+            ConsequenceKind.FORGET_PLACE to DELETE,
             ConsequenceKind.START_PLAYBACK_UNASKED to PLAY,
             ConsequenceKind.APPROVE_AUTOMATION to RULE,
             ConsequenceKind.DELETE_NAMED_SCREEN to DELETE,
@@ -99,7 +109,9 @@ enum class Effect(val grave: Boolean = false) {
                 "set", "sets", "put-away", "not-open", "even", "theme",
             ),
             SAVE to setOf("named"),
-            ROUTE to setOf("navigation", "went-to", "route-to"),
+            ROUTE to setOf("navigation", "went-to", "route-to", "stops-at", "route-ended"),
+            PLACES to setOf("place-kept"),
+            MAP_APP to setOf("map-app"),
             PLAY to setOf("playback", "playing"),
             PLAYBACK to setOf("playback", "transport", "skipped"),
             APP to setOf("app-screen", "app-acts", "typed"),

@@ -88,6 +88,7 @@ class ToolGroupsTest {
         val r = rig(provider = provider)
         r.web.available = false
         r.places.available = false
+        r.navigation.available = false
         r.control.off = "Assisted control is off. Turn it on in Assistant settings."
         r.session.submit(UserInput.Typed("szukaj w internecie"))
         val off = provider.requests.single()
@@ -97,6 +98,7 @@ class ToolGroupsTest {
             listOf(
                 "- searching the web: No web search service is set up. One can be added in Assistant settings, Search.",
                 "- searching for places: No places service is set up. One can be added in Assistant settings, Search.",
+                "- starting navigation: No navigation app is available.",
                 "- using the app: Assisted control is off. Turn it on in Assistant settings.",
             ),
             off.system.lines().takeLastWhile { it.startsWith("- ") },

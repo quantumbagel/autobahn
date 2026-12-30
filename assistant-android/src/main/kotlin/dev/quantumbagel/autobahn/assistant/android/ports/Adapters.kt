@@ -19,6 +19,8 @@ import java.time.ZoneId
 /** The weekday where the phone is, from the injected clock and the phone's time zone. */
 class ClockToday(private val clock: Clock, private val zone: () -> ZoneId = ZoneId::systemDefault) : Today {
     override fun weekday(): DayOfWeek = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone()).dayOfWeek
+
+    override fun minuteOfDay(): Int = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone()).let { it.hour * 60 + it.minute }
 }
 
 /** The shell's Home and Back, supplied by the app. Both must return at once. */

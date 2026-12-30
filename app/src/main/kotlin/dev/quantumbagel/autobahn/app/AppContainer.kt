@@ -27,10 +27,14 @@ import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
 import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
+import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.AssistantCalls
+import dev.quantumbagel.autobahn.banners.BannerAccess
+import dev.quantumbagel.autobahn.banners.BannerReach
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
 import dev.quantumbagel.autobahn.banners.ShadeMessages
 import dev.quantumbagel.autobahn.banners.messagesNeed
@@ -59,6 +63,7 @@ import dev.quantumbagel.autobahn.carlink.CarCoordinator
 import dev.quantumbagel.autobahn.carlink.CarKeyIntents
 import dev.quantumbagel.autobahn.carlink.CarLinkBridge
 import dev.quantumbagel.autobahn.carlink.CarLinkListener
+import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarMediaKeys
 import dev.quantumbagel.autobahn.carlink.CarPictures
 import dev.quantumbagel.autobahn.carlink.CarPreferences
@@ -133,12 +138,21 @@ import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.panes.PhoneLockWatch
 import dev.quantumbagel.autobahn.panes.WindowTurnOn
 import dev.quantumbagel.autobahn.panes.WindowsAppPanes
+import dev.quantumbagel.autobahn.places.AndroidHere
+import dev.quantumbagel.autobahn.places.AppRoutes
 import dev.quantumbagel.autobahn.places.FilePlaces
+import dev.quantumbagel.autobahn.places.LocationAccess
 import dev.quantumbagel.autobahn.places.NavOutcome
+import dev.quantumbagel.autobahn.places.Parking
+import dev.quantumbagel.autobahn.places.ParkingWatch
 import dev.quantumbagel.autobahn.places.PlacesService
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
+import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
+import dev.quantumbagel.autobahn.places.SharedPreferencesParking
 import dev.quantumbagel.autobahn.places.ShownWindows
+import dev.quantumbagel.autobahn.places.among
+import dev.quantumbagel.autobahn.places.pinName
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.places.shownWindows
 import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
@@ -186,6 +200,7 @@ import dev.quantumbagel.autobahn.ui.CarDashboard
 import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.ui.PhonePages
 import dev.quantumbagel.autobahn.ui.Workspace
+import dev.quantumbagel.autobahn.ui.appVersion
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.BootClock
 import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
@@ -382,7 +397,9 @@ class AppContainer(
                 },
             ),
             // The window is tried by the service, which knows the display that asked.
-            IntentNavigation(AndroidIntentLauncher(context), { MapHost(guiding = ::guidingApp, phoneAway = phoneLock::hidesApps) }) {
+            IntentNavigation(AndroidIntentLauncher(context), {
+                MapHost(guiding = ::routeApp, phoneAway = phoneLock::hidesApps, started = routeAhead::started)
+            }) {
                 if (car.state.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL
             },
             scope,
@@ -395,8 +412,13 @@ class AppContainer(
         )
     }
 
-    /** A route goes to the app that guides already: two of them talking at once help nobody. */
+    /** The map app that has a route now. */
     private fun guidingApp(): String? = routeAhead.running.value
+
+    private val mapChoice = SharedPreferencesMapChoice { context.getSharedPreferences(SharedPreferencesMapChoice.FILE, Context.MODE_PRIVATE) }
+
+    /** A route goes to the app that guides already, for two of them talking at once help nobody. Else to the one the person chose. */
+    private fun routeApp(): String? = guidingApp() ?: mapChoice.among(mapApps())?.packageName
 
     /** The map apps on this phone. Asks the package manager: call it on a worker. */
     private fun mapApps(): List<MapApp> = try {
@@ -432,9 +454,81 @@ class AppContainer(
             restore = ::showApp,
             instead = { maps ->
                 if (phoneLock.hidesApps(onCar = true)) null
-                else maps.firstOrNull { it.packageName == guidingApp() } ?: usualMap(maps)
+                else maps.firstOrNull { it.packageName == guidingApp() } ?: mapChoice.among(maps) ?: usualMap(maps)
             },
             main = Dispatchers.Main.immediate,
+            wanted = mapChoice::read,
+            started = routeAhead::started,
+        )
+    }
+
+    /** The windows a route could go to now, on the display it would open on. */
+    private fun windowsForRoutes(): ShownWindows = projecting().let { onCar ->
+        if (phoneLock.hidesApps(onCar)) ShownWindows() else shownWindows(controller.stateOn(onCar).value, onCar)
+    }
+
+    private fun projecting() = car.state.value.projecting
+
+    /** The route that runs, for the assistant. */
+    private val routes: AppRoutes by lazy {
+        AppRoutes(
+            routeAhead, ::mapApps, mapChoice, usual = { maps -> routeWindows.taker(windowsForRoutes(), maps) ?: usualMap(maps) },
+            sees = { bannerAccess.reach(bannerAccess.turns) != BannerReach.NONE },
+            hand = { packageName, link ->
+                val window = windowsForRoutes().windows.firstOrNull { it.packageName == packageName && it.ready }
+                when {
+                    window != null -> withContext(Dispatchers.Main.immediate) { windows.openLink(window.number, window.generation, listOf(link)) != null }
+                    projecting() || phoneLock.hidesApps() -> false
+                    else -> AndroidIntentLauncher(context).launch(ViewIntent(link, packageName))
+                }
+            },
+            main = Dispatchers.Main.immediate,
+        )
+    }
+    private val bannerAccess by lazy { BannerAccess(context) }
+
+    internal val locationAccess: LocationAccess = LocationAccess(context)
+
+    /** Shows Android's question about the position; set by the activity while it is in front, null otherwise. */
+    @Volatile
+    var askLocation: (suspend () -> Boolean)? = null
+
+    /** The one owner of where the phone is. */
+    private val here: AndroidHere by lazy {
+        AndroidHere(
+            context, locationAccess, onScreen = { inSight.value }, inSession = { CarProjection.locating.value },
+            // In the car nobody is asked: the phone is away.
+            ask = { askLocation.takeUnless { projecting() } },
+        )
+    }
+
+    /** Where the car was left, if the person wants that noted. */
+    internal val parking: Parking by lazy {
+        Parking(
+            SharedPreferencesParking { context.getSharedPreferences(SharedPreferencesParking.FILE, Context.MODE_PRIVATE) }, Dispatchers.IO,
+        ) { car.state.value.run { phase != CarLinkPhase.NONE && !simulated } }
+    }
+
+    /** Autobahn is in front on the phone: a permission may have come or gone meanwhile. */
+    fun onInFront() {
+        locationAccess.refresh()
+        CarProjection.onInUse()
+    }
+
+    /** What the route and the weather need for the car, on the page "Ready for the car". */
+    private val driveNeeds: List<CarNeed> by lazy {
+        listOf(
+            CarNeed("location", R.string.need_location, R.string.need_location_why, LocationAccess.ROUGH),
+            CarNeed("route", R.string.need_route, R.string.need_route_why, switch = object : AndroidSwitch {
+                override fun on() = bannerAccess.turns && bannerAccess.granted
+
+                override fun open() {
+                    if (!bannerAccess.turns) bannerAccess.showTurns(true)
+                    if (!bannerAccess.granted) bannerAccess.openAndroidSettings()
+                }
+
+                override val restricted get() = assistant.runtime.settings.value.restrictedSettingsLikely
+            }),
         )
     }
 
@@ -444,8 +538,9 @@ class AppContainer(
         return maps.firstOrNull { it.label == usual } ?: maps.firstOrNull { it.guides } ?: maps.firstOrNull()
     }
 
-    /** The car display shows a map in a window, which a place shared on the phone can go to. */
-    suspend fun mapOnCar(): Boolean = withContext(Dispatchers.IO) { routeWindows.shows(onCar = true) }
+    /** The car display can show a map in a window, which a place shared on the phone can go to. */
+    suspend fun mapOnCar(): Boolean =
+        withContext(Dispatchers.IO) { projecting() && !phoneLock.hidesApps(onCar = true) && mapApps().isNotEmpty() }
 
     /** Units, per-app display settings and Home's bars. Reads its file on first use. */
     private val displayPreferences get() = DisplayPreferences.get(context)
@@ -993,7 +1088,10 @@ class AppContainer(
             },
             copyName = { context.getString(R.string.automation_copy_name, it) },
             openAutomationEditor = { scope.launch { phonePages.open(SettingsPage.AUTOMATION_EDITOR) } },
-            savedPlaces = KeptPlaces(places) { assistant.display == TalkSurfaceKind.CAR && car.state.value.projecting },
+            savedPlaces = KeptPlaces(places, { context.getString(pinName(it)) }, ::projecting),
+            route = routes,
+            here = here,
+            parked = parking,
             player = KeysPlayer { mediaKeys },
             permissions = { permissions },
             phoneControls = PhoneControls(
@@ -1018,7 +1116,8 @@ class AppContainer(
             },
             day = { day.day },
             needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
-                    PhoneControls.need(context),
+                    PhoneControls.need(context) + driveNeeds,
+            version = appVersion(context),
             openPage = { pageWindows.open(it) },
         )
     }
@@ -1097,12 +1196,13 @@ class AppContainer(
         }
         val a = assistant
         MapHost.current = MapHost(
-            guiding = ::guidingApp,
-            window = { to, preview ->
-                routeWindows.open(to, preview, onCar = a.display == TalkSurfaceKind.CAR)?.response()
-            },
+            guiding = ::routeApp,
+            // During a car session the phone is away, whichever display Talk was opened on.
+            window = { to, preview -> routeWindows.open(to, preview, onCar = projecting())?.response() },
             routeRunning = { routeAhead.running.value != null },
             phoneAway = phoneLock::hidesApps,
+            inCar = ::projecting,
+            started = routeAhead::started,
         )
         controller.talkHook = object : HomeController.TalkHook {
             override fun talk(onCar: Boolean) = a.openTalk(talkSurface(onCar))
@@ -1192,10 +1292,18 @@ class AppContainer(
                 carModeEnabled = { prefs.startChoice != StartChoice.THIS_DEVICE },
                 openApp = open,
                 onFailure = problems::record,
+                locate = locationAccess.allowed,
                 onPictureFailure = recovery::carriedOn,
             ),
         )
         car.start()
+        if (safeStart) return
+        scope.launchKept(Dispatchers.Default) {
+            locationAccess.refresh()
+            ParkingWatch(
+                parking, car.state.map { it.phase != CarLinkPhase.NONE && !it.simulated }.distinctUntilChanged(), deviceMonitor.decision,
+            ) { ending -> if (ending) here.look(precise = true, maxAgeMs = 60_000, limitMs = 1_500) else here.now(precise = true) }.follow()
+        }
     }
 
     val developer: DeveloperTools? by lazy { developerFactory(this) }

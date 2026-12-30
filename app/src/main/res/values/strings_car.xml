@@ -52,7 +52,7 @@
     <string name="car_source_wireless">Wireless</string>
     <string name="car_wireless_try">Connect wirelessly</string>
     <string name="car_wireless_detail">Choose a paired car or pair a new one.</string>
-    <string name="car_wireless_asks_location">Android will ask for your precise location to join your car\'s Wi-Fi. Autobahn doesn\'t read it.</string>
+    <string name="car_wireless_asks_location">Android will ask for your precise location to join your car\'s Wi-Fi. Connecting doesn\'t read it.</string>
     <string name="car_wireless_asks_nearby">Android will ask for access to nearby devices.</string>
     <string name="car_wireless_asking">Answer Android\'s question to continue.</string>
     <string name="car_wireless_more">Other wireless options</string>
