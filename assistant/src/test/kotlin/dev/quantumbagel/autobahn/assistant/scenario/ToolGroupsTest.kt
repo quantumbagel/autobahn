@@ -127,6 +127,7 @@ class ToolGroupsTest {
         assertTrue("$plain", plain.size <= 16)
         // It was 23,400 with 36 tools.
         assertTrue(provider.requests.last().tools.sumOf { it.description.length + it.parameters.toString().length } < 14_000)
+        assertTrue("a new tool explains itself, not the instructions", provider.requests.last().system.length < 3_500)
         for (t in topics) {
             val now = ask("my $t")
             assertTrue("$now", "${t}_1" in now && now.size <= 31)
