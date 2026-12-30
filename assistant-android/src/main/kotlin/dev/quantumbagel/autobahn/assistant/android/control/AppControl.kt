@@ -315,7 +315,41 @@ class AssistedAppControl(
             nodes += UiNode("system-dialog", "dialog", null, emptySet(), SensitiveKind.SYSTEM_PERMISSION_DIALOG)
         }
         inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, prints)
-        return AppScreen(binding.windowToken, binding.packageName, nodes)
+        return AppScreen(binding.windowToken, binding.packageName, nodes, title(roots.first().second))
+    }
+
+    /**
+     * What the page calls itself: the first line of text over what scrolls. Where an app shows a list and a page beside each other, it is
+     * the one nearest around the field to write in, as the header of a chat is. What stands in a list is never one: anybody can have
+     * written it.
+     */
+    private fun title(root: A11yNode): String? {
+        val lines = ArrayList<Pair<String, String>>()
+        var field: String? = null
+        var before = 0
+        var left = bounds.maxNodes * SEARCH_FACTOR
+        fun walk(node: A11yNode, path: String, depth: Int) {
+            if (left-- <= 0 || depth > bounds.maxDepth || !node.visible || node.scrollable || node.item ||
+                node.className?.let { LISTS.containsMatchIn(it) } == true
+            ) return
+            if (node.editable) {
+                if (!onlySearches(node)) {
+                    field = path
+                    before = lines.size
+                }
+                return
+            }
+            if (!node.clickable) node.text?.trim()?.takeIf { it.length <= bounds.maxLabel && InAppActions.titles(it) }?.let { lines += path to it }
+            for (i in 0 until node.childCount) node.child(i)?.let { walk(it, "$path.$i", depth + 1) }
+        }
+        walk(root, "0", 0)
+        val at = field ?: return lines.firstOrNull()?.second
+        val over = lines.take(before)
+        val around = at.split('.')
+        return (around.size - 1 downTo 1).firstNotNullOfOrNull { n ->
+            val part = around.take(n).joinToString(".", postfix = ".")
+            over.firstOrNull { it.first.startsWith(part) }?.second
+        }
     }
 
     override fun emptyFields(binding: PaneBinding): Set<String> =
@@ -612,6 +646,9 @@ class AssistedAppControl(
             "com.android.packageinstaller",
         )
         private const val APPEAR_POLL_MS = 150L
+
+        /** Lists too short to scroll say so by their class only. */
+        private val LISTS = Regex("(Recycler|List|Grid|Scroll)View|ViewPager")
 
         /** How deep a list entry, a button's text or a search field is looked for, and how many texts make a label. */
         private const val SEARCH_DEPTH = 6

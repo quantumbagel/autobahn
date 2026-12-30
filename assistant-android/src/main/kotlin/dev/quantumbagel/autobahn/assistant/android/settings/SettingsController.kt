@@ -24,6 +24,7 @@ import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
+import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -116,6 +117,8 @@ data class AssistantSettingsUiState(
     val privateData: Set<PrivateData> = emptySet(),
     val memory: List<Preference> = emptyList(),
     val memoryProblem: MemoryProblem? = null,
+    /** What the person calls somebody, and who that is. Read only for the Memory page. */
+    val peopleNames: List<Pair<String, String>> = emptyList(),
     /** Read only for the Memory page; empty on every other. */
     val workflows: List<Workflow> = emptyList(),
     val workflowsUnreadable: Boolean = false,
@@ -238,6 +241,9 @@ sealed interface SettingsIntent {
 
     data class ForgetMemory(val key: String) : SettingsIntent
 
+    /** What the person calls somebody. */
+    data class ForgetName(val called: String) : SettingsIntent
+
     /**
      * [selected] is the workflow as the person saw it when they chose it; without it, the one the page lists as [name].
      * Another workflow saved under that name since is left alone.
@@ -274,6 +280,7 @@ class SettingsController(
     private val checkTools: (suspend () -> ToolCheck)? = null,
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
     private val workflows: WorkflowBook = WorkflowBook(),
+    private val people: PeopleBook = PeopleBook(),
     private val metrics: () -> MetricsSnapshot? = { null },
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
@@ -504,6 +511,7 @@ class SettingsController(
             SettingsIntent.OpenAppInfo -> screens.appInfo()
             is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
             is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
+            is SettingsIntent.ForgetName -> memoryOp { people.forget(intent.called) }
             is SettingsIntent.RenameWorkflow ->
                 workflowOp(intent.name, intent.selected) { workflows.rename(intent.name, intent.newName) }
 
@@ -663,9 +671,9 @@ class SettingsController(
         mutable.update { snapshot(it).copy(workflowProblem = problem, forgetAllFailed = false) }
     }
 
-    /** Both are tried, whatever becomes of the first. */
+    /** All are tried, whatever becomes of the first. */
     private fun forgetAll() {
-        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() })
+        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() }, runCatching { people.forgetAll() })
         mutable.update {
             snapshot(it).copy(
                 memoryProblem = null, workflowProblem = null, forgetAllFailed = results.any { r -> r.isFailure },
@@ -689,6 +697,8 @@ class SettingsController(
             restrictedSettingsLikely = access.restrictedSettingsLikely(),
             needs = needs.rows(),
             memory = memory.view(),
+            peopleNames = if (s.page != SettingsPage.MEMORY) emptyList()
+            else runCatching { people.names().map { it.called to it.name } }.getOrDefault(emptyList()),
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,
             usage = usage(s.page),

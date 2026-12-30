@@ -17,6 +17,13 @@ dev.quantumbagel.autobahn.banners.BannerReplyKt#directReply -> android.app.Pendi
 dev.quantumbagel.autobahn.banners.BannerReplyKt#directReply -> android.app.PendingIntent.isImmutable()Z  # directReply returns before SDK 31
 dev.quantumbagel.autobahn.banners.BannerReplyKt#directReply -> android.app.Notification$Action.isAuthenticationRequired()Z  # directReply returns before SDK 31
 
+# Shade.kt readAction returns null before it looks at the action on Android < 12, as directReply does.
+dev.quantumbagel.autobahn.banners.ShadeKt#readAction -> android.app.PendingIntent.isActivity()Z  # Shade.kt readAction returns before SDK 31
+dev.quantumbagel.autobahn.banners.ShadeKt#readAction -> android.app.Notification$Action.isAuthenticationRequired()Z  # Shade.kt readAction returns before SDK 31
+
+# AndroidPeople.kt AndroidTexting.manager: the call is inside `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)` (API 31).
+dev.quantumbagel.autobahn.assistant.android.ports.AndroidTexting#manager -> android.telephony.SmsManager.createForSubscriptionId(I)Landroid/telephony/SmsManager;  # AndroidTexting.manager: SDK_INT >= S
+
 # PhoneCalls.kt press: the call is inside `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)` (API 34).
 dev.quantumbagel.autobahn.banners.PhoneCallsKt#press -> android.app.ActivityOptions.setPendingIntentBackgroundActivityStartMode(I)Landroid/app/ActivityOptions;  # PhoneCalls.kt press: SDK_INT >= UPSIDE_DOWN_CAKE
 

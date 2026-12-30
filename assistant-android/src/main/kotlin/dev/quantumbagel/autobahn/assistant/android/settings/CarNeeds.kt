@@ -121,6 +121,16 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, set
     }
     return listOf(
         CarNeed("microphone", R.string.assistant_need_microphone, R.string.assistant_need_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
+        CarNeed("contacts", R.string.assistant_need_contacts, R.string.assistant_need_contacts_why, listOf(Manifest.permission.READ_CONTACTS)),
+        CarNeed(
+            "calls", R.string.assistant_need_calls, R.string.assistant_need_calls_why,
+            listOf(Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS),
+        ),
+        CarNeed(
+            "texting", R.string.assistant_need_texting,
+            if (access.restrictedSettingsLikely()) R.string.assistant_need_texting_why_restricted else R.string.assistant_need_texting_why,
+            listOf(Manifest.permission.SEND_SMS),
+        ),
         CarNeed(
             "music", R.string.assistant_need_music, R.string.assistant_need_music_why,
             switch = switch(access::mediaAccess, SettingsIntent.SetMediaAccess(true), screens::notificationAccess),

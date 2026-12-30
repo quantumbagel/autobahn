@@ -34,8 +34,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 
 /**
- * New posts only; never enumerate the shade or keep a Notification, RemoteViews or extras. After an unlock the ones
- * already listed are looked up again, by key, for the content the lock took away.
+ * Never keeps a Notification, RemoteViews or extras. As Android connects it, it goes once through what is there already, as if each
+ * had just come but without a banner: a ringing phone, a running route and a message don't wait for Autobahn to start. After that only
+ * new posts count. After an unlock the ones already listed are looked up again, by key, for the content the lock took away. The
+ * assistant looks at them only when the person asks ([Shade]).
  */
 class BannerListenerService : NotificationListenerService() {
     private val access by lazy { BannerAccess(applicationContext) }
@@ -101,10 +103,30 @@ class BannerListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        Shade.look = {
+            if (!personalProfile()) emptyList() else activeNotifications.orEmpty().filter { it.user == Process.myUserHandle() }
+        }
+        try {
+            val ranking = currentRanking ?: return
+            activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
+                try {
+                    offerCall(sbn, ranking)
+                    offerTurn(sbn)
+                    offer(sbn, ranking, since = sbn.postTime)
+                } catch (_: RuntimeException) {
+                    // One broken parcel among them hides none of the others.
+                    homeBanners.remove(sbn.key)
+                }
+            }
+            watchAccess()
+        } catch (_: RuntimeException) {
+            homeBanners.clearHistory()
+        }
     }
 
     override fun onListenerDisconnected() {
         connected = false
+        Shade.look = null
         phoneCalls.clear()
         routeAhead.clear()
         homeBanners.clear()
@@ -112,6 +134,7 @@ class BannerListenerService : NotificationListenerService() {
 
     override fun onDestroy() {
         connected = false
+        Shade.look = null
         scope.cancel()
         phoneCalls.clear()
         routeAhead.clear()
@@ -141,7 +164,7 @@ class BannerListenerService : NotificationListenerService() {
         val told = access.reach(access.calls) != BannerReach.NONE &&
                 sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() &&
                 preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED
-        val going = if (told) notification.ongoingCall(sbn.key, sbn.packageName) else null
+        val going = if (told) notification.ongoingCall(applicationContext, sbn.key, sbn.packageName) else null
         val shown = told && notification.rings() &&
                 // Do Not Disturb and a paused app silence the phone, so they silence this too.
                 rankingMap.getRanking(sbn.key, rank) && !rank.isSuspended && rank.matchesInterruptionFilter()
@@ -171,7 +194,7 @@ class BannerListenerService : NotificationListenerService() {
         else routeAhead.end(sbn.key)
     }
 
-    private fun offer(sbn: StatusBarNotification, rankingMap: RankingMap, refresh: Boolean = false) {
+    private fun offer(sbn: StatusBarNotification, rankingMap: RankingMap, refresh: Boolean = false, since: Long? = null) {
         val reach = access.reach()
         if (reach == BannerReach.NONE) {
             homeBanners.clearHistory()
@@ -234,6 +257,7 @@ class BannerListenerService : NotificationListenerService() {
             readSender = { notification.heading(notification.latestMessage()) },
             locked = locked,
             refresh = refresh,
+            since = since,
             stamp = notification.stamp(),
         ) { notification.bannerSummary() }
     }
@@ -279,7 +303,7 @@ private fun Notification.style() = NotificationCompat.MessagingStyle.extractMess
 private fun Notification.latestMessage() = style()?.messages?.lastOrNull()
 
 /** Android names nobody for the person's own messages; some apps name them all the same. */
-private fun NotificationCompat.MessagingStyle.wroteMyself(message: NotificationCompat.MessagingStyle.Message): Boolean {
+internal fun NotificationCompat.MessagingStyle.wroteMyself(message: NotificationCompat.MessagingStyle.Message): Boolean {
     val writer = message.person ?: return true
     return writer.key != null && writer.key == user.key
 }
@@ -339,7 +363,7 @@ internal fun Notification.bannerSummary(): String? {
     )
 }
 
-private fun Notification.conversationId(): String? {
+internal fun Notification.conversationId(): String? {
     shortcutId?.takeIf { it.isNotBlank() && it.length <= 128 }?.let { return "shortcut:$it" }
     if (category != Notification.CATEGORY_MESSAGE) return null
     val title = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)

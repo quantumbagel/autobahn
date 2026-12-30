@@ -73,6 +73,8 @@ value class ToolCapability(val id: String) {
         val AUTOMATION = ToolCapability("automation")
         val APP_CONTROL = ToolCapability("app_control")
         val MEMORY = ToolCapability("memory")
+        val MESSAGES = ToolCapability("messages")
+        val CALLS = ToolCapability("calls")
     }
 }
 
@@ -476,6 +478,19 @@ interface Tool {
      */
     fun availability(): Availability = Availability.Available
 
+    /**
+     * Looks up what [assess] needs, where that takes a moment, such as who a name means. It changes nothing. A result ends the call
+     * there, before the person is asked about something that can't be done, or for "which one?".
+     */
+    suspend fun prepare(args: ToolArgs, ctx: ToolContext): ToolResult? = null
+
+    /**
+     * The arguments of the call that [words] are, whole and alone, where the phone can tell that by itself. [reachable]: a model
+     * could be asked as well, so only what is certain and can't wait for it, such as "answer" while the phone rings. [after] is the last
+     * tool that ran for the request before this one: "next" after a message was read is about messages.
+     */
+    fun spoken(words: String, reachable: Boolean, after: Tool?): JsonObject? = null
+
     fun assess(args: ToolArgs, ctx: ToolContext): Assessment = Assessment()
 
     suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult
@@ -502,7 +517,8 @@ fun ToolContext.result(
     outsideWords: Boolean = !tool.ownMessages,
     card: Card? = null,
     textFrom: OutsideText? = null,
+    question: String? = null,
 ): ToolResult = ToolResult(
     newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
-    selectable, select, clarification, outsideWords = outsideWords, card = card, textFrom = textFrom,
+    selectable, select, clarification, outsideWords = outsideWords, card = card, textFrom = textFrom, question = question,
 )

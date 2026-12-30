@@ -121,6 +121,12 @@ object InAppActions {
         }
     }
 
+    /** [text] at the top of a page can be its title, and is no button's label. */
+    fun titles(text: String?): Boolean {
+        val w = PersonWords.of(text)
+        return w.isNotEmpty() && text!!.trim().lowercase() !in PHRASES && consequenceOfLabel(text) == null && w.any { it !in NAVIGATION }
+    }
+
     /** Pressing a button that says this sends what was written. Others with a word for messages may only open a place to write. */
     fun sends(label: String?): Boolean = PersonWords.of(label).any { it in SEND }
 

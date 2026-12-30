@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.android.ui.ConfirmationUi
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.android.AssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
@@ -311,6 +312,61 @@ class AssistantWiringTest {
         rig.host.openTalk(TalkSurfaceKind.PHONE)
         rig.step()
         assertEquals(PhoneAway.LOCKED, rig.phoneLock.away())
+    }
+
+    @Test
+    fun aReplyFromTheCarBehindTheLockIsShownWholeAndGoesAfterAYesOrAfterSecondsToStopIt() = runTest {
+        val rig = TalkRig(this, temp.root.toPath()).ready()
+        rig.home.connectCar()
+        rig.projectRealCar()
+        rig.host.openTalk(TalkSurfaceKind.CAR)
+        rig.home.phoneLocked = true
+        // The commonest words need no network either.
+        rig.offline = true
+        fun send(words: String): ConfirmationUi? {
+            rig.host.onTalkIntent(TalkIntent.Send(words))
+            rig.step()
+            return rig.runtime.talk.value.confirmation
+        }
+        fun reply(): ConfirmationUi {
+            rig.people.wrote("Signal", "Anna", "Where are you?")
+            send("read my messages")
+            return send("reply that I'm late")!!
+        }
+        fun answer(c: ConfirmationUi, yes: Boolean) {
+            rig.host.onTalkIntent(TalkIntent.Answer(c.id, yes))
+            rig.step()
+        }
+        val asked = reply()
+        assertEquals(listOf("Anna", "Signal", "I'm late"), asked.draft!!.run { listOf(name, how, words.text) })
+        testScheduler.advanceTimeBy(20_000)
+        rig.step()
+        assertTrue("a question waits", !asked.goes && rig.people.replies.isEmpty())
+        answer(asked, true)
+        assertEquals(listOf("Anna" to "I'm late"), rig.people.replies)
+
+        rig.home.phoneLocked = false
+        rig.runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(AskingPreset.NEVER))
+        rig.step()
+
+        val stopped = reply()
+        assertTrue("the same is shown, and goes by itself", stopped.goes && stopped.draft == asked.draft)
+        answer(stopped, false)
+        rig.people.waiting.clear()
+        val held = reply()
+        rig.host.onTalkIntent(TalkIntent.Hold(held.id))
+        testScheduler.advanceTimeBy(20_000)
+        rig.step()
+        assertFalse("somebody is changing it", rig.runtime.talk.value.confirmation!!.goes)
+        answer(held, false)
+        assertEquals(1, rig.people.replies.size)
+        rig.people.waiting.clear()
+
+        reply()
+        testScheduler.advanceTimeBy(5_001)
+        rig.step()
+        assertNull(rig.runtime.talk.value.confirmation)
+        assertEquals(2, rig.people.replies.size)
     }
 
     @Test

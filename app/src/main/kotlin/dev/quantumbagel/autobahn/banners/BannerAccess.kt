@@ -30,6 +30,9 @@ internal class BannerAccess(private val context: Context) {
 
     /** The next turn of a running route, with a consent of its own. */
     val turns: Boolean get() = listening && preferences.getBoolean(TURNS, false)
+
+    /** Reading, answering and marking messages when the person asks the assistant to, with a consent of its own. It shows none by itself. */
+    val assistant: Boolean get() = listening && preferences.getBoolean(ASSISTANT, false)
     val granted: Boolean
         get() = try {
             context.getSystemService(NotificationManager::class.java)
@@ -88,9 +91,11 @@ internal class BannerAccess(private val context: Context) {
 
     fun showTurns(value: Boolean) = use(TURNS, value)
 
+    fun forAssistant(value: Boolean) = use(ASSISTANT, value)
+
     /** Turns one use on or off. The listener is on while any of them is. */
     private fun use(name: String, value: Boolean) {
-        val now = mapOf(BANNERS to enabled, CALLS to calls, TURNS to turns) + (name to value)
+        val now = mapOf(BANNERS to enabled, CALLS to calls, TURNS to turns, ASSISTANT to assistant) + (name to value)
         // Each is written out: the component being on must not turn another one on with it.
         preferences.edit { for ((use, on) in now) putBoolean(use, on) }
         context.packageManager.setComponentEnabledSetting(
@@ -146,6 +151,7 @@ internal class BannerAccess(private val context: Context) {
         const val BANNERS = "banners"
         const val CALLS = "calls"
         const val TURNS = "turns"
+        const val ASSISTANT = "assistant"
         const val ON_CAR = "car"
         const val ON_CAR_LOCKED = "car_locked"
         const val ALLOWED = "allowed_apps"

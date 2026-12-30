@@ -30,7 +30,10 @@ import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.banners.AssistantCalls
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
+import dev.quantumbagel.autobahn.banners.ShadeMessages
+import dev.quantumbagel.autobahn.banners.messagesNeed
 import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
@@ -994,16 +997,23 @@ class AppContainer(
             savedPlaces = KeptPlaces(places) { assistant.display == TalkSurfaceKind.CAR && car.state.value.projecting },
             player = KeysPlayer { mediaKeys },
             ringing = { phoneCalls.ringing.value != null },
+            calling = { phoneCalls.ringing.value != null || phoneCalls.going.value != null },
+            messages = shadeMessages,
+            calls = AssistantCalls(context, phoneCalls, shadeMessages) { inSight.value && phoneLock.now(onCar = false) == PhoneLock.OPEN },
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
             phoneLock = { phoneLock.now(onCar = it == TalkSurfaceKind.CAR) },
             sayMicrophoneNotAllowed = {
                 val words = context.getString(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_problem_needs_phone)
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
-            day = { day.day }, needs = DayPermissions(context).needs(),
+            day = { day.day },
+            needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely },
             openPage = { pageWindows.open(it) },
         )
     }
+
+    /** The messages in the phone's notifications, looked at when the person asks the assistant. */
+    private val shadeMessages by lazy { ShadeMessages(context, homeBanners) }
 
     /** Music, routes and notices for automations, through the owners a person's own tap goes to. */
     private val automationPorts = object : AutomationPorts {
@@ -1048,9 +1058,10 @@ class AppContainer(
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
         }
-        // The phone rings: nothing of Autobahn's speaks or listens over it.
+        // The phone rings: nothing of Autobahn's speaks or listens over it. Once a call, or a name that shows a moment later would
+        // close the Talk that somebody has opened to say "answer".
         scope.launchKept {
-            phoneCalls.ringing.filterNotNull().collectKept {
+            phoneCalls.ringing.map { it?.key }.distinctUntilChanged().filterNotNull().collectKept {
                 spokenMessages.quiet()
                 withAssistant { if (openOn.value != null) closeTalk() }
             }

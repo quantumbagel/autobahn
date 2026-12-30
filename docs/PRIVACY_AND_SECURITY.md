@@ -13,13 +13,16 @@ analytics and no crash reporting, and Android backup and device transfer are off
 
 This table was compared on 2026-12-26 with the merged release manifest of `:app` built that day
 (`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`). The app itself declares
-the battery permission and those for timers and alarms; its libraries add the others. There is no background location, contacts, storage, camera or
-phone permission.
+the battery permission and those for timers and alarms; its libraries add the others. The rows for contacts, calls and text messages came on 2026-12-30, from the source. There is no
+background location, storage or camera permission, none to read text messages or the call log, and none to read the phone's state.
 
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
 | `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you. |
 | `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup or on **Ready for the car**. It never asks because of something you did in the car. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead. |
+| `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Contacts are read for that request, compared on the phone and not kept. |
+| `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number. |
+| `SEND_SMS` | `:assistant-android` | Sends a text message you asked for. Android keeps it in your messages app. It gives no access to messages you have. From Android 15, a copy from outside a store needs **Allow restricted settings** first. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
 | `ACCESS_NETWORK_STATE` | `:car`, `:assistant-android` | Network availability and loss during wireless projection. Whether there is a network at all when you ask the assistant something. |
@@ -87,19 +90,21 @@ phone permission.
 
 ### Notification access: alerts, calls and the next turn
 
-Three switches in **Settings → Notifications** share one listener: **Show notifications in Autobahn**, **Show calls on the car
-display** and **Show the next turn**. All are off by default, and turning one on does not turn on the others. You also
+Four switches in **Settings → Notifications** share one listener: **Show notifications in Autobahn**, **Show calls on the car
+display**, **Show the next turn** and **Let the assistant read and answer messages**, which is also **Messages** on the page **Ready for the car**. All are off by default, and turning one on does not turn on the others. You also
 have to allow **Autobahn notifications** in Android's notification access settings. That grant is broad: Android lets the
 listener read all your notifications. What Autobahn does with them depends on the switches.
 
 Once **Autobahn notifications** is allowed, Now playing uses that access too and you do not need to allow **Autobahn
 media** as well. Your media switch still decides whether Now playing uses it.
 
-Turning notifications off resets the summary and car display choices. The listener is disabled when all three switches are
+Turning notifications off resets the summary and car display choices. The listener is disabled when all four switches are
 off, but the Android grant stays until you revoke it in Android's settings.
 
 **Notifications**
 
+- **When Android connects the listener,** as Autobahn starts or after you allow it, Autobahn goes once through the notifications that are there, by the same rules. Those are listed without a banner. After
+  that it looks only at new ones.
 - **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email,
   social updates, events, reminders, alarms and missed calls. The edge shows the icon of the app that has something new; the page behind
   the time lists them. An app
@@ -114,8 +119,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
   grouping keys, display text and action tokens. The list survives opening a settings page but not lock
   (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, in
   memory only and for up to 200 notifications, the time of the newest message and a number computed from its text, never
-  the text. None of this is saved to disk or logged. No tool of the assistant reads notifications yet, so none of it goes to your AI
-  service. What a tool may send there [is your choice by kind of data](#private-data-by-kind), and login codes are taken out first.
+  the text. None of this is saved to disk or logged. The assistant doesn't use this list. It looks at the
+  notifications themselves, with [a switch of its own](#messages-calls-and-contacts-with-the-assistant).
 - **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in
   memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and alert type; after you
   unlock, Autobahn then looks up the listed notifications by key and restores the content of those still in Android's shade. Either way
@@ -150,8 +155,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
 **Calls.** Autobahn reads only a notification that says a phone is ringing (Android's incoming call style, or the call
 category with a full-screen request). It keeps the caller's name in memory until the call notification ends and shows it
 on the car display, also while the phone is locked. Answer and Decline press that notification's own call-style buttons
-and are absent when it has none. Autobahn is not a phone app, requests no phone permission and never touches the call's
-sound. Reading aloud, dictation and Talk stop when it rings.
+and are absent when it has none. Of a call that goes on it keeps who is on the line in the same way, and its own Hang up button for the assistant. Autobahn is not a phone app, needs no phone permission for this and never touches the call's
+sound. Reading aloud, dictation and Talk stop when it rings. If you then press Talk, the microphone opens so that you can say "answer".
 
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
 distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
@@ -189,6 +194,7 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | A counter for car session ids | Private preferences `autobahn-car-sessions` | One number; the id also has a random tag. Neither identifies the car. |
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
+| What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
 | AI provider key, Gemini Live key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
@@ -278,17 +284,21 @@ and to whom.
 | **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details, but nothing of a kind you keep on the phone. |
 | Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Private data**. What is due is said by a voice on the phone. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
-| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch, and no tool of the assistant reads notifications yet. |
+| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch. |
+| Messages for the assistant | **Let the assistant read and answer messages** in Settings → Notifications, or **Messages** on Ready for the car, then the same Android access | Reading, answering and marking messages, and calling back a missed call | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Private data. A reply goes to the app that posted the message. |
+| Contacts, calls, text messages | Their rows on Ready for the car | Finding who you name, calls, text messages | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
 
 #### Private data, by kind
 
 Your AI service answers better when it has what a request is about, so results may go there. You decide by kind, in Settings → Assistant →
 **Private data**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
-**Places and route** and **What plays**. It also names the service that gets them.
+**Messages**, **Calls and contacts**, **Places and route** and **What plays**. It also names the service that gets them.
 
 | Kind | What goes out if it is on |
 | --- | --- |
+| Messages | For messages you ask about: who wrote, in which app, how long ago and what, up to ten conversations with 300 characters each, or 1,500 of one you want whole. The text and recipient of what you send |
+| Calls and contacts | Of the person you name, up to five contacts that fit, with their number and its kind. Who calls, or whom you called |
 | Places and route | Places that a search found, with address, coordinates, opening hours and source. Which app a route was handed to, and where it opened. Automations that start a route, with the place they go to |
 | What plays | Titles, artists, and ids of what plays and of what was found in a music app |
 
@@ -314,8 +324,9 @@ for all at once. It leaves out the question and nothing else: the assistant stil
 
 - **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission
   questions are never operated. An imported automation waits for your approval.
-- **Words you didn't say:** if the assistant typed something in an app that wasn't in your own words, it asks before it sends
-  or calls there. This way a message or web page it has read can't have something sent in your name.
+- **Words you didn't say:** if a message has a word you didn't say, or goes to somebody you didn't name just now, it asks before it sends or calls, also inside an app. This way a message or web page it has read
+  can't have something sent in your name. Inside an app it also asks if you didn't name the chat that is open, or if it can't see whose it is.
+- **A few seconds to stop it:** a message or a call that it doesn't ask about is announced first, with who and what. Then you have five seconds to tap Cancel, or to press Talk and say "stop".
 - **Searches with words you didn't say:** after it has read a web page, a message or an app's screen, a search that repeats private text
   asks first. Private is what it read in an app, and what you had it remember. It doesn't ask if you said the words, or asked it to look
   that up. This stops a page or a message from sending your data out in a search. It compares words, so it can't recognize private text in
@@ -327,6 +338,22 @@ for all at once. It leaves out the question and nothing else: the assistant stil
   provider. An app you turn off again is asked about the next time.
 - **Steps inside apps without a question:** Autobahn can't always tell what a button does. One without a name, or in a language it
   doesn't know, could send or delete something.
+
+#### Messages, calls and contacts with the assistant
+
+- **What is read.** Only when you ask, and only what waits in your notifications then: conversations in your own profile that Android doesn't mark secret, from apps you haven't muted in Autobahn. No old messages,
+  no message store, no call log. Notifications that Android 15 and later hide because they hold a one-time code stay hidden.
+- **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.**
+- **Where it goes.** With **Messages** on under [Private data](#private-data-by-kind), what you asked for goes to your AI service, without login codes that Autobahn recognizes. With it off, the phone reads them to you itself
+  and the service learns only that it did. The same goes for **Calls and contacts**. Your own words go there in any case, also a message you dictate.
+- **What is kept.** Nothing of a message, a call or a contact is written to disk. Until the conversation with the assistant ends, what was read stays in memory. On disk is only what you call somebody ("Mom") with that
+  contact's name and Android's key for it, and how often you wrote to or called up to 100 contacts through Autobahn, which puts them first when there is a choice. See and delete the names in Settings → Assistant → Memory;
+  **Forget everything** there deletes the counts too.
+- **While the phone is locked,** in a car session, the assistant does all of this as if it weren't: **anyone at the car's screen or microphone can have your messages read, and ask it to write or call.** What Notifications shows on the car display
+  while the phone is locked is a separate setting and doesn't change this. To keep messages from being read then, turn off **Let the assistant read and answer messages**. Outside a car session it does nothing with messages behind the lock.
+- **A message can't give orders.** It reaches the AI service marked as somebody else's text. If the service does what it says all the same, you are asked: the text or the person isn't from your words. A message can't answer
+  that question, or teach Autobahn who "Mom" is.
+- **"Sent".** A reply is handed to the app that posted the message, and Autobahn says no more than that. For a text message it waits for the network's answer.
 
 **What requests contain.**
 

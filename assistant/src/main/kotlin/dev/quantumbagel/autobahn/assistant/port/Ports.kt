@@ -319,7 +319,11 @@ data class UiNode(
     val behind: Boolean = false,
 )
 
-data class AppScreen(val windowToken: String, val packageName: String, val nodes: List<UiNode>)
+/**
+ * @param title what the page in front calls itself, above everything that scrolls: in a chat, whose it is. The app's own text, null
+ *   where no such line can be told.
+ */
+data class AppScreen(val windowToken: String, val packageName: String, val nodes: List<UiNode>, val title: String? = null)
 
 data class UiAction(val kind: UiActionKind, val nodeId: String? = null, val text: String? = null)
 
@@ -390,9 +394,25 @@ interface AppControlPort {
 
 // ---------------------------------------------------------------- confirmation
 
+/** [countdown] is set where the person wants no question: they are only shown what happens next, and can still stop it. */
 data class ConfirmationRequest(
-    val kind: ConsequenceKind, val tool: String, val whatWillHappen: String, val draft: OpenDraft? = null,
+    val kind: ConsequenceKind, val tool: String, val whatWillHappen: String, val draft: OpenDraft? = null, val countdown: Countdown? = null,
 )
+
+/**
+ * What nobody asks about, but can't be taken back once it is done, waits [seconds] so that it can be stopped. As soon as the person does
+ * anything about it, it waits for them like a question.
+ */
+class Countdown(val seconds: Int) {
+    private val mutable = MutableStateFlow(true)
+
+    /** It goes ahead by itself. */
+    val running: StateFlow<Boolean> = mutable.asStateFlow()
+
+    fun hold() {
+        mutable.value = false
+    }
+}
 
 /** A [Draft][dev.quantumbagel.autobahn.assistant.tool.Draft] while its question waits. The person can change its words by hand and by voice. */
 class OpenDraft(val name: String, val how: String, text: String) {

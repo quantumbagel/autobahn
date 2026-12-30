@@ -266,13 +266,13 @@ class Microphone(
     /**
      * Says a question of the work in progress aloud, and listens for its answer once it was heard. Afterwards the work is waiting,
      * as before. [again]: the answer wasn't understood. That opens the microphone once more, or people talking nearby would keep
-     * the question going.
+     * the question going. [listens] is false for what only tells the person something: a press of Talk is their way to stop it.
      */
-    fun ask(text: String, voice: String?, again: Boolean = false) {
+    fun ask(text: String, voice: String?, again: Boolean = false, listens: Boolean = true) {
         if (state.value != MicState.THINKING) return
         questionOpen = true
         if (!again) openings = 0
-        listensUpTo = MOST_FOR_A_QUESTION
+        listensUpTo = if (listens) MOST_FOR_A_QUESTION else 0
         move(MicState.SPEAKING)
         speaking = true
         asking = true

@@ -147,8 +147,7 @@ internal object BannerPolicy {
      */
     fun spoken(title: CharSequence?, body: CharSequence?, rest: String): String? {
         val heading = line(title, 48)
-        val plain = body?.take(MAX_SPOKEN * 4)?.replace(LINK) { it.groupValues[1] }?.replace(NEW_LINE, ". ")
-        val whole = line(plain, MAX_SPOKEN + 1)?.takeUnless { it == heading }
+        val whole = words(body, MAX_SPOKEN + 1)?.takeUnless { it == heading }
         val text = when {
             whole == null || whole.length <= MAX_SPOKEN -> whole
             else -> whole.take(whole.lastIndexOf(' ', MAX_SPOKEN).takeIf { it > MAX_SPOKEN / 2 } ?: MAX_SPOKEN)
@@ -160,6 +159,10 @@ internal object BannerPolicy {
             else -> "$heading: $text"
         }
     }
+
+    /** [body] for the ear: a link is only its site's name, and a new line is a pause. */
+    fun words(body: CharSequence?, limit: Int): String? =
+        line(body?.take(limit * 4)?.replace(LINK) { it.groupValues[1] }?.replace(NEW_LINE, ". "), limit)
 
     fun allowsAlert(importance: Int, channelVisibility: Int, suppressed: Boolean): Boolean =
         !suppressed && importance >= NotificationManager.IMPORTANCE_DEFAULT &&

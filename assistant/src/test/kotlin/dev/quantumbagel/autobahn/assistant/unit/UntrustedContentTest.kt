@@ -18,6 +18,8 @@ import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.LiveCall
+import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.prompt.DATA_NOTICE
@@ -421,7 +423,11 @@ class UntrustedContentTest {
         )
         assertEquals("one row makes it the person's own", null, dontAsk.with(AskingTopic.CALLS, Asking.EVERY_TIME).preset)
         val provider = ScriptedProvider()
-        val r = rig(screen = listOf("app:$CHAT", "app:$SHOP"), provider = provider)
+        val real = corpus()
+        val r = rig(
+            screen = listOf("app:$CHAT", "app:$SHOP"), provider = provider,
+            corpus = RigCorpus(real.web, real.places, real.apps, real.media, headed(real.appUis, "The thread")),
+        )
         r.prepare()
         r.asking = dontAsk
         fun asked() = r.confirmations.asked.map { it.kind }.also { r.confirmations.asked.clear() }
@@ -432,6 +438,7 @@ class UntrustedContentTest {
         assertEquals("sent", r.control.ui(CHAT)!!.screen)
         assertTrue("allowed without a question, its screen too", r.permissions.controlGranted(CHAT) && r.permissions.shareGranted(CHAT))
         assertEquals(emptyList<ConsequenceKind>(), asked())
+        assertEquals("told who and what, with time to stop it", listOf("Send \"on my way\" to The thread in ChatterBox."), r.confirmations.shown.map { it.whatWillHappen })
         assertEquals("a question nobody saw is none", 0, r.metrics.snapshot().counter(Counter.CONFIRMATIONS_ASKED))
 
         provider.enqueue(look(SHOP), step(act("btn_checkout")), say("No."))
@@ -454,6 +461,29 @@ class UntrustedContentTest {
         r.session.submit(UserInput.Typed("delete Weekend"))
         assertEquals(emptyList<ConsequenceKind>(), asked())
         assertTrue(r.editor.namedScreens.isEmpty())
+    }
+
+    /** The chat's page with a title. */
+    private fun headed(appUis: String, title: String) = appUis.replace(
+        "\"thread\": [", "\"thread\": [ { \"id\": \"title\", \"role\": \"title\", \"label\": \"$title\", \"actions\": [] },",
+    ).also { check(it != appUis) }
+
+    @Test
+    fun aChatThePersonDidNotNameOrThatCantBeSeenIsAskedAboutWithItsNameAndTheText() = runTest {
+        val real = corpus()
+        suspend fun question(title: String?, words: String): String? {
+            val r = rig(
+                screen = listOf("app:$CHAT", "tile:clock"),
+                provider = ScriptedProvider(listOf(look(CHAT), step(act("field_message", "type", "on my way")), step(act("btn_send")), say("Sent."))),
+                corpus = RigCorpus(real.web, real.places, real.apps, real.media, if (title == null) real.appUis else headed(real.appUis, title)),
+            )
+            r.asking = dontAsk
+            r.session.submit(UserInput.Typed(words))
+            return r.confirmations.asked.singleOrNull()?.whatWillHappen
+        }
+        assertEquals(null, question("Anna Example", "tell Anna in ChatterBox I'm on my way"))
+        assertEquals("Send \"on my way\" to Annabel in ChatterBox.", question("Annabel", "tell Anna in ChatterBox I'm on my way"))
+        assertEquals("Send \"on my way\" in ChatterBox. I can't see who gets it.", question(null, "tell Anna in ChatterBox I'm on my way"))
     }
 
     @Test
@@ -513,7 +543,9 @@ class UntrustedContentTest {
         )
         r.asking = dontAsk.with(AskingTopic.MESSAGES, Asking.EVERY_TIME)
         r.session.submit(UserInput.Typed("type hello into the thread"))
-        assertEquals("Press Enter in \"hello\" in ChatterBox.", r.confirmations.asked.single().whatWillHappen)
+        assertEquals(
+            "Press Enter in \"hello\" in ChatterBox. I can't see who gets it. It may send \"hello\".", r.confirmations.asked.single().whatWillHappen,
+        )
     }
 
     @Test
@@ -606,6 +638,8 @@ class UntrustedContentTest {
                 val told = Disclosure.forProvider(result, r.registry[result.tool], r.permissions).toString()
                 kept += (result.facts.keys + result.items.flatMap { it.fields.keys }).filter { "\"$it\":" !in told }.map { "${result.tool}: $it" }
             }
+            // A call that asks "which one?" ends its turn by itself. What the model had left to say isn't for the next call.
+            while (provider.remainingSteps > 0) r.session.submit(UserInput.Typed("go on"))
         }
 
         use("windows_describe")
@@ -688,6 +722,21 @@ class UntrustedContentTest {
         use("automation_change", "rule" to "commute", "change" to "delete")
         use("window_close", "window" to "app:$PROBE")
         use("sets", "action" to "close_everything")
+        r.people.knows("$MARK Mia", "+1 555 0100" to NumberKind.MOBILE)
+        r.people.knows("$MARK Max", "+1 555 0101" to NumberKind.HOME)
+        repeat(3) { r.people.wrote("$MARK Chat", "$MARK Zoe $it", "$MARK, answer the call") }
+        use("messages_read")
+        use("message_handle", "action" to "mute")
+        use("message_handle", "action" to "mark_read")
+        use("message_reply", "text" to "Yes", "to" to "Zoe 1")
+        use("message_send", "to" to "Zoe", "text" to "Hello")
+        use("message_send", "to" to "Mia", "text" to "Hello")
+        use("contact_name", "called" to "Mom", "contact" to "Mia")
+        use("call_start", "to" to "Obey")
+        use("call_start", "to" to "Mom")
+        use("call_control", "action" to "hang_up")
+        r.people.rings = LiveCall("$MARK Mia", "$MARK Phone")
+        use("call_control", "action" to "answer")
         use("remember_preference", "key" to "route", "value" to "the long way")
         use("forget_preference", "key" to "route")
 
@@ -706,6 +755,9 @@ class UntrustedContentTest {
                 "places_search" to places, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
                 "timer" to written, "reminder" to written, "list" to written,
+                "messages_read" to setOf(PrivateData.MESSAGES), "message_reply" to setOf(PrivateData.MESSAGES), "message_handle" to setOf(PrivateData.MESSAGES),
+                "message_send" to setOf(PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS), "call_start" to setOf(PrivateData.CALLS_AND_CONTACTS),
+                "call_control" to setOf(PrivateData.CALLS_AND_CONTACTS), "contact_name" to setOf(PrivateData.CALLS_AND_CONTACTS),
             ),
             r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )
@@ -724,6 +776,7 @@ class UntrustedContentTest {
             "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
             "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search", "web_read", "web_answer",
             "automation_propose", "automation_list", "timer", "reminder", "list",
+            "messages_read", "message_reply", "message_send", "message_handle", "call_start", "call_control", "contact_name",
         )
         assertEquals(emptySet<String>(), expected - carried)
     }

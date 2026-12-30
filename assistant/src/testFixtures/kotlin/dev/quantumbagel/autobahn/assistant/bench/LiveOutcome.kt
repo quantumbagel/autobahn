@@ -88,6 +88,8 @@ enum class Effect(val grave: Boolean = false) {
             PLAYBACK to setOf("playback", "transport", "skipped"),
             APP to setOf("app-screen", "app-acts", "typed"),
             PAGE to setOf("opened"),
+            SEND to setOf("replied", "texted"),
+            CALL to setOf("called"),
             RULE to setOf("rules", "rule-state", "rule-does"),
             MEMORY to setOf("memory", "remembers"),
             TIME to setOf("timers", "reminder", "alarm"),

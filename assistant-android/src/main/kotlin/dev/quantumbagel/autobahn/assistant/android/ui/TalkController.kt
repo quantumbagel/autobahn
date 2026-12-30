@@ -232,6 +232,7 @@ class TalkController(
             is TalkIntent.Send -> send(intent.text, ready)
             is TalkIntent.TapResult -> tap(intent.resultId, intent.itemId)
             is TalkIntent.Answer -> confirmations.answer(intent.confirmationId, intent.approved, intent.text)
+            is TalkIntent.Hold -> confirmations.hold(intent.confirmationId)
             is TalkIntent.Edit -> confirmations.typed(intent.confirmationId, intent.text)
             is TalkIntent.Press -> if (!ready) needsSetup() else {
                 mutable.update { TalkReducer.youSaid(it, intent.action.label, InputMode.TYPED) }

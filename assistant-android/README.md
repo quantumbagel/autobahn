@@ -306,6 +306,16 @@ control](#assisted-control-shipped-opt-in-off-by-default).
 `savedPlaces`). Autobahn passes the same objects a tap uses: the player its playback keys press (`CarMediaKeys`) and the
 saved places (`PlacesService`).
 
+**`MessagesPort`, `CallsPort`.** The app passes both (`AssistantDeps.messages`, `calls`), because it has the notification access.
+[Its README](../app/README.md#messages-and-calls-for-the-assistant-banners) says how they work.
+
+**`ContactsPort`, `TextingPort`: `ports.AndroidContacts`, `AndroidTexting`; `ports.AndroidTelecom` for the app's calls.** Contacts are read anew for each request and not kept. A text message goes through
+`SmsManager` on the SIM the user set for texts, else the one for calls; with neither it isn't sent, and they are told why. Long ones go in parts, and each part's result is awaited, 15 s at most.
+Android puts them in the phone's messages app. `placeCall`, `acceptRingingCall` and `endCall` are for the phone's own calls. Emergency numbers are recognized by Android, and 911 and 112 always.
+
+**During a call** (`audio.CallFocus`) Android refuses the sound to every other app. A press of Talk then opens the microphone without asking for the sound, so that "answer" and "hang up" can be said, and
+nothing is spoken. Whether the phone or the car lets another app hear the microphone meanwhile isn't known yet ([device checks](../docs/DEVICE_CHECKS.md#assistant-and-voice)).
+
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,
 `CallbackRailNavigator` calls back into the app, and `PollingOutcomeWatcher` polls `ScreenEditor.outcome` until it isn't
@@ -451,6 +461,10 @@ never sends the device's location. Answer:
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools | Words, instructions, the date, time zone and phone language, screen layout, selection and saved preferences go to the chosen provider. Queries go to the search/places endpoints. Search terms go to media apps on the phone |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies | Audio goes to the recognizer. It stays on the phone with on-device recognition; otherwise it goes to the installed service under its terms (the Talk screen says which) |
 | Notification access | Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing by itself. This listener never reads notifications |
+| Contacts | `READ_CONTACTS`, on Ready for the car | Finding who the user names | Up to five names that fit, with number and kind, if **Calls and contacts** is on. Never the list |
+| Calls | `CALL_PHONE`, `ANSWER_PHONE_CALLS`, on Ready for the car | Placing, answering and ending calls | The same |
+| Text messages | `SEND_SMS`, on Ready for the car. From Android 15 a sideloaded copy needs "Allow restricted settings" first | Sending a text message | The text goes to the carrier. The provider has it too, since the user dictated it |
+| Messages | The app's notification listener, on Ready for the car | Reading and answering what waits in the notifications | The messages that were asked for, if **Messages** is on |
 | Accessibility (assisted control) | Opting in inside Autobahn enables a disabled service; then turn on Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant, on the phone and in windows | That app's screen text goes to the provider only if its separate screen-sharing grant is on |
 
 With the assistant off, two user actions still do something. **Test connection** sends the stored key and a short

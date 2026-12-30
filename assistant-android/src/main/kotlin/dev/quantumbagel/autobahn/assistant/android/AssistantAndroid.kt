@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.AndroidSuppliedAudio
 import dev.quantumbagel.autobahn.assistant.android.audio.FileSynthesizer
 import dev.quantumbagel.autobahn.assistant.android.audio.PipedPcmRecognizer
 import dev.quantumbagel.autobahn.assistant.android.audio.Poster
+import dev.quantumbagel.autobahn.assistant.android.audio.CallFocus
 import dev.quantumbagel.autobahn.assistant.android.audio.RouteSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.SoundOrder
 import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
@@ -47,9 +48,11 @@ import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidContacts
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidPackageSource
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidTexting
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
@@ -72,6 +75,8 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.android.ports.WorkflowFiles
+import dev.quantumbagel.autobahn.assistant.port.ContactsPort
+import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import kotlinx.coroutines.CoroutineScope
@@ -133,6 +138,12 @@ class AndroidAssistantPlatform(
         speechWanted = wanted
     }
 
+    private var calling: () -> Boolean = { false }
+
+    override fun bindCalls(calling: () -> Boolean) {
+        this.calling = calling
+    }
+
     override suspend fun speechLanguages(): List<String> = recognizerLanguages(context)
 
     private val soundOrder = SoundOrder()
@@ -160,6 +171,12 @@ class AndroidAssistantPlatform(
 
     override fun workflowStore(): WorkflowStore = WorkflowFiles.store(context.noBackupFilesDir)
 
+    override fun peopleStore(): PreferenceStore = PreferenceFiles.people(context.noBackupFilesDir)
+
+    override fun contacts(): ContactsPort = AndroidContacts(context)
+
+    override fun texting(): TextingPort = AndroidTexting(context)
+
     override fun access(): SpecialAccessControls = Access(context)
 
     override fun screens(): SystemScreens = Screens(context)
@@ -184,7 +201,7 @@ class AndroidAssistantPlatform(
                 main,
             ),
             OwnerThreadSpeechOutput(ChunkedSpeechOutput(output), main),
-            AndroidAudioFocus(context),
+            CallFocus(AndroidAudioFocus(context)) { calling() },
             AndroidMicPermission(context, permission),
             poster,
             sounds(null),
@@ -210,7 +227,7 @@ class AndroidAssistantPlatform(
             AndroidMicPermission(context, permission),
             scope,
             poster,
-            AndroidAudioFocus(context),
+            CallFocus(AndroidAudioFocus(context)) { calling() },
             sounds(seam),
         )
     }

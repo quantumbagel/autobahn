@@ -174,6 +174,12 @@ simulation or parked.
   a check, a permission or the report. Spending money always asks. So does sending or calling when the text or the recipient
   didn't come from the person's own words, or a stranger's message could make it send something. While the phone is
   locked everything asks, unless a separate switch says otherwise.
+- **In the car the phone's lock has no bearing on messages and calls by the assistant.** Decided 2026-12-30. It reads, replies, sends, calls, answers and hangs up the same, unless Android itself refuses, and then says so.
+  What the notifications page shows and does while the phone is locked stays a setting of its own; its Reply by touch still waits for the lock. Outside a car session a locked phone keeps its messages. A message is a stranger's text: it starts nothing, picks nobody and answers no question.
+- **What can't be taken back is announced where it isn't asked about.** Since 2026-12-30, for messages and calls: who and what first, then five seconds for "stop" or Cancel. A chat inside an app that the person
+  didn't name, or that can't be seen, is asked about whatever they chose.
+- **Contacts are matched on the phone.** The service gets the name as it was said and at most five people it can mean. What "Mom" means is kept in a file of its own, never among the preferences that go out.
+- **Emergency numbers are the person's own to dial.** Android allows no other app to. Autobahn says so at once, and opens the dialer where somebody can see it.
 - **A stranger's text can't send private words out in a search.** Since 2026-12-30. Once a page, a message or an app's screen was read, a
   search that repeats private text asks first, unless the person asked for that to be looked up. Words from public pages never ask, and
   neither does one word that may be chance, because an assistant that asks all the time gets its questions turned off.
@@ -356,4 +362,5 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
 | 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |
+| 2026-12-30 | Replaced "nothing can be answered until the phone is unlocked" for the assistant in a car session. By touch it still holds. Autobahn now asks for contacts, calls and text messages. See [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

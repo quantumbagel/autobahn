@@ -59,6 +59,7 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 
@@ -373,7 +374,8 @@ class FakeAppControl(
     override suspend fun inspect(binding: PaneBinding): AppScreen? {
         if (windowToken(binding.pane) != binding.windowToken) return null
         val ui = byPackage[binding.packageName] ?: return null
-        return AppScreen(binding.windowToken, binding.packageName, ui.screens[ui.screen].orEmpty())
+        val nodes = ui.screens[ui.screen].orEmpty()
+        return AppScreen(binding.windowToken, binding.packageName, nodes, title = nodes.firstOrNull { it.role == "title" }?.label)
     }
 
     override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome {
@@ -424,7 +426,15 @@ class ScriptedConfirmations(
         waiting?.complete(answer)
     }
 
+    /** What was only shown before it went ahead by itself. [stops]: somebody who stops it, or turns to it. */
+    val shown = ArrayList<ConfirmationRequest>()
+    var stops: ((ConfirmationRequest) -> ConfirmationAnswer?)? = null
+
     override suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer {
+        if (request.countdown != null) {
+            shown += request
+            return stops?.invoke(request) ?: awaitCancellation()
+        }
         asked += request
         if (hold) {
             val d = CompletableDeferred<ConfirmationAnswer>()

@@ -36,6 +36,7 @@ internal fun BannerSettings(onOpenApps: () -> Unit) {
     var enabled by remember(access) { mutableStateOf(access.enabled) }
     var calls by remember(access) { mutableStateOf(access.calls) }
     var turns by remember(access) { mutableStateOf(access.turns) }
+    var assistant by remember(access) { mutableStateOf(access.assistant) }
     var granted by remember(access) { mutableStateOf(access.granted) }
     var previews by remember(access) { mutableStateOf(access.previews) }
     var includePrivate by remember(access) { mutableStateOf(access.includePrivate) }
@@ -48,6 +49,7 @@ internal fun BannerSettings(onOpenApps: () -> Unit) {
         enabled = access.enabled
         calls = access.calls
         turns = access.turns
+        assistant = access.assistant
         granted = access.granted
         previews = access.previews
         includePrivate = access.includePrivate
@@ -72,8 +74,11 @@ internal fun BannerSettings(onOpenApps: () -> Unit) {
         SwitchRow(stringResource(R.string.turn_setting), turns, detail = stringResource(R.string.turn_setting_detail)) {
             use { showTurns(it) }
         }
+        SwitchRow(stringResource(R.string.assistant_messages_setting), assistant, detail = stringResource(R.string.assistant_messages_setting_detail)) {
+            use { forAssistant(it) }
+        }
     }
-    val used = enabled || calls || turns
+    val used = enabled || calls || turns || assistant
     val openAndroid = { unavailable = !access.openAndroidSettings() }
     if (used && granted) SettingsGroup {
         SettingRow(

@@ -122,6 +122,21 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
   the voice and its audio focus use that on the phone. `RingService` keeps the phone awake for it.
 - **Permissions** are all in `DayPermissions`, which also has the row for "Ready for the car".
 
+## Messages and calls for the assistant (`banners/`)
+
+`ShadeMessages` and `AssistantCalls` give the assistant what [its tools](../assistant/README.md#messages-calls-and-contacts) need. Both use the owners a touch uses: `directReply`, `PhoneCalls` and
+`BannerSlot`.
+
+- **A use of its own.** `BannerAccess.assistant` is a fourth switch of the one listener, on the Notifications page and on **Ready for the car**. It shows nothing by itself, and reads although summaries are off.
+- **Looked at when asked** (`Shade`). Nothing is kept: each request, and each reply, goes through the notifications as they are then. That is also why messages that came before Autobahn started count.
+- **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not secret, not from an app that is muted here. Of a conversation, what came since the user's own last message.
+- **Locked.** In a car session the phone's lock makes no difference to the assistant. The page keeps its own rules: what it shows then is a setting, and its Reply by touch still needs the phone unlocked.
+- **Calls** use the buttons of the call's notification if **Show calls on the car display** is on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
+  or Android's sound mode, before it says what happened.
+
+**As the listener connects,** it goes once through what is there. Before, a message, a ringing phone or a running route from before Autobahn started stayed unseen. Messages are listed with their own age and
+without a banner.
+
 ## Opening a notification (`banners/`)
 
 - Open uses the notification's own activity link, which must come from the same app and the same user. Android 10 and 11

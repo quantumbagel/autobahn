@@ -78,6 +78,7 @@ import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.workflow.InMemoryWorkflowStore
@@ -85,11 +86,17 @@ import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
+import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.port.CallsPort
+import dev.quantumbagel.autobahn.assistant.port.ContactsPort
+import dev.quantumbagel.autobahn.assistant.port.MessagesPort
+import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
+import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
@@ -173,6 +180,8 @@ class AssistantDeps(
     val freeMicrophone: suspend () -> Unit = {},
     /** The phone rings: no sound of Autobahn's over it. Read for every sound, on any thread. */
     val ringing: () -> Boolean = { false },
+    /** It rings, or a call goes on: the sound is the call's, and Talk only listens then. Read as [ringing] is. */
+    val calling: () -> Boolean = ringing,
     val clock: Clock = Clock.SYSTEM,
     /**
      * Whether apps can run inside panes now (Autobahn's App windows mode), read at every tool call. The default is a
@@ -206,6 +215,9 @@ class AssistantDeps(
     val savedPlaces: SavedPlacesPort? = null,
     /** Shows a web page in a browser window on the display that asked; null: pages can only be read. */
     val pageOpener: PageOpener? = null,
+    /** Messages in the phone's notifications, and its calls: the app has the notification access for them. */
+    val messages: MessagesPort? = null,
+    val calls: CallsPort? = null,
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
     val player: PlayerPort? = null,
     /** The phone's lock, which hides every app in a window and holds back what would open on the phone. */
@@ -273,10 +285,19 @@ object BuiltInToolNames {
         "reminder",
         "wake_alarm",
         "list",
+        "messages_read",
+        "message_reply",
+        "message_send",
+        "message_handle",
+        "call_start",
+        "call_control",
+        "contact_name",
     )
 
     /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
-    val PRIVATE_DATA: Set<PrivateData> = setOf(PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING)
+    val PRIVATE_DATA: Set<PrivateData> = setOf(
+        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS,
+    )
 }
 
 /**
@@ -298,6 +319,14 @@ interface AssistantPlatform {
     fun preferences(): PreferenceStore
 
     fun workflowStore(): WorkflowStore = InMemoryWorkflowStore()
+
+    /** Where [PeopleBook] keeps what it learned. */
+    fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
+
+    /** The phone's contacts; null where there are none to ask. */
+    fun contacts(): ContactsPort? = null
+
+    fun texting(): TextingPort? = null
 
     fun access(): SpecialAccessControls
 
@@ -351,6 +380,9 @@ interface AssistantPlatform {
 
     /** As [bindPoster], for the recognizers: what each is told as it starts to listen. */
     fun bindSpeech(wanted: () -> SpeechPreferences) = Unit
+
+    /** As [bindPoster], for the sound during a call. */
+    fun bindCalls(calling: () -> Boolean) = Unit
 
     /** The languages the phone's recognizers offer, as language tags. Empty: they don't say. */
     suspend fun speechLanguages(): List<String> = emptyList()
@@ -418,6 +450,7 @@ class AssistantRuntime internal constructor(
     private val vaults = CredentialField.entries.associateWith { platform.vault(it) }
     private val memory = LongTermMemory(platform.preferences(), deps.clock)
     private val workflows = WorkflowBook(platform.workflowStore())
+    private val people = PeopleBook(platform.peopleStore(), deps.clock)
     private val off =
         MutableStateFlow(TalkUiState(availability = TalkAvailability.OFF))
     private val talkFlow = MutableStateFlow(off.value)
@@ -462,6 +495,7 @@ class AssistantRuntime internal constructor(
         },
         onChanged = ::apply,
         workflows = workflows,
+        people = people,
         metrics = ::metrics,
         privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
         moreNeeds = deps.needs,
@@ -481,6 +515,7 @@ class AssistantRuntime internal constructor(
         platform.bindPoster(confinedPoster)
         platform.bindSounds(this.scope) { store.state.value.sounds && !deps.ringing() }
         platform.bindSpeech(::speechPreferences)
+        platform.bindCalls(deps.calling)
         confined {
             apply(store.state.value)
             store.dropDuplexKey(platform::removeDuplexKey)
@@ -502,7 +537,7 @@ class AssistantRuntime internal constructor(
     fun speechPreferences() = SpeechPreferences(store.state.value.speechLanguage, names)
 
     /**
-     * What is open, saved layouts, kept places, and the apps in those layouts: what somebody arranged they also ask for. In that
+     * What is open, what they call people, saved layouts, kept places, and the apps in those layouts: what somebody arranged they also ask for. In that
      * order, because the list is short. It stays on the phone ([SpeechPreferences.names]).
      */
     private suspend fun likelyNames(): List<String> {
@@ -511,7 +546,8 @@ class AssistantRuntime internal constructor(
         fun apps(panes: List<Pane>) =
             panes.mapNotNull { p -> (p.content as? PaneContent.App)?.let { labels[it.packageName] ?: it.label } }
         val places = withTimeoutOrNull(NAMES_MS) { deps.savedPlaces?.list() }.orEmpty()
-        val all = apps(editor.live.openPanes) + editor.namedScreens + places.flatMap { listOf(it.name.substringBefore(',')) + it.also } +
+        val names = runCatching { people.names() }.getOrDefault(emptyList()).flatMap { listOf(it.called, it.name) }
+        val all = apps(editor.live.openPanes) + names + editor.namedScreens + places.flatMap { listOf(it.name.substringBefore(',')) + it.also } +
                 apps(editor.namedScreenLayouts.flatMap { it.layout.panes })
         return all.map { it.trim() }.filter { it.length in 2..MAX_NAME }.distinctBy { it.lowercase() }.take(SpeechPreferences.MOST_NAMES)
     }
@@ -884,13 +920,14 @@ class AssistantRuntime internal constructor(
             day = deps.day,
             pages = WebPages(platform.pages(), elsewhere = search::extract),
             opener = deps.pageOpener,
+            people = PeoplePorts(deps.messages, platform.texting(), deps.calls, platform.contacts()),
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()
         val standard =
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,
-                unreadable = deps.unreadable,
+                unreadable = deps.unreadable, peopleBook = people,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)
@@ -898,7 +935,8 @@ class AssistantRuntime internal constructor(
         val confirmations = UiConfirmationPort(lost = deps.questionLost) { c ->
             val new = c != null && c.id != talk.state.value.confirmation?.id
             talk.confirmationChanged(c)
-            if (new) conversation?.question(c.kind)
+            // What goes ahead by itself is no question, and its answer would come too late.
+            if (new && !c.goes) conversation?.question(c.kind)
         }
         val provider = chatProvider()
         val session = AssistantSession(

@@ -168,6 +168,7 @@ class AssistantSession(
         switches, permissions, monitor, confirmations, metrics,
         appName = { app -> apps?.installed()?.firstOrNull { it.packageName == app }?.label ?: app },
         onQuestion = ::question,
+        said = { mic?.state?.first { it != MicState.SPEAKING } },
         asking = asking,
         lock = dashboard?.lock ?: PhoneLockPort { null },
     )
@@ -445,6 +446,8 @@ class AssistantSession(
         if (outcome.failure != null || outcome.status == TurnStatus.BOUNDED) return false
         if (outcome.clarification != null) return true
         val said = words.trimEnd()
+        // Code wrote this one, and knows that it is no part of what somebody else did.
+        if (outcome.executions.lastOrNull()?.result?.question?.let { said.endsWith(it) } == true) return true
         if (said.lastOrNull() !in QUESTION_MARKS || outcome.executions.any { it.onPhone }) return false
         val last = plain(said.dropLast(1).let { it.substring(it.indexOfLast { c -> c in SENTENCE_ENDS } + 1) })
         return last.isNotEmpty() && outcome.executions.none { e -> e.result.outsideTexts().any { last in plain(it) } }
@@ -588,13 +591,17 @@ class AssistantSession(
      */
     fun talk(): Boolean {
         current?.left = false
-        if (gate.pendingConfirmations > 0) return mic?.talkForAnswer() ?: false
+        if (gate.pendingConfirmations > 0) {
+            gate.hold()
+            return mic?.talkForAnswer() ?: false
+        }
         return mic?.talk() ?: false
     }
 
     /** Change pressed on a question about a message, where nothing can be typed: listens for the new text, or what to change in it. */
     fun reword(): Boolean {
         val draft = gate.draft ?: return false
+        gate.hold()
         draft.reword(true)
         val mic = mic ?: return false
         return mic.state.value in setOf(MicState.REQUESTING, MicState.LISTENING, MicState.HEARING_SPEECH) || mic.talkForAnswer()
@@ -606,6 +613,7 @@ class AssistantSession(
      */
     fun leaveQuestion(): Boolean {
         if (gate.pendingConfirmations == 0) return false
+        gate.hold()
         current?.left = true
         mic?.answered()
         return true
@@ -638,21 +646,35 @@ class AssistantSession(
                 return false
             }
         }
-        mic?.ask(if (draft.words.value.rewording) NEW_TEXT else spoken(draft.name, draft.words.value.text), settings.voice)
+        mic?.ask(if (draft.words.value.rewording) NEW_TEXT else spoken(draft.name, draft.how, draft.words.value.text), settings.voice)
         return true
     }
 
-    /** Who gets a message, and all of it if that is soon said. The rest is on the screen. */
-    private fun spoken(name: String, text: String): String =
-        (if (text.length <= SOON_SAID) "Send to $name: ${sentenceOf(text)}" else "Your message to $name is on the screen. Send it?") + " $YES_NO_OR_CHANGE"
+    /**
+     * Who gets a message, how, and all of it if that is soon said. The rest is on the screen, and so is a number, which nobody can
+     * check by ear. [goes]: it is sent by itself in a moment.
+     */
+    private fun spoken(name: String, how: String, text: String, goes: Boolean = false): String {
+        val to = if (how.isBlank() || how.any(Char::isDigit)) name else "$name, $how"
+        val soon = text.length <= SOON_SAID
+        return when {
+            goes -> if (soon) "Sending to $to: ${sentenceOf(text)}" else "Your message to $to is on the screen. It goes in a moment."
+            soon -> "Send to $to: ${sentenceOf(text)} $YES_NO_OR_CHANGE"
+            else -> "Your message to $to is on the screen. Send it? $YES_NO_OR_CHANGE"
+        }
+    }
 
-    /** A question came up in the running turn (it is said aloud when the turn was spoken), or is over. One of a scheduled call isn't the turn's. */
-    private fun question(consequence: Consequence?, of: Long) {
+    /**
+     * A question came up in the running turn (it is said aloud when the turn was spoken), or is over. One of a scheduled call isn't the
+     * turn's. What [goes] ahead by itself is told in the same way and asks nothing, so no microphone opens for it.
+     */
+    private fun question(consequence: Consequence?, of: Long, goes: Boolean) {
         val task = current?.takeIf { it.cancelCause == null && it.origin == Origin.LOCAL && it.turnId == of } ?: return
         if (consequence == null) mic?.answered()
         else if (task.input.mode == InputMode.SPEECH && !task.left) {
-            val words = consequence.draft?.let { spoken(it.name, it.text) } ?: "${consequence.whatWillHappen} $YES_OR_NO"
-            mic?.ask(words, settings.voice)
+            val words = consequence.draft?.let { spoken(it.name, it.how, it.text, goes) }
+                ?: if (goes) consequence.whatWillHappen else "${consequence.whatWillHappen} $YES_OR_NO"
+            mic?.ask(words, settings.voice, listens = !goes)
         }
     }
 
@@ -814,7 +836,9 @@ class AssistantSession(
             if (localFirst) exactly(task, started, away)?.let { result ->
                 if (!away || limitSaid) return result
                 limitSaid = true
-                return result.copy(reply = "${result.reply} ${LocalCommands.UNREACHABLE}")
+                // A question stays last, where it is heard as one.
+                val question = result.executions.lastOrNull()?.result?.question
+                return result.copy(reply = listOfNotNull(result.reply.removeSuffix(question.orEmpty()).trim(), LocalCommands.UNREACHABLE, question).joinToString(" "))
             }
             if (away) locally(task, started, onlySteps = !cutOff, asked = false)?.let { return it }
             if (cutOff) return finish(task, TurnStatus.PROVIDER_FAILED, "", started, failure = TurnFailure(FailureKind.NETWORK))
@@ -978,7 +1002,8 @@ class AssistantSession(
      * asked first in this turn, and failed.
      */
     private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false, asked: Boolean = true): TurnOutcome? {
-        val plan = ofTheDay(task, sure = false)?.let { LocalCommands.Plan.Steps(listOf(it)) } ?: LocalCommands.parse(task.input.text, here()) ?: return null
+        val step = ofTheDay(task, sure = false) ?: toolStep(task.input.text, reachable = false)
+        val plan = step?.let { LocalCommands.Plan.Steps(listOf(it)) } ?: LocalCommands.parse(task.input.text, here()) ?: return null
         if (plan is LocalCommands.Plan.Say) {
             if (onlySteps) return null
             limitSaid = true
@@ -998,6 +1023,7 @@ class AssistantSession(
         if (steps.more && allDone) said += LocalCommands.REST
         else if (!limitSaid) said += LocalCommands.UNREACHABLE
         limitSaid = true
+        task.executions.lastOrNull()?.result?.question?.let { said += it }
         // For the model's next turn, in words that name nothing: a kept place stays on this phone.
         history += ModelMessage.Assistant("(Done on the phone while you could not be reached: ${PlainResults.of(task.executions).joinToString(" ")})")
         val status = classify(task).let { if (it == TurnStatus.COMPLETED && steps.more) TurnStatus.PARTIAL else it }
@@ -1020,8 +1046,16 @@ class AssistantSession(
     private suspend fun exactly(task: Task, started: Long, away: Boolean): TurnOutcome? {
         if (limits.maxToolCallsPerTurn < 1) return null
         val text = task.input.text
+        val hush = day?.let { LocalDay.stopRinging(text, it) }
+        // What a tool understands by itself can be about its own last question: "next, reply or stop?"
+        if (hush == null) toolStep(text, reachable = true)?.let { step ->
+            return onThePhone(task) {
+                val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
+                finish(task, classify(task), listOfNotNull(result.message, result.question).joinToString(" "), started)
+            }
+        }
         // Whatever was asked before, "stop" is for what rings. Without the model [locally] does the rest of these, and says the names there are.
-        val own = if (task.answersQuestion) day?.let { LocalDay.stopRinging(text, it) } else if (away) null else ofTheDay(task, sure = true)
+        val own = if (task.answersQuestion) hush else if (away) null else ofTheDay(task, sure = true)
         if (own != null) {
             return onThePhone(task) {
                 val made = localCall(task, Asker.LOCAL_COMMAND, own.tool, own.args)
@@ -1060,6 +1094,14 @@ class AssistantSession(
                 }
                 finish(task, status, result.message, started)
             }
+        }
+    }
+
+    /** What a tool understands of [words] by itself ([Tool.spoken][dev.quantumbagel.autobahn.assistant.tool.Tool.spoken]). */
+    private fun toolStep(words: String, reachable: Boolean): LocalCommands.Step? {
+        val after = lastOutcome?.executions?.lastOrNull()?.definition
+        return registry.all.firstNotNullOfOrNull { tool ->
+            tool.spoken(words, reachable, after)?.takeIf { gate.availability(tool) is Availability.Available }?.let { LocalCommands.Step(tool.name, it) }
         }
     }
 

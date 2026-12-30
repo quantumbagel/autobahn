@@ -30,6 +30,8 @@ import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
+import dev.quantumbagel.autobahn.assistant.port.CallsPort
+import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -168,6 +170,11 @@ class AssistantHost(
     private val player: PlayerPort? = null,
     /** The phone rings: Talk makes no sound over it. */
     private val ringing: () -> Boolean = { false },
+    /** It rings, or a call goes on: Talk listens then and says nothing. */
+    private val calling: () -> Boolean = ringing,
+    /** Messages in the phone's notifications, and its calls, for when the person asks. */
+    private val messages: MessagesPort? = null,
+    private val calls: CallsPort? = null,
     /** Whatever else of the app's listens or speaks gives way to Talk; returns once its microphone is closed. */
     private val freeMicrophone: suspend () -> Unit = {},
     /** The phone's lock at this moment, as the windows of that display feel it. */
@@ -410,6 +417,9 @@ class AssistantHost(
             },
             player = player,
             ringing = ringing,
+            calling = calling,
+            messages = messages,
+            calls = calls,
             phoneLock = lockOn { asked },
             // The phone's own screen. A question asked in the car stays there, also where apps don't show behind the lock.
             questionLost = {

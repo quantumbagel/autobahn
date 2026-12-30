@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WebPage
+import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
@@ -262,6 +263,8 @@ class AssistantRig(
     )
 
     private fun moment() = Moment(now() + phoneDay.clockOffMs, now(), phoneDay.boot, phoneDay.zone)
+    val people = FakePeople(clock)
+    val peopleBook = PeopleBook(clock = clock)
     val ledger = InMemoryRunLedger()
     val executor = ScreenEditorActionExecutor { dashboard }
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
@@ -273,10 +276,11 @@ class AssistantRig(
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener),
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
+        peopleBook = peopleBook,
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,

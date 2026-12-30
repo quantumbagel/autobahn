@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer.End
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
+import dev.quantumbagel.autobahn.assistant.port.Countdown
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
@@ -23,10 +24,14 @@ import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The two per-app grants. Both default to denied. */
 enum class Grant {
@@ -201,7 +206,8 @@ sealed interface GateVerdict {
  * the app is then used without its text.
  *
  * **When to ask** ([asking]) is the person's choice by kind, and decided only here, in [confirm]. It leaves out the question
- * and nothing else: every other check, the look at the effect and the report stay.
+ * and nothing else: every other check, the look at the effect and the report stay. A message or a call can't be taken back, so
+ * without a question the person is told who and what first, and has a few seconds to stop it ([Countdown]).
  */
 class Gate(
     private val switches: CapabilitySwitch,
@@ -211,8 +217,10 @@ class Gate(
     private val metrics: AssistantMetrics,
     /** An app's name for a question to the person. */
     private val appName: (String) -> String = { it },
-    /** A question came up for this task, for a host that says it aloud. Null: it was answered or dropped. */
-    private val onQuestion: (Consequence?, task: Long) -> Unit = { _, _ -> },
+    /** A question came up for this task, for a host that says it aloud. Null: it was answered or dropped. [goes]: it is none, see [Countdown]. */
+    private val onQuestion: (Consequence?, task: Long, goes: Boolean) -> Unit = { _, _, _ -> },
+    /** Returns once what [onQuestion] was told has been said. */
+    private val said: suspend () -> Unit = {},
     private val asking: AskingPort = AskingPort.ALWAYS,
     private val lock: PhoneLockPort = PhoneLockPort { null },
 ) {
@@ -222,7 +230,7 @@ class Gate(
         private set
 
     /** The question the person has before them, and where a spoken answer to it goes. */
-    private class Asked(val draft: OpenDraft?) {
+    private class Asked(val draft: OpenDraft?, val countdown: Countdown?) {
         val said = CompletableDeferred<ConfirmationAnswer>()
     }
 
@@ -261,6 +269,11 @@ class Gate(
             if (approved) ConfirmationAnswer.APPROVED.copy(text = it.draft?.words?.value?.text) else ConfirmationAnswer.DECLINED,
         )
     } == true
+
+    /** The person turned to what would go ahead by itself: it waits for their answer now. */
+    fun hold() {
+        asked?.countdown?.hold()
+    }
 
     internal fun availability(tool: Tool): Availability =
         if (switches.enabled(tool.capability)) tool.availability() else {
@@ -388,7 +401,15 @@ class Gate(
         val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)
-        if (!anyway && !open(wanted.kind)) return ConfirmationAnswer.APPROVED
+        if (!anyway && !open(wanted.kind)) {
+            if ((wanted.also + wanted.kind).none { it in FOR_GOOD }) return ConfirmationAnswer.APPROVED
+            pendingConfirmations++
+            return try {
+                oneAtATime.withLock { put(toolName, wanted, task, Countdown(SECONDS_TO_STOP)) }
+            } finally {
+                pendingConfirmations--
+            }
+        }
         val once = wanted.app != null && !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK
         val consequence = if (!once) wanted else wanted.copy(
             whatWillHappen = wanted.whatWillHappen +
@@ -412,27 +433,53 @@ class Gate(
         return answer
     }
 
-    /** Puts [consequence] before the person and returns what came of it, with the draft's words as they are at a yes. */
-    private suspend fun put(toolName: String, consequence: Consequence, task: Long): ConfirmationAnswer {
+    /**
+     * Puts [consequence] before the person and returns what came of it, with the draft's words as they are at a yes. With a
+     * [countdown] it is a yes too when that is over and they did nothing about it.
+     */
+    private suspend fun put(toolName: String, consequence: Consequence, task: Long, countdown: Countdown? = null): ConfirmationAnswer {
         val draft = consequence.draft?.let { OpenDraft(it.name, it.how, it.text) }
-        val question = Asked(draft)
+        val question = Asked(draft, countdown)
         asked = question
         try {
-            onQuestion(consequence, task)
+            onQuestion(consequence, task, countdown != null)
             val answer = coroutineScope {
                 val shown = async(start = CoroutineStart.UNDISPATCHED) {
-                    confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen, draft))
+                    confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen, draft, countdown))
+                }
+                val over = async {
+                    if (countdown == null || !goes(countdown, draft)) awaitCancellation()
+                    ConfirmationAnswer.APPROVED
                 }
                 select<ConfirmationAnswer> {
                     shown.onAwait { it }
                     question.said.onAwait { it }
-                }.also { shown.cancel() }
+                    over.onAwait { it }
+                }.also {
+                    shown.cancel()
+                    over.cancel()
+                }
             }
             return if (draft == null) answer else answer.copy(text = answer.text ?: draft.words.value.text)
         } finally {
             asked = null
-            onQuestion(null, task)
+            onQuestion(null, task, false)
         }
+    }
+
+    /** True once [countdown] is over, false as soon as the person turned to it. It starts when what will happen has been said. */
+    private suspend fun goes(countdown: Countdown, draft: OpenDraft?): Boolean = coroutineScope {
+        val before = draft?.words?.value
+        val changed = launch {
+            draft?.words?.first { it != before } ?: awaitCancellation()
+            countdown.hold()
+        }
+        val over = withTimeoutOrNull(LONGEST_SAID_MS) { said() } != null &&
+                withTimeoutOrNull(countdown.seconds * 1_000L) { countdown.running.first { !it } } == null
+        changed.cancel()
+        // One that nobody could be told of in that time is asked about instead.
+        if (!over) countdown.hold()
+        over && countdown.running.value
     }
 
     private fun blocked(
@@ -443,5 +490,12 @@ class Gate(
     ): GateVerdict.Blocked {
         metrics.count(Counter.GATE_BLOCKED)
         return GateVerdict.Blocked(stage, status, reason, drivingCode)
+    }
+
+    private companion object {
+        /** Nothing takes these back, and somebody else notices them. */
+        val FOR_GOOD = setOf(ConsequenceKind.SEND_MESSAGE, ConsequenceKind.PLACE_CALL)
+        const val SECONDS_TO_STOP = 5
+        const val LONGEST_SAID_MS = 60_000L
     }
 }

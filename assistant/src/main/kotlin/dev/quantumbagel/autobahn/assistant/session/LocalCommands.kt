@@ -156,6 +156,9 @@ internal object LocalCommands {
 
     private fun same(a: String, b: String) = plain(a) == plain(b)
 
+    /** [text] as a tool compares it ([dev.quantumbagel.autobahn.assistant.tool.Tool.spoken]): plain, and without what is only polite. */
+    internal fun command(text: String): String = plain(text).replace(POLITE, "").trim()
+
     fun parse(text: String, here: Here): Plan? {
         // "without playing" is kept by the session itself, whoever understood the rest.
         val t = plain(text).replace(NOT_PLAYING, "").replace(POLITE, "").trim()

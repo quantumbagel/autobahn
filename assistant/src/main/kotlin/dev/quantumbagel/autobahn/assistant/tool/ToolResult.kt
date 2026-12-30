@@ -100,6 +100,8 @@ data class SourceLink(val url: String, val title: String? = null)
  * @param clarification candidates when [status] is [ResultStatus.NEEDS_CLARIFICATION].
  * @param textFrom whose text is in it, where that isn't what the tool says of itself ([Tool.outsideText]).
  * @param undo what a tool that [TakesBack] calls the change it made. Only code sees it.
+ * @param question a question of Autobahn's own to end with, said after [message]: "Next, reply or stop?" It stands by itself because
+ *   the microphone opens for its answer, and never for a question that somebody else wrote and [message] quotes.
  * @param card what the person sees of it, beside the reply. Never sent to a provider.
  */
 data class ToolResult(
@@ -122,6 +124,7 @@ data class ToolResult(
     val card: Card? = null,
     val textFrom: OutsideText? = null,
     val undo: String? = null,
+    val question: String? = null,
 ) {
     /**
      * What there is to show: [card], else the names of what can be chosen. An empty list is nothing to look at, and where the

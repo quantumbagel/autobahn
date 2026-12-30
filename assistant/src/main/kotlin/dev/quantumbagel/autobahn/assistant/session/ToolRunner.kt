@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionContext
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
+import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -268,6 +269,10 @@ internal class ToolRunner(
             metrics.count(Counter.DUPLICATES_SUPPRESSED)
             return call.ended(ResultStatus.DUPLICATE, "That was already done, so I didn't repeat it.")
         }
+        if (gate.availability(tool) is Availability.Available) prepared(call, tool, chosen)?.let { early ->
+            record(errand.selection, early)
+            return ToolExecution(call.callId, tool.name, raw, early, definition = tool, onPhone = onPhone.keeps(tool))
+        }
         val (args, stopped) = asked(call, tool, chosen)
         if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
@@ -369,6 +374,19 @@ internal class ToolRunner(
     private fun Assessment.asking(question: Consequence?): Assessment = when {
         question == null -> this
         else -> copy(consequence = consequence?.let { it.copy(also = it.also + question.kind) } ?: question)
+    }
+
+    /** The end of the call that the tool found before anybody was asked anything. */
+    private suspend fun prepared(call: Call, tool: Tool, args: ToolArgs): ToolResult? {
+        var early: ToolResult? = null
+        val done = try {
+            call.errand.withinWorkingTime(limits.toolTimeoutMs) { early = tool.prepare(args, call) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return call.plain(ResultStatus.ERROR, "That didn't work. Nothing was done.")
+        }
+        return if (done == null) call.plain(ResultStatus.ERROR, "That took too long. Nothing was done.") else early
     }
 
     private suspend fun execute(call: Call, tool: Tool, args: ToolArgs): ToolResult {

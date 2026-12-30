@@ -30,6 +30,13 @@ Nothing has been released yet. The first version will be 0.1.0.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.
+- **Messages by voice.** "Read my messages." "Anything new from Anna?" "Reply that I'm ten minutes late." "Text Anna that I'm outside." Works with any app that shows its messages as notifications, and also
+  while your phone is locked in the car. You see and hear who gets it and the whole text first, and can change it.
+- **Calls by voice.** "Call Mom." "Answer." "Hang up." "Call back who I missed." If two people have the name, Autobahn asks which one. Tell it once who Mom is. It doesn't call emergency numbers: it says so at once, and
+  opens your dialer if you can see your phone.
+- Turned off the question before sending or calling? Then Autobahn tells you who and what first, and gives you a few seconds to tap Cancel, or to press Talk and say "stop".
+- When the assistant sends something inside an app, the question now shows whose chat it is and the text. If it can't see whose chat it is, it always asks.
+- Messages, a ringing phone and a running route that were there before Autobahn started now show too.
 - **Answer without pressing Talk again.** After the assistant has asked you something aloud, such as "Which one?" or "Yes or no?", the microphone opens once for your answer, with the usual
   sound. Say "never mind", or nothing, to leave it. Turn it off with **Listen after a question** in Settings, Assistant, Voice.
 - **Ask about games, news and articles.** "Did the Gulls win?", "What's new with the tram?", "Sum up the second one", "Read me that page". The assistant looks for recent

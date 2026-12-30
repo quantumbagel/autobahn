@@ -134,6 +134,25 @@ class ToolGroup(
             results = setOf("list_entry"),
         )
 
+        val MESSAGES = ToolGroup(
+            "messages", "read new messages from any app, reply to them, write to somebody",
+            "message*", "text", "texts", "texted", "texting", "sms", "wrote", "write to", "write back", "reply", "respond", "tell her", "tell him", "tell them", "tell * that", "tell * i'm", "tell * i'll", "let * know",
+            "did * say", "anything new from", "heard from", "whatsapp", "telegram", "signal",
+            "nachricht*", "schreib*", "geschrieben", "antwort*", "sag ihr", "sag ihm", "sms an", "ecris*", "ecrit", "repond*", "reponse", "dis lui",
+            "mensaje*", "escrib*", "escrito", "respond*", "contesta*", "dile", "messaggi*", "scriv*", "scritto", "rispond*", "digli", "dille",
+            "mensage*", "escrev*", "escreveu", "diz a*", "bericht*", "schrijf*", "geschreven", "antwoord*", "zeg tegen",
+            results = setOf("conversation"),
+        )
+
+        val CALLS = ToolGroup(
+            "calls", "call somebody, answer, decline or end a call, remember who \"Mom\" is",
+            "call", "calls", "who called", "called me", "calling", "dial", "ring", "answer", "decline", "hang up", "pick up", "missed", "contact*", "get * on the phone", "talk to",
+            "mom", "mum", "mama", "dad", "papa", "wife", "husband", "ambulance", "police", "emergency",
+            "anruf*", "ruf", "rufe", "telefonier*", "auflegen", "leg auf", "kontakt*", "notruf", "appel*", "rappelle*", "rappeler", "decroche*", "raccroche*", "telephone a",
+            "llama*", "cuelga*", "chiam*", "riaggancia", "telefona*", "liga", "ligar", "ligue", "atende*", "desliga*", "bel", "bellen", "ophangen", "neem op",
+            results = setOf("person"),
+        )
+
         val MEMORY = ToolGroup(
             "memory", "remember something for later conversations, or forget it",
             "remember*", "forget*", "keep in mind", "make a note", "note that", "the note", "from now on", "i prefer", "preference*",

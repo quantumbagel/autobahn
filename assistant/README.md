@@ -35,6 +35,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `dashboard` | `DashboardHost`, `ScreenView`, `WindowApps`, `OutcomeWatcher` (`fromEditor`) | The display asked from: its live screen (by display shape), sets and editor. |
 | `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |
 | `day` | `Day`, `DayBook`, `ListBook`, `SpokenTime`, `KeptFile` | [Timers, reminders, lists and notes](#timers-reminders-and-lists), and times in plain English. |
+| `people` | `PeopleDesk`, `Names`, `PeopleBook` | [Who a name means](#messages-calls-and-contacts), and what was learned about it. |
 | `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant. |
@@ -55,6 +56,8 @@ It leaves the history, the results "that one" points at and a running turn alone
    and the turn ends with a question and candidates. Voice never picks an unverified result.
 3. **Check for duplicates.** If this task already made an identical change, the call returns `DUPLICATE` and doesn't run
    again.
+   Then `Tool.prepare` looks up what the question needs, such as who "Sam" is. It changes nothing, and can end the call there: nobody is asked
+   about a message to somebody who isn't in the contacts.
 4. **Gate** (`Gate.check`). The first failure wins:
    - `AVAILABILITY`: the capability is switched on and its port is present.
    - `APP_PERMISSION`: the per-app control grant. Denied by default, asked for once at the point of need (see below).
@@ -105,6 +108,10 @@ message, an event, a saved preference, or the text of a tool that didn't say.
 "Asked for" is a conservative check of the user's own words in this turn (`tools/PersonWords.kt`: English, plus the
 plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address
 made of words the user said. Words it doesn't recognize lead to a question, never an action.
+
+**Sending and calling inside an app** (`tools/Outgoing.kt`). The question says who and what: `Send "I'm outside" to Anna Example in ChatterBox.` The text is what stands in the field.
+The name is the page's title (`AppScreen.title`), which the port takes from above what scrolls, never from a list, where anybody can have written it. If the user didn't name that chat,
+or no title can be seen, it asks whatever they chose. A button that says neither "send" nor "call" is a step like any other; the question says that it may send.
 
 Inside an app (`InAppActions`), opening a tab, a list row or the app's search doesn't ask, and neither does closing a
 popup. Menu and dialog entries, switches, and any label with a word for money, messages, calls, deletion or an account
@@ -179,6 +186,9 @@ throws.
   yes covers more steps of these two kinds in the same app until the turn ends, and the question says so.
 - `AskingPreset.LASTING_ONLY` asks about what can't be taken back. Four topics can: playback, resetting the layout, a new
   automation and a new preference or workflow. In-app steps can't, so it asks at every one.
+- **What can't be taken back still waits.** Without a question for `SEND_MESSAGE` or `PLACE_CALL`, the user is told who and what, and it goes ahead 5 s after that was said
+  (`Countdown`). "Stop", Cancel, a press of Talk or a change to the text ends the countdown; the last two make a question of it, which needs a yes. The microphone doesn't open by itself for this,
+  since it is an announcement.
 - A question that isn't asked isn't counted. Everything else stays: availability, grants, the checks before and after
   `execute`, and the result. No tool knows about the choices.
 
@@ -188,6 +198,8 @@ throws.
   it has typed something the user didn't say (`InAppActions.dictated`), for each step in that app that sends, calls or can't
   be told from one, also in later turns, until a Send button was pressed. `remember_preference` sets it for words the user didn't say
   while a stranger's text is in the conversation, because what is kept counts as the user's wish from then on;
+- if a message or call isn't the user's own: a word of the text they didn't say, somebody they didn't name in this request, or a name that only sounds like the one they said. A reply
+  without a name goes to the conversation they heard last;
 - if anything in `Consequence.also` asks. Enter outside a search field may send, so it asks if messages do;
 - while the phone is locked or its screen is off (`PhoneLockPort`), unless `AskingChoices.whileLocked`;
 - to allow an app, or its screen, that the user has allowed and turned off again (`AppPermissions.withdrawn`).
@@ -216,7 +228,7 @@ It is read at each call and request, and what can't be read is kept. Results of 
 
 `ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`, `WebPagePort`, `PageOpener`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
-`PhoneLockPort`, `AskingPort`, `SharingPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+`PhoneLockPort`, `AskingPort`, `SharingPort`, `MessagesPort`, `TextingPort`, `CallsPort`, `ContactsPort` (together `PeoplePorts`), `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
 `CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
 them. If a port is missing, `StandardTools.registry` leaves its tools out.
@@ -256,6 +268,34 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
 - **Opening hours** (`PlaceHours.fromJson`) are read one weekday at a time. A day that is missing or has an unreadable
   interval is unknown; the other days survive.
 
+## Messages, calls and contacts
+
+Seven tools in two [groups](#which-tools-a-request-declares), `messages` and `calls`:
+
+| Tool | Does |
+| --- | --- |
+| `messages_read` | Reads what waits in the phone's notifications, one conversation at a time, newest first. Then "next", "again", "all of it" and "stop" go on without the model |
+| `message_reply` | Answers a conversation through its own notification |
+| `message_send` | Writes to somebody. If they have a message waiting, in the app that was named or in any, it is a reply there. Else it is a text message |
+| `message_handle` | Marks a conversation as read, or shows no banners for it on this drive |
+| `call_start` | Calls a contact, a number the user said, or back who they missed |
+| `call_control` | Answers, declines or hangs up |
+| `contact_name` | Learns or forgets that "Mom" is Maria Example |
+
+- **Nothing is kept of a message.** `MessagesPort.waiting` looks at the notifications when it is asked. An id stands for one conversation in one notification, so a reply can't reach
+  whoever the same notification is about later: that is `Handed.MOVED`.
+- **"Sent" means what Android tells.** For a text message it is the network's answer, and "hasn't said yet" without one. An app was only *handed* a reply. A call counts once one was seen.
+- **Who is meant** (`PeopleDesk`). `Names` compares on the phone: the whole name, one word of it, its beginning, then its sound ("Ana", "Kristof"). Only the best kind of fit counts. Two
+  people are never decided between: the user is asked, with the number or app that tells them apart, whoever they reach most first. The model gets the name as it was said and at most five choices.
+- **`PeopleBook`** keeps what the user calls somebody, and how often they wrote to or called a contact here. No message, no number. It has a file of its own and isn't among the preferences, because
+  those go to the provider with each request.
+- **A new WhatsApp, Telegram or Signal message** can only be written in that app's window: they give other apps no way to send one. The tool says so. If assisted control is on, the model can write it there,
+  and the question names the chat and the text.
+- **Emergency numbers** are never dialed. "Call 911" and "call an ambulance" are handled on the phone at once, also without a network or a permission. The dialer opens if somebody can see the phone;
+  else the user is told to dial.
+- **What asks.** Sending and calling. Not reading, marking as read, muting, answering, declining or hanging up, nor learning a name, unless a stranger's text was read and the user's own words don't ask for it.
+- **While it rings** a press of Talk opens the microphone, and "answer", "decline" and "hang up" are understood here (`Tool.spoken`), because a ring is shorter than a request.
+
 ## Adding a tool
 
 Implement `Tool`: name, description, `group`, `params` with `RefKind` for references, `capability`, `sensitivity`, optional
@@ -285,6 +325,10 @@ The session never looks at a tool's name. What it has to know, a tool declares. 
 | `laterStepsNeedIt` | false | later calls of one response work on what it leaves, as with windows |
 | `opensWindow` | false | it only shows an app |
 | `forgotten` | nothing | it takes back something the conversation may quote |
+| `prepare` | nothing | `assess` needs something that takes a moment to look up, or "which one?" has to come before the question |
+| `spoken` | null | it understands a few exact words without a model: at once ("next" while messages are read), or only while no model can be reached |
+
+A result can end with a question of its own (`ToolResult.question`). It stands apart from the message, so that the [microphone opens](#after-a-question) for it and never for a question in somebody's message.
 
 Implement `TakesBack` too if it changes something of its own, and name each change in `ToolResult.undo`: then "undo that" reaches it. If one result
 holds text by somebody else than the tool usually does, set `ToolResult.textFrom`.

@@ -399,7 +399,8 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
     }
     val text = if (typing) typed.text else draft?.words?.text
     fun answer(approved: Boolean) {
-        if (SystemClock.uptimeMillis() - since >= SETTLE_MS) onIntent(TalkIntent.Answer(c.id, approved, text.takeIf { approved }))
+        // Stopping what would go ahead is never too early.
+        if (c.goes && !approved || SystemClock.uptimeMillis() - since >= SETTLE_MS) onIntent(TalkIntent.Answer(c.id, approved, text.takeIf { approved }))
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
@@ -412,7 +413,8 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
                 Reading(stringResource(R.string.assistant_confirm_cost), if (car) type.titleLarge else type.titleMedium, car)
             }
             // Never cut short, any of it: this is the whole of what a yes allows.
-            Reading(c.whatWillHappen, if (car) type.titleLarge else type.titleMedium, car, Modifier.fillMaxWidth())
+            val title = if (c.goes && draft != null) stringResource(R.string.assistant_goes_message) else c.whatWillHappen
+            Reading(title, if (car) type.titleLarge else type.titleMedium, car, Modifier.fillMaxWidth())
             if (draft != null) Column(Modifier.fillMaxWidth()) {
                 Reading(stringResource(R.string.assistant_draft_to, draft.name), if (car) type.titleLarge else type.titleMedium, car)
                 Text(draft.how, style = if (car) type.bodyLarge else type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -435,20 +437,29 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
         confirmNote(c)?.let { Caption(stringResource(it), car) }
         Answers {
             val height = if (car) 76 else 56
-            BigButton(stringResource(R.string.assistant_confirm_no), null, { answer(false) }, minHeight = height, padding = 8.dp)
+            BigButton(
+                stringResource(if (c.goes) R.string.assistant_goes_cancel else R.string.assistant_confirm_no), null, { answer(false) }, primary = c.goes,
+                minHeight = height, padding = 8.dp,
+            )
             if (draft != null && !typing) BigButton(
-                stringResource(R.string.assistant_draft_change), null, { if (car) onIntent(TalkIntent.Reword) else typing = true },
+                stringResource(R.string.assistant_draft_change), null, {
+                    if (car) onIntent(TalkIntent.Reword) else {
+                        onIntent(TalkIntent.Hold(c.id))
+                        typing = true
+                    }
+                },
                 minHeight = height, padding = 8.dp, enabled = !car || state.mic != MicState.MUTED_BY_POLICY,
                 description = if (car) stringResource(R.string.assistant_draft_change_said) else null,
             )
             BigButton(
-                stringResource(confirmVerb(c)), null, { answer(true) }, primary = true, minHeight = height, padding = 8.dp,
+                stringResource(confirmVerb(c)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
                 enabled = draft == null || !text.isNullOrBlank(),
             )
         }
         // Something else was pressed or typed meanwhile: why nothing came of it.
         val pending = state.notice == TalkNotice.CONFIRMATION_PENDING
-        Caption(stringResource(if (pending) noticeText(TalkNotice.CONFIRMATION_PENDING) else answerHint(state)), car)
+        val hint = if (pending) noticeText(TalkNotice.CONFIRMATION_PENDING) else if (c.goes) R.string.assistant_goes_hint else answerHint(state)
+        Caption(stringResource(hint), car)
     }
 }
 

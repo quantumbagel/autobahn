@@ -53,4 +53,8 @@ class PollingOutcomeWatcher(private val timeoutMs: Long = 5_000, private val pol
 object PreferenceFiles {
     fun store(noBackupDir: File, files: StoreFiles = StoreFiles.SYSTEM): PreferenceStore =
         LongTermMemoryFile(File(noBackupDir, "assistant/preferences.json").toPath(), files)
+
+    /** What the person calls somebody, and how often they reached them here. It never goes to a provider, so it isn't among those. */
+    fun people(noBackupDir: File, files: StoreFiles = StoreFiles.SYSTEM): PreferenceStore =
+        LongTermMemoryFile(File(noBackupDir, "assistant/people.json").toPath(), files)
 }

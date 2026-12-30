@@ -189,9 +189,24 @@ Settings, Assistant, **Private data**, on the phone and with large text: the ser
 there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
 second one" goes there.
 
-**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, music and using apps. Allow the microphone. Refuse it twice on another try: the row
+**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, contacts, calls, text messages, music, using apps and messages. Allow the microphone. Refuse it twice on another try: the row
 says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
 return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
+
+**Messages, calls and contacts.** None of this has run on a device yet. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the four rows on
+**Ready for the car**. For a copy installed from a file, note what Android shows for text messages before and after **Allow restricted settings**. Then, on the phone and on a car display, with the phone open and
+with it locked in a pocket:
+
+1. Have messages from two apps waiting, **then** start Autobahn: they are listed without a banner. "Read my messages", "next", "all of it", "stop". Do pictures and voice messages have a word? Which apps offer a reply, and which don't?
+2. "Reply that I'm ten minutes late", change the text by voice, say yes. Does exactly that text arrive? Again, while a new message comes in during the question, and after the notification was swiped away.
+3. "Text … that I'm outside": one part, three parts, airplane mode, two SIMs. The words have to match what happened. The message has to stand in the messages app.
+4. "Call …" with the phone open, asleep and locked: does `placeCall` start it, and does it use the car's hands-free? Then "hang up", by voice and by the card.
+5. While it rings, press Talk or the wheel's voice key and say "answer", then "decline" on another try. Does the microphone hear anything, on the phone and through the car? If not, note what Talk shows. Also with a WhatsApp or
+   Signal call, and during a call for "hang up".
+6. "Call back who I missed", for a contact and for an unknown number: is the right one named?
+7. "Call 911" **with airplane mode on and no intent to press the button:** the dialer opens with the number and nothing is dialed. Locked, or from the car, it only says so.
+8. In "When to ask", turn off the question for messages and calls: it says who and what, waits five seconds, and Cancel, the knob, and Talk with "stop" each end it.
+9. In a chat inside WhatsApp, Signal and Telegram, on a phone and on a tablet that shows list and chat side by side: "write … here and send it". The question has to name that chat and the whole text.
 
 **After a question,** on the phone with its speaker loud, and in the car: ask by voice for something that needs a yes, and answer when you hear the sound. Does it hear the end of its own
 question? How long is it from the last word to the sound? Then say nothing (it closes after about 8 s, silent), talk to somebody else (it asks once more and stops), press Talk just as it opens, and

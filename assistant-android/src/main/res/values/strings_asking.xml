@@ -16,9 +16,9 @@
     <!-- One switch per topic under this heading. On: it asks. -->
     <string name="assistant_asking_before">Ask before</string>
     <string name="assistant_asking_messages">Sending a message</string>
-    <string name="assistant_asking_messages_detail">Replies and posts too. If it typed words you didn’t say, it always asks.</string>
+    <string name="assistant_asking_messages_detail">Replies and posts too. If off, you see who and what for a few seconds and can stop it. It still asks about words you didn’t say, and about a chat you didn’t name or that it can’t see.</string>
     <string name="assistant_asking_calls">Calling someone</string>
-    <string name="assistant_asking_calls_detail">If it typed a name or number you didn’t say, it always asks.</string>
+    <string name="assistant_asking_calls_detail">If off, you see who for a few seconds and can stop it. It still asks about a name or number you didn’t say.</string>
     <string name="assistant_asking_routes">Starting a route</string>
     <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on.</string>
     <string name="assistant_asking_playback">Playing something you didn’t ask for</string>

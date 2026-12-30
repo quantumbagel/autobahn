@@ -23,8 +23,8 @@ internal class IncomingCall(
     val decline: (() -> Boolean)? = null,
 )
 
-/** A call that goes on: the app that has it, and who is on the line where that may be said. */
-internal data class OngoingCall(val key: String, val packageName: String, val who: String?)
+/** A call that goes on: the app that has it, who is on the line where that may be said, and its Hang up, as [IncomingCall] has Answer. */
+internal class OngoingCall(val key: String, val packageName: String, val who: String?, val hangUp: (() -> Boolean)? = null)
 
 internal val phoneCalls by lazy { PhoneCalls() }
 
@@ -37,7 +37,9 @@ internal class PhoneCalls {
     val going: StateFlow<OngoingCall?> = talking.asStateFlow()
 
     fun goOn(call: OngoingCall) {
-        talking.value = call
+        val now = talking.value
+        // Posted again every second too, for the time on the line.
+        if (now == null || now.key != call.key || now.who != call.who || (now.hangUp != null) != (call.hangUp != null)) talking.value = call
     }
 
     /** Put away by the person; the same call does not come back. */
@@ -79,9 +81,9 @@ internal fun goesOn(category: String?, callType: Int, fullScreen: Boolean, lasti
     else -> false
 }
 
-internal fun Notification.ongoingCall(key: String, pkg: String): OngoingCall? =
+internal fun Notification.ongoingCall(context: Context, key: String, pkg: String): OngoingCall? =
     if (!goesOn(category, extras.getInt(NotificationCompat.EXTRA_CALL_TYPE), fullScreenIntent != null, flags and Notification.FLAG_ONGOING_EVENT != 0)) null
-    else OngoingCall(key, pkg, caller())
+    else OngoingCall(key, pkg, caller(), button(context, pkg, NotificationCompat.EXTRA_HANG_UP_INTENT, NotificationCompat.CallStyle.CALL_TYPE_ONGOING))
 
 /** Who is on the line, or null where the notification keeps it to itself. */
 private fun Notification.caller(): String? {
@@ -102,13 +104,15 @@ internal fun rings(category: String?, callType: Int, fullScreen: Boolean): Boole
 internal fun Notification.rings() =
     rings(category, extras.getInt(NotificationCompat.EXTRA_CALL_TYPE), fullScreenIntent != null)
 
-/** Answer and Decline are only what Android's call style marks as such, from the app itself: never a guessed label. */
-internal fun Notification.incomingCall(context: Context, key: String, pkg: String): IncomingCall {
-    val styled = extras.getInt(NotificationCompat.EXTRA_CALL_TYPE) == NotificationCompat.CallStyle.CALL_TYPE_INCOMING
+/** Answer, Decline and Hang up are only what Android's call style marks as such, from the app itself: never a guessed label. */
+private fun Notification.button(context: Context, pkg: String, name: String, type: Int): (() -> Boolean)? {
+    if (extras.getInt(NotificationCompat.EXTRA_CALL_TYPE) != type) return null
     @Suppress("DEPRECATION") // The typed getter is newer than Android 10 and broken on 13.
-    fun action(name: String): (() -> Boolean)? =
-        (extras.get(name) as? PendingIntent)?.takeIf { styled && it.belongsTo(pkg) }?.let { { it.press(context) } }
+    return (extras.get(name) as? PendingIntent)?.takeIf { it.belongsTo(pkg) }?.let { { it.press(context) } }
+}
 
+internal fun Notification.incomingCall(context: Context, key: String, pkg: String): IncomingCall {
+    fun action(name: String) = button(context, pkg, name, NotificationCompat.CallStyle.CALL_TYPE_INCOMING)
     return IncomingCall(
         key, pkg, caller(), action(NotificationCompat.EXTRA_ANSWER_INTENT), action(NotificationCompat.EXTRA_DECLINE_INTENT),
     )

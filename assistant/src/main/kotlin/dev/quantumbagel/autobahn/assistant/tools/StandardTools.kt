@@ -9,9 +9,12 @@ import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.people.PeopleBook
+import dev.quantumbagel.autobahn.assistant.people.PeopleDesk
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
+import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -156,6 +159,7 @@ class StandardPorts(
     val day: Day? = null,
     val pages: WebPagePort? = null,
     val opener: PageOpener? = null,
+    val people: PeoplePorts? = null,
 )
 
 /** The built-in tools. An app adds its own with [ToolRegistry.with]; nothing else needs to change. */
@@ -172,6 +176,8 @@ object StandardTools {
         units: () -> UnitSystem = { UnitSystem.METRIC },
         /** Vehicle signals that have a name, but that no car reports here. */
         unreadable: Set<SignalId> = emptySet(),
+        /** What the person calls their contacts, and whom they write to here. */
+        peopleBook: PeopleBook = PeopleBook(),
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
         val ofTheDay = ports.day?.let { listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }.orEmpty()
@@ -215,6 +221,20 @@ object StandardTools {
             )
         }
         memory?.let { tools += listOf(RememberPreferenceTool(it), ForgetPreferenceTool(it)) }
+        ports.people?.let { tools += people(it, peopleBook, ports) }
         return ToolRegistry.of(tools)
+    }
+
+    private fun people(ports: PeoplePorts, book: PeopleBook, all: StandardPorts): List<Tool> {
+        val desk = PeopleDesk(ports, book)
+        return buildList {
+            ports.messages?.let { add(MessagesReadTool(it, desk)) }
+            ports.messages?.let { add(MessageReplyTool(it, desk)) }
+            if (ports.messages != null || ports.texting != null) add(MessageSendTool(desk, all.apps, all.control))
+            ports.messages?.let { add(MessageHandleTool(it, desk)) }
+            ports.calls?.let { add(CallStartTool(it, desk)) }
+            ports.calls?.let { add(CallControlTool(it)) }
+            ports.contacts?.let { add(ContactNameTool(it, desk)) }
+        }
     }
 }

@@ -8,6 +8,9 @@
     to fail first. Nothing about the network is kept or sent.
   - RECORD_AUDIO: speech input. Asked at run time only when the person first presses Talk; denying it leaves typed
     conversation working.
+  - READ_CONTACTS: finds who the person names, on the phone. CALL_PHONE and ANSWER_PHONE_CALLS: places, answers and ends a
+    call they ask for. SEND_SMS: sends a text message they said yes to; no text message is ever read. All four are asked for
+    on the page "Ready for the car", and everything else works without them. Telephony isn't required: a tablet has none.
   The <queries> entries are package-visibility declarations (no QUERY_ALL_PACKAGES): launcher activities and media
   browser services for the app catalog, the speech recognizer and text-to-speech services, and map apps for geo: and
   navigation links.
@@ -19,6 +22,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
         <intent>

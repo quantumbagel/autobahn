@@ -102,7 +102,15 @@ internal class BannerSlot(
     val hasHome: Boolean get() = homes > 0
 
     /** A car display runs Autobahn: alerts go on there while the phone is locked. */
+    @Volatile
     var carSession = false
+        set(value) {
+            field = value
+            if (!value) hushed.clear()
+        }
+
+    /** Conversations and notifications that show no banner until the car is gone. */
+    private val hushed = HashSet<String>()
 
     private val leftOut = MutableStateFlow<Set<String>>(emptySet())
 
@@ -168,6 +176,8 @@ internal class BannerSlot(
         locked: Boolean = false,
         /** The same notification again after the phone was locked: its content comes back where it stands. */
         refresh: Boolean = false,
+        /** It was there before Autobahn looked, since then. It is listed, and doesn't ask to be noticed. */
+        since: Long? = null,
         stamp: BannerStamp = BannerStamp(),
         readText: () -> CharSequence?,
     ) {
@@ -184,8 +194,8 @@ internal class BannerSlot(
         val sender = if (preview != null || (!blocked.value && onCar == BannerDetail.SENDER)) readSender() else null
         val conversation = if (preview != null || sender != null) readConversation() else null
         val reply = if (preview != null) readReply() else null
-        val since = before?.takeIf { it.unread }?.since ?: stamp.at
-        val spoken = if (preview != null) readSpoken(since) else null
+        val oldest = before?.takeIf { it.unread }?.since ?: stamp.at
+        val spoken = if (preview != null) readSpoken(oldest) else null
         val fingerprint = preview?.let { readSpoken(stamp.at) ?: it }?.hashCode()
         val arrival = if (refresh) Arrival.REPEAT else BannerPolicy.arrival(seen[key], stamp, fingerprint)
         if (arrival == Arrival.OWN) return answered(key, stamp)
@@ -193,24 +203,25 @@ internal class BannerSlot(
         // It was dismissed or opened, and nothing was added to it since.
         if (arrival == Arrival.REPEAT && before == null) return
         val again = arrival == Arrival.REPEAT && before != null
-        val quiet = stamp.silent || (stamp.once && arrival == Arrival.NEWS)
+        val name = if (conversation != null) "$packageName/$conversation" else key
+        val quiet = since != null || stamp.silent || (stamp.once && arrival == Arrival.NEWS) || key in hushed || name in hushed
         val loud = alerts == AppAlerts.BANNER && !quiet
         val banner = HomeBanner(
             packageName, preview, category, open?.let { Deferred() }, conversation, reply != null,
             key = key, spoken = spoken,
             choices = if (reply != null) readChoices() else emptyList(),
-            receivedAt = if (again) before.banner.receivedAt else System.currentTimeMillis(),
+            receivedAt = if (again) before.banner.receivedAt else since ?: System.currentTimeMillis(),
             sender = sender, onPhone = if (previews) BannerDetail.TEXT else BannerDetail.APP,
             onCar = if (blocked.value) BannerDetail.APP else onCar, locked = locked,
         )
         if (again) {
-            entries[key] = Entry(banner, valid, open, reply, before.unread, since, before.loud && alerts == AppAlerts.BANNER)
+            entries[key] = Entry(banner, valid, open, reply, before.unread, oldest, before.loud && alerts == AppAlerts.BANNER)
             publish()
             if (current.value === before.banner) current.value = banner
             return
         }
         entries.remove(key)
-        entries[key] = Entry(banner, valid, open, reply, since = since, loud = loud)
+        entries[key] = Entry(banner, valid, open, reply, since = oldest, loud = loud)
         if (entries.size > LIMIT) drop(entries.keys.first())
         publish()
         if (alerts == AppAlerts.SILENT) {
@@ -222,7 +233,7 @@ internal class BannerSlot(
             // With no Home to show it on it is in the list, and does not pop up late.
             quiet || !hasHome -> Unit
             held != null -> next = key
-            else -> popUp(key, banner, if (conversation != null) "$packageName/$conversation" else key)
+            else -> popUp(key, banner, name)
         }
     }
 
@@ -335,6 +346,26 @@ internal class BannerSlot(
             entry.unread = false
             publish()
         }
+    }
+
+    /** The notification [key] was read out by the assistant: it is no news any more, and stays in the list. */
+    fun heard(key: String) {
+        val entry = entries[key]?.takeIf { it.unread } ?: return
+        if (current.value === entry.banner && held == null) hide()
+        entry.unread = false
+        publish()
+    }
+
+    /** It was answered or marked as read, not from here. */
+    fun dealtWith(key: String) = drop(key)
+
+    /** No more banners from the conversation of [key] until the car is gone. False where none runs. */
+    fun hush(key: String): Boolean {
+        if (!carSession) return false
+        hushed += key
+        entries[key]?.banner?.let { b -> b.conversation?.let { hushed += "${b.packageName}/$it" } }
+        if (activeKey == key && held == null) hide()
+        return true
     }
 
     private fun find(banner: HomeBanner) = entries.entries.firstOrNull { it.value.banner === banner }

@@ -60,6 +60,7 @@ import dev.quantumbagel.autobahn.assistant.day.KeptFile
 import dev.quantumbagel.autobahn.assistant.day.ListBook
 import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.fake.MemoryFiles
+import dev.quantumbagel.autobahn.assistant.fake.FakePeople
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
@@ -344,6 +345,9 @@ class TalkRig(
     val carMic = CarMicrophone()
     val carRecognizer = RecordingCarRecognizer(scope.backgroundScope)
     val endpoint = ScriptedEndpoint()
+
+    /** Who writes and calls, and whom the person knows. */
+    val people = FakePeople { scope.testScheduler.currentTime }
     val car = MutableStateFlow(CarStatus())
     val seam = CarAudioSeam({ carMic.flow() }, PcmFormat(16_000, 1), phone.carSpeaker)
     val carPorts = ArrayList<CarAudioPort>()
@@ -408,6 +412,8 @@ class TalkRig(
 
         override fun activeSessions(): ActiveSessions = phone.sessions
         override fun offline() = this@TalkRig.offline
+        override fun contacts() = people.ports.contacts
+        override fun texting() = people.ports.texting
 
         override fun intents(): IntentLauncher = object : IntentLauncher {
             override fun handlerLabel(intent: ViewIntent): String? = null
@@ -445,6 +451,8 @@ class TalkRig(
         create = { s, deps -> phoneLock = deps.phoneLock; phone.gemini?.runtime(platform, s, deps) ?: AssistantRuntime(platform, s, deps) },
         tickMs = tickMs,
         surroundings = { Surroundings(localTime) },
+        messages = people.ports.messages,
+        calls = people.ports.calls,
         freeMicrophone = { freeMicrophone() },
         phoneLock = {
             if (home.phoneLocked && !(it == TalkSurfaceKind.CAR && home.carGoesOn)) PhoneLock.LOCKED else PhoneLock.OPEN

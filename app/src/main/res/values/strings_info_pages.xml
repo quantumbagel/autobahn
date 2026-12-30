@@ -23,7 +23,9 @@
     <string name="info_perm_wireless_title">Wireless car connection</string>
     <string name="info_perm_wireless">Uses Bluetooth and Wi-Fi. Android may ask for nearby devices or, on Android 12 and earlier, precise location. Autobahn doesn\'t read your location.</string>
     <string name="info_perm_files_title">Files</string>
-    <string name="info_perm_files">A file you pick is read once. A backup folder stays open to Autobahn until you turn backup off. It never asks for contacts or all your files.</string>
+    <string name="info_perm_files">A file you pick is read once. A backup folder stays open to Autobahn until you turn backup off. It never asks for all your files.</string>
+    <string name="info_perm_people_title">Contacts, calls and text messages</string>
+    <string name="info_perm_people">Only for the assistant, when you ask it to call or write to somebody. Each is allowed separately. Contacts are compared on the phone and not kept. It can\'t read your text messages or call log.</string>
 
     <!-- What Android grants at install. -->
     <string name="info_granted">Granted without asking</string>

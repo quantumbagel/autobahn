@@ -425,10 +425,13 @@ class AppActionTool(
         // Whatever sends or calls, and whatever code can't tell from it.
         val maySend = enter || does == ConsequenceKind.SEND_MESSAGE || does == ConsequenceKind.PLACE_CALL ||
                 kind == UiActionKind.CLICK && does == ConsequenceKind.UNCLASSIFIED_APP_ACTION
+        val going = if (maySend) r.lastScreen?.let { Outgoing.of(it, node, does, control.emptyFields(r.binding), r.typed) } else null
         return Consequence(
-            does, whatWillHappen(r, kind, node, text), app,
+            does, going?.words(does, whatWillHappen(r, kind, node, text), appName(r)) ?: whatWillHappen(r, kind, node, text), app,
             also = if (enter) setOf(ConsequenceKind.SEND_MESSAGE) else emptySet(),
-            always = maySend && app in unsaid,
+            // Nobody is asked about a chat the person named. One that can't be seen, or is another, may be the wrong one.
+            // What a button without a known word does is a step like any other: that it may send too is said, and theirs to choose.
+            always = maySend && app in unsaid || does != ConsequenceKind.UNCLASSIFIED_APP_ACTION && going?.knownBy(userText) == false,
         )
     }
 

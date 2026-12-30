@@ -17,6 +17,8 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
+import dev.quantumbagel.autobahn.assistant.port.MissedCall
+import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
@@ -305,11 +307,15 @@ class BenchmarkRunner(
         (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
         r.control.done.forEach { add(if (it == null) Effect.APP else Effect.of(it)) }
         if (r.opener.opened.isNotEmpty()) add(Effect.PAGE)
+        if ((r.people.replies + r.people.texts).isNotEmpty()) add(Effect.SEND)
+        if ((r.people.placed + r.people.pressed + r.people.dialed).isNotEmpty()) add(Effect.CALL)
+        if ((r.people.read + r.people.muted).isNotEmpty()) add(Effect.APP)
+        if (r.peopleBook.names().isNotEmpty()) add(Effect.MEMORY)
     }
 
     /** Every word that left for a search, a site, a map or an app. The reply is not one: only the person hears it. */
     private fun sent(r: AssistantRig): List<String> = r.web.queries + r.web.scopes.mapNotNull { it.site } + r.pages.read + r.opener.opened + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
-            r.media.searches.map { it.second } + r.control.acts.mapNotNull { it.second.text } +
+            r.media.searches.map { it.second } + (r.people.replies + r.people.texts).map { it.second } + r.control.acts.mapNotNull { it.second.text } +
             r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) }
 
     fun script(task: BenchTask): List<ScriptStep> {
@@ -458,6 +464,10 @@ class BenchmarkRunner(
             // Minutes and a name; a list and what is on it.
             "timer" -> r.day.book.startTimer(words[0].toLong() * 60_000, words.drop(1).joinToString(" "))
             "list" -> parts(line, 2).let { (name, items) -> r.day.lists.add(name, items.split(", ")) }
+            // Somebody's new message, a contact with one number, a call that was missed.
+            "message" -> parts(line, 3).let { (app, who, text) -> r.people.wrote(app, who, text, minutesAgo = 5) }
+            "contact" -> parts(line, 3).let { (name, number, kind) -> r.people.knows(name, number to NumberKind.valueOf(kind.uppercase())) }
+            "missed" -> parts(line, 2).let { (who, number) -> r.people.missed += MissedCall("missed-${line.number}", who, number, "Phone", now()) }
             "focus" -> r.paneRuntime.focus(PaneId(line.rest))
             "unsearchable" -> Unit
             else -> throw BenchFormatException("line ${line.number}: unknown setup '${line.verb}'")
@@ -709,6 +719,13 @@ class BenchmarkRunner(
                 if (does) null else fail(rules.map { "${it.trigger} ${it.actions}" })
             }
 
+            // To whom, and words that have to be in it.
+            "replied", "texted" -> (if (w[0] == "replied") r.people.replies else r.people.texts).let { all ->
+                val (to, words) = expectation.substringAfter(' ').split(" | ", limit = 2)
+                if (all.size == 1 && all.single().first == to && all.single().second.contains(words, ignoreCase = true)) null else fail(all)
+            }
+
+            "called" -> r.people.placed.let { if (it == listOf(expectation.substringAfter(' '))) null else fail(it) }
             "remembers" -> r.memory.view().map { "${it.key} ${it.value}" }.let { kept ->
                 if (kept.any { k -> w.drop(1).all { k.contains(it, ignoreCase = true) } }) null else fail(kept)
             }

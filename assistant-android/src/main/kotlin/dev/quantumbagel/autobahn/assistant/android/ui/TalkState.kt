@@ -76,6 +76,8 @@ sealed interface ConversationEntry {
 /** [tool] is what asks: a workflow is saved and forgotten under kinds that other tools use for other things. */
 data class ConfirmationUi(
     val id: Long, val kind: ConsequenceKind, val whatWillHappen: String, val tool: String = "", val draft: DraftUi? = null,
+    /** It isn't asked about: it goes ahead in a few seconds, unless the person stops it or turns to it. */
+    val goes: Boolean = false,
 )
 
 /** The message a question is about: who gets it, and all of its words as they are now. */
@@ -180,6 +182,9 @@ sealed interface TalkIntent {
 
     /** [text]: the message as it stood on the screen where this was pressed. */
     data class Answer(val confirmationId: Long, val approved: Boolean, val text: String? = null) : TalkIntent
+
+    /** The person is about to change what would go ahead by itself: it waits for them now. */
+    data class Hold(val confirmationId: Long) : TalkIntent
 
     /** The message a question is about, typed over. */
     data class Edit(val confirmationId: Long, val text: String) : TalkIntent
@@ -337,6 +342,7 @@ class UiConfirmationPort(
 
         fun ui() = ConfirmationUi(
             id, request.kind, request.whatWillHappen, request.tool, request.draft?.let { DraftUi(it.name, it.how, it.words.value) },
+            goes = request.countdown?.running?.value == true,
         )
     }
 
@@ -355,6 +361,7 @@ class UiConfirmationPort(
             }
         }
         val words = request.draft?.let { d -> launch { d.words.collect { onChange(waiting.ui()) } } }
+        val held = request.countdown?.let { c -> launch { c.running.collect { onChange(waiting.ui()) } } }
         val lock = if (lost()) null else launch {
             while (!lost()) delay(LOOK_MS)
             waiting.answer.complete(ConfirmationAnswer.LOCKED)
@@ -362,7 +369,7 @@ class UiConfirmationPort(
         try {
             waiting.answer.await()
         } finally {
-            listOfNotNull(limit, words, lock).forEach { it.cancel() }
+            listOfNotNull(limit, words, held, lock).forEach { it.cancel() }
             if (pending === waiting) {
                 pending = null
                 onChange(null)
@@ -373,6 +380,10 @@ class UiConfirmationPort(
     /** The person came back to the question that waits. */
     fun seen() {
         pending?.seen?.update { it + 1 }
+    }
+
+    fun hold(id: Long) {
+        pending?.takeIf { it.id == id }?.request?.countdown?.hold()
     }
 
     fun typed(id: Long, text: String) {
