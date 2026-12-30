@@ -76,7 +76,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     if (open) SideEffect { last = now }
     val state = if (open) now else last
     val out = open && (workspace.talkOut || toRead(state))
-    val quiet = open && !out && !state.busy && !state.agentWorking && state.controlling == null &&
+    val quiet = open && !out && !state.busy && state.controlling == null &&
             (state.mic == MicState.OFF || state.mic == MicState.MUTED_BY_POLICY)
     // It has done what it was asked, and the edge has said so.
     if (quiet) LaunchedEffect(Unit) {

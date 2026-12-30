@@ -92,8 +92,6 @@ LIBRARY_PREFIXES = (
     "kotlin.",
     "kotlinx.",
     "com.google.",
-    "okhttp3.",
-    "okio.",
     "org.jetbrains.",
     "org.intellij.",
     "com.squareup.",

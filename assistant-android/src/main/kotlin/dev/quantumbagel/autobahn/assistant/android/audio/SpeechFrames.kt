@@ -4,20 +4,20 @@ package dev.quantumbagel.autobahn.assistant.android.audio
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-internal val LIVE_MIC = PcmFormat(16_000, 1)
-internal val LIVE_REPLY = PcmFormat(24_000, 1)
+/** What speech is measured and recognized in. */
+internal val SPEECH_PCM = PcmFormat(16_000, 1)
 
 /**
- * Reframe arbitrary byte boundaries into at most 20 ms of owned PCM per write. Downmix before rate conversion.
- * Integrate the input over each output sample (box filter): each input spans targetRate ticks, each output spans
- * source.sampleRate ticks. Integer phase survives packet boundaries, including non-integral ratios like 44.1:16.
+ * Any microphone's sound as [SPEECH_PCM], at most 20 ms of owned PCM per write, however it was cut into packets. Downmix
+ * before rate conversion. Integrate the input over each output sample (box filter): each input spans the output's rate in
+ * ticks, each output the input's. Integer phase survives packet boundaries, including non-integral ratios like 44.1:16.
  */
-internal class LiveFrames(private val source: PcmFormat, private val targetRate: Int) {
+internal class SpeechFrames(private val source: PcmFormat) {
     init {
         require(source.bitsPerSample == 16 && source.channels in 1..2 && source.sampleRate in 8_000..192_000)
     }
 
-    private val packet = ByteArray(targetRate / 50 * 2)
+    private val packet = ByteArray(SPEECH_PCM.sampleRate / 50 * 2)
     private var raw = 0
     private var bytes = 0
     private var remaining = source.sampleRate
@@ -34,7 +34,7 @@ internal class LiveFrames(private val source: PcmFormat, private val targetRate:
             val sample = if (source.channels == 1) left else (left + (raw shr 16)) / 2
             raw = 0
             bytes = 0
-            var ticks = targetRate
+            var ticks = SPEECH_PCM.sampleRate
             while (ticks > 0) {
                 val n = minOf(ticks, remaining)
                 sum += sample.toLong() * n
@@ -55,9 +55,5 @@ internal class LiveFrames(private val source: PcmFormat, private val targetRate:
             }
         }
         if (size > 0) write(packet.copyOf(size))
-    }
-
-    fun finish() {
-        check(bytes == 0) { "Incomplete PCM frame" }
     }
 }

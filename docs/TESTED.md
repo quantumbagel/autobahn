@@ -76,7 +76,8 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#assistant-and-voice) with the words so far hasn't been looked at. The car
   recognizer's check was repeated on the tablet after it was asked for words so far: every word right, as fast as before. In a simulated car there, the sound of work
   cut the longest silence before an answer from up to 19 s to 3.7 s at most ([record][tvoice]).
-- **Duplex Talk** was removed on 2026-12-30. The [tablet results][tai] about it are about code that is gone.
+- **Gemini Live and duplex Talk** were removed on 2026-12-30. The [tablet results][tai] about them are about code that is gone. That their settings and
+  keys go away has only been tested on the JVM with stand-ins, not with a real Keystore.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts.
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.
@@ -95,7 +96,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   stopped with the session, the switch, Lockdown and a companion that was new since the last unlock ([record][elock]). That is one
   emulator with Android 17. On Android 15 and 16 it may behave differently, before 15 it isn't offered, and no phone or car has been tried.
   The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
-- **AI services.** `gemini-3.5-flash-lite` has done tasks in the app, and `gemini-3.8-live` voice. On 2026-12-30 the live benchmark ran with that Gemini
+- **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
 

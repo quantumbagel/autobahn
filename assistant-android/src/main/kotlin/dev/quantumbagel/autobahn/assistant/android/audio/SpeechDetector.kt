@@ -72,30 +72,25 @@ private class SpeechWindows {
     }
 }
 
-/**
- * The end of one request, for whoever hears it: Gemini Live, or a recognizer that is given the car's microphone. Measures
- * time in samples, not callbacks (car packets need not be 20 ms). [pauseMs] of quiet end what was said.
- */
-internal class EndPointer(pauseMs: Int = 900) {
-    private val pause = pauseMs / 20
+/** The end of one request, from the sound of it. Measures time in samples, not callbacks (car packets need not be 20 ms). */
+internal class EndPointer {
     private val windows = SpeechWindows()
     private var samples = 0
     private var run = 0
     private var quiet = 0
+    private var heard = false
 
     /** What was heard was more than noise that was there from the start. */
     private var distinct = false
-    var heard = false
-        private set
 
-    /** At the deadline a steady noise floor isn't a command, even if it triggered the initial indicator. */
-    val hasSpeech get() = heard && (distinct || !windows.noisy)
+    /** A steady noise floor isn't speech, even if it seemed so before the first 3 s were heard. */
+    private val hasSpeech get() = heard && (distinct || !windows.noisy)
 
     /** The longest request, 30 s: more may have been coming. */
     val full get() = samples >= 480_000
 
     /** Noise alone is given as long as silence: the person may not have begun to speak. */
-    val done get() = full || if (hasSpeech) quiet >= pause else samples >= 112_000
+    val done get() = full || if (hasSpeech) quiet >= PAUSE else samples >= 112_000
 
     fun accept(bytes: ByteArray) {
         windows.accept(bytes) { loud ->
@@ -115,6 +110,9 @@ internal class EndPointer(pauseMs: Int = 900) {
     }
 
     private companion object {
+        /** Windows, 1.5 s: someone looking for the rest of a name is not done. Pressing Talk ends it at once. */
+        const val PAUSE = 75
+
         /**
          * Windows, 60 ms: this much sound is speech that goes on. Less is a click or a bump: it does not count as quiet, but
          * does not start the pause again either.

@@ -122,30 +122,6 @@ enum class SecretProblem {
 class VaultException(message: String) : Exception(message)
 
 /**
- * The right to open one stored secret later, for one destination. It holds no secret, and opens nothing once the vault
- * was set again or removed, whatever the new secret looks like.
- */
-internal class BoundCredential(
-    private val vault: CredentialVault,
-    private val revision: Long,
-    private val destination: String,
-) {
-    fun open(destination: String): Secret? = if (destination == this.destination) vault.openAt(revision) else null
-
-    /** As [CredentialVault.use]; [block] runs outside the vault's lock. */
-    inline fun <T> use(destination: String, block: (Secret) -> T): T? {
-        val secret = open(destination) ?: return null
-        try {
-            return block(secret)
-        } finally {
-            secret.wipe()
-        }
-    }
-
-    override fun toString(): String = "BoundCredential(<redacted>)"
-}
-
-/**
  * One user-entered credential (an AI provider key, or an optional search/places token), sealed with [cipher] in
  * [storage]. The secret is decrypted only inside [use], for one request. The masked tail is sealed separately so the
  * settings screen can show it without opening the key itself.
@@ -157,9 +133,6 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
     val state: StateFlow<VaultState> = mutable.asStateFlow()
 
     val isConfigured: Boolean get() = state.value is VaultState.Configured
-
-    /** Counts what was stored and removed, so that a [BoundCredential] never opens a later secret. */
-    private var revision = 0L
 
     /** Sets or replaces the secret. Returns the problem when the text cannot be a key; nothing is stored then. */
     @Synchronized
@@ -173,7 +146,6 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
             val sealedKey = cipher.encrypt(bytes)
             val out = ByteBuffer.allocate(3 + sealedTail.size + sealedKey.size)
             out.put(FORMAT).putShort(sealedTail.size.toShort()).put(sealedTail).put(sealedKey)
-            revision++ // Also if the write fails: what is stored then is not certain.
             storage.write(out.array())
         } catch (e: Exception) {
             throw VaultException("could not store the credential (${e.javaClass.simpleName})")
@@ -191,7 +163,6 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
      */
     @Synchronized
     fun remove(): RemoveResult {
-        revision++
         removed = true
         return erase(storage, cipher).also {
             mutable.value = when (it) {
@@ -216,14 +187,6 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
             secret.wipe()
         }
     }
-
-    /** Ties the secret stored now to [destination] without opening it. */
-    @Synchronized
-    internal fun bind(destination: String) = BoundCredential(this, revision, destination)
-
-    /** Checks and opens under the lock of [set] and [remove], so the secret cannot be replaced in between. */
-    @Synchronized
-    internal fun openAt(bound: Long): Secret? = if (bound == revision) open() else null
 
     @PublishedApi
     @Synchronized

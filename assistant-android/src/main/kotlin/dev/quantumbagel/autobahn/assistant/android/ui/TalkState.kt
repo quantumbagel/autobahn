@@ -93,32 +93,12 @@ enum class TalkNotice {
 
     /** Talk was pressed while a confirmation waits: it is not cancelled by Talk; answer it, or Stop declines it. */
     CONFIRMATION_PENDING,
-    LIVE_SETUP,
-    LIVE_CONNECTION,
 
-    /** Google did not answer at all: Talk listens with Android's recognizer for now. */
-    LIVE_UNREACHABLE,
-
-    /** The connection dropped and is being made again; the conversation goes on. */
-    LIVE_RECONNECTING,
-
-    /** It is back, but what was being said is lost. */
-    LIVE_RESUMED,
-    LIVE_AUDIO,
-
-    /** Nothing was said while the microphone was open, whoever listened. */
-    LIVE_NO_SPEECH,
-    LIVE_TIMED_OUT,
-    WORKFLOW_NOT_SENT;
+    /** Nothing was said while the microphone was open. */
+    NOTHING_HEARD;
 
     /** About one attempt: over with the next request or the next time the microphone opens. */
-    internal val passing: Boolean
-        get() = when (this) {
-            SELECTION_REFUSED, CONFIRMATION_PENDING, LIVE_CONNECTION, LIVE_RESUMED, LIVE_AUDIO, LIVE_NO_SPEECH,
-            LIVE_TIMED_OUT -> true
-
-            else -> false
-        }
+    internal val passing: Boolean get() = this != ASSISTANT_OFF && this != NEEDS_PROVIDER
 }
 
 data class TalkUiState(
@@ -138,10 +118,6 @@ data class TalkUiState(
     val controlling: String? = null,
     /** How many older entries were dropped to keep the list bounded; the surface says that earlier messages are not shown. */
     val hiddenEarlier: Int = 0,
-    /** Gemini Live hears Talk, not Android's recognizer. */
-    val geminiLive: Boolean = false,
-    /** The task agent can keep working between Live voice turns. */
-    val agentWorking: Boolean = false,
     /** Steps in the workflow being recorded, 0 before the first; null when none is. It says nothing about the microphone. */
     val recordedSteps: Int? = null,
     /** The words so far while the person speaks. They can still change, and are gone when the microphone closes. */
@@ -226,21 +202,6 @@ object TalkReducer {
         ),
     )
 
-    /** Final voice captions only. The task owns its turn state and any trailing reply being streamed. */
-    fun liveTranscript(s: TalkUiState, input: String, output: String): TalkUiState {
-        if (input.isBlank() && output.isBlank()) return s
-        val entries = s.entries.toMutableList()
-        // replyDelta and turnFinished both identify the task stream by its position, not its id.
-        val last = entries.lastOrNull()
-        var at = if (last is ConversationEntry.Reply && last.streaming) entries.lastIndex else entries.size
-        var next = s.nextId
-        if (input.isNotBlank()) entries.add(at++, ConversationEntry.You(next++, input.trim(), InputMode.SPEECH))
-        if (output.isNotBlank()) {
-            entries.add(at, ConversationEntry.Reply(next++, output.trim(), null, emptyList(), streaming = false))
-        }
-        return bounded(s.copy(entries = entries, nextId = next))
-    }
-
     fun replyDelta(s: TalkUiState, delta: String): TalkUiState {
         val last = s.entries.lastOrNull()
         return if (last is ConversationEntry.Reply && last.streaming) {
@@ -303,11 +264,11 @@ object TalkReducer {
     /** End: the conversation's transient context is gone. */
     fun ended(s: TalkUiState): TalkUiState =
         s.copy(
-            entries = emptyList(), clarification = null, confirmation = null, busy = false, agentWorking = false,
+            entries = emptyList(), clarification = null, confirmation = null, busy = false,
             notice = null, hiddenEarlier = 0,
         )
 
-    fun stopped(s: TalkUiState): TalkUiState = confirmation(s, null).copy(busy = false, agentWorking = false)
+    fun stopped(s: TalkUiState): TalkUiState = confirmation(s, null).copy(busy = false)
 
     /** `:assistant`'s typed `shown` fact of a navigate result; `UNSPECIFIED` and anything else are null. */
     fun navigationShown(r: ToolResult): NavigationShown? {

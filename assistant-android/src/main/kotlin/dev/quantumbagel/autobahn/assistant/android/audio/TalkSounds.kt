@@ -22,7 +22,7 @@ enum class TalkSound {
     /** The microphone is closed. */
     CLOSE,
 
-    /** Talk could not listen, or the voice conversation broke off. */
+    /** Talk could not listen. */
     FAILURE,
 
     /** Work goes on. The only one that repeats: it plays until it is replaced or cancelled. */
@@ -35,7 +35,9 @@ enum class TalkSound {
     RING,
 }
 
-/** The sounds themselves, computed: Autobahn ships no audio files. Pure; PCM in [LIVE_REPLY]'s format. */
+internal val SOUND_PCM = PcmFormat(24_000, 1)
+
+/** The sounds themselves, computed: Autobahn ships no audio files. Pure; PCM in [SOUND_PCM]. */
 internal object TalkTones {
     /** [hertz] 0 is silence. */
     private class Note(val hertz: Double, val millis: Int, val peak: Double = PEAK)
@@ -57,12 +59,12 @@ internal object TalkTones {
 
     fun pcm(sound: TalkSound): ByteArray {
         val samples = notes(sound).flatMap { note ->
-            val count = LIVE_REPLY.sampleRate * note.millis / 1_000
-            val edge = LIVE_REPLY.sampleRate * EDGE_MS / 1_000
+            val count = SOUND_PCM.sampleRate * note.millis / 1_000
+            val edge = SOUND_PCM.sampleRate * EDGE_MS / 1_000
             List(count) { i ->
                 // Every note fades in and out, or it would click.
                 val level = min(1.0, min(i, count - 1 - i).toDouble() / edge)
-                (sin(2 * PI * note.hertz * i / LIVE_REPLY.sampleRate) * level * note.peak).roundToInt()
+                (sin(2 * PI * note.hertz * i / SOUND_PCM.sampleRate) * level * note.peak).roundToInt()
             }
         }
         return ByteArray(samples.size * 2) { i -> (samples[i / 2] shr (i % 2 * 8)).toByte() }
@@ -122,14 +124,14 @@ internal class SoundOrder {
 }
 
 /**
- * [TalkSounds] on one route: the phone's own output, or the car's reply channel, the same [LiveOutput]s a reply uses. Every
+ * [TalkSounds] on one route: the phone's own output, or the car's reply channel, the same [SoundOutput]s a reply uses. Every
  * route shares the [order]. [wanted] is the person's setting, and that no phone rings, read for every sound.
  */
 internal class RouteSounds(
     private val scope: CoroutineScope,
     private val wanted: () -> Boolean,
     private val order: SoundOrder = SoundOrder(),
-    private val output: () -> LiveOutput,
+    private val output: () -> SoundOutput,
 ) : TalkSounds {
     override val on: Boolean get() = wanted()
 
@@ -181,7 +183,7 @@ internal class RouteSounds(
     }
 
     private companion object {
-        val BYTES_PER_MS = LIVE_REPLY.sampleRate * 2L / 1_000
+        val BYTES_PER_MS = SOUND_PCM.sampleRate * 2L / 1_000
 
         /** 200 ms: the note is in the first one, so nothing can come between its parts. */
         val PIECE = (BYTES_PER_MS * 200).toInt()

@@ -58,7 +58,6 @@ import dev.quantumbagel.autobahn.assistant.workflow.preview
 internal fun WorkflowsSection(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     var open by remember { mutableStateOf(emptySet<String>()) }
     Section(stringResource(R.string.assistant_workflows))
-    Note(stringResource(R.string.assistant_workflows_voice))
 
     val problem = state.workflowProblem
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

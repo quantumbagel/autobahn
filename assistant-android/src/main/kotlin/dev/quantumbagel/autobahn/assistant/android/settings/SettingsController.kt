@@ -42,7 +42,7 @@ enum class SettingsPage { MAIN, READY, PROVIDER, VOICE, ASKING, SHARING, APPS, S
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
 enum class CredentialField {
-    PROVIDER_KEY, SEARCH_TOKEN, PLACES_TOKEN, TAVILY_KEY, GOOGLE_PLACES_KEY, GEMINI_LIVE_KEY,
+    PROVIDER_KEY, SEARCH_TOKEN, PLACES_TOKEN, TAVILY_KEY, GOOGLE_PLACES_KEY,
 }
 
 enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
@@ -93,6 +93,8 @@ data class AssistantSettingsUiState(
     val page: SettingsPage = SettingsPage.MAIN,
     val settings: AssistantSettings = AssistantSettings(),
     val credentials: Map<CredentialField, VaultState> = emptyMap(),
+    /** The key of a voice service that is gone could not be verified removed yet. */
+    val oldKeysLeft: Boolean = false,
     val credentialProblem: Pair<CredentialField, SecretProblem>? = null,
     val endpointProblems: Map<EndpointField, EndpointProblem> = emptyMap(),
     val testing: Boolean = false,
@@ -161,17 +163,9 @@ sealed interface SettingsIntent {
 
     data class SetModel(val model: String) : SettingsIntent
 
-    data class SetGeminiLive(val on: Boolean) : SettingsIntent
+    /** The person has read that their voice service is gone. */
+    data object VoiceServiceGoneRead : SettingsIntent
 
-    /** Chooses how Talk listens, as one change. A voice service without its setup and key is not chosen. */
-    data class UseVoice(val mode: VoiceMode) : SettingsIntent
-
-    data class SetLiveModel(val model: String) : SettingsIntent
-
-    data class SetLiveVoice(val voice: String) : SettingsIntent
-
-    data class SetLiveFollowUps(val on: Boolean) : SettingsIntent
-    data class SetLiveResearchAnswers(val on: Boolean) : SettingsIntent
     data class SetSounds(val on: Boolean) : SettingsIntent
     data class SetListenAfterQuestions(val on: Boolean) : SettingsIntent
 
@@ -324,10 +318,7 @@ class SettingsController(
         if (intent is SettingsIntent.Open || intent is SettingsIntent.SetEndpoint || intent is SettingsIntent.SetCredential ||
             intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetSearchMode || intent is SettingsIntent.SetEnabled ||
             intent is SettingsIntent.SetModel || intent is SettingsIntent.SetStreaming || intent is SettingsIntent.SetTaskProvider ||
-            intent is SettingsIntent.Connect ||
-            intent is SettingsIntent.UseVoice || intent is SettingsIntent.SetGeminiLive || intent is SettingsIntent.SetLiveModel ||
-            intent is SettingsIntent.SetLiveVoice || intent is SettingsIntent.SetLiveFollowUps ||
-            intent is SettingsIntent.SetLiveResearchAnswers
+            intent is SettingsIntent.Connect
         ) cancelProbe()
         when (intent) {
             is ModelPageAction -> if (intent.revision == state.value.modelRevision) onIntent(intent.action)
@@ -368,30 +359,12 @@ class SettingsController(
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
             is SettingsIntent.SetTaskProvider -> setEndpoint(EndpointField.PROVIDER, intent.endpoint, intent.model)
-            is SettingsIntent.SetGeminiLive -> change { it.copy(geminiLive = intent.on) }
-            is SettingsIntent.UseVoice -> {
-                refresh()
-                val live = intent.mode == VoiceMode.GEMINI_LIVE
-                if (!live || state.value.liveConfigured) change { it.copy(geminiLive = live) }
-            }
-
-            is SettingsIntent.SetLiveModel -> if (validLiveModel(intent.model)) {
-                change { it.copy(liveModel = intent.model.trim()) }
-            }
-
-            is SettingsIntent.SetLiveVoice -> if (intent.voice in liveVoices) {
-                change { it.copy(liveVoice = intent.voice) }
-            }
-
+            SettingsIntent.VoiceServiceGoneRead -> change { it.copy(voiceServiceGone = false) }
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
             is SettingsIntent.SetListenAfterQuestions -> change { it.copy(listenAfterQuestions = intent.on) }
             is SettingsIntent.SetSpeechLanguage -> if (intent.tag == null || intent.tag in state.value.speechLanguages.orEmpty()) {
                 change { it.copy(speechLanguage = intent.tag) }
             }
-            is SettingsIntent.SetLiveResearchAnswers -> change { it.copy(liveResearchAnswers = intent.on) }
-
-            is SettingsIntent.SetLiveFollowUps -> change { it.copy(liveFollowUps = intent.on) }
-
             is SettingsIntent.SetModel -> {
                 mutable.update { it.copy(lastTestFailure = null) }
                 change { it.copy(provider = it.provider.copy(model = intent.model.trim())) }
@@ -690,6 +663,7 @@ class SettingsController(
         return s.copy(
             settings = store.state.value,
             credentials = vaults.mapValues { it.value.state.value },
+            oldKeysLeft = store.oldKeysLeft,
             voices = runCatching(voices).getOrDefault(emptyList()),
             recognition = runCatching(recognition).getOrDefault(RecognitionMode.UNAVAILABLE),
             mediaAccess = access.mediaAccess(),

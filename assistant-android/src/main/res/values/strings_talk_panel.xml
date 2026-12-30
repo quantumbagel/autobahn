@@ -8,7 +8,6 @@
     <!-- What a screen reader says for the icons, by what a press does at that moment. -->
     <string name="assistant_stop_speaking">Stop speaking</string>
     <string name="assistant_done_speaking">Done speaking</string>
-    <string name="assistant_cancel_request">Cancel this request</string>
     <string name="assistant_stop_declines">Stop and answer no</string>
 
     <!-- Privacy facts. "on" only while the microphone is open. -->
@@ -23,6 +22,8 @@
     <string name="assistant_voice_details">Details</string>
     <string name="assistant_voice_details_hide">Hide details</string>
 
+    <string name="assistant_notice_nothing_heard">Didn’t hear anything.</string>
+    <string name="assistant_notice_took_too_long">That took too long.</string>
     <string name="assistant_problem_recognizer_failed">Speech recognition failed.</string>
     <string name="assistant_allow_microphone">Open Android settings</string>
     <!-- After a sentence about the key, the address or the service, on the car. -->

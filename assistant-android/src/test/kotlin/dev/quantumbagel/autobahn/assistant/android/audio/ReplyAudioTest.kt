@@ -86,7 +86,7 @@ class ReplyAudioTest {
         private val post = scope.backgroundScope.poster()
         val folder: File = temp.newFolder()
         val port = CarAudioPort(
-            CarAudioSeam({ emptyFlow() }, LIVE_MIC, speakers), null,
+            CarAudioSeam({ emptyFlow() }, SPEECH_PCM, speakers), null,
             FileSynthesizer(engine, { folder }, StandardTestDispatcher(scope.testScheduler)), FakePermission(),
             scope.backgroundScope, post, FakeFocus(), now = { scope.testScheduler.currentTime },
         ).also { it.events = events::add }
@@ -163,7 +163,7 @@ class ReplyAudioTest {
         assertEquals(listOf("aaaa bbbb", "cccc dddd"), cut("aaaa bbbb cccc dddd", max = 10))
     }
 
-    private class Output(private val log: ArrayList<String>) : LiveOutput {
+    private class Output(private val log: ArrayList<String>) : SoundOutput {
         override fun start() {
             log += "start"
         }

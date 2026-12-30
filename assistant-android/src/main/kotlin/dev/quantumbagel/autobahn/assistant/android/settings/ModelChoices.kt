@@ -74,11 +74,6 @@ internal val ProviderSettings.retirement: Retirement?
         return instead?.let { Retirement(old.lastDay, it) }
     }
 
-/** How Talk listens. Exactly one is in use. */
-enum class VoiceMode { ANDROID, GEMINI_LIVE }
-
-internal val AssistantSettings.voiceMode: VoiceMode get() = if (geminiLive) VoiceMode.GEMINI_LIVE else VoiceMode.ANDROID
-
 /** The saved address a search token was given for; null for every other credential. */
 internal fun AssistantSettings.searchAddress(field: CredentialField): String? = when (field) {
     CredentialField.SEARCH_TOKEN -> searchEndpoint
@@ -108,19 +103,8 @@ internal fun AssistantSettingsUiState.searchConfigured(kind: SearchKind): Boolea
 internal val AssistantSettingsUiState.canSearchWithProvider: Boolean
     get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint).searches
 
-internal val liveVoices = listOf("Kore", "Puck", "Charon", "Fenrir", "Aoede")
-
-internal fun validLiveModel(model: String): Boolean {
-    val id = model.trim().removePrefix("models/")
-    return id.isNotEmpty() && id.none { it == '/' || it.isWhitespace() || it.isISOControl() }
-}
-
 internal val AssistantSettingsUiState.taskConfigured: Boolean
     get() = settings.provider.target() != null && credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured
-
-internal val AssistantSettingsUiState.liveConfigured: Boolean
-    get() = validLiveModel(settings.liveModel) && settings.liveVoice.isNotBlank() &&
-            credentials[CredentialField.GEMINI_LIVE_KEY] is VaultState.Configured
 
 // Even an unreadable or partially removed key could reappear after a restart. A first address binds a key saved first.
 internal fun ProviderSettings.addressLocked(key: VaultState?): Boolean =

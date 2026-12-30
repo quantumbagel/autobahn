@@ -179,45 +179,6 @@ class CredentialVaultTest {
     }
 
     @Test
-    fun `a bound credential opens only the secret it was bound to, for its own destination`() {
-        vault.set(TEST_KEY)
-        val bound = vault.bind("https://a.example.test/")
-        assertNull(bound.use("https://b.example.test/") { it.reveal() })
-        assertEquals(SecretProblem.BLANK, vault.set(" "))
-        assertEquals(TEST_KEY, bound.use("https://a.example.test/") { it.reveal() })
-        assertFalse(bound.toString().contains("1234"))
-
-        vault.remove()
-        assertNull(bound.use("https://a.example.test/") { it.reveal() })
-        vault.set(TEST_KEY)
-        assertNull("not even the same key again", bound.use("https://a.example.test/") { it.reveal() })
-        assertEquals(TEST_KEY, vault.bind("https://a.example.test/").use("https://a.example.test/") { it.reveal() })
-    }
-
-    @Test(timeout = 10_000)
-    fun `a secret cannot be replaced between the check of a bound credential and its opening`() {
-        var onRead: (() -> Unit)? = null
-        val shared = CredentialVault(object : SecretStorage by storage {
-            override fun read(): ByteArray? {
-                onRead?.also { onRead = null }?.invoke()
-                return storage.read()
-            }
-        }, cipher)
-        shared.set(TEST_KEY)
-        val bound = shared.bind("https://a.example.test/")
-        val replacing = Thread { shared.set("test-credential-other-1234") }
-        onRead = {
-            replacing.start()
-            // Blocked by the vault's lock; without one it would run to its end here and its key would be read below.
-            while (replacing.state != Thread.State.BLOCKED && replacing.state != Thread.State.TERMINATED) Thread.sleep(1)
-        }
-        assertEquals(TEST_KEY, bound.use("https://a.example.test/") { it.reveal() })
-        replacing.join()
-        assertNull(bound.use("https://a.example.test/") { it.reveal() })
-        assertEquals("test-credential-other-1234", shared.use { it.reveal() })
-    }
-
-    @Test
     fun `exported settings and stored preferences hold no key`() {
         val kv = InMemoryKeyValueStore()
         val store = AssistantSettingsStore(kv)

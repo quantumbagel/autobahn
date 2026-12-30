@@ -5,7 +5,7 @@
     <string name="info_leaves_summary">With the assistant off and no car connected, Autobahn sends nothing by itself. What you share, reply or navigate to goes to the app you choose.</string>
     <string name="info_leaves_speech_title">When you speak</string>
     <string name="info_leaves_speech">Your phone\'s speech service turns your words into text, on the phone when possible. It may use its own servers, even when the assistant is off.</string>
-    <string name="info_leaves_speech_more">Gemini Live streams the microphone to Google instead. Talk says which one is used. With a car connected, the car\'s microphone is used, and the phone\'s never takes over by itself.</string>
+    <string name="info_leaves_speech_more">Talk says where your words are recognized. With a car connected, the car\'s microphone is used, and the phone\'s never takes over by itself.</string>
 
     <string name="info_stored_settings_title">Settings</string>
     <string name="info_stored_settings">Where you use Autobahn, how each app opens, which apps may show alerts, and the app that last played music, never what it played.</string>
@@ -35,6 +35,5 @@
     <string name="info_delete">Uninstalling deletes everything kept in the app. Backups you saved elsewhere stay.</string>
 
     <string name="info_thirdparty_media">AndroidX Media</string>
-    <string name="info_thirdparty_okhttp">OkHttp and Okio</string>
     <string name="info_thirdparty_others">Other AndroidX libraries, Guava ListenableFuture, JetBrains Annotations and JSpecify</string>
 </resources>

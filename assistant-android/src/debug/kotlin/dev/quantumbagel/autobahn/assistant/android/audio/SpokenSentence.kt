@@ -16,11 +16,11 @@ object SpokenSentence {
             withTimeout(10_000) { while (!engine.available) delay(50) }
             val out = ByteArrayOutputStream()
             for (part in parts) {
-                if (out.size() > 0) out.write(ByteArray(2 * LIVE_MIC.sampleRate))
-                var frames: LiveFrames? = null
+                if (out.size() > 0) out.write(ByteArray(2 * SPEECH_PCM.sampleRate))
+                var frames: SpeechFrames? = null
                 FileSynthesizer(engine, { File(context.cacheDir, "car-speech") }).synthesize(part, null).collect { chunk ->
                     when (chunk) {
-                        is PcmChunk.Format -> frames = LiveFrames(chunk.format, LIVE_MIC.sampleRate)
+                        is PcmChunk.Format -> frames = SpeechFrames(chunk.format)
                         is PcmChunk.Data -> frames!!.accept(chunk.bytes) { out.write(it) }
                         is PcmChunk.Said -> Unit
                     }

@@ -162,7 +162,7 @@ object Disclosure {
     }
 
     /** [text] that [tool] brought in, as it may leave the phone. [around]: what it came with. */
-    internal fun withoutCodes(text: String, tool: Tool?, around: String = text): String {
+    private fun withoutCodes(text: String, tool: Tool?, around: String): String {
         val kind = tool?.outsideText ?: OutsideText.OTHER
         // On an app's screen a number by itself is mostly a price or a result.
         return if (kind.hasCodes) LoginCodes.hide(text, around, alone = kind == OutsideText.MESSAGE) else text

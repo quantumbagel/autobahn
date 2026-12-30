@@ -106,17 +106,14 @@ data class AssistantSettings(
     val onPhone: Set<PrivateData> = emptySet(),
     val webMode: SearchMode = SearchMode.OFF,
     val placesMode: SearchMode = SearchMode.OFF,
-    val geminiLive: Boolean = false,
-    val liveModel: String = "gemini-3.8-live",
-    val liveVoice: String = "Kore",
-    val liveFollowUps: Boolean = false,
-    val liveResearchAnswers: Boolean = false,
     /** Short sounds when Talk starts and stops listening, when it fails, and while it works on something. */
     val sounds: Boolean = true,
     /** The microphone opens by itself, once, for the answer to a question the assistant asked aloud. */
     val listenAfterQuestions: Boolean = true,
     /** The language to recognize speech in, as a tag; null: the phone's. */
     val speechLanguage: String? = null,
+    /** Talk listened through a voice service that Autobahn no longer has, and the person has not read that yet. */
+    val voiceServiceGone: Boolean = false,
 ) {
     fun granted(packageName: String, grant: Grant): Boolean = grants[packageName]?.contains(grant) == true
 
@@ -186,10 +183,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
                 "voice" to s.provider.voice,
                 "verbosity" to s.provider.verbosity.name.lowercase(),
             ),
-            "gemini_live" to s.geminiLive,
-            "live_model" to s.liveModel,
-            "live_voice" to s.liveVoice,
-            "live_follow_ups" to s.liveFollowUps,
             "sounds" to s.sounds,
             "listen_after_questions" to s.listenAfterQuestions,
             "speech_language" to s.speechLanguage,
@@ -230,25 +223,28 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         runCatching { kv.get(ON_PHONE + kind.name) }.fold({ it != null }, { true })
     }.toSet()
 
-    /**
-     * Duplex Talk won over Gemini Live. Whoever had it on gets Android speech, not another paid service they once chose. What
-     * is left of it says that its key is still to be removed ([dropDuplexKey]).
-     */
-    private fun endDuplex() {
-        if (kv.get(DUPLEX_PROVIDER).let { it != null && it != "OFF" }) {
-            kv.put(GEMINI_LIVE, "false")
-            kv.put(DUPLEX_PROVIDER, "OFF")
-        }
-        DUPLEX_SETUP.forEach { if (kv.get(it) != null) kv.put(it, null) }
+    /** Whoever used Gemini Live or duplex Talk gets Android speech, and is told so once ([AssistantSettings.voiceServiceGone]). */
+    private fun endOldVoices() {
+        if (kv.get(GEMINI_LIVE) == "true" || kv.get(DUPLEX) !in setOf(null, "OFF")) kv.put(VOICE_SERVICE_GONE, "true")
+        kv.keys().filter { it.startsWith("live.") || it.startsWith("duplex.") }.forEach { kv.put(it, null) }
     }
 
-    /** Asks once for [remove], which says whether the key of duplex Talk is verified gone, and again after a restart if not. */
-    internal fun dropDuplexKey(remove: () -> Boolean) {
-        if (kv.get(DUPLEX_PROVIDER) != null && remove()) kv.put(DUPLEX_PROVIDER, null)
+    /** The keys of those services may still be on this phone, sealed. */
+    internal val oldKeysLeft: Boolean get() = kv.get(OLD_KEYS_GONE) == null
+
+    /**
+     * Has the keys of those services removed, once: [remove] says whether the one of that name is verified gone, and as long as one
+     * is not, the next start tries again. Also where no setting says there was one: a key could be saved by itself. True if that
+     * changed anything.
+     */
+    internal fun dropOldKeys(remove: (String) -> Boolean): Boolean {
+        if (!oldKeysLeft || OLD_KEYS.map(remove).any { !it }) return false
+        kv.put(OLD_KEYS_GONE, "true")
+        return true
     }
 
     private fun load(): AssistantSettings {
-        endDuplex()
+        endOldVoices()
         return AssistantSettings(
             enabled = kv.get(ENABLED) == "true",
             provider = ProviderSettings(
@@ -268,14 +264,10 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             withdrawn = loadGrants(WITHDRAWN),
             asking = loadAsking(),
             onPhone = loadOnPhone(),
-            geminiLive = kv.get(GEMINI_LIVE) == "true",
-            liveModel = kv.get(LIVE_MODEL) ?: defaults.liveModel,
-            liveVoice = kv.get(LIVE_VOICE) ?: defaults.liveVoice,
-            liveFollowUps = kv.get(LIVE_FOLLOW_UPS) == "true",
-            liveResearchAnswers = kv.get(LIVE_RESEARCH_ANSWERS) == "true",
             sounds = kv.get(SOUNDS) != "false",
             listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
+            voiceServiceGone = kv.get(VOICE_SERVICE_GONE) == "true",
         )
     }
 
@@ -286,14 +278,10 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(STREAMING, s.provider.streaming.toString())
         kv.put(VOICE, s.provider.voice)
         kv.put(VERBOSITY, s.provider.verbosity.name)
-        kv.put(GEMINI_LIVE, s.geminiLive.toString())
-        kv.put(LIVE_MODEL, s.liveModel)
-        kv.put(LIVE_VOICE, s.liveVoice)
-        kv.put(LIVE_FOLLOW_UPS, s.liveFollowUps.toString())
-        kv.put(LIVE_RESEARCH_ANSWERS, s.liveResearchAnswers.toString())
         kv.put(SOUNDS, s.sounds.toString())
         kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
+        kv.put(VOICE_SERVICE_GONE, if (s.voiceServiceGone) "true" else null)
         kv.put("$SEARCH.mode", s.webMode.name)
         kv.put("$PLACES.mode", s.placesMode.name)
         kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
@@ -310,19 +298,16 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
     companion object {
         const val PREFS_NAME: String = "autobahn_assistant"
         const val EXPORT_FORMAT: Int = 1
-        private val defaults = AssistantSettings()
-        private const val GEMINI_LIVE = "live.enabled"
-        private const val LIVE_MODEL = "live.model"
-        private const val LIVE_VOICE = "live.voice"
-        private const val LIVE_FOLLOW_UPS = "live.follow_ups"
-        private const val LIVE_RESEARCH_ANSWERS = "live.research_answers"
         private const val SOUNDS = "talk.sounds"
         private const val LISTEN_AFTER_QUESTIONS = "talk.listen_after_questions"
         private const val SPEECH_LANGUAGE = "talk.language"
+        private const val VOICE_SERVICE_GONE = "talk.voice_service_gone"
 
-        /** Settings of duplex Talk, which Autobahn no longer has: the provider it was on for, or "OFF". */
-        private const val DUPLEX_PROVIDER = "duplex.provider"
-        private val DUPLEX_SETUP = listOf("duplex.endpoint", "duplex.model", "duplex.voice")
+        /** Of voice services Autobahn no longer has: whether one was in use, and the names their keys were kept under. */
+        private const val GEMINI_LIVE = "live.enabled"
+        private const val DUPLEX = "duplex.provider"
+        private val OLD_KEYS = listOf("gemini_live_key", "duplex_key")
+        private const val OLD_KEYS_GONE = "talk.old_keys_gone"
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"

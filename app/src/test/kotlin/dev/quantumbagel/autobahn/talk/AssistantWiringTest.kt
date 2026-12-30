@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretCipher
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
+import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
@@ -91,12 +92,21 @@ class AssistantWiringTest {
         override val poster: Poster = Poster { block -> scope.launch { block() } }
         val kv = InMemoryKeyValueStore()
 
-        /** Tries to remove the key of duplex Talk; only the last one succeeds. */
-        var duplexKeyRemovals = 0
+        /** The sealed keys by the names they are kept under. */
+        val sealed = HashMap<String, MemorySecrets>()
+
+        /** Starts of the app that tried to remove old keys. The first one fails. */
+        val removals = ArrayList<String>()
 
         override fun settings(): KeyValueStore = kv
-        override fun vault(field: CredentialField) = CredentialVault(MemorySecrets(), PlainCipher())
-        override fun removeDuplexKey() = ++duplexKeyRemovals == 2
+        override fun vault(field: CredentialField) = CredentialVault(sealed.getOrPut(field.name.lowercase()) { MemorySecrets() }, PlainCipher())
+        override fun removeOldKey(name: String): Boolean {
+            removals += name
+            if (removals.count { it == name } < 2) return false
+            sealed.remove(name)
+            return true
+        }
+
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = SpecialAccessState()
@@ -143,7 +153,7 @@ class AssistantWiringTest {
         }
     }
 
-    private class MemorySecrets : SecretStorage {
+    internal class MemorySecrets : SecretStorage {
         var bytes: ByteArray? = null
         override fun read(): ByteArray? = bytes
         override fun write(bytes: ByteArray) {
@@ -234,24 +244,35 @@ class AssistantWiringTest {
     }
 
     @Test
-    fun whoeverHadDuplexTalkGetsAndroidSpeechAndItsKeyIsRemovedOnce() = runTest {
-        val platform = CountingPlatform(backgroundScope)
-        // Gemini Live had been chosen before duplex Talk was, and duplex Talk won.
-        platform.kv.put("live.enabled", "true")
-        platform.kv.put("duplex.provider", "REALTIME")
-        platform.kv.put("duplex.endpoint", "wss://voice.example.test/v1/realtime")
-        platform.kv.put("duplex.model", "voice-x")
-        for (tries in listOf(1, 2, 2)) {
-            // Each a new start of the app. The first removal can't be verified, so the second start tries again.
-            val s = Setup(this, temp.newFolder().toPath(), platform = platform)
-            s.home.controller.start()
-            s.host.start()
-            runCurrent()
-            assertEquals(false, s.host.runtime.settings.value.settings.geminiLive)
-            assertEquals(tries, platform.duplexKeyRemovals)
-            assertEquals(emptyList<String>(), platform.created)
+    fun whoeverUsedAVoiceServiceGetsAndroidSpeechIsToldOnceAndOnlyItsKeyGoes() = runTest {
+        for (used in listOf("live.enabled" to "true", "duplex.provider" to "REALTIME", null)) {
+            val platform = CountingPlatform(backgroundScope)
+            // Every settings file has these. A key could be saved without using it.
+            platform.kv.put("live.enabled", "false")
+            platform.kv.put("live.model", "voice-x")
+            platform.kv.put("duplex.provider", "OFF")
+            used?.let { (key, value) -> platform.kv.put(key, value) }
+            // The same key for both, as Google lets people have it.
+            platform.vault(CredentialField.PROVIDER_KEY).set(RIG_KEY)
+            platform.sealed["gemini_live_key"] = MemorySecrets().also { CredentialVault(it, PlainCipher()).set(RIG_KEY) }
+            for (start in 1..3) {
+                val s = Setup(this, temp.newFolder().toPath(), platform = platform)
+                s.home.controller.start()
+                s.host.start()
+                runCurrent()
+                val now = s.host.runtime.settings.value
+                assertEquals("$used, start $start", used != null && start < 3, now.settings.voiceServiceGone)
+                assertEquals("$used, start $start", start == 1, now.oldKeysLeft)
+                assertTrue(now.credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured)
+                assertEquals(emptyList<String>(), platform.created)
+                if (start == 2) s.host.runtime.onSettingsIntent(SettingsIntent.VoiceServiceGoneRead)
+                runCurrent()
+            }
+            assertEquals("asked for again only until it worked", 2, platform.removals.count { it == "gemini_live_key" })
+            assertEquals(2, platform.removals.count { it == "duplex_key" })
+            assertNull(platform.sealed["gemini_live_key"])
+            assertEquals(emptyList<String>(), platform.kv.keys().filter { it.startsWith("live") || it.startsWith("duplex") })
         }
-        assertEquals(emptyList<String>(), platform.kv.keys().filter { it.startsWith("duplex") })
     }
 
     @Test

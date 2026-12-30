@@ -132,7 +132,7 @@ class PipedPcmRecognizer(
     override fun start(audio: Flow<ByteArray>, format: PcmFormat, listener: SpeechInputListener) {
         cancel()
         if (platform == null || mode == RecognitionMode.UNAVAILABLE) return listener.onError(SpeechError.UNAVAILABLE)
-        val c = Capture(platform, audio, LiveFrames(format, LIVE_MIC.sampleRate), listener)
+        val c = Capture(platform, audio, SpeechFrames(format), listener)
         capture = c
         try {
             c.listen()
@@ -155,7 +155,7 @@ class PipedPcmRecognizer(
     private inner class Capture(
         private val platform: SuppliedAudioPlatform,
         audio: Flow<ByteArray>,
-        private val frames: LiveFrames,
+        private val frames: SpeechFrames,
         private val listener: SpeechInputListener,
     ) {
         /** Everything since the microphone opened, for each recognizer from the start. Null: that was all. */
@@ -165,7 +165,7 @@ class PipedPcmRecognizer(
         private var ready = false
 
         private suspend fun hear(audio: Flow<ByteArray>) {
-            val pointer = EndPointer(PAUSE_MS)
+            val pointer = EndPointer()
             val ended = withTimeoutOrNull(LONGEST_MS) {
                 audio.takeWhile { chunk ->
                     frames.accept(chunk) {
@@ -182,7 +182,7 @@ class PipedPcmRecognizer(
         fun listen() {
             val s = Session(mode, platform.pipe())
             s.listening = try {
-                platform.listen(s.mode, s.pipe, LIVE_MIC, s)
+                platform.listen(s.mode, s.pipe, SPEECH_PCM, s)
             } catch (e: Exception) {
                 s.pipe.closeWrite()
                 s.pipe.closeRead()
@@ -347,9 +347,6 @@ class PipedPcmRecognizer(
     }
 
     private companion object {
-        /** Longer than Gemini Live's: someone looking for the rest of a name is not done. Pressing Talk ends it at once. */
-        const val PAUSE_MS = 1_500
-
         /** From the microphone opening to the end of the request. */
         const val LONGEST_MS = 30_000L
 

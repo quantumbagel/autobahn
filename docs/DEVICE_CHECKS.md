@@ -271,9 +271,9 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
     on a short display and with large text, check that the recording controls and the whole confirmation are reachable
     by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
-12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Gemini Live sends
-    microphone audio to Google. Cover quiet, road noise, a change in noise, pauses inside names and a passenger talking,
-    in Gemini Live and with Android speech in the car. Record false starts and cut-off words.
+12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: the phone's installed speech service may
+    use its own servers. In the car, cover quiet, road noise, a change in noise, pauses inside names and a passenger talking.
+    Record false starts and cut-off words.
 13. **What Talk sounds like.** On the phone, then with a car or head unit. Repeat 1 and 2 with music playing.
     1. Ask something that takes a few seconds, such as a search. After 1.5 s a soft note repeats every 2 s, and ends as the reply starts. The
        music gets quieter once, not with every note.
@@ -288,7 +288,9 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
     do nothing, start music, press Talk and speak, have a message read, call the phone. It must never talk into Talk or the call, and comes after them.
     Press Talk while it speaks: it stops for good. Repeat the first two with a car or head unit.
 16. **Live cost and time.** Set a spending limit first, then see
-    [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
+    [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live). Only on a phone where Gemini Live was in use before the update: open Settings, Assistant.
+    It must say once that the voice service is gone and its key was deleted, Talk must work, and
+    `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` must list no `vault-gemini_live_key.bin`.
 
 17. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. No service has
     been tried live. Set a spending limit first.

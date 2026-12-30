@@ -45,8 +45,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     // MediaBrowserCompat / MediaControllerCompat: the only public client API with search().
     implementation(libs.androidx.media)
-    // Android has no public WebSocket client; Gemini Live needs a full-duplex TLS upgrade with custom headers.
-    implementation(libs.okhttp)
     constraints {
         implementation(libs.androidx.collection) {
             because("Use the cached collection version for offline builds")

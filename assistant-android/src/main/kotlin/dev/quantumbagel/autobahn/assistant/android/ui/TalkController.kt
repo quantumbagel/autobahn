@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
-import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
@@ -38,7 +37,6 @@ class TalkController(
     val state: StateFlow<TalkUiState> = mutable.asStateFlow()
     private val watchers = ArrayList<Job>()
     private val subscriptions = ArrayList<Subscription>()
-    private var liveMic = false
 
     /** The microphone as last seen here, and the next entry's id then: a capture that ends without words adds none. */
     private var lastMic = MicState.OFF
@@ -47,40 +45,9 @@ class TalkController(
     /** The person, or something they did, ended this capture: that nothing was heard is no news. */
     private var released = false
 
-    /** [live]: Gemini Live, not Android's recognizer. */
-    internal fun voiceMode(live: Boolean) {
-        if (mutable.value.geminiLive == live) return
-        mutable.update { it.copy(geminiLive = live, notice = null, micProblem = null) }
-    }
-
-    internal fun liveState(mic: MicState, working: Boolean) {
-        liveMic = true
-        mutable.update {
-            val missed = it.notice?.takeIf { n -> n == TalkNotice.WORKFLOW_NOT_SENT && mic != MicState.HEARING_SPEECH && !working }
-            it.copy(mic = mic, agentWorking = working, notice = missed, micProblem = null, failure = null)
-        }
-    }
-
     /** [state] with the microphone as it is at this moment, which [state] by itself hears of a little later. */
     internal fun settled(): TalkUiState =
-        mutable.updateAndGet { if (liveMic) it else it.copy(mic = session.mic?.state?.value ?: it.mic) }
-
-    /** About a conversation that goes on: its next state replaces this. */
-    internal fun liveNotice(notice: TalkNotice) = mutable.update { it.copy(notice = notice) }
-
-    internal fun liveText(input: String, output: String) {
-        mutable.update { TalkReducer.liveTranscript(it, input, output) }
-    }
-
-    internal fun liveEnded(notice: TalkNotice?, problem: AudioProblem?) {
-        liveMic = false
-        mutable.update {
-            it.copy(
-                mic = if (notice != null || problem != null) MicState.ERROR else MicState.OFF,
-                agentWorking = false, notice = notice, micProblem = problem, busy = session.busy,
-            )
-        }
-    }
+        mutable.updateAndGet { it.copy(mic = session.mic?.state?.value ?: it.mic) }
 
     init {
         // Added listeners, so the session's single onTurn / onReplyText slots stay free for the app.
@@ -113,7 +80,6 @@ class TalkController(
             watchers += scope.launch {
                 mic.state.collect { m ->
                     val silent = nothingHeard(m)
-                    if (liveMic) return@collect
                     // The recognizer in use can change (an on-device one without the language falls back): restate it.
                     mutable.update {
                         it.copy(
@@ -121,7 +87,7 @@ class TalkController(
                             micProblem = audio?.problem?.value ?: it.micProblem,
                             recognition = audio?.recognition ?: it.recognition,
                             notice = when {
-                                silent -> TalkNotice.LIVE_NO_SPEECH
+                                silent -> TalkNotice.NOTHING_HEARD
                                 m == MicState.REQUESTING || m == MicState.MUTED_BY_POLICY -> it.notice?.takeUnless { n -> n.passing }
                                 else -> it.notice
                             },
@@ -133,7 +99,6 @@ class TalkController(
         audio?.let { a ->
             watchers += scope.launch {
                 a.problem.collect { p ->
-                    if (liveMic) return@collect
                     mutable.update {
                         it.copy(
                             micProblem = p,

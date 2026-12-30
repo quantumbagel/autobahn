@@ -102,8 +102,8 @@ data class TurnOutcome(
     val cancelCause: CancelCause? = null,
     /** Set when the provider request failed (or the turn's time bound ended it): what failed, typed. */
     val failure: TurnFailure? = null,
-    /** Safe to send back to a voice service instead of a local workflow's name, input or actions. */
-    val workflowNotice: String? = null,
+    /** It was a command about the saved workflows, or ran one of them. */
+    val workflowCommand: Boolean = false,
 )
 
 /**

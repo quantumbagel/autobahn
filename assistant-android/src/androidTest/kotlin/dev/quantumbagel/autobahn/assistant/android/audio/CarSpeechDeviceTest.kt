@@ -117,7 +117,7 @@ class CarSpeechDeviceTest {
                 closedAt.complete(SystemClock.elapsedRealtime())
             }
         }
-        recognizer.start(microphone, LIVE_MIC, object : SpeechInputListener {
+        recognizer.start(microphone, SPEECH_PCM, object : SpeechInputListener {
             override fun onReady() = Unit
             override fun onSpeechBegin() = Unit
             override fun onResult(text: String, others: List<String>) = done("words", text)

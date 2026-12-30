@@ -93,7 +93,6 @@ internal fun AboutPage() {
             R.string.thirdparty_kotlin,
             R.string.thirdparty_coroutines,
             R.string.thirdparty_serialization,
-            R.string.info_thirdparty_okhttp,
             R.string.info_thirdparty_others,
         ).forEach { GroupRow(stringResource(it), detail = apache) }
         GroupRow(stringResource(R.string.thirdparty_shizuku), detail = stringResource(R.string.thirdparty_mit))

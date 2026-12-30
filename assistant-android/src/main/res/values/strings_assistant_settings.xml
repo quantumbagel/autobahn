@@ -6,7 +6,6 @@
     <string name="assistant_ui_provider_summary">%1$s · %2$s</string>
     <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
     <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
-    <string name="assistant_ui_live_summary">Gemini Live: Google hears you while Talk listens</string>
     <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
     <string name="assistant_ui_search_needs_setup">needs setup</string>
     <string name="assistant_ui_access_waiting">On, but not allowed in Android yet</string>
@@ -20,15 +19,14 @@
     <string name="assistant_ui_need_key">Enter a key to continue.</string>
     <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. After that, your requests and what’s needed to answer them, like your layout and saved memories, go there too.</string>
 
-    <!-- Voice: each choice says who hears it before it is pressed -->
+    <!-- Once, for people whose voice service (Gemini Live or duplex Talk) went away. The key line says how far that is. -->
+    <string name="assistant_voice_gone">The voice service you used is no longer part of Autobahn. Talk now listens with Android speech, and your provider answers.</string>
+    <string name="assistant_voice_gone_key">Its key was deleted from this phone.</string>
+    <string name="assistant_voice_gone_key_left">Its key couldn’t be deleted yet. Autobahn tries again the next time it starts.</string>
+
+    <!-- Voice -->
+    <string name="assistant_settings_voice_detail">Listening, language, reply voice and sounds</string>
     <string name="assistant_ui_voice_how">How Talk listens</string>
-    <string name="assistant_ui_voice_not_used">Not in use yet. Talk still uses: %1$s.</string>
-    <string name="assistant_ui_use_android">Use Android speech</string>
-    <string name="assistant_ui_use_live">Use Gemini Live</string>
-    <string name="assistant_ui_use_live_first">Save a Google key first.</string>
-    <string name="assistant_ui_live_sends">Everything your microphone picks up while Talk listens goes to Google, including people and sounds around you.</string>
-    <string name="assistant_ui_live_resume">Google keeps the conversation for a time it decides, so that a dropped connection can continue.</string>
-    <string name="assistant_ui_model_and_voice">Model and voice</string>
     <string name="assistant_ui_replies">Replies</string>
     <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
     <string name="assistant_ui_voice_only_default">No other voices found yet.</string>

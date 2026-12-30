@@ -4,17 +4,7 @@ package dev.quantumbagel.autobahn.assistant.android
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
-import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
-import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
-import dev.quantumbagel.autobahn.assistant.android.live.LiveConversation
-import dev.quantumbagel.autobahn.assistant.android.live.TalkWire
-import kotlinx.serialization.json.JsonObject
-import dev.quantumbagel.autobahn.assistant.android.live.liveInstruction
-import dev.quantumbagel.autobahn.assistant.android.live.SessionActions
-import dev.quantumbagel.autobahn.assistant.android.live.connectGemini
-import dev.quantumbagel.autobahn.assistant.android.settings.liveConfigured
 import dev.quantumbagel.autobahn.assistant.android.settings.ModelPageAction
-import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
@@ -127,7 +117,6 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -313,8 +302,8 @@ interface AssistantPlatform {
 
     fun vault(field: CredentialField): CredentialVault
 
-    /** Destroys the key of duplex Talk, which Autobahn no longer has, without opening it. True once it is verified gone. */
-    fun removeDuplexKey(): Boolean = true
+    /** Destroys the key kept as [name] for a voice service Autobahn no longer has, without opening it. True once it is verified gone. */
+    fun removeOldKey(name: String): Boolean = true
 
     fun preferences(): PreferenceStore
 
@@ -338,8 +327,6 @@ interface AssistantPlatform {
     fun pages(): PageFetcher = PageFetcher { throw java.net.UnknownHostException() }
 
     fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort
-
-    fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm? = null
 
     fun carAudio(seam: CarAudioSeam, permission: () -> MicPermissionRequester?, scope: CoroutineScope): ManagedAudioPort
 
@@ -391,17 +378,11 @@ interface AssistantPlatform {
     fun sounds(car: CarAudioSeam?): TalkSounds = TalkSounds.NONE
 }
 
-/** After Gemini could not be reached, Talk uses Android's recognizer at once for this long. */
-private const val WITHOUT_LIVE_MS = 60_000L
-
 /** The microphone doesn't wait longer than this for the names of the kept places. */
 private const val NAMES_MS = 300L
 
 /** A longer name isn't said in full. */
 private const val MAX_NAME = 40
-
-/** A press that found Gemini out of reach within this time goes on without it, instead of asking for another press. */
-private const val SAME_PRESS_MS = 5_000L
 
 /** The live assistant: built when switched on, closed when switched off. */
 private class Live(
@@ -424,15 +405,7 @@ private class Live(
  * made on the main thread by the platform's wrappers. So the effect of a call is visible once that dispatcher ran it,
  * not when the call returns. Pass a scope whose dispatcher is the one `:core`'s editor runs on (it is not thread-safe).
  */
-class AssistantRuntime internal constructor(
-    private val platform: AssistantPlatform,
-    scope: CoroutineScope,
-    private val deps: AssistantDeps,
-    private val connectVoice: (CredentialVault, String, String, String, List<JsonObject>, String?) -> TalkWire,
-) {
-    constructor(platform: AssistantPlatform, scope: CoroutineScope, deps: AssistantDeps) :
-            this(platform, scope, deps, connectVoice = ::connectGemini)
-
+class AssistantRuntime(private val platform: AssistantPlatform, scope: CoroutineScope, private val deps: AssistantDeps) {
     private val serial: CoroutineDispatcher =
         (scope.coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher
             ?: Dispatchers.Default).limitedParallelism(1)
@@ -456,16 +429,6 @@ class AssistantRuntime internal constructor(
     private val talkFlow = MutableStateFlow(off.value)
     private var live: Live? = null
     private var liveWatch: Job? = null
-    private var conversation: LiveConversation? = null
-
-    /** The last capture of a conversation that ended: its microphone is released a little later. */
-    private var recorded: Job? = null
-
-    /** Gemini could not be reached: Talk uses Android's recognizer, and says so, until this job ends. */
-    private var withoutLive: Job? = null
-
-    /** Clock time of the last press of Talk in Live mode. */
-    private var pressedAt = 0L
     private var applied = store.state.value
     private var policyMuted = false
     private var permissions: AppPermissions? = null
@@ -518,7 +481,7 @@ class AssistantRuntime internal constructor(
         platform.bindCalls(deps.calling)
         confined {
             apply(store.state.value)
-            store.dropDuplexKey(platform::removeDuplexKey)
+            if (store.dropOldKeys(platform::removeOldKey)) settingsController.refresh()
         }
     }
 
@@ -559,13 +522,13 @@ class AssistantRuntime internal constructor(
      * by Stop, also when its press or its Close was not acted on yet. Returns once Talk's microphone is closed and [talk]
      * says so.
      */
-    suspend fun quiet() = withContext(serial) {
-        live?.let { l ->
+    suspend fun quiet() {
+        withContext(serial) {
+            val l = live ?: return@withContext
             // A question that waits makes no sound, and is not what the person stopped.
             if (l.talk.settled().mic !in TalkController.IDLE && !l.session.leaveQuestion()) talkIntent(TalkIntent.Stop)
             talkFlow.value = l.talk.settled()
         }
-        (conversation?.recording ?: recorded)?.join()
     }
 
     private fun talkIntent(intent: TalkIntent) {
@@ -577,119 +540,24 @@ class AssistantRuntime internal constructor(
             talkFlow.value = off.value
             return
         }
-        if (intent == TalkIntent.Talk && store.state.value.geminiLive) {
-            if (l.session.pendingConfirmations > 0 && conversation == null) l.talk.onIntent(intent) else talkLive(l)
-            return
-        }
-        if (l.session.pendingConfirmations > 0 && (intent is TalkIntent.Send || intent is TalkIntent.Pick || intent is TalkIntent.Press)) {
-            // The controller refuses queued input while a question waits. Closing Live first would cancel
-            // that question and let the same input replace it instead.
-            l.talk.onIntent(intent)
-            return
-        }
-        when (intent) {
-            TalkIntent.Stop, TalkIntent.End, TalkIntent.Close, TalkIntent.Rest, is TalkIntent.Send, is TalkIntent.Pick,
-            is TalkIntent.Press -> conversation?.close()
-            else -> Unit
-        }
         l.talk.onIntent(intent)
-    }
-
-    private fun talkLive(l: Live) {
-        if (!deps.captureAllowed() || policyMuted) return
-        pressedAt = deps.clock.nowMillis()
-        conversation?.let { it.press(); return }
-        if (withoutLive != null) return talkWithoutLive(l)
-        if (availability() != TalkAvailability.READY || !settings.value.liveConfigured) {
-            return l.talk.liveEnded(TalkNotice.LIVE_SETUP, null)
-        }
-        val settings = store.state.value
-        val car = deps.useCarAudio()
-        val seam =
-            if (car) deps.carAudio() ?: return l.talk.liveEnded(null, AudioProblem.CAR_MICROPHONE_REFUSED) else null
-        val pcm = runCatching { platform.livePcm(deps.micPermission, seam) }.getOrNull()
-            ?: return l.talk.liveEnded(TalkNotice.LIVE_AUDIO, null)
-        // A task an earlier conversation left running goes on.
-        l.session.prepareLiveAudio()
-        val actions = SessionActions(l.session, settings.liveResearchAnswers)
-        val key = vaults.getValue(CredentialField.GEMINI_LIVE_KEY)
-        lateinit var current: LiveConversation
-        current = LiveConversation(
-            scope, pcm,
-            connect = { handle ->
-                val instruction = liveInstruction(hereAndNow(), store.state.value.provider.verbosity)
-                connectVoice(key, settings.liveModel, settings.liveVoice, instruction, actions.declarations, handle)
-            },
-            actions = actions,
-            allowed = {
-                conversation === current && live === l && !policyMuted && deps.captureAllowed() &&
-                        deps.useCarAudio() == car && key.isConfigured && availability() == TalkAvailability.READY
-            },
-            followUps = settings.liveFollowUps,
-            state = l.talk::liveState,
-            transcript = l.talk::liveText,
-            ended = { notice, problem ->
-                if (conversation === current) {
-                    conversation = null
-                    recorded = current.recording ?: recorded
-                    l.talk.liveEnded(notice, problem)
-                    if (notice == TalkNotice.LIVE_UNREACHABLE) {
-                        goWithoutLive(l)
-                        // Still the same press for the person; after a longer wait it takes another one.
-                        if (deps.clock.nowMillis() - pressedAt <= SAME_PRESS_MS) talkWithoutLive(l) else pcm.failed()
-                    }
-                }
-            },
-            notify = l.talk::liveNotice,
-            free = deps.freeMicrophone,
-        )
-        conversation = current
-        current.start()
-    }
-
-    /** Android's recognizer and the task agent instead; the session runs simple commands itself if that is out of reach too. */
-    private fun talkWithoutLive(l: Live) {
-        l.talk.onIntent(TalkIntent.Talk)
-        l.talk.liveNotice(TalkNotice.LIVE_UNREACHABLE)
-    }
-
-    private fun goWithoutLive(l: Live) {
-        backToLive()
-        // Before the microphone opens the surface says who hears it.
-        l.talk.voiceMode(false)
-        withoutLive = scope.launch {
-            delay(WITHOUT_LIVE_MS)
-            while (l.session.mic?.state?.value.let { it != null && it != MicState.OFF && it != MicState.ERROR }) delay(1_000)
-            withoutLive = null
-            l.talk.voiceMode(store.state.value.geminiLive)
-        }
-    }
-
-    private fun backToLive() {
-        withoutLive?.cancel()
-        withoutLive = null
     }
 
     fun onSettingsIntent(intent: SettingsIntent) = confined {
         val action = (intent as? ModelPageAction)?.action ?: intent
-        if (action is SettingsIntent.SetCredential || action is SettingsIntent.RemoveCredential) conversation?.close()
-        // Previous requests and replies may quote a preference, screen text or what stays on the phone now. Drop both conversation histories
+        // Previous requests and replies may quote a preference, screen text or what stays on the phone now. Drop the conversation
         // before the change so an in-flight response cannot put it back on the next provider request.
         if (action is SettingsIntent.EditMemory || action is SettingsIntent.ForgetMemory ||
             action == SettingsIntent.ForgetAllMemory ||
             (action is SettingsIntent.SetGrant && !action.on && action.grant == Grant.SHARE_SCREEN) ||
             (action is SettingsIntent.SetSharing && !action.on)
-        ) {
-            conversation?.close()
-            live?.talk?.onIntent(TalkIntent.End)
-        }
+        ) live?.talk?.onIntent(TalkIntent.End)
         settingsController.onIntent(intent)
     }
 
     /** The car link dropped / came back. Reconnect reopens nothing. */
     fun onDisconnect() = confined {
         settingsController.cancelProbe()
-        conversation?.close()
         live?.session?.onDisconnect()
     }
 
@@ -698,7 +566,6 @@ class AssistantRuntime internal constructor(
      * own screen): a pending or open capture is released; the turn and the conversation stay. Nothing reopens it.
      */
     fun onTalkHidden() = confined {
-        conversation?.close()
         live?.talk?.hidden()
         live?.session?.releaseCapture()
     }
@@ -708,13 +575,11 @@ class AssistantRuntime internal constructor(
     /** A phone call, the driving policy or a setting forbids the microphone now. */
     fun setMicMutedByPolicy(muted: Boolean) = confined {
         policyMuted = muted
-        if (muted) conversation?.close()
         live?.session?.mic?.setPolicyMuted(muted)
     }
 
     /** The app saw RECORD_AUDIO disappear (check on resume). */
     fun onMicPermissionRevoked() = confined {
-        conversation?.close(problem = AudioProblem.PERMISSION_REVOKED)
         live?.audio?.onPermissionRevoked()
     }
 
@@ -730,13 +595,10 @@ class AssistantRuntime internal constructor(
     /**
      * The next request may come from another display. [switch] decides that in turn with the intents, so that a Stop sent just
      * before counts: it is told whether a question waits, and returns true if it went to the other display. [tapped] is the window
-     * last tapped there. A voice conversation then ends with the turn, or Talk pressed on the other display would only stop the one
-     * that was open on this.
+     * last tapped there.
      */
     fun onDisplayChanged(tapped: () -> PaneId?, switch: (questionWaits: Boolean) -> Boolean) = confined {
-        if (!switch(live?.talk?.state?.value?.confirmation != null)) return@confined
-        conversation?.close()
-        live?.session?.displayChanged(tapped())
+        if (switch(live?.talk?.state?.value?.confirmation != null)) live?.session?.displayChanged(tapped())
     }
 
     /** An app was installed, updated or removed: the next question about apps is answered from a new list. */
@@ -754,8 +616,7 @@ class AssistantRuntime internal constructor(
     }
 
     /** True when the live audio port, if any, has no capture open or armed (for checks and tests). */
-    val audioClosed: Boolean
-        get() = conversation?.capturing != true && live?.audio?.captureClosed != false
+    val audioClosed: Boolean get() = live?.audio?.captureClosed != false
 
     private fun availability(s: AssistantSettings = store.state.value): TalkAvailability = when {
         !s.enabled -> TalkAvailability.OFF
@@ -767,22 +628,14 @@ class AssistantRuntime internal constructor(
         val old = applied
         applied = s
         val taskChanged = s.provider.endpoint != old.provider.endpoint || s.provider.model != old.provider.model
-        val voiceChanged = s.geminiLive != old.geminiLive || s.liveVoice != old.liveVoice ||
-                s.liveModel != old.liveModel || s.liveFollowUps != old.liveFollowUps ||
-                s.liveResearchAnswers != old.liveResearchAnswers
-        if (taskChanged || s.provider.streaming != old.provider.streaming || voiceChanged) {
-            conversation?.close()
-            // Do not carry chat history or a pending action to a newly selected endpoint.
-            if (taskChanged) live?.talk?.onIntent(TalkIntent.End)
-            else live?.talk?.onIntent(TalkIntent.Stop)
-        }
+        // Do not carry chat history or a pending action to a newly selected endpoint.
+        if (taskChanged) live?.talk?.onIntent(TalkIntent.End)
+        else if (s.provider.streaming != old.provider.streaming) live?.talk?.onIntent(TalkIntent.Stop)
         if (!s.enabled) {
             stopLive()
             return
         }
         val l = live ?: startLive() ?: return
-        if (s.geminiLive != old.geminiLive) backToLive()
-        l.talk.voiceMode(s.geminiLive && withoutLive == null)
         l.session.localFirst = true
         l.session.settings = s.provider.reply
         l.talk.refresh()
@@ -933,10 +786,7 @@ class AssistantRuntime internal constructor(
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)
         lateinit var talk: TalkController
         val confirmations = UiConfirmationPort(lost = deps.questionLost) { c ->
-            val new = c != null && c.id != talk.state.value.confirmation?.id
             talk.confirmationChanged(c)
-            // What goes ahead by itself is no question, and its answer would come too late.
-            if (new && !c.goes) conversation?.question(c.kind)
         }
         val provider = chatProvider()
         val session = AssistantSession(
@@ -947,11 +797,9 @@ class AssistantRuntime internal constructor(
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
             day = deps.day,
         )
-        session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
+        session.addTurnListener { if (it.workflowCommand) settingsController.refresh() }
         sessionRef = session
-        session.mic?.captureAllowed = {
-            (!store.state.value.geminiLive || withoutLive != null) && deps.captureAllowed()
-        }
+        session.mic?.captureAllowed = deps.captureAllowed
         session.mic?.listensAfterQuestions = { store.state.value.listenAfterQuestions }
         if (policyMuted) session.mic?.setPolicyMuted(true)
         audio.events = { e -> session.mic?.onAudio(e) }
@@ -1007,8 +855,6 @@ class AssistantRuntime internal constructor(
     }
 
     private fun stopLive() {
-        conversation?.close()
-        backToLive()
         val l = live ?: run {
             talkFlow.value = off.value
             return

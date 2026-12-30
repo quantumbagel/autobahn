@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.Asker
 import dev.quantumbagel.autobahn.assistant.gate.Provenance
 import dev.quantumbagel.autobahn.assistant.gate.Grant
-import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -184,9 +183,6 @@ class AssistantSession(
         workflows, dashboard, apps, runner,
         knownContent = { resolver.resolve(RefKind.CONTENT, it) !is Resolution.Invalid },
     )
-    private val liveControls = if (limits.maxToolCallsPerTurn > 0) {
-        LiveControl.supported(registry, apps != null, dashboard != null)
-    } else emptyList()
     private val history = ArrayList<ModelMessage>()
     private var conversation = 1L
     private var generation = 0L
@@ -233,9 +229,6 @@ class AssistantSession(
 
     /** Null unless a recording is armed; no workflow names or speech belong in the status indicator. */
     val recordedSteps: StateFlow<Int?> get() = workflow.recordedSteps
-
-    /** True for local workflow commands and malformed attempts that must not be routed to other tools. */
-    fun concernsWorkflow(text: String): Boolean = workflow.concerns(text)
 
     private val replyTextListeners = Listeners<String>()
     private val turnListeners = Listeners<TurnOutcome>()
@@ -292,18 +285,13 @@ class AssistantSession(
         taskScope.coroutineContext[Job]?.cancel()
     }
 
-    private enum class Origin { LOCAL, AGENT, DIRECT }
-
-    private inner class Task(
-        val generation: Long, val turnId: Long, val input: UserInput, val conversation: Long, val origin: Origin,
-    ) {
+    private inner class Task(val generation: Long, val turnId: Long, val input: UserInput, val conversation: Long) {
         lateinit var job: Deferred<TurnOutcome>
         val stopped = CompletableDeferred<CancelCause>()
         var cancelCause: CancelCause? = null
         val errand = Errand(
             turnId, requestPrefix(conversation, turnId), input.text, selectionContext, resolver, clock,
             quiet = if (media != null && PlayIntent.forbidden(input.text)) PlaybackWatch(media, permissions, player) else null,
-            exactApps = origin == Origin.DIRECT,
         ) { isCurrent(this) }
         val executions: List<ToolExecution> get() = errand.executions
         val requestsPage = WEB_DESTINATION.containsMatchIn(input.text)
@@ -313,7 +301,7 @@ class AssistantSession(
         var operatedApp = false
             set(value) {
                 field = value
-                if (value && origin == Origin.LOCAL) mic?.takesLong()
+                if (value) mic?.takesLong()
             }
 
         /** The model's answer after the turn's budget was used up. */
@@ -352,13 +340,13 @@ class AssistantSession(
         val startedIn = epoch
         return scope.launch {
             val said = if (startedIn == epoch) input() else null
-            if (said != null && startedIn == epoch) submit(said, Origin.LOCAL, leaving) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
+            if (said != null && startedIn == epoch) submit(said, leaving) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
         }
     }
 
     /** What the person said, by the names of what is here: their apps, saved layouts and kept places ([Guesses]). */
     private suspend fun heard(guesses: List<String>): String {
-        if (guesses.size < 2 || concernsWorkflow(guesses.first())) return guesses.first()
+        if (guesses.size < 2 || workflow.concerns(guesses.first())) return guesses.first()
         val names = apps?.installed().orEmpty().map { setOf(it.label) } +
                 dashboard?.editor?.namedScreens.orEmpty().map { setOf(it) } +
                 keptPlaces().map { setOf(it.name, it.name.substringBefore(',')) + it.also }
@@ -386,29 +374,24 @@ class AssistantSession(
     }
 
     /** Runs one turn to its end and returns the outcome. A turn already running is interrupted first. */
-    suspend fun submit(input: UserInput): TurnOutcome = submit(input, Origin.LOCAL)
+    suspend fun submit(input: UserInput): TurnOutcome = submit(input, leaving = false)
 
-    /** A delegated speech turn. The caller owns capture and playback; this isn't a local transcript. */
-    suspend fun submitAgentTask(text: String): TurnOutcome = submit(UserInput.Speech(text), Origin.AGENT)
-
-    private suspend fun submit(input: UserInput, origin: Origin, leaving: Boolean = false): TurnOutcome {
-        if (origin == Origin.LOCAL && input.mode == InputMode.SPEECH) transcriptListeners.emit(input.text)
+    private suspend fun submit(input: UserInput, leaving: Boolean): TurnOutcome {
+        if (input.mode == InputMode.SPEECH) transcriptListeners.emit(input.text)
         // Read before this input cancels what it may be about.
         val pendingAnswer = pendingClarification != null || gate.pendingConfirmations > 0
         val answersQuestion = pendingAnswer || (history.lastOrNull() as? ModelMessage.Assistant)?.text?.contains('?') == true
         val afterCutShort = busy || lastOutcome?.cancelCause != null
         cancel(CancelCause.NEW_INPUT)
-        if (origin == Origin.LOCAL) {
-            mic?.interruptReply()
-            if (input.mode == InputMode.TYPED) {
-                // A typed replacement must not leave recognition armed to submit a second, stale turn.
-                mic?.releaseCapture()
-                mic?.thinking()
-            }
+        mic?.interruptReply()
+        if (input.mode == InputMode.TYPED) {
+            // A typed replacement must not leave recognition armed to submit a second, stale turn.
+            mic?.releaseCapture()
+            mic?.thinking()
         }
         metrics.count(if (input.mode == InputMode.SPEECH) Counter.TURNS_SPEECH else Counter.TURNS_TYPED)
         pendingClarification = null
-        val task = Task(++generation, ++turns, input, conversation, origin)
+        val task = Task(++generation, ++turns, input, conversation)
         task.pendingAnswer = pendingAnswer
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
@@ -417,7 +400,7 @@ class AssistantSession(
         val outcome = runTask(task, ::runTurn)
         lastOutcome = outcome
         // A turn ended by its own time bound is not replaced by anything: it must leave "thinking" like a failure.
-        if (origin == Origin.LOCAL && (outcome.cancelCause == null || outcome.cancelCause == CancelCause.TIMEOUT)) {
+        if (outcome.cancelCause == null || outcome.cancelCause == CancelCause.TIMEOUT) {
             val failure = outcome.failure
             // A failed voice turn says briefly what failed instead of ending in silence; the screen shows more.
             val words = when {
@@ -429,7 +412,7 @@ class AssistantSession(
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
             mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left, asks = asks(outcome, words))
-        } else if (origin == Origin.LOCAL && outcome.cancelCause == CancelCause.PERMISSION_LOST) {
+        } else if (outcome.cancelCause == CancelCause.PERMISSION_LOST) {
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
         }
@@ -467,55 +450,6 @@ class AssistantSession(
         .map { if (it.onPhone) OnPhone.told(listOf(it)) else it.result.message }
         .distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
 
-    fun liveDirectDeclarations(): List<JsonObject> = liveControls
-        .filter { gate.availability(it.tool) is Availability.Available }
-        .map { it.declaration() }
-
-    /**
-     * One observed tool call, never a chat message. A status word and Autobahn's own sentence about it ([PlainResults])
-     * cross the Live boundary; with [shareNames] the sentence the person sees does, which can name an app or a layout.
-     * [said] is what the recognizer heard the person say, which decides what they asked for (to play, for one).
-     */
-    suspend fun liveDirect(
-        name: String,
-        args: JsonObject,
-        said: String = "",
-        shareNames: Boolean = false,
-    ): JsonObject {
-        if (busy || pendingConfirmations > 0) return obj("status" to "busy")
-        if (concernsWorkflow(said)) return obj("status" to "not_permitted")
-        val control = liveControls.firstOrNull { it.name == name } ?: return obj("status" to "unsupported")
-        val call = control.request(args) ?: run {
-            metrics.count(Counter.MALFORMED_TOOL_CALLS)
-            return obj("status" to "invalid")
-        }
-        // A model's arguments are not the person's words and cannot establish consent to play.
-        val task = Task(++generation, ++turns, UserInput.Speech(said), conversation, Origin.DIRECT)
-        val outcome = try {
-            runTask(task) {
-                val started = clock.nowMillis()
-                tools.run(it.errand, Asker.TURN, call)
-                finish(it, classify(it), "", started)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return obj("status" to "error")
-        }
-        val execution = outcome.executions.singleOrNull()
-        val result = execution?.result
-        val status = when {
-            call.id in task.errand.committed && (result == null || result.status == ResultStatus.ERROR) -> "committed"
-            outcome.cancelCause == CancelCause.TIMEOUT -> "timed_out"
-            outcome.cancelCause != null -> "cancelled"
-            result == null -> "error"
-            result.status == ResultStatus.OK && !result.verified -> "unverified"
-            else -> result.status.name.lowercase()
-        }
-        if (result == null) return obj("status" to status)
-        return obj("status" to status, "result" to (outcome.workflowNotice ?: if (shareNames) PlainResults.named(execution) else PlainResults.of(execution)))
-    }
-
     private suspend fun runTask(task: Task, work: suspend (Task) -> TurnOutcome): TurnOutcome {
         // Publish both the task and its cancellation handle before even an immediate dispatcher can run it.
         task.job = taskScope.async(start = CoroutineStart.LAZY) {
@@ -526,11 +460,7 @@ class AssistantSession(
                 task.errand.recorder.steps()
             } else null
             val notice = workflow.observed(steps, revision) ?: return@async outcome
-            val summary = PlainResults.of(outcome.executions).joinToString(" ")
-            outcome.copy(
-                reply = listOf(outcome.reply, notice).filter { it.isNotBlank() }.joinToString(" "),
-                workflowNotice = "$summary $notice".trim(),
-            )
+            outcome.copy(reply = listOf(outcome.reply, notice).filter { it.isNotBlank() }.joinToString(" "))
         }
         current = task
         task.job.start()
@@ -669,7 +599,7 @@ class AssistantSession(
      * turn's. What [goes] ahead by itself is told in the same way and asks nothing, so no microphone opens for it.
      */
     private fun question(consequence: Consequence?, of: Long, goes: Boolean) {
-        val task = current?.takeIf { it.cancelCause == null && it.origin == Origin.LOCAL && it.turnId == of } ?: return
+        val task = current?.takeIf { it.cancelCause == null && it.turnId == of } ?: return
         if (consequence == null) mic?.answered()
         else if (task.input.mode == InputMode.SPEECH && !task.left) {
             val words = consequence.draft?.let { spoken(it.name, it.how, it.text, goes) }
@@ -693,11 +623,6 @@ class AssistantSession(
     fun rest() {
         cancel(CancelCause.STOP)
         mic?.stop()
-    }
-
-    /** Hand audio to Live between turns without discarding a workflow the person is still recording. */
-    fun prepareLiveAudio() {
-        if (busy) releaseCapture() else mic?.stop()
     }
 
     /** End: Stop, then forget the conversation's transient context. Long-term memory is untouched. */
@@ -818,7 +743,7 @@ class AssistantSession(
             val status = if (local.status == TurnStatus.NOT_DONE && task.executions.any { it.changedState() }) {
                 TurnStatus.PARTIAL
             } else local.status
-            return finish(task, status, local.message, started).copy(workflowNotice = local.notice)
+            return finish(task, status, local.message, started)
         }
         history += ModelMessage.User(task.input.text, task.input.mode)
         trimHistory()
@@ -1201,6 +1126,7 @@ class AssistantSession(
             task.executions.toList(),
             clarification,
             failure = failure,
+            workflowCommand = task.workflowCommand,
         )
     }
 
@@ -1228,7 +1154,7 @@ class AssistantSession(
         return TurnOutcome(
             task.turnId, task.generation, task.input.mode, status, reply, report(task), task.executions.toList(),
             null, cause, failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null,
-            workflowNotice = if (task.workflowCommand) "Workflow stopped. Earlier changes may still be in effect." else null,
+            workflowCommand = task.workflowCommand,
         )
     }
 
@@ -1386,7 +1312,7 @@ class AssistantSession(
     }
 
     private fun firstText(task: Task) {
-        if (task.origin != Origin.LOCAL || task.input.mode != InputMode.SPEECH) return
+        if (task.input.mode != InputMode.SPEECH) return
         mic?.speechEndedAtMs?.let { metrics.record(Histogram.SPEECH_END_TO_FIRST_REPLY_MS, clock.nowMillis() - it) }
     }
 

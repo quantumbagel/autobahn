@@ -71,8 +71,6 @@ internal class Errand(
     private val clock: Clock,
     /** Set when the person asked for something that must not start to play. */
     val quiet: PlaybackWatch? = null,
-    /** An app to place has to be given by its exact id. */
-    val exactApps: Boolean = false,
     /** False once it was stopped, ended or replaced. Nothing may be done for it then. */
     val isCurrent: () -> Boolean,
 ) {
@@ -322,13 +320,6 @@ internal class ToolRunner(
             when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
                 is Resolution.Ok -> {
                     val value = r.value
-                    // The conversational resolver folds case. Direct placement must match the installed ID exactly.
-                    if (errand.exactApps && p.ref == RefKind.CONTENT) {
-                        val app = (value as? Resolved.Content)?.content as? PaneContent.App
-                        if (app == null || text != "app:${app.packageName}") {
-                            return call.ended(ResultStatus.REJECTED, "No exact app match.")
-                        }
-                    }
                     resolved[p.name] = value
                     if (value is Resolved.Pane) anchor = value.pane
                     if (value is Resolved.Item) {

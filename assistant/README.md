@@ -213,7 +213,7 @@ A tool names the kinds of private data its results can hold (`Tool.holds`, `Priv
 It is read at each call and request, and what can't be read is kept. Results of the other kinds go out as declared.
 
 - **The provider gets** `answered_on_phone`, a status and a sentence made of the tool's `plain` words. "Nothing found" is reported as `ok`, and there is no count.
-  The context says only that there are results, without ids or labels. A voice service gets the same, also with names shared.
+  The context says only that there are results, without ids or labels.
 - **The user gets** the card and `Tool.told`, in code's words. If the provider is lost in the middle of the turn, they still do.
 - **Whether something has to follow, only the model can tell.** So these tools are declared with one argument more, `completes_request`. If it is true, everything
   went well enough and code has words for all that was done, the turn ends without another request. Without it, the model is asked again.
@@ -378,8 +378,6 @@ before that. The session tells each `ChangeAware` tool about every change as it 
   reply names them.
 - After another manual change, only that change is undone, and the reply says so.
 
-Gemini Live has it as the direct control `undo`.
-
 Each display has its own layout, so requests are remembered per display. "Undo that" works from either display and names
 the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed stays as it was and the reply says so.
 `theme_set` and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
@@ -540,7 +538,7 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   supplies an app-private store. `WorkflowRunner` checks the current display and permissions and uses the normal tool
   pipeline. A failed step stops the run, and earlier changes may remain. A saved workflow never grants control or screen
   sharing. The book, its commands and replacement input stay out of the task provider's history, though the original
-  request that taught it was an ordinary turn. A separate voice service still hears spoken requests.
+  request that taught it was an ordinary turn.
 
 Grouped model calls also run in order. A failed or unverified window or app step (`Tool.laterStepsNeedIt`), or a call of a tool that
 doesn't exist, blocks later changes in that response,

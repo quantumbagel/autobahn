@@ -12,7 +12,6 @@
     <string name="assistant_workflows_alias">For a nickname, say “Remember app Calculator as My abacus” or “Remember layout Desk as Workbench”.</string>
     <string name="assistant_workflows_cancel">Say “Cancel recording” to discard the steps. Changes already made stay in place.</string>
     <string name="assistant_workflows_local">Workflows stay on this phone. You confirm before typing or submitting. The text isn’t saved.</string>
-    <string name="assistant_workflows_voice">If you use a cloud voice service, it hears workflow names and any text you dictate.</string>
     <string name="assistant_workflows_none">No workflows saved.</string>
     <string name="assistant_workflows_unreadable">Saved workflows can’t be read, so you can’t use or add any. The file hasn’t been changed. To start again, choose “Forget everything”, which deletes the file and everything remembered.</string>
 

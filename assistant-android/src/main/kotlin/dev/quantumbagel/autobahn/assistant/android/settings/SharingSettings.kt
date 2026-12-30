@@ -48,7 +48,7 @@ internal fun SharingPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
         if (service == null) stringResource(R.string.assistant_sharing_goes_later)
         else stringResource(R.string.assistant_sharing_goes, service)
     )
-    if (EndpointPolicy.isGoogle(s.provider.endpoint) || s.geminiLive) GoogleFreeTier()
+    if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
     Note(stringResource(R.string.assistant_sharing_off))
     Section(stringResource(R.string.assistant_sharing_may))
     PrivateData.entries.filter { it in state.privateData }.forEach { kind ->

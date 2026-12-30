@@ -23,7 +23,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.CarOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.ChunkedSpeechOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.FallbackSpeechInput
-import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
 import dev.quantumbagel.autobahn.assistant.android.audio.MainPoster
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
@@ -41,7 +40,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.RouteSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.SoundOrder
 import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
-import dev.quantumbagel.autobahn.assistant.android.audio.androidLivePcm
 import dev.quantumbagel.autobahn.assistant.android.audio.recognizerLanguages
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
@@ -160,8 +158,7 @@ class AndroidAssistantPlatform(
     override fun vault(field: CredentialField): CredentialVault =
         field.name.lowercase().let { CredentialVault(sealedFile(it), cipher(it)) }
 
-    override fun removeDuplexKey(): Boolean =
-        "duplex_key".let { CredentialVault.erase(sealedFile(it), cipher(it)) == RemoveResult.Removed }
+    override fun removeOldKey(name: String): Boolean = CredentialVault.erase(sealedFile(name), cipher(name)) == RemoveResult.Removed
 
     private fun sealedFile(name: String) = FileSecretStorage(File(dir, "vault-$name.bin"))
 
@@ -184,9 +181,6 @@ class AndroidAssistantPlatform(
     override fun http(): HttpPort = UrlConnectionHttpPort()
 
     override fun pages(): PageFetcher = HttpsPageFetcher()
-
-    override fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm =
-        androidLivePcm(context, permission, car, sounds(car))
 
     override fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort {
         // One speech engine per switch-on; PhoneAudioPort.close() shuts it down.

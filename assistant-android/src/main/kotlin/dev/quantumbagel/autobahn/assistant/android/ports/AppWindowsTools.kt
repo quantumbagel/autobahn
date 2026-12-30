@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ports
 
-import dev.quantumbagel.autobahn.assistant.session.LivePlacementWrapper
 import dev.quantumbagel.autobahn.assistant.tools.WindowPlaceTool
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -79,8 +78,7 @@ private class PlaceWithHint(
     private val inner: Tool,
     private val hosting: AppPaneHosting,
     private val catalog: AndroidAppCatalog,
-) : Tool by inner, LivePlacementWrapper {
-    override val placement = inner as? WindowPlaceTool
+) : Tool by inner {
     override val ownFields get() = inner.ownFields + setOf(AppWindowsTools.FIELD, "unsupported_reason")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {

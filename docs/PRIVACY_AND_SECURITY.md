@@ -195,7 +195,7 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
-| AI provider key, Gemini Live key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
+| AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | Your timers and reminders | `noBackupFilesDir/day/time.json` | What you called them, when they are due and whether they were told. A reminder that comes once goes a day after it was told. An unreadable file is moved aside, never deleted. |
@@ -279,9 +279,6 @@ and to whom.
 | Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages). |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
 | Listen after a question (on) | Voice → **Listen after a question**; turn it off there | After the assistant has asked you something aloud, the microphone opens once by itself for the answer, with Talk's sound and sign, while Talk is open on a screen | As for Android speech. It closes after 8 s of silence. It never opens for anything else, such as an announcement, or after a reconnect. |
-| Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results, and nothing of a kind of data you keep on the phone. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
-| Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
-| **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details, but nothing of a kind you keep on the phone. |
 | Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Private data**. What is due is said by a voice on the phone. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
 | Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch. |
@@ -387,15 +384,17 @@ playing. This uses the same media access as the edge. If you turn off **Places a
 
 - Autobahn bundles no key. New setups suggest one service (Gemini chat, from Google), but nothing is sent to it
   until you save a key for it.
-- Task requests use HTTPS (plain HTTP only to loopback, in debug builds). Gemini Live uses WSS to
-  `generativelanguage.googleapis.com` and sends its own key in the upgrade header.
-- Autobahn never switches to another task provider by itself.
-- The task and voice providers may charge you and have their own retention and training policies.
+- Requests use HTTPS (plain HTTP only to loopback, in debug builds).
+- **No sound goes from Autobahn to an internet service.** The microphone's sound goes only to Android's speech recognition on this phone. The installed
+  recognition service may use its own servers.
+- **Autobahn's own requests go to Google only if** you chose Gemini chat as your provider, entered a Google address yourself, or chose Google Places
+  for places. Then it gets what this page says about a provider, or about a places search. Your phone's installed recognition service may be Google's too.
+- Autobahn never switches to another provider by itself.
+- Your provider may charge you and has its own retention and training policies.
 
-**What runs locally.** Both voice modes handle exact English playback controls, undo, explicit named-layout switches,
-going to a set and certain window edits on the phone. Those words can still be in the history sent with the next task request, and a
-cloud voice service hears whatever you say to it. Session usage counts task requests, timing and reported tokens in
-memory. It does not record what you said, estimate a price or make a network request.
+**What runs locally.** Exact English playback controls, undo, explicit named-layout switches,
+going to a set and certain window edits are done on the phone. Those words can still be in the history sent with the next
+request. Session usage counts task requests, timing and reported tokens in memory. It does not record what you said, estimate a price or make a network request.
 
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops
 previous task messages, including replies that might quote the removed data. A successful `forget_preference` tool also
@@ -411,8 +410,7 @@ can see.
   vault). This can include app packages, saved layout names and action types. No entered text, search query, UI node ID,
   grant, confirmation or model output is saved as an action parameter.
 - The turns you used for teaching can still be in ordinary provider history. The workflow library and recognized
-  workflow commands are not added to task-model history. The voice service can hear the name and any fresh input;
-  Autobahn returns a short status instead of the workflow's details. A later task can still see the resulting layout.
+  workflow commands are not added to the provider's history. A later task can still see the resulting layout.
 - Replaying text entry or search requires **Control this app** to be on and a new confirmation, unless you turned off the
   question about steps inside apps. A submitted query goes
   to the target app, which may send it to its own service. The field and input are validated locally, also when screen
@@ -461,7 +459,7 @@ practical limit:** the characters reach the field through the keyboard's input c
 process (and in the keyboard's). Clearing drops those references but cannot zero them, so they stay on the heap until
 collected.
 
-**AI credentials.** The task provider key, the Gemini Live key, and the search and places keys and tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
+**AI credentials.** The provider key and the search and places keys and tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
 
 - **On screen,** settings show at most the last four characters and never more than a quarter of the value.
 - **In use,** a key is decrypted only for the duration of a request, and the buffer is wiped afterwards. It is sent only
@@ -475,8 +473,9 @@ collected.
   password in it is refused, but a key placed in an endpoint's query string is accepted and stored there. The settings
   page warns when a saved endpoint's query has a parameter that looks like a key (`key`, `api_key`, `token`, `sig`,
   ...). Put keys in the key field.
-- **The key of duplex Talk,** which Autobahn no longer has, is removed the same way when the app starts after the update,
-  without being opened. If that can't be verified, each later start tries again.
+- **The keys of Gemini Live and duplex Talk,** which Autobahn no longer has, are removed the same way when the app starts after the update,
+  without being opened. If that can't be verified, each later start tries again. Your provider key stays, also if it is the same key: each credential is
+  stored by itself. To end a key for good, delete it on the service's own page.
 
 **Never in source control.** `.gitignore` blocks key and certificate file types, and `tools/secret-scan.py` fails on
 private keys, common API-key shapes, credential file names, certificate blocks outside an allowlist, and

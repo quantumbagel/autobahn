@@ -3,7 +3,7 @@
 # `:assistant-android`: Android ports, Talk and settings for `:assistant`
 
 This is an Android library, package `dev.quantumbagel.autobahn.assistant.android`. It depends on `:assistant` (and
-through it `:core` and `:vehicle`), AndroidX activity/core/lifecycle, Compose Material 3, `androidx.media` and OkHttp, and never
+through it `:core` and `:vehicle`), AndroidX activity/core/lifecycle, Compose Material 3 and `androidx.media`, and never
 on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md) is tracked in one place. To check it:
 
 ```sh
@@ -18,114 +18,60 @@ on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md)
 | Packages | What they own |
 | --- | --- |
 | `ui/`, `settings/` | Talk surface, controller, setup, model choices and saved preferences |
-| `audio/`, `live/` | Phone and car audio, transcription, streaming conversations and provider protocols |
+| `audio/` | Phone and car audio, speech recognition, replies and Talk's sounds |
 | `provider/` | Credentials, endpoint policy and HTTP connections |
 | `ports/`, `control/` | Android adapters for apps, media, navigation and storage; opt-in assisted control |
 
 [src/main/res/](src/main/res/) holds strings, icons, backup rules and service configuration. [Debug](src/debug/) and
 [release](src/release/) supply different build policies and platform implementations. [Local tests](src/test/) cover
-provider connections and credentials; [device tests](src/androidTest/) exercise audio and live conversation paths.
+provider connections, credentials and audio; [device tests](src/androidTest/) try this device's own speech recognition.
 
-## Two-model Talk (opt in)
+## Setting up Talk (opt in)
 
-1. **Set up the task provider.** In **Settings → Assistant**, choose the service and paste its key. **Get a key** opens
-   the service's own key page where there is one. **Save, test and turn on** (`SettingsIntent.Connect`) stores both,
-   sends one short request and turns the assistant on only if that passes. The tests go to the chosen service, not to
-   Gemini Live. Charges can apply.
+**The provider.** In **Settings → Assistant**, choose the service and paste its key. **Get a key** opens
+the service's own key page where there is one. **Save, test and turn on** (`SettingsIntent.Connect`) stores both,
+sends one short request and turns the assistant on only if that passes. Charges can apply.
 
-   Model and address are under Advanced. The suggested model IDs are offline and editable, not looked up from your
-   account. `settings/ModelChoices.kt` lists them, with the date they were checked on the services' own pages. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
-   address changes, and you have to enter a new one.
+Model and address are under Advanced. The suggested model IDs are offline and editable, not looked up from your
+account. `settings/ModelChoices.kt` lists them, with the date they were checked on the services' own pages. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
+address changes, and you have to enter a new one.
 
-   New setups suggest **Gemini chat (Google)** with `gemini-3.5-flash-lite`. To switch to another service, open **Provider
-   and key**, select it, enter its API key and choose **Save and test**. This replaces the old task key; the Gemini Live
-   voice and its separate key stay in place. After saving, test tool calling under Advanced. The opt-in, billable
-   `S27_LiveWindowTasksTest` needs that suggested service and model; see the [tablet test
-   command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
+New setups suggest **Gemini chat (Google)** with `gemini-3.5-flash-lite`. To switch to another service, open **Provider
+and key**, select it, enter its API key and choose **Save and test**. This replaces the old key. After saving, test tool calling under Advanced. The opt-in, billable
+`S27_LiveWindowTasksTest` needs that suggested service and model; see the [tablet test
+command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
 
-   **A model that shuts down.** `retiredModels`, next to the suggestions, names the ones Autobahn used to suggest, with their
-   last day. If one is saved, the main page and **Provider and key** say so and offer today's suggestion. Pressing it goes
-   through `SettingsIntent.Connect` with the saved key, so it is saved, tested and turned on like any other choice. The model
-   never changes without that press. When a service answers 404 to a request, Talk says that the model may have shut down
-   and opens these settings.
+**A model that shuts down.** `retiredModels`, next to the suggestions, names the ones Autobahn used to suggest, with their
+last day. If one is saved, the main page and **Provider and key** say so and offer today's suggestion. Pressing it goes
+through `SettingsIntent.Connect` with the saved key, so it is saved, tested and turned on like any other choice. The model
+never changes without that press. When a service answers 404 to a request, Talk says that the model may have shut down
+and opens these settings.
 
-   The test declares one tool and carries the model's
-   [`reasoning_effort`](../assistant/README.md#provider-compatibility-caveats), as every request does. So a model that only
-   takes plain text fails here, not on the first request.
+The test declares one tool and carries the model's
+[`reasoning_effort`](../assistant/README.md#provider-compatibility-caveats), as every request does. So a model that only
+takes plain text fails here, not on the first request.
 
-   A failed test stays on the main page and on **Provider and key** until a test passes or the setup changes. It is kept
-   in memory only. An assistant that is on can be turned off whatever is wrong with its setup.
+A failed test stays on the main page and on **Provider and key** until a test passes or the setup changes. It is kept
+in memory only. An assistant that is on can be turned off whatever is wrong with its setup.
 
-2. **Choose a voice.** **Voice → How Talk listens** has two modes: Android speech (the default, no Live key) and Gemini
-   Live. Choosing one only shows its settings, and the page says which mode Talk still uses. **Use Android speech** or
-   **Use Gemini Live** switches (`SettingsIntent.UseVoice`). Switching ends an open voice conversation. Gemini Live
-   [goes too](../DECISIONS.md#assistant) once Android speech has passed a voice test.
+**The voice.** Android's speech recognition hears you and Android's speech engine reads the replies; the provider gets text. There is
+[one voice path](../DECISIONS.md#assistant), so nothing has to be chosen. **Voice** has the language, the reply voice and length, Talk's sounds and whether
+the microphone opens for the answer to a question.
 
-   For Gemini Live, save a separate Google Gemini API key, then press **Use Gemini Live**; saving the key alone doesn't
-   switch. The suggested model, under **Model and voice**, is `gemini-3.8-live`; use an audio model that supports
-   BidiGenerateContent and manual activity detection. Talk switches to Android speech only when Gemini can't be reached
-   at all, for a minute, and the surface says so (see [Lost signal](#lost-signal)).
+**Voice services that are gone.** Gemini Live and duplex Talk were ways to listen until December 2026. `AssistantSettingsStore` drops their settings
+as it loads. Whoever used one reads so once on the assistant's main page (`AssistantSettings.voiceServiceGone`). `AssistantPlatform.removeOldKey`
+destroys their two keys at the first start, by name and without opening them, and each later start tries again until that is verified. Every credential
+has its own file and Keystore key, so a task key with the same text stays.
 
-3. **Talk.** Turn on Assistant, press Talk and wait for Listening. Google receives the microphone audio; the task
-   provider receives typed turns and delegated requests. Simple playback controls, fullscreen/restore and exact-ID app
-   placement can run directly through the existing gated tools. For app operation, research and compound requests, Talk
-   is told to call `delegate_task` once, even for unfamiliar window names. The session sends the agent the recognized
-   utterance, not a generated action plan. App permissions, confirmation, driving checks and virtual-display limits
-   still apply.
-
-4. **What Gemini hears back.** The agent's reply stays in Talk. Gemini gets the status and one sentence per action, so
-   it can say what worked and what didn't. `:assistant`'s `PlainResults` builds those sentences from the tool, the
-   status and counts, never from a result's own text, so they name no app, place, page or layout. For a layout
-   description, Gemini gets the number of visible windows, and their labels only with name sharing on. While a question
-   waits, a model with non-blocking calls is told what kind of question it is (`willContinue`).
-
-   **Share names and answers with Gemini** is off by default. It sends the sentences as the user sees them, plus up to
-   800 characters of the final answer of a completed, verified search-only task. That can contain personal information.
-   What an app showed and the agent's transcript are never sent.
-
-5. **Interrupt or stop.** Press Talk to interrupt a reply. With a non-blocking model, you can also talk while a task
-   runs or ask to cancel it. Use Stop when you need a reliable cancel: it works locally and doesn't depend on a second
-   model call. Answer a waiting question on screen, or press Talk and say yes or no. That speech streams to Google like
-   any other, but Autobahn matches the transcript itself, plays nothing Gemini says to it and accepts no call from it.
-
-   Live takes turns; it doesn't listen while it speaks. Automatic follow-ups are off by default. When on, they start
-   only after playout, while Talk is still visible. Silence, loss of focus, a connection that stays lost, a change of
-   route or settings, hiding Talk and a five-minute limit can all end the session. Closing Live discards its remote
-   session locally; the task conversation stays until End or a provider change.
-
-`live/LiveConversation.kt` owns the socket and audio jobs on the assistant dispatcher. `audio/LivePcm.kt` uses 16 kHz
-mono capture and 24 kHz mono replies. The car route uses the projection seam and never substitutes the phone's
-microphone. `live/GeminiSocket.kt` uses a fixed Google WSS endpoint with a header-only key. Asynchronous tool support
-depends on the selected model. You can build and run the JVM fixtures without a provider request.
-
-### Lost signal
-
-- **A dropped connection, or Google's `goAway`, doesn't end the conversation.** A new connection resumes it with the
-  last handle Google gave (`sessionResumption`, kept in memory only). It tries at once, then every 1 to 8 seconds for 45
-  seconds. After a `goAway` it waits until nobody is speaking and nothing is running. The microphone stays closed and
-  whatever was being said is lost; a failure sound and "Tap Talk and say that again" tell the user. If Google no longer
-  knows the handle, a new conversation starts without the earlier context.
-- **A running task continues**, through the reconnect and also when the conversation ends by itself (lost connection, a
-  call, silence, the five-minute limit). Only Stop, Close, "cancel" and the like end it. The new connection gets the
-  result as a turn from the app. Without a connection, the result is shown in Talk and not spoken.
-- **Gemini can't be reached when you press Talk** (no answer, not a refused key; also while a reconnect keeps failing).
-  The same press listens with Android's recognizer, and for the next minute Talk goes there directly. If the wait was
-  longer than five seconds, you have to press again.
-- **The task provider can't be reached** (`NETWORK`, `TIMEOUT`). The session handles
-  [simple English commands](../assistant/README.md#without-the-model) itself.
-
-### Shared by both modes
-
-**Local commands and cost.** Both modes can do exact playback controls, undo, explicit saved-layout
-switches, supported window edits and saved workflows without the task model. A cloud voice service still hears spoken
-commands and may charge for them. **Provider and key → Session usage** shows task requests, latency, local turns, rate
-limits, workflow runs, skipped calls and token totals with coverage. It doesn't measure the voice service or estimate a
+**Local commands and cost.** Exact playback controls, undo, explicit saved-layout
+switches, supported window edits and saved workflows run without the model. **Provider and key → Session usage** shows task requests, latency, local turns, rate
+limits, workflow runs, skipped calls and token totals with coverage. It doesn't count speech recognition or estimate a
 bill.
 
-**Finding the end of a request.** `audio/SpeechDetector.kt` does it for Gemini Live and for the car's microphone. It measures 20 ms
-windows of 16 kHz PCM, however the source batches its packets. After three seconds, the quietest recent 100 ms can raise the
-detection threshold, so that steady road noise counts as quiet. A brief bump doesn't restart the end pause: 900 ms in Gemini
-Live, 1.5 s for the car's microphone, so that a pause inside a name doesn't cut it off. Without any speech it ends after 7 s, and
+**Finding the end of a request.** On the phone the recognizer does it. For the car's microphone `audio/SpeechDetector.kt` does. It measures 20 ms
+windows of 16 kHz PCM, however the car batches its packets. After three seconds, the quietest recent 100 ms can raise the
+detection threshold, so that steady road noise counts as quiet. A brief bump doesn't restart the end pause of
+1.5 s, which is that long so that a pause inside a name doesn't cut it off. Without any speech it ends after 7 s, and
 always after 30 s. Ambient sound can still cause false starts, especially in the first seconds, and a passenger who goes on
 talking keeps it open. The numbers haven't been measured in a car.
 
@@ -136,9 +82,7 @@ recording workflow Workbench**, give the requests, then **Finish recording**. Th
 See [supported actions and commands](../assistant/README.md#remembering-a-workflow).
 
 Talk shows the recording step count separately from the microphone state. Expand it for **Finish** or **Cancel**. Both
-send local commands, not a provider request, and can close the current voice stream. If a workflow handoff is missed,
-Talk shows a notice and doesn't treat the spoken reply as a successful action. Make the request again. An app change is
-never made from a transcript without a matching provider call.
+send local commands, not a provider request.
 
 **Assistant → Memory** lists, previews, renames and forgets saved workflows. Its Markdown is only for review or explicit
 copying; it can't be run. `WorkflowFiles` stores a bounded, versioned JSON file under the app's no-backup directory.
@@ -585,7 +529,7 @@ The rules are pure functions (`ui.talkButton`, `ui.canStartOver`, `ui.stateWord`
 `TAG_CLOSE`, `TAG_START_OVER`. The level bars show the microphone's state, not its loudness (the state carries no
 level), and stand still when Android's animations are off.
 
-## The Android speech Talk lifecycle
+## The Talk lifecycle
 
 Each layer has one owner. `:assistant`'s `Microphone` and `AssistantSession` own capture and work. `TalkController` maps
 the Talk intents onto them. The app owns whether Talk is open and on screen and reports it
@@ -630,14 +574,14 @@ don't fit beside each other with whole words stand below each other. For the kno
 ### Sounds and other audio
 
 Autobahn computes its short sounds (`audio.TalkTones`; no audio files): one before the microphone opens, one when it
-is closed, and a low one when Talk couldn't listen or a Gemini conversation broke off. A soft one repeats every 2 s while the
+is closed, and a low one when Talk couldn't listen. A soft one repeats every 2 s while the
 assistant works on a spoken request ([when](../assistant/README.md#what-is-heard-of-a-turn)); it plays as one long sound, so that music and the
 car's radio go quieter once and not with every note. Another comes before something Autobahn says by itself. The microphone (and "Listening")
 waits for the first one to end, at most 1.2 s, so it isn't recognized as speech. They use the same route as a reply:
 this phone's output or the car's reply channel. Turn them off with "Talk sounds" in Settings, Assistant, Voice (on by
 default). Nothing sounds when another app or a call took the audio, or while the phone rings (`AssistantDeps.ringing`).
 
-`TalkSounds` owns them on every route, for Talk, a Gemini conversation and anything else in the app that opens the
+`TalkSounds` owns them on every route, for Talk and anything else in the app that opens the
 microphone or speaks. `:app` also plays them around a dictated reply and lets each end before it reads a message aloud
 (`AssistantRuntime.sounds`). A later sound replaces an earlier one, except that a closing sound never covers an opening
 one, because something else is listening by then.
@@ -650,7 +594,7 @@ one, because something else is listening by then.
 | Talk during a call | refused (`FOCUS_DENIED`) | |
 
 A reply in the car counts as finished when the car has had time to play it (`PcmSink.drain`), not when the last packet
-was sent. That way its end isn't cut off and an automatic Gemini follow-up doesn't hear it.
+was sent. That way its end isn't cut off, and a microphone that opens for the answer doesn't hear it.
 
 ### Failures: what the user sees and hears
 

@@ -74,7 +74,7 @@ on the phone.
 
 The assistant is off by default. To turn it on, pick a provider and enter your own key in Settings → Assistant.
 Your provider may charge for requests.
-See [assistant-android/README.md](assistant-android/README.md) for setup, voice modes and limits.
+See [assistant-android/README.md](assistant-android/README.md) for setup, voice and limits.
 
 ### In a car
 

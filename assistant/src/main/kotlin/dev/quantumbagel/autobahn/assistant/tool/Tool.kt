@@ -181,8 +181,8 @@ class WordsOut(val doing: String, vararg val params: String) {
 }
 
 /**
- * How a tool's results are told where no name from outside may be: to a voice service, and to a model that reads what was done
- * without it. No sentence here may hold a name of an app, a place, a page, a song or a layout.
+ * How a tool's results are told where no name from outside may be: to a model that reads what was done without it, or that may
+ * not have the result. No sentence here may hold a name of an app, a place, a page, a song or a layout.
  */
 class PlainWords(
     /** It worked: "The window is closed." */

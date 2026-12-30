@@ -152,13 +152,15 @@ simulation or parked.
 
 ## Assistant
 
-- **Off by default.** Voice and text share one session for conversation and actions. Providers are replaceable, task and voice
-  models are chosen separately, and credentials are bound to the chosen service. Suggested models don't come with an
+- **Off by default.** Voice and text share one session for conversation and actions. Providers are replaceable, and
+  credentials are bound to the chosen service. Suggested models don't come with an
   account. A saved model never changes without a press, even after its maker shuts it down. Say who receives data and what
   may cost money.
-- **One voice path, 2026-12-30.** Android speech, the default. Three ways to listen meant three sets of faults, and only the
-  experimental one had what a car needs. Duplex Talk is gone. Gemini Live stays opt-in, as it is, until Android speech has passed
-  a voice test, and then goes too. A person who had duplex on gets Android speech, never another paid service.
+- **One voice path, 2026-12-30.** Android's speech recognition hears, the chosen AI service gets text, and Android's speech engine reads the
+  replies. Three ways to listen meant three sets of faults. Duplex Talk went first. Gemini Live went once Android speech had passed
+  [its voice test](docs/TESTED.md#results-worth-knowing) on the tablet: every request, check and answer is in one place now, whoever the provider is.
+  Autobahn itself sends no sound to any service. Whoever used one of the two gets Android speech, never another paid service, and reads so once. Their old
+  key is destroyed.
 - **Private data may go to the AI service, and the person decides by kind.** Decided 2026-12-30, because the assistant is of little use
   without messages, places or a calendar. Each kind has a switch, on by default, and the page names the service. With a switch off the phone
   tells the result in code's words, and the service learns only that it did and whether it worked; the model's own words are used only
@@ -367,3 +369,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "nothing can be answered until the phone is unlocked" for the assistant in a car session. By touch it still holds. Autobahn now asks for contacts, calls and text messages. See [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |
+| 2026-12-30 | Removed Gemini Live, with its key, follow-ups and name sharing. Before, it was the opt-in way to talk to Google's voice model, which passed tasks on. |

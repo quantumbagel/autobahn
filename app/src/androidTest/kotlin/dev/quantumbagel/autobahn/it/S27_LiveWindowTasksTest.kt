@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.provider.*
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.SessionLimits
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tools.*
@@ -178,7 +179,7 @@ class S27_LiveWindowTasksTest {
         writes = 0
         permittedText = words
         val start = SystemClock.elapsedRealtime()
-        val result = onEditor { session.submitAgentTask(request) }
+        val result = onEditor { session.submit(UserInput.Speech(request)) }
         report("$tag.ms", SystemClock.elapsedRealtime() - start)
         report("$tag.rounds", rounds - before)
         report("$tag.status", result.status.name + (result.failure?.kind?.name ?: ""))

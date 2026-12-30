@@ -64,7 +64,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowsing
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointProblem
-import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
@@ -471,6 +470,11 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
     val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
     val settingUp = !state.taskConfigured || unfinished
+    if (s.voiceServiceGone) {
+        Note(stringResource(R.string.assistant_voice_gone))
+        Note(stringResource(if (state.oldKeysLeft) R.string.assistant_voice_gone_key_left else R.string.assistant_voice_gone_key))
+        BigButton(stringResource(R.string.assistant_dismiss), null, { onIntent(SettingsIntent.VoiceServiceGoneRead) }, Modifier.fillMaxWidth())
+    }
     // Whatever is wrong with its setup, an assistant that is on can be turned off.
     if (s.enabled || !settingUp) SwitchRow(
         stringResource(R.string.assistant_settings_switch),
@@ -509,7 +513,9 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
     return when (page) {
         SettingsPage.MAIN -> null
         SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state))
-        SettingsPage.VOICE -> voiceRow(state)
+        SettingsPage.VOICE ->
+            PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
+
         SettingsPage.PROVIDER -> {
             val failure = state.lastTestFailure
             PageRow(
@@ -559,26 +565,6 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         SettingsPage.PRIVACY ->
             PageRow(stringResource(R.string.assistant_settings_privacy), stringResource(R.string.assistant_settings_privacy_detail))
     }
-}
-
-@Composable
-private fun voiceRow(state: AssistantSettingsUiState): PageRow {
-    val s = state.settings
-    val ready = when (s.voiceMode) {
-        VoiceMode.ANDROID -> true
-        VoiceMode.GEMINI_LIVE -> state.liveConfigured && state.taskConfigured
-    }
-    val detail = when (s.voiceMode) {
-        VoiceMode.ANDROID -> stringResource(R.string.assistant_android_mode)
-        VoiceMode.GEMINI_LIVE -> stringResource(
-            when {
-                !state.liveConfigured -> R.string.assistant_live_missing
-                !state.taskConfigured -> R.string.assistant_live_needs_task
-                else -> R.string.assistant_ui_live_summary
-            }
-        )
-    }
-    return PageRow(stringResource(R.string.assistant_settings_voice), detail, warning = !ready)
 }
 
 @Composable
@@ -650,44 +636,38 @@ fun testResultStatus(r: ConnectionTestResult): Int? = when (r) {
     else -> null
 }
 
-private fun VoiceMode.label(): Int = when (this) {
-    VoiceMode.ANDROID -> R.string.assistant_android_mode
-    VoiceMode.GEMINI_LIVE -> R.string.assistant_live_mode
-}
-
-/** Who gets what, the cost and the fallback, before a mode is chosen. */
-private fun VoiceMode.whoHears(): Int = when (this) {
-    VoiceMode.ANDROID -> R.string.assistant_android_short
-    VoiceMode.GEMINI_LIVE -> R.string.assistant_live_short
-}
-
-/**
- * The choice only shows a mode's own settings. A mode is put to use by its own control below what it sends and costs, so
- * looking at a voice service neither lets it hear anything nor ends the one in use.
- */
 @Composable
 private fun VoicePage(state: AssistantSettingsUiState, onRefresh: () -> Unit, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    val used = s.voiceMode
-    var shown by remember { mutableStateOf(used) }
-    Section(stringResource(R.string.assistant_ui_voice_how))
-    Choices {
-        VoiceMode.entries.forEach { mode ->
-            RadioRow(stringResource(mode.label()), shown == mode, stringResource(mode.whoHears())) { shown = mode }
-        }
-    }
-    Announced {
-        if (shown != used) Note(stringResource(R.string.assistant_ui_voice_not_used, stringResource(used.label())), warning = true)
-    }
     if (!state.taskConfigured) NavRow(
         stringResource(R.string.assistant_task_title), stringResource(R.string.assistant_task_missing),
         SettingsPage.PROVIDER, onIntent, warning = true,
     )
-    when (shown) {
-        VoiceMode.ANDROID -> AndroidVoice(state, used, onRefresh, onIntent)
-        VoiceMode.GEMINI_LIVE -> LiveSettings(state, used, onIntent)
-    }
+    Listening(state, onIntent)
     Section(stringResource(R.string.assistant_ui_replies))
+    val voice = s.provider.voice
+    Disclosure(stringResource(R.string.assistant_voice_voice), voice ?: stringResource(R.string.assistant_voice_default)) {
+        // The speech engine starts on its own time after the assistant was turned on.
+        if (s.enabled && state.voices.isEmpty()) LaunchedEffect(Unit) {
+            repeat(5) {
+                delay(1_000)
+                onRefresh()
+            }
+        }
+        Choices {
+            RadioRow(stringResource(R.string.assistant_voice_default), voice == null) { onIntent(SettingsIntent.SetVoice(null)) }
+            state.voices.forEach { v -> RadioRow(v, voice == v) { onIntent(SettingsIntent.SetVoice(v)) } }
+        }
+        Note(
+            stringResource(
+                when {
+                    state.voices.isNotEmpty() -> R.string.assistant_ui_voice_network
+                    s.enabled -> R.string.assistant_ui_voice_only_default
+                    else -> R.string.assistant_voice_none
+                }
+            )
+        )
+    }
     val lengths = listOf(
         Verbosity.BRIEF to R.string.assistant_verbosity_brief,
         Verbosity.NORMAL to R.string.assistant_verbosity_normal,
@@ -712,21 +692,10 @@ private fun languageName(tag: String): String =
     Locale.forLanguageTag(tag).displayName.replaceFirstChar { it.titlecase() }.ifEmpty { tag }
 
 @Composable
-private fun AndroidVoice(
-    state: AssistantSettingsUiState,
-    used: VoiceMode,
-    onRefresh: () -> Unit,
-    onIntent: (SettingsIntent) -> Unit,
-) {
+private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    Disclosure(stringResource(R.string.assistant_ui_data_and_costs)) {
-        Note(stringResource(R.string.assistant_android_explained))
-        Note(stringResource(R.string.assistant_model_cost))
-    }
-    if (used != VoiceMode.ANDROID) BigButton(
-        stringResource(R.string.assistant_ui_use_android), null,
-        { onIntent(SettingsIntent.UseVoice(VoiceMode.ANDROID)) }, Modifier.fillMaxWidth(), primary = true,
-    )
+    Section(stringResource(R.string.assistant_ui_voice_how))
+    Note(stringResource(R.string.assistant_android_short))
     // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
     if (s.enabled) Note(recognitionText(state.recognition))
     SwitchRow(
@@ -752,93 +721,6 @@ private fun AndroidVoice(
                 }
             )
         )
-    }
-    val voice = s.provider.voice
-    Disclosure(stringResource(R.string.assistant_voice_voice), voice ?: stringResource(R.string.assistant_voice_default)) {
-        // The speech engine starts on its own time after the assistant was turned on.
-        if (s.enabled && state.voices.isEmpty()) LaunchedEffect(Unit) {
-            repeat(5) {
-                delay(1_000)
-                onRefresh()
-            }
-        }
-        Choices {
-            RadioRow(stringResource(R.string.assistant_voice_default), voice == null) { onIntent(SettingsIntent.SetVoice(null)) }
-            state.voices.forEach { v -> RadioRow(v, voice == v) { onIntent(SettingsIntent.SetVoice(v)) } }
-        }
-        Note(
-            stringResource(
-                when {
-                    state.voices.isNotEmpty() -> R.string.assistant_ui_voice_network
-                    s.enabled -> R.string.assistant_ui_voice_only_default
-                    else -> R.string.assistant_voice_none
-                }
-            )
-        )
-    }
-}
-
-@Composable
-private fun LiveSettings(state: AssistantSettingsUiState, used: VoiceMode, onIntent: (SettingsIntent) -> Unit) {
-    val s = state.settings
-    val inUse = used == VoiceMode.GEMINI_LIVE
-    Note(stringResource(R.string.assistant_ui_live_sends))
-    Disclosure(stringResource(R.string.assistant_ui_data_and_costs)) {
-        listOf(
-            R.string.assistant_live_disclosure, R.string.assistant_ui_live_resume, R.string.assistant_live_turns,
-            R.string.assistant_live_setup,
-        ).forEach { Note(stringResource(it)) }
-    }
-    when {
-        !state.liveConfigured -> if (inUse) Note(stringResource(R.string.assistant_live_missing), warning = true)
-        !state.taskConfigured -> Note(stringResource(R.string.assistant_live_needs_task), warning = true)
-        else -> Note(stringResource(R.string.assistant_live_configured))
-    }
-    CredentialBlock(CredentialField.GEMINI_LIVE_KEY, stringResource(R.string.assistant_live_key), state, onIntent)
-    Disclosure(
-        stringResource(R.string.assistant_ui_model_and_voice),
-        stringResource(R.string.assistant_ui_provider_summary, s.liveModel, s.liveVoice),
-    ) {
-        var model by remember(s.liveModel) { mutableStateOf(s.liveModel) }
-        val valid = validLiveModel(model)
-        OutlinedTextField(
-            value = model, onValueChange = { model = it }, singleLine = true,
-            label = { Text(stringResource(R.string.assistant_live_model)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            isError = !valid, modifier = Modifier.fillMaxWidth(),
-        )
-        if (!valid) Note(stringResource(R.string.assistant_live_invalid), warning = true)
-        BigButton(
-            stringResource(R.string.assistant_save), null, { onIntent(SettingsIntent.SetLiveModel(model)) },
-            Modifier.align(Alignment.End), enabled = valid && model.trim() != s.liveModel,
-        )
-        Section(stringResource(R.string.assistant_live_voice))
-        Choices {
-            liveVoices.forEach { name ->
-                RadioRow(name, s.liveVoice == name) { onIntent(SettingsIntent.SetLiveVoice(name)) }
-            }
-        }
-    }
-    SwitchRow(
-        stringResource(R.string.assistant_live_research),
-        stringResource(R.string.assistant_live_research_detail), s.liveResearchAnswers,
-    ) { onIntent(SettingsIntent.SetLiveResearchAnswers(it)) }
-    Section(stringResource(R.string.assistant_live_follow_ups))
-    Choices {
-        RadioRow(stringResource(R.string.assistant_live_manual), !s.liveFollowUps) {
-            onIntent(SettingsIntent.SetLiveFollowUps(false))
-        }
-        RadioRow(stringResource(R.string.assistant_live_automatic), s.liveFollowUps) {
-            onIntent(SettingsIntent.SetLiveFollowUps(true))
-        }
-    }
-    if (!inUse) {
-        BigButton(
-            stringResource(R.string.assistant_ui_use_live), null,
-            { onIntent(SettingsIntent.UseVoice(VoiceMode.GEMINI_LIVE)) }, Modifier.fillMaxWidth(), primary = true,
-            enabled = state.liveConfigured,
-        )
-        if (!state.liveConfigured) Note(stringResource(R.string.assistant_ui_use_live_first))
     }
 }
 
@@ -1178,8 +1060,7 @@ private fun PrivacyPage() {
         R.string.assistant_privacy_places, R.string.assistant_privacy_control, R.string.assistant_model_cost,
     )
     PrivacyGroup(
-        R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained, R.string.assistant_live_disclosure,
-        R.string.assistant_ui_live_resume, R.string.assistant_workflows_voice,
+        R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained,
     )
     PrivacyGroup(
         R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media,

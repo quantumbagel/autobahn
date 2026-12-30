@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonObject
 
-/** Only [notice] crosses back to Talk. Neither the recording nor its command is part of task-model history. */
-internal data class WorkflowReply(val status: TurnStatus, val message: String, val notice: String = message)
+/** Neither the recording nor its command is part of the task model's history. */
+internal data class WorkflowReply(val status: TurnStatus, val message: String)
 
 /** A recording holds semantic actions only. A skipped or unsupported turn invalidates the entire take. */
 internal class WorkflowConversation(
@@ -139,8 +139,7 @@ internal class WorkflowConversation(
                 }
                 "list workflows", "show workflows", "list my workflows", "show my workflows" -> {
                     val saved = book.view()
-                    if (saved.isEmpty()) done("You have no saved workflows.")
-                    else WorkflowReply(TurnStatus.COMPLETED, saved.joinToString("\n") { it.name }, "Your workflows are listed on screen.")
+                    done(if (saved.isEmpty()) "You have no saved workflows." else saved.joinToString("\n") { it.name })
                 }
                 "forget workflow", "delete workflow" -> {
                     val saved = book.find(arg) ?: return missing()
@@ -289,8 +288,7 @@ internal class WorkflowConversation(
         checkName(workflow.name)?.let { return it }
         book.add(workflow)
         last = null
-        return WorkflowReply(TurnStatus.COMPLETED, "Saved. To use it, say “Run ${workflow.name}" +
-                (if (workflow.needsText) " with” and the new text." else "”."), "Workflow saved.")
+        return done("Saved. To use it, say “Run ${workflow.name}" + if (workflow.needsText) " with” and the new text." else "”.")
     }
 
     private fun spot(): Spot? = dashboard?.editor?.let { Spot(it, it.live.revision) }

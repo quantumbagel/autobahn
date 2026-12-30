@@ -99,7 +99,8 @@ Nothing has been released yet. The first version will be 0.1.0.
   A new installation starts empty.
 - Gone too: Autobahn's own widgets (Navigation, Trip, Vehicle, Tire pressure, Clock, Media and Counter). Every window is an app now. Where a
   layout had one, the apps beside it fill its room. A layout that had nothing else is gone.
-- Gone too: the experimental duplex Talk. If you had it on, Talk uses Android speech now, and its key is deleted from your phone.
+- Gone too: Gemini Live and the experimental duplex Talk. Talk has one way to listen now: your phone's speech recognition, in the car and out of it, with
+  the AI service you chose. If you used one of the two, Settings says so once. Their keys are deleted from your phone, whether you used them or not; your provider's key stays.
 - Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
   one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
   that is already guiding, else in Android's default app.

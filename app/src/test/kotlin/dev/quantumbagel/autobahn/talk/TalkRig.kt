@@ -5,12 +5,10 @@ package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.AssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
-import dev.quantumbagel.autobahn.assistant.android.ScriptedGemini
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioFocus
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.FocusPurpose
-import dev.quantumbagel.autobahn.assistant.android.audio.LivePcm
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermission
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
@@ -308,8 +306,6 @@ class RigPhone(
     val displayOf: ((Int, Int) -> Int?)? = null,
     /** In place of [ScriptedEndpoint]. */
     val model: HttpPort? = null,
-    val gemini: ScriptedGemini? = null,
-    val livePcm: (CarAudioSeam?) -> LivePcm? = { null },
     val carSpeaker: PcmSink = DiscardingSink,
     val carSynthesizer: PcmSynthesizer? = null,
 ) {
@@ -383,7 +379,6 @@ class TalkRig(
         }
 
         override fun http(): HttpPort = phone.model ?: endpoint
-        override fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm? = phone.livePcm(car)
         override fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort = PhoneAudioPort(
             OwnerThreadSpeechInput(phoneRecognizer, main.poster),
             OwnerThreadSpeechOutput(voice, main.poster),
@@ -448,7 +443,7 @@ class TalkRig(
         carAudio = { if (car.value.projecting && !car.value.simulated) seam else null },
         micPermission = { null },
         dataDir = { dir },
-        create = { s, deps -> phoneLock = deps.phoneLock; phone.gemini?.runtime(platform, s, deps) ?: AssistantRuntime(platform, s, deps) },
+        create = { s, deps -> phoneLock = deps.phoneLock; AssistantRuntime(platform, s, deps) },
         tickMs = tickMs,
         surroundings = { Surroundings(localTime) },
         messages = people.ports.messages,

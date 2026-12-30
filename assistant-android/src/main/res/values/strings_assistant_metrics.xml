@@ -32,5 +32,5 @@
     <string name="assistant_metrics_coverage_none">Your provider hasn’t reported any token counts.</string>
     <string name="assistant_metrics_coverage_partial">Totals include only requests with token counts: %1$,d of %2$,d.</string>
     <string name="assistant_metrics_scope">Counts start over each time the assistant starts and aren’t saved. Tests aren’t included.</string>
-    <string name="assistant_metrics_voice">Speech recognition and live voice aren’t counted. They may charge separately, even for commands handled on this phone.</string>
+    <string name="assistant_metrics_voice">Speech recognition isn’t counted.</string>
 </resources>

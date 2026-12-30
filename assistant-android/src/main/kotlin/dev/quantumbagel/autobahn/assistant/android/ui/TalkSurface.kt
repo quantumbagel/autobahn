@@ -95,10 +95,9 @@ private fun listening(m: MicState) = m == MicState.REQUESTING || capturing(m)
 
 /** The round button for [s]. Pure, so the rule is tested on the JVM. */
 fun talkButton(s: TalkUiState): TalkButton = when {
-    s.confirmation != null || s.agentWorking -> TalkButton.STOP
+    s.confirmation != null -> TalkButton.STOP
     listening(s.mic) -> TalkButton.STOP_LISTENING
-    // A streaming voice service has no way to end only its reply.
-    s.mic == MicState.SPEAKING && !s.busy && s.controlling == null && !s.geminiLive -> TalkButton.STOP_SPEAKING
+    s.mic == MicState.SPEAKING && !s.busy && s.controlling == null -> TalkButton.STOP_SPEAKING
     s.busy || s.mic == MicState.THINKING || s.mic == MicState.SPEAKING || s.controlling != null -> TalkButton.STOP
 
     else -> TalkButton.TALK
@@ -125,13 +124,10 @@ fun canStartOver(s: TalkUiState): Boolean = s.availability == TalkAvailability.R
         talkButton(s) == TalkButton.TALK && s.recordedSteps == null
 
 /** A separate, deliberate Talk press, never a change to the meaning of Stop. */
-internal fun canInterruptReply(s: TalkUiState): Boolean = when {
-    s.availability != TalkAvailability.READY || s.confirmation != null || s.controlling != null -> false
-    s.geminiLive && s.agentWorking -> !listening(s.mic) && s.mic != MicState.MUTED_BY_POLICY
-    else -> s.mic == MicState.SPEAKING
-}
+internal fun canInterruptReply(s: TalkUiState): Boolean = s.availability == TalkAvailability.READY &&
+        s.confirmation == null && s.controlling == null && s.mic == MicState.SPEAKING
 
-/** Finishing an utterance is Talk, not Stop. Keep Stop in place throughout a delegated task. */
+/** The microphone beside Stop, or null: to answer a question by voice, or to speak over a reply. */
 internal fun secondaryButton(s: TalkUiState): TalkButton? = when {
     s.availability != TalkAvailability.READY -> null
     // A waiting question can be answered by voice; Stop, in the middle, declines it.
@@ -140,7 +136,6 @@ internal fun secondaryButton(s: TalkUiState): TalkButton? = when {
         s.mic == MicState.MUTED_BY_POLICY -> null
         else -> TalkButton.TALK
     }
-    s.geminiLive && listening(s.mic) -> if (s.agentWorking) TalkButton.STOP_LISTENING else TalkButton.STOP
     canInterruptReply(s) -> TalkButton.TALK
     else -> null
 }
@@ -150,11 +145,8 @@ internal fun stopListeningLabel(s: TalkUiState): Int =
     if (s.mic == MicState.HEARING_SPEECH) R.string.assistant_done_speaking else R.string.assistant_stop_listening
 
 /** What Stop ends now, for a screen reader. */
-internal fun stopLabel(s: TalkUiState): Int = when {
-    s.confirmation != null -> R.string.assistant_stop_declines
-    !s.agentWorking && s.mic == MicState.HEARING_SPEECH -> R.string.assistant_cancel_request
-    else -> R.string.assistant_stop
-}
+internal fun stopLabel(s: TalkUiState): Int =
+    if (s.confirmation != null) R.string.assistant_stop_declines else R.string.assistant_stop
 
 /** How a waiting question can be answered besides the two buttons, or that it cannot. */
 internal fun answerHint(s: TalkUiState): Int = when {
@@ -172,15 +164,15 @@ internal fun recordingSteps(s: TalkUiState): Int? = s.recordedSteps.takeIf { s.a
  * app run between requests does not count: waiting for it would leave only Stop, which discards the recording too.
  */
 internal fun canCancelRecording(s: TalkUiState): Boolean = recordingSteps(s) != null && s.confirmation == null &&
-        !s.busy && !s.agentWorking && s.mic != MicState.THINKING
+        !s.busy && s.mic != MicState.THINKING
 
 /** Also not without a step, which would discard the recording, nor before an open question is answered. */
 internal fun canFinishRecording(s: TalkUiState): Boolean =
     canCancelRecording(s) && s.recordedSteps != 0 && s.clarification == null
 
 /**
- * The few words of the header for [s], the same in every voice mode, or null when there is nothing to say (idle). An
- * ended attempt is idle too: the problem line says why it ended, and that is rarely the microphone.
+ * The few words of the header for [s], or null when there is nothing to say (idle). An ended attempt is idle too: the
+ * problem line says why it ended, and that is rarely the microphone.
  */
 fun stateWord(s: TalkUiState): Int? = when {
     s.availability != TalkAvailability.READY -> null
@@ -189,8 +181,7 @@ fun stateWord(s: TalkUiState): Int? = when {
     s.mic == MicState.SPEAKING -> R.string.assistant_mic_speaking
     s.confirmation != null -> R.string.assistant_talk_answer
     s.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_muted
-    s.geminiLive && s.mic == MicState.THINKING -> R.string.assistant_mic_thinking
-    s.agentWorking || s.controlling != null -> R.string.assistant_mic_working
+    s.controlling != null -> R.string.assistant_mic_working
     s.mic == MicState.THINKING || s.busy -> R.string.assistant_mic_thinking
     else -> null
 }
@@ -254,17 +245,7 @@ internal fun shownProblem(p: AudioProblem, car: Boolean): Pair<Int, TalkAction> 
 }
 
 /** The action after a notice. What is over with another try offers that; the rest can only be read. */
-internal fun noticeAction(n: TalkNotice): TalkAction = when (n) {
-    TalkNotice.LIVE_SETUP -> TalkAction.OPEN_SETTINGS
-    TalkNotice.LIVE_CONNECTION, TalkNotice.LIVE_RESUMED, TalkNotice.LIVE_AUDIO, TalkNotice.LIVE_NO_SPEECH,
-    TalkNotice.LIVE_TIMED_OUT -> TalkAction.TRY_AGAIN
-
-    else -> TalkAction.NONE
-}
-
-/** The notice as this display can use it. */
-internal fun shownNotice(n: TalkNotice, car: Boolean): Pair<Int, TalkAction> =
-    (if (car && n == TalkNotice.LIVE_SETUP) R.string.assistant_notice_live_setup_car else noticeText(n)) to noticeAction(n)
+internal fun noticeAction(n: TalkNotice): TalkAction = if (n == TalkNotice.NOTHING_HEARD) TalkAction.TRY_AGAIN else TalkAction.NONE
 
 /** The affirmative answer of a confirmation: its verb where the kind says exactly what happens, otherwise Yes. */
 fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
@@ -334,7 +315,7 @@ fun problemText(p: AudioProblem): Int = when (p) {
     AudioProblem.PERMISSION_NEEDS_PHONE -> R.string.assistant_problem_needs_phone
     AudioProblem.RECOGNIZER_UNAVAILABLE -> R.string.assistant_problem_recognizer_unavailable
     AudioProblem.RECOGNIZER_ERROR -> R.string.assistant_problem_recognizer_failed
-    AudioProblem.TIMED_OUT -> R.string.assistant_notice_live_timed_out
+    AudioProblem.TIMED_OUT -> R.string.assistant_notice_took_too_long
     AudioProblem.FOCUS_DENIED -> R.string.assistant_problem_focus_denied
     AudioProblem.FOCUS_LOST -> R.string.assistant_problem_focus_lost
     AudioProblem.CAR_RECOGNITION_UNAVAILABLE -> R.string.assistant_problem_car_recognition
@@ -393,7 +374,7 @@ private fun failed(s: TurnStatus?) = s == TurnStatus.PROVIDER_FAILED || s == Tur
 
 /**
  * Whether the car says how [reply]'s turn ended under the reply. A failed turn's reason is the problem line's, but a
- * notice or a microphone problem takes that line and Live clears it: that changes remain is then said here.
+ * notice or a microphone problem takes that line: that changes remain is then said here.
  */
 internal fun carSaysStatus(s: TalkUiState, reply: ConversationEntry.Reply): Boolean = !failed(reply.status) ||
         limitedAfterChange(reply.failure) && (s.failure == null || s.notice != null || s.micProblem != null)
@@ -420,7 +401,7 @@ fun talkDetailsVisible(state: TalkUiState, expanded: Boolean): Boolean =
 /** Do not keep the previous answer on screen while listening to a new request. */
 internal fun barReply(state: TalkUiState): ConversationEntry.Reply? =
     if (listening(state.mic) || state.controlling != null || state.failure != null || state.micProblem != null ||
-        state.notice != null || (state.geminiLive && state.mic == MicState.THINKING)
+        state.notice != null
     ) null else latestExchange(state).reply
 
 @Composable
@@ -488,7 +469,6 @@ private fun TalkBar(
             } else {
                 AssistantUnavailable(
                     state.availability, Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), onOpenSettings, car,
-                    geminiLive = state.geminiLive,
                 )
             }
             SecondaryButton(state, onIntent, car)
@@ -540,12 +520,7 @@ fun TalkSurface(
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(state, onClose, car = false, onCollapse = onToggleDetails)
             if (!ready) {
-                AssistantUnavailable(
-                    state.availability,
-                    Modifier.padding(end = 8.dp),
-                    onOpenSettings,
-                    geminiLive = state.geminiLive
-                )
+                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), onOpenSettings)
                 return@Column
             }
             Column(
@@ -604,12 +579,7 @@ fun CompactTalkSurface(
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(state, onClose, car = true, onCollapse = onToggleDetails)
             if (!ready) {
-                AssistantUnavailable(
-                    state.availability,
-                    Modifier.padding(end = 8.dp),
-                    car = true,
-                    geminiLive = state.geminiLive
-                )
+                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true)
                 return@Column
             }
             // Above what scrolls, except under a question, which needs the room.
@@ -879,17 +849,10 @@ private fun Footer(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Bool
 /**
  * The one line about the microphone: whose it is and who hears it. Only an open one is said to be heard, and starting is
  * not yet open. Closed, whoever outside this phone would hear it is named before the press; the bar has no room for that
- * unless a press has just been made, or a cloud service would be the one.
+ * unless a press has just been made.
  */
 internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean, minimized: Boolean): Int? = when {
     state.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_waits
-    state.geminiLive && capturing(state.mic) -> when {
-        carMicrophone -> R.string.assistant_live_streaming_car
-        else -> R.string.assistant_live_streaming
-    }
-
-    state.geminiLive -> R.string.assistant_live_voice_short
-
     capturing(state.mic) -> when (state.recognition) {
         RecognitionMode.RECOGNIZER_SERVICE ->
             if (carMicrophone) R.string.assistant_hears_car_service else R.string.assistant_hears_phone_service
@@ -908,8 +871,7 @@ internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean, minimized: Bo
 
 /** What else goes where, one press away from [voiceNote]. Not while something runs, listens or asks. */
 internal fun voiceDetail(state: TalkUiState): Int? = when {
-    state.confirmation != null || state.agentWorking || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY -> null
-    state.geminiLive -> R.string.assistant_live_voice_detail
+    state.confirmation != null || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY -> null
     state.recognition == RecognitionMode.RECOGNIZER_SERVICE -> R.string.assistant_recognition_service
     else -> null
 }
@@ -920,18 +882,9 @@ private fun VoiceNotes(state: TalkUiState, car: Boolean, carMicrophone: Boolean,
     val detail = if (car || minimized) null else voiceDetail(state)?.let { stringResource(it) }
     if (line != null && detail != null) VoiceDetails(line, detail)
     else line?.let { Caption(it, car, center = !minimized) }
-    if (state.confirmation != null && state.micProblem != null && (state.geminiLive || state.mic == MicState.ERROR)) {
+    if (state.confirmation != null && state.micProblem != null && state.mic == MicState.ERROR) {
         // No retry action while a decision is pending.
         Caption(stringResource(shownProblem(state.micProblem, car).first), car, center = !minimized)
-    }
-    if (state.agentWorking && state.confirmation == null) {
-        // The header gives the mic priority over the task during a voice turn.
-        val note = when {
-            state.mic != MicState.OFF && state.mic != MicState.ERROR -> R.string.assistant_live_agent_working
-            canInterruptReply(state) -> R.string.assistant_live_interject
-            else -> return
-        }
-        Caption(stringResource(note), car, center = !minimized)
     }
 }
 
@@ -960,19 +913,13 @@ private fun VoiceDetails(line: String, detail: String) {
 @Composable
 private fun SecondaryButton(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean) {
     val button = secondaryButton(state) ?: return
-    val label = when (button) {
-        TalkButton.TALK -> when {
-            state.confirmation != null -> R.string.assistant_answer_by_voice
-            state.agentWorking -> R.string.assistant_talk
-            else -> R.string.assistant_interrupt_reply
-        }
-        TalkButton.STOP_LISTENING -> stopListeningLabel(state)
-        TalkButton.STOP_SPEAKING -> R.string.assistant_stop_speaking
-        TalkButton.STOP -> stopLabel(state)
+    val label = when {
+        button == TalkButton.STOP_LISTENING -> stopListeningLabel(state)
+        state.confirmation != null -> R.string.assistant_answer_by_voice
+        else -> R.string.assistant_interrupt_reply
     }
     IconButtonLabelled(
-        if (button == TalkButton.STOP) R.drawable.assistant_ic_stop else R.drawable.assistant_ic_mic,
-        stringResource(label), { onIntent(button.intent()) }, size = if (car) CAR_TARGET else PHONE_TARGET,
+        R.drawable.assistant_ic_mic, stringResource(label), { onIntent(button.intent()) }, size = if (car) CAR_TARGET else PHONE_TARGET,
         // The same glyph also opens a closed microphone.
         filled = button == TalkButton.STOP_LISTENING,
     )
@@ -1085,16 +1032,12 @@ fun AssistantUnavailable(
     modifier: Modifier = Modifier,
     onOpenSettings: (() -> Unit)? = null,
     car: Boolean = false,
-    geminiLive: Boolean = false,
 ) {
     if (availability == TalkAvailability.READY) return
     val off = availability == TalkAvailability.OFF
     val c = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val title = when {
-            !off && geminiLive ->
-                if (car) R.string.assistant_notice_live_setup_car else R.string.assistant_notice_live_setup
-
             car -> if (off) R.string.assistant_off_car else R.string.assistant_needs_provider_car
             off -> R.string.assistant_off_title
             else -> R.string.assistant_needs_provider_title
@@ -1105,7 +1048,7 @@ fun AssistantUnavailable(
             color = c.onSurface,
         )
         // The button goes there; only without it does the way need words.
-        if (!car && onOpenSettings == null && (off || !geminiLive)) BodyText(stringResource(R.string.assistant_set_up_in_settings))
+        if (!car && onOpenSettings == null) BodyText(stringResource(R.string.assistant_set_up_in_settings))
         Caption(stringResource(R.string.assistant_mic_is_off), car)
         if (!car && onOpenSettings != null) {
             BigButton(stringResource(R.string.assistant_open_settings), null, onOpenSettings, Modifier.fillMaxWidth())
@@ -1124,10 +1067,7 @@ private fun ControlRun(state: TalkUiState, car: Boolean) {
     )
 }
 
-/**
- * A Live notice must not mask a microphone or permission problem. Only the displayed notice can be dismissed;
- * the underlying problem belongs to the audio port.
- */
+/** Only the displayed notice can be dismissed; the underlying problem belongs to the audio port. */
 @Composable
 private fun Problem(
     state: TalkUiState,
@@ -1137,10 +1077,10 @@ private fun Problem(
     car: Boolean,
 ) {
     val problem = state.micProblem
-    val notice = state.notice.takeUnless { state.geminiLive && problem != null }
+    val notice = state.notice
     val failure = state.failure
     val (text, action) = when {
-        notice != null -> shownNotice(notice, car).let { (words, next) -> stringResource(words) to next }
+        notice != null -> stringResource(noticeText(notice)) to noticeAction(notice)
         problem != null -> shownProblem(problem, car).let { (words, next) -> stringResource(words) to next }
         failure != null -> stringResource(failureText(failure)) to failureAction(failure)
         else -> return
@@ -1158,13 +1098,11 @@ private fun Problem(
         else -> R.string.assistant_try_again
     }
     // Settings are never on the car, so there the sentence says where they are.
-    val elsewhere = car && action == TalkAction.OPEN_SETTINGS && notice != TalkNotice.LIVE_SETUP
-    // It ends by itself, and is no fault to look at meanwhile.
-    val passes = notice == TalkNotice.LIVE_RECONNECTING
+    val elsewhere = car && action == TalkAction.OPEN_SETTINGS
     ProblemRow(
         if (elsewhere) "$text ${stringResource(R.string.assistant_on_your_phone)}" else text,
-        press?.let { stringResource(label) to it }, car, warning = !passes,
-        onDismiss = if (notice != null && press == null && !passes) ({ onIntent(TalkIntent.DismissNotice) }) else null,
+        press?.let { stringResource(label) to it }, car,
+        onDismiss = if (notice != null && press == null) ({ onIntent(TalkIntent.DismissNotice) }) else null,
     )
 }
 
@@ -1174,15 +1112,7 @@ fun noticeText(n: TalkNotice): Int = when (n) {
     TalkNotice.NEEDS_PROVIDER -> R.string.assistant_needs_provider_title
     TalkNotice.SELECTION_REFUSED -> R.string.assistant_notice_selection_refused
     TalkNotice.CONFIRMATION_PENDING -> R.string.assistant_notice_confirmation_pending
-    TalkNotice.LIVE_SETUP -> R.string.assistant_notice_live_setup
-    TalkNotice.LIVE_CONNECTION -> R.string.assistant_notice_live_connection
-    TalkNotice.LIVE_UNREACHABLE -> R.string.assistant_notice_live_unreachable
-    TalkNotice.LIVE_RECONNECTING -> R.string.assistant_notice_live_reconnecting
-    TalkNotice.LIVE_RESUMED -> R.string.assistant_notice_live_resumed
-    TalkNotice.LIVE_AUDIO -> R.string.assistant_notice_live_audio
-    TalkNotice.LIVE_NO_SPEECH -> R.string.assistant_notice_live_no_speech
-    TalkNotice.LIVE_TIMED_OUT -> R.string.assistant_notice_live_timed_out
-    TalkNotice.WORKFLOW_NOT_SENT -> R.string.assistant_workflow_not_sent
+    TalkNotice.NOTHING_HEARD -> R.string.assistant_notice_nothing_heard
 }
 
 @Composable
@@ -1190,7 +1120,6 @@ private fun ProblemRow(
     text: String,
     action: Pair<String, () -> Unit>?,
     car: Boolean,
-    warning: Boolean,
     onDismiss: (() -> Unit)?,
 ) {
     val c = MaterialTheme.colorScheme
@@ -1198,10 +1127,8 @@ private fun ProblemRow(
         Modifier.fillMaxWidth().semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (warning) {
-            WarningMark(car)
-            Spacer(Modifier.width(8.dp))
-        }
+        WarningMark(car)
+        Spacer(Modifier.width(8.dp))
         Text(
             text,
             style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
@@ -1237,7 +1164,7 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
     val recording = recordingSteps(state) != null
     val count = state.entries.size + (if (state.hiddenEarlier > 0) 1 else 0) + (if (recording) 1 else 0) +
             (if (clarification != null) 1 else 0) + (if (state.hearing != null) 1 else 0)
-    // A Live transcript can land before a streaming reply, changing neither the last id nor the capped size.
+    // Not the size, which is capped.
     LaunchedEffect(state.nextId, clarification, recording, state.hearing != null) {
         if (count > 0) list.animateScrollToItem(count - 1)
     }

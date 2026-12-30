@@ -66,7 +66,6 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
     /** The assistant on, with the task model at [endpoint]. [word] is what the forwarder on the computer wants to hear, not a key. */
     fun configure(endpoint: String, model: String, word: String, search: String?) {
         val intents = listOfNotNull(
-            SettingsIntent.SetGeminiLive(false),
             SettingsIntent.SetEndpoint(EndpointField.PROVIDER, endpoint),
             SettingsIntent.SetModel(model),
             SettingsIntent.SetCredential(CredentialField.PROVIDER_KEY, word),

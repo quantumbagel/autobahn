@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Talk, while a workflow is being recorded. Never the workflow's name, and never words that could mean the microphone. -->
 <resources>
-    <string name="assistant_workflow_not_sent">That workflow command didn’t get through, so nothing ran. Say it again or type it on your phone.</string>
     <string name="assistant_recording_armed">Recording workflow: no steps yet</string>
     <plurals name="assistant_recording_steps">
         <item quantity="one">Recording workflow: %1$d step so far</item>

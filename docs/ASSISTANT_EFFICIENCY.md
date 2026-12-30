@@ -111,14 +111,13 @@ part of a sentence, the whole sentence goes to the model.
 - Calls grouped in one response run in order, never at once. A failed or unverified window or app step stops the later
   changes in that response.
 - Nothing is repeated after a rate limit, because earlier edits may already be saved. The reply says what changed.
-- A cloud voice service still hears a command that needs no task request, and may charge for it.
 
 ## What to measure live
 
 Live runs are opt-in. Set a spending limit and keep only counts and times.
 
 1. For each **verified successful task**, record task requests, time to the first useful reply, tool time, time to the
-   final answer, rate limits, tokens (cached ones too, where reported) and voice seconds. A missing count is unknown,
+   final answer, rate limits, tokens (cached ones too, where reported). A missing count is unknown,
    not zero.
 2. Run the same command cold, warm and repeated, and time it from the end of speech to the verified effect. Divide all
    spending, including failures and retries, by verified successes.
