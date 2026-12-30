@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -388,6 +389,9 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
     override val named get() = host.engine.rules().map { it.name }
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
+
+    /** One that starts a route says where to. */
+    override val holds get() = if (host.engine.rules().any { r -> r.actions.any { it.command == "navigate" } }) setOf(PrivateData.PLACES_AND_ROUTE) else emptySet()
     override val description = "List the automations. With one of them, tell why it ran or why it doesn't."
     override val params = listOf(Param("rule", ParamType.STRING, RULE, required = false))
     override val capability = ToolCapability.AUTOMATION

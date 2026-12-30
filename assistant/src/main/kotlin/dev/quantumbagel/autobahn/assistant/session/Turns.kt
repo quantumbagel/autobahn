@@ -59,7 +59,8 @@ enum class TurnStatus {
 
 /**
  * One tool call and what came of it. [blockedAt] is the gate stage that stopped it, if one did; [unanswered]: for want of an
- * answer. [definition] is the tool itself; null when there is none of that name.
+ * answer. [definition] is the tool itself; null when there is none of that name. [onPhone]: the person keeps on the phone what
+ * the result says, so no service may be told it ([OnPhone]).
  */
 data class ToolExecution(
     val callId: String,
@@ -69,6 +70,7 @@ data class ToolExecution(
     val blockedAt: GateStage? = null,
     val definition: Tool? = null,
     val unanswered: Boolean = false,
+    val onPhone: Boolean = false,
 )
 
 /** Why a turn's provider request failed ([TurnStatus.PROVIDER_FAILED], [TurnStatus.TIMED_OUT]). */
@@ -79,7 +81,10 @@ data class TurnFailure(
     val changedBeforeFailure: Boolean = false,
 )
 
-data class Clarification(val question: String, val candidates: List<Candidate>, val tool: String, val stale: Boolean)
+/** [onPhone]: the names of [candidates] stay on the phone, so an answer to it says which one by its place among them. */
+data class Clarification(
+    val question: String, val candidates: List<Candidate>, val tool: String, val stale: Boolean, val onPhone: Boolean = false,
+)
 
 /**
  * The result of one turn. [reply] is the model's text; [report] is built by code from tool results (one line per

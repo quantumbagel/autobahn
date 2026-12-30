@@ -22,6 +22,10 @@ Nothing has been released yet. The first version will be 0.1.0.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.
+- **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
+  Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, and what plays.
+- Login codes in messages and on app screens are taken out before anything goes to your AI service.
+- If your key is for Google's Gemini, Autobahn says what Google does with your data on its free tier.
 - Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.
 - "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
 - "Remember that as…" works after Talk has closed by itself.

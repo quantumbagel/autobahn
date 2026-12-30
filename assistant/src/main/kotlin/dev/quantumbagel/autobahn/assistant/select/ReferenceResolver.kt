@@ -572,6 +572,12 @@ class ReferenceResolver(
             return Normalizer.normalize(s.trim(), Normalizer.Form.NFC)
         }
 
+        /** The one of [all] that "the second one" or "the last one" means; null when [text] says nothing like that. */
+        fun <T : Any> nth(text: String, all: List<T>): T? = ordinal(normalize(text))?.let { if (it == LAST) all.lastOrNull() else all.getOrNull(it) }
+
+        /** The words for the one at [index], which [ordinal] understands. */
+        fun wordsFor(index: Int): String = ORDINALS.getOrNull(index)?.let { "the $it one" } ?: "number ${index + 1}"
+
         /** Zero-based index, [LAST], or null when [n] is not an ordinal. */
         fun ordinal(n: String): Int? {
             if (n == "last") return LAST

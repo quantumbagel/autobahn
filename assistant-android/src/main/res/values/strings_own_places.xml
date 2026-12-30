@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="assistant_privacy_places">Your saved places stay on your phone. If you ask to go to one, your provider gets the name or address you say, type or choose. If several match, it gets numbered choices, not their names.</string>
+    <string name="assistant_privacy_places">If you ask to go to a saved place, your provider gets the name or address you say, type or choose. If several match, it gets numbered choices, not their names.</string>
 </resources>

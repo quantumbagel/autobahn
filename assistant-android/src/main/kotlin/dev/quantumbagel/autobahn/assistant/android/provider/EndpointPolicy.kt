@@ -64,6 +64,10 @@ object EndpointPolicy {
         return host == "localhost" || host == "[::1]" || LOOPBACK.matches(host)
     }
 
+    /** The server at [url] is one of Google's. */
+    fun isGoogle(url: String): Boolean =
+        runCatching { URI(url.trim()).host }.getOrNull()?.lowercase()?.let { it == "googleapis.com" || it.endsWith(".googleapis.com") } == true
+
     /**
      * The name of a query parameter that looks like a credential (`key`, `api_key`, `token`, `sig`, ...), or null.
      * Such an endpoint still works, but the value is stored in plain preferences with the endpoint, not in the vault;

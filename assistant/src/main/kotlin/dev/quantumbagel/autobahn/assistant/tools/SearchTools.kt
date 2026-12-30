@@ -11,13 +11,16 @@ import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
+import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -213,6 +216,7 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
     override val name = "places_search"
     override val plain = PlainWords.search("Places were searched.", "searching for places")
     override val outsideText = OutsideText.PAGE
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val wordsOut = WordsOut("Search for places:", "query", "near")
     override val description =
         "Find places (parks, shops, restaurants...) with their address, opening hours per weekday and source."
@@ -328,6 +332,7 @@ class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : T
     override val group = ToolGroup.PLACES
     override val plain = PlainWords("The opening hours were looked up.", "looking up opening hours")
     override val outsideText = OutsideText.PAGE
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val description = "Read one found place's regular opening hours, with breaks."
     override val params = listOf(
         Param("place", ParamType.STRING, "The place.", ref = RefKind.ITEM),
@@ -371,6 +376,7 @@ class PlacesCompareTool(private val port: PlacesPort, private val today: Today) 
     override val group = ToolGroup.PLACES
     override val plain = PlainWords("The places were compared.", "comparing the places")
     override val outsideText = OutsideText.PAGE
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val description =
         "Tell which of the found places closes latest or opens earliest. That one is then \"that one\"."
     override val params = listOf(
@@ -448,7 +454,17 @@ class PlacesCompareTool(private val port: PlacesPort, private val today: Today) 
             verified = unknown.isEmpty(),
             unverifiedReason = if (unknown.isEmpty()) null else "Hours are unknown for some places, so they could not be compared.",
             facts = facts, select = winner?.id?.takeIf { unknown.isEmpty() },
+            card = winner?.takeIf { unknown.isEmpty() }?.let {
+                val what = "${if (latest) "Closes" else "Opens"} on ${dayWord(day.name.lowercase())}"
+                Card(ReferenceResolver.label(it), Card.Facts(listOf(Fact(PlaceHours.clock(best!!), what))))
+            },
         )
+    }
+
+    /** The message has the winner's id for the model. A person reads its name. */
+    override fun told(result: ToolResult): String {
+        val id = (result.facts["winner_id"] as? JsonPrimitive)?.content ?: return result.message
+        return result.card?.let { result.message.replaceFirst(id, it.title) } ?: result.message
     }
 }
 

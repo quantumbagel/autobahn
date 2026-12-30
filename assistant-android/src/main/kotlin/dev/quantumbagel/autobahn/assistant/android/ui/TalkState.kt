@@ -81,7 +81,8 @@ data class ConfirmationUi(
 /** The message a question is about: who gets it, and all of its words as they are now. */
 data class DraftUi(val name: String, val how: String, val words: OpenDraft.Words)
 
-data class ClarificationUi(val question: String, val candidates: List<Candidate>)
+/** [onPhone]: the names of [candidates] don't go to the provider, so picking one says which by its place. */
+data class ClarificationUi(val question: String, val candidates: List<Candidate>, val onPhone: Boolean = false)
 
 enum class TalkNotice {
     ASSISTANT_OFF,
@@ -271,7 +272,7 @@ object TalkReducer {
                     entries = entries,
                     nextId = next,
                     busy = false,
-                    clarification = outcome.clarification?.let { ClarificationUi(it.question, it.candidates) },
+                    clarification = outcome.clarification?.let { ClarificationUi(it.question, it.candidates, it.onPhone) },
                     failure = outcome.failure,
                 ),
                 selection,

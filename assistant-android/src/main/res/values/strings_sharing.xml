@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Assistant, Private data: which kinds go to the provider, and which the phone tells by itself. -->
+<resources>
+    <string name="assistant_sharing_title">Private data</string>
+    <string name="assistant_sharing_goes">What a request needs goes to %1$s, the provider you chose.</string>
+    <string name="assistant_sharing_goes_later">What a request needs goes to the provider you choose.</string>
+    <string name="assistant_sharing_off">Turn one off, and Autobahn shows and tells you the answer itself. Your provider learns only that it did, and whether it worked. You can still go on with it, such as “take me to the second one”.</string>
+    <string name="assistant_sharing_may">May go to your provider</string>
+
+    <!-- One switch per kind under this heading. The line under it says what goes out. -->
+    <string name="assistant_sharing_messages">Messages</string>
+    <string name="assistant_sharing_messages_detail">Who wrote, when, and what they wrote.</string>
+    <string name="assistant_sharing_calls">Calls and contacts</string>
+    <string name="assistant_sharing_calls_detail">Names, numbers and who called.</string>
+    <string name="assistant_sharing_calendar">Calendar</string>
+    <string name="assistant_sharing_calendar_detail">Events with their time, place and guests.</string>
+    <string name="assistant_sharing_places">Places and route</string>
+    <string name="assistant_sharing_places_detail">Places with their addresses and opening hours, and what it does with your route.</string>
+    <string name="assistant_sharing_location">Where you are</string>
+    <string name="assistant_sharing_location_detail">Your position, or the area you’re in.</string>
+    <string name="assistant_sharing_playing">What plays</string>
+    <string name="assistant_sharing_playing_detail">Titles and artists, and what it finds in your music apps.</string>
+
+    <string name="assistant_sharing_cut">Turning one off starts a new conversation. It doesn’t take back what your provider already got.</string>
+    <string name="assistant_sharing_words">Your own words always go there, also when they name a person or a place.</string>
+    <string name="assistant_sharing_codes">Login codes in messages and on app screens are taken out first, if Autobahn recognizes them.</string>
+    <string name="assistant_sharing_apps">What an app shows on its screen has a switch for each app, in App permissions.</string>
+
+    <!-- The row on the main page. -->
+    <string name="assistant_sharing_row_all">What your provider gets</string>
+    <plurals name="assistant_sharing_row_some">
+        <item quantity="one">%1$d kind stays on this phone</item>
+        <item quantity="other">%1$d kinds stay on this phone</item>
+    </plurals>
+
+    <!-- Also in the setup, wherever the address is Google's. -->
+    <string name="assistant_google_free">If your key is on Google’s free tier, Google uses what you send to improve its products.</string>
+    <string name="assistant_google_pricing">Google’s pricing page</string>
+</resources>

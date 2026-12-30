@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
+import dev.quantumbagel.autobahn.assistant.android.settle
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.json.obj
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Fact
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -49,5 +57,22 @@ class TalkCardsTest {
         assertEquals(listOf("Garden", "Park"), (shown.card.shape as Card.Rows).rows.map { it.title })
         assertEquals("b", shown.chosen)
         assertNull(TalkReducer.select(state, null).cards.single().chosen)
+    }
+
+    @Test
+    fun aPickedChoiceThatStaysOnThePhoneIsShownByNameAndSentByItsPlace() = runTest {
+        val provider = ScriptedProvider(listOf(ScriptedProvider.call("navigate", obj("place" to "school")), ScriptedProvider.say("All right.")))
+        val r = AssistantRig(
+            { 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = provider,
+            savedPlaces = listOf(SavedPlace("Juniper school"), SavedPlace("Old mill school")),
+        )
+        r.kept = setOf(PrivateData.PLACES_AND_ROUTE)
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
+        talk.onIntent(TalkIntent.Send("take me to school"))
+        settle()
+        talk.onIntent(TalkIntent.Pick(talk.state.value.clarification!!.candidates[1]))
+        settle()
+        assertEquals("Old mill school", talk.state.value.entries.filterIsInstance<ConversationEntry.You>().last().text)
+        assertEquals("the second one", (provider.requests.last().messages.last() as ModelMessage.User).text)
     }
 }

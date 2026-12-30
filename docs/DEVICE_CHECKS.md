@@ -184,6 +184,10 @@ adb shell am instrument -w -r -e carSpeech true -e class dev.quantumbagel.autoba
 Expect `OK (4 tests)`; the one for `service` may be skipped. For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
+Settings, Assistant, **Private data**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
+there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
+second one" goes there.
+
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
    microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
    - Say "take me to", wait a second, and add a place. Expect one request with both parts.

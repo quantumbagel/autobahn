@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
+import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
@@ -105,6 +106,8 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         Section(stringResource(R.string.assistant_setup_who))
         providers()
     }
+
+    if (EndpointPolicy.isGoogle(address)) GoogleFreeTier()
 
     val problem = state.credentialProblem?.takeIf { it.first == CredentialField.PROVIDER_KEY }?.second
     val keyEntry: @Composable () -> Unit = {
@@ -214,7 +217,7 @@ private fun KeyEntry(
     val context = LocalContext.current
     var nothingToPaste by remember(preset) { mutableStateOf(false) }
     val page = preset.keyPage
-    if (page != null) KeyPage(page)
+    if (page != null) WebPage(page, R.string.assistant_setup_get_key)
     OutlinedTextField(
         value = draft,
         onValueChange = {
@@ -245,14 +248,14 @@ private fun KeyEntry(
     )
 }
 
-/** Opens the service's own page for keys in the browser, and says where that is. */
+/** Opens a service's own page in the browser, and says where that is. */
 @Composable
-private fun KeyPage(url: String) {
+internal fun WebPage(url: String, label: Int) {
     val browser = LocalUriHandler.current
     var failed by remember(url) { mutableStateOf(false) }
     val site = url.removePrefix("https://")
     BigButton(
-        stringResource(R.string.assistant_setup_get_key), null,
+        stringResource(label), null,
         // The handler throws where no app opens web pages.
         { failed = runCatching { browser.openUri(url) }.isFailure }, Modifier.fillMaxWidth(),
     )

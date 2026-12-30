@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.session
 
+import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PHONE
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
@@ -37,11 +38,12 @@ object PlainResults {
     fun of(execution: ToolExecution): String {
         val result = execution.result
         val w = execution.definition?.plain ?: UNKNOWN
-        val detail = w.detail(result)
+        // Of what stays on the phone not even how much there was.
+        val detail = if (execution.onPhone) null else w.detail(result)
         val more = detail?.let { " $it" }.orEmpty()
         val main = when (result.status) {
             ResultStatus.OK -> detail ?: w.done
-            ResultStatus.EMPTY -> detail ?: "There was nothing to do for ${w.about}."
+            ResultStatus.EMPTY -> if (execution.foundNothingOnPhone) w.done else detail ?: "There was nothing to do for ${w.about}."
             ResultStatus.PARTIAL -> "Only part of ${w.about} worked.$more"
             ResultStatus.DUPLICATE -> "That was already done."
             ResultStatus.DECLINED -> "The person did not agree to ${w.about}, so it was not done."
@@ -53,6 +55,7 @@ object PlainResults {
             ResultStatus.REJECTED, ResultStatus.ERROR, ResultStatus.RESTRICTED_WHILE_DRIVING ->
                 "It didn't work: ${w.about}. The reason is on the screen."
         }
+        if (execution.onPhone) return main + if (result.status.succeeded) " The details are on the screen and stay on the phone." else ""
         // What can only be asked for by name says so itself.
         val unchecked = result.status == ResultStatus.OK && !result.verified && result.fact("by_name_only") != "true"
         val waits = when (result.fact(PHONE)) {
@@ -67,6 +70,14 @@ object PlainResults {
         }
         return main + (if (unchecked) " Whether it worked could not be checked." else "") + waits + began
     }
+
+    /** That a look into private data found nothing is part of the answer, so it isn't told apart from having found something. */
+    internal val ToolExecution.foundNothingOnPhone: Boolean
+        get() = onPhone && result.status == ResultStatus.EMPTY && definition?.sensitivity == Sensitivity.READ
+
+    /** The same for a voice service that the person lets have names: the message they see, except what stays on the phone all the same. */
+    fun named(execution: ToolExecution): String =
+        if (execution.onPhone) of(execution) else Disclosure.withoutCodes(execution.result.message, execution.definition)
 
     internal const val UNVERIFIED_PAGE = "I placed the window, but I couldn't verify that the page opened."
 

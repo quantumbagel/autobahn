@@ -39,6 +39,7 @@ import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
@@ -221,6 +222,7 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
         else "Nothing was found or checked: the app can't be searched, only asked to play that by name. Nothing was played."
     }
     override val outsideText = OutsideText.PAGE
+    override val holds = setOf(PrivateData.NOW_PLAYING)
     override val description =
         "Look up what an app has: songs, albums, artists, podcasts. It never plays anything, and shows nothing in the app's own window. To play something by name, use media_control at once: it searches by itself."
     override val params = listOf(
@@ -296,6 +298,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         }.takeIf { r.status == ResultStatus.OK }
     }
     override val outsideText = OutsideText.PAGE
+    override val holds = setOf(PrivateData.NOW_PLAYING)
     override val description =
         "Control playback: play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
     override val params = listOf(
@@ -610,12 +613,13 @@ class NavigateTool(
         }.takeIf { r.status == ResultStatus.OK }
     }
     override val outsideText = OutsideText.NAMES
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val description =
         "Start or preview a route to a place result, a saved place or an address. Any request to start a route or get somewhere is for this tool, not for operating a map app. To show navigation in a window, place the map window on the current display first and verify it; without one it may open on the phone. Check shown before reporting where it opened."
     override val params = listOf(
         Param("destination", ParamType.STRING, "A place result.", required = false, ref = RefKind.ITEM),
         Param("address", ParamType.STRING, "An address, when there is no place result.", required = false),
-        Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref.", required = false),
+        Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
         Param(
             "mode",
             ParamType.STRING,
@@ -731,9 +735,13 @@ class NavigateTool(
         if (cause == CancelCause.END || cause == CancelCause.DISCONNECT) offered = emptyMap()
     }
 
-    /** What was given as a ref, open or not, in either argument. It is never taken for a name or an address. */
-    private fun ref(args: ToolArgs): String? =
-        listOf("place", "address").firstNotNullOfOrNull { p -> args.string(p)?.takeIf { it.contains(REF, ignoreCase = true) } }
+    /**
+     * What was given as a ref, open or not, in either argument. It is never taken for a name or an address. "The second one" is
+     * the ref of the second choice, for a model that wasn't given them because they stay on the phone.
+     */
+    private fun ref(args: ToolArgs): String? = listOf("place", "address").firstNotNullOfOrNull { p ->
+        args.string(p)?.let { said -> said.takeIf { it.contains(REF, ignoreCase = true) } ?: ReferenceResolver.nth(said, offered.keys.toList()) }
+    }
 
     /** The destination comes from the person, not from a page or a model: a found place, or words they used themselves. */
     private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean {

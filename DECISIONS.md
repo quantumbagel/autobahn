@@ -159,6 +159,11 @@ simulation or parked.
 - **One voice path, 2026-12-30.** Android speech, the default. Three ways to listen meant three sets of faults, and only the
   experimental one had what a car needs. Duplex Talk is gone. Gemini Live stays opt-in, as it is, until Android speech has passed
   a voice test, and then goes too. A person who had duplex on gets Android speech, never another paid service.
+- **Private data may go to the AI service, and the person decides by kind.** Decided 2026-12-30, because the assistant is of little use
+  without messages, places or a calendar. Each kind has a switch, on by default, and the page names the service. With a switch off the phone
+  tells the result in code's words, and the service learns only that it did and whether it worked; the model's own words are used only
+  where it read something else. Turning one off clears the conversation. Login codes never go out, whatever is chosen: better too much hidden than a code that gets
+  through. App screens keep their permission per app.
 - Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
   Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.
@@ -194,7 +199,7 @@ simulation or parked.
 
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
   out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never put
-  credentials, app grants, choices of when to ask or automation approvals into portable backups. A shared layout is not a full backup.
+  credentials, app grants, choices of when to ask or what the AI service gets, or automation approvals into portable backups. A shared layout is not a full backup.
 - Original work is GPL-3.0-or-later. Keep third-party licenses, notices and provenance. Don't commit real car
   captures, even redacted, or ship anything we don't have the rights to.
 - Don't rewrite published history. Don't install, remove, configure or erase anything on a personal device without
@@ -319,4 +324,5 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
+| 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

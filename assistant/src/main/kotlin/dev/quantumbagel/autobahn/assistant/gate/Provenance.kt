@@ -77,7 +77,8 @@ class Provenance(request: ModelRequest, registry: ToolRegistry) {
         // The list "the second one" counts in stays there when the result it came with is gone from the history.
         (request.context["active_results"] as? JsonObject)?.let { list ->
             val tool = (list["tool"] as? JsonPrimitive)?.content
-            read(tool?.let { registry[it] }?.outsideText ?: OutsideText.OTHER, Disclosure.outsideTexts(list["items"]!!, inData = true))
+            // Without items it is a list that stays on the phone, which the model hasn't read.
+            list["items"]?.let { read(tool?.let { registry[it] }?.outsideText ?: OutsideText.OTHER, Disclosure.outsideTexts(it, inData = true)) }
         }
         request.context["now"]?.let { free += Disclosure.outsideTexts(it, inData = true).flatMap(::telling) }
         request.preferences?.let { sources += Source("what it was asked to remember", null, values(it)) }

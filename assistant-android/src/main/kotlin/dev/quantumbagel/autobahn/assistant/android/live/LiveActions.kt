@@ -98,7 +98,8 @@ internal fun questionResponse(kind: ConsequenceKind): JsonObject =
 /**
  * What Gemini gets when a task ended: its status and a sentence per action in Autobahn's own words ([PlainResults]), so it
  * can say aloud what worked and what did not. Only with [share] do those sentences name apps, places and layouts, and only
- * then does the final answer of a completed, verified search go along. What an app showed never does. A workflow the app
+ * then does the final answer of a completed, verified search go along. What an app showed never does, nor what the person
+ * keeps on the phone. A workflow the app
  * handled itself is told by its notice alone, also with [share]: its actions could name what the person saved or typed.
  */
 internal fun taskResponse(result: TurnOutcome, share: Boolean): JsonObject {
@@ -118,12 +119,12 @@ internal fun taskResponse(result: TurnOutcome, share: Boolean): JsonObject {
             return obj("status" to "completed", "answer" to answer.take(800))
         }
     }
-    val actions = if (share) result.executions.filter { it.tool != "app_action" }.map { it.result.message } +
+    val actions = if (share) result.executions.filter { it.tool != "app_action" }.map(PlainResults::named) +
             PlainResults.of(result.executions.filter { it.tool == "app_action" }) else PlainResults.of(result.executions)
     val research = setOf("web_search", "places_search", "places_compare", "place_hours")
     val answer = result.reply.takeIf {
         share && result.status == TurnStatus.COMPLETED && it.isNotBlank() && result.executions.isNotEmpty() &&
-                result.executions.all { e -> e.tool in research && e.result.verified }
+                result.executions.all { e -> e.tool in research && e.result.verified && !e.onPhone }
     }
     return JsonObject(
         buildMap {

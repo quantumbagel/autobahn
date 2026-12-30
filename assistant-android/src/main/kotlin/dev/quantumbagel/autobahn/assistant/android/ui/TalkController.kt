@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.android.ui
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
@@ -237,8 +238,11 @@ class TalkController(
             }
             is TalkIntent.Pick -> {
                 val found = session.selection.findItem(intent.candidate.ref)
+                val asked = mutable.value.clarification
                 if (found != null) tap(found.first.resultId, found.second.id)
-                send(intent.candidate.label, ready)
+                val place = if (asked?.onPhone != true) -1 else found?.let { (set, item) -> set.items.indexOf(item) }
+                    ?: asked.candidates.indexOf(intent.candidate)
+                send(intent.candidate.label, ready, if (place < 0) intent.candidate.label else ReferenceResolver.wordsFor(place))
             }
 
             TalkIntent.DismissNotice -> mutable.update { it.copy(notice = null) }
@@ -289,7 +293,8 @@ class TalkController(
 
     private fun needsSetup() = mutable.update { it.copy(notice = TalkNotice.NEEDS_PROVIDER) }
 
-    private fun send(text: String, ready: Boolean) {
+    /** [said] is what the session gets, and with it the provider, where that isn't what the person sees of it. */
+    private fun send(text: String, ready: Boolean, said: String = text) {
         val t = text.trim()
         if (t.isEmpty()) return
         if (!ready) return needsSetup()
@@ -298,7 +303,7 @@ class TalkController(
         if (t == FINISH_RECORDING && mutable.value.busy && last?.text == t) return
         mutable.update { TalkReducer.youSaid(it, t, InputMode.TYPED) }
         // Started like a voice turn: a Stop, End or Close that comes before it runs drops it.
-        session.startTurn(UserInput.Typed(t))
+        session.startTurn(UserInput.Typed(said.trim()))
     }
 
     private fun tap(resultId: String, itemId: String) {

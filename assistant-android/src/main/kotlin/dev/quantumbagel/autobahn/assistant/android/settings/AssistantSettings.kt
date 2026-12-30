@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,6 +101,8 @@ data class AssistantSettings(
     val withdrawn: Map<String, Set<Grant>> = emptyMap(),
     /** What the assistant asks about before it does it. */
     val asking: AskingChoices = AskingChoices(),
+    /** Kinds of data whose results the phone tells by itself, so that the provider never gets them. */
+    val onPhone: Set<PrivateData> = emptySet(),
     val webMode: SearchMode = SearchMode.OFF,
     val placesMode: SearchMode = SearchMode.OFF,
     val geminiLive: Boolean = false,
@@ -166,7 +169,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
 
     /**
      * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
-     * token), no grants (they belong to this phone's apps), no choice of when to ask (it is made on this phone).
+     * token), no grants (they belong to this phone's apps), no choice of when to ask or of what the provider gets (they are made on this phone).
      */
     fun export(): JsonObject {
         val s = state.value
@@ -218,6 +221,11 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         AskingChoices(byKind.toMap(), whileLocked = kv.get(ASKING_LOCKED) == "true")
     }.getOrDefault(AskingChoices())
 
+    /** What can't be read stays on the phone. */
+    private fun loadOnPhone(): Set<PrivateData> = PrivateData.entries.filter { kind ->
+        runCatching { kv.get(ON_PHONE + kind.name) }.fold({ it != null }, { true })
+    }.toSet()
+
     /**
      * Duplex Talk won over Gemini Live. Whoever had it on gets Android speech, not another paid service they once chose. What
      * is left of it says that its key is still to be removed ([dropDuplexKey]).
@@ -255,6 +263,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             grants = loadGrants(GRANT),
             withdrawn = loadGrants(WITHDRAWN),
             asking = loadAsking(),
+            onPhone = loadOnPhone(),
             geminiLive = kv.get(GEMINI_LIVE) == "true",
             liveModel = kv.get(LIVE_MODEL) ?: defaults.liveModel,
             liveVoice = kv.get(LIVE_VOICE) ?: defaults.liveVoice,
@@ -289,6 +298,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         saveGrants(WITHDRAWN, s.withdrawn)
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
         kv.put(ASKING_LOCKED, s.asking.whileLocked.toString())
+        PrivateData.entries.forEach { kv.put(ON_PHONE + it.name, if (it in s.onPhone) "true" else null) }
     }
 
     companion object {
@@ -320,5 +330,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."
         private const val ASKING_LOCKED = "asking.while_locked"
+        private const val ON_PHONE = "on_phone."
     }
 }

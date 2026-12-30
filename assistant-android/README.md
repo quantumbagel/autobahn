@@ -411,7 +411,7 @@ never sends the device's location. Answer:
 | None (default) | — | Home, screens, car screen. With the assistant off there is no session, HTTP port, recognizer, speech engine, media connection or accessibility listener. | Nothing |
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools | Words, instructions, the date, time zone and phone language, screen layout, selection and saved preferences go to the chosen provider. Queries go to the search/places endpoints. Search terms go to media apps on the phone |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies | Audio goes to the recognizer. It stays on the phone with on-device recognition; otherwise it goes to the installed service under its terms (the Talk screen says which) |
-| Notification access | Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing; notifications are never read |
+| Notification access | Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing by itself. This listener never reads notifications |
 | Accessibility (assisted control) | Opting in inside Autobahn enables a disabled service; then turn on Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant, on the phone and in windows | That app's screen text goes to the provider only if its separate screen-sharing grant is on |
 
 With the assistant off, two user actions still do something. **Test connection** sends the stored key and a short
@@ -419,7 +419,7 @@ request to the endpoint the user entered. The settings **Apps** page lists insta
 leaves the phone.
 
 The provider also gets tool results: installed apps (package names and labels, up to 40 at a time, `installed_apps`), vehicle
-readings (`vehicle_reading`), media titles and artists, and web and place results. The context message names every
+readings (`vehicle_reading`), web results, and media and places unless the user keeps those on the phone (below). The context message names every
 pane's app by package and label, whatever the sharing grant. Only screen _contents_ depend on the grant.
 
 Control and screen sharing are separate per-app switches, both off by default. They are stored in the assistant settings
@@ -429,6 +429,11 @@ which of them were turned off again.
 **When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, then a
 row per topic. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at
 each question. What can't be read asks. [`:assistant`](../assistant/README.md#when-to-ask) has the rules.
+
+**Private data** (`settings/SharingSettings.kt`) has a switch for each kind of data a tool can bring in (`AssistantSettings.onPhone`, stored and
+kept out of exports in the same way). A new kind of a built-in tool goes into `BuiltInToolNames.PRIVATE_DATA`, or its switch isn't shown; a test compares
+the two. Turning one off is an End first, as for a shared screen. The page and the setup say what Google's free tier does with the data when the address
+is Google's (`EndpointPolicy.isGoogle`). [`:assistant`](../assistant/README.md#what-stays-on-the-phone) has the rules.
 
 This module never stores transcripts, conversations or recordings, and never stores or sends screenshots, account data
 or location. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,

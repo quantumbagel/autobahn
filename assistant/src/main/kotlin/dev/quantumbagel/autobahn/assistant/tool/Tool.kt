@@ -156,6 +156,17 @@ enum class OutsideText(val from: String) {
 
     /** It is between the person and somebody else. Pages are for everyone, and names are on the screen anyway. */
     val isPrivate: Boolean get() = this != NAMES && this != PAGE
+
+    /** The kind of private data it always is, so that a tool that brings it in can't forget to say so. */
+    internal val data: PrivateData?
+        get() = when (this) {
+            MESSAGE -> PrivateData.MESSAGES
+            EVENT -> PrivateData.CALENDAR
+            else -> null
+        }
+
+    /** A login code can stand in it. In an event a number is what the person needs to get in: a room, a meeting. */
+    internal val hasCodes: Boolean get() = this == MESSAGE || this == APP_SCREEN || this == OTHER
 }
 
 /** The arguments of a call that go to a service as they are. [doing] begins the question about them: "Search the web for". */
@@ -397,6 +408,12 @@ interface Tool {
     /** What kind of text [outsideFields] and messages from outside are. What isn't said counts as private and by strangers. */
     val outsideText: OutsideText get() = OutsideText.OTHER
 
+    /**
+     * The kinds of private data its results can hold. If the person keeps one of them on the phone, the service learns of a result
+     * only that the phone told it and whether it worked. The person has the card, and hears [told].
+     */
+    val holds: Set<PrivateData> get() = setOfNotNull(outsideText.data)
+
     /** Set when some of the arguments leave the phone. The gate then looks at where the model has those words from. */
     val wordsOut: WordsOut? get() = null
 
@@ -404,8 +421,8 @@ interface Tool {
     val plain: PlainWords get() = PlainWords.named(name)
 
     /**
-     * What [result] says to the person where the model's words can't be used. It may name things from outside. By default
-     * the message, and for a tool that reads also the names of what it found.
+     * What [result] says to the person where the model's words can't be used, or the model doesn't get it ([holds]). It may name
+     * things from outside. By default the message, and for a tool that reads also the names of what it found.
      */
     fun told(result: ToolResult): String {
         if (sensitivity != Sensitivity.READ || !result.status.succeeded || result.items.isEmpty()) return result.message

@@ -84,7 +84,8 @@ disclosure filter are all derived from its properties.
    `capability`, `sensitivity`, and `execute` returning a `ToolResult`. Optional: `assess` for the app, grant, driving
    and consequence of a call, `availability`, `guidance`, `repeatable`, `named`, and the properties in
    [Adding a tool](../assistant/README.md#adding-a-tool). Set `wordsOut` if an argument goes to a service on the internet, and
-   `outsideText` if you bring in text from outside.
+   `outsideText` if you bring in text from outside. Set `holds` if results can hold a kind of private data (`PrivateData`): the user may keep it on the
+   phone, and then hears only `told` and sees the card, while the model learns [nothing of it](../assistant/README.md#what-stays-on-the-phone).
    Declare the item fields and facts a provider may see: `ownFields` (Autobahn's own ids, enum words, counts, times) and
    `outsideFields` (anything that can hold text from elsewhere, sent as data). The rest isn't sent. Set `ownMessages` if your
    messages are only ever your own words.

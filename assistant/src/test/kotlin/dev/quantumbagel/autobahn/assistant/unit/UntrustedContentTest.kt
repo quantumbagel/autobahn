@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -646,6 +647,16 @@ class UntrustedContentTest {
             "each says what kind of text it brings in, and how to tell its results without a name", emptyList<String>(),
             r.registry.all.filter { it.outsideFields.isNotEmpty() && it.outsideText == OutsideText.OTHER || it.plain.done.startsWith("Done: ") }
                 .map { it.name },
+        )
+        r.engine.propose(AutomationRule("home", "Home", Trigger.BecameParked(), actions = listOf(ActionSpec("navigate", mapOf("place" to "home")))))
+        val places = setOf(PrivateData.PLACES_AND_ROUTE)
+        assertEquals(
+            "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
+            mapOf(
+                "places_search" to places, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
+                "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
+            ),
+            r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )
         val outputs = provider.requests.flatMap { it.messages }.filterIsInstance<ModelMessage.ToolOutput>().distinct()
         val leaks = outputs.filter { MARK in ownWords(it.content).toString() }.map { "${it.name}: ${ownWords(it.content)}" } +

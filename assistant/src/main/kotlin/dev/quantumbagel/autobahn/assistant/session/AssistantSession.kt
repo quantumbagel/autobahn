@@ -56,6 +56,7 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.SharingPort
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -151,6 +152,11 @@ class AssistantSession(
     private val offline: () -> Boolean = { false },
     /** What the person wants to be asked about before it is done. */
     asking: AskingPort = AskingPort.ALWAYS,
+    /**
+     * What the person keeps on the phone. When they add a kind, call [end] first: what of it is in the conversation could be
+     * anywhere in it, also in the model's words.
+     */
+    sharing: SharingPort = SharingPort.ALL,
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -165,8 +171,9 @@ class AssistantSession(
     private val resolverFor = { selection: SelectionView -> ReferenceResolver(selection, dashboard, apps, tiles) }
     private val resolver = resolverFor(selectionContext)
     private val toolListeners = Listeners<ToolExecution>()
-    private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, toolListeners::emit)
-    private val toolScope = ToolScope(registry, gate::availability)
+    private val onPhone = OnPhone(sharing)
+    private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, onPhone, toolListeners::emit)
+    private val toolScope = ToolScope(registry, onPhone, gate::availability)
     private val runner = dashboard?.let { WorkflowRunner(it, apps, permissions, registry, limits) }
     private val workflow = WorkflowConversation(
         workflows, dashboard, apps, runner,
@@ -405,7 +412,7 @@ class AssistantSession(
                 failure?.changedBeforeFailure == true -> "${FailureWords.spoken(failure)} ${outcome.reply}"
                 failure != null -> listOfNotNull(FailureWords.spoken(failure), doneBefore(outcome)).joinToString(" ")
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
-                else -> outcome.clarification?.question ?: outcome.reply
+                else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.question}".trim() } ?: outcome.reply
             }
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
@@ -423,8 +430,9 @@ class AssistantSession(
         (result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL) && definition?.changed(result) != false
 
     private fun doneBefore(outcome: TurnOutcome): String? = outcome.executions
-        .filter { it.result.status.succeeded && it.definition?.sensitivity != Sensitivity.READ }
-        .map { it.result.message }.distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+        .filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }
+        .map { if (it.onPhone) OnPhone.told(listOf(it)) else it.result.message }
+        .distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
 
     fun liveDirectDeclarations(): List<JsonObject> = liveControls
         .filter { gate.availability(it.tool) is Availability.Available }
@@ -472,7 +480,7 @@ class AssistantSession(
             else -> result.status.name.lowercase()
         }
         if (result == null) return obj("status" to status)
-        return obj("status" to status, "result" to (outcome.workflowNotice ?: if (shareNames) result.message else PlainResults.of(execution)))
+        return obj("status" to status, "result" to (outcome.workflowNotice ?: if (shareNames) PlainResults.named(execution) else PlainResults.of(execution)))
     }
 
     private suspend fun runTask(task: Task, work: suspend (Task) -> TurnOutcome): TurnOutcome {
@@ -801,26 +809,27 @@ class AssistantSession(
                                 failure = failure.copy(changedBeforeFailure = true))
                         }
                     }
-                    if (response.text.isNotEmpty()) history += ModelMessage.Assistant(response.text)
+                    if (response.text.isNotEmpty()) history += ModelMessage.Assistant(OnPhone.recorded(task.executions, response.text))
                     val status =
                         if (failure.kind == FailureKind.TIMEOUT) TurnStatus.TIMED_OUT else TurnStatus.PROVIDER_FAILED
-                    return finish(task, status, reply.toString(), started, failure = failure)
+                    return finish(task, status, OnPhone.reply(task.executions, reply.toString()), started, failure = failure)
                 }
-                val recorded = if (response.calls.isEmpty()) groundedReply(task, response.text, toProvider = true)
-                else if (Refusals.any(task.executions) || task.requestsPage) "" else response.text
+                val kept = task.executions.any { it.onPhone }
+                val recorded = if (response.calls.isEmpty()) groundedReply(task, OnPhone.recorded(task.executions, response.text), toProvider = true)
+                else if (kept || Refusals.any(task.executions) || task.requestsPage) "" else response.text
                 history += ModelMessage.Assistant(recorded, response.calls)
                 if (response.calls.isEmpty()) {
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
-                    // Playback can begin a moment after the step that caused it.
-                    task.errand.quiet?.after(tools.shownApps(), null)?.let {
-                        if (reply.isNotEmpty()) reply.append(' ')
-                        reply.append(it.sentence)
-                    }
-                    return finish(task, classify(task), reply.toString(), started)
+                    // What the model wrote before it knew that it doesn't get something can be about that.
+                    return done(task, if (kept) OnPhone.reply(task.executions, response.text) else reply.toString(), started)
                 }
+                val ran = ArrayList<ToolExecution>()
+                var completes = false
                 response.calls.forEach { task.openCalls[it.id] = it.name }
                 if (response.calls.all { operatesApp(it) }) appRounds++ else rounds++
-                for ((index, call) in response.calls.withIndex()) {
+                for ((index, made) in response.calls.withIndex()) {
+                    val (call, last) = if (onPhone.keeps(registry[made.name])) OnPhone.read(made) else made to false
+                    completes = completes || last
                     val over = if (operatesApp(call)) {
                         task.operatedApp = true
                         ++appCalls > limits.maxAppCallsPerTurn
@@ -836,6 +845,7 @@ class AssistantSession(
                         continue
                     }
                     val execution = tools.run(task.errand, Asker.TURN, call)
+                    ran += execution
                     val tool = execution.definition
                     toolScope.used(tool)
                     val forgotten = tool?.forgotten
@@ -854,7 +864,7 @@ class AssistantSession(
                         return finish(task, classify(task), execution.result.message, started)
                     }
                     task.left = false
-                    val disclosed = Disclosure.forProvider(execution.result, tool, permissions)
+                    val disclosed = if (execution.onPhone) OnPhone.result(execution) else Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
                     if (tool?.latestOnly == true) supersede(call.name)
                     history += ModelMessage.ToolOutput(call.id, call.name, disclosed)
@@ -863,6 +873,7 @@ class AssistantSession(
                         val c = Clarification(
                             execution.result.message, execution.result.clarification, call.name,
                             stale = execution.result.facts["stale"] == JsonPrimitive(true),
+                            onPhone = execution.onPhone,
                         )
                         pendingClarification = c
                         metrics.count(Counter.CLARIFICATIONS_ASKED)
@@ -878,14 +889,26 @@ class AssistantSession(
                         metrics.count(Counter.GROUPED_CALLS_SKIPPED, (response.calls.lastIndex - index).toLong())
                         closeOpenCalls(task, "not run: an earlier step did not succeed; do not repeat it")
                         val status = if (task.executions.any { it.result.status == ResultStatus.OK }) TurnStatus.PARTIAL else TurnStatus.NOT_DONE
-                        return finish(task, status, "${execution.result.message} I stopped before the remaining steps.", started)
+                        val before = OnPhone.told(task.executions - execution)
+                        return finish(task, status, "$before ${execution.result.message} I stopped before the remaining steps.".trim(), started)
                     }
+                }
+                if (completes && ran.size == response.calls.size && OnPhone.endsWith(ran, task.executions)) {
+                    history += ModelMessage.Assistant(OnPhone.ANSWERED)
+                    return done(task, OnPhone.reply(task.executions, ""), started)
                 }
             }
             return bounded(task, reply, started)
         } finally {
             closeOpenCalls(task, "cancelled")
         }
+    }
+
+    /** The end of a turn that came to one, with [words]. */
+    private suspend fun done(task: Task, words: String, started: Long): TurnOutcome {
+        // Playback can begin a moment after the step that caused it.
+        val late = task.errand.quiet?.after(tools.shownApps(), null)?.sentence
+        return finish(task, classify(task), listOfNotNull(words.ifEmpty { null }, late).joinToString(" "), started)
     }
 
     // ------------------------------------------------------------------ without the model
@@ -1045,11 +1068,11 @@ class AssistantSession(
         closeOpenCalls(task, "not run: the tool-call bound for one turn was reached")
         val last = ask(task, answerOnly = true)
         if (last.failure != null || last.text.isBlank()) {
-            return finish(task, TurnStatus.BOUNDED, reply.toString(), started)
+            return finish(task, TurnStatus.BOUNDED, OnPhone.reply(task.executions, reply.toString()), started)
         }
-        val words = groundedReply(task, last.text)
+        val words = groundedReply(task, OnPhone.reply(task.executions, last.text))
         task.lastWords = words
-        history += ModelMessage.Assistant(groundedReply(task, last.text, toProvider = true))
+        history += ModelMessage.Assistant(groundedReply(task, OnPhone.recorded(task.executions, last.text), toProvider = true))
         return finish(task, TurnStatus.BOUNDED, words, started)
     }
 
@@ -1144,14 +1167,16 @@ class AssistantSession(
         if (task.conversation != conversation) return
         open.forEach { (id, name) ->
             val done = task.errand.committed[id]
+            val tool = registry[name]
+            val kept = onPhone.keeps(tool)
             val content = if (done == null) {
                 JsonObject(mapOf("status" to JsonPrimitive("cancelled"), "message" to JsonPrimitive(why)))
             } else {
                 JsonObject(
-                    Disclosure.committed(done.third, registry[name]) + mapOf(
+                    (if (kept) emptyMap() else Disclosure.committed(done.third, tool)) + mapOf(
                         "status" to JsonPrimitive("committed"),
                         "message" to JsonPrimitive(
-                            "${done.second} The task then ended ($why) before the outcome was observed; " +
+                            "${if (kept) tool!!.plain.done else done.second} The task then ended ($why) before the outcome was observed; " +
                                     "the change stays in effect, do not repeat it.",
                         ),
                     ),
@@ -1181,12 +1206,12 @@ class AssistantSession(
             messages = history.toList(),
             tools = offered.tools,
             settings = settings,
-            context = Disclosure.context(dashboard, selectionContext, permissions, now()),
+            context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, onPhone::keeps),
             answerOnly = answerOnly,
             preferences = Disclosure.preferences(memory.view()),
         )
         task.errand.given = lazy { Provenance(request, registry) }
-        val streamReply = !Refusals.any(task.executions) && !task.requestsPage
+        val streamReply = !Refusals.any(task.executions) && !task.requestsPage && task.executions.none { it.onPhone }
         val channel = Channel<ModelEvent?>(Channel.UNLIMITED)
         var open = true
         val started = clock.nowMillis()

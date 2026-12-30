@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
+import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.Grant
@@ -8,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.prompt.DATA_NOTICE
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
@@ -20,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsProvider
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
 import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
+import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
@@ -29,7 +32,10 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -152,6 +158,110 @@ class PrivacyBoundaryTest {
         settle()
         assertEquals(2, provider.releaseLate())
         assertStartsAfresh(r, provider)
+    }
+
+    // ---- a kind of data that stays on the phone
+
+    /** Everything a request says, but for the person's own words. */
+    private fun sent(provider: ScriptedProvider, from: Int = 0) =
+        provider.requests.drop(from).joinToString("\n") { r -> r.copy(messages = r.messages.filterNot { it is ModelMessage.User }).toString() }
+
+    @Test
+    fun whatStaysOnThePhoneIsToldThereAndTheServiceLearnsOnlyThatItWorked() = runTest {
+        fun search(all: Boolean) =
+            call("places_search", "query" to "botanical garden", "near" to "Columbus", "open_on" to "saturday", "completes_request" to all)
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        r.kept = setOf(PrivateData.PLACES_AND_ROUTE)
+        suspend fun ask(words: String, vararg steps: ScriptStep): TurnOutcome {
+            provider.enqueue(*steps)
+            return r.session.submit(UserInput.Speech(words)).also { assertEquals("no request more, and none less", 0, provider.remainingSteps) }
+        }
+        val gardens = "Riverbend Botanical Garden, Orchid Terrace Gardens."
+
+        val found = ask("Which gardens in Columbus are open on Saturday?", step(Move.Say("There's one."), search(all = true)))
+        assertEquals(TurnStatus.COMPLETED, found.status)
+        assertTrue(found.reply, found.reply.startsWith("2 places open on Saturday.") && found.reply.endsWith(gardens))
+        assertEquals("the card has them", 2, (found.exec("places_search").result.shown!!.shape as Card.Rows).rows.size)
+
+        val gone = ask(
+            "Take me to the one that closes last",
+            step(call("places_compare", "by" to "closes_latest", "completes_request" to false)),
+            step(call("navigate", "destination" to "that one", "completes_request" to true)),
+        )
+        assertEquals("Orchid Terrace Gardens closes latest on Saturday, at 20:00. Navigation requested in Maps.", gone.reply)
+        assertEquals("place:cmh-orchid", r.navigation.requests.single().first.placeId)
+        ask("And the first one, when does it open?", step(call("place_hours", "place" to "the first one", "completes_request" to true)))
+
+        // A model that doesn't say whether it is done, and then makes something up.
+        val invented = ask("Which gardens are open on Saturday?", step(search(all = false)), say("Rosebud Park, until nine."))
+        assertTrue(invented.reply, invented.reply.endsWith(gardens))
+        assertFalse(r.session.messages.toString(), "Rosebud" in r.session.messages.toString())
+
+        // With something that only the model can tell, its words follow what the phone says.
+        val both = ask(
+            "Gardens open on Saturday, and why do leaves turn red?",
+            step(search(all = true), call("web_search", "query" to "leaves colour autumn")), say("It's the anthocyanins."),
+        )
+        assertTrue(both.reply, both.reply.endsWith("$gardens It's the anthocyanins."))
+        // The service is lost before that: the person still hears what the phone has.
+        val lost = ask("Gardens open on Saturday, and one near them", step(search(all = false)), step(Move.Die))
+        assertEquals(TurnStatus.PROVIDER_FAILED, lost.status)
+        assertTrue(lost.reply, lost.reply.endsWith(gardens))
+
+        r.kept += PrivateData.NOW_PLAYING
+        ask("Any zoo open on Saturday?", step(call("places_search", "query" to "zoo", "open_on" to "saturday", "completes_request" to true)))
+        assertTrue("that there is none stays here too", "\"status\":\"ok\"" in r.session.messages.takeLast(2).toString())
+        assertEquals("Nothing is playing.", ask("Stop the music", step(call("media_control", "action" to "pause", "completes_request" to true))).reply)
+        assertFalse("it can't seem done", "Playback changed" in r.session.messages.toString())
+
+        val all = sent(provider)
+        for (private in listOf("iverbend", "rchid", "cmh-", "Example Parkway", "20:00", "2 places", "aple Hollow")) assertFalse("$private in $all", private in all)
+        assertTrue(all, "\"answered_on_phone\":true" in all)
+
+        r.kept = emptySet()
+        r.session.end()
+        val before = provider.requests.size
+        ask("Which gardens in Columbus are open on Saturday?", FIND_GARDENS, say("Two."))
+        assertTrue("shared, all of it goes out as before", "Riverbend" in sent(provider, before) && "Example Parkway" in sent(provider, before))
+        assertFalse("completes_request" in provider.requests.last().tools.toString())
+    }
+
+    @Test
+    fun aChoiceBetweenKeptPlacesIsMadeByItsNumberWithoutTheirNames() = runTest {
+        val provider = ScriptedProvider(
+            listOf(step(call("navigate", "place" to "school", "completes_request" to true)), step(call("navigate", "place" to "the second one"))),
+        )
+        val confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED)
+        val r = rig(
+            provider = provider, confirmations = confirmations,
+            savedPlaces = listOf(SavedPlace("Juniper school"), SavedPlace("Old mill school")),
+        )
+        r.kept = setOf(PrivateData.PLACES_AND_ROUTE)
+        val which = r.session.submit(UserInput.Typed("take me to school"))
+        assertEquals(listOf("Juniper school", "Old mill school"), which.clarification!!.candidates.map { it.label })
+        assertTrue(which.clarification!!.onPhone)
+        provider.enqueue(say("On the way."))
+        r.session.submit(UserInput.Typed("the second one"))
+        assertEquals("the person says yes to its name", "Start navigation to Old mill school.", confirmations.asked.single().whatWillHappen)
+        assertEquals("Old mill school", r.navigation.requests.single().first.label)
+        assertFalse(sent(provider), "uniper" in sent(provider) || "mill" in sent(provider))
+    }
+
+    @Test
+    fun aLoginCodeInAMessageNeverGoesOutThoughMessagesDo() = runTest {
+        val inbox = listOf("Examplebank: 482913 is your login code", "Sam: dinner at Harbor Cafe, 1400 Main Street")
+        val provider = ScriptedProvider(listOf(step(call("read_messages")), say("Two messages.")))
+        val r = rig(provider = provider, extraTools = listOf(ReadOutTool("read_messages", OutsideText.MESSAGE) { inbox }))
+        r.session.submit(UserInput.Typed("what's new?"))
+        val all = sent(provider)
+        assertFalse(all, "482913" in all)
+        assertTrue(all, "Examplebank: [login code, only on the phone] is your login code" in all && "1400 Main Street" in all)
+        r.kept = setOf(PrivateData.MESSAGES)
+        r.session.end()
+        provider.enqueue(step(call("read_messages", "completes_request" to true)))
+        r.session.submit(UserInput.Typed("what's new?"))
+        assertTrue("a message tool can't forget to say what it holds", "\"answered_on_phone\":true" in r.session.messages.toString())
     }
 
     // ---- a forgotten preference

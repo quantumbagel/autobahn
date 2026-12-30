@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.rail.RailCommands
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.SessionLimits
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tools.AppActionBounds
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
@@ -143,6 +144,9 @@ class AssistantRig(
     /** What the person chose in "When to ask". */
     var asking = AskingChoices()
 
+    /** What they keep on the phone. */
+    var kept: Set<PrivateData> = emptySet()
+
     /** The phone has no network. */
     var offline = false
     val clock: Clock = Clock { now() }
@@ -247,7 +251,7 @@ class AssistantRig(
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
         permissions, memory, metrics, limits = limits, media = media, now = hereAndNow, savedPlaces = this.savedPlaces,
-        player = player, offline = { offline }, asking = { asking },
+        player = player, offline = { offline }, asking = { asking }, sharing = { kept },
     )
     val navigator = FakeRailNavigator()
     val rail = RailCommands(navigator, session)

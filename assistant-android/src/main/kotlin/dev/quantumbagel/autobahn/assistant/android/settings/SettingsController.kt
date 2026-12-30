@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, PROVIDER, VOICE, ASKING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -106,6 +107,8 @@ data class AssistantSettingsUiState(
     val mediaAccess: SpecialAccessState = SpecialAccessState(),
     val assistedControl: SpecialAccessState = SpecialAccessState(),
     val restrictedSettingsLikely: Boolean = false,
+    /** The kinds that some tool can bring in. */
+    val privateData: Set<PrivateData> = emptySet(),
     val memory: List<Preference> = emptyList(),
     val memoryProblem: MemoryProblem? = null,
     /** Read only for the Memory page; empty on every other. */
@@ -196,6 +199,9 @@ sealed interface SettingsIntent {
     /** What is not asked about isn't either while the phone is locked. */
     data class SetAskingWhileLocked(val on: Boolean) : SettingsIntent
 
+    /** Whether results of this kind go to the provider. */
+    data class SetSharing(val kind: PrivateData, val on: Boolean) : SettingsIntent
+
     data object RefreshApps : SettingsIntent
 
     /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
@@ -252,8 +258,9 @@ class SettingsController(
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
     private val workflows: WorkflowBook = WorkflowBook(),
     private val metrics: () -> MetricsSnapshot? = { null },
+    privateData: Set<PrivateData> = emptySet(),
 ) {
-    private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState()))
+    private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
     val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
     private var probe: Job? = null
 
@@ -437,6 +444,7 @@ class SettingsController(
             is SettingsIntent.SetAsking -> change { it.copy(asking = it.asking.with(intent.topic, intent.asking)) }
             is SettingsIntent.SetAskingPreset -> change { it.copy(asking = it.asking.with(intent.preset)) }
             is SettingsIntent.SetAskingWhileLocked -> change { it.copy(asking = it.asking.copy(whileLocked = intent.on)) }
+            is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
             SettingsIntent.RefreshApps -> refreshApps()
             SettingsIntent.Refresh -> refresh()
             is SettingsIntent.SetMediaAccess -> {

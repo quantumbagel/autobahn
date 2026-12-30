@@ -31,7 +31,11 @@ import kotlinx.serialization.json.JsonObject
  *
  * This is about what is declared and nothing else. A call of any tool runs, declared or not.
  */
-internal class ToolScope(private val registry: ToolRegistry, private val availability: (Tool) -> Availability) {
+internal class ToolScope(
+    private val registry: ToolRegistry,
+    private val onPhone: OnPhone,
+    private val availability: (Tool) -> Availability,
+) {
     /** What one request says of the tools: those it declares, and what is off. */
     class Offered(val tools: List<ToolDeclaration>, val off: List<Off>)
 
@@ -73,7 +77,8 @@ internal class ToolScope(private val registry: ToolRegistry, private val availab
         val declared = (listOf(ToolGroup.CORE.id) + here.keys).flatMap { groups[it].orEmpty() }
         val missing = groups.filterKeys { it != ToolGroup.CORE.id && it !in here }.values.map { it.first().group }
         return Offered(
-            registry.declarations(declared) + listOfNotNull(more(missing)),
+            registry.declarations(declared).zip(declared) { it, tool -> if (onPhone.keeps(tool)) OnPhone.declared(it) else it } +
+                    listOfNotNull(more(missing)),
             state.mapNotNull { (tool, now) -> (now as? Availability.Unavailable)?.let { Off(tool.plain.about, it.reason) } }.distinctBy { it.why },
         )
     }

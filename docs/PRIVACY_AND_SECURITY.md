@@ -107,7 +107,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
   grouping keys, display text and action tokens. The list survives opening a settings page but not lock
   (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, in
   memory only and for up to 200 notifications, the time of the newest message and a number computed from its text, never
-  the text. None of this is saved to disk, logged or sent to a model.
+  the text. None of this is saved to disk or logged. No tool of the assistant reads notifications yet, so none of it goes to your AI
+  service. What a tool may send there [is your choice by kind of data](#private-data-by-kind), and login codes are taken out first.
 - **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in
   memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and alert type; after you
   unlock, Autobahn then looks up the listed notifications by key and restores the content of those still in Android's shade. Either way
@@ -122,11 +123,11 @@ off, but the Android grant stays until you revoke it in Android's settings.
   are stored in the `display` preferences and included in a [backup you
   make](#profile-export-what-is-in-it-and-what-is-not).
 
-**Hear it and Reply** run only when you tap them on an eligible preview.
+**Hear it and Reply** are buttons on an eligible preview. They work without the assistant.
 
 - **Hear it** reads the newest message, or all the unread ones in that conversation, up to 1,000 characters kept in
   memory beside the preview. The text goes to the installed Android TTS engine, using a voice marked offline, in
-  whatever language it is written, and never to the assistant. While a car display runs, the engine writes the speech to
+  whatever language it is written, and to no AI service. While a car display runs, the engine writes the speech to
   a file in the app's cache, which goes to the car and is deleted at once. People nearby may hear it. Stop, Talk or
   another app taking the sound ends it.
 - **Reply** requires Android 12+, a visible sender or message on that display and a single supported free-form reply action. You can
@@ -134,8 +135,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
 - **Saying a reply** opens the microphone for one sentence, with the same visible sign as Talk. It is the microphone
   Talk would use: the car's while a car display runs, and never the phone's in its place. The audio goes to Android's
   speech recognition, on the phone where possible, otherwise to the installed recognition service, which may use its own
-  servers. The assistant is not involved and does not need to be on.
-- **Sending.** Nothing is sent until you review it and tap Send, and nothing is sent if the notification has since moved
+  servers. No AI service gets it, and the assistant does not need to be on.
+- **Sending.** A reply made here is sent only when you have reviewed it and tap Send, and not if the notification has since moved
   to another conversation. Autobahn passes the draft to the posting app through Android RemoteInput; that app handles
   delivery. Autobahn does not save drafts.
 
@@ -147,7 +148,8 @@ sound. Reading aloud, dictation and Talk stop when it rings.
 
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
 distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
-displays, on the car display also while the phone is locked. They are never stored, logged or given to the assistant.
+displays, on the car display also while the phone is locked. They are never stored or logged. No tool of the assistant reads them yet;
+**Places and route** under [Private data](#private-data-by-kind) decides about any that does.
 While a route is running, Autobahn asks before the assistant, an automation or a shared place ends it.
 
 ### Media
@@ -181,7 +183,7 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | AI provider key, Gemini Live key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
-| Assistant settings, per-app grants, your choices in **When to ask**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
@@ -205,7 +207,7 @@ Settings → Backup & restore writes one JSON document (`autobahn-profile`, sche
 **The file is personal.** A saved place can be your home address, so keep the file where only you can read it.
 
 **Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
-places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask**,
+places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask** and **Private data**,
 kept memory, notification access and recent places. An automation's approval and run times are left out too, so an imported automation does
 nothing until you approve it on this device. The format has no field for
 gear-delivery settings or known car displays.
@@ -259,14 +261,37 @@ and to whom.
 | Setting or permission | How you turn it on | What it enables | What leaves the phone |
 | --- | --- | --- | --- |
 | None (default) | Nothing to do | Home, screens, the car screen. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists. | Nothing. |
-| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open (the app in each window, in your other sets, put away, and on the other display if a car is connected), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, media titles and artists, and web and place results. Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open (the app in each window, in your other sets, put away, and on the other display if a car is connected), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
-| Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
+| Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results, and nothing of a kind of data you keep on the phone. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
-| **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details. |
+| **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details, but nothing of a kind you keep on the phone. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
-| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. The assistant and its provider have no access. |
+| Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch, and no tool of the assistant reads notifications yet. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
+
+#### Private data, by kind
+
+Your AI service answers better when it has what a request is about, so results may go there. You decide by kind, in Settings → Assistant →
+**Private data**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
+**Places and route** and **What plays**. It also names the service that gets them.
+
+| Kind | What goes out if it is on |
+| --- | --- |
+| Places and route | Places that a search found, with address, coordinates, opening hours and source. Which app a route was handed to, and where it opened. Automations that start a route, with the place they go to |
+| What plays | Titles, artists, and ids of what plays and of what was found in a music app |
+
+- **If one is off,** the phone answers by itself. You see the card and hear the answer in Autobahn's own words. The service learns which tool ran, that the phone
+  answered, and whether it worked. It doesn't get names, a count, or that nothing was found. You can go on with "that one" or "the second one"; the phone looks up
+  what you mean. The service can't sum up or compare what it doesn't get.
+- **Your own words still go there,** also if they name a place, a person or a song. So does what the service itself asks a tool for.
+- **Turning one off** ends the conversation, because its earlier messages could repeat that data. It doesn't take back what the service has.
+- **Login codes and one-time passwords** never go out, whatever the switches say. Before a text from a message or an app's screen is sent, Autobahn looks for words about
+  codes and passwords in more than 30 languages. If it finds one, it takes out the numbers, codes and links of that text and leaves the rest. It can miss a code in a message that
+  has no such word, or has it in another language.
+- **An app's screen** has [its own switch for each app](#over-the-internet), and doesn't depend on these.
+- **Google's free tier.** Google [says](https://aistudio.google.com/docs/pricing) that it uses what you send on the free tier of the Gemini API to improve its products, and doesn't on the
+  paid tier (read 2026-12-30). Autobahn can't see which tier a key has. With a Google address the setup and this page say so.
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
@@ -301,11 +326,12 @@ for all at once. It leaves out the question and nothing else: the assistant stil
   conversations, recordings, screenshots, account data or location, and keeps them out of diagnostics. Voice transcripts
   and results shown in Talk are in memory only.
 
-**Your saved places and your music.** Your provider can receive the name or address you say, type or explicitly select.
+**Your saved places and your music.** Your provider gets no list of your saved places. It can receive the name or address you say, type or explicitly select.
 If several saved places match, their labels stay on the phone: for that question the task model sees only numbered
 references. Choosing by reference requires you to confirm the actual name, and an old reference cannot select a new
 destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
-playing, never what. This uses the same media access as the edge.
+playing. This uses the same media access as the edge. If you turn off **Places and route** or **What plays**, it gets
+[neither](#private-data-by-kind).
 
 **Providers and connections.**
 
@@ -321,7 +347,7 @@ going to a set and certain window edits on the phone. Those words can still be i
 cloud voice service hears whatever you say to it. Session usage counts task requests, timing and reported tokens in
 memory. It does not record what you said, estimate a price or make a network request.
 
-**Removing access.** If you turn off screen sharing or change a preference on the Memory page, Talk ends and drops
+**Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops
 previous task messages, including replies that might quote the removed data. A successful `forget_preference` tool also
 drops task history and is acknowledged locally. None of this retracts what a provider already received. **Forget
 everything** also removes the assistant's own damaged preference files set aside for recovery, not just the entries you

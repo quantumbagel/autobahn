@@ -88,7 +88,7 @@ import java.util.Locale
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * The main page lists what a person wants, in this order: the switch, Voice, Provider, Search, Memory, When to ask, App
+ * The main page lists what a person wants, in this order: the switch, Voice, Provider, Search, Memory, When to ask, Private data, App
  * permissions, Media access, Assisted control, Privacy. Each page says what is sent where once, at the control it
  * concerns; the Privacy page has the long form.
  */
@@ -114,6 +114,7 @@ fun AssistantSettingsScreen(
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
             SettingsPage.ASKING -> R.string.assistant_asking_title
+            SettingsPage.SHARING -> R.string.assistant_sharing_title
             SettingsPage.APPS -> R.string.assistant_settings_apps
             SettingsPage.SEARCH -> R.string.assistant_settings_search
             SettingsPage.MEDIA -> R.string.assistant_settings_media
@@ -135,6 +136,7 @@ fun AssistantSettingsScreen(
             }
 
             SettingsPage.ASKING -> AskingPage(state, onIntent)
+            SettingsPage.SHARING -> SharingPage(state, onIntent)
             SettingsPage.APPS -> AppsPage(state, onIntent)
             SettingsPage.SEARCH -> SearchPage(state, onIntent)
             SettingsPage.MEDIA -> MediaPage(state, onIntent)
@@ -147,8 +149,8 @@ fun AssistantSettingsScreen(
 
 /** The order of the main page's rows: what a person looks for first comes first. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.APPS,
-    SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.PRIVACY,
+    SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.SHARING,
+    SettingsPage.APPS, SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.PRIVACY,
 )
 
 @Composable
@@ -535,6 +537,8 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         )
 
         SettingsPage.ASKING -> PageRow(stringResource(R.string.assistant_asking_title), stringResource(s.asking.label()))
+
+        SettingsPage.SHARING -> PageRow(stringResource(R.string.assistant_sharing_title), sharingSummary(state))
 
         SettingsPage.APPS ->
             PageRow(stringResource(R.string.assistant_settings_apps), stringResource(R.string.assistant_settings_apps_detail))

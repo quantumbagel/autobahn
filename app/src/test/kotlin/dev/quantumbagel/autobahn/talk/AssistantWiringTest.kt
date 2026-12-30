@@ -35,6 +35,7 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.core.Clock
@@ -341,6 +342,36 @@ class AssistantWiringTest {
         rig.step()
         assertNull("apps show there", rig.phoneLock.away())
         assertTrue(asked("Remember app Music as Fourth tunes"))
+    }
+
+    @Test
+    fun keepingAKindOfDataOnThePhoneCutsTheConversationAndCountsFromTheNextRequestOn() = runTest {
+        val rig = TalkRig(this, temp.root.toPath()).ready()
+        fun request(words: String): String {
+            rig.host.onTalkIntent(TalkIntent.Send(words))
+            rig.step()
+            return rig.endpoint.requests.last().body
+        }
+        fun share(on: Boolean) {
+            rig.runtime.onSettingsIntent(SettingsIntent.SetSharing(PrivateData.NOW_PLAYING, on))
+            rig.step()
+        }
+        request("tell me about owls")
+        val shared = request("and who sings this")
+        assertTrue("owls" in shared && "completes_request" !in shared)
+        assertEquals(
+            "a row for each kind that a tool can bring in",
+            rig.runtime.session!!.registry.all.flatMap { it.holds }.toSet(), rig.runtime.settings.value.privateData,
+        )
+
+        share(on = false)
+        val kept = request("and who sings this now")
+        assertFalse(kept, "owls" in kept)
+        assertTrue("completes_request" in kept)
+        assertEquals(setOf(PrivateData.NOW_PLAYING), rig.runtime.settings.value.settings.onPhone)
+        share(on = true)
+        val again = request("and what else")
+        assertTrue("nothing has to go for that", "who sings this now" in again && "completes_request" !in again)
     }
 
     @Test

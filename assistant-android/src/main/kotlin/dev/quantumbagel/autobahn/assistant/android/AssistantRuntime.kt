@@ -27,6 +27,7 @@ import dev.quantumbagel.autobahn.assistant.android.control.AssistedAppControl
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidAppCatalog
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaCatalog
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
@@ -259,6 +260,9 @@ object BuiltInToolNames {
         "remember_preference",
         "forget_preference",
     )
+
+    /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
+    val PRIVATE_DATA: Set<PrivateData> = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING)
 }
 
 /**
@@ -442,6 +446,7 @@ class AssistantRuntime internal constructor(
         onChanged = ::apply,
         workflows = workflows,
         metrics = ::metrics,
+        privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
     )
 
     val settings: StateFlow<AssistantSettingsUiState> get() = settingsController.state
@@ -614,11 +619,12 @@ class AssistantRuntime internal constructor(
     fun onSettingsIntent(intent: SettingsIntent) = confined {
         val action = (intent as? ModelPageAction)?.action ?: intent
         if (action is SettingsIntent.SetCredential || action is SettingsIntent.RemoveCredential) conversation?.close()
-        // Previous requests and replies may quote a preference or screen text. Drop both conversation histories
+        // Previous requests and replies may quote a preference, screen text or what stays on the phone now. Drop both conversation histories
         // before the change so an in-flight response cannot put it back on the next provider request.
         if (action is SettingsIntent.EditMemory || action is SettingsIntent.ForgetMemory ||
             action == SettingsIntent.ForgetAllMemory ||
-            (action is SettingsIntent.SetGrant && !action.on && action.grant == Grant.SHARE_SCREEN)
+            (action is SettingsIntent.SetGrant && !action.on && action.grant == Grant.SHARE_SCREEN) ||
+            (action is SettingsIntent.SetSharing && !action.on)
         ) {
             conversation?.close()
             live?.talk?.onIntent(TalkIntent.End)
@@ -881,7 +887,7 @@ class AssistantRuntime internal constructor(
             perms, memory, metrics, media = media, now = ::hereAndNow, savedPlaces = deps.savedPlaces,
             player = deps.player, workflows = workflows,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
-            asking = { store.state.value.asking },
+            asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
         )
         session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
         sessionRef = session

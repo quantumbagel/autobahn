@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PHONE
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
@@ -75,8 +76,14 @@ object PromptBuilder {
     }.trimEnd()
 }
 
-/** What leaves the device for a provider: what a tool declares of its results, and outside text in data envelopes only. */
+/**
+ * What leaves the device for a provider: what a tool declares of its results, and outside text in data envelopes only. Login
+ * codes are taken out of every text that can have one ([LoginCodes]), whatever the person shares.
+ */
 object Disclosure {
+    /** Says of results that the phone told the person itself, and that the provider doesn't get them. */
+    internal const val ON_PHONE = "answered_on_phone"
+
     /** What the session itself adds to any tool's facts, in its own words. */
     private val SESSION_FACTS =
         setOf("unknown_tool", "problem", "stale", "driving_code", "playback_started", "playback_paused", PHONE)
@@ -106,7 +113,7 @@ object Disclosure {
                 )
             })
         }
-        if (data.isNotEmpty()) fields["data"] = envelope(data)
+        if (data.isNotEmpty()) fields["data"] = envelope(data, tool)
         if (result.clarification.isNotEmpty()) {
             fields["candidates"] =
                 JsonArray(result.clarification.map { JsonObject(mapOf("ref" to JsonPrimitive(plainId(it.ref)))) })
@@ -117,7 +124,7 @@ object Disclosure {
     /** The [facts] of a change that took effect in a call that was then cut short. */
     fun committed(facts: Map<String, JsonElement>, tool: Tool?): Map<String, JsonElement> {
         val outside = outside(facts, tool)
-        return own(facts, tool) + if (outside.isEmpty()) emptyMap() else mapOf("data" to envelope(outside))
+        return own(facts, tool) + if (outside.isEmpty()) emptyMap() else mapOf("data" to envelope(outside, tool))
     }
 
     fun item(item: ResultItem, tool: Tool?, permissions: PermissionView): JsonObject {
@@ -129,7 +136,7 @@ object Disclosure {
         if (withheld) {
             out["withheld"] = JsonPrimitive("screen contents of ${item.appContentOf} are not shared with the provider")
         } else if (outside.isNotEmpty()) {
-            out["data"] = envelope(outside)
+            out["data"] = envelope(outside, tool)
         }
         return JsonObject(out)
     }
@@ -140,7 +147,23 @@ object Disclosure {
     private fun outside(values: Map<String, JsonElement>, tool: Tool?) =
         values.filterKeys { tool != null && it in tool.outsideFields }
 
-    private fun envelope(data: Map<String, JsonElement>) = JsonObject(data + ("notice" to JsonPrimitive(DATA_NOTICE)))
+    private fun envelope(data: Map<String, JsonElement>, tool: Tool?): JsonObject {
+        val around = data.values.flatMap { outsideTexts(it, inData = true) }.joinToString("\n")
+        return JsonObject(data.mapValues { withoutCodes(it.value, tool, around) } + ("notice" to JsonPrimitive(DATA_NOTICE)))
+    }
+
+    private fun withoutCodes(value: JsonElement, tool: Tool?, around: String): JsonElement = when (value) {
+        is JsonObject -> JsonObject(value.mapValues { withoutCodes(it.value, tool, around) })
+        is JsonArray -> JsonArray(value.map { withoutCodes(it, tool, around) })
+        is JsonPrimitive -> if (value.isString) JsonPrimitive(withoutCodes(value.content, tool, around)) else value
+    }
+
+    /** [text] that [tool] brought in, as it may leave the phone. [around]: what it came with. */
+    internal fun withoutCodes(text: String, tool: Tool?, around: String = text): String {
+        val kind = tool?.outsideText ?: OutsideText.OTHER
+        // On an app's screen a number by itself is mostly a price or a result.
+        return if (kind.hasCodes) LoginCodes.hide(text, around, alone = kind == OutsideText.MESSAGE) else text
+    }
 
     /** The preferences the person chose to keep, as what they are; null without any. */
     fun preferences(kept: List<Preference>): JsonObject? = if (kept.isEmpty()) null else JsonObject(
@@ -159,39 +182,45 @@ object Disclosure {
         is JsonPrimitive -> if (inData && sent.isString) listOf(sent.content) else emptyList()
     }
 
-    /** The context message: the date and time, the live screen and the selection, as data. */
+    /**
+     * The context message: the date and time, the live screen and the selection, as data. Of results that stay on the phone
+     * ([onPhone]) it says only that they are there: the person can still mean "the second one".
+     */
     fun context(
         dashboard: DashboardHost?,
         selection: SelectionView,
         permissions: PermissionView,
         now: HereAndNow? = null,
+        registry: ToolRegistry = ToolRegistry.EMPTY,
+        onPhone: (Tool?) -> Boolean = { false },
     ): JsonObject {
         val out = linkedMapOf<String, JsonElement>("notice" to JsonPrimitive(DATA_NOTICE))
         now?.let { out["now"] = it.json() }
         dashboard?.let { out["screen"] = it.context() }
         selection.activeSet?.let { set ->
+            val tool = registry[set.tool]
+            val items = if (onPhone(tool)) ON_PHONE to JsonPrimitive(true) else "items" to JsonArray(set.items.map {
+                val around = outsideTexts(JsonObject(it.fields), inData = true).joinToString("\n")
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(it.ref),
+                        "label" to JsonPrimitive(withoutCodes(ReferenceResolver.label(it), tool, around))
+                    )
+                )
+            })
             out["active_results"] = JsonObject(
-                mapOf(
-                    "result_id" to JsonPrimitive(set.resultId),
-                    "tool" to JsonPrimitive(set.tool),
-                    "items" to JsonArray(set.items.map {
-                        JsonObject(
-                            mapOf(
-                                "id" to JsonPrimitive(it.ref),
-                                "label" to JsonPrimitive(ReferenceResolver.label(it))
-                            )
-                        )
-                    }),
-                ),
+                mapOf("result_id" to JsonPrimitive(set.resultId), "tool" to JsonPrimitive(set.tool), items),
             )
         }
         out["selected"] = when (val s = selection.selected) {
-            is Selection.Item -> JsonObject(
-                mapOf(
-                    "result_id" to JsonPrimitive(s.resultId),
-                    "item_id" to JsonPrimitive(plainId(s.itemId))
+            is Selection.Item -> {
+                // An id can say what it is of. Without its list nothing tells any more whether it may go out.
+                val open = selection.set(s.resultId)?.let { !onPhone(registry[it.tool]) } == true
+                JsonObject(
+                    mapOf("result_id" to JsonPrimitive(s.resultId)) +
+                            if (open) mapOf("item_id" to JsonPrimitive(plainId(s.itemId))) else emptyMap()
                 )
-            )
+            }
 
             is Selection.Pane -> JsonObject(mapOf("window" to JsonPrimitive(s.pane.value)))
             null -> JsonNull

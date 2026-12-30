@@ -198,6 +198,7 @@ internal class ToolRunner(
     private val clock: Clock,
     private val metrics: AssistantMetrics,
     private val limits: SessionLimits,
+    private val onPhone: OnPhone,
     /** Hears of every call as it finishes. */
     private val onExecution: (ToolExecution) -> Unit,
 ) {
@@ -278,7 +279,7 @@ internal class ToolRunner(
             if (took && tool.changed(result) && call.callId !in errand.committed) changed(errand, result)
         }
         record(errand.selection, result)
-        return ToolExecution(call.callId, tool.name, args.raw, result, definition = tool)
+        return ToolExecution(call.callId, tool.name, args.raw, result, definition = tool, onPhone = onPhone.keeps(tool))
     }
 
     /** Required parameters present, types and allowed values respected. Null when fine. */
@@ -491,6 +492,8 @@ internal class ToolRunner(
         ) = ToolExecution(
             callId, request.name, arguments.takeIf { tool != null }, plain(status, message, candidates, stale, drivingCode, facts, outsideWords), blockedAt, tool,
             unanswered,
+            // It says nothing of what the tool holds, but it can offer something that another one found.
+            onPhone = candidates.any { c -> errand.selection.findItem(c.ref)?.let { onPhone.keeps(registry[it.first.tool]) } == true },
         )
     }
 

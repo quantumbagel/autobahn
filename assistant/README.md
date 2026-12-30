@@ -20,6 +20,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | --- | --- | --- |
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
 | `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history. |
+| `session` | `OnPhone` | [Results the service doesn't get](#what-stays-on-the-phone): what it is told instead, and how the turn ends. |
 | `session` | `ToolScope` | [Which tools a request declares](#which-tools-a-request-declares). |
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. [What is heard](#what-is-heard-of-a-turn) goes through it. |
 | `voice` | `Guesses` | Which of the recognizer's guesses counts, by the names of what is here. |
@@ -27,7 +28,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", "on the car", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
-| `prompt` | `PromptBuilder`, `Disclosure` | The instructions, which name no tool, and what a provider may see. |
+| `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see. |
 | `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
 | `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
@@ -69,7 +70,9 @@ It leaves the history, the results "that one" points at and a running turn alone
 6. **Drop late results.** If the task was stopped, ended, disconnected or replaced, its result is counted and dropped.
 7. **Disclose.** Only item fields and facts the tool declares are sent: `ownFields` as they are, `outsideFields` in a
    `data` envelope. A message that names an app, a layout or a display (`ToolResult.outsideWords`) goes into `data` too, and
-   ids that aren't plain tokens are sent as hashes. App screen text is withheld unless that app's `SHARE_SCREEN` grant is on.
+   ids that aren't plain tokens are sent as hashes. App screen text is withheld unless that app's `SHARE_SCREEN` grant is on. Of a kind
+   of data the user keeps on the phone, [nothing is sent](#what-stays-on-the-phone). Login codes are taken out of texts from messages and
+   app screens (`LoginCodes`), and of those of a tool that doesn't say what it brings in.
 
 **Whose words leave the phone.** A tool names the arguments it sends to a service (`Tool.wordsOut`: `web_search`, `places_search`) and the
 kind of outside text its results hold (`Tool.outsideText`). `Provenance` reads the request the model made its call from. So the mark
@@ -191,11 +194,28 @@ throws.
 With `ALLOW_APP` turned off, the first use of an app saves both grants, so its screen goes to the provider from then on.
 Whoever offers the choice has to say that.
 
+## What stays on the phone
+
+A tool names the kinds of private data its results can hold (`Tool.holds`, `PrivateData`). `SharingPort` says which of them the user keeps on the phone.
+It is read at each call and request, and what can't be read is kept. Results of the other kinds go out as declared.
+
+- **The provider gets** `answered_on_phone`, a status and a sentence made of the tool's `plain` words. "Nothing found" is reported as `ok`, and there is no count.
+  The context says only that there are results, without ids or labels. A voice service gets the same, also with names shared.
+- **The user gets** the card and `Tool.told`, in code's words. If the provider is lost in the middle of the turn, they still do.
+- **Whether something has to follow, only the model can tell.** So these tools are declared with one argument more, `completes_request`. If it is true, everything
+  went well enough and code has words for all that was done, the turn ends without another request. Without it, the model is asked again.
+- **The model's words** are used after such a result only if it also read something that it was given, such as a web page. Then they follow what the phone says. Otherwise code
+  tells every step ([as after a refusal](#when-something-is-refused)), so a model can't make up what it wasn't given. The price: what it knew without a tool isn't
+  said then. In the first case it is told to say nothing about the kept result, and that isn't checked.
+- **References work without the content.** "That one" and "the second one" are resolved here. Picking a choice on the screen sends its number, not its name. A tool that asks which one
+  returns its choices as `selectable` items, or resolves the number itself, as `navigate` does (`ReferenceResolver.nth`).
+- **When the user adds a kind,** the host calls `end` first, because earlier replies can repeat what those results said.
+
 ## Ports the Android app implements
 
 `ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
-`PhoneLockPort`, `AskingPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+`PhoneLockPort`, `AskingPort`, `SharingPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
 `CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
 them. If a port is missing, `StandardTools.registry` leaves its tools out.
@@ -256,9 +276,10 @@ The session never looks at a tool's name. What it has to know, a tool declares. 
 | Property | Default | Say it when |
 | --- | --- | --- |
 | `outsideText` | `OTHER`: private, and by strangers | its outside text is only names, a public page, a message... |
+| `holds` | messages for a message, the calendar for an event, else nothing | results can hold [a kind of private data](#what-stays-on-the-phone) |
 | `wordsOut` | nothing leaves | an argument goes to a service. **Only you can know this** |
 | `plain` | "Done: trip cost." | always better: what it did, and what it was about, without a name from outside |
-| `told` | the message, and the names of up to five things a reading tool found | the answer isn't in those names, as with a speed |
+| `told` | the message, and the names of up to five things a reading tool found | the answer isn't in those names, as with a speed. If the user keeps the data on the phone, this is all they hear |
 | `changed` | true unless it only reads | a call can succeed and change nothing |
 | `laterStepsNeedIt` | false | later calls of one response work on what it leaves, as with windows |
 | `opensWindow` | false | it only shows an app |
@@ -490,7 +511,7 @@ message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped 
 - tool results: status, a message written in code, and the declared facts and item fields. Outside text (titles, snippets,
   names of apps, layouts and displays, addresses, URLs) appears only inside `data` envelopes marked as never instructions
 
-**Withheld:** any app's screen text without its sharing grant, undeclared fields, password and payment nodes, metrics,
+**Withheld:** [what the user keeps on the phone](#what-stays-on-the-phone), login codes, any app's screen text without its sharing grant, undeclared fields, password and payment nodes, metrics,
 and keys (redacted from `HttpRequest.toString`).
 
 The model answers in the user's language and at the length they set. `ReplyLanguage` picks the voice from the words of

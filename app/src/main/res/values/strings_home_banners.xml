@@ -14,7 +14,7 @@
     <string name="home_banner_dismiss">Dismiss</string>
     <string name="home_banner_dismiss_both">Dismiss on both screens</string>
     <string name="home_banner_title">Notifications</string>
-    <string name="home_banner_limits">Android grants broad access. Autobahn shows messages, email, social updates, events, reminders, alarms, missed calls and other alerts you allow. When your phone is locked, only the car display shows them. Secret alerts stay hidden. Recent ones stay in memory for this session, never on disk or in the assistant.</string>
+    <string name="home_banner_limits">Android grants broad access. Autobahn shows messages, email, social updates, events, reminders, alarms, missed calls and other alerts you allow. When your phone is locked, only the car display shows them. Secret alerts stay hidden. Recent ones stay in memory for this session, never on disk.</string>
     <string name="home_banner_modes">Shown, silent or muted</string>
     <string name="home_banner_by_app">Alerts by app</string>
     <string name="home_banner_actions_detail">“Hear it” uses an offline voice. Voice replies use your phone’s speech recognition, which may use the internet.</string>
