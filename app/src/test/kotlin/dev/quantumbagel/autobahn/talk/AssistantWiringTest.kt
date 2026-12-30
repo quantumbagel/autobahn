@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
+import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretCipher
@@ -247,6 +248,30 @@ class AssistantWiringTest {
         runCurrent()
         assertTrue(s.deps.editor() === s.home.controller.editor)
         assertEquals(mapOf("display" to "phone"), s.deps.automation!!.actionPlace)
+    }
+
+    /** A tunnel, with the phone locked in a pocket: neither the model nor the app's window can be waited for. */
+    @Test
+    fun openingAnAppOnTheCarAnswersAtOnceWithoutANetworkAndBehindTheLock() = runTest {
+        val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
+        val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(packages = listOf(music), displayOf = { _, _ -> null })).ready()
+        rig.home.appWindowsOn = true
+        rig.home.connectCar(first = listOf("com.example.other"))
+        rig.projectRealCar()
+        rig.host.openTalk(TalkSurfaceKind.CAR)
+        rig.step()
+        rig.home.phoneLocked = true
+        rig.offline = true
+        val from = testScheduler.currentTime
+        rig.host.onTalkIntent(TalkIntent.Send("open Music"))
+        testScheduler.advanceTimeBy(1_000)
+        rig.step()
+
+        val outcome = rig.runtime.session!!.lastOutcome!!
+        assertTrue(outcome.reply, outcome.reply.startsWith("Layout changed on your car display. Unlock your phone to see the app."))
+        assertTrue(testScheduler.currentTime - from <= 1_000)
+        assertTrue(rig.home.onCar.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == music.packageName })
+        assertTrue("the model was not asked", rig.endpoint.requests.isEmpty())
     }
 
     @Test

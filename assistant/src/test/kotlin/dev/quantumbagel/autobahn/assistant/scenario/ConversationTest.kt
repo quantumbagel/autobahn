@@ -2,7 +2,12 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.port.InstalledApp
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.select.SelectedBy
@@ -11,11 +16,13 @@ import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.exec
+import dev.quantumbagel.autobahn.assistant.support.fact
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -227,5 +234,67 @@ class ConversationTest {
         assertFalse(hours.verified)
         assertEquals(ResultStatus.EMPTY, hours.status)
         assertEquals("place:cmh-prairie", (r.session.selection.selected as Selection.Item).itemId)
+    }
+
+    @Test
+    fun aNamedPlayerIsGivenAMomentAndOneThatPlaysOnIsNotCalledPaused() = runTest {
+        val pause = step(call("media_control", "app" to "Tunes", "action" to "pause"))
+        val r = rig(provider = ScriptedProvider(listOf(pause, say("ok"), pause, say("ok"))))
+        r.grant("com.example.tunes", Grant.CONTROL)
+        val tunes = r.media.app("com.example.tunes")!!
+
+        tunes.playback = PlaybackState(PlaybackStatus.PLAYING)
+        r.media.looksBehind = 3
+        val paused = r.session.submit(UserInput.Typed("pause Tunes")).exec("media_control").result
+        assertTrue(paused.message, paused.verified)
+        assertEquals("Paused.", paused.message)
+
+        tunes.playback = PlaybackState(PlaybackStatus.PLAYING)
+        r.media.looksBehind = 1_000
+        val from = testScheduler.currentTime
+        val deaf = r.session.submit(UserInput.Typed("pause Tunes")).exec("media_control").result
+        assertFalse(deaf.verified)
+        assertEquals("Asked Tunes to pause, but it's still playing.", deaf.message)
+        assertTrue("the wait is bounded", testScheduler.currentTime - from <= 1_000)
+    }
+
+    @Test
+    fun aLongAppListIsCutShortAndEveryAppIsStillFoundByName() = runTest {
+        val provider = ScriptedProvider(listOf(
+            step(call("installed_apps")), step(call("layout_place", "content" to "the second one")), say("There."),
+            step(call("installed_apps", "query" to "app 1")), say("Many."),
+            step(call("installed_apps", "query" to "APP 149")), say("That one."),
+        ))
+        val r = rig(screen = listOf("tile:clock"), provider = provider)
+        r.apps.installed().forEach { r.apps.uninstall(it.packageName) }
+        (0 until 150).forEach {
+            r.apps.install(InstalledApp("com.example.number$it.application", "App $it", setOf(HostingMode.EMBEDDED, HostingMode.SHORTCUT), false, null))
+        }
+
+        val out = r.session.submit(UserInput.Typed("open the second of my apps"))
+        val sent = provider.requests[1].messages.filterIsInstance<ModelMessage.ToolOutput>().single().content.toString()
+        assertTrue("${sent.length} characters for the model", sent.length < 10_000)
+        assertTrue(sent, "110 more" in sent)
+        assertEquals("app:com.example.number1.application", out.fact("layout_place", "content"))
+
+        val some = r.session.submit(UserInput.Typed("which are called app 1?")).exec("installed_apps").result
+        assertEquals("an exact name comes first", "app:com.example.number1.application", some.items.first().id)
+        val last = r.session.submit(UserInput.Typed("and app 149?")).exec("installed_apps").result
+        assertEquals("app:com.example.number149.application", last.items.single().id)
+    }
+
+    @Test
+    fun aReadingNoCarGivesIsRefusedByNameAndLeftOutOfTheRest() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(
+            step(call("vehicle_reading", "signal" to "all")), say("Those."),
+            step(call("vehicle_reading", "signal" to "fuel_range")), say("No."),
+        )))
+        r.park()
+        val all = r.session.submit(UserInput.Typed("what does the car say?")).exec("vehicle_reading").result
+        assertTrue(all.items.isNotEmpty())
+        assertTrue(all.items.none { it.id in setOf("fuel_range", "battery_level", "ignition") })
+        val range = r.session.submit(UserInput.Typed("how far can I go?")).exec("vehicle_reading").result
+        assertEquals(ResultStatus.UNSUPPORTED, range.status)
+        assertEquals("Autobahn can't read the fuel range from cars yet.", range.message)
     }
 }

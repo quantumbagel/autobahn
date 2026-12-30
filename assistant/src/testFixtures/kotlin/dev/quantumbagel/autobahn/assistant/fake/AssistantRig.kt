@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
@@ -129,6 +130,11 @@ class AssistantRig(
     actionPlace: Map<String, String> = emptyMap(),
     savedPlaces: List<SavedPlace> = emptyList(),
 ) {
+    /** The phone is locked or its screen is off; null: apps can show. */
+    var phoneAway: PhoneAway? = null
+
+    /** The phone has no network. */
+    var offline = false
     val clock: Clock = Clock { now() }
     val vehicleClock: VehicleClock = VehicleClock { now() }
     val signals: SignalRegistry = SignalRegistry.standard()
@@ -168,6 +174,7 @@ class AssistantRig(
         editor, tiles, { profile }, paneRuntime, paneHost,
         appLabel = { pkg -> apps.installed().firstOrNull { it.packageName == pkg }?.label },
         showAgain = paneHost::show,
+        lock = { phoneAway },
     )
     val web = FakeWebSearch(FixtureCorpus.web(corpus.web), clock)
     val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)
@@ -195,11 +202,13 @@ class AssistantRig(
     val registry = StandardTools.registry(
         StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
+        // As in the app: no car's message carries these.
+        unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
         permissions, memory, metrics, limits = limits, media = media, savedPlaces = this.savedPlaces,
-        player = player,
+        player = player, offline = { offline },
     )
     val navigator = FakeRailNavigator()
     val rail = RailCommands(navigator, session)

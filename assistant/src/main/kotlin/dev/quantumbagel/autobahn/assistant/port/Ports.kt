@@ -249,6 +249,20 @@ interface NavigationPort {
     suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse
 }
 
+// ---------------------------------------------------------------- the phone's lock
+
+/** What keeps apps from showing, in windows on either display and on the phone itself, until the person does [todo]. */
+enum class PhoneAway(val todo: String) {
+    LOCKED("Unlock your phone"),
+    ASLEEP("Turn on your phone's screen"),
+}
+
+/** Asked at the moment something would open or use an app. */
+fun interface PhoneLockPort {
+    /** Null while apps can show. */
+    fun away(): PhoneAway?
+}
+
 // ---------------------------------------------------------------- app control
 
 /** Nodes an operator must never touch; the loop stops and hands over when it sees one. */

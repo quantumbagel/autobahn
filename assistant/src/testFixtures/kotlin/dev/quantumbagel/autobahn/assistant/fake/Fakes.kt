@@ -127,6 +127,10 @@ class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, priva
     val controlCalls = ArrayList<Triple<String, MediaAction, String?>>()
     val searches = ArrayList<Pair<String, String>>()
 
+    /** How many looks at an app's playback still show it as it was before a command: a real player says a moment later. */
+    var looksBehind = 0
+    private val before = HashMap<String, Pair<PlaybackState, Int>>()
+
     fun app(packageName: String): FakeMediaApp? = byPackage[packageName]
 
     override suspend fun search(packageName: String, query: String, limit: Int): MediaSearchResponse {
@@ -146,12 +150,18 @@ class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, priva
         return MediaSearchResponse.Results(found.take(limit), clock.nowMillis())
     }
 
-    override fun playback(packageName: String): PlaybackState =
-        byPackage[packageName]?.playback ?: PlaybackState(PlaybackStatus.UNKNOWN)
+    override fun playback(packageName: String): PlaybackState {
+        before[packageName]?.takeIf { it.second > 0 }?.let { (old, looks) ->
+            before[packageName] = old to looks - 1
+            return old
+        }
+        return byPackage[packageName]?.playback ?: PlaybackState(PlaybackStatus.UNKNOWN)
+    }
 
     override suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse {
         controlCalls += Triple(packageName, action, itemId)
         val app = byPackage[packageName] ?: return MediaControlResponse.Unsupported("no media session")
+        before[packageName] = app.playback to looksBehind
         app.playback = when (action) {
             MediaAction.PLAY -> PlaybackState(PlaybackStatus.PLAYING, itemId ?: app.playback.itemId)
             MediaAction.PAUSE -> app.playback.copy(status = PlaybackStatus.PAUSED)

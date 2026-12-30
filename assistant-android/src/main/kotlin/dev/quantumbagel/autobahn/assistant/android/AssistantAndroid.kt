@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -214,6 +216,24 @@ class AndroidAssistantPlatform(
     override fun mediaGateway(): MediaBrowserGateway = AndroidMediaBrowserGateway(context)
 
     override fun activeSessions(): ActiveSessions = MediaAccess(context)
+
+    /**
+     * Android has no network for this app, or only a mobile one that is suspended: out of range, as in a tunnel. A Wi-Fi without
+     * internet counts as one, because the provider can be a server on it. So does whatever Android gives no answer about.
+     */
+    override fun offline(): Boolean = try {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val network = manager?.activeNetwork
+        val now = network?.let(manager::getNetworkCapabilities)
+        when {
+            manager == null -> false
+            network == null -> true
+            else -> now != null && now.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                    !now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)
+        }
+    } catch (_: RuntimeException) {
+        false
+    }
 
     override fun intents(): IntentLauncher = AndroidIntentLauncher(context)
 

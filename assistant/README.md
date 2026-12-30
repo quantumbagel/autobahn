@@ -96,7 +96,7 @@ way. If playback can't be observed, the result says that once and doesn't claim 
 
 `ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
-`OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+`PhoneLockPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
 `CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
 them. If a port is missing, `StandardTools.registry` leaves its tools out.
@@ -117,6 +117,15 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
 - **Permissions.** `AppPermissions(store: GrantStore = InMemoryGrantStore())` writes grants through and reads them back
   when it is built. An unreadable store grants nothing, and a grant that can't be saved isn't made. A revoke always
   takes effect and notifies first; then any storage error reaches the caller.
+- **The phone's lock.** Behind the lock, or with the screen off, no app shows, on either display.
+  `DashboardHost.lock` (`PhoneLockPort`) says so, and is asked at each call. A window is still placed, and the reply says at once to unlock
+  the phone to see the app. `navigate` starts nothing: a map in a window takes no route then, and what Android does with one sent to
+  the phone's hidden screen can't be known. `app_action` does nothing, keeps its run and doesn't ask to allow the app. The result's
+  facts carry `phone` (`locked` or `asleep`).
+- **No network.** `AssistantSession(offline = ...)` is asked as a turn starts. Return true only if the model certainly can't be
+  reached, because then it isn't asked ([Without the model](#without-the-model)).
+- **Signals no car reports.** Those in `StandardTools.registry(unreadable = ...)` are left out of `vehicle_reading`'s "all".
+  Asked for by name, the answer is that Autobahn can't read them.
 - **Media search.** `playback_change` is `unchanged`, `changed` or `unverified`. If the app's playback state is
   `UNKNOWN` before or after, it is **unverified**: `playback_unchanged` is null and the reply says so.
 - **Opening hours** (`PlaceHours.fromJson`) are read one weekday at a time. A day that is missing or has an unreadable
@@ -157,7 +166,8 @@ the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed 
 ## The user's own player and places
 
 `media_control` without an app goes to `PlayerPort`, the player the user's playback keys control. No app has to be
-allowed for it. A player that won't show its library but can play by name answers a search with
+allowed for it. With or without an app, play and pause wait up to a second until the player shows the change. If it
+doesn't, the reply says what the player still does, or that it can't be seen, and the result isn't verified. A player that won't show its library but can play by name answers a search with
 `MediaSearchResponse.ByName`; `media_search` then says nothing was found or checked, and the result isn't verified.
 
 `navigate` accepts the name of a saved place (`SavedPlacesPort`). `tools/SavedPlaces` matches it on the phone, for the
@@ -179,6 +189,10 @@ These become ordinary tool calls, so names, grants, questions and "without playi
 assistant. Everything else fails as before, with a message about what still works. For a minute after a failure, known
 commands run right away without waiting for the provider to fail again. The reply mentions the simple-commands limit
 once per outage.
+
+If the phone has no network as the turn starts (`offline`), the provider isn't asked at all: simple commands run, and
+everything else gets the `NETWORK` answer at once. The minute above doesn't start then, so the provider is asked again as soon as
+there is a network.
 
 The model isn't told later which places you named in the meantime. Its history gets one of `PlainResults`' sentences
 instead. Speech still needs a recognizer that works offline.
@@ -212,7 +226,7 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
 - **Save one.** After a successful request, say **Remember that as Workbench**. Or say **Start recording workflow
   Workbench**, give several requests, then **Finish recording**. Review the numbered steps and confirm. Only completed
   assistant actions count, not manual taps. Cancelling, Stop, End or a failed step discards the recording but doesn't
-  undo the edits.
+  undo the edits. Talk closing by itself discards nothing, so you can still save the last request when you open it again.
 - **Run it.** **Run Workbench** replays the actions, not a screenshot or the final layout, so a swap swaps again. To
   restore a fixed arrangement, nickname an existing screen: **Remember layout Desk as Workbench**. **Remember app
   Calculator as My abacus** makes a one-step shortcut.
@@ -245,6 +259,7 @@ and each skipped call gets an explicit cancelled result in the model history. Th
 | Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app-action run) |
 | --- | --- | --- | --- | --- |
 | **Stop** (`stop`; the app's Close and Back are Stop) | released | cancelled at once; a queued turn never starts; the reply stops | kept | selection and clarification kept; confirmation dismissed; run ended |
+| **Talk closes by itself** (`rest`; what was asked is done) | released; opens only with a new Talk | nothing runs; if something does after all, as Stop | kept | as Stop, but the last request's steps and a recording are kept |
 | **End** (`end`) | released | as Stop | cleared | cleared; confirmation dismissed; run ended |
 | **Disconnect** (`onDisconnect`) | released | as Stop | kept | kept; confirmation dismissed; run ended |
 | **Reconnect** (`onReconnect`) | stays closed until a new Talk | nothing restarts | kept | kept |
@@ -320,6 +335,7 @@ same id for the same call keeps its request id, so `:core` applies it once.
 | Extra for operating an app, which takes a round per step | 24 rounds, 30 calls, 120 s |
 | App action (`AppActionBounds`) | 20 steps, 150 s wall time, 2 retries, 2 identical repeats, cost budget 44 (inspect 1, act 2) |
 | Resize step | weight × 0.8 smaller, × 1.25 bigger |
+| Apps in one `installed_apps` result | 40, with a count of the rest; a name searches them all |
 
 - **Out of budget.** The model gets one last request in which it can only answer (`ModelRequest.answerOnly`: the tools
   stay declared, `tool_choice` is `none`), and that answer is spoken. Without one, the turn says it took too many steps.

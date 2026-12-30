@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.PHONE
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import kotlinx.serialization.json.JsonArray
@@ -87,12 +88,17 @@ object PlainResults {
                 "It didn't work: ${w.about}. The reason is on the screen."
         }
         val unchecked = if (result.status == ResultStatus.OK && !result.verified && main != BY_NAME) " Whether it worked could not be checked." else ""
+        val waits = when (result.fact(PHONE)) {
+            "locked" -> " The person has to unlock the phone first."
+            "asleep" -> " The person has to turn on the phone's screen first."
+            else -> ""
+        }
         val began = when {
             result.fact("playback_started") != "true" -> ""
             result.fact("playback_paused") == "true" -> " Something began to play and was paused again."
             else -> " Something began to play, and it was not paused."
         }
-        return main + unchecked + began
+        return main + unchecked + waits + began
     }
 
     internal const val UNVERIFIED_PAGE = "I placed the window, but I couldn't verify that the page opened."

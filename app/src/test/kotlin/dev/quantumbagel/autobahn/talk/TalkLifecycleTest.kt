@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,7 +25,7 @@ import org.junit.rules.TemporaryFolder
 /**
  * The Talk lifecycle as the app drives it ([AssistantHost]: open, Close, Back, the car link), over the real runtime
  * and audio ports with recording fakes of the platform. Close is Stop: the running turn is cancelled, a spoken reply
- * stops, capture is released at once, and the conversation stays.
+ * stops, capture is released at once, and the conversation stays. Closing by itself is the same but for what can be saved.
  */
 class TalkLifecycleTest {
     @get:Rule
@@ -137,6 +138,33 @@ class TalkLifecycleTest {
         r.step()
         r.assertClosedAndIdle("late speech completion")
         assertEquals(1, r.phoneRecognizer.starts)
+    }
+
+    @Test
+    fun talkThatClosedByItselfStillKnowsWhatItDidLast() = runTest {
+        /** Asks aloud for something Autobahn does without the model, then closes Talk with [letGo]. */
+        fun ask(letGo: TalkRig.() -> Unit): TalkRig {
+            val r = rig()
+            r.listening(TalkSurfaceKind.PHONE)
+            r.phoneRecognizer.result("show Clock full screen")
+            r.step()
+            r.voice.completions.forEach { it() }
+            r.step()
+            assertTrue(r.runtime.session!!.lastOutcome.toString(), r.endpoint.requests.isEmpty())
+            r.letGo()
+            r.step()
+            r.assertClosedAndIdle("closed")
+            val opened = r.phoneRecognizer.starts
+            r.testScheduler.advanceTimeBy(60_000)
+            r.step()
+            assertEquals("the microphone stays closed", opened, r.phoneRecognizer.starts)
+            r.listening(TalkSurfaceKind.PHONE)
+            r.phoneRecognizer.result("Remember that as Workbench")
+            r.step()
+            return r
+        }
+        assertNotNull("it asks to save it", ask { host.restTalk() }.runtime.talk.value.confirmation)
+        assertNull("closed by the person, it is a Stop", ask { host.closeTalk() }.runtime.talk.value.confirmation)
     }
 
     @Test
@@ -317,6 +345,7 @@ class TalkLifecycleTest {
 
     private val releases: Map<String, TalkRig.() -> Unit> = mapOf(
         "close" to { host.closeTalk() },
+        "closing by itself" to { host.restTalk() },
         "stop" to { runtime.onTalkIntent(TalkIntent.Stop) },
         "end" to { runtime.onTalkIntent(TalkIntent.End) },
         "disconnect" to { host.onCarDisconnected() },

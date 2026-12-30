@@ -5,6 +5,8 @@ import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
@@ -367,5 +369,49 @@ class RecoveryTest {
         assertTrue(r.session.messages.isEmpty())
         assertNull(r.session.selection.activeSet)
         assertTrue(r.navigation.requests.isEmpty())
+    }
+
+    @Test
+    fun behindThePhonesLockNothingIsWaitedForAskedForOrClaimed() = runTest {
+        val provider = ScriptedProvider(listOf(
+            step(call("layout_place", "content" to "Autobahn Probe", "beside" to "p1")),
+            step(call("app_action", "op" to "inspect", "app" to "Tunes")),
+            step(call("navigate", "address" to "1 Main Street")),
+            say("Unlock your phone."),
+        ))
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.phoneAway = PhoneAway.LOCKED
+        // An app behind the lock never shows, so its window is never reported.
+        r.paneHost.hang = true
+        val from = testScheduler.currentTime
+        val out = r.session.submit(UserInput.Typed("put the probe next to Tunes, look into Tunes and take me to 1 Main Street"))
+
+        assertTrue("answered at once", testScheduler.currentTime - from < 1_000)
+        assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.probe" })
+        assertEquals("Layout changed. Unlock your phone to see the app.", out.exec("layout_place").result.message)
+        assertEquals(ResultStatus.UNAVAILABLE, out.exec("app_action").result.status)
+        assertEquals("Unlock your phone first. Nothing was done in the app.", out.exec("app_action").result.message)
+        assertEquals(ResultStatus.UNAVAILABLE, out.exec("navigate").result.status)
+        assertEquals("No route was started. Unlock your phone, then ask again.", out.exec("navigate").result.message)
+        assertTrue(r.navigation.requests.isEmpty())
+        assertTrue("nothing to ask about what can't be done", r.confirmations.asked.isEmpty())
+    }
+
+    @Test
+    fun withoutANetworkSimpleCommandsRunAndTheRestIsAnsweredWithoutAskingTheModel() = runTest {
+        val provider = ScriptedProvider(listOf(say("Because of chlorophyll.")))
+        val r = rig(screen = listOf("tile:clock"), provider = provider)
+        r.offline = true
+        val opened = r.session.submit(UserInput.Typed("open Moonfin"))
+        assertEquals(TurnStatus.COMPLETED, opened.status)
+        assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.moonfin" })
+        val asked = r.session.submit(UserInput.Typed("why are leaves green?"))
+        assertEquals(TurnStatus.PROVIDER_FAILED, asked.status)
+        assertEquals(FailureKind.NETWORK, asked.failure?.kind)
+        assertTrue("the model was not asked", provider.requests.isEmpty())
+
+        // Back in reach it is asked at once: nothing failed, so there is no minute to wait out.
+        r.offline = false
+        assertEquals("Because of chlorophyll.", r.session.submit(UserInput.Typed("why are leaves green?")).reply)
     }
 }

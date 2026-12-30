@@ -66,6 +66,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -389,6 +390,7 @@ class TalkRig(
         }
 
         override fun activeSessions(): ActiveSessions = phone.sessions
+        override fun offline() = this@TalkRig.offline
 
         override fun intents(): IntentLauncher = object : IntentLauncher {
             override fun handlerLabel(intent: ViewIntent): String? = null
@@ -418,11 +420,15 @@ class TalkRig(
         tickMs = tickMs,
         surroundings = { Surroundings(localTime) },
         freeMicrophone = { freeMicrophone() },
+        phoneLock = { if (home.phoneLocked) PhoneLock.LOCKED else PhoneLock.OPEN },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },
         ),
     )
+
+    /** The phone has no network. */
+    var offline = false
 
     /** What else of the app's may have the microphone gives it up. */
     var freeMicrophone: suspend () -> Unit = {}

@@ -170,6 +170,12 @@ sealed interface TalkIntent {
      */
     data object Close : TalkIntent
 
+    /**
+     * Talk closed by itself, because what was asked is done. As [Close], but nobody stopped anything: the last request can
+     * still be saved as a workflow, and a recording goes on.
+     */
+    data object Rest : TalkIntent
+
     data class Send(val text: String) : TalkIntent
 
     data class TapResult(val resultId: String, val itemId: String) : TalkIntent

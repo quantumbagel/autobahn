@@ -29,6 +29,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WINDOW_MINIMIZED
+import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.Clock
@@ -184,7 +185,7 @@ class AppActionTool(
             ?: args.pane("pane")?.let { (host.editor.live.layout.content(it) as? PaneContent.App)?.packageName }
             ?: run?.binding?.packageName
         // An app nothing here can operate is not worth a question: the call itself says why.
-        val operable = pkg != null && control.availability(pkg) is ControlAvailability.Available && !outOfReach(args, pkg)
+        val operable = pkg != null && host.lock.away() == null && control.availability(pkg) is ControlAvailability.Available && !outOfReach(args, pkg)
         return Assessment(
             app = pkg, needsControlGrant = operable, readsScreen = true, driving = Capability.ARBITRARY_APP_INTERACTION,
         )
@@ -385,6 +386,7 @@ class AppActionTool(
 
             is ControlAvailability.Available -> Unit
         }
+        behindLock(ctx)?.let { return null to it }
         if (view.pane(pane)?.minimized == true) {
             return null to ctx.result(this, ResultStatus.REJECTED, WINDOW_MINIMIZED)
         }
@@ -416,6 +418,11 @@ class AppActionTool(
         return r to null
     }
 
+    /** No app shows, takes a touch or can be read behind the phone's lock. A run goes on after it. */
+    private fun behindLock(ctx: ToolContext, facts: Map<String, JsonElement> = emptyMap()): ToolResult? = host.lock.away()?.let {
+        ctx.result(this, ResultStatus.UNAVAILABLE, "${it.todo} first. Nothing was done in the app.", facts = facts + it.fact())
+    }
+
     private fun minimized(r: Run): Boolean = host.editor.live.layout.isMinimized(r.binding.pane)
 
     /** Everything re-checked before a step. Returns a result when the run must not continue. */
@@ -426,6 +433,7 @@ class AppActionTool(
         val content = host.editor.live.layout.content(r.binding.pane) as? PaneContent.App
         if (content?.packageName != r.binding.packageName) return end(r, ctx, RunEnd.PANE_REPLACED)
         if (minimized(r)) return end(r, ctx, RunEnd.PANE_MINIMIZED)
+        behindLock(ctx, report(r))?.let { return it }
         val runtime = host.panes
         val generation =
             if (runtime == null) control.generation(r.binding.pane) ?: 0L else runtime.status(r.binding.pane)?.generation?.value

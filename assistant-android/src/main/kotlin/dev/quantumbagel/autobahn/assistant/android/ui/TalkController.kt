@@ -192,7 +192,7 @@ class TalkController(
         when (intent) {
             // Talk while something is being said finishes it, and that can still turn out to be nothing.
             TalkIntent.Talk -> released = session.mic?.state?.value != MicState.HEARING_SPEECH
-            TalkIntent.Stop, TalkIntent.Close, TalkIntent.End, is TalkIntent.Send, is TalkIntent.Pick -> released = true
+            TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest, TalkIntent.End, is TalkIntent.Send, is TalkIntent.Pick -> released = true
             else -> Unit
         }
         when (intent) {
@@ -203,9 +203,9 @@ class TalkController(
                     mutable.update { it.copy(notice = TalkNotice.CONFIRMATION_PENDING) }
             }
 
-            TalkIntent.Stop, TalkIntent.Close -> {
+            TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest -> {
                 confirmations.declinePending()
-                session.stop()
+                if (intent == TalkIntent.Rest) session.rest() else session.stop()
                 mutable.update { TalkReducer.stopped(it) }
                 refreshRun()
             }

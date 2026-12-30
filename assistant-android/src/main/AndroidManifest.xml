@@ -4,6 +4,8 @@
   Permissions, and why:
   - INTERNET: requests to the AI provider, search and places endpoints the person entered. With the assistant off,
     or before a provider is set up, no request is made; Home and projection work fully offline.
+  - ACCESS_NETWORK_STATE: whether there is a network at all, so that without one simple commands don't wait for a request
+    to fail first. Nothing about the network is kept or sent.
   - RECORD_AUDIO: speech input. Asked at run time only when the person first presses Talk; denying it leaves typed
     conversation working.
   - MODIFY_AUDIO_SETTINGS: communication mode and speaker routing during opt-in duplex Talk.
@@ -16,6 +18,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 

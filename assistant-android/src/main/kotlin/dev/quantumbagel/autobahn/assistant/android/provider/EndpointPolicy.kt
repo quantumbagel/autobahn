@@ -29,6 +29,7 @@ sealed interface EndpointCheck {
  * throw.
  */
 object EndpointPolicy {
+    private val LOOPBACK = Regex("127(\\.[0-9]{1,3}){3}")
     private val LOCAL = Regex("http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/.*")
 
     /** [loopbackHttp] is the build's rule ([BuildPolicy]); tests pass it to check both. */
@@ -56,6 +57,12 @@ object EndpointPolicy {
     }
 
     fun isAllowed(text: String): Boolean = check(text) is EndpointCheck.Ok
+
+    /** The server at [url] runs on this phone, so it is there without any network. */
+    fun onThisPhone(url: String): Boolean {
+        val host = runCatching { URI(url.trim()).host }.getOrNull()?.lowercase() ?: return false
+        return host == "localhost" || host == "[::1]" || LOOPBACK.matches(host)
+    }
 
     /**
      * The name of a query parameter that looks like a credential (`key`, `api_key`, `token`, `sig`, ...), or null.

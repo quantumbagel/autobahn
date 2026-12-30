@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -21,8 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * available *now* (`bestMode`), so with the mode off a placement asks for a shortcut pane. Two thin decorators, nothing
  * else changes:
  *
- * - `installed_apps`: each launchable app that cannot run in a pane now gets the field [FIELD] (`app_windows_off` or
- *   `app_windows_unsupported`), and the result the fact [FIELD] (`on`, `off`, `unsupported`).
+ * - `installed_apps`: the result gets the fact [FIELD] (`on`, `off`, `unsupported`), once for all apps.
  * - `layout_place`: a *new* app pane that would only be a shortcut, while the mode exists but is off or unsupported,
  *   is answered `UNSUPPORTED` with that hint and nothing is submitted. Everything else (an `EMBEDDED` pane, an app
  *   already on screen, a tile, a host without the mode) goes to the real tool and `:core`'s own capability check,
@@ -64,25 +62,13 @@ private class InstalledAppsWithHint(private val inner: Tool, private val hosting
     override val guidance: String
         get() = listOfNotNull(
             inner.guidance,
-            "An app whose ${AppWindowsTools.FIELD} is app_windows_off could run inside a pane once the person turns App windows on in Settings, App windows; say that rather than only refusing.",
+            "When ${AppWindowsTools.FIELD} is off, apps could run inside a pane once the person turns App windows on in Settings, App windows; say that rather than only refusing.",
         ).joinToString(" ")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val r = inner.execute(args, ctx)
-        val now = hosting.embedded()
-        val state = AppWindowsTools.state(now) ?: return r
-        val hint = AppWindowsTools.hint(now)
-        val items = if (hint == null) r.items else r.items.map { item ->
-            val modes =
-                (item.fields["hosting_modes"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
-            // Only apps that can be launched, and that the inner read did not already see running in a pane.
-            if ("shortcut" in modes && "embedded" !in modes) {
-                item.copy(fields = item.fields + (AppWindowsTools.FIELD to JsonPrimitive(hint.wire)))
-            } else {
-                item
-            }
-        }
-        return r.copy(items = items, facts = r.facts + (AppWindowsTools.FIELD to JsonPrimitive(state)))
+        val state = AppWindowsTools.state(hosting.embedded()) ?: return r
+        return r.copy(facts = r.facts + (AppWindowsTools.FIELD to JsonPrimitive(state)))
     }
 }
 

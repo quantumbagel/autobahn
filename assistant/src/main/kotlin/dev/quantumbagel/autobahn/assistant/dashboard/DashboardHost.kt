@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.dashboard
 
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
@@ -123,6 +124,8 @@ class DashboardHost(
     val modeSwitch: () -> ModeSwitch? = { null },
     /** Whether [ScreenEditor]'s display is still there: a car's goes with the car. */
     val isOpen: (ScreenEditor) -> Boolean = { true },
+    /** The phone's lock, behind which no app shows, whatever its window's state was before. */
+    val lock: PhoneLockPort = PhoneLockPort { null },
 ) {
     /** A host with one display. */
     constructor(
@@ -134,7 +137,8 @@ class DashboardHost(
         appLabel: (String) -> String? = { null },
         focus: () -> PaneId? = { panes?.focused },
         showAgain: ((PaneId, PaneContent) -> Unit)? = null,
-    ) : this({ editor }, tiles, profile, panes, outcomes, appLabel, focus, showAgain)
+        lock: PhoneLockPort = PhoneLockPort { null },
+    ) : this({ editor }, tiles, profile, panes, outcomes, appLabel, focus, showAgain, lock = lock)
 
     val editor: ScreenEditor get() = editorNow()
     private val solver = LayoutSolver()

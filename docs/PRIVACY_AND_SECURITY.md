@@ -23,7 +23,7 @@ phone permission.
 | `MODIFY_AUDIO_SETTINGS` | `:assistant-android` | Call audio mode and the phone's speaker during duplex Talk, which is off by default. Android grants it at install without asking. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
-| `ACCESS_NETWORK_STATE` | `:car` | Network availability and loss during wireless projection. |
+| `ACCESS_NETWORK_STATE` | `:car`, `:assistant-android` | Network availability and loss during wireless projection. Whether there is a network at all when you ask the assistant something. |
 | `ACCESS_WIFI_STATE` | `:car` | Checks only whether Wi-Fi is on, to tell you before and after a wireless attempt. |
 | `BLUETOOTH` (API ≤30), `BLUETOOTH_CONNECT` (API 31+) | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery. |
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (API ≤32) | `:car` | Wireless setup requests both to join the car's Wi-Fi. You have to allow precise location; Autobahn does not read your location. |

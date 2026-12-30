@@ -39,7 +39,9 @@ class PhoneLockWatch(
     val state: StateFlow<PhoneLock> = current.asStateFlow()
 
     /** The lock at this moment, for something that just happened: its broadcast may still be on the way. */
-    fun hidesApps(): Boolean = look() != PhoneLock.OPEN
+    fun now(): PhoneLock = look()
+
+    fun hidesApps(): Boolean = now() != PhoneLock.OPEN
 
     fun start(scope: CoroutineScope) {
         scope.launchKept {

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tool
 
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+
 /**
  * Small helpers for the sentences the assistant says or shows. A reason handed over by a port is a clause such as
  * "its media library did not answer", so it needs a capital letter and a full stop to stand as a sentence.
@@ -20,3 +24,8 @@ internal fun windows(count: Int): String = if (count == 1) "1 window" else "$cou
 
 /** "Friday" for a day name kept as an enum in lower case. */
 internal fun dayWord(lower: String): String = lower.replaceFirstChar { it.uppercase() }
+
+/** The fact by which a result says that the phone's lock or its dark screen is in the way. */
+internal const val PHONE: String = "phone"
+
+internal fun PhoneAway.fact(): Map<String, JsonElement> = mapOf(PHONE to JsonPrimitive(name.lowercase()))

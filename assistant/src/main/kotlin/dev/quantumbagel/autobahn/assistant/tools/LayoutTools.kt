@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WINDOW_MINIMIZED
+import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tool.windows
@@ -36,9 +37,11 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.nodeAt
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -128,8 +131,15 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                         "previous_revision" to JsonPrimitive(r.previousRevision),
                     ),
                 )
-                val outcome =
-                    if (r.affectedPanes.isEmpty()) null else host.outcomes.await(editor, r.requestId, r.affectedPanes)
+                // Behind the phone's lock no app shows, however long this waits. The host brings each one up once the phone is open.
+                val away = host.lock.away()
+                val unseen = if (away == null) 0 else r.affectedPanes.count { runs(editor.live.layout.content(it)) }
+                val outcome = when {
+                    r.affectedPanes.isEmpty() -> null
+                    unseen == 0 -> host.outcomes.await(editor, r.requestId, r.affectedPanes)
+                    // The host still has to hear of the windows.
+                    else -> withTimeoutOrNull(GLANCE_MS) { host.outcomes.await(editor, r.requestId, r.affectedPanes) }
+                }
                 val added = editor.live.layout.ids.filter { it !in before }
                 // Minimized while it was awaited: `:core` stops waiting for it, which is not the same as it appearing.
                 val hidden = r.affectedPanes.any(editor.live.layout::isMinimized)
@@ -141,6 +151,14 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                 if (display != null) facts["display"] = JsonPrimitive(display)
                 facts["affected_panes"] = JsonArray(r.affectedPanes.map { JsonPrimitive(it.value) })
                 if (added.isNotEmpty()) facts["new_panes"] = JsonArray(added.map { JsonPrimitive(it.value) })
+                if (away != null && unseen > 0) {
+                    facts["outcome"] = JsonPrimitive("waits_for_phone")
+                    val apps = if (unseen == 1) "the app" else "the apps"
+                    return ctx.result(
+                        this, ResultStatus.OK, "${onDisplay(done ?: "Layout changed")}. ${away.todo} to see $apps.",
+                        facts = facts + away.fact(),
+                    )
+                }
                 facts["outcome"] = JsonPrimitive(
                     when (outcome) {
                         null -> "nothing_to_observe"
@@ -188,6 +206,10 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
         }
     }
 
+    /** The app itself runs in that window, rather than Autobahn drawing something for it. */
+    protected fun runs(content: PaneContent?): Boolean =
+        content is PaneContent.App && content.mode.presentation.isIndependentApp
+
     protected fun focusedOrAsk(ctx: ToolContext, args: ToolArgs, name: String): Pair<PaneId?, ToolResult?> {
         args.pane(name)?.let { return it to null }
         val v = host.view()
@@ -197,6 +219,11 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
             this, ResultStatus.NEEDS_CLARIFICATION, "Which window?",
             clarification = v.shownPanes.map { Candidate(it.id.value, it.label) },
         )
+    }
+
+    private companion object {
+        /** Long enough to hand the windows over, and no wait to speak of. */
+        const val GLANCE_MS = 100L
     }
 }
 
@@ -307,13 +334,15 @@ class LayoutPlaceTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
                     facts + ("restored" to JsonPrimitive(content.existingPane.value)),
                 )
 
-            content.existingPane != null && beside == null ->
+            content.existingPane != null && beside == null -> {
+                val away = host.lock.away()?.takeIf { runs(content.content) }
                 return ctx.result(
                     this,
                     ResultStatus.EMPTY,
-                    "That's already showing in a window.",
-                    facts = facts
+                    if (away == null) "That's already showing in a window." else "That already has a window. ${away.todo} to see it.",
+                    facts = facts + away?.fact().orEmpty()
                 )
+            }
 
             content.existingPane != null && content.existingPane == beside ->
                 return ctx.result(this, ResultStatus.REJECTED, "A window can't go beside itself.", facts = facts)

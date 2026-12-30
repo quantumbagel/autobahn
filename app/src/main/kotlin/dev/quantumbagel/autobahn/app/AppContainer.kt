@@ -921,6 +921,7 @@ class AppContainer(
             player = KeysPlayer { mediaKeys },
             ringing = { phoneCalls.ringing.value != null },
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
+            phoneLock = phoneLock::now,
         )
     }
 

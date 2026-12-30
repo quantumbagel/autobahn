@@ -45,6 +45,16 @@ object PlaybackStates {
     }
 }
 
+/**
+ * One key on one session, never the global player nor a play/pause toggle. Some Media3 players accept `transportControls`
+ * without changing state, but handle explicit keys. False when the session took none.
+ */
+private fun press(code: Int, dispatch: (KeyEvent) -> Boolean): Boolean {
+    if (!dispatch(KeyEvent(KeyEvent.ACTION_DOWN, code))) return false
+    dispatch(KeyEvent(KeyEvent.ACTION_UP, code))
+    return true
+}
+
 /** Connects with `MediaBrowserCompat` on the main looper. */
 class AndroidMediaBrowserGateway(private val context: Context) : MediaBrowserGateway {
     private val main = Handler(Looper.getMainLooper())
@@ -110,8 +120,9 @@ class AndroidMediaBrowserGateway(private val context: Context) : MediaBrowserGat
             val t = c.transportControls
             return runCatching {
                 when (action) {
-                    MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null) else t.play()
-                    MediaAction.PAUSE -> t.pause()
+                    MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null)
+                        else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent)) t.play()
+                    MediaAction.PAUSE -> if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent)) t.pause()
                     MediaAction.NEXT -> t.skipToNext()
                     MediaAction.PREVIOUS -> t.skipToPrevious()
                     MediaAction.QUEUE -> {
@@ -218,22 +229,14 @@ class MediaAccess(private val context: Context) : ActiveSessions {
         return PlaybackState(PlaybackStates.of(c.playbackState?.state), c.metadata?.description?.mediaId)
     }
 
-    // Some Media3 players accept transportControls without changing state but handle explicit keys.
-    // Address only the selected session, never the global player or a play/pause toggle.
-    private fun MediaController.press(code: Int): Boolean {
-        if (!dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))) return false
-        dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_UP, code))
-        return true
-    }
-
     override fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse? {
         val c = controller(packageName) ?: return null
         val t = c.transportControls
         return runCatching {
             when (action) {
                 MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null)
-                    else if (!c.press(KeyEvent.KEYCODE_MEDIA_PLAY)) t.play()
-                MediaAction.PAUSE -> if (!c.press(KeyEvent.KEYCODE_MEDIA_PAUSE)) t.pause()
+                    else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent)) t.play()
+                MediaAction.PAUSE -> if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent)) t.pause()
                 MediaAction.NEXT -> t.skipToNext()
                 MediaAction.PREVIOUS -> t.skipToPrevious()
                 MediaAction.QUEUE -> return MediaControlResponse.Unsupported("queueing needs its media library to accept Autobahn")

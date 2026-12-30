@@ -108,7 +108,9 @@ object MediaKinds {
  *   reported as not verified.
  * - [playback] reads the app's session through notification access when granted, otherwise through the controller of
  *   an open browser connection, otherwise it is `UNKNOWN`. It never infers a state.
- * - [control] uses the browser connection's controller, or notification access; with neither it is unsupported.
+ * - [control] sends play, pause and skip to the app's active session where notification access shows one, as the person's own
+ *   playback keys do. An item, the queue, and an app without such a session need the browser connection's controller. With
+ *   neither it is unsupported.
  *
  * Connections stay open (at most [maxConnections], oldest closed first) so the playback state can be observed before
  * the next search; [close] ends them all. Call on the session's thread.
@@ -179,11 +181,12 @@ class AndroidMediaCatalog(
     override suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse {
         if (itemId?.startsWith(BY_NAME) == true) return askByName(packageName, action, itemId.removePrefix(BY_NAME))
         askedAt.remove(packageName)
+        val s = sessions?.takeIf { it.accessGranted() }
+        if (itemId == null && action != MediaAction.QUEUE) s?.control(packageName, action, null)?.let { return it }
         val c = connection(packageName)
         if (c is Connection.Open) {
             return c.handle.control(action, itemId?.let { lastItems[packageName]?.get(it) }, itemId)
         }
-        val s = sessions?.takeIf { it.accessGranted() }
         if (s != null) {
             return s.control(packageName, action, itemId)
                 ?: MediaControlResponse.Unsupported("it has no active media session right now")

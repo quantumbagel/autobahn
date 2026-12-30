@@ -19,6 +19,13 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
 - Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
+- "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
+- "Remember that as…" works after Talk has closed by itself.
+- With the phone locked, the assistant answers at once and says what to do: it places the window and tells you to unlock your phone to see the
+  app. It starts no route and uses no app until then, and says that too.
+- Without a network, simple commands such as "open Maps" run at once.
+- On a phone with many apps, the assistant sends its AI service at most 40 of them at a time. It still finds any app by name.
+- The assistant no longer offers range, battery level or ignition, which Autobahn can't read from cars yet.
 - Saved layouts open as a set, in Settings.
 - App windows starts by itself when you open Autobahn, once you've turned it on and while Shizuku is running. Turn off still means off. Its
   page is one step and one button, with the rest under **What is this?**

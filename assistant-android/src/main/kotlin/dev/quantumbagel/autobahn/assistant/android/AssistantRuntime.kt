@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android
 
+import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
@@ -54,6 +55,7 @@ import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTester
 import dev.quantumbagel.autobahn.assistant.android.provider.checkToolCalling
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
+import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettings
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsStore
@@ -83,6 +85,7 @@ import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
@@ -190,6 +193,10 @@ class AssistantDeps(
     val savedPlaces: SavedPlacesPort? = null,
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
     val player: PlayerPort? = null,
+    /** The phone's lock, which hides every app in a window and holds back what would open on the phone. */
+    val phoneLock: PhoneLockPort = PhoneLockPort { null },
+    /** Vehicle signals the registry knows by name, but that no car reports here. */
+    val unreadable: Set<SignalId> = emptySet(),
 ) {
     init {
         val clash = extraTools.map { it.name }.filter { it in BuiltInToolNames.ALL }
@@ -292,6 +299,9 @@ interface AssistantPlatform {
 
     /** Notification-access media sessions; only consulted when the person opted in. */
     fun activeSessions(): ActiveSessions
+
+    /** The phone certainly has no network that carries anything now. In doubt it has one. */
+    fun offline(): Boolean = false
 
     fun intents(): IntentLauncher
 
@@ -489,7 +499,7 @@ class AssistantRuntime internal constructor(
         val l = live
         if (l == null) {
             // Talk, Stop and End do nothing while off; the surface shows why. Closing it leaves no notice behind.
-            val dismiss = intent == TalkIntent.DismissNotice || intent == TalkIntent.Close
+            val dismiss = intent == TalkIntent.DismissNotice || intent == TalkIntent.Close || intent == TalkIntent.Rest
             off.update { it.copy(notice = if (dismiss) null else TalkNotice.ASSISTANT_OFF) }
             talkFlow.value = off.value
             return
@@ -506,7 +516,7 @@ class AssistantRuntime internal constructor(
             return
         }
         when (intent) {
-            TalkIntent.Stop, TalkIntent.End, TalkIntent.Close, is TalkIntent.Send, is TalkIntent.Pick -> conversation?.close()
+            TalkIntent.Stop, TalkIntent.End, TalkIntent.Close, TalkIntent.Rest, is TalkIntent.Send, is TalkIntent.Pick -> conversation?.close()
             else -> Unit
         }
         l.talk.onIntent(intent)
@@ -779,6 +789,7 @@ class AssistantRuntime internal constructor(
             display = deps.display,
             modeSwitch = deps.modeSwitch,
             isOpen = deps.isOpen,
+            lock = deps.phoneLock,
         )
         val phone = platform.phoneAudio(deps.micPermission)
         val audio = RoutedAudioPort(
@@ -838,6 +849,7 @@ class AssistantRuntime internal constructor(
         val standard =
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,
+                unreadable = deps.unreadable,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)
@@ -851,6 +863,7 @@ class AssistantRuntime internal constructor(
             provider, registry, deps.monitor, confirmations, deps.clock, scope, dashboard, catalog, deps.tiles, audio,
             perms, memory, metrics, media = media, now = ::hereAndNow, savedPlaces = deps.savedPlaces,
             player = deps.player, workflows = workflows,
+            offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
         )
         session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
         sessionRef = session

@@ -110,6 +110,7 @@ interface LifecycleAware {
  *
  * Lifecycle:
  * - [stop] cancels the running task (provider call and tools) and releases the microphone; the conversation stays.
+ * - [rest] (Talk closed by itself, with nothing left to do) is [stop], except that the last request can still be saved.
  * - [end] also clears transient context: history, selection, pending confirmations and clarifications.
  * - [onDisconnect] (car link lost) cancels outstanding work and releases the microphone; [onReconnect] reopens
  *   nothing.
@@ -151,6 +152,8 @@ class AssistantSession(
     /** The player of the person's playback keys, for what [media] cannot see or pause. */
     private val player: PlayerPort? = null,
     val workflows: WorkflowBook = WorkflowBook(),
+    /** The phone has no network the model could be reached on now. True only when that is certain; asked as a turn starts. */
+    private val offline: () -> Boolean = { false },
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -561,6 +564,15 @@ class AssistantSession(
         mic?.stop()
     }
 
+    /**
+     * Talk closed by itself, because what was asked is done. Nobody stopped anything, so the last request can still be saved
+     * as a workflow, and a recording goes on. Everything else is as after Stop, and so is all of it if work goes on after all.
+     */
+    fun rest() {
+        cancel(CancelCause.STOP)
+        mic?.stop()
+    }
+
     /** Hand audio to Live between turns without discarding a workflow the person is still recording. */
     fun prepareLiveAudio() {
         if (busy) releaseCapture() else mic?.stop()
@@ -685,14 +697,16 @@ class AssistantSession(
         var appRounds = 0
         var appCalls = 0
         try {
-            // It could not be reached a moment ago: a simple command does not wait for that to happen again.
-            val away = clock.nowMillis() < awayUntil
+            // Out of reach now, or a moment ago: a simple command does not wait for that to happen again.
+            val cutOff = offline()
+            val away = cutOff || clock.nowMillis() < awayUntil
             if (localFirst) exactly(task, started)?.let { result ->
                 if (!away || limitSaid) return result
                 limitSaid = true
                 return result.copy(reply = "${result.reply} ${LocalCommands.UNREACHABLE}")
             }
-            if (away) locally(task, started, onlySteps = true)?.let { return it }
+            if (away) locally(task, started, onlySteps = !cutOff, asked = false)?.let { return it }
+            if (cutOff) return finish(task, TurnStatus.PROVIDER_FAILED, "", started, failure = TurnFailure(FailureKind.NETWORK))
             while (rounds < limits.maxToolRounds && appRounds < limits.maxAppRounds) {
                 val asked = ask(task)
                 val response = Response(asked.text, assignIds(task, round++, asked.calls), asked.failure)
@@ -820,9 +834,10 @@ class AssistantSession(
 
     /**
      * Carries out what [LocalCommands] understands of the turn, through the same gate and tools as a model's calls. Null
-     * when it is not a simple command (with [onlySteps]: or one that cannot be done as it was said).
+     * when it is not a simple command (with [onlySteps]: or one that cannot be done as it was said). [asked]: the model was
+     * asked first in this turn, and failed.
      */
-    private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false): TurnOutcome? {
+    private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false, asked: Boolean = true): TurnOutcome? {
         val plan = LocalCommands.parse(task.input.text, here()) ?: return null
         if (plan is LocalCommands.Plan.Say) {
             if (onlySteps) return null
@@ -830,8 +845,7 @@ class AssistantSession(
             return finish(task, TurnStatus.NOT_DONE, "${LocalCommands.UNREACHABLE} ${plan.text}", started)
         }
         val steps = plan as LocalCommands.Plan.Steps
-        // On the first network failure this turn has already made a provider request.
-        if (onlySteps) metrics.count(Counter.LOCAL_TURNS)
+        if (!asked) metrics.count(Counter.LOCAL_TURNS)
         val said = ArrayList<String>()
         for ((i, step) in steps.steps.withIndex()) {
             val call = assignIds(task, i, listOf(ToolCallRequest("", step.tool, step.args.toString()))).single()

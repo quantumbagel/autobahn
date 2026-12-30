@@ -49,7 +49,8 @@ import kotlinx.coroutines.delay
  *
  * Close is [AssistantHost.closeTalk]: the task is cancelled, a reply stops, the microphone is released, the
  * conversation stays. On the car, the head unit's Back key is Close too; on the phone, system Back is (`AutobahnApp`,
- * asked before any other Back handler). A surface that can show settings gives [onOpenSettings]: then "Open settings" is
+ * asked before any other Back handler). Once it has nothing left to do or say it closes by itself, which stops nothing
+ * ([AssistantHost.restTalk]). A surface that can show settings gives [onOpenSettings]: then "Open settings" is
  * offered, and goes to the assistant's own page. Talk closes first.
  *
  * Whether this surface is on screen is reported to the host from its lifecycle, so the microphone is never open while
@@ -79,7 +80,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     // It has done what it was asked, and the edge has said so.
     if (quiet) LaunchedEffect(Unit) {
         delay(OVER_MILLIS)
-        a.closeTalk()
+        a.restTalk()
     }
     // Which microphone listens: a privacy fact, said in one quiet line of the page. Read again when the car changes.
     val link by container.car.state.collectAsState()

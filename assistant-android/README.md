@@ -227,6 +227,10 @@ is sent. The endpoint is the policy's normalised URL (`HTTPS://...` works). Ther
 - Uploads use fixed-length streaming and can't be replayed. Cancellation and failures disconnect; a completed exchange
   leaves the connection to the keep-alive pool. Lines read before a cut are still handed over.
 
+**No network: `AssistantPlatform.offline`.** True only if Android has no network for the app, or a mobile one that is suspended, as in
+a tunnel. Then the session doesn't ask the provider. A Wi-Fi without internet counts as a network, because the provider can be a
+server on it. A server on the phone itself is always asked.
+
 **Credentials: `provider.CredentialVault` + `KeystoreSecretCipher`.** AES-256-GCM with a non-exportable Keystore key per
 credential, in a sealed file in `noBackupFilesDir/assistant/`.
 
@@ -283,14 +287,17 @@ without `QUERY_ALL_PACKAGES`.
   `queryIntentActivities(MAIN+LAUNCHER, 0)`. Don't add `MATCH_DEFAULT_ONLY`; it hides most apps.
 - Hosting is read at every call: `EMBEDDED` only while `AssistantDeps.appPaneHosting` says App windows are available,
   split screen in local mode if the host offers it, a shortcut always, and never `MIRROR`.
-- With App windows off or unsupported, `installed_apps` items carry `app_windows: app_windows_off |
-  app_windows_unsupported`, and placing a new app pane returns `UNSUPPORTED` with that hint (`ports.AppWindowsTools`).
+- `installed_apps` says once whether App windows is `on`, `off` or `unsupported` (`app_windows`). While it's off or unsupported,
+  placing a new app pane returns `UNSUPPORTED` with that hint (`ports.AppWindowsTools`).
 - An app counts as "media browsable" only after its service has actually accepted Autobahn.
 
 **`MediaCatalogPort`: `ports.AndroidMediaCatalog` (+ `AndroidMediaBrowserGateway`, `MediaAccess`).** Connects with
 `MediaBrowserCompat` and calls `search` only, never play or prepare.
 
 - Refusal, no service, timeout and "no result list" are each `Unsupported` with the reason.
+- Play, pause and skip go to the app's active session first, as the playback keys do, if notification access shows one. An item or
+  the queue goes through the library it came from. Play and pause are sent as media keys on both ways, because some players ignore
+  `transportControls`.
 - Playback is read through notification access (opt-in) or the open connection's controller. Otherwise it is `UNKNOWN`,
   never inferred, and the search's `playback_change` is `unverified`.
 - If an active app gives no results but says it plays by name (`ACTION_PLAY_FROM_SEARCH`), the answer is
@@ -306,6 +313,7 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 - The host's map window on the display that asked comes first (`MapHost.window`; the app opens it through `:windows`)
   and is reported as `SHOWN_IN_PANE`. Otherwise the phone opens a route link, if the map app that is guiding already
   (`MapHost.guiding`), or without one Android's default, takes it, or else a link that shows the place (`PLACE_ONLY`).
+- Behind the phone's lock `:assistant` doesn't ask this port at all (`AssistantDeps.phoneLock`).
 - Every app can get `google.navigation:` and `geo:`. Waze (`waze:`), OsmAnd (`osmand.api:`) and Organic Maps (`om:`)
   also have links of their own, written from their public documentation. Organic Maps' route link needs a starting
   point, so only its place and search links are used.
@@ -443,7 +451,7 @@ With the assistant off, two user actions still do something. **Test connection**
 request to the endpoint the user entered. The settings **Apps** page lists installed apps from `PackageManager`; nothing
 leaves the phone.
 
-The provider also gets tool results: the installed-app list (package names and labels, `installed_apps`), vehicle
+The provider also gets tool results: installed apps (package names and labels, up to 40 at a time, `installed_apps`), vehicle
 readings (`vehicle_reading`), media titles and artists, and web and place results. The context message names every
 pane's app by package and label, whatever the sharing grant. Only screen _contents_ depend on the grant.
 
@@ -551,6 +559,7 @@ the Talk intents onto them. The app owns whether Talk is open and on screen and 
 | Event | Capture | Active work | History | Transient context |
 | --- | --- | --- | --- | --- |
 | `TalkIntent.Close` (the app's Close control, phone Back, car Back key) | released at once | cancelled; a spoken reply stops | kept | kept; a confirmation is dismissed |
+| `TalkIntent.Rest` (Talk closes by itself: nothing is left to do, say or read) | stays closed | nothing runs; if something does after all, as Close | kept | kept, with the last request's steps and a recording |
 | `TalkIntent.Stop` | released | cancelled; a spoken reply stops | kept | kept; a confirmation is dismissed |
 | `TalkIntent.End` | released | cancelled | cleared | cleared |
 | `onDisconnect` (car link lost) | released (phone and car) | cancelled | kept | kept; a confirmation is dismissed |
@@ -657,7 +666,8 @@ paths run every step guarded and end by checking `captureClosed`.
 | `onEditorReady()` | Home has opened its store |
 | `onDisconnect()/onReconnect()` | the car link drops or returns |
 | `onTalkHidden()` | the Talk surface goes off screen without being closed |
-| `TalkIntent.Close` | Talk is closed |
+| `TalkIntent.Close` | someone or something closes Talk |
+| `TalkIntent.Rest` | Talk closes by itself, because it is done |
 | `onPaneTapped(pane)` | a tap selects a pane |
 | `onManualTakeover(pane)` | a touch lands in an app pane (stops control, keeps the selection) |
 | `onMicPermissionRevoked()` | on resume, if the permission is gone |

@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
@@ -31,6 +32,7 @@ import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Keeps a preference for future conversations, only after the person confirms exactly what will be kept. */
@@ -108,6 +110,8 @@ object StandardTools {
         metrics: AssistantMetrics? = null,
         appActionBounds: AppActionBounds = AppActionBounds(),
         units: () -> UnitSystem = { UnitSystem.METRIC },
+        /** Vehicle signals that have a name, but that no car reports here. */
+        unreadable: Set<SignalId> = emptySet(),
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
         ports.web?.let { tools += WebSearchTool(it) }
@@ -121,8 +125,8 @@ object StandardTools {
             tools += MediaSearchTool(it)
             tools += MediaControlTool(it, ports.player)
         }
-        ports.navigation?.let { tools += NavigateTool(it, ports.savedPlaces) }
-        tools += VehicleReadingTool(monitor, units)
+        ports.navigation?.let { tools += NavigateTool(it, ports.savedPlaces, dashboard?.lock ?: PhoneLockPort { null }) }
+        tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->
             val log = LayoutRecoveryLog()
             tools += listOf(

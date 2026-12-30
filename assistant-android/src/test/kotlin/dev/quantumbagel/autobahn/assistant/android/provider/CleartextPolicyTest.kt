@@ -26,6 +26,13 @@ class CleartextPolicyTest {
         assertTrue("these tests run the debug variant", BuildPolicy.LOOPBACK_HTTP)
     }
 
+    /** Without a network such a server is still asked; every other one is out of reach. */
+    @Test
+    fun `only a loopback address is on this phone`() {
+        for (url in listOf("http://localhost:8080/v1", "http://127.0.0.1/v1", "https://[::1]/v1")) assertTrue(url, EndpointPolicy.onThisPhone(url))
+        for (url in listOf("https://192.168.1.20/v1", "https://127.0.0.1.example.test/v1", "")) assertFalse(url, EndpointPolicy.onThisPhone(url))
+    }
+
     @Test
     fun `the debug network security config permits cleartext to exactly the policy's names`() {
         val config = File("src/debug/res/xml/assistant_network_security_config.xml")

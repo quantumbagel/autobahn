@@ -24,6 +24,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
@@ -38,6 +39,7 @@ import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
+import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
@@ -157,6 +159,8 @@ class AssistantHost(
     private val ringing: () -> Boolean = { false },
     /** Whatever else of the app's listens or speaks gives way to Talk; returns once its microphone is closed. */
     private val freeMicrophone: suspend () -> Unit = {},
+    /** The phone's lock at this moment. */
+    private val phoneLock: () -> PhoneLock = { PhoneLock.OPEN },
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -330,6 +334,14 @@ class AssistantHost(
             savedPlaces = savedPlaces,
             player = player,
             ringing = ringing,
+            phoneLock = {
+                when (phoneLock()) {
+                    PhoneLock.OPEN -> null
+                    PhoneLock.LOCKED -> PhoneAway.LOCKED
+                    PhoneLock.ASLEEP -> PhoneAway.ASLEEP
+                }
+            },
+            unreadable = ReadingSupport.NEVER,
         ),
     )
 
@@ -433,13 +445,22 @@ class AssistantHost(
     }
 
     /**
-     * The one way Talk closes: its Close control, Back on the phone, the car's Back key, the car surface going away.
+     * The way Talk is closed: its Close control, Back on the phone, the car's Back key, the car surface going away.
      * Close is Stop: the running turn is cancelled, a spoken reply stops, capture is released, the conversation stays.
      * Talk is marked closed first, so from then on nothing can open the microphone ([captureAllowed]).
      */
     fun closeTalk() {
         opened.value = null
         runtime.onTalkIntent(TalkIntent.Close)
+    }
+
+    /**
+     * Talk closes by itself, because what was asked is done. The microphone is held closed exactly as by [closeTalk], but
+     * nobody stopped anything: "Remember that as..." still works when Talk is opened next, and a recording goes on.
+     */
+    fun restTalk() {
+        opened.value = null
+        runtime.onTalkIntent(TalkIntent.Rest)
     }
 
     /** How many Talk hosts of each surface are attached and on screen. */
