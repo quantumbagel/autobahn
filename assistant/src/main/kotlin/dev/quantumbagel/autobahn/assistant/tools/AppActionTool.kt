@@ -227,7 +227,7 @@ class AppActionTool(
 
     private class Step(val n: Int, val action: String, val node: String?, var observed: Boolean)
 
-    private inner class Run(val id: String, val binding: PaneBinding, val startedAtMs: Long) {
+    private inner class Run(val id: String, val binding: PaneBinding, var startedAtMs: Long) {
         val steps = ArrayList<Step>()
         var cost = 0
         var retries = 0
@@ -257,6 +257,18 @@ class AppActionTool(
 
         /** The request it was for is over. It goes on only if the next one goes on with it. */
         var resting = false
+
+        /** Another request goes on with it. What it may do, and what it reports, are that one's own; what was typed and not sent yet stays. */
+        fun goOn() {
+            if (!resting) return
+            resting = false
+            startedAtMs = clock.nowMillis()
+            steps.clear()
+            stepCount = 0
+            cost = 0
+            retries = 0
+        }
+
         var ended: RunEnd? = null
             set(value) {
                 if (field == null && value != null) {
@@ -545,6 +557,7 @@ class AppActionTool(
         val named = args.app("app")?.packageName
         val r = run?.takeIf { it.ended == null && args.pane("pane") == null && (named == null || named == it.binding.packageName) }
             ?: start(args, ctx).let { (r, failure) -> failure?.let { return it } ?: r!! }
+        r.goOn()
         val had = r.steps.size
         // A window that was closed and opened again since the last request, or was only just brought here, is another one. Nothing was done yet then.
         fun moved() = r.ended == RunEnd.PANE_REPLACED && r.steps.size == had && !again && named != null && ctx.isCurrent()
@@ -922,7 +935,7 @@ class AppActionTool(
     /** Everything re-checked before a step. Returns a result when the run must not continue. */
     private fun precheck(r: Run, ctx: ToolContext, cost: Int): ToolResult? {
         r.ended?.let { return ended(r, ctx) }
-        r.resting = false
+        r.goOn()
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(r))
         if (!ctx.permissions.controlGranted(r.binding.packageName)) return end(r, ctx, RunEnd.PERMISSION_LOST)
         val content = host.editor.live.layout.content(r.binding.pane) as? PaneContent.App

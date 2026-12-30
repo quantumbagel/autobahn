@@ -99,6 +99,17 @@ class AppStepsTest {
         assertTrue("$atOnce", atOnce.second < 10_000 && atOnce.second * 2 < tapByTap.second)
     }
 
+    /** The time and the steps a request may take in an app were counted from the first request of the conversation on, so a later one ended before it began. */
+    @Test
+    fun whatIsAskedForLaterInTheSameConversationHasTimeOfItsOwn() = runTest {
+        val r = apps("reelhouse")
+        r.ask("play Skylark season 2 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 2 episode 2", then = "plays"), say("ok"))
+        delay(60_000)
+        r.control.ui("com.example.reelhouse")!!.screen = "home"
+        val out = r.ask("play Skylark season 1 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 1 episode 2", then = "plays"), say("ok"))
+        assertEquals(out.last.message, "S1:E2 - Low Water, Skylark", r.media.playback("com.example.reelhouse").title)
+    }
+
     /** On a tablet the answer to "play it on YouTube" began with why the app's library had refused, while the video was playing. */
     @Test
     fun aLibraryThatRefusesIsNotWorthAWordOnceItPlaysInTheAppsWindow() = runTest {
