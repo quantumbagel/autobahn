@@ -333,7 +333,7 @@ internal class WorkflowRecorder {
         val KEPT_SIDES = mapOf("left" to "start", "right" to "end", "top" to "top", "bottom" to "bottom")
 
         /** Not "put_away": then a window the step was about went off screen while it was awaited. */
-        val SETTLED = setOf("all_appeared", "nothing_to_observe")
+        val SETTLED = setOf("all_appeared", "changed", "unchanged")
 
         fun reference(content: PaneContent): String? = when (content) {
             is PaneContent.App, is PaneContent.Tile -> DashboardHost.descriptor(content)

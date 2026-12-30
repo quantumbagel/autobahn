@@ -38,6 +38,7 @@ import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
+import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DockPosition
@@ -71,6 +72,15 @@ class EditLog {
         closedIn = request
         return false
     }
+
+    /** The request in which a model went to a set the person named. What it opens next belongs there, as beside a window that was named. */
+    private var wentIn: Long? = null
+
+    internal fun went(ctx: ToolContext) {
+        wentIn = ctx.chosenIn
+    }
+
+    internal fun belongsHere(ctx: ToolContext): Boolean = wentIn != null && wentIn == ctx.chosenIn
 
     /** The last edit whose windows did not all appear. */
     internal var lastFailed: Pair<ScreenEditor, String>? = null
@@ -167,7 +177,10 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         ctx.committed("$changed.", facts.toMap())
         if (display != null) facts["display"] = JsonPrimitive(display)
         val affected = made.flatMap { it.affectedPanes }.toSet()
-        facts["windows"] = JsonArray(affected.map { JsonPrimitive(it.value) })
+        if (affected.isNotEmpty()) facts["windows"] = JsonArray(affected.map { JsonPrimitive(it.value) })
+        val same = editor.live.sameContentAs(replaced)
+        // Those that were on screen and still are. What was opened or closed is told by itself.
+        if (editor === host.editor) moved(host.places(replaced), host.places(editor.live)).let { if (it.isNotEmpty()) facts["changes"] = JsonArray(it) }
         val added = editor.live.layout.ids.filter { it !in before }
         if (added.isNotEmpty()) facts["new_windows"] = JsonArray(added.map { JsonPrimitive(it.value) })
 
@@ -179,7 +192,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
             // The host still has to hear of the windows.
             else withTimeoutOrNull(GLANCE_MS) { host.outcomes.await(editor, it.requestId, it.affectedPanes) }
         }
-        val also = listOfNotNull(said.more(), refused?.let { "The rest wasn't done. ${sentenceOf(it.reason)}" }).joinToString("") { " $it" }
+        val also = listOfNotNull("It was like that already, so nothing changed.".takeIf { same && refused == null }, said.more(), refused?.let { "The rest wasn't done. ${sentenceOf(it.reason)}" }).joinToString("") { " $it" }
         val outsideWords = said.outsideWords || refused != null
         if (away != null && unseen > 0) {
             facts["outcome"] = JsonPrimitive("waits_for_phone")
@@ -197,7 +210,8 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
             when {
                 failures.isNotEmpty() -> "window_failed"
                 pending.isNotEmpty() -> "pending"
-                outcomes.isEmpty() -> "nothing_to_observe"
+                // Nothing had to appear for it. That is no word about whether something happened.
+                outcomes.isEmpty() -> if (same) "unchanged" else "changed"
                 gone -> "put_away"
                 else -> "all_appeared"
             },
@@ -222,6 +236,13 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
             "${onDisplay(said.done)}.${if (outcomes.isNotEmpty() && gone) " One of its windows was put away or closed since." else ""}$also",
             facts = facts, outsideWords = outsideWords,
         )
+    }
+
+    /** The windows that stand somewhere else or have another size than before, each with what it was and is. */
+    private fun moved(before: Map<PaneId, RectDp>, now: Map<PaneId, RectDp>): List<JsonElement> = now.mapNotNull { (id, at) ->
+        val was = before[id]?.takeIf { !it.approximately(at, 1.0) } ?: return@mapNotNull null
+        fun words(r: RectDp) = "${Math.round(r.width)} x ${Math.round(r.height)} dp" + host.spot(r)?.let { " $it" }.orEmpty()
+        obj("window" to id.value, "was" to words(was), "is" to words(at))
     }
 
     private fun refused(ctx: ToolContext, r: EditResult.Rejected, extra: Map<String, JsonElement>) = ctx.result(
@@ -251,7 +272,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         if (it.isEmpty()) "Nothing is open here now." else "Your set with ${ReferenceResolver.said(it.map { app -> app.label })} is on screen now."
     }
 
-    /** Where [label] is by the rules of a tap, as an edit's words and facts. */
+    /** Where [label] is once it was asked for, as an edit's words and facts. */
     protected fun said(going: Going, label: String, wasOpen: Boolean): Pair<Said, Map<String, JsonElement>> {
         val doc = host.editor.live
         fun name(id: PaneId) = doc.openPanes.firstOrNull { it.id == id }?.let { host.label(it.content) } ?: "the other window"
@@ -267,9 +288,20 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
             outcome is Outcome.Beside -> Said("$label $is_ beside ${outcome.on.singleOrNull()?.let(::name) ?: "the others"}") to
                     mapOf("went" to JsonPrimitive("beside"))
 
+            outcome is Outcome.Swap -> Said("$label changed places with ${name(outcome.with)}") { "It has the large window now." } to
+                    mapOf("went" to JsonPrimitive("larger"))
+
+            !doc.layout.isBare -> Said(if (wasOpen) "$label is in a set of its own now" else "$label is open in a set of its own") {
+                "There's too little room beside the others."
+            } to mapOf("went" to JsonPrimitive("set_of_its_own"))
+
             else -> Said("$label $is_") to mapOf("went" to JsonPrimitive("own_set"))
         }
     }
+
+    /** In another set it may have been too small for somebody who asks for it. */
+    protected fun larger(going: Going, content: PaneContent): List<(ScreenDocument) -> EditOp?> =
+        if (going.op is EditOp.VisitSet) listOf({ _ -> host.asked(content)?.op }) else emptyList()
 
     protected companion object {
         /** Long enough to hand the windows over, and no wait to speak of. */
@@ -277,7 +309,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
 
         /** What every edit's result says; each tool adds the facts of its own. */
         val EDIT_FACTS = setOf(
-            "request_id", "stage", "revision", "previous_revision", "undo_steps", "display", "windows", "new_windows", "outcome", "recovery",
+            "request_id", "stage", "revision", "previous_revision", "undo_steps", "display", "windows", "new_windows", "changes", "outcome", "recovery",
         )
 
         /** The sides of the display as people say them. The edge and the windows are placed from the left. */
@@ -362,14 +394,17 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
 }
 
 /**
- * An app into a window. Without a place it goes where a tap puts it ([DashboardHost.going]): to the set that has it, or beside what is on
- * screen, or instead of the oldest when there is no room. Beside a window or on a side of the display it goes there, or not at all.
+ * An app into a window. Without a place it gets one it can be used in ([DashboardHost.asked]): in the set that has it, or beside what is on
+ * screen as a tap would put it, or else in a set of its own. Beside a window, on a side of the display or in a set that was named it goes
+ * there, however small, or not at all.
  */
 class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "window_place"
     override val plain = PlainWords("The window is in its place.", "placing the window") {
         when ((it.facts["went"] as? JsonPrimitive)?.content) {
             "other_set" -> "The app was already open in another set, which is on screen now."
+            "larger" -> "The app has the large window now. Another one took its place."
+            "set_of_its_own" -> "The app is in a set of its own, because there's too little room beside the others."
             "instead" -> "The app is open. The set was full, so another window made room and is still open, out of sight."
             else -> null
         }
@@ -404,7 +439,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
             beside != null && beside == shown?.id -> ctx.result(this, ResultStatus.REJECTED, "A window can't go beside itself.", facts = facts)
             beside != null -> edit(
                 ctx, args, if (shown != null) EditOp.MovePane(shown.id, beside, side ?: Side.END) else EditOp.AddPane(content, beside, side ?: Side.END),
-                facts, Said("$label is beside ${name(beside)}"),
+                facts, Said("$label ${if (shown != null) "moved" else "is open"} beside ${name(beside)}"),
             )
 
             side != null && !host.editor.live.layout.isBare -> {
@@ -412,12 +447,16 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
                 val elsewhere = shown == null && v.sets.any { !it.current && it.apps.any { a -> a.descriptor == descriptor } }
                 edit(
                     ctx, args, if (shown != null) EditOp.DockPane(shown.id, side) else EditOp.AddPane(content, if (elsewhere) v.outermost(side)?.id else null, side),
-                    facts, Said("$label is ${if (side.axis == Axis.ROW) "on" else "at"} the ${args.string("side")!!.lowercase()}"),
+                    facts,
+                    args.string("side")!!.lowercase().let { to ->
+                        val from = shown?.boundsDp?.let(host::spot)?.let { " from ${it.substringAfter(' ')}" }.orEmpty()
+                        if (shown != null) Said("$label moved$from to the $to") else Said("$label is open ${if (side.axis == Axis.ROW) "on" else "at"} the $to")
+                    },
                 )
             }
 
             else -> {
-                val going = host.going(content)
+                val going = if (log.belongsHere(ctx)) host.going(content) else host.asked(content)
                 if (going == null) {
                     val away = host.lock.away()?.takeIf { runs(content) }
                     // Behind a full-screen window it is on screen only in the document.
@@ -430,7 +469,8 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
                 }
                 val minimized = app.existingPane?.takeIf(host.editor.live.layout::isMinimized)
                 val (said, more) = said(going, label, open)
-                edit(ctx, args, if (minimized != null) EditOp.RestorePane(minimized) else going.op, facts + more, said)
+                if (minimized != null) edit(ctx, args, EditOp.RestorePane(minimized), facts + more, said)
+                else edit(ctx, args, going.op, facts + more, said, then = larger(going, content))
             }
         }
     }
@@ -473,7 +513,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
                     val (a, b) = rules.places(now) to rules.places(next)
                     next.takeIf { a.any { (id, r) -> !r.approximately(b.getValue(id), 1.0) } }
                 } ?: return ctx.no(ResultStatus.EMPTY, if (v.shownPanes.size < 2 || v.fullscreen != null) ALONE else "They're even already.")
-                return edit(ctx, args, even, facts, Said("The windows are even", outsideWords = false))
+                return edit(ctx, args, even, facts, Said("The windows are even now", outsideWords = false))
             }
         }
         val id = named ?: v.focused ?: v.shownPanes.singleOrNull()?.id
@@ -523,14 +563,20 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
                     ctx, args, op, about,
                     Said(
                         when (size) {
-                            WindowSize.EVEN -> "$label is even with its neighbor"
+                            WindowSize.EVEN -> "$label is even with its neighbor now"
                             WindowSize.BIGGER, WindowSize.BIGGEST -> "$label is bigger"
                             else -> "$label is smaller"
                         },
-                    ),
+                    ) { "That's as big as it gets beside the others. Full screen is bigger.".takeIf { size in GROWS && !canGrow(id) } },
                 )
             }
         }
+    }
+
+    private fun canGrow(id: PaneId): Boolean {
+        var more = false
+        host.rearrange { rules, now -> null.also { more = rules.sized(now, id, WindowSize.BIGGER) != null } }
+        return more
     }
 
     /** What stood beside a window that is alone now, whether it was asked for alone or a line was pushed. */
@@ -555,9 +601,9 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         val about = facts + ("window" to JsonPrimitive(app.id.value))
         // From an earlier version, which kept its place.
         if (host.editor.live.layout.isMinimized(app.id)) return edit(ctx, args, EditOp.RestorePane(app.id), about, Said("${app.label} is back"))
-        val going = host.going(app.content) ?: return ctx.no(ResultStatus.EMPTY, "${app.label} is already on screen.", outsideWords = true)
+        val going = host.asked(app.content) ?: return ctx.no(ResultStatus.EMPTY, "${app.label} is already on screen.", outsideWords = true)
         val (said, more) = said(going, app.label, wasOpen = true)
-        return edit(ctx, args, going.op, about + more, said)
+        return edit(ctx, args, going.op, about + more, said, then = larger(going, app.content))
     }
 
     /** What the line at the edge brings back beside a single window, only if something was put away: not an app of another set. */
@@ -583,6 +629,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         const val BACK = "bring_back"
         const val SWAP = "swap"
         const val ALONE = "Only one window is on screen, so there's nothing to share the room with."
+        val GROWS = setOf(WindowSize.BIGGER, WindowSize.BIGGEST)
         val SIZES = mapOf(
             "bigger" to WindowSize.BIGGER, "smaller" to WindowSize.SMALLER, "biggest" to WindowSize.BIGGEST, "smallest" to WindowSize.SMALLEST,
             "even" to WindowSize.EVEN,

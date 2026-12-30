@@ -24,6 +24,13 @@ object PaneMinimums {
     /** An app running in a pane, split window or mirror: the measured usable minimum. */
     val APP: DpSize = DpSize(280.0, 200.0)
 
+    /**
+     * An app somebody asked for by name, so that it can be used and not only seen: as large as a small phone, upright or [ASKED_LYING] on its side.
+     * That is the least screen Android's own rules for apps know, 426 × 320 dp, upright as narrow as [APP] was measured to work.
+     */
+    val ASKED: DpSize = DpSize(APP.width, 426.0)
+    val ASKED_LYING: DpSize = DpSize(426.0, 320.0)
+
     /** A shortcut pane: one large icon and its name. */
     val SHORTCUT: DpSize = DpSize(120.0, 120.0)
 

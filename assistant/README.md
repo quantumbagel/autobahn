@@ -360,10 +360,13 @@ Nine tools, in the words of the interface: window, set, layout (only a saved one
 | `layout_open`, `layout_manage` | Opens a saved layout as a set; saves, renames, deletes one |
 | `undo` | Below |
 
-- **The same rules as a tap.** Without a place, an app goes where a tap puts it (`DashboardHost.going`, `:core`'s `SetPlans`): to the set
-  that has it, beside what is on screen, or instead of the oldest window when the set is full. The reply says which. The automation
-  action `open_app` does the same. "Beside X" and a named side are kept to, or refused.
-- **Sizes are the places where a line rests.** Bigger goes to the next one, biggest to the last. Putting away is what pushing a window
+- **An app that is asked for can be used.** Without a place, it goes where a tap puts it, if it is at least as large as a small phone there, upright
+  (280 × 426 dp) or on its side (426 × 320 dp). Otherwise it gets a set of its own, and the others stay as they are (`DashboardHost.asked`, `:core`'s
+  `SetPlans.asked`). One that is open but smaller changes places with the largest window. What kind of app it is makes no difference. The reply says
+  where it went. An app opened to show something, such as a page from a card, goes by this too. A tap and the automation action `open_app` keep the
+  tap's rule (`going`), and so do a side, "beside X" and a set that the person named: there it goes, however small, or is refused.
+- **Sizes are the places where a line rests.** Bigger goes to the next one that is at least a quarter longer, biggest to the last. If it can't grow any more, the
+  reply says so and names full screen. Putting away is what pushing a window
   into the edge does, so the edge brings it back too. "Exit full screen" also works for a window that a line left alone.
 - **Sets have no names.** `RefKind.SET` takes last, next, previous, a number or an app in it.
 - **Only the display Talk was opened on** is changed. Asked for something on the other one, the model says that it can't. While there are
@@ -373,6 +376,8 @@ Nine tools, in the words of the interface: window, set, layout (only a saved one
   and the like in seven languages). Local commands and workflows aren't affected.
 - **Undo on the edge.** The host hears of each edit (`DashboardHost.edited`) and offers it for a few seconds, as after a tap.
 - Accent colour, text and icon size and dragging a line are touch only.
+- **A result says what changed.** `changes` has each window that moved or got another size, with what it was and is ("752 x 200 dp at the bottom", "372 x 1132 dp on
+  the right"). `outcome` is `changed` or `unchanged` where no app had to appear. An empty list or "nothing to observe" was read as "nothing moved".
 
 `undo` takes back everything the last request changed, however many tools it used. Call it again for the request
 before that. The session tells each `ChangeAware` tool about every change as it takes effect, along with its turn.

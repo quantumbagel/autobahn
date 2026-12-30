@@ -439,7 +439,7 @@ class AppContainer(
     }
 
     private fun showApp(pkg: String, onCar: Boolean) {
-        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
+        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg, asked = true))
     }
 
     /** Web pages the assistant is asked to show, in a browser window on the phone. */

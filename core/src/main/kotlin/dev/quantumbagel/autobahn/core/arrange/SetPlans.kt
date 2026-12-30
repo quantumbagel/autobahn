@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.lastSet
@@ -50,7 +51,7 @@ open class SetMemory {
     }
 }
 
-/** The edit that a plain tap on an app comes to. [outcome] says where it stands then; null when that is another set, or one of its own. */
+/** The edit that a plain tap on an app, or asking for it, comes to. [outcome] says where it stands then; null when that is another set, or one of its own. */
 class Going(val op: EditOp, val outcome: Outcome? = null)
 
 /** A document as the rules for windows see it, on one display, and what a plain tap on an app comes to. */
@@ -87,13 +88,43 @@ class SetPlans(private val solver: LayoutSolver, private val fit: FitValidator?)
         return seated(doc, content, profile, memory) ?: Going(EditOp.NewSet(content))
     }
 
+    /**
+     * To [content] as somebody asks for it by name. As [going], but into a window it can be used in ([Arranger.usable]): an app that would
+     * have less beside the others gets a set of its own, and they stay as they are. One that has less already changes places with the largest
+     * window there, if that is enough; in another set, once that is on screen and this is asked again. Null: it is on screen and can be used.
+     */
+    fun asked(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): Going? {
+        val id = doc.paneIdFor(content)
+        val rules = rules(doc, profile)
+        fun larger(now: Standing) = rules.enlarged(now, id)?.takeIf { rules.usable(it.next, id) }
+        // Behind a window that has the display an app isn't looked at now.
+        fun enough(set: AppSet) = standing(doc, set, rules, profile)?.let { id !in it.tree.leaves() || rules.usable(it, id) } != false
+        val own = Going(EditOp.NewSet(content))
+        val here = doc.allSets.first { it.id == doc.sets.current }
+        if (id in here.layout.ids && !here.layout.isMinimized(id)) {
+            if (enough(here)) return null
+            val seat = larger(memory.standing(here.id, standing(doc, here, rules, profile)!!)) ?: return own
+            memory.remember(here.id, seat.next)
+            return Going(arrange(doc, seat.next, emptyMap(), null), seat.outcome)
+        }
+        val there = doc.sets.others.filter { id in it.layout.ids }.sortedBy { it.id != doc.lastSet?.id }
+        if (there.isNotEmpty()) {
+            val set = there.firstOrNull(::enough) ?: there.firstOrNull { larger(standing(doc, it, rules, profile)!!) != null } ?: return own
+            return Going(EditOp.VisitSet(set.id))
+        }
+        return seated(doc, content, profile, memory, Arranger::seatAsked)
+            ?: if (doc.allSets.size < ScreenLimits.MAX_SETS) own else going(doc, content, profile, memory)
+    }
+
     /** [content] in the set on screen, also when another set has it. Null when nothing is open there: it has a set of its own then. */
-    fun seated(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): Going? {
+    fun seated(
+        doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory, place: Arranger.(Standing, PaneId) -> Seat? = Arranger::seat,
+    ): Going? {
         val id = doc.paneIdFor(content)
         val here = doc.allSets.first { it.id == doc.sets.current }
         val rules = rules(doc, profile)
         val now = standing(doc, here, rules, profile) ?: return null
-        val seat = rules.seat(memory.standing(here.id, now), id)
+        val seat = rules.place(memory.standing(here.id, now), id) ?: return null
         memory.remember(here.id, seat.next)
         return Going(arrange(doc, seat.next, mapOf(id to content), null), seat.outcome)
     }

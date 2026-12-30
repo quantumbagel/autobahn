@@ -801,7 +801,7 @@ class RecoveryTest {
 
         assertTrue("answered at once", testScheduler.currentTime - from < 1_000)
         assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.probe" })
-        assertEquals("Autobahn Probe is beside Tunes. Unlock your phone to see the app.", out.exec("window_place").result.message)
+        assertEquals("Autobahn Probe is open beside Tunes. Unlock your phone to see the app.", out.exec("window_place").result.message)
         assertEquals(ResultStatus.UNAVAILABLE, out.exec("app_action").result.status)
         assertEquals("Unlock your phone first. Nothing was done in the app.", out.exec("app_action").result.message)
         assertEquals(ResultStatus.UNAVAILABLE, out.exec("navigate").result.status)

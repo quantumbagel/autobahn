@@ -70,6 +70,7 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         return when (action) {
             "go" -> {
                 val set = args.set("set") ?: return ctx.ask("Which set?", sets.filterNot { it.current }.map { Candidate("${it.number}", it.said()) })
+                log.went(ctx)
                 if (set == host.editor.live.sets.current) return ctx.no(ResultStatus.EMPTY, "That set is already on screen.")
                 val names = sets.first { it.id == set }.said()
                 edit(ctx, args, EditOp.VisitSet(set), facts, Said("Your set with $names is on screen"))

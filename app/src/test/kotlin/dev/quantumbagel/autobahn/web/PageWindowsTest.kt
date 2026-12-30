@@ -19,7 +19,8 @@ class PageWindowsTest {
     private var comesUp = true
     private val pages = PageWindows(
         shown, { listOf(Browser("com.example.surfer", "Surfer"), Browser("com.example.reader", "Reader")) }, { number, generation -> 100 * number + generation },
-        restore = { b -> if (comesUp) shown.value = ShownWindows(shown.value.windows.filter { it.packageName != b.packageName } + AppWindow(b.packageName, 3, 1, ready = true)) },
+        // As Home does it: one that is there already keeps its window.
+        restore = { b -> if (comesUp && shown.value.windows.none { it.packageName == b.packageName && !it.minimized }) shown.value = ShownWindows(shown.value.windows.filter { it.packageName != b.packageName } + AppWindow(b.packageName, 3, 1, ready = true)) },
         start = { app, url, display -> started.add("$app $url $display") }, main = EmptyCoroutineContext, io = EmptyCoroutineContext,
     )
 

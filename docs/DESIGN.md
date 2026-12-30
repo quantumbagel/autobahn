@@ -107,6 +107,8 @@ A set holds up to four windows on a car or a phone and more on a large display. 
   picture of itself that stays exactly where it was.
 - **One gesture is one step for Undo**, and a cancelled one changes nothing. Resizing and going to another set offer no Undo, because doing
   it again the other way is as quick.
+- **An app you ask for by name, or open to see something in it,** gets a window at least as large as a small phone, upright or on its side. Where there
+  isn't that much room beside the others, it gets a set of its own. A tap still puts it beside them, because then you see where it goes.
 - The rules are in `:core` (`arrange/Arranger`). The hand, the drawings, the knob, the assistant and the pictures of sets all use them. Take
   limits from there, never from numbers of the screen's own.
 

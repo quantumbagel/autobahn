@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.DividerRef
+import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -342,6 +343,37 @@ class TwoDisplaysHomeTest {
         f.sendOnCar(EditIntent.ChooseContent(p1, PaneContent.Empty))
         runCurrent()
         assertEquals(PaneContent.Empty, f.onCar.document!!.layout.content(p1))
+    }
+
+    /** What a card or a route opens is to be used. A tap puts an app beside the others, however little is left. */
+    @Test
+    fun anAppThatIsOpenedToShowSomethingGetsTheRoomForItOnThatDisplayOnly() = runTest {
+        val apps = listOf("a", "b", "c").map { "com.example.$it" }
+        val f = HomeFixture(this, installed = apps.toSet(), appWindowsOn = true)
+        f.controller.start()
+        f.connectCar()
+        f.send(AppPaneIntent.Mode(true))
+        runCurrent()
+        val phone = f.state.document!!
+        fun shown() = f.onCar.document!!.layout.panes.mapNotNull { (it.content as? PaneContent.App)?.label }
+        apps.take(2).forEach { f.sendOnCar(ShellIntent.OpenApp(it, it.last().toString())) }
+        runCurrent()
+        assertEquals(listOf("a", "b"), shown().sorted())
+        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c", asked = true))
+        runCurrent()
+        assertEquals(listOf("c"), shown())
+        assertEquals("the others stay in theirs", 2, f.onCar.document!!.allSets.size)
+        f.sendOnCar(EditIntent.Undo)
+        runCurrent()
+        assertEquals(listOf("a", "b"), shown().sorted())
+        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c"))
+        runCurrent()
+        assertEquals("by a tap", listOf("a", "b", "c"), shown().sorted())
+        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c", asked = true))
+        runCurrent()
+        val at = LayoutSolver().solve(f.onCar.document!!, f.car!!).panes.maxBy { it.boundsDp.width * it.boundsDp.height }
+        assertEquals("asked for, the small one is the large one", "c", (at.content as PaneContent.App).label)
+        assertEquals("the phone has no part in it", phone, f.state.document)
     }
 
     @Test

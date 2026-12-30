@@ -85,8 +85,8 @@ sealed interface ShellIntent : HomeIntent {
 
     data class OpenSheet(val sheet: Sheet) : ShellIntent
 
-    /** To an app wherever it is, or beside what is on screen if it isn't open yet. */
-    data class OpenApp(val packageName: String, val label: String) : ShellIntent
+    /** To an app wherever it is, or beside what is on screen if it isn't open yet. [asked]: by name, for something to be done or shown in it, so it needs the room. */
+    data class OpenApp(val packageName: String, val label: String, val asked: Boolean = false) : ShellIntent
 
     data object CloseSheet : ShellIntent
 

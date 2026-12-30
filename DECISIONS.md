@@ -388,6 +388,7 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | Replaced "it asks about everything until the person chooses, and always while the phone is locked". It asks only about what does harm, locked or not. See [Assistant](#assistant). |
 | 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
+| 2026-12-30 | An app asked for by voice, or opened to show something, gets a window it can be used in, else a set of its own. Before, it went where a tap puts it, which on a tablet held upright made each new app one more strip of 200 dp. |
 | 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "nothing can be answered until the phone is unlocked" for the assistant in a car session. By touch it still holds. Autobahn now asks for contacts, calls and text messages. See [Assistant](#assistant). |

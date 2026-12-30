@@ -24,12 +24,16 @@ class DeskPlans(solver: LayoutSolver, fit: FitValidator?) {
     fun standing(doc: ScreenDocument, set: AppSet, rules: Arranger, profile: DisplayProfile): Standing? = plans.standing(doc, set, rules, profile)
 
     fun going(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): EditIntent? =
-        when (val op = plans.going(doc, content, profile, memory)?.op) {
-            null -> null
-            is EditOp.VisitSet -> EditIntent.VisitSet(op.set)
-            is EditOp.Arrange -> op.intent(doc)
-            else -> EditIntent.NewSet(content)
-        }
+        plans.going(doc, content, profile, memory)?.op?.intent(doc, content)
+
+    fun asked(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): EditIntent? =
+        plans.asked(doc, content, profile, memory)?.op?.intent(doc, content)
+
+    private fun EditOp.intent(doc: ScreenDocument, content: PaneContent): EditIntent = when (this) {
+        is EditOp.VisitSet -> EditIntent.VisitSet(set)
+        is EditOp.Arrange -> intent(doc)
+        else -> EditIntent.NewSet(content)
+    }
 
     fun arrange(doc: ScreenDocument, next: Standing, new: Map<PaneId, PaneContent>, set: Int?): EditIntent.Arrange =
         plans.arrange(doc, next, new, set).intent(doc)

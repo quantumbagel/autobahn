@@ -191,6 +191,9 @@ class DashboardHost(
         editor.live.openPanes.firstOrNull { (it.content as? PaneContent.App)?.packageName == app.packageName }?.content
     } ?: content
 
+    /** What asking for [content] by name comes to: a window it can be used in. Null: it has one on screen. */
+    fun asked(content: PaneContent): Going? = plans.asked(editor.live, asOpen(content), profile(), memory())
+
     /** What a tap on [content] comes to, wherever it is open. Null: it is on screen. With [here]: into the set on screen, also from another. */
     fun going(content: PaneContent, here: Boolean = false): Going? {
         val doc = editor.live
@@ -212,6 +215,27 @@ class DashboardHost(
         val next = how(rules, memory().standing(here.id, now)) ?: return null
         memory().remember(here.id, next)
         return plans.arrange(doc, next, emptyMap(), null)
+    }
+
+    /** Where every window of [doc] that can be seen stands on this display. */
+    fun places(doc: ScreenDocument): Map<PaneId, RectDp> = solver.solve(doc, profile()).panes.associate { it.id to it.boundsDp }
+
+    /** [at] in words: "on the right", "at the bottom left", "over the whole display". Null in the middle, which nobody asks for. */
+    fun spot(at: RectDp): String? {
+        val all = solver.solve(editor.live, profile()).contentDp
+        fun of(start: Double, size: Double, from: Double, whole: Double, near: String, far: String) = when {
+            size >= whole * WHOLE -> ""
+            start + size / 2 < from + whole * NEAR -> near
+            start + size / 2 > from + whole * (1 - NEAR) -> far
+            else -> null
+        }
+        val across = of(at.x, at.width, all.x, all.width, "left", "right")
+        val down = of(at.y, at.height, all.y, all.height, "top", "bottom")
+        return when {
+            across == "" && down == "" -> "over the whole display"
+            down.isNullOrEmpty() -> across?.takeIf { it != "" }?.let { "on the $it" }
+            else -> "at the $down" + if (across.isNullOrEmpty()) "" else " $across"
+        }
     }
 
     private fun open(pane: Pane) = OpenApp(pane.id, pane.content, descriptor(pane.content), label(pane.content))
@@ -258,6 +282,10 @@ class DashboardHost(
     }
 
     companion object {
+        /** Of the display: from here on a window has all of its width or height, and up to here its middle is on one side. */
+        private const val WHOLE = 0.9
+        private const val NEAR = 0.45
+
         fun descriptor(content: PaneContent): String = when (content) {
             is PaneContent.Tile -> "tile:${content.tileId}"
             is PaneContent.App -> "app:${content.packageName}"

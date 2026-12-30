@@ -543,7 +543,7 @@ class HomeController(
 
             is ShellIntent.OpenSheet -> openSheet(intent.sheet)
             is ShellIntent.OpenApp -> {
-                openApp(editor, intent.packageName, intent.label)
+                openApp(editor, intent.packageName, intent.label, intent.asked)
             }
 
             ShellIntent.CloseSheet -> closeSheets()
@@ -666,14 +666,19 @@ class HomeController(
      * To an app wherever it is: here, in the set that has it, or, if none has, beside what is on screen. While apps can't run in windows it
      * opens as an ordinary app on the phone, and not at all from the car display.
      */
-    private fun openApp(editor: ScreenEditor, pkg: String, label: String) {
+    private fun openApp(editor: ScreenEditor, pkg: String, label: String, asked: Boolean = false) {
         when {
             here.value.appWindowsOn -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
                 closeSheets()
                 val app = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
                 val open = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
                 if (open != null && appPanes.hasFailed(open, displayOf(editor))) return retryApp(editor, open)
-                plans.going(editor.live, app, profile, deskMemory(displayOf(editor)))?.let { edit(editor, it, null) }
+                val memory = deskMemory(displayOf(editor))
+                fun next() = if (asked) plans.asked(editor.live, app, profile, memory) else plans.going(editor.live, app, profile, memory)
+                val first = next() ?: return@ifPermitted
+                edit(editor, first, null)
+                // In the set that has it, it may have too little room for what was asked.
+                if (asked && first is EditIntent.VisitSet) next()?.let { edit(editor, it, null) }
             }
 
             fromCar -> declined(APP_WINDOWS_OFF)

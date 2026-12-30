@@ -23,6 +23,10 @@ import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -32,10 +36,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +68,10 @@ class WindowsAndSetsTest {
     private fun AssistantRig.widths() = dashboard.view().shownPanes.associate { it.label to Math.round(it.boundsDp.width) }
     private fun AssistantRig.touch(op: EditOp) =
         assertTrue("$op", editor.submit(EditRequest("t${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
+
+    // Every app of the corpus can be shown this way, and the rules for windows are the same.
+    private fun AssistantRig.app(name: String) = PaneContent.App("com.example.$name", HostingMode.SHORTCUT, apps.installed().single { it.packageName == "com.example.$name" }.label)
+    private fun AssistantRig.tap(name: String) = touch(dashboard.going(app(name))!!.op)
 
     @Test
     fun setsAreMadeGoneToAndClosedByWhatIsInThem() = runTest {
@@ -137,8 +147,10 @@ class WindowsAndSetsTest {
         r.touch(r.dashboard.going(PaneContent.App("com.example.tunes", byVoice.panes.last().let { (it.content as PaneContent.App).mode }, "Tunes"))!!.op)
         assertEquals("as a tap does it", byVoice, r.editor.live.layout)
 
-        for (app in listOf("PodCatch", "Notely")) r.ask(call("window_place", "app" to app))
-        val full = r.ask(call("window_place", "app" to "Moonfin"))
+        for (app in listOf("podcatch", "notes")) r.tap(app)
+        // Into a set the person named it goes as well, whatever room there is.
+        model.enqueue(step(call("sets", "action" to "go", "set" to "1")), step(call("window_place", "app" to "Moonfin")), say("Done."))
+        val full = r.session.submit(UserInput.Typed("open Moonfin in the first set")).executions.last().result
         assertEquals("Moonfin took the place of Tunes. The set was full. Tunes is still open, out of sight.", full.message)
         assertEquals(setOf("waymark", "podcatch", "notes", "moonfin"), r.shown)
         assertEquals(listOf("tunes"), r.resting)
@@ -150,8 +162,67 @@ class WindowsAndSetsTest {
         assertEquals("Moonfin was already open in another set. That set is on screen now.", there.message)
         assertEquals(setOf("waymark", "podcatch", "notes", "moonfin"), r.shown)
         assertEquals("Moonfin is already on screen.", r.ask(call("window_place", "app" to "Moonfin")).message)
-        r.paneRuntime.focus(r.dashboard.view().panes.single { it.label == "Moonfin" }.id)
-        assertEquals("Moonfin is on the right.", r.ask(call("window_place", "app" to "it", "side" to "right"), "put it on the right").message)
+    }
+
+    /**
+     * On the owner's tablet, upright with the edge at its foot, each app that was asked for became one more strip of 752 x 200 dp, and "it's on the
+     * right" was read as if nothing had moved.
+     */
+    @Test
+    fun anAppThatIsAskedForGetsAWindowItCanBeUsedInAndTheAnswerSaysWhatChanged() = runTest {
+        val upright = DisplayProfile("Tablet, upright", 1504, 2260, 320)
+        val phone = DisplayProfiles.PORTRAIT_PHONE
+        val sizes = listOf(phone, DisplayProfile("Phone, on its side", 2400, 1080, 420), upright, DisplayProfiles.TABLET, DisplayProfiles.WIDE_CAR, DisplayProfiles.COMPACT).flatMap { listOf(it to DockPosition.START, it to DockPosition.BOTTOM) }
+        for ((display, edge) in sizes) {
+            val r = windows("waymark")
+            r.profile = display
+            r.touch(EditOp.SetDockPosition(edge))
+            for (app in listOf("Tunes", "PodCatch", "Notely", "Moonfin")) {
+                val before = names(r.editor.live)
+                val said = r.ask(call("window_place", "app" to app)).message
+                val at = r.dashboard.view().shownPanes.single { it.label == app }.boundsDp
+                assertTrue("$app on ${display.name}, edge $edge: $at", at.width >= 280 && at.height >= 426 || at.width >= 395 && at.height >= 320 || at.height >= display.heightDp - 80)
+                assertTrue("the others stay where they are: $before, ${r.sets}, $said", r.sets.filterNot { it == r.shown }.all { it in before })
+                val own = r.shown.size == 1
+                assertEquals(said, own, said.startsWith("$app is open in a set of its own"))
+                if (own) {
+                    r.ask(call("undo"), "undo that")
+                    assertEquals("the old picture", before, r.sets)
+                    r.ask(call("window_place", "app" to app))
+                }
+            }
+        }
+
+        // By hand it can still be a strip. Asked for, it changes places with the large one, also from another set.
+        val r = windows("waymark")
+        r.profile = upright
+        r.touch(EditOp.SetDockPosition(DockPosition.BOTTOM))
+        for (app in listOf("tunes", "podcatch", "moonfin")) r.tap(app)
+        fun at(app: String) = r.dashboard.view().shownPanes.single { it.descriptor == "app:com.example.$app" }.boundsDp
+        val large = at("waymark")
+        assertTrue("$large ${at("moonfin")}", at("moonfin").height < 210 && large.height > 320)
+
+        val right = r.ask(call("window_place", "app" to "Moonfin", "side" to "right"), "put Moonfin on the right")
+        assertEquals("Moonfin moved from the bottom to the right.", right.message)
+        assertEquals("changed", (right.facts["outcome"] as JsonPrimitive).content)
+        assertNull("not a list that reads like nothing happened", right.facts["windows"])
+        val moved = (right.facts["changes"] as JsonArray).map { it as JsonObject }.single { it["window"] == JsonPrimitive(r.dashboard.view().shownPanes.single { p -> p.label == "Moonfin" }.id.value) }
+        assertTrue("$moved", moved["was"].toString().endsWith("at the bottom\"") && moved["is"].toString().endsWith("on the right\""))
+        assertEquals("Not changed. That window is already at that edge.", r.ask(call("window_place", "app" to "Moonfin", "side" to "right")).message)
+        assertEquals("Moonfin is bigger. That's as big as it gets beside the others. Full screen is bigger.", r.ask(call("window_change", "action" to "bigger", "window" to "Moonfin")).message)
+        repeat(2) { r.ask(call("undo"), "undo that") }
+
+        r.touch(EditOp.NewSet(r.app("chatterbox")))
+        assertEquals("Moonfin was already open in another set. That set is on screen now.", r.ask(call("window_place", "app" to "Moonfin")).message)
+        assertTrue("${at("moonfin")}", at("moonfin").approximately(large, 1.0))
+        assertEquals(setOf("waymark", "tunes", "podcatch", "moonfin"), r.shown)
+        assertEquals("Tunes changed places with Moonfin. It has the large window now.", r.ask(call("window_place", "app" to "Tunes")).message)
+        assertEquals("Tunes is already on screen.", r.ask(call("window_place", "app" to "Tunes")).message)
+        assertEquals("changed", (r.ask(call("window_close", "window" to "Moonfin"), "close Moonfin").facts["outcome"] as JsonPrimitive).content)
+        for (app in listOf("moonfin", "notes")) r.tap(app)
+        val five = r.shown
+        assertEquals("with none large enough", "PodCatch is in a set of its own now. There's too little room beside the others.", r.ask(call("window_place", "app" to "PodCatch")).message)
+        assertEquals(listOf(five, setOf("podcatch")), r.sets.filter { "podcatch" in it })
     }
 
     @Test

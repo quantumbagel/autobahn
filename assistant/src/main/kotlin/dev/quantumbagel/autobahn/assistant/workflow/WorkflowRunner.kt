@@ -371,7 +371,7 @@ internal class WorkflowRunner(
         val SIDES = mapOf("start" to "left", "end" to "right", "top" to "top", "bottom" to "bottom")
 
         /** As for the recorder: "pending" and "put_away" were not seen to work. */
-        val SETTLED = setOf("all_appeared", "nothing_to_observe")
+        val SETTLED = setOf("all_appeared", "changed", "unchanged")
 
         const val CHANGED = "The layout or display changed meanwhile."
         const val CHANGED_SINCE = "The layout or display changed meanwhile, so I couldn't confirm the step."

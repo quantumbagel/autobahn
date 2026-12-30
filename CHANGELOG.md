@@ -127,8 +127,11 @@ Nothing has been released yet. The first version will be 0.1.0.
   save one by sharing it from your map app. A route opens in the map window you have open, else in the map app that is already guiding, else in the one you chose by asking Talk, else in Android's default app.
 - **Sets by voice.** "Make a new set with Maps and Spotify", "go back to the last set", "the one with the calendar", "close this set", "what do
   I have open?" Closing an app works wherever it is open.
-- Ask for an app, and it opens where a tap would put it. If it's open in another set, you go there. If the set is full, the oldest window makes
-  room and stays open. The answer says what happened, and the edge offers Undo. Automations that open an app do the same.
+- Ask for an app, and it gets a window you can use it in. If there's too little room beside the others, it gets a set of its own and they stay as they are. If it's
+  open in a small window, it takes the large one's place. If it's open in another set, you go there. "Beside Maps" and "on the right" do just that. The answer
+  says what happened, and the edge offers Undo.
+- "Bigger" and "smaller" now make a difference you can see. If a window can't get any bigger beside the others, the assistant says so.
+- The assistant no longer says that nothing moved when it did.
 - "Bigger" and "smaller" go to the places where a line rests. New: "make them even", "as big as it goes", "put Maps away", "bring it back".
 - "Go back in Spotify" and "try again" work by voice without Android's accessibility service.
 - "Last set", "next set", "new set with Maps", "put Maps away", "bring it back" and "make them even" are done on the phone, also without a

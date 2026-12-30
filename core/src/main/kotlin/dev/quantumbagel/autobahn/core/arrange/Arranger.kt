@@ -146,6 +146,31 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
     /** Where the windows of [s] stand. */
     fun places(s: Standing): Map<PaneId, RectDp> = solve(s.tree).at
 
+    /** Whether [id] has the room in [s] that somebody who asked for it needs. On a smaller display all of its width or height is enough. */
+    fun usable(s: Standing, id: PaneId): Boolean {
+        val whole = areaOf(Leaf(id))
+        val at = places(s)[id] ?: return false
+        return listOf(PaneMinimums.ASKED, PaneMinimums.ASKED_LYING).any {
+            at.width >= minOf(it.width, whole.width) - 0.5 && at.height >= minOf(it.height, whole.height) - 0.5
+        }
+    }
+
+    /**
+     * Where an app goes that somebody asked for by name: as [seat], but not into less than it can be used in, and not in the place of another.
+     * Beside a single window there may be room the other way. Null when it takes a set of its own.
+     */
+    fun seatAsked(s: Standing, id: PaneId): Seat? {
+        seat(s, id).takeIf { it.outcome !is Outcome.Instead && usable(it.next, id) }?.let { return it }
+        val on = (s.tree as? Leaf)?.pane ?: return null
+        return s.with(s.tree.beside(on, Side.END, id)).takeIf { fits(it) && usable(it, id) && usable(it, on) }?.let { Seat(it, Outcome.Beside(Side.END, listOf(on))) }
+    }
+
+    /** [id] where the largest window stands, and that one where [id] was. Null when it is the largest itself. */
+    fun enlarged(s: Standing, id: PaneId): Seat? {
+        val largest = places(s).maxByOrNull { it.value.size() }?.key?.takeIf { it != id } ?: return null
+        return Seat(s.with(s.tree.swapped(id, largest), ground = if (s.ground == largest) id else s.ground), Outcome.Swap(largest))
+    }
+
     fun fits(s: Standing): Boolean = s.tree.leaves().size <= room.most && s.tree.fitsIn(areaOf(s.tree), least)
 
     /** [tree] on this display. The lengths, the order and the ground follow from it. */
@@ -250,6 +275,7 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
 
     /**
      * [id] at the next place where one of the lines beside it rests, or as far as they go. The lines are those of the group it stands in.
+     * One step can be seen: a place that gives less than a quarter more or takes less than a fifth is passed over for the next, if there is one.
      * Null when it has that size already, or stands alone. No window goes by it.
      */
     fun sized(s: Standing, id: PaneId, to: WindowSize): Standing? {
@@ -262,9 +288,9 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         val sizes = rests.map { it.next to length(it.next) }.filter { abs(it.second - now) >= 1 }
         val (less, more) = sizes.partition { it.second < now }
         return when (to) {
-            WindowSize.SMALLER -> less.maxByOrNull { it.second }
+            WindowSize.SMALLER -> less.sortedByDescending { it.second }.let { all -> all.firstOrNull { it.second <= now / SEEN } ?: all.lastOrNull() }
             WindowSize.SMALLEST -> less.minByOrNull { it.second }
-            WindowSize.BIGGER -> more.minByOrNull { it.second }
+            WindowSize.BIGGER -> more.sortedBy { it.second }.let { all -> all.firstOrNull { it.second >= now * SEEN } ?: all.lastOrNull() }
             WindowSize.BIGGEST -> more.maxByOrNull { it.second }
             WindowSize.EVEN -> rests.filter { it.outcome == Outcome.Even }.map { it.next to length(it.next) }.firstOrNull { abs(it.second - now) >= 1 }
         }?.first
@@ -509,6 +535,9 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         /** Two resting places closer than this would be one. */
         private const val APART = 24.0
         private const val EVEN = 14.0
+
+        /** How many times as long a window has to get for somebody to see it at once. */
+        private const val SEEN = 1.25
 
         /** How much of the display columns beside the ground may take together. */
         private const val COLUMNS_SHARE = 0.64

@@ -35,7 +35,7 @@ internal class PageWindows(
     /** The person's usual one first. Asks Android, so not on the main thread. */
     private val browsers: () -> List<Browser>,
     private val displayOf: (number: Int, generation: Int) -> Int?,
-    /** Opens the app in a window, or brings its window back. */
+    /** Opens the app in a window, brings its window back, or gives it more room where it has too little for a page. */
     private val restore: (Browser) -> Unit,
     private val start: (packageName: String, url: String, display: Int) -> Boolean,
     private val main: CoroutineContext,
@@ -48,7 +48,7 @@ internal class PageWindows(
         return withContext(main) {
             val now = shown.first().windows
             val chosen = installed.firstOrNull { b -> now.any { it.packageName == b.packageName && !it.minimized } } ?: usual
-            if (now.none { it.packageName == chosen.packageName && !it.minimized }) restore(chosen)
+            restore(chosen)
             val window = withTimeoutOrNull(READY_MS) {
                 shown.first { s -> s.windows.any { it.packageName == chosen.packageName && it.ready } }
             }?.windows?.first { it.packageName == chosen.packageName && it.ready }
