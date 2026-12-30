@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
@@ -21,7 +22,6 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -42,6 +42,8 @@ class LayoutUndoTool(
     private val player: PlayerPort? = null,
 ) : LayoutTool(host, log), ChangeAware {
     override val name = "layout_undo"
+    override val plain = PlainWords("The change is undone.", "undoing the change")
+    override val laterStepsNeedIt = true
     override val description =
         "Undo what the person's last request changed, all of it in one step: windows, buttons, theme, a layout's name and playback, on every display it changed. Call it once for \"undo that\"; it says what could not be undone."
     override val params = listOf(baseRevisionParam)
@@ -83,7 +85,7 @@ class LayoutUndoTool(
     private val restored = LinkedHashMap<ScreenEditor, Long>()
 
     override fun onChanged(turn: Long, result: ToolResult) {
-        if (result.tool == name || (result.tool == "app_action" && (result.facts["steps"] as? JsonArray).isNullOrEmpty())) return
+        if (result.tool == name) return
         val request = requests.lastOrNull()?.takeIf { it.turn == turn } ?: Request(turn).also {
             requests += it
             if (requests.size > MOST_REQUESTS) requests.removeFirst()

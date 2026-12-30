@@ -48,7 +48,8 @@ sealed interface ModelMessage {
  * One request to a model.
  *
  * @param system instructions assembled from the tool registry; contains no outside text.
- * @param context the live screen, the selection and kept preferences as data (never as instructions).
+ * @param context the live screen and the selection as data (never as instructions).
+ * @param preferences what the person asked to be remembered, as their wishes; null when there is nothing.
  * @param answerOnly the turn's tools are used up: the model answers from what it has. The tools stay declared, because
  *   the history still names them, but none may be called.
  */
@@ -59,6 +60,7 @@ data class ModelRequest(
     val settings: ReplySettings,
     val context: JsonObject,
     val answerOnly: Boolean = false,
+    val preferences: JsonObject? = null,
 )
 
 /**

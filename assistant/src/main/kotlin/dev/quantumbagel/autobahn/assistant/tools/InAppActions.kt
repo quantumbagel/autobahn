@@ -22,8 +22,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
  * in another script is benign only when it reads like content (a title with something under it).
  */
 object InAppActions {
-    private val WORD = Regex("[\\p{L}\\p{N}']+")
-
     private val MONEY = setOf(
         "buy", "pay", "purchase", "checkout", "order", "subscribe", "donate", "tip", "rent", "bid", "bet", "upgrade", "premium",
         "transfer", "withdraw", "deposit",
@@ -103,9 +101,6 @@ object InAppActions {
     private val ROWS = setOf(ROW, "list_item", "listitem", "item")
     private val BENIGN_ROLES = ROWS + setOf(TAB, SEARCH, "text_field", SEARCH_FIELD)
 
-    private fun words(text: String?): List<String> =
-        text?.lowercase()?.replace('\u2019', '\'')?.let { t -> WORD.findAll(t).map { it.value }.toList() }.orEmpty()
-
     /**
      * What a control's label alone says it does, for the port (which does not know the person's words). Playback words
      * are left out here: whether a "Play" needs asking depends on what the person said, which [classify] knows. In a row's
@@ -113,7 +108,7 @@ object InAppActions {
      */
     fun consequenceOfLabel(label: String?, role: String? = null): ConsequenceKind? {
         if (label?.trim()?.lowercase() in PHRASES) return null
-        val all = words(label)
+        val all = PersonWords.of(label)
         val w = if (role in ROWS && all.size > 3) all.take(1) else all
         return when {
             w.any { it in MONEY } || ("check" in w && "out" in w) -> ConsequenceKind.SPEND_MONEY
@@ -127,7 +122,7 @@ object InAppActions {
     }
 
     /** Pressing a button that says this sends what was written. Others with a word for messages may only open a place to write. */
-    fun sends(label: String?): Boolean = words(label).any { it in SEND }
+    fun sends(label: String?): Boolean = PersonWords.of(label).any { it in SEND }
 
     /**
      * The consequence of doing [kind] on [node] (null for Back), or null when it is benign. [typed] is the text of a
@@ -137,7 +132,7 @@ object InAppActions {
         node?.consequence?.let { return it }
         return when (kind) {
             UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.BACK -> null
-            UiActionKind.TYPE -> if (dictated(typed, userText)) null else ConsequenceKind.UNCLASSIFIED_APP_ACTION
+            UiActionKind.TYPE -> if (PersonWords.dictated(typed, userText)) null else ConsequenceKind.UNCLASSIFIED_APP_ACTION
             // Enter in a search field looks something up. Anywhere else it may send a message or a form.
             UiActionKind.SUBMIT -> if (node?.role == SEARCH_FIELD) null else ConsequenceKind.SUBMIT_IN_APP
             UiActionKind.CLICK -> click(node, userText)
@@ -149,7 +144,7 @@ object InAppActions {
         val role = node?.role?.lowercase().orEmpty()
         consequenceOfLabel(label, role)?.let { return it }
         if (label?.trim()?.lowercase() in PHRASES) return null
-        val w = words(label)
+        val w = PersonWords.of(label)
         // A tab named Radio opens a page. In a row only the verb at its start would play something as a command.
         val plays = when (role) {
             TAB, SEARCH -> false
@@ -171,18 +166,4 @@ object InAppActions {
 
     /** What the port puts between the texts of a row when it makes one label of them. */
     const val ROW_PARTS: String = " \u00b7 "
-
-    /** Every word of [text] is one the person used this turn, in whatever order. */
-    fun said(text: String?, userText: String): Boolean {
-        val t = words(text)
-        return t.isNotEmpty() && words(userText).containsAll(t)
-    }
-
-    /** The typed text is the person's own words from this turn (case and spacing ignored). */
-    fun dictated(typed: String?, userText: String): Boolean {
-        val t = words(typed)
-        if (t.isEmpty()) return false
-        val u = words(userText)
-        return u.windowed(t.size).any { it == t }
-    }
 }

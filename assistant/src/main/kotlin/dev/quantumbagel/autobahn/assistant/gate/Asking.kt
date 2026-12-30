@@ -25,6 +25,9 @@ enum class AskingTopic(vararg kinds: ConsequenceKind, val undo: Boolean = false)
     ROUTES(ConsequenceKind.START_NAVIGATION),
     PLAYBACK(ConsequenceKind.START_PLAYBACK_UNASKED, undo = true),
 
+    /** What a search service has been sent stays with it. */
+    SEARCHES(ConsequenceKind.SEARCH_FOR_READ_WORDS),
+
     /** The permission can be taken back, but not what the provider has read on the app's screen by then. */
     NEW_APPS(ConsequenceKind.ALLOW_APP),
     APP_STEPS(ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION),

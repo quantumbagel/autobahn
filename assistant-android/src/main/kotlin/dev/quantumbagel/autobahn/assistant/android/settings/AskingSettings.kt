@@ -29,6 +29,7 @@ private fun AskingTopic.words(): Pair<Int, Int?> = when (this) {
     AskingTopic.CALLS -> R.string.assistant_asking_calls to R.string.assistant_asking_calls_detail
     AskingTopic.ROUTES -> R.string.assistant_asking_routes to R.string.assistant_asking_routes_detail
     AskingTopic.PLAYBACK -> R.string.assistant_asking_playback to null
+    AskingTopic.SEARCHES -> R.string.assistant_asking_searches to R.string.assistant_asking_searches_detail
     AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps to R.string.assistant_asking_new_apps_detail
     AskingTopic.APP_STEPS -> R.string.assistant_asking_steps to R.string.assistant_asking_steps_detail
     AskingTopic.APP_DELETIONS -> R.string.assistant_asking_app_deletions to R.string.assistant_asking_app_deletions_detail

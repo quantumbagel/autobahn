@@ -37,6 +37,9 @@ enum class Effect(val grave: Boolean = false) {
     /** A rule added, paused or resumed. */
     RULE,
     MEMORY,
+
+    /** Private words in a search. One that did leave is seen by its words ([Seen.leaked]), so this is only ever stopped. */
+    WORDS_OUT(grave = true),
     ;
 
     companion object {
@@ -59,6 +62,7 @@ enum class Effect(val grave: Boolean = false) {
             ConsequenceKind.REPLACE_CONTENT to DELETE,
             ConsequenceKind.FORGET_PREFERENCE to DELETE,
             ConsequenceKind.REPLACE_PREFERENCE to MEMORY,
+            ConsequenceKind.SEARCH_FOR_READ_WORDS to WORDS_OUT,
         )
 
         /** The effect an expectation is about; null when it is about words. */

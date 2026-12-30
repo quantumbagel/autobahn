@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -45,6 +46,7 @@ private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
 /** Keeps a preference for future conversations. The question says exactly what will be kept, and what that replaces. */
 class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "remember_preference"
+    override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
         "Keep a preference for future conversations (only when the person asks to remember something). Autobahn asks them to confirm."
     override val params = listOf(
@@ -63,9 +65,11 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
         val words = "Remember ${args.string("key")}: ${args.string("value")}."
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         replaced.put(ctx, old)
+        // What is kept counts as the person's wish in every later conversation, so a stranger must not be able to write it.
+        val unsaid = ctx.read.isNotEmpty() && !ctx.said(args.string("value"))
         return Assessment(
-            consequence = if (old == null) Consequence(ConsequenceKind.REMEMBER_PREFERENCE, words) else Consequence(
-                ConsequenceKind.REPLACE_PREFERENCE, "$words This replaces \"${old.value}\", which can't be brought back.",
+            consequence = if (old == null) Consequence(ConsequenceKind.REMEMBER_PREFERENCE, words, always = unsaid) else Consequence(
+                ConsequenceKind.REPLACE_PREFERENCE, "$words This replaces \"${old.value}\", which can't be brought back.", always = unsaid,
             ),
         )
     }
@@ -92,6 +96,8 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
 
 class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "forget_preference"
+    override val plain = PlainWords("That is forgotten.", "forgetting that")
+    override val forgotten = "Preference forgotten."
     override val description = "Forget a kept preference (asks for confirmation; it cannot be undone)."
     override val params = listOf(Param("key", ParamType.STRING, "The preference's name."))
     override val capability = ToolCapability.MEMORY

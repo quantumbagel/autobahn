@@ -165,6 +165,8 @@ internal object LocalCommands {
         val chosen: Boolean,
         /** The request before this one did not run to its end, so what "undo" is about is not clear. */
         val cutShort: Boolean,
+        /** Whether the person's own playback keys reach a player that can do this. */
+        val player: suspend (action: String) -> Boolean,
         /** Whether exactly one app that plays media has this whole name. */
         val app: (String) -> Boolean,
     )
@@ -211,12 +213,13 @@ internal object LocalCommands {
      * The one playback control or undo that [text] is, whole and alone; null for anything else, which is the model's. A
      * sentence with more in it is never partly taken: the model gets all of it, or none.
      */
-    fun exact(text: String, around: Around): Step? {
+    suspend fun exact(text: String, around: Around): Step? {
         if (UNFINISHED.containsMatchIn(text)) return null
         val t = plain(text).replace(POLITE, "").trim()
         if (UNDO.matches(t)) return if (around.cutShort) null else Step("layout_undo", obj())
         TRANSPORTS.firstOrNull { it.whole.matches(t) }?.let {
-            return if (around.chosen && VAGUE.matches(t)) null else Step("media_control", obj("action" to it.action))
+            if (around.chosen && VAGUE.matches(t) || !around.player(it.action)) return null
+            return Step("media_control", obj("action" to it.action))
         }
         return TRANSPORTS.firstNotNullOfOrNull { form ->
             form.inApp?.matchEntire(t)?.groupValues?.get(1)?.takeIf(around.app)?.let { app ->

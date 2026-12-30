@@ -8,8 +8,10 @@ import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -82,6 +84,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
 
     /** Why something didn't fit or appear names windows by their apps, and the car's display as the car calls it. */
     override val outsideFields: Set<String> get() = setOf("reason", "problems", "failures")
+    override val outsideText: OutsideText get() = OutsideText.NAMES
     override val ownMessages: Boolean get() = true
 
     protected open val baseRevisionParam = Param(
@@ -263,6 +266,9 @@ internal class Assessed<T : Any> {
 
 class LayoutDescribeTool(private val host: DashboardHost) : Tool {
     override val name = "layout_describe"
+    override val plain = PlainWords("I looked at the layout.", "looking at the layout", aside = true)
+    override val outsideText = OutsideText.NAMES
+    override val laterStepsNeedIt = true
     override val description =
         "Use for questions about what's on screen, even if the context shows panes. Returns each pane's id, content, position, size, visibility, minimized state and focus, plus the display, revision, saved screen names, the buttons' edge, pinned apps and theme."
     override val params = emptyList<Param>()
@@ -338,6 +344,9 @@ class LayoutDescribeTool(private val host: DashboardHost) : Tool {
  */
 class LayoutPlaceTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_place"
+    override val plain = PlainWords("The window is on the layout.", "placing the window")
+    override val laterStepsNeedIt = true
+    override val opensWindow = true
     override val description =
         "Put content on the screen: beside a pane (a new pane, or the existing pane moved there), or replacing what a pane shows. If its pane is minimized, leave out beside to bring it back to its place."
     override val params = listOf(
@@ -402,6 +411,8 @@ class LayoutPlaceTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
  */
 class LayoutResizeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_resize"
+    override val plain = PlainWords("The window has its new size.", "changing the window's size")
+    override val laterStepsNeedIt = true
     override val description = "Make a pane bigger or smaller by one step relative to its current size."
     override val params = listOf(
         Param("pane", ParamType.STRING, "The pane (default: the focused one).", required = false, ref = RefKind.PANE),
@@ -448,6 +459,8 @@ class LayoutResizeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
 
 class LayoutSwapTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_swap"
+    override val plain = PlainWords("The windows changed places.", "swapping the windows")
+    override val laterStepsNeedIt = true
     override val description =
         "Swap two panes' positions. Without a second pane, swaps with the pane on the other side of a two-pane split."
     override val params = listOf(
@@ -478,6 +491,8 @@ class LayoutSwapTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
 
 class LayoutCloseTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_close"
+    override val plain = PlainWords("The window is closed.", "closing the window")
+    override val laterStepsNeedIt = true
     override val description = "Close a pane (the last pane is emptied instead)."
     override val params =
         listOf(Param("pane", ParamType.STRING, "The pane to close.", ref = RefKind.PANE), baseRevisionParam)
@@ -491,6 +506,8 @@ class LayoutCloseTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
 
 class LayoutFullscreenTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_fullscreen"
+    override val plain = PlainWords("Full screen changed.", "changing full screen")
+    override val laterStepsNeedIt = true
     override val description = "Show one pane full screen, or restore the arrangement."
     override val params = listOf(
         Param("pane", ParamType.STRING, "The pane (default: the focused one).", required = false, ref = RefKind.PANE),
@@ -514,6 +531,7 @@ class LayoutFullscreenTool(host: DashboardHost, log: LayoutRecoveryLog) : Layout
  */
 class ScreenSaveTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_save"
+    override val plain = PlainWords("The layout is saved.", "saving the layout")
     override val description = "Save the current layout as a named screen (asks before it replaces a saved one)."
     override val params = listOf(Param("name", ParamType.STRING, "The screen's name."), baseRevisionParam)
     override val sensitivity = Sensitivity.CONSEQUENTIAL
@@ -559,6 +577,8 @@ class ScreenSaveTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
 
 class ScreenSwitchTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_switch"
+    override val plain = PlainWords("The layout is switched.", "switching the layout")
+    override val laterStepsNeedIt = true
     override val description = "Switch to a saved screen by name."
     override val params = listOf(Param("name", ParamType.STRING, "The saved screen's name."), baseRevisionParam)
     override val ownFields get() = EDIT_FACTS + "name"
@@ -579,6 +599,8 @@ class ScreenSwitchTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
  */
 class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecoveryLog = LayoutRecoveryLog()) : Tool {
     override val name = "screen_delete"
+    override val plain = PlainWords("The saved layout is deleted.", "deleting the saved layout")
+    override val outsideText = OutsideText.NAMES
     override val description = "Delete a saved screen by name (asks for confirmation; it cannot be undone)."
     override val params = listOf(Param("name", ParamType.STRING, "The saved screen's name."))
     override val capability = ToolCapability.LAYOUT
@@ -656,6 +678,8 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
  */
 class LayoutResetTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_reset"
+    override val plain = PlainWords("The layout is reset.", "resetting the layout")
+    override val laterStepsNeedIt = true
     override val description =
         "Start over: close every app and set on this display, remove all pins, and put the edge and theme back as in a new installation (asks first, can be undone). Only when the person wants everything gone. Not for evening out, tidying or resizing windows, and not for going back a step."
     override val params = listOf(baseRevisionParam)
@@ -680,6 +704,8 @@ class LayoutResetTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
 /** Retry or Restore after an edit whose panes did not appear, using `:core`'s recovery actions. */
 class LayoutRecoverTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_recover"
+    override val plain = PlainWords("The windows were tried again.", "bringing the windows back")
+    override val laterStepsNeedIt = true
     override val description =
         "After a screen change where a pane failed to appear: retry showing the failed panes, or restore the screen as it was before."
     override val params = listOf(

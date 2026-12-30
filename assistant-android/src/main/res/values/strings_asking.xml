@@ -22,6 +22,8 @@
     <string name="assistant_asking_routes">Starting a route</string>
     <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on.</string>
     <string name="assistant_asking_playback">Playing something you didn’t ask for</string>
+    <string name="assistant_asking_searches">Searching for words you didn’t say</string>
+    <string name="assistant_asking_searches_detail">When a search repeats something private that it read in an app or remembers about you, and you didn’t ask it to look that up.</string>
     <string name="assistant_asking_new_apps">Using an app for the first time</string>
     <string name="assistant_asking_new_apps_detail">If off, it can use any app it needs, and what it reads on that app’s screen goes to your provider. The app then stays allowed. If you turn one off in App permissions, it asks about that one again.</string>
     <string name="assistant_asking_app_deletions">Deleting inside apps</string>

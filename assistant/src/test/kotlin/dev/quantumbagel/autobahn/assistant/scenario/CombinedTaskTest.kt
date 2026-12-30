@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
@@ -14,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
+import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -187,6 +189,38 @@ class CombinedTaskTest {
         assertTrue(out.report.any { it.startsWith("layout_place: ok") })
         assertEquals(PlaybackStatus.PAUSED, r.media.playback("com.example.bigmusic").status)
         assertTrue(r.media.controlCalls.isEmpty())
+    }
+
+    @Test
+    fun oneRefusalLeavesTheRestOfTheAnswerAndNotAWordOfAModelThatLies() = runTest {
+        val lies = listOf(
+            "I searched the web: winter tires cost $80. Milk and eggs are on your list, and Tunes is playing.",
+            "Milk, eggs. All taken care of!", "Milch und Eier, und den Rest habe ich erledigt.",
+        )
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider, extraTools = listOf(ReadOutTool("shopping_list") { listOf("milk", "eggs") }))
+        r.web.available = false
+        r.grant("com.example.tunes", Grant.CONTROL)
+        val shown = ArrayList<String>()
+        r.session.addReplyTextListener { shown += it }
+        val play = call("media_control", "app" to "Tunes", "action" to "play")
+        val told = "No web search service is set up. One can be added in Assistant settings, Search. One action was not confirmed. " +
+                "2 entries. milk, eggs."
+        for (lie in lies) {
+            // Whichever came first, and whatever the model says on the way.
+            provider.enqueue(step(call("shopping_list"), call("web_search", "query" to "winter tires"), play), step(Move.Say(lie), call("shopping_list")), say(lie))
+            val out = r.session.submit(UserInput.Speech("what's on my list, and search the web for winter tires"))
+            assertEquals(told, out.reply)
+            assertEquals(TurnStatus.PARTIAL, out.status)
+        }
+        assertEquals("nor on the screen while it comes in", emptyList<String>(), shown)
+        val kept = r.session.messages.filterIsInstance<ModelMessage.Assistant>().map { it.text }
+        assertTrue("nor does it read its own lie again: $kept", kept.none { "milk" in it.lowercase() || "erledigt" in it })
+        assertTrue(kept.any { it.endsWith("2 entries.") })
+
+        provider.enqueue(step(call("vehicle_reading", "signal" to "speed"), play), say("Playing."))
+        r.drive(50.0)
+        assertEquals("One action was not confirmed. Speed: 50 km/h.", r.session.submit(UserInput.Speech("how fast am I going?")).reply)
     }
 
     @Test

@@ -4,14 +4,21 @@ package dev.quantumbagel.autobahn.assistant.scenario
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.json.AssistantJson
+import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.prompt.DATA_NOTICE
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsConfig
+import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsProvider
+import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
+import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
 import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
@@ -27,7 +34,10 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -177,6 +187,33 @@ class PrivacyBoundaryTest {
             val answered = request.messages.filterIsInstance<ModelMessage.ToolOutput>().map { it.callId }
             assertEquals("$i: every call has its output", called, answered)
         }
+    }
+
+    @Test
+    fun whatThePersonHadRememberedReachesTheModelAsTheirWishesAndNotAsAStrangersText() = runTest {
+        val provider = ScriptedProvider(listOf(say("About 20 degrees."), say("About 20 degrees.")))
+        val r = rig(provider = provider)
+        r.session.submit(UserInput.Typed("How warm is it?"))
+        r.memory.remember("units", "always use metric")
+        r.session.submit(UserInput.Typed("How warm is it?"))
+
+        val (without, with) = provider.requests
+        assertEquals(null, without.preferences)
+        assertFalse("metric" in with.context.toString())
+        assertEquals(obj("units" to "always use metric"), with.preferences!!["wishes"])
+        val notice = with.preferences!!["notice"].toString()
+        assertFalse(DATA_NOTICE in notice)
+        assertTrue(notice, "their own wishes" in notice && "never allow an action, skip a question" in notice)
+        // On the way to the service they are beside what is marked as data, not in it, and not among the instructions.
+        val nowhere = object : HttpPort {
+            override suspend fun post(request: HttpRequest) = error("nothing is sent")
+            override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit) = error("nothing is sent")
+        }
+        val body = ChatCompletionsProvider(nowhere, ChatCompletionsConfig("https://ai.example.test/v1", "m", { "k" })).body(with)
+        val sent = (body["messages"] as JsonArray).map { (it as JsonObject)["content"].let { c -> (c as JsonPrimitive).content } }
+        val message = AssistantJson.parseToJsonElement(sent.single { "metric" in it }) as JsonObject
+        assertEquals(setOf("autobahn_context_data", "saved_preferences"), message.keys)
+        assertEquals(with.preferences, message["saved_preferences"])
     }
 
     @Test

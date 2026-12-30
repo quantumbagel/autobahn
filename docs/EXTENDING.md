@@ -82,7 +82,9 @@ disclosure filter are all derived from its properties.
 1. Implement `Tool` (`assistant/src/main/kotlin/dev/quantumbagel/autobahn/assistant/tool/Tool.kt`): `name`
    (`[a-z][a-z0-9_]*`, unique), `description`, `params` (use `RefKind` for arguments that refer to earlier results),
    `capability`, `sensitivity`, and `execute` returning a `ToolResult`. Optional: `assess` for the app, grant, driving
-   and consequence of a call, `availability`, `guidance`, `repeatable`.
+   and consequence of a call, `availability`, `guidance`, `repeatable`, and the properties in
+   [Adding a tool](../assistant/README.md#adding-a-tool). Set `wordsOut` if an argument goes to a service on the internet, and
+   `outsideText` if you bring in text from outside.
    Declare the item fields and facts a provider may see: `ownFields` (Autobahn's own ids, enum words, counts, times) and
    `outsideFields` (anything that can hold text from elsewhere, sent as data). The rest isn't sent. Set `ownMessages` if your
    messages are only ever your own words.

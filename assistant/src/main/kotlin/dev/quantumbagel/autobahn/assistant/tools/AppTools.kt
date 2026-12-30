@@ -33,8 +33,10 @@ import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -67,6 +69,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Installed apps and what Autobahn can honestly do with each on this device. */
 class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
     override val name = "installed_apps"
+    override val plain = PlainWords("I looked at the apps on the phone.", "looking at the apps")
+    override val outsideText = OutsideText.NAMES
     override val description =
         "List installed apps and what Autobahn can really do with each here (can_do): run_in_pane is the real app running, shortcut_only is not; browse_media and operate_ui are named where they work. allowed names what the person already allowed. A long list is cut short: give a query to find an app that isn't in it."
     override val params =
@@ -125,6 +129,11 @@ private fun playbackJson(p: PlaybackState): JsonElement =
 /** Searches one app's media catalog and returns the observed items. Never starts playback. */
 class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     override val name = "media_search"
+    override val plain = PlainWords.search("The app's music was searched.", "searching the app's music") { r ->
+        if (r.facts["by_name_only"] != JsonPrimitive(true)) null
+        else "Nothing was found or checked: the app can't be searched, only asked to play that by name. Nothing was played."
+    }
+    override val outsideText = OutsideText.PAGE
     override val description =
         "Search one app's media catalog (songs, albums, artists, podcasts) without playing anything. Returns the items the catalog actually returned and the playback state observed before and after. If the app does not let Autobahn search its catalog, the result says unsupported and why, or says that nothing was checked and gives the words as one item to play by name. None of this shows anything in the app: to find something in an app that is open, use app_action instead."
     override val params = listOf(
@@ -230,6 +239,14 @@ private fun item(it: MediaItem, packageName: String) = ResultItem(
  */
 class MediaControlTool(private val media: MediaCatalogPort, private val player: PlayerPort? = null) : Tool {
     override val name = "media_control"
+    override val plain = PlainWords("Playback changed.", "controlling playback") { r ->
+        when ((((r.facts["playback_after"] as? JsonObject)?.get("status")) as? JsonPrimitive)?.content) {
+            "playing" -> "It's playing."
+            "paused", "stopped" -> "It's paused."
+            else -> null
+        }.takeIf { r.status == ResultStatus.OK }
+    }
+    override val outsideText = OutsideText.NAMES
     override val description =
         "Control playback: play (optionally a media item), pause, next, previous, or queue an item. Without an app it is about whatever plays now, or for play the player that played last. Reports the playback state observed before and after."
     override val params = listOf(
@@ -420,6 +437,15 @@ class NavigateTool(
     private var held: Pair<String, PhoneAway>? = null
 
     override val name = "navigate"
+    override val plain = PlainWords("The navigation app got the destination.", "starting navigation") { r ->
+        when ((r.facts["shown"] as? JsonPrimitive)?.content) {
+            "opened_on_phone" -> "The map opened on the phone, not in a dashboard window."
+            "shown_in_pane" -> "The map opened in a dashboard window."
+            "place_only" -> "Only the place was shown. No route was started."
+            else -> null
+        }.takeIf { r.status == ResultStatus.OK }
+    }
+    override val outsideText = OutsideText.NAMES
     override val description =
         "Start or preview navigation to a place result, saved place or address. For a request to show navigation in a window, place the map window on the current display first and verify it. Without a map window this may open on the phone. Check shown before reporting where it opened."
     override val params = listOf(
@@ -457,7 +483,7 @@ class NavigateTool(
         if (!preview && navigation.routeRunning) {
             return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, "End the current route and start navigation to $where."))
         }
-        if (ref == null && NavigationIntent.asked(ctx.userText) && theirs(args, ctx.userText)) {
+        if (ref == null && NavigationIntent.asked(ctx.userText) && theirs(args, ctx)) {
             return Assessment(noConsequenceBecause = "The person asked to go there.")
         }
         // A preview also opens a navigation app on the phone, chosen by the model: it is asked like a start (F-28).
@@ -546,9 +572,9 @@ class NavigateTool(
         listOf("place", "address").firstNotNullOfOrNull { p -> args.string(p)?.takeIf { it.contains(REF, ignoreCase = true) } }
 
     /** The destination comes from the person, not from a page or a model: a found place, or words they used themselves. */
-    private fun theirs(args: ToolArgs, userText: String): Boolean {
+    private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean {
         val item = args.item("destination")?.item
-            ?: return InAppActions.said(args.string("address") ?: args.string("place"), userText)
+            ?: return ctx.said(args.string("address") ?: args.string("place"))
         return "address" in item.fields || "latitude" in item.fields
     }
 
@@ -607,6 +633,7 @@ class VehicleReadingTool(
     private val unreadable: Set<SignalId> = emptySet(),
 ) : Tool {
     override val name = "vehicle_reading"
+    override val plain = PlainWords("The car's values were read.", "reading the car's values")
     override val description =
         "Read vehicle signals (speed, gear, fuel level, outside temperature, ...). Every reading has a value with unit, source and age, or says unknown and why. Use 'all' for every signal. Values are in the units the person chose: say them as given."
     override val params =
@@ -618,6 +645,16 @@ class VehicleReadingTool(
         "known_signals", "driving_decision", "driving_code", "stale_count",
     )
     override val ownMessages = true
+
+    override fun told(result: ToolResult): String = if (result.items.isEmpty()) result.message
+    else result.items.take(MOST_TOLD).joinToString(" ") { r ->
+        fun text(field: String) = (r.fields[field] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+        "${text("label")}: ${listOfNotNull(text("value")?.removeSuffix(".0"), text("unit")).joinToString(" ")}."
+    }
+
+    private companion object {
+        const val MOST_TOLD = 5
+    }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val view = monitor.view()

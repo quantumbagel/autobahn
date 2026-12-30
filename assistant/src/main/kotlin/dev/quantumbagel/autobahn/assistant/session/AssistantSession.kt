@@ -6,10 +6,9 @@ import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingPort
 import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
 import dev.quantumbagel.autobahn.assistant.gate.Gate
-import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
+import dev.quantumbagel.autobahn.assistant.gate.Asker
+import dev.quantumbagel.autobahn.assistant.gate.Provenance
 import dev.quantumbagel.autobahn.assistant.gate.Grant
-import dev.quantumbagel.autobahn.assistant.json.AssistantJson
-import dev.quantumbagel.autobahn.assistant.json.canonical
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
@@ -27,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.prompt.PromptBuilder
+import dev.quantumbagel.autobahn.assistant.prompt.SUPERSEDED
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
@@ -38,7 +38,6 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelUsage
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowConversation
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRecorder
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRunner
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
@@ -50,26 +49,17 @@ import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionContext
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
 import dev.quantumbagel.autobahn.assistant.tool.Availability
-import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
-import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
-import dev.quantumbagel.autobahn.assistant.tool.ParamType
-import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
-import dev.quantumbagel.autobahn.assistant.tool.Tool
-import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
-import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
-import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
 import dev.quantumbagel.autobahn.assistant.voice.Microphone
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -82,19 +72,17 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -169,7 +157,10 @@ class AssistantSession(
         lock = dashboard?.lock ?: PhoneLockPort { null },
     )
     private val selectionContext = SelectionContext()
-    private val resolver = ReferenceResolver(selectionContext, dashboard, apps, tiles)
+    private val resolverFor = { selection: SelectionView -> ReferenceResolver(selection, dashboard, apps, tiles) }
+    private val resolver = resolverFor(selectionContext)
+    private val toolListeners = Listeners<ToolExecution>()
+    private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, toolListeners::emit)
     private val runner = dashboard?.let { WorkflowRunner(it, apps, permissions, registry, limits) }
     private val workflow = WorkflowConversation(
         workflows, dashboard, apps, runner,
@@ -182,8 +173,10 @@ class AssistantSession(
     private var conversation = 1L
     private var generation = 0L
     private var turns = 0L
-    private var results = 0L
     private var current: Task? = null
+
+    /** What runs outside a turn. New words don't end it, Stop and End do. */
+    private val unasked = SupervisorJob(taskScope.coroutineContext[Job])
 
     /** Moves on at every cancellation except the one a new turn makes of the old (Stop, End, disconnect, barge-in). */
     private var epoch = 0L
@@ -229,7 +222,6 @@ class AssistantSession(
     private val replyTextListeners = Listeners<String>()
     private val turnListeners = Listeners<TurnOutcome>()
     private val transcriptListeners = Listeners<String>()
-    private val toolListeners = Listeners<ToolExecution>()
 
     /** Hears each tool call as it finishes, during the turn (for the UI to show work in progress, such as an app run). */
     fun addToolListener(listener: (ToolExecution) -> Unit): Subscription = toolListeners.add(listener)
@@ -279,34 +271,23 @@ class AssistantSession(
 
     private enum class Origin { LOCAL, AGENT, DIRECT }
 
-    private class Task(
+    private inner class Task(
         val generation: Long, val turnId: Long, val input: UserInput, val conversation: Long, val origin: Origin,
     ) {
         lateinit var job: Deferred<TurnOutcome>
         val stopped = CompletableDeferred<CancelCause>()
         var cancelCause: CancelCause? = null
-        val executions = ArrayList<ToolExecution>()
+        val errand = Errand(
+            turnId, requestPrefix(conversation, turnId), input.text, selectionContext, resolver, clock,
+            quiet = if (media != null && PlayIntent.forbidden(input.text)) PlaybackWatch(media, permissions, player) else null,
+            exactApps = origin == Origin.DIRECT,
+        ) { isCurrent(this) }
+        val executions: List<ToolExecution> get() = errand.executions
         val requestsPage = WEB_DESTINATION.containsMatchIn(input.text)
-        val completedKeys = HashSet<String>()
         val openCalls = LinkedHashMap<String, String>()
-
-        /** Provider call id -> (name + arguments, the id Autobahn gave it), for this turn. */
-        val seenCalls = HashMap<String, Pair<String, String>>()
-
-        /** History call id -> the key of its `:core` request id. */
-        val requestKeys = HashMap<String, String>()
-
-        /** Calls whose change took effect before the tool returned: id -> (tool, message, facts). */
-        val committed = LinkedHashMap<String, Triple<String, String, Map<String, JsonElement>>>()
-
-        /** Confirmations being waited for now; while above zero the tool and turn clocks stand still. */
-        val confirming = MutableStateFlow(0)
 
         /** The turn operated an app, which takes longer than anything else a turn does. */
         var operatedApp = false
-
-        /** The person asked for something that must not start to play. */
-        var quiet: PlaybackWatch? = null
 
         /** The model's answer after the turn's budget was used up. */
         var lastWords: String? = null
@@ -316,58 +297,12 @@ class AssistantSession(
 
         /** The turn before this one was stopped or replaced before its end. */
         var afterCutShort = false
-        val recorder = WorkflowRecorder()
         var pendingAnswer = false
         var workflowCommand = false
         var skipped = false
     }
 
-    /** Runs [block] as time the person spends answering, which no work bound counts. */
-    private suspend fun <T> Task.answering(block: suspend () -> T): T {
-        confirming.value++
-        try {
-            return block()
-        } finally {
-            confirming.value--
-        }
-    }
-
-    /**
-     * Returns when [budgetMs] of working time has passed: time while [Task.confirming] is above zero is not counted.
-     * Each working stretch is a coroutine timeout (virtual in tests); a stretch cut short by a confirmation is charged by
-     * the clock.
-     */
-    private suspend fun spendWorkingTime(task: Task, budgetMs: Long) {
-        var left = budgetMs
-        while (true) {
-            task.confirming.first { it == 0 }
-            val from = clock.nowMillis()
-            withTimeoutOrNull(left) { task.confirming.first { it > 0 } } ?: return
-            left -= (clock.nowMillis() - from).coerceAtLeast(0)
-            if (left <= 0) return
-        }
-    }
-
-    /** [block] bounded by [budgetMs] of working time (see [spendWorkingTime]); null when the bound was reached. */
-    private suspend fun <T : Any> withWorkingTimeout(task: Task, budgetMs: Long, block: suspend () -> T): T? =
-        coroutineScope {
-            var timedOut = false
-            val work = async { block() }
-            val watchdog = launch {
-                spendWorkingTime(task, budgetMs)
-                timedOut = true
-                work.cancel(CancellationException("the tool did not finish in time"))
-            }
-            try {
-                work.await()
-            } catch (e: CancellationException) {
-                if (!timedOut) throw e
-                ensureActive()
-                null
-            } finally {
-                watchdog.cancel()
-            }
-        }
+    private fun requestPrefix(conversation: Long, id: Long) = "$sessionTag-c$conversation-t$id"
 
     // ------------------------------------------------------------------ entry points
 
@@ -409,7 +344,6 @@ class AssistantSession(
         task.pendingAnswer = pendingAnswer
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
-        if (media != null && PlayIntent.forbidden(input.text)) task.quiet = PlaybackWatch(media, permissions, player)
         val outcome = runTask(task, ::runTurn)
         lastOutcome = outcome
         // A turn ended by its own time bound is not replaced by anything: it must leave "thinking" like a failure.
@@ -429,14 +363,11 @@ class AssistantSession(
     }
 
     /** What a turn that then failed had already changed, so that nobody asks for it again. */
-    private fun ToolExecution.changedState(): Boolean {
-        if (result.status != ResultStatus.OK && result.status != ResultStatus.PARTIAL) return false
-        if (tool == "app_action") return (result.facts["steps"] as? JsonArray)?.isNotEmpty() == true
-        return registry[tool]?.sensitivity != Sensitivity.READ
-    }
+    private fun ToolExecution.changedState(): Boolean =
+        (result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL) && definition?.changed(result) != false
 
     private fun doneBefore(outcome: TurnOutcome): String? = outcome.executions
-        .filter { it.result.status.succeeded && registry[it.tool]?.sensitivity != Sensitivity.READ }
+        .filter { it.result.status.succeeded && it.definition?.sensitivity != Sensitivity.READ }
         .map { it.result.message }.distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
 
     fun liveDirectDeclarations(): List<JsonObject> = liveControls
@@ -463,11 +394,10 @@ class AssistantSession(
         }
         // A model's arguments are not the person's words and cannot establish consent to play.
         val task = Task(++generation, ++turns, UserInput.Speech(said), conversation, Origin.DIRECT)
-        if (media != null && PlayIntent.forbidden(said)) task.quiet = PlaybackWatch(media, permissions, player)
         val outcome = try {
             runTask(task) {
                 val started = clock.nowMillis()
-                executeAndObserve(it, call)
+                tools.run(it.errand, Asker.TURN, call)
                 finish(it, classify(it), "", started)
             }
         } catch (e: CancellationException) {
@@ -475,9 +405,10 @@ class AssistantSession(
         } catch (_: Exception) {
             return obj("status" to "error")
         }
-        val result = outcome.executions.singleOrNull()?.result
+        val execution = outcome.executions.singleOrNull()
+        val result = execution?.result
         val status = when {
-            call.id in task.committed && (result == null || result.status == ResultStatus.ERROR) -> "committed"
+            call.id in task.errand.committed && (result == null || result.status == ResultStatus.ERROR) -> "committed"
             outcome.cancelCause == CancelCause.TIMEOUT -> "timed_out"
             outcome.cancelCause != null -> "cancelled"
             result == null -> "error"
@@ -485,7 +416,7 @@ class AssistantSession(
             else -> result.status.name.lowercase()
         }
         if (result == null) return obj("status" to status)
-        return obj("status" to status, "result" to (outcome.workflowNotice ?: if (shareNames) result.message else PlainResults.of(result)))
+        return obj("status" to status, "result" to (outcome.workflowNotice ?: if (shareNames) result.message else PlainResults.of(execution)))
     }
 
     private suspend fun runTask(task: Task, work: suspend (Task) -> TurnOutcome): TurnOutcome {
@@ -494,8 +425,8 @@ class AssistantSession(
             val revision = dashboard?.editor?.live?.revision
             val outcome = work(task)
             if (!isCurrent(task) || task.workflowCommand) return@async outcome
-            val steps = if (outcome.status == TurnStatus.COMPLETED && task.quiet == null && !task.skipped) {
-                task.recorder.steps()
+            val steps = if (outcome.status == TurnStatus.COMPLETED && task.errand.quiet == null && !task.skipped) {
+                task.errand.recorder.steps()
             } else null
             val notice = workflow.observed(steps, revision) ?: return@async outcome
             val summary = PlainResults.of(outcome.executions).joinToString(" ")
@@ -508,8 +439,8 @@ class AssistantSession(
         task.job.start()
         // The whole turn is bounded (confirmation waits excluded); reaching it cancels the task as a timeout.
         val watchdog = taskScope.launch {
-            spendWorkingTime(task, limits.turnTimeoutMs)
-            if (task.operatedApp) spendWorkingTime(task, limits.appTurnExtraMs)
+            task.errand.spendWorkingTime(limits.turnTimeoutMs)
+            if (task.operatedApp) task.errand.spendWorkingTime(limits.appTurnExtraMs)
             if (current === task) cancel(CancelCause.TIMEOUT)
         }
         // Race the task against its stop signal: Stop, End and disconnect return at once even if a tool or provider
@@ -529,6 +460,30 @@ class AssistantSession(
         } finally {
             watchdog.cancel()
             if (current === task) current = null
+        }
+    }
+
+    /**
+     * Runs one tool that no turn asks for: something that was set up earlier and is due, or an answer to an event. It passes
+     * the same checks as a turn's call, may ask the person the same questions, reaches the tool listeners and can be undone.
+     * But nobody has just asked for it ([Asker.SCHEDULED]). It leaves the conversation alone: its history, its results and
+     * "that one", and a turn that is running. Null when Stop or End came before its end.
+     */
+    suspend fun runScheduled(tool: String, args: JsonObject): ToolExecution? {
+        val id = ++turns
+        val selection = SelectionContext()
+        val work = CoroutineScope(taskScope.coroutineContext + unasked).async(start = CoroutineStart.LAZY) {
+            val job = coroutineContext.job
+            val errand = Errand(id, requestPrefix(conversation, id), "", selection, resolverFor(selection), clock) { job.isActive }
+            tools.run(errand, Asker.SCHEDULED, errand.withIds(0, listOf(ToolCallRequest("", tool, args.toString()))).single())
+        }
+        return try {
+            work.await()
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        } finally {
+            work.cancel()
         }
     }
 
@@ -567,6 +522,7 @@ class AssistantSession(
     fun stop() {
         workflow.clear()
         cancel(CancelCause.STOP)
+        unasked.cancelChildren()
         mic?.stop()
     }
 
@@ -587,6 +543,7 @@ class AssistantSession(
     /** End: Stop, then forget the conversation's transient context. Long-term memory is untouched. */
     fun end() {
         cancel(CancelCause.END)
+        unasked.cancelChildren()
         mic?.stop()
         clearContext()
         gate.forgetRefusals()
@@ -675,11 +632,11 @@ class AssistantSession(
         val local = workflow.handle(
             task.input.text, task.pendingAnswer,
             confirm = { consequence ->
-                val approved = task.answering { gate.confirm("workflow", consequence, task.turnId) }
+                val approved = task.errand.answering { gate.confirm("workflow", consequence, task.turnId) }
                 currentCoroutineContext().ensureActive()
                 approved && isCurrent(task)
             },
-            execute = { name, args -> localCall(task, name, args) },
+            execute = { name, args -> localCall(task, Asker.WORKFLOW, name, args) },
             running = {
                 task.workflowCommand = true
                 task.operatedApp = it.needsText
@@ -715,7 +672,7 @@ class AssistantSession(
             if (cutOff) return finish(task, TurnStatus.PROVIDER_FAILED, "", started, failure = TurnFailure(FailureKind.NETWORK))
             while (rounds < limits.maxToolRounds && appRounds < limits.maxAppRounds) {
                 val asked = ask(task)
-                val response = Response(asked.text, assignIds(task, round++, asked.calls), asked.failure)
+                val response = Response(asked.text, task.errand.withIds(round++, asked.calls), asked.failure)
                 if (response.text.isNotEmpty()) {
                     if (reply.isNotEmpty()) reply.append(' ')
                     reply.append(response.text)
@@ -746,12 +703,12 @@ class AssistantSession(
                     return finish(task, status, reply.toString(), started, failure = failure)
                 }
                 val recorded = if (response.calls.isEmpty()) groundedReply(task, response.text, toProvider = true)
-                else if (task.hasRefusal() || task.requestsPage) "" else response.text
+                else if (Refusals.any(task.executions) || task.requestsPage) "" else response.text
                 history += ModelMessage.Assistant(recorded, response.calls)
                 if (response.calls.isEmpty()) {
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
                     // Playback can begin a moment after the step that caused it.
-                    task.quiet?.after(shownApps(), null)?.let {
+                    task.errand.quiet?.after(tools.shownApps(), null)?.let {
                         if (reply.isNotEmpty()) reply.append(' ')
                         reply.append(it.sentence)
                     }
@@ -767,8 +724,10 @@ class AssistantSession(
                         ++calls > limits.maxToolCallsPerTurn
                     }
                     if (over) return bounded(task, reply, started)
-                    val execution = executeAndObserve(task, call)
-                    if (call.name == "forget_preference" && execution.result.status == ResultStatus.OK) {
+                    val execution = tools.run(task.errand, Asker.TURN, call)
+                    val tool = execution.definition
+                    val forgotten = tool?.forgotten
+                    if (forgotten != null && execution.result.status == ResultStatus.OK) {
                         // A value can be quoted anywhere in this conversation, including in the very same model
                         // response. Acknowledge locally instead of sending an extra request with the old history.
                         val skipped = response.calls.lastIndex - index
@@ -776,13 +735,11 @@ class AssistantSession(
                         task.openCalls.clear()
                         clearContext()
                         val result = if (skipped > 0) TurnStatus.PARTIAL else classify(task)
-                        val message = if (skipped > 0) "Preference forgotten. I stopped before the remaining steps."
-                        else "Preference forgotten."
-                        return finish(task, result, message, started)
+                        return finish(task, result, if (skipped > 0) "$forgotten I stopped before the remaining steps." else forgotten, started)
                     }
-                    val disclosed = Disclosure.forProvider(execution.result, registry[call.name], permissions)
+                    val disclosed = Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
-                    if (registry[call.name]?.latestOnly == true) supersede(call.name)
+                    if (tool?.latestOnly == true) supersede(call.name)
                     history += ModelMessage.ToolOutput(call.id, call.name, disclosed)
                     if (execution.result.status == ResultStatus.NEEDS_CLARIFICATION) {
                         closeOpenCalls(task, "not run: waiting for the person to clarify")
@@ -794,10 +751,9 @@ class AssistantSession(
                         metrics.count(Counter.CLARIFICATIONS_ASKED)
                         return finish(task, TurnStatus.CLARIFICATION, reply.toString(), started, c)
                     }
-                    // A failed window edit or app step invalidates the target of later mutations in this batch.
-                    // Independent searches and unrelated consent requests retain their existing partial-result behavior.
-                    val windowStep = call.name.startsWith("layout_") || call.name == "screen_switch" || call.name == "app_action"
-                    if (windowStep && index < response.calls.lastIndex &&
+                    // A failed window edit or app step invalidates the target of later mutations in this batch, and so
+                    // does a step nobody knows. Independent searches and unrelated consent requests don't.
+                    if (tool?.laterStepsNeedIt != false && index < response.calls.lastIndex &&
                         (execution.result.status != ResultStatus.OK || !execution.result.verified) &&
                         response.calls.drop(index + 1).any { registry[it.name]?.sensitivity != Sensitivity.READ }
                     ) {
@@ -854,8 +810,7 @@ class AssistantSession(
         if (!asked) metrics.count(Counter.LOCAL_TURNS)
         val said = ArrayList<String>()
         for ((i, step) in steps.steps.withIndex()) {
-            val call = assignIds(task, i, listOf(ToolCallRequest("", step.tool, step.args.toString()))).single()
-            val result = executeAndObserve(task, call).result
+            val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args, i).result
             // Without the model nobody can take "the second one" for an answer, so the names are said.
             val names = result.clarification.takeIf { result.status == ResultStatus.NEEDS_CLARIFICATION }.orEmpty()
             said += result.message + if (names.isEmpty()) "" else " Say it again with the name: ${names.take(5).joinToString(", ") { it.label }}."
@@ -871,11 +826,12 @@ class AssistantSession(
         return finish(task, status, said.joinToString(" "), started)
     }
 
-    private suspend fun localCall(task: Task, name: String, args: JsonObject): ToolExecution {
+    private suspend fun localCall(
+        task: Task, by: Asker, name: String, args: JsonObject, round: Int = task.executions.size,
+    ): ToolExecution {
         currentCoroutineContext().ensureActive()
         if (!isCurrent(task)) throw CancellationException("local task stopped")
-        val call = assignIds(task, task.executions.size, listOf(ToolCallRequest("", name, args.toString()))).single()
-        return executeAndObserve(task, call)
+        return tools.run(task.errand, by, task.errand.withIds(round, listOf(ToolCallRequest("", name, args.toString()))).single())
     }
 
     /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
@@ -899,11 +855,11 @@ class AssistantSession(
         )
         history += taken
         val outcome = if (step != null) {
-            val result = localCall(task, step.tool, step.args).result
+            val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
             finish(task, classify(task), result.message, started)
         } else {
             val plan = Workflow("Window arrangement", checkNotNull(steps))
-            val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, name, args) }, { _, _ -> false })
+            val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
             val status = when {
                 result.completed -> TurnStatus.COMPLETED
                 task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
@@ -920,22 +876,16 @@ class AssistantSession(
     }
 
     private suspend fun exactStep(task: Task): LocalCommands.Step? {
-        if (registry["screen_switch"] != null) {
-            val screen = LocalCommands.exactScreen(task.input.text, dashboard?.editor?.namedScreens.orEmpty())
-            if (screen != null) return screen
-        }
+        fun LocalCommands.Step?.known() = this?.takeIf { registry[it.tool] != null }
+        LocalCommands.exactScreen(task.input.text, dashboard?.editor?.namedScreens.orEmpty()).known()?.let { return it }
         val around = LocalCommands.Around(
             chosen = selectionContext.selected != null || selectionContext.recentSets.isNotEmpty(),
             cutShort = task.afterCutShort,
+            // With nothing to go on with, which app should play is not said.
+            player = { action -> player != null && (action != "play" || player.current() != null) },
             app = ::isMediaApp,
         )
-        val step = LocalCommands.exact(task.input.text, around)?.takeIf { registry[it.tool] != null } ?: return null
-        if (step.tool == "media_control" && "app" !in step.args) {
-            if (player == null) return null
-            // Nothing to go on with: which app should play is not said.
-            if (step.args["action"] == JsonPrimitive("play") && player.current() == null) return null
-        }
-        return step
+        return LocalCommands.exact(task.input.text, around).known()
     }
 
     /** Exactly one installed app has this whole name, the resolver takes it for that one too, and it is seen to play media. */
@@ -970,7 +920,7 @@ class AssistantSession(
             val m = history[i] as? ModelMessage.ToolOutput ?: continue
             if (m.name != tool || "items" !in m.content) continue
             history[i] = m.copy(
-                content = JsonObject(m.content.filterKeys { it in OUTCOME_KEYS } + ("superseded" to JsonPrimitive(true))),
+                content = JsonObject(m.content.filterKeys { it in OUTCOME_KEYS } + (SUPERSEDED to JsonPrimitive(true))),
             )
         }
     }
@@ -999,22 +949,11 @@ class AssistantSession(
 
     // The compact surface and TTS do not read the action report. A model saying “done” after a refusal
     // must not override observed outcomes, including the successful part of a combined request.
-    // [toProvider]: as it goes into the history, which is no data envelope, so without a message's outside words.
-    private fun groundedReply(task: Task, reply: String, toProvider: Boolean = false): String {
-        if (task.missingPage()) return PlainResults.UNVERIFIED_PAGE
-        if (!task.hasRefusal()) return reply
-        val results = task.executions.map { it.result }
-        val messages = results.sortedBy { it.status !in REFUSALS }.map {
-            when {
-                it.status == ResultStatus.DECLINED && results.size > 1 -> "One action was not confirmed."
-                toProvider && it.outsideWords -> PlainResults.of(it)
-                else -> it.message
-            }
-        }
-        return messages.distinct().take(3).joinToString(" ").take(600)
+    private fun groundedReply(task: Task, reply: String, toProvider: Boolean = false): String = when {
+        task.missingPage() -> PlainResults.UNVERIFIED_PAGE
+        Refusals.any(task.executions) -> Refusals.reply(task.executions, toProvider)
+        else -> reply
     }
-
-    private fun Task.hasRefusal() = executions.any { it.result.status in REFUSALS }
 
     // A placement can be verified by the editor, but it carries no URL to the app.
     private fun Task.missingPage() = requestsPage && PlainResults.onlyPlaced(executions)
@@ -1050,7 +989,7 @@ class AssistantSession(
     private fun report(task: Task): List<String> {
         val ran = task.executions.map { it.callId }.toSet()
         return task.executions.map { "${it.tool}: ${it.result.status.name.lowercase()} - ${it.result.message}" } +
-                task.committed.filterKeys { it !in ran }.values.map { (tool, message, _) -> "$tool: committed - $message" }
+                task.errand.committed.filterKeys { it !in ran }.values.map { (tool, message, _) -> "$tool: committed - $message" }
     }
 
     /**
@@ -1063,7 +1002,7 @@ class AssistantSession(
         task.openCalls.clear()
         if (task.conversation != conversation) return
         open.forEach { (id, name) ->
-            val done = task.committed[id]
+            val done = task.errand.committed[id]
             val content = if (done == null) {
                 JsonObject(mapOf("status" to JsonPrimitive("cancelled"), "message" to JsonPrimitive(why)))
             } else {
@@ -1080,41 +1019,6 @@ class AssistantSession(
             history += ModelMessage.ToolOutput(id, name, content)
         }
     }
-
-    /**
-     * The ids a round's calls carry in history and in `:core`'s request ids. The provider's id is kept when it is
-     * present and new in this turn. A blank id, or one already used in this turn for a different call (some servers
-     * send `""` or repeat `call_0`), gets Autobahn's own id by round and position, so two edits never share a request id
-     * and `:core` never replays the first as the second. The same id for the same call again (a true replay) keeps
-     * the first call's request key, so `:core` still applies it only once. `:core` remembers only recent request ids
-     * (the last 256 in memory, committed ones of the last 50 revisions across a restart), so uniqueness, not memory,
-     * is what this relies on: the session tag, conversation and turn make every key distinct.
-     */
-    private fun assignIds(task: Task, round: Int, calls: List<ToolCallRequest>): List<ToolCallRequest> =
-        calls.mapIndexed { index, call ->
-            val provided = call.id.trim()
-            val content = call.name + "\u0000" + call.argumentsJson
-            val own = "dr-r$round-i$index"
-            val seen = task.seenCalls[provided]
-            when {
-                provided.isEmpty() -> {
-                    task.requestKeys[own] = own
-                    call.copy(id = own)
-                }
-
-                seen == null -> {
-                    task.seenCalls[provided] = content to provided
-                    task.requestKeys[provided] = provided
-                    call
-                }
-
-                else -> {
-                    // Unique in history either way; the request key says whether `:core` sees one call or two.
-                    task.requestKeys[own] = if (seen.first == content) task.requestKeys.getValue(seen.second) else own
-                    call.copy(id = own)
-                }
-            }
-        }
 
     private fun trimHistory() {
         while (history.size > limits.maxHistoryMessages) {
@@ -1135,10 +1039,12 @@ class AssistantSession(
             messages = history.toList(),
             tools = registry.declarations(),
             settings = settings,
-            context = Disclosure.context(dashboard?.view(), selectionContext, memory.view(), permissions, now()),
+            context = Disclosure.context(dashboard?.view(), selectionContext, permissions, now()),
             answerOnly = answerOnly,
+            preferences = Disclosure.preferences(memory.view()),
         )
-        val streamReply = !task.hasRefusal() && !task.requestsPage
+        task.errand.given = lazy { Provenance(request, registry) }
+        val streamReply = !Refusals.any(task.executions) && !task.requestsPage
         val channel = Channel<ModelEvent?>(Channel.UNLIMITED)
         var open = true
         val started = clock.nowMillis()
@@ -1216,278 +1122,10 @@ class AssistantSession(
         mic?.speechEndedAtMs?.let { metrics.record(Histogram.SPEECH_END_TO_FIRST_REPLY_MS, clock.nowMillis() - it) }
     }
 
-    // ------------------------------------------------------------------ tools
-
-    private fun shownApps(): Set<String> =
-        dashboard?.editor?.live?.layout?.panes?.mapNotNull { (it.content as? PaneContent.App)?.packageName }?.toSet().orEmpty()
-
-    /** Runs [call] and, in a turn that must not play anything, checks that nothing began to. */
-    private suspend fun quietly(task: Task, call: ToolCallRequest): ToolExecution {
-        val quiet = task.quiet ?: return runCall(task, call)
-        quiet.before(shownApps())
-        val execution = runCall(task, call)
-        val tool = registry[call.name] ?: return execution
-        if (tool.sensitivity == Sensitivity.READ || execution.blockedAt != null) return execution
-        val operated = (execution.result.facts["app"] as? JsonPrimitive)?.content
-            ?.takeIf { tool.capability == ToolCapability.APP_CONTROL }
-        val note = quiet.after(shownApps() + setOfNotNull(operated), operated) ?: return execution
-        val result = execution.result
-        return execution.copy(
-            result = result.copy(
-                message = "${result.message} ${note.sentence}",
-                status = if (note.started && result.status.succeeded) ResultStatus.PARTIAL else result.status,
-                facts = result.facts + mapOf(
-                    "playback_started" to if (note.started) JsonPrimitive(true) else JsonNull,
-                    "playback_paused" to JsonPrimitive(note.paused),
-                ),
-            ),
-        )
-    }
-
-    private suspend fun executeAndObserve(task: Task, call: ToolCallRequest): ToolExecution {
-        val execution = quietly(task, call)
-        if (!task.workflowCommand) {
-            val window = registry[call.name]?.capability
-            val after = if (window == ToolCapability.LAYOUT || window == ToolCapability.APP_CONTROL) dashboard?.view() else null
-            task.recorder.after(execution, after)
-        }
-        task.executions += execution
-        toolListeners.emit(execution)
-        return execution
-    }
-
-    private suspend fun runCall(task: Task, call: ToolCallRequest): ToolExecution {
-        metrics.count(Counter.TOOL_CALLS)
-        val ctx = CallContext(task, call)
-        val tool = registry[call.name]
-            ?: return ToolExecution(
-                call.id, call.name, null,
-                ctx.plain(
-                    call.name, ResultStatus.ERROR, "That isn't something I can do. Nothing was done.",
-                    facts = mapOf("unknown_tool" to JsonPrimitive(call.name)),
-                ),
-            )
-        val args = runCatching {
-            AssistantJson.parseToJsonElement(call.argumentsJson.ifBlank { "{}" }) as? JsonObject
-        }.getOrNull()
-        if (args == null) {
-            metrics.count(Counter.MALFORMED_TOOL_CALLS)
-            return ToolExecution(
-                call.id, tool.name, null,
-                ctx.plain(
-                    tool.name,
-                    ResultStatus.ERROR,
-                    "I couldn't read that request. Nothing was done."
-                ),
-            )
-        }
-        validate(tool, args)?.let {
-            metrics.count(Counter.MALFORMED_TOOL_CALLS)
-            return ToolExecution(
-                call.id, tool.name, args,
-                ctx.plain(
-                    tool.name, ResultStatus.ERROR, "I couldn't use that request. Nothing was done.",
-                    facts = mapOf("problem" to JsonPrimitive(it)),
-                ),
-            )
-        }
-        val resolved = LinkedHashMap<String, Resolved>()
-        var anchor: PaneId? = null
-        for (p in tool.params) {
-            if (p.ref == RefKind.NONE) continue
-            val text = (args[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
-            when (val r = resolver.resolve(p.ref, text, anchor)) {
-                is Resolution.Ok -> {
-                    val value = r.value
-                    // The conversational resolver folds case. Direct placement must match the installed ID exactly.
-                    if (task.origin == Origin.DIRECT && p.ref == RefKind.CONTENT) {
-                        val app = (value as? Resolved.Content)?.content as? PaneContent.App
-                        if (app == null || text != "app:${app.packageName}") return ToolExecution(
-                            call.id,
-                            tool.name,
-                            args,
-                            ctx.plain(tool.name, ResultStatus.REJECTED, "No exact app match."),
-                        )
-                    }
-                    resolved[p.name] = value
-                    if (value is Resolved.Pane) anchor = value.pane
-                    if (value is Resolved.Item) {
-                        selectionContext.select(Selection.Item(value.set.resultId, value.item.id), SelectedBy.VOICE)
-                    }
-                }
-
-                is Resolution.NeedsClarification -> return ToolExecution(
-                    call.id, tool.name, args,
-                    ctx.plain(
-                        tool.name, ResultStatus.NEEDS_CLARIFICATION, r.question, r.candidates, r.stale,
-                        outsideWords = r.outsideWords,
-                    ),
-                )
-
-                is Resolution.Invalid -> return ToolExecution(
-                    call.id, tool.name, args, ctx.plain(tool.name, ResultStatus.REJECTED, r.reason),
-                )
-            }
-        }
-        val toolArgs = ToolArgs(args, resolved)
-        val key = tool.name + AssistantJson.encodeToString(JsonElement.serializer(), canonical(args))
-        if (tool.sensitivity != Sensitivity.READ && !tool.repeatable && key in task.completedKeys) {
-            metrics.count(Counter.DUPLICATES_SUPPRESSED)
-            return ToolExecution(
-                call.id, tool.name, args,
-                ctx.plain(
-                    tool.name,
-                    ResultStatus.DUPLICATE,
-                    "That was already done, so I didn't repeat it."
-                ),
-            )
-        }
-        val assessment = tool.assess(toolArgs, ctx)
-        // Any check may ask the person something: to allow an app, or to confirm.
-        val verdict = task.answering { gate.check(tool, assessment, task.turnId, localWorkflow = task.workflowCommand) }
-        when (verdict) {
-            is GateVerdict.Blocked -> return ToolExecution(
-                call.id, tool.name, args,
-                ctx.plain(tool.name, verdict.status, verdict.reason, drivingCode = verdict.drivingCode), verdict.stage,
-            )
-
-            GateVerdict.Pass -> Unit
-        }
-        if (!isCurrent(task)) throw CancellationException("task replaced before execution")
-        if (!task.workflowCommand) {
-            val window = tool.capability == ToolCapability.LAYOUT || tool.capability == ToolCapability.APP_CONTROL
-            task.recorder.before(tool.name, toolArgs, if (window) dashboard?.view() else null)
-        }
-        val startedAt = clock.nowMillis()
-
-        // A tool that finishes after its task ended (it ignored cancellation) has its result dropped and counted here.
-        suspend fun run(): ToolResult = tool.execute(toolArgs, ctx).also {
-            if (!isCurrent(task)) {
-                metrics.count(Counter.LATE_TOOL_RESULTS_DROPPED)
-                throw CancellationException("tool result arrived after the task ended")
-            }
-        }
-
-        val result = try {
-            withWorkingTimeout(task, limits.toolTimeoutMs) {
-                run()
-            } ?: ctx.plain(tool.name, ResultStatus.ERROR, "That took too long. Nothing more will be done.")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            ctx.plain(
-                tool.name,
-                ResultStatus.ERROR,
-                "That didn't work. Nothing more was done."
-            )
-        }
-        if (!isCurrent(task)) throw CancellationException("the task ended while the tool ran")
-        val elapsed = clock.nowMillis() - startedAt
-        metrics.record(Histogram.TOOL_LATENCY_MS, elapsed)
-        if (tool.capability in SEARCHES) metrics.record(Histogram.SEARCH_LATENCY_MS, elapsed)
-        if (tool.sensitivity != Sensitivity.READ && result.status != ResultStatus.DECLINED) {
-            metrics.count(
-                when {
-                    result.status.succeeded -> Counter.ACTION_SUCCESS
-                    result.status == ResultStatus.PARTIAL -> Counter.ACTION_PARTIAL
-                    result.status == ResultStatus.UNSUPPORTED -> Counter.ACTION_UNSUPPORTED
-                    else -> Counter.ACTION_FAILURE
-                },
-            )
-        }
-        if (tool.sensitivity != Sensitivity.READ && result.status.succeeded) task.completedKeys += key
-        if (tool.sensitivity != Sensitivity.READ && call.id !in task.committed &&
-            (result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL)
-        ) changed(task, result)
-        record(result)
-        return ToolExecution(call.id, tool.name, args, result)
-    }
-
-    private fun changed(task: Task, result: ToolResult) =
-        registry.all.filterIsInstance<ChangeAware>().forEach { it.onChanged(task.turnId, result) }
-
-    private fun record(result: ToolResult) {
-        val set = selectionContext.record(result)
-        val pick = result.select ?: return
-        val target = set?.takeIf { it.item(pick) != null }
-            ?: selectionContext.activeSet?.takeIf { it.item(pick) != null }
-            ?: return
-        selectionContext.select(Selection.Item(target.resultId, pick), SelectedBy.TOOL)
-    }
-
-    /** Required parameters present, types and allowed values respected. Null when fine. */
-    private fun validate(tool: Tool, args: JsonObject): String? {
-        for (p in tool.params) {
-            val v = args[p.name]
-            if (v == null || v is JsonNull) {
-                if (p.required) return "Missing '${p.name}'."
-                continue
-            }
-            val prim =
-                v as? JsonPrimitive ?: return "'${p.name}' must be a ${p.type.schema}."
-            val ok = when (p.type) {
-                ParamType.STRING -> true
-                ParamType.INTEGER -> prim.content.toLongOrNull() != null
-                ParamType.NUMBER -> prim.content.toDoubleOrNull() != null
-                ParamType.BOOLEAN -> prim.content.lowercase() in setOf("true", "false")
-            }
-            if (!ok) return "'${p.name}' must be a ${p.type.schema}."
-            if (p.allowed.isNotEmpty() && prim.content.lowercase() !in p.allowed) {
-                return "'${p.name}' must be one of ${p.allowed.joinToString()}."
-            }
-        }
-        return null
-    }
-
     private fun lifecycleTools(): List<LifecycleAware> = registry.all.filterIsInstance<LifecycleAware>()
-
-    private inner class CallContext(private val task: Task, call: ToolCallRequest) : ToolContext {
-        private val toolName = call.name
-        override val callId: String = call.id
-        override val requestId: String =
-            "$sessionTag-c${task.conversation}-t${task.turnId}-${task.requestKeys[call.id] ?: call.id}"
-        override val nowMs: Long get() = clock.nowMillis()
-        override val userText: String get() = task.input.text
-        override val selection: SelectionView get() = selectionContext
-        override val permissions: PermissionView get() = this@AssistantSession.permissions
-
-        override fun newResultId(): String = "res-${++results}"
-
-        override fun isCurrent(): Boolean = isCurrent(task)
-
-        override suspend fun confirm(consequence: Consequence): Boolean =
-            task.answering { gate.confirm(toolName, consequence, task.turnId) }
-
-        override fun committed(message: String, facts: Map<String, JsonElement>) {
-            // In effect whatever becomes of the task, so that "undo that" covers it too.
-            changed(task, plain(toolName, ResultStatus.OK, message, facts = facts))
-            if (isCurrent(task)) task.committed[callId] = Triple(toolName, message, facts)
-        }
-
-        fun plain(
-            tool: String,
-            status: ResultStatus,
-            message: String,
-            candidates: List<Candidate> = emptyList(),
-            stale: Boolean = false,
-            drivingCode: String? = null,
-            facts: Map<String, JsonElement> = emptyMap(),
-            outsideWords: Boolean = false,
-        ): ToolResult = ToolResult(
-            newResultId(), tool, status, message, nowMs, verified = status != ResultStatus.ERROR,
-            facts = buildMap {
-                putAll(facts)
-                if (stale) put("stale", JsonPrimitive(true))
-                if (drivingCode != null) put("driving_code", JsonPrimitive(drivingCode))
-            },
-            clarification = candidates,
-            outsideWords = outsideWords,
-        )
-    }
 
     companion object {
 
-        private val REFUSALS = setOf(ResultStatus.UNSUPPORTED, ResultStatus.DECLINED, ResultStatus.UNAVAILABLE, ResultStatus.NOT_PERMITTED)
         // Recognize a requested destination, not an arbitrary URL mentioned in an answer or tool output.
         private val WEB_DESTINATION = Regex(
             """\b(?:open|visit|load|go to|navigate to|take me to|browse to)\s+(?:https?://|(?:[\p{L}\d-]+\.)+[\p{L}]{2,}\b)""",
@@ -1500,6 +1138,5 @@ class AssistantSession(
         private const val AWAY_MS = 60_000L
         private const val ASK_AGAIN = "Please say yes or no."
         private val OUTCOME_KEYS = setOf("result_id", "status", "message")
-        private val SEARCHES = setOf(ToolCapability.WEB_SEARCH, ToolCapability.PLACES, ToolCapability.MEDIA_CATALOG)
     }
 }

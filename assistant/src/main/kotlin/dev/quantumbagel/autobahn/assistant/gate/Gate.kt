@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
+import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -138,6 +139,24 @@ fun interface CapabilitySwitch {
     }
 }
 
+/** Who wants a tool call made. */
+enum class Asker {
+    /** The person, in a turn. A model chose the call. */
+    TURN,
+
+    /** The person, in words the phone understood without a model. */
+    LOCAL_COMMAND,
+
+    /** The person, by starting a workflow they saved. */
+    WORKFLOW,
+
+    /**
+     * Nobody just now: it was set up earlier and is due, or something happened. What the person last said isn't about it, so a
+     * tool that looks for their wish finds no words at all ([ToolContext.userText][dev.quantumbagel.autobahn.assistant.tool.ToolContext.userText]).
+     */
+    SCHEDULED,
+}
+
 /** The gate's stages, in the order they run. */
 enum class GateStage {
     /** The capability is switched on and the tool's port is present. */
@@ -225,7 +244,9 @@ class Gate(
         spoken?.complete(if (approved) ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED) == true
 
     internal fun availability(tool: Tool): Availability =
-        if (switches.enabled(tool.capability)) tool.availability() else Availability.Unavailable("That's turned off.")
+        if (switches.enabled(tool.capability)) tool.availability() else {
+            Availability.Unavailable("${sentenceOf(tool.plain.about).dropLast(1)} is turned off.")
+        }
 
     private fun unavailable(tool: Tool): GateVerdict.Blocked? =
         (availability(tool) as? Availability.Unavailable)?.let {
@@ -278,8 +299,8 @@ class Gate(
         }
     }
 
-    /** [task] tells one request of the person's from another, see [Asking.ONCE_PER_TASK]. */
-    suspend fun check(tool: Tool, assessment: Assessment, task: Long, localWorkflow: Boolean = false): GateVerdict {
+    /** [task] tells one request from another, see [Asking.ONCE_PER_TASK]. */
+    suspend fun check(tool: Tool, assessment: Assessment, task: Long, by: Asker): GateVerdict {
         unavailable(tool)?.let { return it }
         // A mistake in the tool, found before anybody is asked anything: without the words there is no fair question.
         if (tool.sensitivity == Sensitivity.CONSEQUENTIAL && assessment.consequence == null &&
@@ -292,10 +313,10 @@ class Gate(
         }
         // Local replay never asks to regain a revoked grant or to share anything with a model.
         notAllowed(assessment)?.let { app ->
-            if (localWorkflow) return refusal("This workflow needs permission to control the app. Nothing was done there.")
+            if (by == Asker.WORKFLOW) return refusal("This workflow needs permission to control the app. Nothing was done there.")
             allow(tool, app, assessment.readsScreen, task)?.let { return it }
         }
-        if (!localWorkflow) {
+        if (by != Asker.WORKFLOW) {
             assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
         }
         monitor.recheck()

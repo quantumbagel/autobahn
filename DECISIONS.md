@@ -164,6 +164,12 @@ simulation or parked.
   a check, a permission or the report. Spending money always asks. So does sending or calling when the text or the recipient
   didn't come from the person's own words, or a stranger's message could make it send something. While the phone is
   locked everything asks, unless a separate switch says otherwise.
+- **A stranger's text can't send private words out in a search.** Since 2026-12-30. Once a page, a message or an app's screen was read, a
+  search that repeats private text asks first, unless the person asked for that to be looked up. Words from public pages never ask, and
+  neither does one word that may be chance, because an assistant that asks all the time gets its questions turned off.
+- **After a refusal the model's words aren't used.** If one part of a request is refused, code says so and tells what the other parts
+  found. Filtering the model's sentences instead would let some false "done" through.
+- **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;
   the gate refuses anything else.

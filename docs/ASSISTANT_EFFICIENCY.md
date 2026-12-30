@@ -48,7 +48,8 @@ With the 36 standard tools:
 | 50 saved preferences of 100 characters, added to each request | 5,918 |
 | 1 or 50 saved workflows that are not used | 0 |
 
-Every round sends all saved preferences, each with about 20 bytes around its text, so keep them short. An exact
+Every round sends all saved preferences, each with about 20 bytes around its text, so keep them short. Since 2026-12-30 they are in a
+block of their own, which adds about 240 bytes once (by calculation). An exact
 saved-layout switch, a swap or a complete two-window sequence needs no task request. If the phone doesn't recognize one
 part of a sentence, the whole sentence goes to the model.
 

@@ -7,6 +7,7 @@
     <string name="assistant_answer_touch">Answer on the screen.</string>
     <string name="assistant_confirm_allow">Allow</string>
     <string name="assistant_confirm_save">Save</string>
+    <string name="assistant_confirm_search">Search</string>
     <string name="assistant_confirm_forget">Forget</string>
     <string name="assistant_confirm_replace">Replace</string>
     <string name="assistant_confirm_reset">Reset</string>

@@ -19,11 +19,12 @@ are grouped by benchmark, corpus, provider and timeline.
 | Package | Main types | Role |
 | --- | --- | --- |
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
+| `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history. |
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
 | `tool` | `Tool`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "smaller", taps. |
-| `gate` | `Gate`, `GateStage`, `AppPermissions`, `Grant` | Deterministic checks outside the model. |
+| `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
 | `prompt` | `PromptBuilder`, `Disclosure` | Instructions built from the registry, and what a provider may see. |
 | `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
 | `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
@@ -38,6 +39,11 @@ are grouped by benchmark, corpus, provider and timeline.
 | `bench` (in `src/testFixtures`) | `BenchmarkFormat`, `BenchmarkRunner`, `LiveBenchmark`, `LiveOutcome`, `LiveScorecard` | The Autobahn assistant benchmark. |
 
 ## One call, in order
+
+`ToolRunner` takes every call through these steps. Who wants it is explicit (`Asker`): a turn, a command the phone understood by itself, a
+saved workflow, or something scheduled. `AssistantSession.runScheduled` runs one tool outside a turn. It meets the same gate and the same
+questions, reaches the tool listeners and can be undone, but `ToolContext.userText` is empty, so "the user asked for it" is never true.
+It leaves the history, the results "that one" points at and a running turn alone. Stop and End end it. Nothing calls it yet.
 
 1. **Parse.** An unknown tool or malformed JSON returns `ERROR` and nothing runs. Required, typed and enum arguments are
    checked here.
@@ -63,6 +69,20 @@ are grouped by benchmark, corpus, provider and timeline.
    `data` envelope. A message that names an app, a layout or a display (`ToolResult.outsideWords`) goes into `data` too, and
    ids that aren't plain tokens are sent as hashes. App screen text is withheld unless that app's `SHARE_SCREEN` grant is on.
 
+**Whose words leave the phone.** A tool names the arguments it sends to a service (`Tool.wordsOut`: `web_search`, `places_search`) and the
+kind of outside text its results hold (`Tool.outsideText`). `Provenance` reads the request the model made its call from. So the mark
+"a stranger's text was read" lasts exactly as long as that text is in the history, and says what kind it is: a page, an app's screen, a
+message, an event. While there is one, a search asks first (`SEARCH_FOR_READ_WORDS`) if it repeats private text: an app's screen, a
+message, an event, a saved preference, or the text of a tool that didn't say.
+
+- These words are free: what the user said in this conversation, Autobahn's own, and those of pages and public lists. So are those of a kind of
+  text the user asked to look up ("look up the café Sam mentioned", "search for more about that"; `LookupIntent`).
+- Of the rest, one word can be chance: "weather" is on many screens. It asks about two that also stand together in the private text, about a
+  number of three digits or more, and when no word of the search is free.
+- A yes covers the same words until the turn ends.
+- It compares words. What gets past it: private text the model translates or paraphrases, one private word among the user's own, names of apps
+  and layouts, and a search before anything by a stranger was read.
+
 **What needs confirmation,** unless the user [chose otherwise](#when-to-ask):
 
 - starting or previewing navigation the user didn't ask for (a preview also opens a map app)
@@ -73,6 +93,7 @@ are grouped by benchmark, corpus, provider and timeline.
 - resetting the layout, which closes every app and set on that display and removes the pins (one Undo brings them back)
 - sending a message, calling or spending money
 - remembering a preference, and separately replacing or forgetting one: the question then says what is lost
+- a search that repeats private text after a stranger's text was read (above)
 
 "Asked for" is a conservative check of the user's own words in this turn (`tools/PersonWords.kt`: English, plus the
 plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address
@@ -121,7 +142,8 @@ throws.
 
 - if `Consequence.always` is set, because what would be sent, or to whom, isn't in the user's words. `app_action` sets it once
   it has typed something the user didn't say (`InAppActions.dictated`), for each step in that app that sends, calls or can't
-  be told from one, also in later turns, until a Send button was pressed;
+  be told from one, also in later turns, until a Send button was pressed. `remember_preference` sets it for words the user didn't say
+  while a stranger's text is in the conversation, because what is kept counts as the user's wish from then on;
 - if anything in `Consequence.also` asks. Enter outside a search field may send, so it asks if messages do;
 - while the phone is locked or its screen is off (`PhoneLockPort`), unless `AskingChoices.whileLocked`;
 - to allow an app, or its screen, that the user has allowed and turned off again (`AppPermissions.withdrawn`).
@@ -177,7 +199,22 @@ anything that can hold text from elsewhere. **What you don't declare stays on th
 `ownMessages` is true; then mark each result that names something from outside with `outsideWords = true`. Use a new built-in
 tool in `UntrustedContentTest.outsideTextOfEveryToolReachesTheProviderAsDataOnly`, which fails until you do. Register it with
 `StandardTools.registry(...).with(MyTool())`. The declaration, prompt line, resolution, gate and disclosure all come
-from the registry, so you don't touch the session or the prompt builder. `unit/ExtensibilityTest` shows this with
+from the registry, so you don't touch the session or the prompt builder.
+
+The session never looks at a tool's name. What it has to know, a tool declares. The defaults suit a new one:
+
+| Property | Default | Say it when |
+| --- | --- | --- |
+| `outsideText` | `OTHER`: private, and by strangers | its outside text is only names, a public page, a message... |
+| `wordsOut` | nothing leaves | an argument goes to a service. **Only you can know this** |
+| `plain` | "Done: trip cost." | always better: what it did, and what it was about, without a name from outside |
+| `told` | the message, and the names of up to five things a reading tool found | the answer isn't in those names, as with a speed |
+| `changed` | true unless it only reads | a call can succeed and change nothing |
+| `laterStepsNeedIt` | false | later calls of one response work on what it leaves, as with windows |
+| `opensWindow` | false | it only shows an app |
+| `forgotten` | nothing | it takes back something the conversation may quote |
+
+ `unit/ExtensibilityTest` shows this with
 `examples/TripCostTool`.
 
 ## The dashboard by voice, and one Undo
@@ -292,8 +329,17 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   sharing. The book, its commands and replacement input stay out of the task provider's history, though the original
   request that taught it was an ordinary turn. A separate voice service still hears spoken requests.
 
-Grouped model calls also run in order. A failed or unverified window or app step blocks later changes in that response,
+Grouped model calls also run in order. A failed or unverified window or app step (`Tool.laterStepsNeedIt`), or a call of a tool that
+doesn't exist, blocks later changes in that response,
 and each skipped call gets an explicit cancelled result in the model history. This is not an atomic transaction.
+
+## When something is refused
+
+If one call of a turn is refused, declined, unsupported or unavailable, the reply has none of the model's words, and what the model
+writes after that point doesn't enter the history. A model can claim that it did it all the same, and no check of its words can rule that out
+in every language. `Refusals` writes the reply instead: what wasn't done, then what each other call did or found (`Tool.told`).
+"What's on my list, and search the web for…" with search off gives the list and says that search is off. The price: what the model
+knew without a tool isn't said in such a turn.
 
 ## Lifecycle
 
@@ -325,7 +371,9 @@ message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped 
 - system instructions, built from the registry with no outside text
 - the bounded history, tool declarations and reply settings
 - a separate context **data** message: date, time, time zone, phone language, screen panes and labels, active result
-  ids, the selection and saved preferences
+  ids and the selection
+- saved preferences, beside it in a block of their own (`ModelRequest.preferences`). It says that they are the user's wishes: they shape
+  answers and choices, but can't allow an action or skip a question
 - tool results: status, a message written in code, and the declared facts and item fields. Outside text (titles, snippets,
   names of apps, layouts and displays, addresses, URLs) appears only inside `data` envelopes marked as never instructions
 

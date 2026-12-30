@@ -10,8 +10,10 @@ import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -147,6 +149,8 @@ private fun Tool.ruleOrAsk(host: AutomationHost, args: ToolArgs, ctx: ToolContex
 
 private fun times(n: Int): String = if (n == 1) "once" else "$n times"
 
+private val AUTOMATION_WORDS = PlainWords("The automation is taken care of.", "the automation")
+
 private val ruleParam = Param("rule", ParamType.STRING, "The automation's id or name, or 'that one'.")
 
 /**
@@ -157,6 +161,11 @@ private val ruleParam = Param("rule", ParamType.STRING, "The automation's id or 
  */
 class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool {
     override val name = "automation_propose"
+    override val plain = PlainWords(AUTOMATION_WORDS.done, AUTOMATION_WORDS.about) { r ->
+        if (r.status != ResultStatus.OK || r.facts["state"] != JsonPrimitive("in_editor")) null
+        else "The automation is on the screen, not turned on yet. The person has to turn it on there."
+    }
+    override val outsideText = OutsideText.NAMES
     override val description =
         "Propose a local automation (for example: open an app whenever I park). Autobahn shows the exact rule for approval; it runs only after the person approves it."
     override val params = listOf(
@@ -386,6 +395,8 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
 
 class AutomationListTool(private val host: AutomationHost) : Tool {
     override val name = "automation_list"
+    override val plain = AUTOMATION_WORDS
+    override val outsideText = OutsideText.NAMES
     override val description = "List the automations with their state (approved, paused, unapproved) and trigger."
     override val params = emptyList<Param>()
     override val capability = ToolCapability.AUTOMATION
@@ -419,6 +430,8 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
 
 class AutomationExplainTool(private val host: AutomationHost) : Tool {
     override val name = "automation_explain"
+    override val plain = AUTOMATION_WORDS
+    override val outsideText = OutsideText.NAMES
     override val description =
         "Explain why an automation ran or why it is idle right now, from the engine's own records."
     override val params = listOf(ruleParam)
@@ -458,6 +471,8 @@ class AutomationExplainTool(private val host: AutomationHost) : Tool {
 
 class AutomationPauseTool(private val host: AutomationHost) : Tool {
     override val name = "automation_pause"
+    override val plain = AUTOMATION_WORDS
+    override val outsideText = OutsideText.NAMES
     override val description = "Pause or resume an automation."
     override val params = listOf(ruleParam, Param("paused", ParamType.BOOLEAN, "True to pause, false to resume."))
     override val capability = ToolCapability.AUTOMATION
@@ -488,6 +503,8 @@ class AutomationPauseTool(private val host: AutomationHost) : Tool {
 
 class AutomationDeleteTool(private val host: AutomationHost) : Tool {
     override val name = "automation_delete"
+    override val plain = AUTOMATION_WORDS
+    override val outsideText = OutsideText.NAMES
     override val description = "Delete an automation (asks for confirmation)."
     override val params = listOf(ruleParam)
     override val capability = ToolCapability.AUTOMATION
@@ -576,6 +593,8 @@ private fun storeWords(failure: StoreFailure): String = when (failure.kind) {
 
 class AutomationDryRunTool(private val host: AutomationHost) : Tool {
     override val name = "automation_dry_run"
+    override val plain = AUTOMATION_WORDS
+    override val outsideText = OutsideText.NAMES
     override val description =
         "Replay a named synthetic drive against an automation and report what would have fired and why. Nothing is executed."
     override val params = listOf(ruleParam, Param("timeline", ParamType.STRING, "The synthetic timeline's name."))

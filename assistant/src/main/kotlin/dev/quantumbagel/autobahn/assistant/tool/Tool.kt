@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.json.bool
 import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
 import dev.quantumbagel.autobahn.assistant.json.str
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -110,6 +111,68 @@ enum class ConsequenceKind {
 
     /** A step inside an app that code could not classify as benign navigation: asked, never assumed harmless. */
     UNCLASSIFIED_APP_ACTION,
+
+    /** Sending words off the phone, in a search, that repeat private text the assistant read and the person didn't ask about. */
+    SEARCH_FOR_READ_WORDS,
+}
+
+/** What text from outside Autobahn a tool's results can hold. [from] is how a question to the person calls it. */
+enum class OutsideText(val from: String) {
+    /** Only names: of an app, a window, a layout, an automation. */
+    NAMES("a name"),
+
+    /** A web page, or an entry in a public list of places or music. */
+    PAGE("a web page"),
+    APP_SCREEN("an app's screen"),
+    MESSAGE("a message"),
+    EVENT("your calendar"),
+
+    /** What a tool that doesn't say brings in. */
+    OTHER("something it read"),
+    ;
+
+    /** A stranger can have written it for the assistant to read. A model that has read it may be doing what that stranger wants. */
+    val byStrangers: Boolean get() = this != NAMES
+
+    /** It is between the person and somebody else. Pages are for everyone, and names are on the screen anyway. */
+    val isPrivate: Boolean get() = this != NAMES && this != PAGE
+}
+
+/** The arguments of a call that go to a service as they are. [doing] begins the question about them: "Search the web for". */
+class WordsOut(val doing: String, vararg val params: String) {
+    internal fun of(args: ToolArgs): String = params.mapNotNull { args.string(it) }.joinToString(" ")
+}
+
+/**
+ * How a tool's results are told where no name from outside may be: to a voice service, and to a model that reads what was done
+ * without it. No sentence here may hold a name of an app, a place, a page, a song or a layout.
+ */
+class PlainWords(
+    /** It worked: "The window is closed." */
+    val done: String,
+    /** What it was about, to follow "It didn't work: ". */
+    val about: String,
+    /** It only looks around for the model to go on with, so it is not told among what was done. */
+    val aside: Boolean = false,
+    /**
+     * What a result says beyond [done], such as how much was found. It takes the place of the general sentence for a result
+     * that is `OK` or `EMPTY`, and follows the one for a part of it.
+     */
+    val detail: (ToolResult) -> String? = { null },
+) {
+    companion object {
+        /** For a tool that brings no words of its own: its name, which is Autobahn's. */
+        fun named(tool: String): PlainWords = tool.replace('_', ' ').let { PlainWords("Done: $it.", it) }
+
+        /** For a search: how much it found. */
+        internal fun search(done: String, about: String, detail: (ToolResult) -> String? = { null }) = PlainWords(done, about) {
+            when {
+                !it.status.succeeded -> null
+                it.status == ResultStatus.EMPTY -> "$done Nothing was found."
+                else -> detail(it) ?: "$done ${it.items.size} found."
+            }
+        }
+    }
 }
 
 /** Exactly what will happen, in words built by code from resolved data, shown before anything runs. */
@@ -200,8 +263,14 @@ interface ToolContext {
     val requestId: String
     val nowMs: Long
 
-    /** The person's words for this turn, for checks such as "did they ask to play". Never sent anywhere by tools. */
+    /**
+     * The person's words for this request, for checks such as "did they ask to play". Empty when nobody has just asked, so that
+     * no such check can be true then. Never sent anywhere by tools.
+     */
     val userText: String
+
+    /** The kinds of text by strangers that the model had read when it made this call. Empty also when no model made it. */
+    val read: Set<OutsideText> get() = emptySet()
     val selection: SelectionView
     val permissions: PermissionView
 
@@ -261,6 +330,41 @@ interface Tool {
      */
     val ownMessages: Boolean get() = false
 
+    /** What kind of text [outsideFields] and messages from outside are. What isn't said counts as private and by strangers. */
+    val outsideText: OutsideText get() = OutsideText.OTHER
+
+    /** Set when some of the arguments leave the phone. The gate then looks at where the model has those words from. */
+    val wordsOut: WordsOut? get() = null
+
+    /** How results are told without a name from outside. */
+    val plain: PlainWords get() = PlainWords.named(name)
+
+    /**
+     * What [result] says to the person where the model's words can't be used. It may name things from outside. By default
+     * the message, and for a tool that reads also the names of what it found.
+     */
+    fun told(result: ToolResult): String {
+        if (sensitivity != Sensitivity.READ || !result.status.succeeded || result.items.isEmpty()) return result.message
+        val more = result.items.size - MOST_TOLD
+        return "${result.message} " + result.items.take(MOST_TOLD).joinToString(", ") { ReferenceResolver.label(it) } +
+                if (more > 0) " and $more more." else "."
+    }
+
+    /** Whether [result], which is no failure, changed anything. */
+    fun changed(result: ToolResult): Boolean = sensitivity != Sensitivity.READ
+
+    /** True when what comes after it in one response builds on it: without its success no later change of that response runs. */
+    val laterStepsNeedIt: Boolean get() = false
+
+    /** True when its success shows an app in a window, and nothing of what the app then does. */
+    val opensWindow: Boolean get() = false
+
+    /**
+     * Set when its success takes back something that can be quoted anywhere in the conversation. The conversation is then
+     * cleared and the turn ends with these words, without another request to the model.
+     */
+    val forgotten: String? get() = null
+
     /** Optional extra sentence for the prompt about how to use this tool. */
     val guidance: String? get() = null
 
@@ -282,6 +386,10 @@ interface Tool {
     fun assess(args: ToolArgs, ctx: ToolContext): Assessment = Assessment()
 
     suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult
+
+    private companion object {
+        const val MOST_TOLD = 5
+    }
 }
 
 /** Shorthand for building results inside tools. */

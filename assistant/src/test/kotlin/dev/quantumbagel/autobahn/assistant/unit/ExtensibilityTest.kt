@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.examples.TripCostTool
 import dev.quantumbagel.autobahn.assistant.prompt.PromptBuilder
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.PlainResults
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
@@ -54,6 +55,7 @@ class ExtensibilityTest {
         val result = out.exec("trip_cost").result
         assertEquals(ResultStatus.OK, result.status)
         assertEquals(JsonPrimitive(true), result.facts["distance_from_trip"])
+        assertEquals("told without its details, it still says what it was", listOf("Done: trip cost."), PlainResults.of(out.executions))
     }
 
     @Test

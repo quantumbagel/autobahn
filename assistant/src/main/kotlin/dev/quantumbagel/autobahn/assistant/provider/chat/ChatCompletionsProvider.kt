@@ -88,8 +88,8 @@ class ChatCompletionsConfig(
  * Synthetic protocol fixtures live in `src/test/resources/provider/`. The tablet's multi-step check covered Gemini;
  * other providers still need live interoperability checks.
  *
- * The context (screen, selection, preferences) goes in its own user-role message as JSON data right before the newest
- * user message; it is never merged into the system instructions.
+ * The context (screen, selection) goes in its own user-role message as JSON data right before the newest user message; it
+ * is never merged into the system instructions. The saved preferences are a second object in that message.
  *
  * Gemini puts `extra_content.google.thought_signature` on tool calls and answers HTTP 400 when a later request repeats
  * the call without it. That one field goes back unchanged, only to the endpoint and model that sent it; anything else in
@@ -134,7 +134,12 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
             if (i == lastUser) {
                 val context = AssistantJson.encodeToString(
                     JsonElement.serializer(),
-                    obj("autobahn_context_data" to request.context)
+                    JsonObject(
+                        listOfNotNull(
+                            "autobahn_context_data" to request.context,
+                            request.preferences?.let { "saved_preferences" to it },
+                        ).toMap(),
+                    ),
                 )
                 messages += obj("role" to "user", "content" to context)
             }

@@ -18,8 +18,10 @@ import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -98,6 +100,18 @@ class AppActionTool(
     private val metrics: AssistantMetrics? = null,
 ) : Tool, LifecycleAware {
     override val name = "app_action"
+    override val plain = PlainWords("The app was used.", "using the app") { r ->
+        val steps = (r.facts["steps"] as? JsonArray)?.size
+        when {
+            r.status == ResultStatus.EMPTY -> "No action was taken inside the app."
+            steps == null -> null
+            steps > 0 -> "${(r.facts["observed_successes"] as? JsonPrimitive)?.content ?: 0} of $steps steps in the app worked."
+            r.status == ResultStatus.OK -> "I checked the app. No action was taken inside it."
+            else -> null
+        }
+    }
+    override val outsideText = OutsideText.APP_SCREEN
+    override val laterStepsNeedIt = true
     override val description =
         "Operate an app in a pane: inspect starts a run, act uses one control and returns the updated screen, finish ends the run. Use only actions listed on the latest node. For search, click search if needed, then type into the editable field, not the button. Submit only when requested or needed for search. Verify the requested outcome before finishing; a changed screen alone is not proof."
     override val params = listOf(
@@ -139,6 +153,9 @@ class AppActionTool(
 
     /** Only the app's present screen is worth reading; an earlier one would be acted on by mistake. */
     override val latestOnly = true
+
+    /** Looking at the app changes nothing in it. */
+    override fun changed(result: ToolResult): Boolean = (result.facts["steps"] as? JsonArray)?.isNotEmpty() == true
 
     private class Step(val n: Int, val action: String, val node: String?, val observed: Boolean)
 
@@ -301,7 +318,7 @@ class AppActionTool(
         // Also where the app was gone before it could show what it took.
         if (kind == UiActionKind.TYPE && outcome != ActOutcome.Stale && outcome !is ActOutcome.Refused) {
             current.typed = text
-            if (!InAppActions.dictated(text, ctx.userText)) unsaid += current.binding.packageName
+            if (!ctx.dictated(text)) unsaid += current.binding.packageName
         }
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(current))
         when (outcome) {

@@ -58,5 +58,10 @@ Nothing has been released yet. The first version will be 0.1.0.
   words you didn't say.
 - The assistant asks before it forgets something you had it remember, and says when something new would replace it. It also asks before it
   types over text you have already written in an app.
+- If one part of what you ask is refused or turned off, the assistant still tells you the rest. "What's on my screen, and search the web
+  for…" without web search answers the first and says that search isn't set up.
+- After reading a web page or an app's screen, the assistant asks before a search repeats something private from an app or from what it
+  remembers about you. It doesn't ask if you said the words or asked it to look that up. **When to ask** has a switch for it.
+- What you have the assistant remember, such as "always use metric", now counts as your wish. It was sent as text to ignore.
 - A yes to deleting an automation deletes the one named in the question, even if your automations changed in the meantime.
 - When an app doesn't appear in its window, telling the assistant to try again now starts it again, on the phone and in the car.

@@ -1,0 +1,481 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.session
+
+import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
+import dev.quantumbagel.autobahn.assistant.gate.Asker
+import dev.quantumbagel.autobahn.assistant.gate.Gate
+import dev.quantumbagel.autobahn.assistant.gate.GateStage
+import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
+import dev.quantumbagel.autobahn.assistant.gate.Provenance
+import dev.quantumbagel.autobahn.assistant.json.AssistantJson
+import dev.quantumbagel.autobahn.assistant.json.canonical
+import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
+import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.metrics.Histogram
+import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
+import dev.quantumbagel.autobahn.assistant.select.Resolution
+import dev.quantumbagel.autobahn.assistant.select.SelectedBy
+import dev.quantumbagel.autobahn.assistant.select.Selection
+import dev.quantumbagel.autobahn.assistant.select.SelectionContext
+import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tool.Assessment
+import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
+import dev.quantumbagel.autobahn.assistant.tool.Consequence
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
+import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PermissionView
+import dev.quantumbagel.autobahn.assistant.tool.RefKind
+import dev.quantumbagel.autobahn.assistant.tool.Resolved
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Tool
+import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
+import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
+import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRecorder
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * One thing somebody wants done, with every tool call it takes and what came of them. A turn has one, and so has a call that
+ * no turn makes.
+ */
+internal class Errand(
+    /** Tells one request from another: for undo, and for a yes that covers more steps. */
+    val id: Long,
+    /** What the ids of its calls begin with in `:core`, so that they are unique across requests, sessions and restarts. */
+    private val requestPrefix: String,
+    /** What the person said for it. Empty when nobody said anything. */
+    val words: String,
+    val selection: SelectionContext,
+    val resolver: ReferenceResolver,
+    private val clock: Clock,
+    /** Set when the person asked for something that must not start to play. */
+    val quiet: PlaybackWatch? = null,
+    /** An app to place has to be given by its exact id. */
+    val exactApps: Boolean = false,
+    /** False once it was stopped, ended or replaced. Nothing may be done for it then. */
+    val isCurrent: () -> Boolean,
+) {
+    val recorder = WorkflowRecorder()
+    val executions = ArrayList<ToolExecution>()
+
+    /** Calls whose change took effect before the tool returned: id -> (tool, message, facts). */
+    val committed = LinkedHashMap<String, Triple<String, String, Map<String, JsonElement>>>()
+
+    /** What the model had been given when it chose the calls that come now. */
+    var given: Lazy<Provenance>? = null
+
+    /** The changes that were made, by tool and arguments. */
+    val done = HashSet<String>()
+
+    /** Words the person agreed to send off the phone. */
+    val agreed = HashSet<String>()
+
+    /** Provider call id -> (name + arguments, the id Autobahn gave it). */
+    private val seen = HashMap<String, Pair<String, String>>()
+
+    /** Call id -> the key of its `:core` request id. */
+    private val requestKeys = HashMap<String, String>()
+
+    fun requestId(callId: String): String = "$requestPrefix-${requestKeys[callId] ?: callId}"
+
+    /**
+     * The ids a round's calls carry in history and in `:core`'s request ids. The provider's id is kept when it is
+     * present and new in this errand. A blank id, or one already used for a different call (some servers
+     * send `""` or repeat `call_0`), gets Autobahn's own id by round and position, so two edits never share a request id
+     * and `:core` never replays the first as the second. The same id for the same call again (a true replay) keeps
+     * the first call's request key, so `:core` still applies it only once. `:core` remembers only recent request ids
+     * (the last 256 in memory, committed ones of the last 50 revisions across a restart), so uniqueness, not memory,
+     * is what this relies on: [requestPrefix] makes every key distinct.
+     */
+    fun withIds(round: Int, calls: List<ToolCallRequest>): List<ToolCallRequest> = calls.mapIndexed { index, call ->
+        val provided = call.id.trim()
+        val content = call.name + "\u0000" + call.argumentsJson
+        val own = "dr-r$round-i$index"
+        val before = seen[provided]
+        when {
+            provided.isEmpty() -> {
+                requestKeys[own] = own
+                call.copy(id = own)
+            }
+
+            before == null -> {
+                seen[provided] = content to provided
+                requestKeys[provided] = provided
+                call
+            }
+
+            else -> {
+                // Unique in history either way; the request key says whether `:core` sees one call or two.
+                requestKeys[own] = if (before.first == content) requestKeys.getValue(before.second) else own
+                call.copy(id = own)
+            }
+        }
+    }
+
+    /** The questions the person is being asked for it now. While there are any, its clocks stand still. */
+    private val asking = MutableStateFlow(0)
+
+    /** Runs [block] as time the person spends answering, which no work bound counts. */
+    suspend fun <T> answering(block: suspend () -> T): T {
+        asking.value++
+        try {
+            return block()
+        } finally {
+            asking.value--
+        }
+    }
+
+    /**
+     * Returns when [budgetMs] of working time has passed: time while the person is being asked is not counted.
+     * Each working stretch is a coroutine timeout (virtual in tests); a stretch cut short by a confirmation is charged by
+     * the clock.
+     */
+    suspend fun spendWorkingTime(budgetMs: Long) {
+        var left = budgetMs
+        while (true) {
+            asking.first { it == 0 }
+            val from = clock.nowMillis()
+            withTimeoutOrNull(left) { asking.first { it > 0 } } ?: return
+            left -= (clock.nowMillis() - from).coerceAtLeast(0)
+            if (left <= 0) return
+        }
+    }
+
+    /** [block] bounded by [budgetMs] of working time (see [spendWorkingTime]); null when the bound was reached. */
+    suspend fun <T : Any> withinWorkingTime(budgetMs: Long, block: suspend () -> T): T? = coroutineScope {
+        var timedOut = false
+        val work = async { block() }
+        val watchdog = launch {
+            spendWorkingTime(budgetMs)
+            timedOut = true
+            work.cancel(CancellationException("the tool did not finish in time"))
+        }
+        try {
+            work.await()
+        } catch (e: CancellationException) {
+            if (!timedOut) throw e
+            ensureActive()
+            null
+        } finally {
+            watchdog.cancel()
+        }
+    }
+}
+
+/**
+ * Runs tool calls, whoever wants them: read, resolve, drop repeats, ask the gate, execute, look at what happened, record it.
+ * It knows nothing of turns, of the model or of the conversation's history, so what is scheduled goes the same way as what a
+ * turn asks for.
+ */
+internal class ToolRunner(
+    private val registry: ToolRegistry,
+    private val gate: Gate,
+    private val permissions: PermissionView,
+    private val dashboard: DashboardHost?,
+    private val clock: Clock,
+    private val metrics: AssistantMetrics,
+    private val limits: SessionLimits,
+    /** Hears of every call as it finishes. */
+    private val onExecution: (ToolExecution) -> Unit,
+) {
+    private var results = 0L
+
+    suspend fun run(errand: Errand, by: Asker, call: ToolCallRequest): ToolExecution {
+        val execution = quietly(errand, by, call)
+        if (by != Asker.WORKFLOW) errand.recorder.after(execution, screenFor(execution.definition))
+        errand.executions += execution
+        onExecution(execution)
+        return execution
+    }
+
+    /** The layout, for a tool that changes it or works in it. */
+    private fun screenFor(tool: Tool?): ScreenView? =
+        if (tool?.capability == ToolCapability.LAYOUT || tool?.capability == ToolCapability.APP_CONTROL) dashboard?.view() else null
+
+    fun shownApps(): Set<String> =
+        dashboard?.editor?.live?.layout?.panes?.mapNotNull { (it.content as? PaneContent.App)?.packageName }?.toSet().orEmpty()
+
+    /** Runs [call] and, where nothing may play, checks that nothing began to. */
+    private suspend fun quietly(errand: Errand, by: Asker, call: ToolCallRequest): ToolExecution {
+        val quiet = errand.quiet ?: return attempt(errand, by, call)
+        quiet.before(shownApps())
+        val execution = attempt(errand, by, call)
+        val tool = execution.definition ?: return execution
+        if (tool.sensitivity == Sensitivity.READ || execution.blockedAt != null) return execution
+        val operated = (execution.result.facts["app"] as? JsonPrimitive)?.content
+            ?.takeIf { tool.capability == ToolCapability.APP_CONTROL }
+        val note = quiet.after(shownApps() + setOfNotNull(operated), operated) ?: return execution
+        val result = execution.result
+        return execution.copy(
+            result = result.copy(
+                message = "${result.message} ${note.sentence}",
+                status = if (note.started && result.status.succeeded) ResultStatus.PARTIAL else result.status,
+                facts = result.facts + mapOf(
+                    "playback_started" to if (note.started) JsonPrimitive(true) else JsonNull,
+                    "playback_paused" to JsonPrimitive(note.paused),
+                ),
+            ),
+        )
+    }
+
+    private suspend fun attempt(errand: Errand, by: Asker, request: ToolCallRequest): ToolExecution {
+        metrics.count(Counter.TOOL_CALLS)
+        val call = Call(errand, by, request)
+        val tool = call.tool ?: return call.ended(
+            ResultStatus.ERROR, "That isn't something I can do. Nothing was done.",
+            facts = mapOf("unknown_tool" to JsonPrimitive(request.name)),
+        )
+        val raw = call.arguments
+        if (raw == null) {
+            metrics.count(Counter.MALFORMED_TOOL_CALLS)
+            return call.ended(ResultStatus.ERROR, "I couldn't read that request. Nothing was done.")
+        }
+        problem(tool, raw)?.let {
+            metrics.count(Counter.MALFORMED_TOOL_CALLS)
+            return call.ended(
+                ResultStatus.ERROR, "I couldn't use that request. Nothing was done.", facts = mapOf("problem" to JsonPrimitive(it)),
+            )
+        }
+        val resolved = LinkedHashMap<String, Resolved>()
+        unresolved(call, tool, raw, resolved)?.let { return it }
+        val args = ToolArgs(raw, resolved)
+        val key = tool.name + AssistantJson.encodeToString(JsonElement.serializer(), canonical(raw))
+        if (tool.sensitivity != Sensitivity.READ && !tool.repeatable && key in errand.done) {
+            metrics.count(Counter.DUPLICATES_SUPPRESSED)
+            return call.ended(ResultStatus.DUPLICATE, "That was already done, so I didn't repeat it.")
+        }
+        blocked(call, tool, args)?.let { return it }
+        if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
+        if (by != Asker.WORKFLOW) errand.recorder.before(tool.name, args, screenFor(tool))
+        val result = execute(call, tool, args)
+        if (tool.sensitivity != Sensitivity.READ) {
+            if (result.status.succeeded) errand.done += key
+            val took = result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL
+            if (took && tool.changed(result) && call.callId !in errand.committed) changed(errand, result)
+        }
+        record(errand.selection, result)
+        return ToolExecution(call.callId, tool.name, raw, result, definition = tool)
+    }
+
+    /** Required parameters present, types and allowed values respected. Null when fine. */
+    private fun problem(tool: Tool, args: JsonObject): String? {
+        for (p in tool.params) {
+            val v = args[p.name]
+            if (v == null || v is JsonNull) {
+                if (p.required) return "Missing '${p.name}'."
+                continue
+            }
+            val prim =
+                v as? JsonPrimitive ?: return "'${p.name}' must be a ${p.type.schema}."
+            val ok = when (p.type) {
+                ParamType.STRING -> true
+                ParamType.INTEGER -> prim.content.toLongOrNull() != null
+                ParamType.NUMBER -> prim.content.toDoubleOrNull() != null
+                ParamType.BOOLEAN -> prim.content.lowercase() in setOf("true", "false")
+            }
+            if (!ok) return "'${p.name}' must be a ${p.type.schema}."
+            if (p.allowed.isNotEmpty() && prim.content.lowercase() !in p.allowed) {
+                return "'${p.name}' must be one of ${p.allowed.joinToString()}."
+            }
+        }
+        return null
+    }
+
+    /** Puts what the call's references mean into [resolved]. Returns the end of the call when one can't be told. */
+    private fun unresolved(call: Call, tool: Tool, raw: JsonObject, resolved: MutableMap<String, Resolved>): ToolExecution? {
+        val errand = call.errand
+        var anchor: PaneId? = null
+        for (p in tool.params) {
+            if (p.ref == RefKind.NONE) continue
+            val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
+            when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
+                is Resolution.Ok -> {
+                    val value = r.value
+                    // The conversational resolver folds case. Direct placement must match the installed ID exactly.
+                    if (errand.exactApps && p.ref == RefKind.CONTENT) {
+                        val app = (value as? Resolved.Content)?.content as? PaneContent.App
+                        if (app == null || text != "app:${app.packageName}") {
+                            return call.ended(ResultStatus.REJECTED, "No exact app match.")
+                        }
+                    }
+                    resolved[p.name] = value
+                    if (value is Resolved.Pane) anchor = value.pane
+                    if (value is Resolved.Item) {
+                        errand.selection.select(Selection.Item(value.set.resultId, value.item.id), SelectedBy.VOICE)
+                    }
+                }
+
+                is Resolution.NeedsClarification -> return call.ended(
+                    ResultStatus.NEEDS_CLARIFICATION, r.question, r.candidates, r.stale, outsideWords = r.outsideWords,
+                )
+
+                is Resolution.Invalid -> return call.ended(ResultStatus.REJECTED, r.reason)
+            }
+        }
+        return null
+    }
+
+    /** Asks the gate, and through it the person. Returns the end of the call when it may not run. */
+    private suspend fun blocked(call: Call, tool: Tool, args: ToolArgs): ToolExecution? {
+        val errand = call.errand
+        val assessment = tool.assess(args, call)
+        val out = tool.wordsOut
+        val leaving = out?.of(args).orEmpty()
+        val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
+        // Any check may ask the person something: to allow an app, or to confirm.
+        val verdict = errand.answering { gate.check(tool, assessment.asking(question), errand.id, call.by) }
+        if (verdict is GateVerdict.Blocked) {
+            return call.ended(verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage)
+        }
+        if (question != null) errand.agreed += Provenance.telling(leaving)
+        return null
+    }
+
+    /** With [question] too: by itself, or as part of what the call asks anyway. */
+    private fun Assessment.asking(question: Consequence?): Assessment = when {
+        question == null -> this
+        else -> copy(consequence = consequence?.let { it.copy(also = it.also + question.kind) } ?: question)
+    }
+
+    private suspend fun execute(call: Call, tool: Tool, args: ToolArgs): ToolResult {
+        val errand = call.errand
+        val startedAt = clock.nowMillis()
+
+        // A tool that finishes after its task ended (it ignored cancellation) has its result dropped and counted here.
+        suspend fun run(): ToolResult = tool.execute(args, call).also {
+            if (!errand.isCurrent()) {
+                metrics.count(Counter.LATE_TOOL_RESULTS_DROPPED)
+                throw CancellationException("tool result arrived after the task ended")
+            }
+        }
+
+        val result = try {
+            errand.withinWorkingTime(limits.toolTimeoutMs) { run() }
+                ?: call.plain(ResultStatus.ERROR, "That took too long. Nothing more will be done.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            call.plain(ResultStatus.ERROR, "That didn't work. Nothing more was done.")
+        }
+        if (!errand.isCurrent()) throw CancellationException("the task ended while the tool ran")
+        measure(tool, result, clock.nowMillis() - startedAt)
+        return result
+    }
+
+    private fun measure(tool: Tool, result: ToolResult, elapsedMs: Long) {
+        metrics.record(Histogram.TOOL_LATENCY_MS, elapsedMs)
+        if (tool.capability in SEARCHES) metrics.record(Histogram.SEARCH_LATENCY_MS, elapsedMs)
+        if (tool.sensitivity == Sensitivity.READ || result.status == ResultStatus.DECLINED) return
+        metrics.count(
+            when {
+                result.status.succeeded -> Counter.ACTION_SUCCESS
+                result.status == ResultStatus.PARTIAL -> Counter.ACTION_PARTIAL
+                result.status == ResultStatus.UNSUPPORTED -> Counter.ACTION_UNSUPPORTED
+                else -> Counter.ACTION_FAILURE
+            },
+        )
+    }
+
+    private fun changed(errand: Errand, result: ToolResult) =
+        registry.all.filterIsInstance<ChangeAware>().forEach { it.onChanged(errand.id, result) }
+
+    private fun record(selection: SelectionContext, result: ToolResult) {
+        val set = selection.record(result)
+        val pick = result.select ?: return
+        val target = set?.takeIf { it.item(pick) != null }
+            ?: selection.activeSet?.takeIf { it.item(pick) != null }
+            ?: return
+        selection.select(Selection.Item(target.resultId, pick), SelectedBy.TOOL)
+    }
+
+    /** One call of [errand], as the tool sees it. */
+    private inner class Call(val errand: Errand, val by: Asker, private val request: ToolCallRequest) : ToolContext {
+        val tool: Tool? = registry[request.name]
+
+        /** Null when they are no JSON object. */
+        val arguments: JsonObject? = runCatching {
+            AssistantJson.parseToJsonElement(request.argumentsJson.ifBlank { "{}" }) as? JsonObject
+        }.getOrNull()
+
+        /** Only a model has read anything that could be behind the call. */
+        val given: Provenance? get() = if (by == Asker.TURN) errand.given?.value else null
+
+        override val callId: String = request.id
+        override val requestId: String = errand.requestId(request.id)
+        override val nowMs: Long get() = clock.nowMillis()
+        override val userText: String get() = if (by == Asker.SCHEDULED) "" else errand.words
+        override val read: Set<OutsideText> get() = given?.strangers.orEmpty()
+        override val selection: SelectionView get() = errand.selection
+        override val permissions: PermissionView get() = this@ToolRunner.permissions
+
+        override fun newResultId(): String = "res-${++results}"
+
+        override fun isCurrent(): Boolean = errand.isCurrent()
+
+        override suspend fun confirm(consequence: Consequence): Boolean =
+            errand.answering { gate.confirm(request.name, consequence, errand.id) }
+
+        override fun committed(message: String, facts: Map<String, JsonElement>) {
+            // In effect whatever becomes of the task, so that "undo that" covers it too.
+            changed(errand, plain(ResultStatus.OK, message, facts = facts))
+            if (errand.isCurrent()) errand.committed[callId] = Triple(request.name, message, facts)
+        }
+
+        fun plain(
+            status: ResultStatus,
+            message: String,
+            candidates: List<Candidate> = emptyList(),
+            stale: Boolean = false,
+            drivingCode: String? = null,
+            facts: Map<String, JsonElement> = emptyMap(),
+            outsideWords: Boolean = false,
+        ): ToolResult = ToolResult(
+            newResultId(), request.name, status, message, nowMs, verified = status != ResultStatus.ERROR,
+            facts = buildMap {
+                putAll(facts)
+                if (stale) put("stale", JsonPrimitive(true))
+                if (drivingCode != null) put("driving_code", JsonPrimitive(drivingCode))
+            },
+            clarification = candidates,
+            outsideWords = outsideWords,
+        )
+
+        /** The call ends here, before the tool ran. */
+        fun ended(
+            status: ResultStatus,
+            message: String,
+            candidates: List<Candidate> = emptyList(),
+            stale: Boolean = false,
+            drivingCode: String? = null,
+            facts: Map<String, JsonElement> = emptyMap(),
+            outsideWords: Boolean = false,
+            blockedAt: GateStage? = null,
+        ) = ToolExecution(
+            callId, request.name, arguments.takeIf { tool != null }, plain(status, message, candidates, stale, drivingCode, facts, outsideWords), blockedAt, tool,
+        )
+    }
+
+    private companion object {
+        val SEARCHES = setOf(ToolCapability.WEB_SEARCH, ToolCapability.PLACES, ToolCapability.MEDIA_CATALOG)
+    }
+}

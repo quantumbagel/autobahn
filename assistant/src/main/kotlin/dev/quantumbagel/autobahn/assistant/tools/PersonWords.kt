@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
+import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+
 // What the person's own words ask for, decided in code, never by the model. Every check here is narrow on purpose: words
 // it does not know mean "not asked", which costs one question, never an action nobody wanted. English first, with the
 // plain forms of German, French, Spanish, Italian, Portuguese and Dutch.
@@ -9,6 +12,33 @@ private fun plain(text: String): String = text.replace('\u2019', '\'')
 
 private fun words(vararg alternatives: String): Regex =
     Regex("(?<![\\p{L}\\p{N}])(${alternatives.joinToString("|")})(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+
+/** Whether words are the person's own: the one comparison behind every "did they say that". */
+object PersonWords {
+    private val WORD = Regex("[\\p{L}\\p{N}']+")
+
+    /** The words of [text], in lower case. */
+    fun of(text: String?): List<String> =
+        text?.let { t -> WORD.findAll(plain(t.lowercase())).map { it.value }.toList() }.orEmpty()
+
+    /** Every word of [text] is one the [person] used, in whatever order. */
+    fun said(text: String?, person: String): Boolean {
+        val t = of(text)
+        return t.isNotEmpty() && of(person).containsAll(t)
+    }
+
+    /** [text] is what the [person] said, word for word. */
+    fun dictated(text: String?, person: String): Boolean {
+        val t = of(text)
+        return t.isNotEmpty() && of(person).windowed(t.size).any { it == t }
+    }
+}
+
+/** Every word of [text] is one the person used in this request. False when nobody has just asked. */
+fun ToolContext.said(text: String?): Boolean = PersonWords.said(text, userText)
+
+/** The person said [text] in this request, word for word. */
+fun ToolContext.dictated(text: String?): Boolean = PersonWords.dictated(text, userText)
 
 /** Whether the person's own words ask to start playback, or ask that nothing plays. */
 object PlayIntent {
@@ -69,4 +99,46 @@ object NavigationIntent {
 
     fun asked(text: String): Boolean =
         plain(text).let { ASKED.containsMatchIn(it) && !NEGATED.containsMatchIn(it) }
+}
+
+/** Whether the person's own words ask to look something up that was read before, and what kind of text they mean. */
+object LookupIntent {
+    private val ASKED = words(
+        "search", "look(ing)? ([\\p{L}']+ ){0,4}?up", "google", "find out", "find (me )?(more|something|anything)",
+        "(more|anything|something|news) (about|on)", "tell me more",
+        "suche?", "finde? ([\\p{L}]+ ){0,3}?heraus", "schlage? ([\\p{L}]+ ){0,3}?nach", "mehr (über|zu|davon|dazu|darüber)",
+        "cherche[rz]?", "recherche[rz]?", "en savoir plus", "busca(r|me)?", "averigua(r)?", "más (sobre|información)",
+        "cerca(re|mi)?", "più (su|informazioni)", "pesquis(a|ar|e)", "procur(a|ar|e)", "mais sobre", "zoek(en)?", "meer over",
+    )
+
+    /** What was just read: "about that", "look it up". Not every "that", and not "for this weekend". */
+    private val POINTS = words(
+        "(about|for|on|up|google) (that|this|it|them|him|her|those|these)" +
+                "(?! (morning|afternoon|evening|night|week|weekend|month|year|spring|summer|fall|autumn|winter)\\b)",
+        "(that|this|it|them|him|her|those|these) up", "tell me more",
+        "davon", "dazu", "darüber", "danach", "(nach|über) (ihn|ihm|sie|ihr|ihnen|diese[mnrs]?)", "sur (ça|cela|lui|elle|eux)",
+        "sobre (eso|esto|él|ella|ellos|isso|isto|ele|ela)", "su (questo|quello|di lui|di lei|di loro)", "(daar|hier)(over|naar)",
+    )
+    private const val THE = "(the|this|that|these|those|my|his|her|their|last|[\\p{L}]+'s) ([\\p{L}']+ )?"
+    private val NAMED = mapOf(
+        OutsideText.APP_SCREEN to words(
+            "$THE(screen|song|track|artist|band|singer|album|video|post)", "what'?s (playing|on)",
+            "bildschirm", "écran", "pantalla", "schermo", "tela", "scherm",
+        ),
+        OutsideText.MESSAGE to words(
+            "$THE(messages?|texts?|chat)", "(wrote|mentioned|sent me)",
+            "nachricht(en)?", "geschrieben", "mensajes?", "messaggi(o)?", "mensage(m|ns)", "berichten?",
+        ),
+        OutsideText.EVENT to words(
+            "$THE(calendar|meetings?|appointments?|events?)", "kalender", "termine?", "calendrier", "rendez-vous", "calendario",
+            "appuntament[oi]", "calendário", "afspraa?k(en)?",
+        ),
+    )
+
+    /** The kinds of text the person wants looked up. [latest] is what they would mean by "that". */
+    fun about(text: String, latest: OutsideText?): Set<OutsideText> {
+        val t = plain(text)
+        if (!ASKED.containsMatchIn(t)) return emptySet()
+        return NAMED.filterValues { it.containsMatchIn(t) }.keys + setOfNotNull(latest.takeIf { POINTS.containsMatchIn(t) })
+    }
 }

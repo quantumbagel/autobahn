@@ -13,8 +13,10 @@ import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.tool.Availability
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
+import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -25,6 +27,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.dayWord
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -129,6 +132,9 @@ object PlaceHours {
 /** Current web results: title, URL, snippet and time, with sources. Page text is untrusted data. */
 class WebSearchTool(private val port: WebSearchPort) : Tool {
     override val name = "web_search"
+    override val plain = PlainWords.search("The web was searched.", "searching the web")
+    override val outsideText = OutsideText.PAGE
+    override val wordsOut = WordsOut("Search the web for", "query")
     override val description =
         "Search the web for current information. Returns result items with title, URL, snippet and publication time, plus sources."
     override val params = listOf(
@@ -192,6 +198,9 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
  */
 class PlacesSearchTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "places_search"
+    override val plain = PlainWords.search("Places were searched.", "searching for places")
+    override val outsideText = OutsideText.PAGE
+    override val wordsOut = WordsOut("Search for places:", "query", "near")
     override val description =
         "Find places (parks, gardens, shops, restaurants...) with address, optional coordinates, structured opening hours per weekday and a source link. With open_on, Autobahn keeps only places whose hours show them open that day and lists places with unknown hours separately."
     override val params = listOf(
@@ -298,6 +307,8 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
 /** Reuse the selected result, including split shifts, without sending another query or changing the list. */
 class PlaceHoursTool(private val today: Today) : Tool {
     override val name = "place_hours"
+    override val plain = PlainWords("The opening hours were looked up.", "looking up opening hours")
+    override val outsideText = OutsideText.PAGE
     override val description = "Read one place result’s regular local hours, including breaks. Does not check holiday exceptions."
     override val params = listOf(
         Param("place", ParamType.STRING, "A result reference, for example that one or the second one.", ref = RefKind.ITEM),
@@ -336,6 +347,8 @@ class PlaceHoursTool(private val today: Today) : Tool {
 /** Compares the places of a result set by their structured hours on one day, in code. */
 class PlacesCompareTool(private val today: Today) : Tool {
     override val name = "places_compare"
+    override val plain = PlainWords("The places were compared.", "comparing the places")
+    override val outsideText = OutsideText.PAGE
     override val description =
         "Compare the places of the current place results by their structured opening hours on one day (which closes latest, which opens earliest). The answer is computed by Autobahn; the winner becomes the selection."
     override val params = listOf(

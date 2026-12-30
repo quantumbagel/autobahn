@@ -283,6 +283,10 @@ for all at once. It leaves out the question and nothing else: the assistant stil
   questions are never operated. An imported automation waits for your approval.
 - **Words you didn't say:** if the assistant typed something in an app that wasn't in your own words, it asks before it sends
   or calls there. This way a message or web page it has read can't have something sent in your name.
+- **Searches with words you didn't say:** after it has read a web page, a message or an app's screen, a search that repeats private text
+  asks first. Private is what it read in an app, and what you had it remember. It doesn't ask if you said the words, or asked it to look
+  that up. This stops a page or a message from sending your data out in a search. It compares words, so it can't recognize private text in
+  other words, and it lets a single word pass.
 - **A locked phone:** while the phone is locked or its screen is off, it asks about everything, because anyone in the car could
   be talking. **Also while the phone is locked** turns this off.
 - **New apps without a question:** the assistant may then use any app your request needs. **Control this app** and **Share its
