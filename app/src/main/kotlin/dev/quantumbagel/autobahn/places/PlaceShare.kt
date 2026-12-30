@@ -214,14 +214,14 @@ private fun FoundPlace(found: Place, container: AppContainer, say: (message: Int
     }
 
     fun keep(kept: Place, sure: Boolean = false) {
-        if (!sure && PlacesService.conflict(places, null, kept) is PlaceConflict.Replaces) {
+        if (!sure && PlacesService.conflict(places, kept) is PlaceConflict.Replaces) {
             replacing = kept
             return
         }
         busy = true
         failed = false
         scope.launch {
-            val stored = service.store(kept, kept)
+            val stored = service.store(kept)
             busy = false
             replacing = null
             failed = !stored
@@ -253,7 +253,7 @@ private fun FoundPlace(found: Place, container: AppContainer, say: (message: Int
                 null -> stringResource(R.string.place_replace_named, new.label)
             }
             Title(question, close, back)
-            (PlacesService.conflict(places, null, new) as? PlaceConflict.Replaces)?.places.orEmpty().forEach {
+            (PlacesService.conflict(places, new) as? PlaceConflict.Replaces)?.places.orEmpty().forEach {
                 Body(listOfNotNull(it.label, it.address).joinToString(", "), muted = true)
             }
             PrimaryButton(stringResource(R.string.place_replace_confirm), { keep(new, sure = true) }, wide, !busy)
@@ -275,7 +275,7 @@ private fun FoundPlace(found: Place, container: AppContainer, say: (message: Int
             place.address?.let { Body(it, muted = true) }
             // Until the list was read, nobody can say what this would replace.
             val ready = !busy && label != null && state != null
-            val full = PlacesService.conflict(places, null, place) == PlaceConflict.Full
+            val full = PlacesService.conflict(places, place) == PlaceConflict.Full
             if (full) Body(stringResource(R.string.place_full))
             PrimaryButton(stringResource(R.string.places_save), { keep(place) }, wide, ready && !full)
             Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {

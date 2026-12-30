@@ -20,7 +20,7 @@ interface AutomationPorts {
     /** Whether media access is on; null when that is not known yet. */
     fun musicAllowed(): Boolean?
 
-    /** "Where to?"'s own Go on [display], else on the car's while there is one. A running route is not replaced. */
+    /** The same "go there" as a shared place's, on [display], else on the car's while there is one. A running route is not replaced. */
     suspend fun navigate(place: String, display: TalkSurfaceKind?): NavOutcome?
 
     /** Whether an app here can start a route; null when that is not known yet. */

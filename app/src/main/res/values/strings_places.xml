@@ -1,30 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Where a place or a route went, and which map app takes it. -->
+<!-- Places, and where a route to one went. -->
 <resources>
-    <!-- "Where to?" -->
+    <!-- Going to a place, and keeping it. -->
     <string name="places_no_app">No navigation app found. Install one to start routes here.</string>
-    <string name="places_no_app_title">No navigation app</string>
-    <string name="places_no_app_detail">Install one to start routes here.</string>
-    <string name="places_no_app_detail_car">Install one on your phone to start routes here.</string>
     <string name="places_opened">Opened %2$s in %1$s on your phone.</string>
     <string name="places_opened_place_only">Showing %2$s in %1$s on your phone.</string>
     <string name="places_failed">Couldn\'t start a route to %1$s.</string>
-    <string name="places_entry_title">Where to?</string>
-    <string name="places_entry_label">Place or address</string>
     <string name="places_go">Go</string>
     <string name="places_save">Save</string>
-    <string name="places_unsave">Unsave</string>
-    <string name="places_remove">Remove</string>
-    <string name="places_private">Your navigation app receives the destination. Backups include saved places.</string>
     <string name="places_kept_aside">Couldn\'t read your places. A copy was kept.</string>
     <string name="places_unreadable">Couldn\'t read your places. Changes won\'t be saved.</string>
     <string name="places_not_saved">Couldn\'t save that change.</string>
-
-    <string name="places_map_app">Routes open in</string>
-    <string name="places_map_app_any">Android’s default app</string>
-    <string name="places_map_app_any_detail">Android may ask each time.</string>
-    <string name="places_map_app_detail">A map window on the same display comes first.</string>
 
     <!-- The next turn of a route a map app is running. %1$s: the distance to it, %2$s: what to do or the road. -->
     <string name="turn_setting">Show the next turn</string>
@@ -38,34 +25,12 @@
     <!-- A place: a name with an address or a position. -->
     <string name="place_home">Home</string>
     <string name="place_work">Work</string>
-    <string name="place_add_home">Add home address</string>
-    <string name="place_add_work">Add work address</string>
-    <string name="place_home_address">Home address</string>
-    <string name="place_work_address">Work address</string>
     <string name="place_set_home">Set as Home</string>
     <string name="place_set_work">Set as Work</string>
     <string name="place_name">Name</string>
-    <string name="place_address">Address</string>
-    <string name="place_edit">Edit %1$s</string>
     <!-- It came with coordinates, which nobody can check by reading them. -->
     <string name="place_has_position">Includes an exact map position.</string>
-    <string name="place_name_taken">You already have a place with this name.</string>
-    <string name="place_full">No room for more saved places. Remove one first.</string>
-
-    <!-- The list on the phone. -->
-    <string name="places_clear">Clear</string>
-    <string name="places_recent">Recent</string>
-    <string name="places_recent_clear">Clear recent places</string>
-    <string name="places_recent_cleared">Recent places cleared</string>
-    <string name="place_removed">%1$s removed</string>
-
-    <!-- "Where to?" on the car display. -->
-    <string name="places_say">Say where</string>
-    <string name="places_type">Type</string>
-    <!-- Once something was heard: the microphone again, or the keyboard with the heard words. -->
-    <string name="places_say_again">Say it again</string>
-    <string name="places_edit_heard">Edit</string>
-    <string name="places_keyboard_back">Back to places</string>
+    <string name="place_full">No room for another saved place. To replace one, use its name.</string>
 
     <!-- A place shared from another app. -->
     <string name="place_share_label">Send to Autobahn</string>
@@ -86,16 +51,4 @@
     <string name="place_share_link_only">This link doesn’t include an address. Open it in your map app, then share the address from there.</string>
     <string name="place_share_open_link">Open link</string>
     <string name="place_share_nothing">No address found.</string>
-
-    <!-- The car display’s own keyboard. -->
-    <string name="keyboard_shift">Shift</string>
-    <!-- Spoken with Shift: what the letters are now. -->
-    <string name="keyboard_capitals">Capital letters</string>
-    <string name="keyboard_small">Small letters</string>
-    <string name="keyboard_delete">Delete</string>
-    <string name="keyboard_delete_word">Delete word</string>
-    <string name="keyboard_space">Space</string>
-    <string name="keyboard_letters">Letters</string>
-    <string name="keyboard_numbers">Numbers and symbols</string>
-    <string name="keyboard_accents">Accents</string>
 </resources>

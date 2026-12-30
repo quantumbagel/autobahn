@@ -58,6 +58,8 @@ phone permission.
   `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request, so for a
   shortened map link it has only the words beside it. It shows what it found, and nothing is kept or opened until you
   press Save or Go. Saved places hold the address or position, in `files/places/places.json` and in any backup you make.
+  The last eight places you went to without saving are in that file too, so that automations can use them, but never in a
+  backup. Nothing in Autobahn removes a single place at present. Clearing the app's storage in Android removes them all.
 - **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one
   layout file you share. It can reach only `cache/shared-layouts/`, which holds that file until the next share.
 - **The App windows provider** (`:windows`, exported): guarded by `INJECT_EVENTS`, a permission no installed app can
@@ -133,8 +135,7 @@ off, but the Android grant stays until you revoke it in Android's settings.
 - **Saying a reply** opens the microphone for one sentence, with the same visible sign as Talk. It is the microphone
   Talk would use: the car's while a car display runs, and never the phone's in its place. The audio goes to Android's
   speech recognition, on the phone where possible, otherwise to the installed recognition service, which may use its own
-  servers. The assistant is not involved and does not need to be on. Dictating a destination on the car display works
-  the same way.
+  servers. The assistant is not involved and does not need to be on.
 - **Sending.** Nothing is sent until you review it and tap Send, and nothing is sent if the notification has since moved
   to another conversation. Autobahn passes the draft to the posting app through Android RemoteInput; that app handles
   delivery. Autobahn does not save drafts.
@@ -148,7 +149,7 @@ sound. Reading aloud, dictation and Talk stop when it rings.
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
 distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
 displays, on the car display also while the phone is locked. They are never stored, logged or given to the assistant.
-While a route is running, Autobahn asks before the assistant or a tap on a place ends it.
+While a route is running, Autobahn asks before the assistant, an automation or a shared place ends it.
 
 ### Temporary windows and media
 

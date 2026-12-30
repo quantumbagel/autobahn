@@ -34,3 +34,6 @@ Nothing has been released yet. The first version will be 0.1.0.
   A new installation starts empty.
 - Gone too: Autobahn's own widgets (Navigation, Trip, Vehicle, Tire pressure, Clock, Media and Counter). Every window is an app now. Where a
   layout had one, the apps beside it fill its room. A layout that had nothing else is gone.
+- Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
+  one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
+  that is already guiding, else in Android's default app.

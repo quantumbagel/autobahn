@@ -122,7 +122,7 @@ fun CarDashboard(container: AppContainer) {
                     container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false), motionAllowed = true),
                     profile, talking, Modifier.fillMaxSize().dashboardFocus(),
                 )
-                HomeSheet(ui, container, send, onCar = true)
+                HomeSheet(ui, send, onCar = true)
                 TalkOverlay(container, TalkSurfaceKind.CAR)
                 Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
                     if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame, ui.drive.homeRestricted)

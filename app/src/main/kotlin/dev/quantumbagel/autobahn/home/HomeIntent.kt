@@ -75,9 +75,6 @@ sealed interface Sheet {
 
     data object AssistantOff : Sheet
 
-    /** Typing or saying a destination, "Where to?" (text entry: only while `:vehicle` permits it). */
-    data object Destination : Sheet
-
     /**
      * An app was opened on the car display while apps cannot run in windows: asked first, because the app would
      * open on the phone, not on the display the person is touching.

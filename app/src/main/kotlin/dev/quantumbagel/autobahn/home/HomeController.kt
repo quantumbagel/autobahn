@@ -714,7 +714,6 @@ class HomeController(
         val show = { here.update { it.copy(sheet = sheet, sheetOnCar = fromCar) } }
         when (sheet) {
             is Sheet.OpenOnPhone -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) { show() }
-            Sheet.Destination -> ifPermitted(Capability.TEXT_ENTRY) { show() }
             Sheet.HomeMenu, Sheet.AssistantOff -> show()
         }
     }

@@ -54,7 +54,8 @@ data class WindowRoute(val app: String, val route: Boolean) {
 internal class RouteWindows(
     private val shown: (onCar: Boolean) -> Flow<ShownWindows>,
     private val mapApps: () -> List<MapApp>,
-    private val preferred: () -> String?,
+    /** The map app with a route now. */
+    private val guiding: () -> String?,
     /** `WindowHost.openLink`: the index of the link the window's app took, or null. */
     private val open: suspend (number: Int, generation: Int, links: List<String>) -> Int?,
     /** Brings a minimized window back. */
@@ -84,10 +85,10 @@ internal class RouteWindows(
         }
     }
 
-    /** Of several map windows: the app the person chose for routes, the large one, one that guides, the first. */
+    /** Of several map windows: the one with a route already, the large one, one that can guide, the first. */
     private fun choose(shown: ShownWindows, apps: Map<String, MapApp>): AppWindow? {
         val maps = shown.windows.filter { it.packageName in apps }
-        return maps.firstOrNull { it.packageName == preferred() }
+        return maps.firstOrNull { it.packageName == guiding() }
             ?: maps.firstOrNull { it.packageName == shown.large }
             ?: maps.firstOrNull { apps.getValue(it.packageName).guides }
             ?: maps.firstOrNull()

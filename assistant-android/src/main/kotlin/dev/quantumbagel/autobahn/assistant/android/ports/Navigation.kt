@@ -115,11 +115,12 @@ object MapLinks {
 }
 
 /**
- * What the app around this module knows about maps, read at every request: the map app the person chose, and a window
- * that shows a map app on the display that asked. [window] answers null when there is none or it did not take the place.
+ * What the app around this module knows about maps, read at every request: the map app that is [guiding] now, which a new route goes to
+ * as well, and a window that shows a map app on the display that asked. [window] answers null when there is none or it did
+ * not take the place.
  */
 class MapHost(
-    val preferred: () -> String? = { null },
+    val guiding: () -> String? = { null },
     val window: suspend (destination: NavDestination, preview: Boolean) -> NavigationResponse? = { _, _ -> null },
     /** A map app is running a route now, as far as the app may know. */
     val routeRunning: () -> Boolean = { false },
@@ -158,8 +159,8 @@ class IntentNavigation(
         val host = host()
         host.window(destination, preview)?.let { return it }
         val apps = launcher.mapApps()
-        // Without a choice Android's own default takes it, or its chooser asks.
-        val app = host.preferred()?.takeIf { chosen -> apps.any { it.packageName == chosen } }
+        // With no route running Android's own default takes it, or its chooser asks.
+        val app = host.guiding()?.takeIf { guiding -> apps.any { it.packageName == guiding } }
         var refused: String? = null
         for (link in MapLinks.of(app, destination, preview)) {
             val intent = ViewIntent(link.uri, app)

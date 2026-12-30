@@ -87,10 +87,8 @@ style. Don't use emoji or text glyphs as icons.
    glance: large targets, few words. Never show "parked" when the state is unknown.
 2. **Parked** (verified Park, or no car). The same controls.
 3. **Phone configuration.** Anything with credentials, long text or more than one level of navigation. The car picture
-   never shows a settings page; it says "Open settings on your phone." You can say short words there (a destination, a
-   layout's name) or type them on Autobahn's own keyboard (`CarKeyboard`), because Android's can't appear on the car
-   display. Ten keys across are 70 dp wide on an 800 dp display with the edge at its side, with no gaps between them. That's the one
-   car target below 76 dp.
+   never shows a settings page; it says "Open settings on your phone." Nothing is typed into Autobahn there, because Android's
+   keyboard can't appear on the car display. You say a reply or pick a short one.
 
 Both surfaces share the dashboard renderer. They differ in target sizes, text size, where a sheet sits and which actions are
 offered.

@@ -133,8 +133,6 @@ fun targetSize(): Dp = if (LocalDashSurface.current == DashSurface.CAR) Dash.CAR
 fun SheetFrame(
     title: String,
     onDismiss: () -> Unit,
-    /** False where the content has a scroll of its own. */
-    scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -189,7 +187,7 @@ fun SheetFrame(
                 Spacer(Modifier.size(Dash.space2))
                 Column(
                     Modifier.weight(1f, fill = false).focusRequester(inside).focusGroup()
-                        .then(if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(end = Dash.space3),
+                        .verticalScroll(rememberScrollState()).padding(end = Dash.space3),
                 ) { content() }
             }
         }

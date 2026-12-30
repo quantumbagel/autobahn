@@ -294,8 +294,8 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 **`NavigationPort`: `ports.IntentNavigation`, `MapLinks`, `MapHost`.**
 
 - The host's map window on the display that asked comes first (`MapHost.window`; the app opens it through `:windows`)
-  and is reported as `SHOWN_IN_PANE`. Otherwise the phone opens a route link, if the user's chosen map app or Android's
-  default takes one, or else a link that shows the place (`PLACE_ONLY`).
+  and is reported as `SHOWN_IN_PANE`. Otherwise the phone opens a route link, if the map app that is guiding already
+  (`MapHost.guiding`), or without one Android's default, takes it, or else a link that shows the place (`PLACE_ONLY`).
 - Every app can get `google.navigation:` and `geo:`. Waze (`waze:`), OsmAnd (`osmand.api:`) and Organic Maps (`om:`)
   also have links of their own, written from their public documentation. Organic Maps' route link needs a starting
   point, so only its place and search links are used.

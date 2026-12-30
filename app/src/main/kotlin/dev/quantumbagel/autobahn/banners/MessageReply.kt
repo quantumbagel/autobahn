@@ -31,9 +31,6 @@ internal class SpokenMessages(
 
     fun reply(item: HomeBanner, allowed: () -> Boolean) =
         MessageReply(item, scope, slot, turn, voice, ::hear, ear::finish, allowed)
-
-    /** For a field on the car display. */
-    fun dictation() = Dictation(scope, ::hear, ear::finish)
 }
 
 /**

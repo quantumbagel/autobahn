@@ -58,7 +58,7 @@ data class Place(
     override fun toString(): String = "Place(saved=$saved, pin=$pin)"
 }
 
-/** How the last "go there" ended, in the navigation port's own terms. */
+/** How a "go there" ended, in the navigation port's own terms. */
 sealed interface NavOutcome {
     /**
      * [app] was handed the place: [inWindow] in its window on the display that asked, otherwise as its own app on the
@@ -74,7 +74,8 @@ sealed interface NavOutcome {
 }
 
 /**
- * Why the list on screen may not be what the person last did, said where they act (the destination sheet). Null when the last load and the last change both reached storage.
+ * Why the list may not be what the person last did, said where they save a place ([PlaceShareActivity]). Null when the last load and the
+ * last change both reached storage.
  */
 sealed interface PlacesProblem {
     /** The stored list could not be read; it was kept as [keptAs] (never deleted) and the list started empty. */
@@ -96,16 +97,13 @@ sealed interface PlaceConflict {
     data object Full : PlaceConflict
 }
 
-/** Everything the destination sheet shows. Null [available] until the first look. */
+/** The list, and what is to be said or asked about it. Null [available] until the first look. */
 data class PlacesState(
     val places: List<Place> = emptyList(),
-    val last: NavOutcome? = null,
     val available: Boolean? = null,
     val problem: PlacesProblem? = null,
     /** A place that was chosen while a route is running: it waits for a yes ([PlacesService.replaceRoute]). */
     val instead: Place? = null,
-    /** What was removed last, while it can still be brought back ([PlacesService.undoRemoval]). */
-    val removed: List<Place> = emptyList(),
 )
 
 /** Where the list is kept. Every failure is an [IOException]; the service decides what the person sees. */
@@ -131,7 +129,7 @@ class InMemoryPlaces(private var stored: List<Place> = emptyList()) : PlacesPers
 }
 
 /**
- * Places: what was entered and kept, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
+ * Places: what was kept and gone to, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
  * intents the assistant uses). Nothing is read until [load], which the first use calls. The list is
  * private to this phone; only the places the person kept are part of a backup ([kept]).
  *
@@ -145,8 +143,6 @@ class PlacesService(
     private val navigation: NavigationPort,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
-    /** The map apps to choose from; null hides the choice. */
-    val maps: MapApps? = null,
     /** A window with a map on the display that asked, tried first. */
     private val window: suspend (NavDestination, onCar: Boolean) -> WindowRoute? = { _, _ -> null },
     /** Whether a map app is running a route now, as far as Autobahn may know. */
@@ -160,9 +156,6 @@ class PlacesService(
     /** The stored list; touched only on [serial]. Null until it was read (or kept aside). */
     private var stored: List<Place>? = null
 
-    /** The list before the last removal, until another change; touched only on [serial]. */
-    private var beforeRemoval: List<Place>? = null
-
     /** The first look, and another one as long as there is no map app: one may have been installed since. */
     fun load() {
         synchronized(this) {
@@ -172,11 +165,10 @@ class PlacesService(
         look()
     }
 
-    /** Reads the list if that is still to be done, and looks which map apps there are now. */
+    /** Reads the list if that is still to be done, and looks whether there is a map app now. */
     fun look() {
         scope.launch(serial) {
             ensureLoaded()
-            maps?.look()
             val available = try {
                 navigation.available
             } catch (e: RuntimeException) {
@@ -188,17 +180,10 @@ class PlacesService(
     }
 
     /**
-     * Starts navigation to what was typed or said: a place of that name if there is one, else the words themselves. In the
-     * map window of the display that asked, else in the person's navigation app on the phone. On success it goes to the
-     * top of the recents. While a route is running it asks first.
-     */
-    fun go(label: String, onCar: Boolean = false) {
-        scope.launch { navigate(label, onCar) }
-    }
-
-    /**
-     * [go], for a caller that waits for what became of it. Null for a label with nothing in it. [replace]: the person has
-     * said already that this may end a running route.
+     * Starts navigation to a place of that name if there is one, else to the words themselves. In the map window of the
+     * display that asked, else in the person's navigation app on the phone. On success it goes to the top of the recents.
+     * While a route is running it asks first, unless the person has said already that this may end it ([replace]). Null for
+     * a label with nothing in it.
      */
     suspend fun navigate(label: String, onCar: Boolean = false, replace: Boolean = false): NavOutcome? {
         val clean = clean(label) ?: return null
@@ -214,12 +199,6 @@ class PlacesService(
     private fun ask(place: Place): NavOutcome {
         publish { it.copy(instead = place) }
         return NavOutcome.Waiting(place.label)
-    }
-
-    /** [replace]: the person has said already that this may end a running route. */
-    fun go(place: Place, onCar: Boolean = false, replace: Boolean = false) {
-        val clean = clean(place) ?: return
-        if (!replace && routing()) ask(clean) else scope.launch { start(clean, onCar) }
     }
 
     /**
@@ -265,55 +244,34 @@ class PlacesService(
 
                 is NavigationResponse.Unavailable -> NavOutcome.Failed(place.label, r.reason)
             }
-            withContext(serial) {
-                if (outcome is NavOutcome.Opened) change { places ->
+            if (outcome is NavOutcome.Opened) withContext(serial) {
+                change { places ->
                     val before = places.firstOrNull { same(it.label, place.label) }
                     // Gone to by its name alone it keeps the address it has. One the person saved changes only when they say so.
                     val now = if (before != null && (before.saved || place.address == null && !place.hasPosition)) before else place
                     listOf(now) + places.filterNot { same(it.label, place.label) }
                 }
-                publish { it.copy(last = outcome) }
             }
             outcome
         }
     }
 
-    /** Keeps [place], in the stead of the one with its name or its pin. */
-    fun save(place: Place) = replace(place, place)
+    /**
+     * Keeps [place], in the stead of the one with its name or its pin: what it replaces is asked about first ([conflict]).
+     * Whether it is kept now.
+     */
+    suspend fun store(place: Place): Boolean = toTheEnd { withContext(serial) { put(place) } } == true
 
-    /** An edit of [before], which may have changed its name. What it replaces is asked about first ([conflict]). */
-    fun replace(before: Place, after: Place) = scope.launch(serial) { put(before, after) }
-
-    /** [replace], for a caller that says how it ended: whether [after] is kept now. */
-    suspend fun store(before: Place, after: Place): Boolean = toTheEnd { withContext(serial) { put(before, after) } } == true
-
-    private fun put(before: Place, after: Place): Boolean {
-        val clean = clean(after)?.copy(saved = true) ?: return false
+    private fun put(place: Place): Boolean {
+        val clean = clean(place)?.copy(saved = true) ?: return false
         // The last of too many would be dropped, and that is this one.
-        if (!ensureLoaded() || conflict(stored.orEmpty(), before, clean) == PlaceConflict.Full) return false
+        if (!ensureLoaded() || conflict(stored.orEmpty(), clean) == PlaceConflict.Full) return false
         return change { places ->
-            val index = places.indexOfFirst { same(it.label, before.label) }
-            val rest = places.filterNot {
-                same(it.label, before.label) || same(it.label, clean.label) || (clean.pin != null && it.pin == clean.pin)
-            }
+            val index = places.indexOfFirst { same(it.label, clean.label) }
+            val rest = places.filterNot { same(it.label, clean.label) || (clean.pin != null && it.pin == clean.pin) }
             if (index < 0) rest + clean else rest.toMutableList().apply { add(minOf(index, size), clean) }
         }
     }
-
-    fun setSaved(label: String, saved: Boolean) = scope.launch(serial) {
-        change { places ->
-            places.map { if (same(it.label, label)) it.copy(saved = saved, pin = it.pin.takeIf { saved }) else it }
-        }
-    }
-
-    fun remove(label: String) =
-        scope.launch(serial) { change(removal = true) { places -> places.filterNot { same(it.label, label) } } }
-
-    /** Forgets where the person went, and keeps what they saved. */
-    fun clearRecent() = scope.launch(serial) { change(removal = true) { places -> places.filter { it.saved } } }
-
-    /** Brings back what the last [remove] or [clearRecent] took away, if nothing changed since. */
-    fun undoRemoval() = scope.launch(serial) { beforeRemoval?.let { before -> change { before } } }
 
     /** The places the person kept, for a backup. */
     suspend fun kept(): List<Place> = withContext(serial) {
@@ -355,7 +313,7 @@ class PlacesService(
     }
 
     /** On [serial]: one read-modify-write of the stored list. Whether it is stored now as [block] wants it. */
-    private fun change(removal: Boolean = false, block: (List<Place>) -> List<Place>): Boolean {
+    private fun change(block: (List<Place>) -> List<Place>): Boolean {
         if (!ensureLoaded()) return false
         val current = stored.orEmpty()
         val next = order(block(current))
@@ -367,9 +325,7 @@ class PlacesService(
             return false
         }
         stored = next
-        beforeRemoval = current.takeIf { removal }
-        val removed = if (removal) current - next.toSet() else emptyList()
-        publish { it.copy(places = next, problem = null, removed = removed) }
+        publish { it.copy(places = next, problem = null) }
         return true
     }
 
@@ -398,11 +354,11 @@ class PlacesService(
             )
         }
 
-        /** What keeping [after] in the stead of [before] would do to the other [places]; null: nothing. */
-        fun conflict(places: List<Place>, before: Place?, after: Place): PlaceConflict? {
-            val clean = clean(after)?.copy(saved = true) ?: return null
-            val others = places.filter { it.saved && (before == null || !same(it.label, before.label)) }
-            val (gone, stay) = others.partition { same(it.label, clean.label) || (clean.pin != null && it.pin == clean.pin) }
+        /** What keeping [place] would do to the other [places]; null: nothing. */
+        fun conflict(places: List<Place>, place: Place): PlaceConflict? {
+            val clean = clean(place)?.copy(saved = true) ?: return null
+            val (gone, stay) = places.filter { it.saved }
+                .partition { same(it.label, clean.label) || (clean.pin != null && it.pin == clean.pin) }
             if (clean.pin == null && stay.count { it.pin == null } >= MAX_SAVED) return PlaceConflict.Full
             // Of a place that is only the same name nothing is lost.
             val lost = gone.filter { it != clean && (it.address != null || it.hasPosition || !same(it.label, clean.label)) }

@@ -84,7 +84,7 @@
     <string name="privacy_stored_assistant">Only if you set it up. Conversations, recordings and transcripts are never stored.</string>
     <string name="privacy_stored_assistant_more">Kept: its settings, your provider key (encrypted with a key that never leaves this device), what you chose it should remember, and your automations with when each ran.</string>
     <string name="privacy_stored_places_title">Places</string>
-    <string name="privacy_stored_places">Places and addresses you enter, go to or share with Autobahn. Saved places are included in backups.</string>
+    <string name="privacy_stored_places">Places and addresses you share with Autobahn or go to. Saved places are included in backups.</string>
     <string name="privacy_stored_profiles_title">Backups</string>
     <string name="privacy_stored_windows_title">App windows</string>
     <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>

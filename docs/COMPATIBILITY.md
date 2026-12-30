@@ -129,8 +129,7 @@ The assistant uses the accessibility service to read and operate an app in its w
   could take such a change. Amazon Music, Google Maps and Google Clock are closed.
 - **Activity Embedding**, on the phone's screen only. The other app has to opt in, or you'd have to make Autobahn your
   assistant app. Neither was tried.
-- **A keyboard drawn by Autobahn** could send text to a cooperating app. That isn't built: `CarKeyboard` types only into
-  Autobahn's own fields.
+- **A keyboard drawn by Autobahn** could send text to a cooperating app. That isn't built.
 
 ### Android behavior that surprised us
 

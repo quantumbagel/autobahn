@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
+import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
@@ -122,12 +123,10 @@ import dev.quantumbagel.autobahn.panes.PhoneLockWatch
 import dev.quantumbagel.autobahn.panes.WindowTurnOn
 import dev.quantumbagel.autobahn.panes.WindowsAppPanes
 import dev.quantumbagel.autobahn.places.FilePlaces
-import dev.quantumbagel.autobahn.places.MapApps
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.PlacesService
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
-import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
 import dev.quantumbagel.autobahn.places.ShownWindows
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.places.shownWindows
@@ -366,12 +365,11 @@ class AppContainer(
                 },
             ),
             // The window is tried by the service, which knows the display that asked.
-            IntentNavigation(AndroidIntentLauncher(context), { MapHost(preferred = ::mapApp) }) {
+            IntentNavigation(AndroidIntentLauncher(context), { MapHost(guiding = ::guidingApp) }) {
                 if (car.state.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL
             },
             scope,
             Dispatchers.IO,
-            maps = mapApps,
             window = { to, onCar ->
                 // A window nobody looks at takes no route: with Autobahn behind another app the map opens as its own.
                 if (onCar || micPermission != null) routeWindows.open(to, preview = false, onCar) else null
@@ -380,16 +378,17 @@ class AppContainer(
         )
     }
 
-    /** The person's choice, else the app that guides already: two of them talking at once help nobody. */
-    private fun mapApp(): String? = mapApps.look().chosen ?: routeAhead.running.value
+    /** A route goes to the app that guides already: two of them talking at once help nobody. */
+    private fun guidingApp(): String? = routeAhead.running.value
 
-    private val mapApps: MapApps by lazy {
-        MapApps(AndroidIntentLauncher(context)::mapApps, SharedPreferencesMapChoice {
-            context.getSharedPreferences(SharedPreferencesMapChoice.FILE, Context.MODE_PRIVATE)
-        })
+    /** The map apps on this phone. Asks the package manager: call it on a worker. */
+    private fun mapApps(): List<MapApp> = try {
+        AndroidIntentLauncher(context).mapApps()
+    } catch (_: RuntimeException) {
+        emptyList()
     }
 
-    /** "Go" in the window that shows a map, for "Where to?", a shared place and the assistant alike. */
+    /** "Go" in the window that shows a map, for a shared place, an automation and the assistant alike. */
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
             shown = { onCar ->
@@ -398,8 +397,8 @@ class AppContainer(
                     if (lock == PhoneLock.OPEN) shownWindows(ui, onCar) else ShownWindows()
                 }
             },
-            mapApps = { mapApps.look().installed },
-            preferred = { mapApps.state.value?.chosen ?: routeAhead.running.value },
+            mapApps = ::mapApps,
+            guiding = ::guidingApp,
             open = windows::openLink,
             restore = { pkg, onCar ->
                 sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
@@ -937,7 +936,7 @@ class AppContainer(
             return places.navigate(place, onCar = display != TalkSurfaceKind.PHONE && car.state.value.projecting)
         }
 
-        override fun canNavigate(): Boolean = mapApps.look().installed.isNotEmpty()
+        override fun canNavigate(): Boolean = mapApps().isNotEmpty()
 
         override suspend fun notice(text: String): Boolean {
             // A car's display starts afresh when its layout opens; one said before that would never be seen there.
@@ -995,7 +994,7 @@ class AppContainer(
         }
         val a = assistant
         MapHost.current = MapHost(
-            preferred = ::mapApp,
+            guiding = ::guidingApp,
             window = { to, preview ->
                 routeWindows.open(to, preview, onCar = a.display == TalkSurfaceKind.CAR)?.response()
             },
@@ -1136,7 +1135,7 @@ class AppContainer(
         /** The profile as it was before the last import, so an import can be undone completely. */
         const val PROFILE_BACKUP: String = "profiles/before-import.json"
 
-        /** The Places list (destinations entered and kept); private, not part of a profile, not backed up. */
+        /** The Places list (kept and gone to); private, not part of a profile, not backed up. */
         const val PLACES_FILE: String = "places/places.json"
 
         /** Under the no-backup directory: what was learned about a car belongs to this phone and that car. */

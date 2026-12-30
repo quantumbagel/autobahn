@@ -61,6 +61,12 @@ arbitrary apps this way, so the companion is a prerequisite.
   and less code to keep working. Extensions can add signals and assistant tools, not windows. A widget in a layout, backup or shared layout
   from an earlier version is dropped when it is read, since nothing could repair it, and the other windows take its room. No small video
   window yet.
+- **No "Where to?", 2026-12-30.** The page for typing, saying or picking a destination is gone, with its place editor, its choice of map
+  app and Autobahn's own keyboard on the car display. Only the Navigation widget opened it. Saved places stay, Home and Work too: Talk and
+  automations go to them, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it.
+  Renaming and removing one is left to Talk, which can't do it yet. A route goes to a map window on the same display, else to the app that
+  is guiding already, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
+  still kept, because automations offer them and use their addresses.
 - Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
   unless an opening layout is configured. Keep missing apps in saved layouts and offer a repair; don't silently change the layout.
@@ -268,3 +274,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-29 | Replaced "No silent start" of the companion. It may start again on its own after the user has turned it on, only with the setup page in front.                                                                            |
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |
 | 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |
+| 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
