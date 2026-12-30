@@ -27,7 +27,7 @@ import java.util.Locale
  */
 class TripCostTool(private val monitor: () -> DrivingMonitor) : Tool {
     override val name = "trip_cost"
-    override val group = ToolGroup("trip", "what a drive costs", "cost*", "price*", "kost*")
+    override val group = ToolGroup("trip", "what a drive costs")
     override val description =
         "Estimate the fuel cost of a distance from a price per litre and a consumption in litres per 100 km."
     override val params = listOf(

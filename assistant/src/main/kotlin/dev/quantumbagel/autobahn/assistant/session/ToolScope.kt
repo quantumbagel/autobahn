@@ -19,17 +19,15 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Which tools the model is told of. Models choose worse the more there are, so a request has the [ToolGroup.CORE] tools and the
- * groups this conversation is about.
+ * Which tools the model is told of: all of them, while there are at most [AT_ONCE]. Their order doesn't change then, so what a service has
+ * cached of the list stays good. Measured with three models, choosing them by the person's words or letting the model search for them
+ * did no task better, and the search took a request more.
  *
- * A group comes when the person's words ask for it, when they say a name they gave to something in it, when there are results
- * its tools go on with, when one of its tools ran, or when the model asks for it ([answer]) because none of that was so. That
- * last way is the one that works in every language, and costs a request.
- *
- * It stays, so that a follow-up ("and make it louder") finds its tools whatever its words are, and goes at the end of the list,
- * so that what a service has cached of the list before it stays good. It leaves only when another group comes and there would be more than
- * [MOST] tools: the list changes then anyway. The one that was unused for longest goes first, and never one that this request or the
- * one before it was about. With the conversation all of them go.
+ * With more, a request has the [ToolGroup.CORE] tools and the groups this conversation is about. A group comes when the model asks for it
+ * ([answer]), when there are results its tools go on with, or when one of its tools ran. It stays for the follow-up ("and make it
+ * louder"), and goes at the end of the list. It leaves only when another group comes and there would be more than [MOST] tools: the list
+ * changes then anyway. The one that was unused for longest goes first, and never one that this request or the one before it was about.
+ * With the conversation all of them go.
  *
  * This is about what is declared and nothing else. A call of any tool runs, declared or not.
  */
@@ -46,10 +44,9 @@ internal class ToolScope(
     private val here = LinkedHashMap<String, Long>()
     private var turn = 0L
 
-    /** The person says [words]. */
-    fun turn(words: String) {
+    /** The person asks for something. */
+    fun turn() {
         turn++
-        want(registry.all.filter { t -> t.group.askedBy(words) || t.named.any { ToolGroup.names(words, it) } }, "words")
     }
 
     /** [tool] ran for a turn, whoever chose it. */
@@ -77,9 +74,11 @@ internal class ToolScope(
         val kinds = selection.activeSet?.items.orEmpty().map { it.kind }.toSet()
         if (kinds.isNotEmpty()) want(registry.all.filter { t -> t.group.results.any { it in kinds } }, "results")
         val state = registry.all.map { it to availability(it) }
-        val groups = state.filter { it.second is Availability.Available }.map { it.first }.groupBy { it.group.id }
-        val declared = (listOf(ToolGroup.CORE.id) + here.keys).flatMap { groups[it].orEmpty() }
-        val missing = groups.filterKeys { it != ToolGroup.CORE.id && it !in here }.values.map { it.first().group }
+        val usable = state.filter { it.second is Availability.Available }.map { it.first }
+        val groups = usable.groupBy { it.group.id }
+        val told = if (usable.size <= AT_ONCE) groups.keys else here.keys
+        val declared = (setOf(ToolGroup.CORE.id) + told).flatMap { groups[it].orEmpty() }
+        val missing = groups.filterKeys { it != ToolGroup.CORE.id && it !in told }.values.map { it.first().group }
         return Offered(
             registry.declarations(declared).zip(declared) { it, tool -> if (onPhone.keeps(tool)) OnPhone.declared(it) else it } +
                     listOfNotNull(more(missing)),
@@ -111,7 +110,10 @@ internal class ToolScope(
     }
 
     companion object {
-        /** Vendors advise 20 to 50 tools at most, and fewer for small models. */
+        /** Vendors advise 20 to 50 tools at most. */
+        const val AT_ONCE = 50
+
+        /** Of a longer list, how many a request has. */
         const val MOST = 30
     }
 }

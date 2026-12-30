@@ -112,7 +112,7 @@ class ProviderLoopbackTest {
         assertEquals(JsonPrimitive("auto"), r.json["tool_choice"])
         assertNull("some servers refuse a field they don't know", r.json["reasoning_effort"])
         val tools = (r.json["tools"] as JsonArray).map { ((it as JsonObject)["function"] as JsonObject)["name"]!!.jsonPrimitive.content }
-        assertTrue(tools.toString(), "window_place" in tools && "more_tools" in tools && "automation_propose" !in tools)
+        assertTrue(tools.toString(), "window_place" in tools && "automation_propose" in tools && "more_tools" !in tools)
         val m = messages(r)
         val contextIndex = m.indexOfFirst { (it as JsonObject)["content"]?.jsonPrimitive?.content?.contains("autobahn_context_data") == true }
         assertEquals("the context message is right before the newest user message", m.size - 2, contextIndex)

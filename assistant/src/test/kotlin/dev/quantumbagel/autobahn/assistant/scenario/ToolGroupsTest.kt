@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
-import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
@@ -16,9 +15,6 @@ import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
-import dev.quantumbagel.autobahn.core.edit.EditOp
-import dev.quantumbagel.autobahn.core.edit.EditRequest
-import dev.quantumbagel.autobahn.core.edit.EditSource
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,10 +26,9 @@ class ToolGroupsTest {
     private val ScriptedProvider.tools get() = requests.last().tools.map { it.name }
 
     @Test
-    fun toolsComeWithTheWordsTheNamesAndTheResultsTheyAreForAndStayForTheFollowUp() = runTest {
+    fun aRequestDeclaresEveryToolThatWorksInOneOrderForTheWholeConversation() = runTest {
         val provider = ScriptedProvider()
         val r = rig(provider = provider)
-        r.editor.submit(EditRequest("s", EditSource.TOUCH, r.editor.live.revision, EditOp.SaveAs("Dojazd")))
         suspend fun ask(words: String, vararg calls: String): List<String> {
             calls.forEach { provider.enqueue(step(call(it, "query" to "garden", "near" to "Columbus"))) }
             provider.enqueue(say("ok"))
@@ -42,44 +37,14 @@ class ToolGroupsTest {
         }
 
         val first = ask("can you stop the song for a moment?")
-        assertTrue("$first", first.size <= 16 && first.last() == "more_tools")
-        val rules = ask("open PodCatch whenever I park")
-        assertEquals("at the end, so that what was there keeps its place", first.dropLast(1), rules.take(first.size - 1))
-        assertTrue("$rules", "automation_propose" in rules)
-        assertFalse("what is there isn't offered again", "automations:" in provider.requests.last().tools.last().description)
-        assertEquals("a follow-up says nothing of what it is about", rules, ask("and only once a day"))
-
-        // The name of something they made, in a language nothing here knows.
-        assertTrue("layout_open" in ask("prze\u0142\u0105cz na dojazd"))
-        assertFalse("place_hours" in provider.tools)
-        assertTrue("found places can be compared at once", "places_compare" in ask("gardens in Columbus?", "places_search"))
-
-        r.session.end()
-        assertEquals("a new conversation", first, ask("hello"))
-        r.session.localFirst = true
-        r.session.submit(UserInput.Typed("switch to my Dojazd layout"))
-        assertTrue("what the phone did by itself was talked about too", "layout_manage" in ask("now get rid of it"))
-    }
-
-    @Test
-    fun aGroupThatNoWordBroughtIsHadForOneRequestInAnyLanguage() = runTest {
-        val provider = ScriptedProvider(listOf(
-            step(call("more_tools", "group" to "memory")), step(call("remember_preference", "key" to "kawa", "value" to "czarna")), say("Zapami\u0119tane."),
-            step(call("more_tools", "group" to "cooking")), say("Nie umiem."),
-        ))
-        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
-        val out = r.session.submit(UserInput.Typed("Zapami\u0119taj, \u017ce pij\u0119 czarn\u0105 kaw\u0119"))
-        assertTrue("memory:" in provider.requests[0].tools.last().description)
-        assertFalse(provider.requests[0].tools.any { it.name == "remember_preference" })
-        assertTrue(provider.requests[1].tools.any { it.name == "remember_preference" })
-        assertEquals(TurnStatus.COMPLETED, out.status)
-        assertEquals("nobody is told of it", listOf("remember_preference"), out.executions.map { it.tool })
-        assertEquals("czarna", r.memory.view().single().value)
-
-        r.session.submit(UserInput.Typed("Ugotuj obiad"))
-        val answer = provider.requests.last().messages.filterIsInstance<ModelMessage.ToolOutput>().last().content.toString()
-        assertTrue(answer, "There is no such group" in answer && "automations" in answer)
-        assertEquals(2, r.metrics.snapshot().counters[Counter.TOOL_GROUPS_ASKED_FOR]?.toInt())
+        assertEquals("nothing is left to ask for", r.registry.all.map { it.name }.toSet(), first.toSet())
+        assertTrue("${first.size}", first.size <= 50)
+        for (words in listOf("open PodCatch whenever I park", "Zapami\u0119taj, \u017ce pij\u0119 czarn\u0105 kaw\u0119")) assertEquals("what a service cached stays good", first, ask(words))
+        assertEquals(first, ask("gardens in Columbus?", "places_search"))
+        // Every request sends this. A tool explains itself in few words.
+        val size = provider.requests.last().tools.sumOf { it.description.length + it.parameters.toString().length }
+        assertTrue("$size", size < 45_000)
+        assertTrue("a new tool explains itself, not the instructions", provider.requests.last().system.length < 3_500)
     }
 
     @Test
@@ -93,7 +58,7 @@ class ToolGroupsTest {
         r.session.submit(UserInput.Typed("szukaj w internecie"))
         val off = provider.requests.single()
         assertEquals(emptyList<String>(), listOf("web_search", "places_search", "app_action").filter { it in provider.tools })
-        assertFalse("nor are the tools for places that can't be found offered", "places:" in off.tools.last().description)
+        assertFalse("nor are the tools for places that can't be found", "place_hours" in provider.tools)
         assertEquals(
             listOf(
                 "- searching the web: No web search service is set up. One can be added in Assistant settings, Search.",
@@ -112,39 +77,48 @@ class ToolGroupsTest {
         override val group = group
     }
 
+    /** Above the limit the model asks for a group, whatever language the person speaks. */
     @Test
     fun withSixtyToolsARequestStaysSmallAndTheGroupUnusedForLongestLeavesFirst() = runTest {
         val topics = listOf("messages", "calendar", "news", "timers", "weather", "lists", "calls")
-        val more = topics.flatMap { t -> (1..5).map { example("${t}_$it", ToolGroup(t, "read and change $t", t)) } }
+        val more = topics.flatMap { t -> (1..5).map { example("${t}_$it", ToolGroup("x$t", "read and change $t")) } }
         val provider = ScriptedProvider()
-        val r = rig(provider = provider, extraTools = more)
+        val r = rig(provider = provider, extraTools = more, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
         assertTrue("${r.registry.all.size}", r.registry.all.size >= 60)
-        suspend fun ask(words: String): List<String> {
+        suspend fun ask(words: String, vararg calls: Pair<String, String?>): List<String> {
+            for ((tool, group) in calls) provider.enqueue(step(call(tool, *listOfNotNull(group?.let { "group" to it }).toTypedArray())))
             provider.enqueue(say("ok"))
             r.session.submit(UserInput.Typed(words))
             return provider.tools
         }
 
         val plain = ask("pause the music")
-        assertTrue("$plain", plain.size <= 16)
-        // It was 23,400 with 36 tools.
+        assertTrue("$plain", plain.size <= 16 && plain.last() == "more_tools")
         assertTrue(provider.requests.last().tools.sumOf { it.description.length + it.parameters.toString().length } < 14_000)
-        assertTrue("a new tool explains itself, not the instructions", provider.requests.last().system.length < 3_500)
+        provider.enqueue(step(call("more_tools", "group" to "memory")), step(call("remember_preference", "key" to "kawa", "value" to "czarna")), say("Zapami\u0119tane."))
+        val out = r.session.submit(UserInput.Typed("Zapami\u0119taj, \u017ce pij\u0119 czarn\u0105 kaw\u0119"))
+        assertEquals("nobody is told of it", listOf("remember_preference"), out.executions.map { it.tool })
+        assertEquals("czarna", r.memory.view().single().value)
+        assertEquals("at the end, so that what was there keeps its place", plain.dropLast(1), provider.tools.take(plain.size - 1))
+        assertFalse("what is there isn't offered again", "memory:" in provider.requests.last().tools.last().description)
+        assertTrue("a follow-up says nothing of what it is about", "remember_preference" in ask("and that I like it hot"))
+
         for (t in topics) {
-            val now = ask("my $t")
+            val now = ask("my $t", "more_tools" to "x$t")
             assertTrue("$now", "${t}_1" in now && now.size <= 31)
         }
         assertTrue("the last two stay", "lists_1" in provider.tools && "calls_1" in provider.tools)
         assertFalse("the first is gone", "messages_1" in provider.tools)
-        assertTrue("and can be had again", "messages:" in provider.requests.last().tools.last().description)
+        assertTrue("and can be had again", "xmessages:" in provider.requests.last().tools.last().description)
+        ask("Ugotuj obiad", "more_tools" to "cooking")
+        val answer = provider.requests.last().messages.filterIsInstance<ModelMessage.ToolOutput>().last().content.toString()
+        assertTrue(answer, "There is no such group" in answer && "automations" in answer)
 
-        // Everything asked for at once is there, however much it is.
-        assertTrue(ask(topics.joinToString(" and ")).containsAll(topics.map { "${it}_1" }))
         r.session.end()
-        ask("hello")
-        provider.enqueue(step(call("timers_3")), say("ok"))
-        val undeclared = r.session.submit(UserInput.Typed("go on"))
-        assertEquals("declared or not, a tool runs", TurnStatus.COMPLETED, undeclared.status)
+        assertEquals("a new conversation", plain, ask("hello"))
+        assertEquals("declared or not, a tool runs", TurnStatus.COMPLETED, run { ask("go on", "timers_3" to null); r.session.lastOutcome!!.status })
         assertTrue("and its group is what this is about", "timers_1" in provider.tools)
+        provider.enqueue(step(call("places_search", "query" to "garden", "near" to "Columbus")))
+        assertTrue("found places can be compared at once", "places_compare" in ask("gardens in Columbus?"))
     }
 }

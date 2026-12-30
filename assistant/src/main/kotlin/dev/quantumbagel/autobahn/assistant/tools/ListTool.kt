@@ -30,7 +30,6 @@ class ListTool(day: Day) : DayTool(day) {
     private val book: ListBook = day.lists
     override val name = "list"
     override val group = ToolGroup.LISTS
-    override val named get() = book.state.value.orEmpty().filter { !it.isNotes }.map { it.name }
     override val plain = PlainWords("The list is taken care of.", "the list") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "added" -> "It was written down."

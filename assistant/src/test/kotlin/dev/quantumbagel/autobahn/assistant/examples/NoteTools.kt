@@ -28,7 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 class SendNoteTool : Tool {
     val sent = ArrayList<Pair<String, String>>()
     override val name = "send_note"
-    override val group = ToolGroup("notes", "notes to people", "note*", "tell")
+    override val group = ToolGroup("notes", "notes to people")
     override val description = "Send a note to somebody the person knows."
     override val params = listOf(Param("to", ParamType.STRING, "Who gets it."), Param("text", ParamType.STRING, "What it says."))
     override val capability = ToolCapability("notes")
@@ -51,7 +51,7 @@ class SendNoteTool : Tool {
 /** An example of a card that changes by itself and has a button: a timer, which its button stops by calling the same tool. */
 class TimerTool : Tool {
     override val name = "example_timer"
-    override val group = ToolGroup("timers", "timers", "timer*")
+    override val group = ToolGroup("timers", "timers")
     override val description = "Start or stop the one timer there is."
     override val params = listOf(Param("minutes", ParamType.INTEGER, "How long. 0 stops it."))
     override val capability = ToolCapability("timers")

@@ -431,14 +431,8 @@ interface Tool {
      */
     val description: String
 
-    /** What it is wanted together with. One that says nothing is part of every request, and costs every request its room. */
+    /** What it is wanted together with. One that says nothing is part of every request, however many tools there are. */
     val group: ToolGroup get() = ToolGroup.CORE
-
-    /**
-     * Names the person gave to what it works on, such as their saved layouts. Saying one brings the tool's [group], in any
-     * language. They are compared on the phone and go nowhere.
-     */
-    val named: List<String> get() = emptyList()
 
     val params: List<Param>
     val capability: ToolCapability

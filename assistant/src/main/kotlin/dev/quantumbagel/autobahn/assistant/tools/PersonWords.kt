@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import java.text.Normalizer
 
 // What the person's own words ask for, decided in code, never by the model. Every check here is narrow on purpose: words
 // it does not know mean "not asked", which costs one question, never an action nobody wanted. English first, with the
@@ -26,6 +27,18 @@ object PersonWords {
         val t = of(text)
         return t.isNotEmpty() && of(person).containsAll(t)
     }
+
+    /** Whether what the [person] said has the name [name] in it. Accents don't count. */
+    fun names(person: String, name: String): Boolean {
+        val n = of(bare(name))
+        return n.sumOf { it.length } >= SHORTEST_NAME && of(bare(person)).windowed(n.size).any { it == n }
+    }
+
+    private val MARKS = Regex("\\p{M}+")
+
+    private fun bare(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "")
+
+    private const val SHORTEST_NAME = 3
 
     /** [text] is what the [person] said, word for word. */
     fun dictated(text: String?, person: String): Boolean {

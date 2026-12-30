@@ -789,7 +789,7 @@ class AssistantSession(
         }
         history += ModelMessage.User(task.input.text, task.input.mode)
         trimHistory()
-        toolScope.turn(task.input.text)
+        toolScope.turn()
         val reply = StringBuilder()
         var round = 0
         var rounds = 0

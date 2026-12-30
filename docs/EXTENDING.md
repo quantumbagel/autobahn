@@ -89,9 +89,8 @@ disclosure filter are all derived from its properties.
    Declare the item fields and facts a provider may see: `ownFields` (Autobahn's own ids, enum words, counts, times) and
    `outsideFields` (anything that can hold text from elsewhere, sent as data). The rest isn't sent. Set `ownMessages` if your
    messages are only ever your own words.
-   **`group` is one line** and decides when the model hears of the tool: `override val group = ToolGroup.AUTOMATIONS`, or a new one with
-   the words that ask for it, `ToolGroup("timers", "timers and reminders", "timer*", "remind me", "wecker*")`. Tools with the same id are one
-   group. Without the line the tool is part of every request, which is only right for what most requests need
+   **`group` is one line**: `override val group = ToolGroup.AUTOMATIONS`, or a new one, `ToolGroup("timers", "timers and reminders")`. Tools with the same id are
+   one group. It counts only when there are more than 50 tools: a tool without the line is then still part of every request, which is right for what most requests need
    ([how groups come and go](../assistant/README.md#which-tools-a-request-declares)).
 2. Register it where the registry is built: `StandardTools.registry(...).with(MyTool())`. In the shipped app, return it
    from an `AutobahnExtension`'s `tools`; the container passes them to `AssistantDeps.extraTools`, and
@@ -133,8 +132,8 @@ such as the number.
 **Tests.** `ExtensibilityTest` in `:assistant` registers `TripCostTool`, an example that lives only in the test sources,
 without editing `AssistantSession` or `PromptBuilder`:
 
-- `aNewToolReachesTheDeclarationsAndAConversation` runs a scripted conversation. It checks that the person's words bring the tool
-  into the provider's declarations through its own group, and that it returns a structured result.
+- `aNewToolReachesTheDeclarationsAndAConversation` runs a scripted conversation. It checks that the tool
+  is in the provider's declarations, and that it returns a structured result.
 - `aNewToolThatIsOffIsNotDeclaredAndTheModelIsToldWhy` checks that its reason reaches the model instead of its declaration.
 - `aMessageGoesOutExactlyAsThePersonLastSawItHoweverTheyChangedIt` and `aButtonOnACardRunsItsToolWithoutTheModelWhichReadsOfItLater`
   use the examples in `examples/NoteTools.kt`.

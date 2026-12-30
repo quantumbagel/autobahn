@@ -651,7 +651,7 @@ class WindowCloseTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val open = host.editor.live.openPanes.firstOrNull { it.id == id }
         val label = open?.let { host.label(it.content) } ?: "The window"
         val set = host.editor.live.sets.current
-        if (log.closesTooMuch(ctx, said = ToolGroup.names(ctx.userText, label))) {
+        if (log.closesTooMuch(ctx, said = PersonWords.names(ctx.userText, label))) {
             return ctx.no(ResultStatus.REJECTED, "Only one thing was to be closed, so $label stays open.", outsideWords = true)
         }
         return edit(

@@ -121,7 +121,6 @@ class TimerTool(day: Day) : DayTool(day) {
     private val book: DayBook = day.book
     override val name = "timer"
     override val group = ToolGroup.TIME
-    override val named get() = book.state.value?.timers.orEmpty().mapNotNull { it.name }
     override val plain = PlainWords("The timer is taken care of.", "the timer") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "started" -> "A timer was started."

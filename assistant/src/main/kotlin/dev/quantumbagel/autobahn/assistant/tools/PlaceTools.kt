@@ -59,16 +59,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 private val PLACES = ToolGroup(
-    "addresses", "what the person calls home, work and other places of their own: save, correct, rename or forget one, list them, and where they went lately; where the car is parked",
-    "save th*", "save it", "save my", "save this", "as home", "as work", "home is", "work is", "my home", "my work", "my office", "home address", "work address", "address is",
-    "my address", "saved place*", "my places", "places i saved", "places have i", "recent place*", "recent destination*", "that place", "the place", "rename*",
-    "forget*", "remember*", "did i park", "where i park*", "parked", "parking spot", "my car", "the car parked", "left the car", "left my car", "find the car",
-    "speicher*", "zuhause", "meine adresse", "meine arbeit", "gespeicherte orte", "meine orte", "vergiss", "geparkt", "mein auto", "umbenennen",
-    "enregistre*", "mon adresse", "chez moi", "mes lieux", "lieux enregistres", "oublie*", "gare la voiture", "ma voiture", "garee", "renomme*",
-    "guarda*", "mi casa", "mi trabajo", "mi direccion", "mis lugares", "lugares guardados", "olvida*", "aparque", "aparcado", "estacione", "mi coche", "mi carro",
-    "salva*", "casa mia", "il mio indirizzo", "i miei luoghi", "luoghi salvati", "dimentica*", "parcheggiato", "la mia auto", "la mia macchina",
-    "minha casa", "meu trabalho", "meu endereco", "meus lugares", "locais guardados", "esquece*", "estacionei", "meu carro",
-    "bewaar*", "mijn adres", "mijn huis", "mijn plaatsen", "opgeslagen plaatsen", "vergeet*", "geparkeerd", "mijn auto",
+    "addresses",
+    "what the person calls home, work and other places of their own: save, correct, rename or forget one, list them, and where they went lately; where the car is parked",
     results = setOf(SAVED_PLACE),
 )
 

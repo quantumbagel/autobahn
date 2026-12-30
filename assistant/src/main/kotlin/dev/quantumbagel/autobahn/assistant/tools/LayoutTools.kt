@@ -30,7 +30,6 @@ import kotlinx.serialization.json.JsonPrimitive
 class LayoutOpenTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "layout_open"
     override val group = ToolGroup.LAYOUTS
-    override val named get() = host.editor.namedScreens
     override val plain = PlainWords("The saved layout is open.", "opening the saved layout")
     override val laterStepsNeedIt = true
     override val description = "Open a layout the person saved under a name. It opens as a set, and the windows on screen stay in theirs."

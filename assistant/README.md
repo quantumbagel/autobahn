@@ -154,30 +154,23 @@ way. If playback can't be observed, the result says that once and doesn't claim 
 
 ## Which tools a request declares
 
-Models choose worse the more tools they see. So each tool names a `ToolGroup`, and `ToolScope` picks the groups for each request:
+`ToolScope` tells the model of **every tool that can be used, while there are at most 50**. The list has one order for the whole conversation, so what a service
+has cached of it stays good. A tool that can't work now isn't in it: the instructions say in a line each what is off and where to turn it on.
 
-- **`CORE` is always there**: 13 tools for windows, sets, undo, music, routes, searches, the car and apps. A tool that names no group is in it.
-- **Another group comes** when the person's words ask for it (`ToolGroup.askedBy`), when they say a name they gave to something in it
-  (`Tool.named`, such as a saved layout), when there are results its tools go on with (`ToolGroup.results`: found places bring the
-  opening-hours tools), or when one of its tools ran, also by a command the phone handled itself.
-- **If none of that was so**, the model calls `more_tools`, which lists the missing groups in a line each. That costs one request. The
-  session answers it itself: it is no tool of the registry, isn't reported, and `TOOL_GROUPS_ASKED_FOR` counts it.
-- **A group stays**, so "and make it louder" finds its tools. Groups go at the end of the list in the order they came, which keeps what
-  a service has cached of the list before them.
-- **A group leaves** only when another one comes and there would be more than 30 tools. The list changes then anyway, so nothing cached is
-  lost for it. The one unused for longest goes, but none that this request or the one before was about. End clears them all.
+This was measured with Claude Haiku 5.5, GPT-6 Luna and Gemini 3.5 Flash-Lite on 21 live tasks in other words than the tools use. Choosing tools by lists of the
+person's words, declaring all of them, and letting the model search for them did the same tasks right. Searching took a request more, about a second. Lists of words
+had to be written for every language, and a miss cost that request too. Declaring all of them costs more tokens, nine of ten from the cache.
 
-This decides what is declared, not what may run. Local commands, workflows, undo, scheduled calls and a model that remembers a name reach every
-tool.
+**With more than 50** a request has a part of them. Each tool names a `ToolGroup`:
 
-**Languages.** The words are English, German, French, Spanish, Italian, Portuguese and Dutch, without accents or capitals. Someone who speaks
-Polish has the core tools and `more_tools`. "Zapamiętaj, że…" takes one request more the first time, and none for the rest of the
-conversation. The names of their own layouts and automations bring the tools at once, whatever the language. A word that many languages
-share helps too: "automat*" finds "automatyzacja".
+- **`CORE` is always there**: windows, sets, undo, music, routes, searches, the car and apps. A tool that names no group is in it.
+- **Another group comes** when the model asks for it with `more_tools`, which lists the missing groups in a line each, when there are results its tools go on
+  with (`ToolGroup.results`: found places bring the tools that compare them), or when one of its tools ran, also by a local command.
+- **It stays**, so "and make it louder" finds its tools. Groups go at the end of the list in the order they came, which keeps what is cached.
+- **It leaves** only when another one comes and there would be more than 30 tools. The one unused for longest goes first, never one that this request or the one
+  before it was about. With the conversation all of them go.
 
-**What is off.** A tool that isn't available (`Tool.availability`: no key, not set up, switched off) isn't declared. Its reason goes into the
-instructions, so the model can say in the person's language what is off and where to turn it on. If it calls the tool all the same,
-the gate gives that reason, as before.
+What is declared is about room only. A call of any tool runs, declared or not, and passes the same gate.
 
 ## When to ask
 

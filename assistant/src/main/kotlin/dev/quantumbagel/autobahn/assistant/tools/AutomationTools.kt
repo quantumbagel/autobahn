@@ -531,7 +531,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
 class AutomationListTool(private val host: AutomationHost) : Tool {
     override val name = "automation_list"
     override val group = ToolGroup.AUTOMATIONS
-    override val named get() = host.engine.rules().map { it.name }
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
 

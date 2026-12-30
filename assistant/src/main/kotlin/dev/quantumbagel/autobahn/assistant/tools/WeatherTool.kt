@@ -45,17 +45,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
-private val WEATHER = ToolGroup(
-    "weather", "the weather now, by the hour and for a week, and official warnings",
-    "weather*", "forecast*", "rain*", "snow*", "umbrella", "jacket", "coat", "storm*", "thunder*", "windy", "sunny", "cloudy", "fog", "foggy", "icy", "hail", "warnings",
-    "how cold", "how hot", "how warm", "degrees", "tornado*", "hurricane*", "freezing",
-    "wetter*", "regen*", "regnet", "regnen", "schnee*", "schneit", "schneien", "jacke", "gewitter*", "sturm", "windig", "sonnig", "wie kalt", "wie warm", "glatteis", "unwetter*",
-    "meteo", "pluie", "pleut", "pleuvoir", "neige*", "parapluie", "veste", "orage*", "tempete", "quel temps",
-    "que tiempo", "clima", "lluvia", "llueve", "llover*", "nieve", "nevar", "paraguas", "chaqueta", "tormenta*",
-    "che tempo", "pioggia", "piove", "piover*", "ombrello", "giacca", "temporale", "nevic*",
-    "previsao do tempo", "que tempo", "chuva", "chove*", "guarda-chuva", "casaco", "tempestade", "trovoada",
-    "het weer", "weerbericht", "weersverwachting", "sneeuw*", "sneeuwt", "paraplu", "onweer",
-)
+private val WEATHER = ToolGroup("weather", "the weather now, by the hour and for a week, and official warnings")
 
 /**
  * The weather where the person is, in a town they name, at a place they keep or where their route goes. The sentence that answers what

@@ -69,16 +69,8 @@ internal fun SavedPlace.destination(): NavDestination =
 internal const val SAVED_PLACE: String = "saved_place"
 
 private val ROUTE = ToolGroup(
-    "route", "the route that runs: next turn, arrival, how far; add a stop, avoid tolls or highways, end it; which map app takes routes",
-    "next turn", "turn next", "next exit", "arriv*", "eta", "how far", "how much longer", "how long until", "how long till", "will it take", "get there", "be there",
-    "stop at", "stop by", "stop for", "a stop", "on the way", "along the way", "gas station*", "toll*", "highway*", "freeway*", "motorway*", "ferry", "ferries",
-    "navigation", "navigating", "route*", "guidance", "waze", "google maps", "osmand", "map app",
-    "abbieg*", "ankunft", "ankommen", "kommen wir an", "wie weit", "wie lange noch", "zwischenstopp", "unterwegs", "maut*", "autobahnen", "tankstelle*",
-    "prochain virage", "combien de temps", "a quelle distance", "etape", "arret", "peage*", "autoroute*", "itineraire", "station service",
-    "proximo giro", "lleg*", "cuanto falta", "parada", "peaje*", "autopista*", "ruta", "gasolinera*", "navegacion",
-    "prossima svolta", "quanto manca", "sosta", "tappa", "pedagg*", "autostrad*", "percorso", "benzinaio", "navigazione",
-    "proxima curva", "cheg*", "quanto falta", "pedagio*", "portagem", "rota", "posto de gasolina", "navegacao",
-    "afslag", "aankomst", "hoe ver", "hoe lang nog", "tussenstop", "onderweg", "tol", "snelweg*", "tankstation*", "navigatie",
+    "route",
+    "the route that runs: next turn, arrival, how far; add a stop, avoid tolls or highways, end it; which map app takes routes",
 )
 
 /** Where it goes can be an event's place. */
