@@ -191,6 +191,17 @@ class Tablet:
             )
         )
 
+    def set_up(self, **values):
+        """The assistant's settings. They go through standard input into the app's own folder, so keys are on no command line."""
+        subprocess.run(
+            ["adb", "-s", self.serial, "shell", "run-as", PACKAGE, "sh", "-c", "'cat > files/setup.json'"],
+            input=json.dumps(values).encode(),
+            check=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.send("setup")
+
     def connect(self, profile):
         self.send("start", profile)
         end = time.monotonic() + 25
@@ -328,13 +339,11 @@ def run(args, forwarder, tablet, out):
 
 def say_all(args, forwarder, tablet, out, screen):
     address = f"http://127.0.0.1:{forwarder.server_port}"
-    more = {"search": address + SEARCH} if args.search else {}
-    tablet.send(
-        "configure",
+    tablet.set_up(
         endpoint=address + CHAT,
         model=forwarder.model,
         word=forwarder.word,
-        **more,
+        search=address + SEARCH if args.search else "",
     )
     time.sleep(1.5)
     tasks = [json.loads(line) for line in args.tasks.read_text().splitlines() if line]

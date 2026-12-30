@@ -63,6 +63,8 @@ class DeskReceiver : BroadcastReceiver() {
             tools.voice.forgetWord()
             return "stopped"
         }
+        // Needs no simulated car, so it can be done while somebody uses the app.
+        if (op == "setup") return if (tools.voice.setUp()) "stopped" else "error:setup"
         if (CarProjection.state.value.link.isLive) return "error:usb-active"
         if (tools.realAutomationsWhileSimulated) return "error:real-automations"
         if (op == "start") {
@@ -113,10 +115,6 @@ class DeskReceiver : BroadcastReceiver() {
                 session.profile.visible.let { sim.tapFrame(it.x + x, it.y + y) }
             }
             // One request by voice ([VoiceCheck]). Its words come base64-encoded, so that no shell reads them.
-            "configure" -> tools.voice.configure(
-                intent.getStringExtra("endpoint") ?: return "error:endpoint", intent.getStringExtra("model") ?: return "error:model",
-                intent.getStringExtra("word") ?: return "error:word", intent.getStringExtra("search"),
-            )
             "say", "say-phone" -> {
                 val words = String(Base64.getDecoder().decode(value.orEmpty().removePrefix("b64")))
                 session.keepAlive(app, bench)

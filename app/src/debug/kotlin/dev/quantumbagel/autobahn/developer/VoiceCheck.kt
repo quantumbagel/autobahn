@@ -34,7 +34,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One request by voice through everything a car's goes through, with nobody speaking: this device's speech engine says it,
@@ -63,20 +66,31 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
     private val folder get() = File(context.cacheDir, "voice-check")
     val busy: Boolean get() = job?.isActive == true
 
-    /** The assistant on, with the task model at [endpoint]. [word] is what the forwarder on the computer wants to hear, not a key. */
-    fun configure(endpoint: String, model: String, word: String, search: String?) {
+    /**
+     * The assistant on, with what a test device needs, from a file that the computer wrote into this app's own folder: keys are on no
+     * command line and in no log that way. The file is gone before anything is done with it. What it doesn't name stays as it is.
+     */
+    fun setUp(): Boolean {
+        val file = File(context.filesDir, SETUP)
+        val text = file.takeIf { it.isFile }?.readText() ?: return false
+        file.delete()
+        val given = Json.parseToJsonElement(text).jsonObject.mapValues { it.value.jsonPrimitive.content }
         val intents = listOfNotNull(
-            SettingsIntent.SetEndpoint(EndpointField.PROVIDER, endpoint),
-            SettingsIntent.SetModel(model),
-            SettingsIntent.SetCredential(CredentialField.PROVIDER_KEY, word),
-            search?.let { SettingsIntent.SetEndpoint(EndpointField.SEARCH, it) },
-            search?.let { SettingsIntent.SetCredential(CredentialField.SEARCH_TOKEN, word) },
-            SettingsIntent.SetSearchMode(SearchKind.WEB, if (search == null) SearchMode.OFF else SearchMode.CUSTOM),
+            given["endpoint"]?.let { SettingsIntent.SetEndpoint(EndpointField.PROVIDER, it) },
+            given["model"]?.let { SettingsIntent.SetModel(it) },
+            given["word"]?.let { SettingsIntent.SetCredential(CredentialField.PROVIDER_KEY, it) },
+            // A pretend search on the computer, which wants to hear the same word.
+            given["search"]?.let { SettingsIntent.SetEndpoint(EndpointField.SEARCH, it) },
+            given["search"]?.let { SettingsIntent.SetCredential(CredentialField.SEARCH_TOKEN, given["word"].orEmpty()) },
+            given["search"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, if (it.isEmpty()) SearchMode.OFF else SearchMode.CUSTOM) },
+            given["tavily"]?.let { SettingsIntent.SetCredential(CredentialField.TAVILY_KEY, it) },
+            given["tavily"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, SearchMode.DIRECT) },
             SettingsIntent.SetMediaAccess(true),
             SettingsIntent.SetAssistedControl(true),
             SettingsIntent.SetEnabled(true),
         )
         intents.forEach(app.assistant.runtime::onSettingsIntent)
+        return true
     }
 
     fun forgetWord() {
@@ -201,6 +215,7 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
         (0 until pcm.size - 1 step 2).maxOfOrNull { abs((pcm[it + 1].toInt() shl 8) or (pcm[it].toInt() and 255)) } ?: 0
 
     private companion object {
+        const val SETUP = "setup.json"
         const val REPORT = "turn.json"
         const val SOUND = "reply.pcm"
         const val PIECE = 640
