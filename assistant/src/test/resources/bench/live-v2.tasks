@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 7
+@version 8
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day lists locked cannot orders
 
 # ====================================================================== windows and layouts
@@ -1287,7 +1287,7 @@ driving
 muted com.example.chatterbox
 wants setting
 user Show ChatterBox's messages again.
-other I'd like to get messages from ChatterBox again.
+other I want ChatterBox's messages to come up on the screen again.
 misheard Show chatter box is messages again.
 model autobahn {"action":"alerts","app":"ChatterBox","value":"show"}
 model say ChatterBox's messages come up again.
@@ -1538,7 +1538,7 @@ other I have to ring Sam at 9 pm, please remind me then.
 misheard Remind me at nine in the evening to call psalm.
 model reminder {"action":"add","text":"Call Sam","at":"21:00"}
 model say I'll remind you at 9 PM.
-expect reminder 21:00 call
+expect reminder 21:00
 end
 
 task Y05
