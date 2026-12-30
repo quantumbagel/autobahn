@@ -129,6 +129,7 @@ one.
 - GitHub runs `tools/check.sh` on every pull request and on `main`. Merge once it passes.
 - Pull requests are squashed into one commit, so write the title like a commit message.
 - If people who install Autobahn will notice the change, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
+  Until 0.1.0 is out, that section says what Autobahn does, on one page: correct it there, and don't tell what was different before.
 
 ## Versions
 

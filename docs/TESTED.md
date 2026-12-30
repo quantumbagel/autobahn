@@ -86,7 +86,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   car, each with a button the knob reaches. A message that can't be opened there wasn't looked at. Not in a car. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
-  [had returned no words][tai]. No person's voice, no car and no other device has been tried.
+  [had returned no words][tai]. This way through a car's microphone hasn't been tried with a person's voice, a car or another device.
 - **How long an answer takes** (2026-12-30), on the tablet in a simulated car, with the device's own synthetic voice and `claude-sonnet-5-6`. From the last word to the first sound of the answer, the median of
   7 to 14 plain questions went from 2.6 s to 1.6 s when the first request was sent before the words were final, and to 1.4 s when the recognizer's session no longer had to end. With one
   tool call: 4.1, 2.6 and 2.5 s, one or two tries each. Of 28 early requests 27 were used; one was thrown away, after "What is the capital of Canada" went on with "and of Mexico". Only

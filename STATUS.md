@@ -39,7 +39,8 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 
 - On the tablet, its own recognizer got 57 of 60 synthetic sentences word for word. The first sound of an answer to a plain question came about 1.5 s after the last word, later when an app had to be used.
 - That recognizer doesn't hear a lone "no". "No thanks" and "cancel" work.
-- Never tried: a person's voice, road noise, the device's own microphone, a car's microphone and speakers.
+- One person, with the tablet's own microphone: about 27 requests in a quiet room. The words were right but for a few names.
+- Never tried: road noise, a phone's microphone, a car's microphone and speakers.
 
 **Its screens.** The settings, Talk and the cards were looked at on the emulator. Much was rebuilt after that and **nobody has seen it**: the setup in three steps, Ready for the car, Apps, Privacy, When to ask, the examples
 in Talk and "What can I say?".
