@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.windows.wire.IWindowsHostEvents
 import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import dev.quantumbagel.autobahn.windows.wire.Wire
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -793,6 +794,43 @@ class WindowHost private constructor(private val appContext: Context) {
         call(session, "focus") { c, wire -> c.focus(session.paneId, wire) }
     }
 
+    /**
+     * One press at [x], [y] of the app's own screen, by Autobahn and not by a finger. It takes the way a finger's touch takes, from the
+     * lane on, so the companion checks it like one. False, and nothing is sent, when that attempt takes no touches now. Main thread.
+     */
+    suspend fun tap(paneId: Int, generation: Int, x: Float, y: Float): Boolean {
+        checkMain()
+        val session = pressable(paneId, generation) ?: return false
+        val began = SystemClock.uptimeMillis()
+        val finger = intArrayOf(0)
+        val at = floatArrayOf(x, y, 1f, 0.1f)
+        session.touch(android.view.MotionEvent.ACTION_DOWN, began, began, finger, at)
+        // As for a finger: the keyboard's focus follows, after the down on the same lane.
+        session.focus()
+        var end = android.view.MotionEvent.ACTION_CANCEL
+        try {
+            delay(TAP_MS)
+            end = android.view.MotionEvent.ACTION_UP
+        } finally {
+            session.touch(end, began, SystemClock.uptimeMillis(), finger, at)
+        }
+        return true
+    }
+
+    /** The Enter key in what has the focus in that app. As [tap]. */
+    fun enter(paneId: Int, generation: Int): Boolean {
+        checkMain()
+        val session = pressable(paneId, generation) ?: return false
+        val began = SystemClock.uptimeMillis()
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            session.key(android.view.KeyEvent(began, SystemClock.uptimeMillis(), action, android.view.KeyEvent.KEYCODE_ENTER, 0))
+        }
+        return true
+    }
+
+    private fun pressable(paneId: Int, generation: Int): PaneSession? =
+        sessions[paneId]?.takeIf { it.generation == generation && !it.isFinished && it.forwardsTouch && !it.isProtected }
+
     internal fun back(session: PaneSession) {
         call(session, "back") { c, wire -> c.back(session.paneId, wire) }
     }
@@ -891,6 +929,9 @@ class WindowHost private constructor(private val appContext: Context) {
     companion object {
         internal const val TAG = "AutobahnWindows"
         private const val LINK_TIMEOUT_MS = 5_000L
+
+        /** How long [tap] stays down: long enough for a press to be seen, short of a long one. */
+        private const val TAP_MS = 70L
         private const val READY_GRACE_MS = 300L
         private const val READY_POLL_MS = 100L
         private const val READY_TIMEOUT_MS = 10_000L

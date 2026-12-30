@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.telecom.TelecomManager
@@ -95,6 +96,7 @@ class AssistedControlService : AccessibilityService() {
         override val packageName: String? get() = w.root?.packageName?.toString()
         override val system: Boolean get() = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
         override val focused: Boolean get() = w.isFocused
+        override val box: Box? get() = Rect().also(w::getBoundsInScreen).box()
         override val root: A11yNode? get() = w.root?.let(::Node)
     }
 
@@ -108,7 +110,12 @@ class AssistedControlService : AccessibilityService() {
         override val isPassword: Boolean get() = n.isPassword
         override val inputType: Int get() = n.inputType
         override val clickable: Boolean get() = n.isClickable
+        override val focusable: Boolean get() = n.isFocusable
+        override val focused: Boolean get() = n.isFocused
+        override val box: Box? get() = Rect().also(n::getBoundsInScreen).box()
         override val editable: Boolean get() = n.isEditable
+        override val multiLine: Boolean get() = n.isMultiLine
+        override val takesText: Boolean get() = AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT in n.actionList
         override val submittable: Boolean
             get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                     AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER in n.actionList
@@ -198,3 +205,5 @@ object AssistedControlHub {
         listener = l
     }
 }
+
+private fun Rect.box(): Box? = if (isEmpty) null else Box(left, top, right, bottom)

@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
+import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
@@ -192,6 +193,7 @@ import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
+import dev.quantumbagel.autobahn.talk.WindowHand
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
@@ -586,6 +588,16 @@ class AppContainer(
         askedOnCar = { assistant.display == TalkSurfaceKind.CAR },
         displayOf = { number, generation -> windows.displayOf(number, generation) },
         sendBack = { appPaneControls.back(it.number) },
+        hand = object : WindowHand {
+            // The gate of every finger's touch holds for these too.
+            override suspend fun tap(window: HostedWindow, x: Float, y: Float) = withContext(Dispatchers.Main.immediate) {
+                appInteraction.allowed() && windows.tap(window.number, window.generation, x, y)
+            }
+
+            override suspend fun enter(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
+                appInteraction.allowed() && windows.enter(window.number, window.generation)
+            }
+        },
         mode = { if (safeStart) ModeState.Off else windows.mode.value },
     )
 

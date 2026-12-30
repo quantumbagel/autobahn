@@ -308,7 +308,7 @@ and to whom.
 | Contacts, calls, text messages | Their rows on Ready for the car | Finding who you name, calls, text messages | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier. |
 | Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | Telling, adding, moving and deleting events, and going to one | Nothing by itself. What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app. |
 | Do Not Disturb | Autobahn in Android's **Do Not Disturb access** list | Turning it on and off by voice | Nothing. |
-| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
+| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows. In a window it can also tap, for apps whose buttons offer no click | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
 
 #### Private data, by kind
 

@@ -494,11 +494,25 @@ confirmation.
 
 "Subscribe" or "Buy now" on a screen stops nothing, but pressing it needs confirmation.
 
-**Manual takeover.** A click, a long press or typing in that app that Autobahn didn't cause (within 1 s, or while a slow
-app still answers one click) ends the run and calls `session.manualTakeover`; the selection doesn't move. A scroll
-doesn't, because apps scroll by themselves. In a window, Autobahn also sees the touch itself. On the phone's own
-display, accessibility doesn't report raw touches without touch exploration, so a scroll or a touch that produces no
-event goes unseen. A touch in the same app on another display doesn't stop the run.
+**Manual takeover.** The user's touch in that app ends the run and calls `session.manualTakeover`; the selection doesn't move.
+In a window, Autobahn sees every finger and every press of the knob itself, so only that counts there. Events of the app don't: a
+browser reports new text when it writes an address into its own bar. On the phone's own display a click or a long press that Autobahn
+didn't cause (within 1 s, or while a slow app still answers one click) counts. A scroll and new text don't, because apps do both by
+themselves. Accessibility doesn't report raw touches there without touch exploration, so a touch that produces no such event goes
+unseen. A touch in the same app on another display doesn't stop the run.
+
+**Pressing by touch.** Some apps, mostly those made for a television or that draw themselves, name their buttons but offer no click. In
+a window (`AppPaneHosting.touches`) `Touchable` makes such a control one that can be clicked: a button, tab or the like, or anything with a
+name that can have the focus. It gets one tap (`AppPaneHosting.tap`), which takes a finger's way into the window through the companion and meets
+the same gate. The place is in the control, on the window and under nothing else: no other window, no other control. If there is none,
+nothing is pressed. An ordinary click that the app refuses, or that nothing comes of within 1.2 s, is tried the same way, but not where
+a second press could count twice (sending, switches, "Next").
+
+- Everything else is as for any click: the same words decide whether it asks, and what it never presses stays out of reach. A control without
+  a name isn't tapped while the screen has a password or payment control.
+- A text field that takes text only with the focus is tapped first. A search field without an Enter of its own gets the
+  keyboard's Enter key (`AppPaneHosting.enter`).
+- An app that a window only links to is on the phone itself, where nothing is tapped.
 
 **Store policy.** App stores restrict this use (Play prohibits autonomous actions for non-accessibility tools), and the
 settings page says so.

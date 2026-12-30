@@ -70,6 +70,16 @@ enum class NodeAction {
     SCROLL_FORWARD, SCROLL_BACKWARD,
 }
 
+/** A rectangle in the pixels of the display it is on. */
+data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    operator fun contains(at: Pair<Float, Float>) = at.first >= left && at.first < right && at.second >= top && at.second < bottom
+
+    fun holds(other: Box) = left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
+
+    fun within(other: Box): Box? = Box(maxOf(left, other.left), maxOf(top, other.top), minOf(right, other.right), minOf(bottom, other.bottom))
+        .takeIf { it.left < it.right && it.top < it.bottom }
+}
+
 /** One accessibility node as this module reads it (the Android side wraps `AccessibilityNodeInfo`). */
 interface A11yNode {
     val className: String?
@@ -85,7 +95,22 @@ interface A11yNode {
     val isPassword: Boolean
     val inputType: Int
     val clickable: Boolean
+
+    /** It can have the focus of a keyboard or a remote control. */
+    val focusable: Boolean get() = false
+    val focused: Boolean get() = false
+    val box: Box? get() = null
+
+    /** It offers no click, and yet a finger can press it: see [Touchable]. [clickable] is true for it. */
+    val onlyByTouch: Boolean get() = false
     val editable: Boolean
+    val multiLine: Boolean get() = false
+
+    /** A text field that takes [NodeAction.SET_TEXT] now. Some do so only once they have the focus. */
+    val takesText: Boolean get() = true
+
+    /** A text field that takes [NodeAction.SUBMIT] only from a keyboard's Enter key: see [Touchable]. [submittable] is true for it. */
+    val entersByKey: Boolean get() = false
 
     /** A text field that takes [NodeAction.SUBMIT] (Android 11 and later). */
     val submittable: Boolean get() = false
@@ -115,7 +140,29 @@ interface A11yWindow {
 
     /** It has the keyboard's focus on its display. */
     val focused: Boolean get() = false
+    val box: Box? get() = null
     val root: A11yNode?
+}
+
+/**
+ * A node in a window that takes Autobahn's touches ([AppPaneHosting.tap]). Apps made for a television, and many that draw themselves, name
+ * their buttons but offer no click, because they only know touches and focus. So whatever people press by its kind, or can have the focus and
+ * has a name, counts as [clickable] there, and everything else is decided about it as about any other button. A search field without an Enter
+ * of its own gets one from the keyboard.
+ */
+private class Touchable(private val n: A11yNode) : A11yNode by n {
+    override val onlyByTouch: Boolean
+        get() = !n.clickable && n.enabled && !n.editable && !n.scrollable && n.box != null &&
+                (AssistedAppControl.isPressed(n) || (n.focusable || n.item) && !(n.text ?: n.contentDescription).isNullOrBlank())
+    override val clickable: Boolean get() = n.clickable || onlyByTouch
+    override val entersByKey: Boolean get() = !n.submittable && n.editable && !n.multiLine && AssistedAppControl.looksUp(n)
+    override val submittable: Boolean get() = n.submittable || entersByKey
+
+    override fun child(index: Int): A11yNode? = n.child(index)?.let(::Touchable)
+}
+
+private class TouchableWindow(private val w: A11yWindow) : A11yWindow by w {
+    override val root: A11yNode? get() = w.root?.let(::Touchable)
 }
 
 /** The connected accessibility service. */
@@ -143,10 +190,11 @@ interface A11yHost {
 }
 
 /**
- * Accessibility events that mean something was done in an app: by Autobahn just now, or else by a person. All but
- * [SCROLLED], which apps also do by themselves (a carousel, lyrics, a list that loads), so it proves nobody's touch.
+ * Accessibility events that mean something was done in an app: by Autobahn just now, or else by a person. [byFinger]: only a
+ * person does it otherwise. Apps scroll by themselves (a carousel, lyrics, a list that loads), and they fill in text (a browser writes
+ * the page's address into its bar), so neither proves anybody's touch.
  */
-enum class TouchSignal { CLICKED, LONG_CLICKED, SCROLLED, TEXT_CHANGED, TOUCH_STARTED }
+enum class TouchSignal(val byFinger: Boolean = true) { CLICKED, LONG_CLICKED, SCROLLED(false), TEXT_CHANGED(false), TOUCH_STARTED }
 
 /**
  * One of them, and the app and window it came from ([windowId] is null when Android names none). Without a [signal] it
@@ -185,9 +233,10 @@ data class AssistedBounds(
  * - [settle] waits after an act until the app's screen stops changing, by its events, for a bounded time.
  * - Password fields (flag or input type), payment fields, buttons that pay, and any system permission prompt on
  *   that display are flagged [SensitiveKind]; `:assistant`'s loop then hands over, and [act] refuses them as well.
- * - A touch by the person in that app (a click, a long press or typing Autobahn did not cause) ends the run's token at
- *   once and calls [onTakeover]; the run stops and nothing more is done there. A scroll alone does not: apps scroll by
- *   themselves. (In a window Autobahn sees the touch itself and tells the session.)
+ * - A touch by the person in that app on the phone itself (a click or a long press Autobahn did not cause) ends the run's token at
+ *   once and calls [onTakeover]; the run stops and nothing more is done there. Scrolling and new text don't: apps do both by
+ *   themselves. In a window Autobahn sees every touch itself and tells the session, so there no event counts as one.
+ * - What offers no click is pressed by touch, in a window ([Touchable], [press]): one tap in it, where nothing lies over it.
  * - Screen contents reach the AI provider only when that app's screen-sharing grant is on; `:assistant`'s
  *   disclosure filter withholds them otherwise. This class never sends anything anywhere.
  */
@@ -210,7 +259,8 @@ class AssistedAppControl(
      */
     private class Print(val windowId: Int, val path: String, val look: List<Any?>, val empty: Boolean)
 
-    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>)
+    /** [guarded]: a password or a payment was asked for on it. */
+    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val guarded: Boolean)
 
     /** Where the app of a pane is now. [hosted] is null on the phone's own display. */
     private class Place(val hosted: HostedWindow?) {
@@ -273,7 +323,7 @@ class AssistedAppControl(
     /** The app of [pane] where it runs now, or null when it is not to be seen there. */
     private fun find(h: A11yHost, pane: PaneId, app: PaneContent.App): Found? {
         val place = if (app.mode == HostingMode.EMBEDDED) Place(hosting.window(pane) ?: return null) else Place(null)
-        val windows = h.windows(place.displayId) ?: return null
+        val windows = (h.windows(place.displayId) ?: return null).let { if (place.hosted != null && hosting.touches) it.map(::TouchableWindow) else it }
         val all = windows.filter { it.packageName == app.packageName && !it.system }
         if (all.isEmpty()) return null
         // The window's display is this app's alone: whatever else is in front there (Settings, say) is not to be worked.
@@ -314,7 +364,7 @@ class AssistedAppControl(
         if (found.windows.any { isPermissionPrompt(it) }) {
             nodes += UiNode("system-dialog", "dialog", null, emptySet(), SensitiveKind.SYSTEM_PERMISSION_DIALOG)
         }
-        inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, prints)
+        inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, prints, guarded = nodes.any { it.sensitive != null })
         return AppScreen(binding.windowToken, binding.packageName, nodes, title(roots.first().second))
     }
 
@@ -339,7 +389,7 @@ class AssistedAppControl(
                 }
                 return
             }
-            if (!node.clickable) node.text?.trim()?.takeIf { it.length <= bounds.maxLabel && InAppActions.titles(it) }?.let { lines += path to it }
+            if (!node.clickable || node.onlyByTouch) node.text?.trim()?.takeIf { it.length <= bounds.maxLabel && InAppActions.titles(it) }?.let { lines += path to it }
             for (i in 0 until node.childCount) node.child(i)?.let { walk(it, "$path.$i", depth + 1) }
         }
         walk(root, "0", 0)
@@ -376,9 +426,25 @@ class AssistedAppControl(
         if (sensitivity(node, label(node)) != null) return ActOutcome.Refused("that control is off limits")
         if (!node.enabled) return ActOutcome.Refused("that control is disabled")
         return when (action.kind) {
-            UiActionKind.CLICK ->
-                if (node.clickable) own(binding, action) { node.perform(NodeAction.CLICK, null) }
-                else ActOutcome.Refused("that control cannot be clicked")
+            UiActionKind.CLICK -> when {
+                !node.clickable -> ActOutcome.Refused("that control cannot be clicked")
+                node.onlyByTouch -> {
+                    // What it does can't be told, and a wrong guess could pay.
+                    if (label(node) == null && inspected?.guarded == true) ActOutcome.Refused("I can't tell what that control does, and this screen asks for a payment or a password")
+                    else press(binding, action, found, print.windowId, node)
+                }
+
+                else -> {
+                    val clicked = own(binding, action) { node.perform(NodeAction.CLICK, null) }
+                    val again = when {
+                        found.place.hosted == null || !hosting.touches -> false
+                        clicked != ActOutcome.Done -> true
+                        // An app that reacts to touches only takes the click and does nothing.
+                        else -> mayPressAgain(node) && withTimeoutOrNull(bounds.firstChangeMs) { changes.first { it != changesBeforeAct } } == null
+                    }
+                    if (again && press(binding, action, found, print.windowId, node) == ActOutcome.Done) ActOutcome.Done else clicked
+                }
+            }
 
             UiActionKind.TYPE -> {
                 val text = action.text ?: return ActOutcome.Refused("no text to type")
@@ -386,12 +452,21 @@ class AssistedAppControl(
                 if (text.length > bounds.maxTypedText) {
                     return ActOutcome.Refused("that text is too long. I can type at most ${bounds.maxTypedText} characters")
                 }
-                own(binding, action) { node.perform(NodeAction.SET_TEXT, text).also { if (it) entered = text.trim() } }
+                val field = if (node.takesText || node.focused) node else focused(binding, action, found, print, node)
+                own(binding, action) { field.perform(NodeAction.SET_TEXT, text).also { if (it) entered = text.trim() } }
             }
 
-            UiActionKind.SUBMIT ->
-                if (node.submittable) own(binding, action) { node.perform(NodeAction.SUBMIT, null) }
-                else ActOutcome.Refused("that field doesn't take Enter")
+            UiActionKind.SUBMIT -> when {
+                !node.submittable -> ActOutcome.Refused("that field doesn't take Enter")
+                node.entersByKey -> {
+                    val hosted = found.place.hosted ?: return ActOutcome.Refused("that field doesn't take Enter")
+                    // The key goes to whatever has the focus, so that has to be this field.
+                    if (node.focused || focused(binding, action, found, print, node).focused) own(binding, action) { hosting.enter(hosted) }
+                    else ActOutcome.Refused("that field doesn't take Enter")
+                }
+
+                else -> own(binding, action) { node.perform(NodeAction.SUBMIT, null) }
+            }
 
             UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD -> if (!node.scrollable) {
                 ActOutcome.Refused("that control does not scroll")
@@ -403,6 +478,63 @@ class AssistedAppControl(
 
             UiActionKind.BACK -> ActOutcome.Refused("unreachable")
         }
+    }
+
+    /** [node], pressed as a finger does it: one tap in it, at a place where nothing else is. */
+    private suspend fun press(binding: PaneBinding, action: UiAction, found: Found, windowId: Int, node: A11yNode): ActOutcome {
+        val hosted = found.place.hosted ?: return ActOutcome.Refused("that control cannot be clicked")
+        val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
+        return own(binding, action) { hosting.tap(hosted, at.first, at.second) }
+    }
+
+    /** Where in [node] a tap reaches it and nothing else, the middle first. The window's display is the app's alone, so its pixels are the window's. */
+    private fun freePlace(found: Found, windowId: Int, node: A11yNode): Pair<Float, Float>? {
+        val window = found.own.firstOrNull { it.id == windowId } ?: return null
+        val whole = node.box ?: return null
+        val box = window.box?.let { whole.within(it) ?: return null } ?: whole
+        // Windows over it (a menu, the keyboard), and other controls that share its place. What is around it isn't in the way.
+        val inTheWay = found.windows.takeWhile { it.id != windowId }.mapNotNullTo(ArrayList()) { it.box }
+        var left = bounds.maxNodes * SEARCH_FACTOR
+        fun search(at: A11yNode, depth: Int) {
+            if (left-- <= 0 || depth > bounds.maxDepth || !at.visible) return
+            if (at.clickable || at.editable) at.box?.takeIf { !it.holds(whole) }?.let { inTheWay += it }
+            for (i in 0 until at.childCount) at.child(i)?.let { search(it, depth + 1) }
+        }
+        window.root?.let { search(it, 0) }
+        val places = listOf(0.5f, 0.25f, 0.75f)
+        return places.flatMap { y -> places.map { x -> (box.left + (box.right - box.left) * x) to (box.top + (box.bottom - box.top) * y) } }
+            .firstOrNull { at -> inTheWay.none { at in it } }
+    }
+
+    /** Text field [node] once a tap gave it the focus, or [node] as it was. */
+    private suspend fun focused(binding: PaneBinding, action: UiAction, found: Found, print: Print, node: A11yNode): A11yNode {
+        if (found.place.hosted == null || !hosting.touches) return node
+        if (press(binding, action.copy(kind = UiActionKind.CLICK), found, print.windowId, node) != ActOutcome.Done) return node
+        return withTimeoutOrNull(bounds.firstChangeMs) {
+            var field: A11yNode? = null
+            while (field == null) {
+                delay(APPEAR_POLL_MS)
+                field = usable(binding.packageName)?.let { current(it, binding) }?.let { now -> find(now, print)?.takeIf { it.focused } ?: now.own.firstNotNullOfOrNull { w -> w.root?.let(::withFocus) } }
+            }
+            field
+        } ?: node
+    }
+
+    private fun withFocus(root: A11yNode): A11yNode? {
+        var left = bounds.maxNodes * SEARCH_FACTOR
+        fun search(node: A11yNode, depth: Int): A11yNode? {
+            if (left-- <= 0 || depth > bounds.maxDepth || !node.visible) return null
+            if (node.editable && node.focused) return node
+            return (0 until node.childCount).firstNotNullOfOrNull { i -> node.child(i)?.let { search(it, depth + 1) } }
+        }
+        return search(root, 0)
+    }
+
+    /** Whether pressing [node] a second time can't do anything twice, for a click that nothing came of. */
+    private fun mayPressAgain(node: A11yNode): Boolean {
+        val label = label(node)
+        val role = role(node)
+        return role != "switch" && consequence(node, label, role) == null && label?.let { ONCE.containsMatchIn(it) } != true
     }
 
     override suspend fun awaitWindow(pane: PaneId): String? {
@@ -448,10 +580,13 @@ class AssistedAppControl(
         if (!grants.controlGranted(pkg)) return
         val active = inspected?.takeIf { it.packageName == pkg }
         if (active != null) changes.value++
-        if (event.signal == null || event.signal == TouchSignal.SCROLLED || causedHere(pkg, event.signal)) return
+        if (event.signal == null || !event.signal.byFinger || causedHere(pkg, event.signal)) return
         // The same app can be open on the phone and in a window. A touch in the other one takes nothing over here.
-        val display = if (active == null) null else event.windowId?.let { host()?.displayOf(it) }
-        if (display != null && display != active?.displayId) return
+        val display = event.windowId?.let { host()?.displayOf(it) } ?: active?.displayId
+        if (active != null && display != active.displayId) return
+        // Every finger and every press of the knob in a window of Autobahn's goes through Autobahn, which reports it itself. So what is
+        // clicked there by anything else is the app's own doing, or Autobahn's.
+        if (display != null && display != PHONE_DISPLAY) return
         // Any later step needs a fresh token, so an inspected screen is never acted on after the person touched it.
         epochs[pkg] = (epochs[pkg] ?: 0) + 1
         if (active == null) return
@@ -779,6 +914,16 @@ class AssistedAppControl(
         /** Pressing it turns something on or off, itself or a switch inside it. */
         private fun toggles(node: A11yNode, depth: Int): Boolean = node.checkable || depth < 3 &&
                 (0 until node.childCount).any { i -> node.child(i)?.let { !it.clickable && toggles(it, depth + 1) } == true }
+
+        /** People press this kind of thing, whether or not it says that it can be clicked. */
+        internal fun isPressed(node: A11yNode): Boolean = isTab(node) || node.className?.let { PRESSED_CLASS.containsMatchIn(it) } == true
+
+        internal fun looksUp(node: A11yNode): Boolean = onlySearches(node)
+
+        private val PRESSED_CLASS = Regex("(Button|CheckBox|Switch|Chip|Spinner|CheckedTextView|MenuItem(View)?)$")
+
+        /** What would count twice if it were pressed twice. */
+        private val ONCE = Regex("\\b(add|next|previous|skip|play|pause|like|vote|up|down|more|less|hinzufügen|weiter|ajouter|suivant|añadir|siguiente)\\b|[+\u2212-]", RegexOption.IGNORE_CASE)
 
         private fun isTab(node: A11yNode): Boolean =
             node.roleDescription?.trim()?.lowercase() in TAB_NAMES || node.className?.let { TAB_CLASS.containsMatchIn(it) } == true

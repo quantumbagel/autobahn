@@ -53,6 +53,18 @@ interface AppPaneHosting {
     /** Presses Back in [window] and nowhere else. False when that window is gone, or runs another attempt by now. */
     fun back(window: HostedWindow): Boolean = false
 
+    /** Whether [tap] and [enter] can be had at all. */
+    val touches: Boolean get() = false
+
+    /**
+     * One press of a finger at [x], [y] of [window]'s own screen, in its pixels, and nowhere else. False when that window is gone, runs
+     * another attempt by now or takes no touches, and then nothing was pressed. It is Autobahn's, so nobody is told of a touch by the person.
+     */
+    suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean = false
+
+    /** The Enter key in the field of [window] that has the focus. False as for [tap]. */
+    suspend fun enter(window: HostedWindow): Boolean = false
+
     companion object {
         /** No App windows mode; split screen as before. What [dev.quantumbagel.autobahn.assistant.android.AssistantDeps] defaults to. */
         val NONE: AppPaneHosting = object : AppPaneHosting {

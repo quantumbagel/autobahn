@@ -259,7 +259,10 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
    Autobahn).
 8. **Assisted control filter on connect.** Opt in, grant control for an app, then turn the service on in
    Android's settings. Start a run on that app opened full screen and touch it by hand. The run must stop (manual
-   takeover), and the Talk screen must show the run while it lasts.
+   takeover), and the Talk screen must show the run while it lasts. Repeat with the app in a window, then open a browser in a window by voice: it
+   writes into its own address bar as it starts, and that must not stop the run.
+   Then try an app made for televisions (its buttons offer no click): ask for a search in it. The right button must react, the text must arrive and be
+   searched for, and a tap must land in the middle of what was named, also after the window was resized.
 9. **With a configured provider.** Use your own key and never put it in a test. Try:
    - a plain question (text and spoken reply), with streaming on and off
    - a layout edit by voice

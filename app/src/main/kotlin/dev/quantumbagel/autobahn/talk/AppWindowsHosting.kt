@@ -13,7 +13,7 @@ import dev.quantumbagel.autobahn.windows.ModeState
  * assistant's catalog and Home's [dev.quantumbagel.autobahn.home.AppCapabilityCheck] ask this one object, so they agree.
  * Split screen is not built in this app, so it is never offered.
  *
- * [hosted] says where the app of a window runs now and [sendBack] presses Back there, for assisted control. [elsewhere]
+ * [hosted] says where the app of a window runs now, [sendBack] presses Back there and [hand] presses a place or Enter, for assisted control. [elsewhere]
  * are the windows whose app the other display shows meanwhile: one that is asked for here is not operated there.
  */
 class AppWindowsHosting(
@@ -21,6 +21,7 @@ class AppWindowsHosting(
     private val sendBack: (HostedWindow) -> Unit = {},
     private val elsewhere: (PaneId) -> Boolean = { false },
     private val mode: () -> ModeState,
+    private val hand: WindowHand? = null,
 ) : AppPaneHosting {
     /**
      * Over [home]'s two layouts, for the display the person asks from ([askedOnCar]): both use the same pane ids, and an app
@@ -32,6 +33,7 @@ class AppWindowsHosting(
         displayOf: (number: Int, generation: Int) -> Int?,
         sendBack: (HostedWindow) -> Unit,
         mode: () -> ModeState,
+        hand: WindowHand? = null,
     ) : this(
         hosted = { pane ->
             home().stateOn(askedOnCar()).value.appPanes[pane]?.let { app ->
@@ -40,6 +42,7 @@ class AppWindowsHosting(
         },
         sendBack = sendBack,
         elsewhere = { pane -> askedOnCar().let { onCar -> home().stateOn(onCar).value.runsElsewhere(pane, onCar) } },
+        hand = hand,
         mode = mode,
     )
 
@@ -57,6 +60,12 @@ class AppWindowsHosting(
         return true
     }
 
+    override val touches: Boolean get() = hand != null
+
+    override suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean = on() && hand?.tap(window, x, y) == true
+
+    override suspend fun enter(window: HostedWindow): Boolean = on() && hand?.enter(window) == true
+
     /** True while apps can run inside panes. */
     fun on(): Boolean = embedded() == EmbeddedPanes.Available
 
@@ -68,4 +77,11 @@ class AppWindowsHosting(
             is ModeState.Unsupported -> EmbeddedPanes.Unsupported(state.reason)
         }
     }
+}
+
+/** What Autobahn itself can press in a window, the way a finger's touch goes in. */
+interface WindowHand {
+    suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean
+
+    suspend fun enter(window: HostedWindow): Boolean
 }

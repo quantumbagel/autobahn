@@ -206,6 +206,9 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
 | `exit` | releases everything and ends the process | none |
 
+`WindowHost.tap` and `enter` press a place or Enter in a window for Autobahn itself (assisted control). They use `touch`, `focus` and `key` like
+a finger and a keyboard do, and refuse while the window takes no touches or shows something protected. The app asks its interaction gate first.
+
 Since companion 1.4.0, `touch` only queues the event on the pane's input lane and returns. `resize`, and a `setSurface` with
 another size, make the pane settle. `focus` is skipped when the pane's display already has focus
 (`getFocusedRootTaskInfo`). `liveCounts` also carries per-pane gesture counts, the move relayouts and the `dumpsys` runs

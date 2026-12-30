@@ -46,6 +46,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Calls by voice.** "Call Mom." "Answer." "Hang up." "Call back who I missed." If two people have the name, Autobahn asks which one. Tell it once who Mom is. It doesn't call emergency numbers: it says so at once, and
   opens your dialer if you can see your phone.
 - Turned off the question before sending or calling? Then Autobahn tells you who and what first, and gives you a few seconds to tap Cancel, or to press Talk and say "stop".
+- The assistant can now press buttons in apps made for televisions and in others that don't say that a button can be pressed, and search in them.
+  It no longer stops with "you touched the app" when a browser changes its own address bar.
 - When the assistant sends something inside an app, the question now shows whose chat it is and the text. If it can't see whose chat it is, it always asks.
 - Messages, a ringing phone and a running route that were there before Autobahn started now show too.
 - **Answer without pressing Talk again.** After the assistant has asked you something aloud, such as "Which one?" or "Yes or no?", the microphone opens once for your answer, with the usual
