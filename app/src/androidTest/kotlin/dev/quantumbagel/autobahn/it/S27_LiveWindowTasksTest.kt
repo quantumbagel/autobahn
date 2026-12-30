@@ -121,7 +121,7 @@ class S27_LiveWindowTasksTest {
         val restricted = object : AppControlPort by real {
             override fun availability(packageName: String) = if (packageName == PROBE) real.availability(packageName)
                 else ControlAvailability.Unavailable("Only the test probe is operable.")
-            override suspend fun inspect(binding: PaneBinding) = if (binding.packageName == PROBE) real.inspect(binding) else null
+            override suspend fun inspect(binding: PaneBinding, find: String?) = if (binding.packageName == PROBE) real.inspect(binding, find) else null
             override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome {
                 if (binding.packageName != PROBE || action.kind != UiActionKind.TYPE || action.text == null ||
                     action.text != permittedText) return ActOutcome.Refused("Not a fixture edit")

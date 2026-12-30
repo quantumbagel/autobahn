@@ -5,6 +5,7 @@
 #   - Android unit tests:   :app :car :assistant-android :windows (JVM, no device)
 #   - lint:                 every Android module (:app :car :assistant-android :windows :probe :labs)
 #   - debug assembly:       :app :probe :labs
+#   - device tests:         compiled, so that they don't fall behind the code; not run
 #   - release assembly:     :app, and the :car, :assistant-android and :windows libraries
 #   - API levels:           tools/api-level-check.py on the debug and release APKs of :app (compiled DEX against minSdk)
 #   - release contents:     tools/release.py --verify on the unsigned release APK (no development classes, the expected
@@ -136,6 +137,7 @@ cd "$(dirname "$0")/.."
 
 # $offline is intentionally unquoted: it is either empty or a single flag.
 ./gradlew $offline \
+  compileDebugAndroidTestKotlin \
     :core:test :vehicle:test :link:test :headunit-sim:test :assistant:test \
     :app:testDebugUnitTest :car:testDebugUnitTest :assistant-android:testDebugUnitTest :windows:testDebugUnitTest \
     :app:lintDebug :car:lintDebug :assistant-android:lintDebug :windows:lintDebug :probe:lintDebug :labs:lintDebug \
