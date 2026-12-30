@@ -194,6 +194,8 @@ simulation or parked.
   neither does one word that may be chance, because an assistant that asks all the time gets its questions turned off.
 - **A score is shown only as a page says it.** Since 2026-12-30. Code finds the score in the page's own words and compares it with the one the model names. Pages that
   disagree get no card. A wrong score on a card would look like a fact, and a missing one costs a sentence.
+- **Code makes the card for an answer from the web, not the model.** Decided 2026-12-30, after live runs: two models answered right and never called the tools that
+  filled a card. The list of results is only for whoever asked for it or has to choose.
 - **Only the person and a search name the pages that are read,** decided 2026-12-30. A page's text can't, since an address can carry private words out.
 - **Search with the AI service's own key, where it returns the pages' words and its rules can be kept.** Decided 2026-12-30: Anthropic and OpenRouter. OpenAI's and Google's are left out
   ([why](assistant-android/README.md#search-and-places-endpoint-contracts)).

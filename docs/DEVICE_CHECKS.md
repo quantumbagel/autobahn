@@ -308,8 +308,8 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
     It must say once that the voice service is gone and its key was deleted, Talk must work, and
     `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` must list no `vault-gemini_live_key.bin`.
 
-20. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. No service has
-    been tried live. Set a spending limit first.
+20. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. Only Tavily has
+    been tried live, and not on a device. Set a spending limit first.
     1. Ask for last night's result of a team, a game that is on now, one next week, and the news about your town. Compare each card with the
        site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.
     2. "Sum up the second one", "read it to me", and a link you say yourself. Try a newspaper, a page that needs scripts and one behind a paywall.

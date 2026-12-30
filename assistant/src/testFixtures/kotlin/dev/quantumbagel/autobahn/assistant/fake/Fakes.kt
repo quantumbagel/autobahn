@@ -88,7 +88,7 @@ class FakeWebSearch(pages: List<WebHit>, private val clock: Clock, private val l
         val ranked = pages.map { p -> p to t.count { (p.title + " " + p.snippet).lowercase().contains(it) } }
             .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
             .filter { p -> scope.site.let { it == null || "//$it/" in p.url || ".$it/" in p.url } }
-        return WebSearchResponse.Results(ranked.take(limit), clock.nowMillis(), "fake-web")
+        return WebSearchResponse.Results(ranked.take(limit + 3), clock.nowMillis(), "fake-web")
     }
 }
 

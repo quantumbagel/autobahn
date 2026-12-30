@@ -226,7 +226,9 @@ object TalkReducer {
             navigation = outcome.executions.lastNotNullOrNull { navigationShown(it.result) },
             failure = outcome.failure,
         )
-        val cards = outcome.executions.mapNotNull { shown(it.result) }
+        val instead = outcome.answer?.instead.orEmpty()
+        val cards = outcome.executions.filter { it.result.resultId !in instead }.mapNotNull { shown(it.result) } +
+                outcome.answer?.cards.orEmpty().map { ShownCard("", it, verified = true, unverifiedReason = null, choosable = false) }
         // One about the same thing is out of date, in this turn as well.
         val kept = cards.filterIndexed { i, c -> c.card.about == null || cards.drop(i + 1).none { it.card.about == c.card.about } }
         val current = kept.mapNotNull { it.card.about }.toSet()

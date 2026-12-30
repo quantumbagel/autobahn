@@ -113,7 +113,7 @@ internal fun httpUrl(text: String?): String? {
 
 /**
  * [WebSearchPort] against a user-configured endpoint (for example a self-hosted metasearch behind a small proxy).
- * Contract in assistant-android/README.md: POST `{"query", "limit", "news"?, "days"?, "site"?, "country"?}`, answer `{"service"?, "results": [{"title",
+ * Contract in assistant-android/README.md: POST `{"query", "limit", "news"?, "days"?, "site"?, "country"?, "language"?}`, answer `{"service"?, "results": [{"title",
  * "url", "snippet"?, "published"? (ISO-8601) | "published_at_ms"?}]}`. Results without a title or an http(s) URL
  * are dropped, never repaired. **Unverified against any live service**: tested with synthetic fixtures only.
  */
@@ -144,7 +144,7 @@ class JsonWebSearch(
 
     /** Only what is asked for, so that a server from before these fields sees what it always did. */
     private fun narrowing(scope: SearchScope) = obj(
-        "news" to true.takeIf { scope.news }, "days" to scope.days, "site" to scope.site, "country" to scope.country,
+        "news" to true.takeIf { scope.news }, "days" to scope.days, "site" to scope.site, "country" to scope.country, "language" to scope.language,
     ).filterValues { it !is JsonNull }
 
     private fun hit(e: JsonElement): WebHit? {

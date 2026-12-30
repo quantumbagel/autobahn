@@ -33,12 +33,15 @@ data class SearchScope(
     val site: String? = null,
     /** Two letters. What is from there comes first. */
     val country: String? = null,
+    /** Two letters: what the person reads. */
+    val language: String? = null,
 )
 
 /** A current web search service. The app wires one the user chose and configured. */
 interface WebSearchPort {
     val available: Boolean
 
+    /** The best ones first. More than [limit] are welcome: the tool leaves out what the person can't read. */
     suspend fun search(query: String, limit: Int, scope: SearchScope = SearchScope()): WebSearchResponse
 }
 

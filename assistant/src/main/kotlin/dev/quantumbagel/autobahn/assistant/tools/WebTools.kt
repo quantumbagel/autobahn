@@ -12,10 +12,11 @@ import dev.quantumbagel.autobahn.assistant.port.WebPagePort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tool.AnswerAware
+import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
-import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
@@ -37,8 +38,8 @@ import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tool.sha
-import dev.quantumbagel.autobahn.assistant.web.ScoreText
-import dev.quantumbagel.autobahn.assistant.web.SummaryText
+import dev.quantumbagel.autobahn.assistant.voice.ReplyLanguage
+import dev.quantumbagel.autobahn.assistant.web.Snippets
 import dev.quantumbagel.autobahn.assistant.web.WebTimes
 import dev.quantumbagel.autobahn.assistant.web.WebTimes.known
 import kotlinx.serialization.json.JsonElement
@@ -46,10 +47,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.net.URI
-import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
-private const val WEB_PAGE = "web_page"
+internal const val WEB_PAGE = "web_page"
 private const val HOUR_MS = 3_600_000L
 private const val DAY_MS = 24 * HOUR_MS
 
@@ -84,10 +85,11 @@ internal object PersonLinks {
 }
 
 /** One page, with all that is known to stand in it. */
-internal class WebSource(
-    val id: String, val url: String, val title: String, val text: String, val published: Long?, updated: Long? = null,
-) {
+internal class WebSource(val id: String, val url: String, val title: String, val words: String, val published: Long?, updated: Long? = null) {
     val site: String get() = siteOf(url)
+
+    /** The title is its first line. */
+    val text: String get() = "$title\n$words"
 
     /** The time of what it says. */
     val asOf: Long? = updated ?: published
@@ -113,14 +115,10 @@ internal class WebSources {
         val title = item.text("title").orEmpty()
         return WebSource(
             item.id, page?.url ?: item.text("url").orEmpty(), title,
-            (listOfNotNull(title, item.text("snippet"), page?.about) + page?.paragraphs.orEmpty()).joinToString("\n"),
+            (listOfNotNull(item.text("snippet"), page?.about) + page?.paragraphs.orEmpty()).joinToString("\n"),
             (page?.publishedAtMs ?: WebTimes.parse(item.text("published")))?.known(nowMs), page?.updatedAtMs?.known(nowMs),
         )
     }
-
-    /** Every other page this conversation still has. */
-    fun others(selection: SelectionView, than: WebSource, nowMs: Long): List<WebSource> =
-        selection.recentSets.flatMap { it.items }.filter { it.kind == WEB_PAGE && it.id != than.id }.distinctBy { it.id }.map { of(it, nowMs) }
 
     private companion object {
         const val MOST = 4
@@ -132,15 +130,15 @@ internal class WebSources {
 private fun time(ms: Long?, nowMs: Long): Map<String, JsonElement> = mapOf("age" to JsonPrimitive(ms?.let { WebTimes.age(it, nowMs) } ?: "unknown")) +
         if (ms == null) emptyMap() else mapOf("published" to JsonPrimitive(WebTimes.written(ms)))
 
-private fun dated(site: String, ms: Long?, nowMs: Long) = if (ms == null) site else "$site \u00b7 ${WebTimes.age(ms, nowMs)} ago"
+internal fun dated(site: String, ms: Long?, nowMs: Long) = if (ms == null) site else "$site \u00b7 ${WebTimes.age(ms, nowMs)} ago"
 
 private fun action(label: String, tool: String, id: String, vararg more: Pair<String, JsonElement>) =
     CardAction(label, tool, JsonObject(mapOf<String, JsonElement>("page" to JsonPrimitive(id)) + more))
 
-private fun read(id: String) = action("Read", "web_read", id)
+internal fun read(id: String) = action("Read", "web_read", id)
 
 /** What a card about a page offers: to open it, or, on a display where that can't be done, to read it right there. */
-private fun PageOpener?.button(id: String, instead: CardAction? = read(id)): CardAction? =
+internal fun PageOpener?.button(id: String, instead: CardAction? = read(id)): CardAction? =
     if (this == null || off() != null) instead else action("Open", "web_open", id)
 
 private val PAGE = Param("page", ParamType.STRING, "Which result.", required = false, ref = RefKind.PAGE)
@@ -168,8 +166,13 @@ private fun wanted(args: ToolArgs, ctx: ToolContext): Wanted {
 }
 
 /** Current web results: title, URL, snippet and time, with sources. Page text is untrusted data. */
-class WebSearchTool(private val port: WebSearchPort) : Tool {
-    override val name = "web_search"
+internal class WebSearchTool(
+    private val port: WebSearchPort,
+    private val answers: WebAnswers,
+    /** The phone's language, for a question that doesn't show its own. */
+    private val language: () -> Locale,
+) : Tool, AnswerAware {
+    override val name = WebAnswers.SEARCH
     override val plain = PlainWords.search("The web was searched.", "searching the web")
     override val outsideText = OutsideText.PAGE
     override val wordsOut = WordsOut("Search the web for", "query", "site")
@@ -178,16 +181,17 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
     override val guidance =
         "If it is about now or lately, set news or days. If nothing answers it, try other words, at most twice. Then say you couldn't find it, and don't guess."
     override val params = listOf(
-        Param("query", ParamType.STRING, "What to search for."),
+        Param("query", ParamType.STRING, "What to search for, in the language they asked in."),
         Param("news", ParamType.BOOLEAN, "Only news.", required = false),
         Param("days", ParamType.INTEGER, "Nothing older than this many days.", required = false),
         Param("site", ParamType.STRING, "Only this site, such as example.com.", required = false),
         Param("country", ParamType.STRING, "Two letters, for results from there first.", required = false),
         Param("limit", ParamType.INTEGER, "1 to 8, default 5.", required = false),
+        Param(WebAnswers.LIST, ParamType.BOOLEAN, "True only if they want pages to choose from, not an answer.", required = false),
     )
     override val capability = ToolCapability.WEB_SEARCH
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("published", "age", "count", "searched_at_ms")
+    override val ownFields = setOf("published", "age", "count", "searched_at_ms", WebAnswers.LIST)
     override val outsideFields = setOf("title", "url", "snippet")
     override val ownMessages = true
 
@@ -196,6 +200,9 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
             "No web search service is set up. One can be added in Assistant settings, Search.",
         )
 
+    override fun onAnswer(question: String, reply: String, results: List<ToolResult>, selection: SelectionView, nowMs: Long): AnswerView? =
+        answers.view(question, reply, results, selection, nowMs)
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 8)
         val days = args.long("days")?.coerceIn(1, 3650)?.toInt()
@@ -203,7 +210,8 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
         val host = site?.lowercase()?.substringAfter("://")?.substringBefore('/')?.removePrefix("www.")?.takeIf(HOST::matches)
         // A site that is only named, such as "the city's paper", is one more word to search for.
         val query = listOfNotNull(args.string("query").orEmpty(), site.takeIf { host == null }).joinToString(" ")
-        val scope = SearchScope(args.bool("news") == true, days, host, args.string("country")?.uppercase()?.takeIf(COUNTRY::matches))
+        val read = PageLanguages.of(ctx.userText, query, language())
+        val scope = SearchScope(args.bool("news") == true, days, host, args.string("country")?.uppercase()?.takeIf(COUNTRY::matches), read.first)
         return when (val r = port.search(query, limit, scope)) {
             is WebSearchResponse.Unavailable -> ctx.result(
                 this,
@@ -213,28 +221,38 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
                 unverifiedReason = sentenceOf(r.reason)
             )
 
-            is WebSearchResponse.Results -> found(r, limit, days, ctx)
+            is WebSearchResponse.Results -> found(r, query, limit, days, read, args.bool(WebAnswers.LIST) == true, ctx)
         }
     }
 
-    private fun found(r: WebSearchResponse.Results, limit: Int, days: Int?, ctx: ToolContext): ToolResult {
+    private fun found(
+        r: WebSearchResponse.Results, query: String, limit: Int, days: Int?, read: PageLanguages, list: Boolean, ctx: ToolContext,
+    ): ToolResult {
         val now = ctx.nowMs
-        val hits = r.hits.map { it to it.publishedAtMs?.known(now) }
+        val dated = r.hits.map { hit ->
+            val title = Snippets.title(hit.title, hit.url).ifEmpty { siteOf(hit.url) }
+            hit.copy(title = title, snippet = Snippets.plain(hit.snippet, title, MOST_SNIPPET)) to hit.publishedAtMs?.known(now)
             // Not every service can leave out what is too old. A day more, since pages often have only the day.
-            .filter { (_, at) -> at == null || days == null || at >= now - (days + 1) * DAY_MS }.take(limit)
+            // And a new page can be about an old game, which its title then says.
+        }.filter { (hit, at) ->
+            val about = WebTimes.day(hit.title, null)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+            days == null || listOfNotNull(at, about).all { it >= now - (days + 1) * DAY_MS }
+        }
+        val hits = read.first(dated, limit) { (hit, _) -> "${hit.title}\n${hit.snippet}" }
         val items = hits.map { (hit, at) -> item(hit, at, now) }
         // Who says so and when comes first: the car has room for one line. A press reads the page, for whoever can't or won't say it.
         val rows = hits.zip(items) { (hit, at), item ->
-            Row(hit.title, listOf(dated(siteOf(hit.url), at, now), hit.snippet).filter { it.isNotBlank() }.joinToString("\n"), item.id, action = read(item.id))
+            Row(hit.title, listOfNotNull(dated(siteOf(hit.url), at, now), Snippets.glance(hit.snippet, query)).joinToString("\n"), item.id, action = read(item.id))
         }
         return ctx.result(
             this, if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
-            "${items.size} web results.",
+            // Fewer than there could be, so the model can try other words.
+            (if (items.size == 1) "1 web result." else "${items.size} web results.") + (r.hits.size - dated.size).let { if (it == 0) "" else if (it == 1) " 1 more was too old." else " $it more were too old." },
             items = items,
             facts = mapOf(
                 "count" to JsonPrimitive(items.size),
                 "searched_at_ms" to JsonPrimitive(r.retrievedAtMs)
-            ),
+            ) + if (list) mapOf(WebAnswers.LIST to JsonPrimitive(true)) else emptyMap(),
             dataFacts = mapOf("service" to JsonPrimitive(r.service.take(80))),
             sources = hits.map { (hit, _) -> SourceLink(hit.url, hit.title) },
             selectable = true,
@@ -255,12 +273,44 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
     private companion object {
         val HOST = Regex("([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{1,62}")
         val COUNTRY = Regex("[A-Z]{2}")
+        const val MOST_SNIPPET = 900
+    }
+}
+
+/** The languages somebody reads: the one of their question, else the phone's, and that of a search in another script. */
+internal class PageLanguages(val first: String, private val others: Set<String>) {
+    /**
+     * Up to [limit] of [found]. A page in a language they don't read comes after those they do, one in another script last of all, and neither if there
+     * are enough without it. A page that doesn't show its language counts as one they read.
+     */
+    fun <T> first(found: List<T>, limit: Int, text: (T) -> String): List<T> {
+        val foreign = found.associateWith { page ->
+            val language = ReplyLanguage.detect(text(page))
+            if (language == null || language == first || language in others) 0 else if (language in LATIN == first in LATIN) 1 else 2
+        }
+        val readable = found.filter { foreign.getValue(it) == 0 }
+        return (if (readable.size >= minOf(ENOUGH, limit)) readable else found.sortedBy { foreign.getValue(it) }).take(limit)
+    }
+
+    companion object {
+        private const val ENOUGH = 3
+        private val LATIN = setOf("en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "pl", "tr")
+
+        fun of(question: String, query: String, phone: Locale): PageLanguages {
+            val asked = spoken(question) ?: phone.language
+            // A few words in Latin letters are mostly names. In another script they say what is wanted.
+            return PageLanguages(asked, setOfNotNull(spoken(query)?.takeIf { it !in LATIN }))
+        }
+
+        /** A question in Chinese can have more letters in the name of an app than in all the rest. */
+        private fun spoken(words: String): String? = ReplyLanguage.detect(words)
+            ?: ReplyLanguage.detect(words.filterNot { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN })
     }
 }
 
 /** The text of one page that was found or that the person gave the address of. */
 internal class WebReadTool(private val port: WebPagePort, private val sources: WebSources, private val opener: PageOpener?) : Tool {
-    override val name = "web_read"
+    override val name = WebAnswers.READ
     override val group = ToolGroup.WEB
     override val plain = PlainWords("The page was read.", "reading a web page") {
         if (it.status == ResultStatus.EMPTY) "The page couldn't be read." else null
@@ -301,11 +351,11 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
         if (text.isEmpty()) return nothing("it has no text")
         val now = ctx.nowMs
         val lead = lead(read.page)
-        val whole = text.filter { it != read.page.title }.joinToString("\n").cut(MOST_SHOWN)
+        val whole = Snippets.plain(text.joinToString("\n"), read.page.title.orEmpty(), MOST_SHOWN)
         val shown = if (all) whole.ifEmpty { lead } else lead
         sources.keep(page.id, read.page, now)
         val (part, words) = excerpt(text, args.string("about"))
-        val title = read.page.title ?: page.item?.text("title") ?: siteOf(read.page.url)
+        val title = (read.page.title?.let { Snippets.title(it, read.page.url) } ?: page.item?.text("title")).orEmpty().ifEmpty { siteOf(read.page.url) }
         val at = (read.page.publishedAtMs ?: read.page.updatedAtMs)?.known(now) ?: WebTimes.parse(page.item?.text("published"))
         val current = read.page.updatedAtMs?.known(now) ?: at
         return ctx.result(
@@ -351,13 +401,10 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
 
     /** The page's own words for what it is about, or how it begins. Not a word of it is the model's. */
     private fun lead(page: WebPage): String {
-        page.about?.takeIf { it.length >= SHORTEST_LEAD }?.let { return it.cut(MOST_LEAD) }
-        val first = StringBuilder()
-        for (p in page.paragraphs) {
-            if (first.length >= SHORTEST_LEAD) break
-            if (p != page.title) first.append(if (first.isEmpty()) "" else "\n").append(p)
-        }
-        return first.toString().ifEmpty { page.paragraphs.first() }.cut(MOST_LEAD)
+        page.about?.takeIf { it.length >= SHORTEST_LEAD }?.let { return Snippets.plain(it, "", MOST_LEAD) }
+        val title = page.title.orEmpty()
+        val body = Snippets.plain(page.paragraphs.joinToString("\n") { it.removePrefix(title) }, title, MOST_LEAD * 4)
+        return Snippets.glance(body, title, MOST_LEAD) ?: body.ifEmpty { title }.cut(MOST_LEAD)
     }
 
     private companion object {
@@ -399,138 +446,5 @@ internal class WebOpenTool(private val opener: PageOpener, private val lock: Pho
 
             is PageOpening.NotOpened -> ctx.result(this, ResultStatus.UNAVAILABLE, "The page wasn't opened. ${sentenceOf(r.reason)}", outsideWords = true)
         }
-    }
-}
-
-/** What the tools that show something from pages have in common: the pages it is from. */
-private fun source(args: ToolArgs, name: String, sources: WebSources, nowMs: Long): WebSource? =
-    args.item(name)?.item?.takeIf { it.kind == WEB_PAGE }?.let { sources.of(it, nowMs) }
-
-/** The longer answer, on the screen. Its numbers and quotes have to stand in the pages it names. */
-internal class WebAnswerTool(private val sources: WebSources, private val opener: PageOpener?) : Tool {
-    override val name = "web_answer"
-    override val group = ToolGroup.WEB
-    override val plain = PlainWords("The answer is on the screen.", "showing an answer")
-    override val outsideText = OutsideText.PAGE
-    override val description = "Show a longer answer or a summary from pages on the screen. Then say only its gist, in one or two sentences."
-    override val params = listOf(
-        Param("text", ParamType.STRING, "Up to 100 words, only what these pages say."),
-        Param("source", ParamType.STRING, "The page it is from.", ref = RefKind.PAGE),
-        Param("source_2", ParamType.STRING, "Another page it is from.", required = false, ref = RefKind.PAGE),
-    )
-    override val capability = ToolCapability.WEB_PAGES
-    override val sensitivity = Sensitivity.READ
-    override val ownMessages = true
-
-    override fun told(result: ToolResult): String = (result.card?.shape as? Card.Text)?.text ?: result.message
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val now = ctx.nowMs
-        val from = listOfNotNull(source(args, "source", sources, now), source(args, "source_2", sources, now)).distinctBy { it.id }
-        fun not(why: String, outside: Boolean = false) = ctx.result(this, ResultStatus.EMPTY, "Nothing was shown. $why", outsideWords = outside)
-        if (from.isEmpty()) return not("Name a page that was found.")
-        val text = args.string("text").orEmpty()
-        if (text.length > MOST_CHARS) return not("It is too long.")
-        val days = (listOf(now) + from.mapNotNull { it.asOf }).map { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) }
-        val wrong = SummaryText.unfounded(
-            text, from.joinToString("\n") { it.text }, days.flatMap { listOf(it.year, it.monthValue, it.dayOfMonth) }.map(Int::toString).toSet(),
-        )
-        if (wrong.isNotEmpty()) return not("The pages don't have this: ${wrong.take(5).joinToString(", ").cut(200)}.", outside = true)
-        val one = from.singleOrNull()
-        return ctx.result(
-            this, ResultStatus.OK, "The answer is on the screen.", sources = from.map { SourceLink(it.url, it.title) },
-            card = Card(
-                one?.title?.cut(200) ?: "From ${from.size} pages", Card.Text(text),
-                source = from.joinToString(", ") { it.site }, asOfMs = from.mapNotNull { it.asOf }.minOrNull(),
-                note = if (one != null) "Summed up by the assistant." else from.joinToString("\n") { "\u201c${it.title.cut(80)}\u201d, ${dated(it.site, it.asOf, now)}" },
-                action = one?.let { opener.button(it.id) },
-            ),
-        )
-    }
-
-    private companion object {
-        const val MOST_CHARS = 1_200
-    }
-}
-
-/** A score on the screen, only where a page says just that and no other page says something else. */
-internal class WebScoreTool(private val sources: WebSources, private val opener: PageOpener?) : Tool {
-    override val name = "web_score"
-    override val group = ToolGroup.WEB
-    override val plain = PlainWords("The score is on the screen.", "showing a score")
-    override val outsideText = OutsideText.PAGE
-    override val description = "Show a game's score on the screen, as one page has it. Then say it in one sentence. Not for a game that hasn't begun."
-    override val params = listOf(
-        Param("source", ParamType.STRING, "The page with the score.", ref = RefKind.PAGE),
-        Param("side", ParamType.STRING, "One side, named as on the page."),
-        Param("points", ParamType.INTEGER, "Its score."),
-        Param("other_side", ParamType.STRING, "The other side, named as on the page."),
-        Param("other_points", ParamType.INTEGER, "Its score."),
-        Param("progress", ParamType.STRING, "If it is still going on: how far, in the page's words.", required = false),
-    )
-    override val capability = ToolCapability.WEB_PAGES
-    override val sensitivity = Sensitivity.READ
-    override val ownMessages = true
-
-    override fun told(result: ToolResult): String {
-        val sides = (result.card?.shape as? Card.Facts)?.large ?: return result.message
-        return "${sides.joinToString(", ") { "${it.label} ${it.value}" }}."
-    }
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val now = ctx.nowMs
-        fun not(why: String, outside: Boolean = false) =
-            ctx.result(this, ResultStatus.EMPTY, "No score was shown. $why Tell the person what the pages do say.", outsideWords = outside)
-
-        val from = source(args, "source", sources, now) ?: return not("Name a page that was found.")
-        val side = args.string("side").orEmpty().cut(MOST_NAME)
-        val other = args.string("other_side").orEmpty().cut(MOST_NAME)
-        val points = args.long("points")!!.toInt() to args.long("other_points")!!.toInt()
-        fun Set<ScoreText.Score>.named() = filter { it.first to it.second == points }
-
-        val here = ScoreText.find(from.text, side, other)
-        val score = here.named().let { all -> all.firstOrNull { it.state == ScoreText.State.FINAL } ?: all.firstOrNull { it.state != null } ?: all.firstOrNull() }
-            ?: return not("That page doesn't clearly say so. If the score is on it, name both sides as it does, or read it first.")
-        val final = score.state == ScoreText.State.FINAL
-        // A report of the whole game has the scores on the way, too.
-        val open = here.filter { it.first to it.second != points && (!final || it.state == ScoreText.State.FINAL) }
-        if (open.isNotEmpty()) return not("That page has more than one score for them.")
-        sources.others(ctx.selection, from, now).firstOrNull { differs(it, from, side, other, points, final) }
-            ?.let { return not("Another page, ${it.site}, has another score for them.", outside = true) }
-        val at = from.asOf
-        val live = score.state == ScoreText.State.LIVE
-        if (live && at == null) return not("The game was going on, and the page doesn't say when.")
-        if (live && now - at!! > LONGEST_GAME_MS) return not("The page is ${WebTimes.age(at, now)} old and the game was still going on then. Look for the result.")
-        val progress = args.string("progress")?.takeIf { live && it.length <= MOST_NAME && ScoreText.says(from.text, it) }
-        val state = when {
-            final -> "Final"
-            live -> listOfNotNull("Going on", progress).joinToString(", ")
-            else -> "Not on the page"
-        }
-        return ctx.result(
-            this, ResultStatus.OK, "The score is on the screen.", sources = listOf(SourceLink(from.url, from.title)),
-            card = Card(
-                "Score", Card.Facts(listOf(Fact("${points.first}", side), Fact("${points.second}", other)), listOf(Fact(state, "State of the game"))),
-                source = from.site, asOfMs = at,
-                note = if (at == null) "The page gives no date." else "It may have changed since.".takeIf { !final },
-                action = opener.button(from.id), about = "score:" + listOf(side, other).map { it.lowercase() }.sorted().joinToString(":"),
-            ),
-        )
-    }
-
-    /** Whether [page] has another score for the same game, as far as its date tells. */
-    private fun differs(page: WebSource, from: WebSource, side: String, other: String, points: Pair<Int, Int>, final: Boolean): Boolean {
-        val there = ScoreText.find(page.text, side, other)
-        if (there.isEmpty() || there.any { it.first to it.second == points }) return false
-        val (theirs, ours) = (page.asOf ?: return true) to (from.asOf ?: return true)
-        val earlierGame = ours - theirs > EARLIER_GAME_MS
-        val onTheWay = final && theirs <= ours && there.all { it.state == ScoreText.State.LIVE }
-        return !earlierGame && !onTheWay
-    }
-
-    private companion object {
-        const val MOST_NAME = 60
-        const val LONGEST_GAME_MS = 5 * HOUR_MS
-        const val EARLIER_GAME_MS = 36 * HOUR_MS
     }
 }

@@ -51,7 +51,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Answer without pressing Talk again.** After the assistant has asked you something aloud, such as "Which one?" or "Yes or no?", the microphone opens once for your answer, with the usual
   sound. Say "never mind", or nothing, to leave it. Turn it off with **Listen after a question** in Settings, Assistant, Voice.
 - **Ask about games, news and articles.** "Did the Gulls win?", "What's new with the tram?", "Sum up the second one", "Read me that page". The assistant looks for recent
-  pages, reads them, names its source and says how old it is. Scores, articles and longer answers have cards of their own. A score appears only if
+  pages, reads them, names its source and says how old it is. The score, the article or the pages it used come up as a card. A score appears only if
   a page really says so.
 - **Search the web with the key you already have,** if it is from Anthropic or OpenRouter. One button sets it up and tests it, with the price beside it. For other services
   there is Tavily, free for 1,000 searches a month.

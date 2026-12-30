@@ -49,6 +49,8 @@ import dev.quantumbagel.autobahn.assistant.select.SelectedBy
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionContext
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tool.AnswerAware
+import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
@@ -804,7 +806,7 @@ class AssistantSession(
                 if (response.calls.isEmpty()) {
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
                     // What the model wrote before it knew that it doesn't get something can be about that.
-                    return done(task, if (kept) OnPhone.reply(task.executions, response.text) else reply.toString(), started)
+                    return done(task, if (kept) OnPhone.reply(task.executions, response.text) else reply.toString(), started, answered = true)
                 }
                 val ran = ArrayList<ToolExecution>()
                 var completes = false
@@ -888,10 +890,10 @@ class AssistantSession(
     }
 
     /** The end of a turn that came to one, with [words]. */
-    private suspend fun done(task: Task, words: String, started: Long): TurnOutcome {
+    private suspend fun done(task: Task, words: String, started: Long, answered: Boolean = false): TurnOutcome {
         // Playback can begin a moment after the step that caused it.
         val late = task.errand.quiet?.after(tools.shownApps(), null)?.sentence
-        return finish(task, classify(task), listOfNotNull(words.ifEmpty { null }, late).joinToString(" "), started)
+        return finish(task, classify(task), listOfNotNull(words.ifEmpty { null }, late).joinToString(" "), started, answered = answered)
     }
 
     // ------------------------------------------------------------------ without the model
@@ -1112,6 +1114,7 @@ class AssistantSession(
         started: Long,
         clarification: Clarification? = null,
         failure: TurnFailure? = null,
+        answered: Boolean = false,
     ): TurnOutcome {
         metrics.record(Histogram.TURN_DURATION_MS, clock.nowMillis() - started)
         return TurnOutcome(
@@ -1125,7 +1128,13 @@ class AssistantSession(
             clarification,
             failure = failure,
             workflowCommand = task.workflowCommand,
+            answer = if (answered && groundedReply(task, reply) == reply) answerView(task, reply) else null,
         )
+    }
+
+    private fun answerView(task: Task, reply: String): AnswerView? = registry.all.filterIsInstance<AnswerAware>().firstNotNullOfOrNull { tool ->
+        // It only adds to what is shown, so whatever goes wrong with it, the answer stands.
+        runCatching { tool.onAnswer(task.input.text, reply, task.executions.map { it.result }, selection, clock.nowMillis()) }.getOrNull()
     }
 
     // The compact surface and TTS do not read the action report. A model saying “done” after a refusal

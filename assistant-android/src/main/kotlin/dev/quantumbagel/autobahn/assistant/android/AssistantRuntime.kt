@@ -253,8 +253,6 @@ object BuiltInToolNames {
         "web_search",
         "web_read",
         "web_open",
-        "web_answer",
-        "web_score",
         "places_search",
         "places_compare",
         "place_hours",
@@ -792,6 +790,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             calendar = platform.calendar(deps.permissions),
             phone = deps.phoneControls,
             autobahn = deps.autobahn,
+            language = Locale::getDefault,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()

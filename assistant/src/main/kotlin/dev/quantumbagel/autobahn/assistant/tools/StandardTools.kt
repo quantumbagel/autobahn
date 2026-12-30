@@ -48,6 +48,7 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.Locale
 
 /** What is kept under the call's key now, if that can be told. */
 private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
@@ -181,6 +182,8 @@ class StandardPorts(
     val calendar: CalendarPort? = null,
     val phone: PhoneControlsPort? = null,
     val autobahn: AutobahnPort? = null,
+    /** The language of the phone. */
+    val language: () -> Locale = { Locale.ENGLISH },
 )
 
 /** The built-in tools. An app adds its own with [ToolRegistry.with]; nothing else needs to change. */
@@ -202,9 +205,9 @@ object StandardTools {
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
         ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }
-        ports.web?.let { tools += WebSearchTool(it) }
         val pages = WebSources()
-        ports.pages?.let { tools += listOf(WebReadTool(it, pages, ports.opener), WebAnswerTool(pages, ports.opener), WebScoreTool(pages, ports.opener)) }
+        ports.web?.let { tools += WebSearchTool(it, WebAnswers(pages, ports.opener), ports.language) }
+        ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
         ports.opener?.let { tools += WebOpenTool(it, dashboard?.lock ?: PhoneLockPort { null }) }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today)

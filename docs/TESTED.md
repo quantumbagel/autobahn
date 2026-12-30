@@ -99,6 +99,11 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
+- **Web search.** On 2026-12-30 a real Tavily key, real sites and real models through that proxy were used with the assistant's own code on a Mac, with stand-ins for the
+  windows and the display. The later rounds, 24 questions, ran with `claude-haiku-5-5`: last results, all results of a day, a game that hasn't begun, news, a page to read, a company that
+  doesn't exist, and questions in Chinese and German. The first rounds had cards that were missing, a raw list instead of an answer, and pages in the wrong language. In the last two rounds
+  7 answers named a score, and all 7 had a card for it. What went wrong before is in the tests now, with made-up texts. Search with an Anthropic or OpenRouter key, places and **Open** have only been tested with
+  stand-ins, and nobody has looked at these cards on a phone or in a car.
 
 ## Adding a result
 

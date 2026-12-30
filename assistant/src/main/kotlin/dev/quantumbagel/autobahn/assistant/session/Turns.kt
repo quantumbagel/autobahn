@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
+import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -104,6 +105,8 @@ data class TurnOutcome(
     val failure: TurnFailure? = null,
     /** It was a command about the saved workflows, or ran one of them. */
     val workflowCommand: Boolean = false,
+    /** The cards made for the answer as a whole, and which results' own cards they stand for. */
+    val answer: AnswerView? = null,
 )
 
 /**

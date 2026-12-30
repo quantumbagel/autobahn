@@ -386,6 +386,18 @@ interface TakesBack {
 /** [done] false: it can't be taken back any more, and [words] say what stays. */
 class TakenBack(val done: Boolean, val words: String)
 
+/** What the person sees of a turn besides the reply: these [cards], in place of those of the results whose ids are in [instead]. */
+class AnswerView(val cards: List<Card>, val instead: Set<String>)
+
+/**
+ * A tool whose results the model makes an answer of. When it has answered, the tool can put together one card from the reply and
+ * all that was found, so that nobody has to ask the model for one. Called on the session's dispatcher, and only for a [reply] in the model's own words.
+ */
+interface AnswerAware {
+    /** [results] are all of the turn. Null: each of them shows what it has to show. */
+    fun onAnswer(question: String, reply: String, results: List<ToolResult>, selection: SelectionView, nowMs: Long): AnswerView?
+}
+
 /**
  * One assistant capability. Register it in a [ToolRegistry]; the declaration the provider sees, when it sees it, reference
  * resolution and the gate are all derived from these properties, so adding a tool edits neither the session nor the prompt

@@ -95,7 +95,7 @@ class SearchServicesTest {
         assertNull("it gives no dates", hit.publishedAtMs)
         assertEquals(TaskPreset.OPENROUTER.endpoint, http.requests.single().url)
         assertEquals("Bearer $TEST_KEY", http.requests.single().headers["Authorization"])
-        assertTrue(""""type":"openrouter:web_search","parameters":{"engine":"exa","max_results":3,"max_total_results":3,"max_uses":1}""" in sent().toString())
+        assertTrue(""""type":"openrouter:web_search","parameters":{"engine":"exa","max_results":10,"max_total_results":10,"max_uses":1}""" in sent().toString())
         answer("""{"choices":[{"message":{"role":"assistant","content":"99-0"}}]}""")
         assertTrue(web.search("gulls", 3) is WebSearchResponse.Unavailable)
     }
@@ -115,17 +115,18 @@ class SearchServicesTest {
     fun tavilyNarrowsASearchAndReadsAPageThePhoneCouldNot() = runTest {
         answer("""{"results":[{"title":"Tram","url":"https://a.example.test/","content":"14 stops","published_date":"Tue, 29 Dec 2026 08:00:00 GMT"}]}""")
         val s = services(SearchMode.DIRECT)
-        val hit = (s.web.search("tram", 4, SearchScope(news = true, days = 3, site = "example.test", country = "US")) as WebSearchResponse.Results).hits.single()
+        val hit = (s.web.search("tram", 4, SearchScope(news = true, days = 3, site = "example.test", country = "US", language = "en")) as WebSearchResponse.Results).hits.single()
         assertEquals(WebTimes.parse("2026-12-29T08:00:00Z"), hit.publishedAtMs)
         assertEquals(
-            """{"query":"tram","max_results":4,"search_depth":"basic","include_answer":false,"include_raw_content":false,"include_published_date":true,""" +
-                    """"topic":"news","start_date":"2026-12-27","include_domains":["example.test"]}""",
-            http.requests.single().body,
+            """{"query":"tram","max_results":7,"search_depth":"basic","include_answer":false,"include_raw_content":false,"include_published_date":true,""" +
+                    """"topic":"news","start_date":"2026-12-27","include_domains":["example.test"],"language":"en","filter_by_language":true}""",
+            http.requests.first().body,
         )
+        assertFalse("too few in that language, so once more in all of them", "language" in http.requests[1].body)
         // A country that isn't on its list costs a second request, not the answer.
         http.respond = { if ("country" in it.body) HttpResponse(400, "{}") else HttpResponse(200, """{"results":[]}""") }
         assertTrue(s.web.search("tram", 4, SearchScope(country = "DE")) is WebSearchResponse.Results)
-        assertTrue(""""country":"germany"""" in http.requests[1].body)
+        assertTrue(""""country":"germany"""" in http.requests[2].body && "country" !in http.requests[3].body)
 
         answer("""{"results":[{"url":"https://a.example.test/","raw_content":"It has 14 stops.\n\nIt runs all day.","published_date":null}],"failed_results":[]}""")
         val page = s.extract("https://a.example.test/") as PageResponse.Read

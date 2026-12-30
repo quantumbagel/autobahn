@@ -418,30 +418,48 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 
 ## Searching, reading and showing the web
 
-`web_search` is a core tool while a service is set up. Four more are the [group](#which-tools-a-request-declares) `web`, which comes with every result.
+`web_search` is a core tool while a service is set up. Two more are the [group](#which-tools-a-request-declares) `web`, which comes with every result.
 
 | Tool | Does |
 | --- | --- |
-| `web_search` | Titles, sites, snippets and ages. News, days, a site and a country narrow it, where the service can. What is dated too early is dropped here too |
+| `web_search` | Titles, sites, snippets and ages. News, days, a site and a country narrow it, where the service can. What is dated too early is dropped here too, also where only the title says that a page is about an old game |
 | `web_read` | The text of one page, 6,000 characters of it. Of a longer one the beginning, or the parts about `about` |
-| `web_answer` | A longer answer on a card, with the pages it is from |
-| `web_score` | A score on a card |
 | `web_open` | The page in a browser window. Not declared where `PageOpener.off` says why not, as in the car |
 
 - **Which addresses.** Only those of results, and a link that stands, whole, in the person's words of this request (`PersonLinks`). A page's text can't
   name one: an address can carry private words out. `RefKind.PAGE` finds pages of earlier searches too.
 - **Pages as text.** `web/HtmlPage` goes through the HTML once and keeps what is in `article` or `main`, else everything but menus, forms and
   lists of links. It drops what the page's own markup hides and invisible characters. What only a style sheet hides, it can't tell.
-- **A score comes from a page, never from the model.** `web/ScoreText` finds scores in the page's words: numbers behind both names, or a verb such as "beat". The
-  card appears only if the model's sides and points are one of them, and says "Final" or "Going on" only if the page does. There is no card if the page has
-  several scores for the two, if another page found in this conversation has a different one from about the same time, or if a game that goes on has no date
-  or is more than 5 hours old. Verbs are English with a few of six more languages. What it can't read gets no card, and the model says it in words.
-- **An answer keeps to its pages, as far as code can tell.** Every number in it and everything in quotes has to stand in the named pages
-  (`SummaryText`). A wrong sentence without either gets through. The card says that the assistant summed it up.
-- **The article's card** has the page's own description or beginning, not a word of the model's.
-- **All of it by touch and knob.** A press on a result reads it. Where a page can't be opened, its card has **Show all** in place of **Open**.
+- **Snippets as text.** Services return Markdown in pieces. `web/Snippets` makes plain lines of it as it comes in, for the model and the screen alike, and takes the
+  site's name off a title. A row on the screen has the title, the site and the age, and a whole sentence or two if there is one. Tables, menus and headings aren't shown.
+- **Languages.** Pages in the language of the question come first, or in the phone's where the question doesn't show one (`ReplyLanguage`). The service is asked for that
+  language if it can. Others come after them, another script last, and are left out once there are three without them. A search in another script brings its own language.
 - **A page that can't be read** is a result without anything in it, not a refusal, so the reply keeps what else was found.
-- The last four pages are kept in memory for 15 minutes, for these checks.
+- **All of it by touch and knob.** A press on a result reads it. Where a page can't be opened, its card has **Show all** in place of **Open**.
+- The last four pages are kept in memory for 15 minutes, for the cards.
+
+### The card for an answer
+
+A model leaves out a step that only fills a card. So once it has answered, code makes one card from its reply and from all that was found (`WebAnswers`, through
+`AnswerAware`). It takes the place of the results' own cards.
+
+1. **A score,** if the reply names one: two names and two numbers close together. "They fell to the Otters 23-20" is enough, with the other side in the question.
+   `web/ScoreText` looks for a score of these two in the pages' own words, and the card has the names, the points, the state and the time from the page, not from the reply.
+   Several games are rows of one card.
+2. **The page that was read** in this turn, with its own description or beginning.
+3. **The page the answer is from,** or the two or three: those that share the most words with the reply. No card, if it says that it found nothing.
+4. **The whole list** only if they asked for one (`list`) or the reply ends with a question.
+
+There is no score card if
+
+- another page has a different score for the two from about the same day. An older meeting, a score on the way and what somebody predicted don't count: `ScoreText`
+  reads the day that stands with a score or in the title, and leaves out words such as "prediction" and "halftime lead"
+- the reply says it the other way round than the page
+- the game was going on and the page has no time, or is more than 5 hours old
+- nobody could tell from the words which side has which points, as in "Gulls vs. Otters: 3-1", where some put the winner first.
+
+"Final" and "Going on" are only there if the page says so. If a page is new and its game old, the card has the day. Verbs are English with a few of six more languages. Names
+need Latin letters with capitals in the reply, or have to be in the question. What it can't tell gets no card, and the reply says it in words.
 
 ## The calendar
 

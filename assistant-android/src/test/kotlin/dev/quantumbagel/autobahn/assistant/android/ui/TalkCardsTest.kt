@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
@@ -38,6 +39,17 @@ class TalkCardsTest {
     )
 
     private val TalkUiState.cards get() = entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown }
+
+    @Test
+    fun aCardForTheAnswerStandsInPlaceOfWhatWasFoundForIt() {
+        val (found, other) = result(Card("Web", Card.Rows(listOf(Row("A page"))))) to result(Card("List", Card.Rows(listOf(Row("Milk")))))
+        val answer = Card("Sources", Card.Rows(listOf(Row("The page"))))
+        val turn = TurnOutcome(
+            1, 1, InputMode.TYPED, TurnStatus.COMPLETED, "", emptyList(), listOf(found, other).map { ToolExecution("", it.tool, null, it) },
+            answer = AnswerView(listOf(answer), setOf(found.resultId)),
+        )
+        assertEquals(listOf("List", "Sources"), TalkReducer.turnFinished(TalkUiState(), turn, null).cards.map { it.card.title })
+    }
 
     @Test
     fun aNewerCardAboutTheSameTakesThePlaceOfTheOldOne() {

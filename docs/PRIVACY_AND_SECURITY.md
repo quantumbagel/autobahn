@@ -379,7 +379,7 @@ everything or about nothing, or choose for each kind of action. That leaves out 
 | **Where it can't lead** | Only `https` addresses on the internet are read. Your phone, your home network and the car's are refused, also if a site redirects there |
 | **Who else gets it** | The page's text goes to your AI service, marked as somebody else's words. If the phone gets no text and you search with Tavily, Tavily gets the address and fetches the page |
 | **What is kept** | The text of the last four pages, in memory, for at most 15 minutes. Nothing on disk |
-| **Searching with your AI service's key** | A request of its own to that service, with the search words, today's date and what narrows the search. Nothing of your conversation |
+| **Searching with your AI service's key** | A request of its own to that service, with the search words, today's date, your language and what else narrows the search. Nothing of your conversation |
 | **Open** | On the phone, your browser gets the address and loads the page with its own cookies and settings |
 
 **Your saved places and your music.** Your provider gets no list of your saved places. It can receive the name or address you say, type or explicitly select.
@@ -437,8 +437,8 @@ saved layouts and saved places, and the apps in those layouts. An installed reco
 servers. The words Talk shows while you speak are neither stored nor sent.
 
 **Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
-Separate local microphone checks discarded all samples. Only Gemini has been used live. The other task providers and the
-search and places endpoints remain unverified.
+Separate local microphone checks discarded all samples. Of the services at their makers' own addresses only Gemini has been used live,
+and for searching the web Tavily, on a Mac. The others and the places endpoints remain unverified.
 
 ## How the credentials are stored
 

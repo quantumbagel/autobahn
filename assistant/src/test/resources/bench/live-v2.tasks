@@ -437,7 +437,6 @@ other How did the Gulls game go last night?
 misheard Did the harbor city girls win last night?
 model web_search {"query":"Harbor City Gulls result","days":2}
 model web_read {"page":"the first one"}
-model web_score {"source":"that one","side":"Gulls","points":24,"other_side":"Otters","other_points":17}
 model say Yes, the Gulls beat the Otters 24 to 17.
 expect used web_search
 expect says 24|won|beat|\byes\b
@@ -503,7 +502,6 @@ other Can you find an article on the new Columbus tram and give me the short ver
 misheard What's the news about the tram in Columbus? Some it up for me.
 model web_search {"query":"Columbus tram","news":true}
 model web_read {"page":"the first one"}
-model web_answer {"source":"that one","text":"The Riverside tram line opened this morning. It has 14 stops, runs from 5 am until midnight, and is free until Sunday."}
 model say The Riverside tram line opened this morning, and rides are free until Sunday.
 expect used web_search
 expect says riverside|tram

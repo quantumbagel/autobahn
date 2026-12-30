@@ -299,14 +299,14 @@ provider, marked as outside text.
 
 | Direct service | Request | What is used |
 | --- | --- | --- |
-| [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | `POST https://api.tavily.com/search`, bearer key, basic depth, 1 to 8 results, no generated answer or raw pages. News, a first day, a site and a country (not for news) narrow it | Title, URL, a bounded snippet and the date it was published, if Tavily knows it |
+| [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | `POST https://api.tavily.com/search`, bearer key, basic depth, up to 10 results, no generated answer or raw pages. News, a first day, a site, a country (not for news) and the person's language narrow it. With fewer than three pages in that language it searches once more in all of them | Title, URL, a bounded snippet and the date it was published, if Tavily knows it |
 | [Tavily Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) | `POST https://api.tavily.com/extract` with one address, for a page the phone got no text from. Only while Tavily is the chosen search | The page's text and date |
 | [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | `POST https://api.anthropic.com/v1/messages`, `x-api-key`, the saved model, `web_search_20250305` with one use and at most one site | Title, URL, page age, and the sentences it cites. Not what the model writes |
 | [OpenRouter's search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) (beta) | The chat completions address, the saved model, `openrouter:web_search` with the Exa engine, one use and at most one site | Title, URL and excerpts from the annotations. Not what the model writes, and no dates: the service gives none |
 | [Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) | `POST https://places.googleapis.com/v1/places:searchText`, `X-Goog-Api-Key`, one page of at most 20 | The field mask: ID, name, address, Maps link and [regular opening periods](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places#OpeningHours). No holidays or exceptions; a schedule that can't be read is unknown |
 
 All of them are limited to 400 characters of search words, 160 for the area, 15 s (18 s where a model searches, 8 s for one page) and a 4 MiB answer, with no redirects
-and no retry, but for a country Tavily doesn't know: that search is sent once more without it. An error never repeats the service's own text.
+and no retry, but for a country or language Tavily doesn't know: that search is sent once more without it. An error never repeats the service's own text.
 
 **Searching with the key of the AI service** (`ports/ServiceSearch.kt`). The search is a request of its own: the search words, today's date, what narrows it and
 fixed instructions, and nothing of the conversation. The key goes only to the service it was given for. The model's own sentences are thrown away, so
@@ -352,7 +352,7 @@ token for that address. A non-2xx or non-JSON answer, or one without the list, i
 repaired or guessed.
 
 Web search request: `{"query": "why do leaves turn red", "limit": 5}`. If the search is narrowed, it also has any of `"news": true`, `"days": 7`,
-`"site": "example.org"` and `"country": "US"`; a server that doesn't know them can leave them out. Answer:
+`"site": "example.org"`, `"country": "US"` and `"language": "en"`; a server that doesn't know them can leave them out. Answer:
 
 ```json
 {

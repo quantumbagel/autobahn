@@ -112,14 +112,25 @@ private class Tavily(http: HttpPort, key: CredentialVault, private val clock: Cl
         // A country only counts for searches that aren't for news.
         val country = scope.country?.takeIf { !scope.news }?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(Locale.ENGLISH).lowercase() }
         val since = scope.days?.let { Instant.ofEpochMilli(clock.nowMillis()).atZone(ZoneOffset.UTC).toLocalDate().minusDays(it.toLong()).toString() }
-        val body = JsonObject(obj("query" to query, "max_results" to limit, "search_depth" to "basic",
+        // More cost nothing, and the tool leaves out some.
+        val body = JsonObject(obj("query" to query, "max_results" to (limit + SPARE).coerceAtMost(MOST), "search_depth" to "basic",
             "include_answer" to false, "include_raw_content" to false, "include_published_date" to true,
             "topic" to "news".takeIf { scope.news }, "start_date" to since, "include_domains" to scope.site?.let { listOf(it) },
         ).filterValues { it !is JsonNull })
+        // Given a language alone, it hardly minds. With the filter it finds pages in it, also when a model searched in English.
+        val wished = obj("country" to country, "language" to scope.language, "filter_by_language" to true.takeIf { scope.language != null }).filterValues { it !is JsonNull }
+        val out = call.call(JsonObject(body + wished))
+        // It has lists of countries and languages, and this one isn't on them.
+        if (wished.isNotEmpty() && (out as? JsonEndpoint.Outcome.Failed)?.status in setOf(400, 422)) return answer(call.call(body))
+        val found = answer(out)
+        // A festival in a small town is in the news there, in the language spoken there.
+        if (scope.language == null || found !is WebSearchResponse.Results || found.hits.size >= FEW) return found
+        val more = answer(call.call(body)) as? WebSearchResponse.Results ?: return found
+        return more.copy(hits = (found.hits + more.hits).distinctBy { it.url })
+    }
+
+    private fun answer(out: JsonEndpoint.Outcome): WebSearchResponse {
         val malformed = WebSearchResponse.Unavailable("Tavily did not return usable web results")
-        var out = call.call(if (country == null) body else JsonObject(body + obj("country" to country)))
-        // It has a list of countries, and this one isn't on it.
-        if (country != null && (out as? JsonEndpoint.Outcome.Failed)?.status in setOf(400, 422)) out = call.call(body)
         val results = when (out) {
             JsonEndpoint.Outcome.NotConfigured -> return WebSearchResponse.Unavailable(JsonWebSearch.NOT_CONFIGURED)
             is JsonEndpoint.Outcome.Failed -> return WebSearchResponse.Unavailable(out.reason)
@@ -129,10 +140,16 @@ private class Tavily(http: HttpPort, key: CredentialVault, private val clock: Cl
             val o = raw as? JsonObject ?: return@mapNotNull null
             val title = o.text("title") ?: return@mapNotNull null
             val url = httpUrl(o.text("url")) ?: return@mapNotNull null
-            WebHit(title.take(240), url, o.text("content").orEmpty().take(800), WebTimes.parse(o.text("published_date")))
-        }.distinctBy { it.url }.take(limit).toList()
+            WebHit(title.take(240), url, o.text("content").orEmpty().take(4_000), WebTimes.parse(o.text("published_date")))
+        }.distinctBy { it.url }.toList()
         if (results.isNotEmpty() && hits.isEmpty()) return malformed
         return WebSearchResponse.Results(hits, clock.nowMillis(), "Tavily")
+    }
+
+    private companion object {
+        const val SPARE = 3
+        const val FEW = 3
+        const val MOST = 10
     }
 }
 

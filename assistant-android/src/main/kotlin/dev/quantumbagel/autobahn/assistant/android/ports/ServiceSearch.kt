@@ -31,7 +31,8 @@ import java.util.Locale
 // pressed, which the car display doesn't have.
 
 private const val MODEL_MS = 18_000L
-private const val MOST_SNIPPET = 1_000
+private const val MOST_SNIPPET = 4_000
+private const val MOST_PAGES = 10
 
 private fun question(query: String, limit: Int, scope: SearchScope, clock: Clock): String {
     val day = Instant.ofEpochMilli(clock.nowMillis()).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -40,6 +41,7 @@ private fun question(query: String, limit: Int, scope: SearchScope, clock: Clock
         "Search for news.".takeIf { scope.news },
         scope.days?.let { "Only what was published in the last $it days." },
         scope.country?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(Locale.ENGLISH) }?.let { "Prefer pages from $it." },
+        scope.language?.let { "Prefer pages in ${Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH)}." },
         "Then take the results that fit best, at most $limit. For each, quote the one or two sentences of the page that say the most about it, " +
                 "word for word and with every score, number and date in them, and cite the page. Add nothing of your own.",
     ).joinToString("\n")
@@ -60,7 +62,7 @@ private class Finds {
     }
 
     /** Those with words first: the others are only addresses. */
-    fun hits(limit: Int): List<WebHit> = pages.entries.sortedBy { it.value.words.isEmpty() }.take(limit).map { (url, f) ->
+    fun hits(): List<WebHit> = pages.entries.sortedBy { it.value.words.isEmpty() }.take(MOST_PAGES).map { (url, f) ->
         WebHit(f.title.trim().ifEmpty { url }.take(240), url, f.words.joinToString(" \u2026 ").take(MOST_SNIPPET), f.at)
     }
 }
@@ -114,7 +116,7 @@ internal class ClaudeSearch(http: HttpPort, private val model: () -> String, key
             }
         }
         return when {
-            searched -> WebSearchResponse.Results(finds.hits(limit), now, "Claude web search")
+            searched -> WebSearchResponse.Results(finds.hits(), now, "Claude web search")
             error == "too_many_requests" -> WebSearchResponse.Unavailable("Claude's search takes no more requests for now")
             error != null -> WebSearchResponse.Unavailable("Claude's search failed")
             root.str("stop_reason") == "refusal" -> WebSearchResponse.Unavailable("Claude declined to search for that")
@@ -143,7 +145,7 @@ internal class OpenRouterSearch(http: HttpPort, private val model: () -> String,
     override val available get() = call.configured && model().isNotBlank()
 
     override suspend fun search(query: String, limit: Int, scope: SearchScope): WebSearchResponse {
-        val narrow = obj("engine" to "exa", "max_results" to limit, "max_total_results" to limit, "max_uses" to 1) + scope.site?.let { obj("allowed_domains" to listOf(it)) }.orEmpty()
+        val narrow = obj("engine" to "exa", "max_results" to MOST_PAGES, "max_total_results" to MOST_PAGES, "max_uses" to 1) + scope.site?.let { obj("allowed_domains" to listOf(it)) }.orEmpty()
         val body = JsonObject(
             obj(
                 "model" to model(), "stream" to false, "max_tokens" to 4_096,
@@ -164,7 +166,7 @@ internal class OpenRouterSearch(http: HttpPort, private val model: () -> String,
             val page = o.objOrNull("url_citation") ?: o
             if (o.str("type") == "url_citation") finds.page(page.str("url"), page.str("title"), page.str("content")?.replace("[...]", "\u2026"))
         }
-        val hits = finds.hits(limit)
+        val hits = finds.hits()
         val searches = root.objOrNull("usage")?.objOrNull("server_tool_use_details")?.long("web_search_requests")
         if (hits.isEmpty() && (searches ?: 0L) == 0L) return WebSearchResponse.Unavailable("OpenRouter's model answered without searching")
         return WebSearchResponse.Results(hits, clock.nowMillis(), "Exa through OpenRouter")

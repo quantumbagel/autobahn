@@ -122,6 +122,9 @@ old one. A `CardAction` is a button that calls a tool of yours: Open, Stop, Call
 card is sent to the provider, so whatever the model needs has to be in `items` or `facts` too. Without a card, `selectable` items are
 shown as a plain list.
 
+**If a model makes an answer of your results,** don't give it a tool that shows that answer: it won't use it. Implement `AnswerAware` instead. Once the model has
+answered, it gets the question, the reply and all results of the turn, and returns the cards for them ([example](../assistant/README.md#the-card-for-an-answer)).
+
 **To send a message,** put a `Draft` in the consequence and read the text from your argument, as `SendNoteTool` does. The user can
 change it before they say yes, and your argument then has their text. Return it in a field from `outsideFields`, so the
 model knows what was really sent. To ask which person was meant, return `NEEDS_CLARIFICATION` with a `Candidate.detail` for each,
