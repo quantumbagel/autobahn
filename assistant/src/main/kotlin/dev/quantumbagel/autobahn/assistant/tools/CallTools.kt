@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.assistant.port.CallsPort
 import dev.quantumbagel.autobahn.assistant.port.Contact
 import dev.quantumbagel.autobahn.assistant.port.ContactsPort
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.session.LocalCommands
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
@@ -27,6 +28,7 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -34,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import kotlinx.serialization.json.JsonObject
@@ -50,6 +53,7 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
 
     override val name = "call_start"
     override val group = ToolGroup.CALLS
+    override val sayings = Sayings(Topic.MESSAGES, "Call Sam", "Call back who I missed")
     override val plain = PlainWords("The call was started.", "starting the call")
     override val outsideText = OutsideText.NAMES
     override val holds = setOf(PrivateData.CALLS_AND_CONTACTS)
@@ -126,6 +130,9 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
         return Assessment(consequence = Consequence(ConsequenceKind.PLACE_CALL, words, always = !theirs || !who.sure))
     }
 
+    /** It is there without the permission, because it also says what to do in an emergency. */
+    override fun lacks(): Availability.Unavailable? = port.placeOff?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) }
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val who = found.take(ctx) ?: return ctx.result(this, ResultStatus.REJECTED, "Nobody was called.")
         desk.used(who)
@@ -157,6 +164,7 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
 class CallControlTool internal constructor(private val port: CallsPort) : Tool {
     override val name = "call_control"
     override val group = ToolGroup.CALLS
+    override val sayings = Sayings(Topic.MESSAGES, "Hang up")
     override val plain = PlainWords("The call was answered, declined or ended.", "handling the call")
     override val outsideText = OutsideText.NAMES
     override val holds = setOf(PrivateData.CALLS_AND_CONTACTS)
@@ -237,6 +245,7 @@ class ContactNameTool internal constructor(private val port: ContactsPort, priva
 
     override val name = "contact_name"
     override val group = ToolGroup.CALLS
+    override val sayings = Sayings(Topic.MESSAGES, "Mom is Ana Sample")
     override val plain = PlainWords("That name is remembered.", "remembering that name")
     override val outsideText = OutsideText.NAMES
     override val holds = setOf(PrivateData.CALLS_AND_CONTACTS)

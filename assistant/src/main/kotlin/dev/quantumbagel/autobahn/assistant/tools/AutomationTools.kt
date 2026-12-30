@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
@@ -29,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
@@ -141,6 +143,7 @@ private const val RULE = "The automation's id or name, or 'that one'."
 class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool, TakesBack {
     override val name = "automation_propose"
     override val group = ToolGroup.AUTOMATIONS
+    override val sayings = Sayings(Topic.AUTOMATIONS, "Open Music whenever I park")
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
     override val description =
@@ -504,6 +507,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
 class AutomationListTool(private val host: AutomationHost) : Tool {
     override val name = "automation_list"
     override val group = ToolGroup.AUTOMATIONS
+    override val sayings = Sayings(Topic.AUTOMATIONS, "What automations do I have?")
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
 
@@ -582,6 +586,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
 class AutomationChangeTool(private val host: AutomationHost) : Tool {
     override val name = "automation_change"
     override val group = ToolGroup.AUTOMATIONS
+    override val sayings = Sayings(Topic.AUTOMATIONS, "Pause that automation")
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
     override val description =

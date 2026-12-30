@@ -9,11 +9,13 @@ import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -30,6 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
 class LayoutOpenTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "layout_open"
     override val group = ToolGroup.LAYOUTS
+    override val sayings = Sayings(Topic.WINDOWS, "Open the layout Commute")
     override val plain = PlainWords("The saved layout is open.", "opening the saved layout")
     override val laterStepsNeedIt = true
     override val description = "Open a layout the person saved under a name. It opens as a set, and the windows on screen stay in theirs."
@@ -51,6 +54,7 @@ class LayoutOpenTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
 class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "layout_manage"
     override val group = ToolGroup.LAYOUTS
+    override val sayings = Sayings(Topic.WINDOWS, "Save this layout as Commute")
     override val plain = PlainWords("The saved layouts changed.", "the saved layouts") {
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             SAVE -> "The layout is saved."

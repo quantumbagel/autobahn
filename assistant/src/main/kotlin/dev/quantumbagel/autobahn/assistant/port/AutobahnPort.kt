@@ -38,6 +38,8 @@ enum class OwnPage(val where: String, val also: String? = null) {
     PRIVATE_DATA("Settings, Assistant, Privacy", "the assistant's privacy, what the provider gets, recordings, record what happens"),
     APP_PERMISSIONS("Settings, Assistant, Apps", "the assistant's apps, assisted control, media access"),
     READY_FOR_THE_CAR("Settings, Assistant, Ready for the car"),
+    SEARCH("Settings, Assistant, Search"),
+    WHAT_CAN_I_SAY("Settings, Assistant, What can I say?"),
 }
 
 /** What a display shows of an app's notifications. */

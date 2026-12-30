@@ -39,6 +39,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -47,6 +48,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.Clock
@@ -68,6 +70,7 @@ private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
 class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBack {
     override val name = "remember_preference"
     override val group = ToolGroup.MEMORY
+    override val sayings = Sayings(Topic.MEMORY, "Remember that I like jazz")
     override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
         "Keep something for future conversations, only when the person asks to remember it. It is sent with every request, so never keep an address or where a place is: place_keep does that."
@@ -134,6 +137,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
 class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "forget_preference"
     override val group = ToolGroup.MEMORY
+    override val sayings = Sayings(Topic.MEMORY, "Forget that I like jazz")
     override val plain = PlainWords("That is forgotten.", "forgetting that")
     override val forgotten = "Preference forgotten."
     override val description = "Forget a saved preference. Autobahn asks the person first."
@@ -235,7 +239,7 @@ object StandardTools {
             tools += PlacesCompareTool(it, ports.today)
             tools += PlaceHoursTool(it, ports.today)
         }
-        ports.apps?.let { tools += InstalledAppsTool(it) }
+        ports.apps?.let { tools += InstalledAppsTool(it) { ports.route?.app()?.label } }
         ports.media?.let {
             tools += MediaSearchTool(it)
             tools += MediaControlTool(it, ports.player)

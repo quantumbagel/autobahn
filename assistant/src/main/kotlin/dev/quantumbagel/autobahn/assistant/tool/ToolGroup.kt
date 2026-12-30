@@ -36,7 +36,7 @@ class ToolGroup(
 
         val AUTOBAHN = ToolGroup(
             "autobahn",
-            "Autobahn itself: its settings such as theme, text size, units and the side of the edge; whose messages come up; the car connection " +
+            "what the assistant can do, and Autobahn itself: its settings such as theme, text size, units and the side of the edge; whose messages come up; the car connection " +
                     "and how warm the phone is; its settings pages; closing the car display",
         )
 

@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -25,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -336,6 +338,7 @@ internal class Assessed<T : Any> {
 class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
     override val name = "windows_describe"
     override val group = ToolGroup.WINDOWS
+    override val sayings = Sayings(Topic.WINDOWS, "What do I have open?")
     override val plain = PlainWords("I looked at the windows.", "looking at the windows", aside = true)
     override val laterStepsNeedIt = true
     override val description =
@@ -400,6 +403,7 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
  */
 class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "window_place"
+    override val sayings = Sayings(Topic.WINDOWS, "Open Maps", "Put Music next to Maps")
     override val plain = PlainWords("The window is in its place.", "placing the window") {
         when ((it.facts["went"] as? JsonPrimitive)?.content) {
             "other_set" -> "The app was already open in another set, which is on screen now."
@@ -488,6 +492,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
 /** Sizes, places and what is out of sight, for the windows of the set on screen. The sizes are the places where a line between windows rests. */
 class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "window_change"
+    override val sayings = Sayings(Topic.WINDOWS, "Make the left window bigger")
     override val plain = PlainWords("The windows changed.", "changing the window")
     override val laterStepsNeedIt = true
     override val description =
@@ -640,6 +645,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
 /** An app is one app: closed here it is closed in every set. */
 class WindowCloseTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "window_close"
+    override val sayings = Sayings(Topic.WINDOWS, "Close Maps")
     override val plain = PlainWords("The app is closed.", "closing the app")
     override val laterStepsNeedIt = true
     override val description = "Close the one app the person named, wherever it is open. It closes in every set. For several, call it for each."
@@ -665,6 +671,7 @@ class WindowCloseTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
 class WindowAppTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "window_app"
     override val group = ToolGroup.WINDOWS
+    override val sayings = Sayings(Topic.WINDOWS, "Go back in this app")
     override val plain = PlainWords("The button for the app was pressed.", "using the app's window") {
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             "retry" -> if (it.verified) "The app was started again and is there." else "The app was started again."

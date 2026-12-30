@@ -114,6 +114,8 @@ data class AssistantSettings(
     val speechLanguage: String? = null,
     /** Talk listened through a voice service that Autobahn no longer has, and the person has not read that yet. */
     val voiceServiceGone: Boolean = false,
+    /** They have asked it something before. Until then Talk shows by itself what can be said. */
+    val asked: Boolean = false,
     /** Everything the assistant hears, says and does is written to files on this phone, for testing. */
     val record: Boolean = false,
 ) {
@@ -274,6 +276,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
             voiceServiceGone = kv.get(VOICE_SERVICE_GONE) == "true",
+            asked = kv.get(ASKED) == "true",
             record = kv.get(RECORD) == "true",
         )
     }
@@ -289,6 +292,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put(VOICE_SERVICE_GONE, if (s.voiceServiceGone) "true" else null)
+        kv.put(ASKED, if (s.asked) "true" else null)
         kv.put(RECORD, if (s.record) "true" else null)
         kv.put("$SEARCH.mode", s.webMode.name)
         kv.put(PLACES_SOURCE, s.placesMode.name)
@@ -307,6 +311,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         const val PREFS_NAME: String = "autobahn_assistant"
         const val EXPORT_FORMAT: Int = 1
         private const val SOUNDS = "talk.sounds"
+        private const val ASKED = "talk.asked"
         private const val LISTEN_AFTER_QUESTIONS = "talk.listen_after_questions"
         private const val SPEECH_LANGUAGE = "talk.language"
         private const val VOICE_SERVICE_GONE = "talk.voice_service_gone"

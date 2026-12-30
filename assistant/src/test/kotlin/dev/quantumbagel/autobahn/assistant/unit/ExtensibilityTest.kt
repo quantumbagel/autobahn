@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
@@ -51,6 +52,8 @@ class ExtensibilityTest {
         r = rig(provider = provider, extraTools = listOf(TripCostTool { r.monitor }))
         r.park()
         r.reading(Signals.TRIP_DISTANCE, SignalValue.Numeric(150.0, SignalUnit.KM))
+        val said = WhatToSay.byTopic(r.registry.all).last()
+        assertEquals("a topic of its own on \"What can I say?\"", "Trip costs" to "What did this trip cost?", said.topic.title to said.sayings.single().words)
 
         val out = r.session.submit(UserInput.Typed("what has this trip cost in fuel so far?"))
 

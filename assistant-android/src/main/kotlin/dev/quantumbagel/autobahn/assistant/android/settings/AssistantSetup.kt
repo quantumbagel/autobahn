@@ -57,7 +57,8 @@ internal fun RetiredModelNotice(state: AssistantSettingsUiState, onIntent: (Sett
 }
 
 /**
- * Everything the assistant needs, on one screen: the service, which nobody chooses but the person, a link to where its key is made, the key, and one button
+ * Everything the assistant needs, on one screen, in three steps for somebody who never heard of a key: the service, which nobody chooses but
+ * the person, a link to where its key is made, the key, and one button
  * that saves, tests and turns it on ([SettingsIntent.Connect]). The model and the address are under Advanced, filled in
  * for the services in the list. The typed key lives in plain `remember` only, never in saved state.
  */
@@ -101,7 +102,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         ) { providers() }
     } else {
         Note(stringResource(R.string.assistant_setup_intro))
-        Section(stringResource(R.string.assistant_setup_who))
+        Section(stringResource(R.string.assistant_setup_step_provider))
         providers()
     }
 
@@ -112,9 +113,9 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     if (EndpointPolicy.isGoogle(address)) GoogleFreeTier()
 
     val problem = state.credentialProblem?.takeIf { it.first == CredentialField.PROVIDER_KEY }?.second
-    val keyEntry: @Composable () -> Unit = {
+    val keyEntry: @Composable (page: String?) -> Unit = { page ->
         KeyEntry(
-            key, problem, chosen.keyPage,
+            key, problem, page,
             onRemove = { onIntent(SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY)) }.takeIf { vault != VaultState.Empty },
         ) { key = it }
     }
@@ -123,22 +124,26 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             stringResource(R.string.assistant_setup_key),
             stringResource(R.string.assistant_key_set, (vault as VaultState.Configured).masked),
             replacing || problem != null, { replacing = !replacing },
-        ) { keyEntry() }
+        ) { keyEntry(chosen.keyPage) }
     } else {
-        Section(stringResource(R.string.assistant_setup_key))
+        Section(stringResource(R.string.assistant_setup_step_key))
         when {
             moved && vault != VaultState.Empty -> Note(stringResource(R.string.assistant_setup_new_key), warning = true)
             vault == VaultState.Unreadable -> Note(stringResource(R.string.assistant_key_unreadable), warning = true)
             else -> Note(stringResource(R.string.assistant_setup_key_detail))
         }
+        Note(stringResource(chosen.steps()))
         if (vault is VaultState.RemovalUnverified) {
             Note(stringResource(R.string.assistant_key_removal_unverified), warning = true)
         }
-        keyEntry()
+        chosen.keyPage?.let { WebPage(it, R.string.assistant_setup_get_key) }
+        Section(stringResource(R.string.assistant_setup_step_paste))
+        keyEntry(null)
     }
 
     val error = endpointError(state.endpointProblems[EndpointField.PROVIDER])
-    Disclosure(
+    @Composable
+    fun Advanced() = Disclosure(
         stringResource(R.string.assistant_setup_advanced),
         model.ifBlank { stringResource(R.string.assistant_setup_model_missing) },
         advanced, { advanced = !advanced },
@@ -170,6 +175,8 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             ToolTest(state, onIntent)
         }
     }
+    // Only a server of their own needs it before it can work.
+    if (chosen == TaskPreset.CUSTOM) Advanced()
 
     Note(stringResource(R.string.assistant_ui_test_sends, stringResource(chosen.label())))
     val missing = when {
@@ -207,6 +214,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             }
         }
     }
+    if (chosen != TaskPreset.CUSTOM) Advanced()
 }
 
 /** Where a key comes from ([page]), the field for it and, when one is stored, the way to remove it. [draft] is never saved state. */

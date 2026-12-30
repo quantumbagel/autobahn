@@ -522,6 +522,7 @@ internal class ToolRunner(
         override val read: Set<OutsideText> get() = given?.strangers.orEmpty()
         override val selection: SelectionView get() = errand.selection
         override val permissions: PermissionView get() = this@ToolRunner.permissions
+        override val tools: Collection<Tool> get() = registry.all
 
         override fun newResultId(): String = "res-${++results}"
 

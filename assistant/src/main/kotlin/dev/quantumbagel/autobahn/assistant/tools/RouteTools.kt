@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.NotHere
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
@@ -21,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
+import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
@@ -33,7 +35,9 @@ import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -42,6 +46,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -149,6 +154,7 @@ class RoutesBefore(private val navigation: NavigationPort, private val route: Ro
 class RouteStatusTool(private val route: RoutePort) : Tool {
     override val name = "route_status"
     override val group = ROUTE
+    override val sayings = Sayings(Topic.ROUTES, "How long until we arrive?")
     override val plain = PlainWords("The route was looked up.", "looking at the route")
     override val outsideText = OutsideText.ROUTE
     override val holds = ROUTE_HOLDS
@@ -161,6 +167,11 @@ class RouteStatusTool(private val route: RoutePort) : Tool {
     override val ownFields = setOf("running")
     override val outsideFields = setOf("app", "next_turn_in", "turn", "road", "arrives_at", "time_left", "distance_left", "goes_to", "stops")
     override val ownMessages = true
+
+    override fun lacks(): Availability.Unavailable? =
+        if (route.look() == RouteLook.Unseen) Availability.Unavailable(UNSEEN, where = OwnPage.READY_FOR_THE_CAR) else null
+
+    override suspend fun suggestion(): Suggestion? = if (route.look() is RouteLook.Running) Suggestion("How long until we arrive?", now = true) else null
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val look = route.look()
@@ -243,6 +254,7 @@ class RouteChangeTool(
 ) : Tool, TakesBack {
     override val name = "route_change"
     override val group = ROUTE
+    override val sayings = Sayings(Topic.ROUTES, "Avoid tolls")
     override val plain = PlainWords("The map app got the changed route.", "changing the route") { r ->
         "The route was ended.".takeIf { (r.facts["action"] as? JsonPrimitive)?.content == END && r.status == ResultStatus.OK && r.verified }
     }
@@ -462,6 +474,7 @@ class RouteChangeTool(
 class MapAppTool(private val route: RoutePort) : Tool, TakesBack {
     override val name = "map_app"
     override val group = ROUTE
+    override val sayings = Sayings(Topic.ROUTES, "Which map app do you use?")
     override val plain = PlainWords("The map app for routes was looked up or changed.", "the map app for routes")
     override val outsideText = OutsideText.NAMES
     override val description = "Tell or choose the map app that routes open in from now on. Without app it only tells. This doesn't open the app or start a route."

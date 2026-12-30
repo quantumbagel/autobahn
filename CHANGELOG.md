@@ -24,7 +24,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
 - **Timers.** "Timer for ten minutes." "Another one for the pasta, eight minutes." "How long left?" They count down on their card and ring on time,
-  in the car or on your phone, also with the screen off. Stop one by voice, touch or knob, or give it two more minutes, and its card goes along.
+  in the car or on your phone, also with the screen off. Stop one by voice, touch or knob, or give it two more minutes, and its card goes along. So does the card of your reminders.
 - **Reminders.** "Remind me at five to call Sam." "Remind me to buy milk when I park." "Every weekday at eight." Answer with "done" or "later, in ten
   minutes". What your phone slept through while it was off, it tells you once afterwards.
 - **Lists and notes.** "Add milk and eggs to the shopping list." "What's on it?" "Cross off milk." "Note: the garage code is under the mat." What you clear
@@ -96,6 +96,9 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Assistant settings are shorter, and each thing has one place:** Ready for the car has what Android allows, Privacy what goes where and the recordings, Apps what the assistant may do in which app. **When to ask** starts with
   three choices and shows the single ones only if you open them. The pages Private data, App permissions, Media access, Assisted control and Record what happens went into these. Ask for one by its old name, and the right page opens.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
+- **What can I say?** Talk's empty page shows a few things to say that fit the moment, such as "How long until we arrive?" while a route runs. Press one or say it. On the phone, **What can I say?** has everything the assistant can do, by topic,
+  with what isn't set up yet dimmed and one press away. "What can you do?" works too, also in the car. The first time you use Talk, the examples come up by themselves.
+- Setting up the assistant explains itself: what a key is, how to get one from the provider you chose and what that takes. Then you can ask your first question right there.
 - Setting up the assistant no longer picks a provider for you. Under each it says in one line what it costs and what happens to your data. If your key is for
   Google's Gemini, it says what Google does with it on its free tier.
 - On a phone on its side, Talk keeps the room for the answer: the text field is a button beside the microphone. Lines such as "2 web results." are gone where you see the results.

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
-import java.util.Locale
-import dev.quantumbagel.autobahn.vehicle.signals.Units
-import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
@@ -34,8 +31,8 @@ import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
-import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -48,7 +45,9 @@ import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -56,6 +55,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.plainId
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -69,6 +69,10 @@ import dev.quantumbagel.autobahn.vehicle.policy.sentence
 import dev.quantumbagel.autobahn.vehicle.signals.Freshness
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
+import dev.quantumbagel.autobahn.vehicle.signals.Signals
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -77,8 +81,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Installed apps and what Autobahn can honestly do with each on this device. */
-class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
+class InstalledAppsTool(
+    private val catalog: AppCatalogPort,
+    /** The map app, by its name: one that everybody has and knows. */
+    private val map: () -> String? = { null },
+) : Tool {
     override val name = "installed_apps"
+    override val sayings = Sayings(Topic.WINDOWS, "Which music apps do I have?")
     override val plain = PlainWords("I looked at the apps on the phone.", "looking at the apps")
     override val outsideText = OutsideText.NAMES
     override val description =
@@ -90,6 +99,10 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
     override val ownFields = setOf("can_do", "allowed", "not_listed")
     override val outsideFields = setOf("label")
     override val ownMessages = true
+
+    /** One with music that can stand in a window, else the map. Any other could be one they'd rather not have named, such as a bank's. */
+    override suspend fun suggestion(): Suggestion? =
+        (catalog.installed().firstOrNull { HostingMode.EMBEDDED in it.hostingModes && it.mediaBrowsable }?.label ?: map())?.let { Suggestion("Open $it") }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val q = args.string("query")?.trim()?.lowercase()?.ifEmpty { null }
@@ -222,6 +235,7 @@ private suspend fun MediaCatalogPort.searched(
 /** Searches one app's media catalog and returns the observed items. Never starts playback. */
 class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     override val name = "media_search"
+    override val sayings = Sayings(Topic.MUSIC, "Which albums does this artist have?")
     override val plain = PlainWords.search("The app's music was searched.", "searching the app's music") { r ->
         if (r.facts["by_name_only"] != JsonPrimitive(true)) null
         else "Nothing was found or checked: the app can't be searched, only asked to play that by name. Nothing was played."
@@ -301,6 +315,7 @@ private fun media(item: ResultItem): MediaItem? {
  */
 class MediaControlTool(private val media: MediaCatalogPort, private val player: PlayerPort? = null) : Tool, LifecycleAware {
     override val name = "media_control"
+    override val sayings = Sayings(Topic.MUSIC, "Play some jazz", "Next song", "What’s playing?")
     override val plain = PlainWords("Playback changed.", "controlling playback") { r ->
         when ((((r.facts["playback_after"] as? JsonObject)?.get("status")) as? JsonPrimitive)?.content) {
             "playing" -> "It's playing."
@@ -499,6 +514,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         const val OFFER_MS = 120_000L
     }
 
+    override suspend fun suggestion(): Suggestion? = if (player?.current()?.playing == true) Suggestion("Next song", now = true) else null
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.string("action") == NOW) return now(args.app("app"), ctx)
         val action = action(args) ?: return ctx.result(this, ResultStatus.REJECTED, "Unknown action.")
@@ -646,6 +663,7 @@ class NavigateTool(
     private var held: Pair<String, PhoneAway>? = null
 
     override val name = "navigate"
+    override val sayings = Sayings(Topic.ROUTES, "Take me home")
     override val plain = PlainWords("The navigation app got the destination.", "starting navigation") { r ->
         val where = when ((r.facts["shown"] as? JsonPrimitive)?.content) {
             "opened_on_phone" -> "The map opened on the phone, not in a dashboard window."
@@ -868,6 +886,7 @@ class VehicleReadingTool(
     private val unreadable: Set<SignalId> = emptySet(),
 ) : Tool {
     override val name = "vehicle_reading"
+    override val sayings = Sayings(Topic.CAR, "How much fuel is left?", "How cold is it outside?")
     override val plain = PlainWords("The car's values were read.", "reading the car's values")
     override val description =
         "Read what the car reports: speed, gear, fuel level, outside temperature and more, or that it's unknown and why. Values are in the units the person chose: say them as given."
@@ -889,6 +908,10 @@ class VehicleReadingTool(
 
     private companion object {
         const val MOST_TOLD = 5
+    }
+
+    override suspend fun suggestion(): Suggestion? = Suggestion("How much fuel is left?", now = true).takeIf {
+        Signals.FUEL_LEVEL !in unreadable && monitor.view().signals.reading(Signals.FUEL_LEVEL).value is SignalValue.Numeric
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {

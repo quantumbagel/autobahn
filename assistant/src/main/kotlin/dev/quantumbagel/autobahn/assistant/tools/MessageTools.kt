@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.Handed
 import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.Texted
 import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.port.WaitingConversation
@@ -37,13 +38,16 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import kotlinx.serialization.json.JsonObject
@@ -51,7 +55,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private const val CONVERSATION = "conversation"
 
-internal fun off(reason: String?): Availability = reason?.let(Availability::Unavailable) ?: Availability.Available
+internal fun off(reason: String?): Availability = reason?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) } ?: Availability.Available
 
 /** "Which Sam?": the choices, which "the second one" finds afterwards. */
 internal fun ToolContext.which(tool: Tool, desk: PeopleDesk, which: Meant.Which): ToolResult = desk.offer(which.among).let { items ->
@@ -158,6 +162,7 @@ class MessagesReadTool internal constructor(private val port: MessagesPort, priv
 
     override val name = "messages_read"
     override val group = ToolGroup.MESSAGES
+    override val sayings = Sayings(Topic.MESSAGES, "Read my messages")
     override val plain = PlainWords("I looked at the messages.", "reading the messages") { r ->
         if (r.status == ResultStatus.EMPTY) "There are no new messages." else null
     }
@@ -201,6 +206,8 @@ class MessagesReadTool internal constructor(private val port: MessagesPort, priv
         val from = FROM.matchEntire(said)?.groupValues?.drop(1)?.first { it.isNotEmpty() } ?: return null
         return if (from in PeopleWords.PRONOUNS) obj("which" to "again") else obj("from" to from)
     }
+
+    override suspend fun suggestion(): Suggestion = Suggestion("Read my messages")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val which = args.string("which")?.lowercase() ?: "new"
@@ -286,6 +293,7 @@ class MessageReplyTool internal constructor(private val port: MessagesPort, priv
 
     override val name = "message_reply"
     override val group = ToolGroup.MESSAGES
+    override val sayings = Sayings(Topic.MESSAGES, "Reply that I’m ten minutes late")
     override val plain = PlainWords("The reply was handed to the app.", "sending the reply")
     override val outsideText = OutsideText.MESSAGE
     override val description =
@@ -367,6 +375,7 @@ class MessageSendTool internal constructor(
 
     override val name = "message_send"
     override val group = ToolGroup.MESSAGES
+    override val sayings = Sayings(Topic.MESSAGES, "Text Sam that I’m outside")
     override val plain = PlainWords("The message was sent.", "sending the message")
     override val outsideText = OutsideText.MESSAGE
     override val holds = setOf(PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS)
@@ -504,6 +513,7 @@ class MessageHandleTool internal constructor(private val port: MessagesPort, pri
 
     override val name = "message_handle"
     override val group = ToolGroup.MESSAGES
+    override val sayings = Sayings(Topic.MESSAGES, "Mark it as read")
     override val plain = PlainWords("The conversation was marked as read or muted.", "marking the conversation")
     override val outsideText = OutsideText.MESSAGE
     override val description = "Mark a conversation with a new message as read, or show no banners for it until the end of the drive."

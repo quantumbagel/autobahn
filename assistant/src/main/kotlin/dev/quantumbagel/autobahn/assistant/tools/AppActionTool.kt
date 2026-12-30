@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
@@ -33,12 +34,14 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WINDOW_AWAY
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -133,6 +136,7 @@ class AppActionTool(
     private val cautious: Boolean = true,
 ) : Tool, LifecycleAware {
     override val name = "app_action"
+    override val sayings = Sayings(Topic.WINDOWS, "Find tram videos in my video app")
     override val plain = PlainWords("The app was used.", "using the app") { r ->
         val steps = (r.facts["steps"] as? JsonArray)?.size
         when {
@@ -306,7 +310,7 @@ class AppActionTool(
         run?.let { if (it.ended == null && it.binding.pane == pane) it.ended = RunEnd.MANUAL_TAKEOVER }
     }
 
-    override fun availability(): Availability = control.off?.let(Availability::Unavailable) ?: Availability.Available
+    override fun availability(): Availability = control.off?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) } ?: Availability.Available
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val pkg = run?.takeIf { it.ended == null && args.string("op") in setOf("act", "finish") }?.binding?.packageName

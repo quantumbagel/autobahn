@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
@@ -17,9 +18,10 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.abs
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The phone's volume, Do Not Disturb, flashlight and brightness. Android can ignore a change without saying so, so each is read back
@@ -28,6 +30,7 @@ import kotlin.math.abs
 class PhoneTool(private val phone: PhoneControlsPort) : Tool, TakesBack {
     override val name = "phone_control"
     override val group = ToolGroup.PHONE
+    override val sayings = Sayings(Topic.PHONE, "Louder", "Turn on the flashlight")
     override val plain = PlainWords("That is set on the phone.", "changing that on the phone")
     override val outsideText = OutsideText.NAMES
     override val description =

@@ -19,6 +19,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.stateWord
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
 import dev.quantumbagel.autobahn.ui.toRead
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,11 +112,51 @@ class TalkLifecycleTest {
         assertEquals("the car microphone channel was closed", r.carMic.opens, r.carMic.closes)
     }
 
+    /** Somebody who knows Talk: one request that the phone answers by itself, and a new conversation. */
+    private fun TalkRig.askedBefore() {
+        host.onTalkIntent(TalkIntent.Send("set a timer for ten minutes"))
+        step()
+        host.onTalkIntent(TalkIntent.End)
+        step()
+        assertTrue(runtime.settings.value.settings.asked && endpoint.requests.isEmpty())
+    }
+
+    @Test
+    fun whoNeverAskedSeesWhatCanBeSaidUntilTheyDidAndOneFromThePageWaitsInTheTextField() = runTest {
+        val r = rig()
+        r.listening(TalkSurfaceKind.PHONE)
+        val first = r.runtime.talk.value
+        assertTrue("it comes out while it listens", showsExamples(first) && toRead(first))
+        assertTrue(first.examples.toString(), "Set a timer for ten minutes" in first.examples)
+        r.host.onTalkIntent(TalkIntent.Send("Set a timer for ten minutes", aloud = true))
+        r.step()
+        assertFalse("the microphone isn't left open", r.capturing)
+        assertEquals("answered aloud, as a press in the car asks for", 1, r.voice.spoken.size)
+        assertFalse(showsExamples(r.runtime.talk.value))
+
+        r.host.onTalkIntent(TalkIntent.End)
+        r.step()
+        r.host.closeTalk()
+        r.listening(TalkSurfaceKind.PHONE)
+        assertTrue("there for who pulls it out", showsExamples(r.runtime.talk.value))
+        assertFalse("and in nobody's way", toRead(r.runtime.talk.value))
+
+        r.host.closeTalk()
+        r.host.writeTalk("Call Sam")
+        r.step()
+        assertEquals(TalkSurfaceKind.PHONE to "Call Sam", r.host.openOn.value to r.runtime.talk.value.write)
+        assertFalse("nothing was asked for yet", r.capturing || r.runtime.session!!.busy)
+        r.host.onTalkIntent(TalkIntent.Written)
+        r.step()
+        assertNull(r.runtime.talk.value.write)
+    }
+
     @Test
     fun theWordsSoFarBringTalkOutOnEitherDisplayAndGoWithTheMicrophone() = runTest {
         for (surface in TalkSurfaceKind.entries) {
             val r = rig()
             if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.askedBefore()
             r.listening(surface)
             assertFalse(toRead(r.runtime.talk.value))
             val recognizer = if (surface == TalkSurfaceKind.CAR) r.carRecognizer.listeners.last() else r.phoneRecognizer.listeners.last()

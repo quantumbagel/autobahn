@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.OpenInterval
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
@@ -32,29 +33,32 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.SourceLink
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
-import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.dayWord
 import dev.quantumbagel.autobahn.assistant.tool.fact
+import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tool.sha
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
+import java.net.URI
+import java.time.DayOfWeek
+import java.util.Locale
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URI
-import java.time.DayOfWeek
-import java.util.Locale
 
 /** Structured opening hours to and from JSON, and "open on a day", computed by code. */
 object PlaceHours {
@@ -156,7 +160,7 @@ object PlaceHours {
 internal fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
 
 private fun PlacesPort.availability(): Availability = if (available) Availability.Available else Availability.Unavailable(
-    "No places service is set up. One can be added in Assistant settings, Search.",
+    "No places service is set up. One can be added in Assistant settings, Search.", where = OwnPage.SEARCH,
 )
 
 /**
@@ -174,6 +178,7 @@ class PlacesSearchTool(
     private val units: () -> Units = { Units(UnitSystem.METRIC, Locale.ROOT) },
 ) : Tool {
     override val name = "places_search"
+    override val sayings = Sayings(Topic.ROUTES, "Find a gas station near me", "Find coffee on the way")
     override val plain = PlainWords.search("Places were searched.", "searching for places") {
         "The map app got the search. What it found is on the map.".takeIf { _ -> SHOWN_ON_MAP in it.facts }
     }
@@ -245,6 +250,8 @@ class PlacesSearchTool(
             )
         }
     }
+
+    override suspend fun suggestion(): Suggestion = Suggestion("Find a gas station near me")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (!port.available) return showOnMap(args, ctx, "No places service is set up.")
@@ -418,6 +425,7 @@ class PlacesSearchTool(
 class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "place_hours"
     override val group = ToolGroup.PLACES
+    override val sayings = Sayings(Topic.ROUTES, "When does it close?")
     override val plain = PlainWords("The opening hours were looked up.", "looking up opening hours")
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
@@ -462,6 +470,7 @@ class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : T
 class PlacesCompareTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "places_compare"
     override val group = ToolGroup.PLACES
+    override val sayings = Sayings(Topic.ROUTES, "Which one closes last?")
     override val plain = PlainWords("The places were compared.", "comparing the places")
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)

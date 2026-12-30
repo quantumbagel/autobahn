@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.ui
 
 import dev.quantumbagel.autobahn.assistant.android.settle
+import dev.quantumbagel.autobahn.assistant.day.Deadline
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What a turn's results put on the screen. The tools here have names nothing knows. */
@@ -79,6 +81,26 @@ class TalkCardsTest {
         settle()
         assertNull(end())
         assertNull(talk.state.value.cards.single().card.action)
+    }
+
+    @Test
+    fun theRemindersCardShowsTheRemindersAsTheyAreNow() = runTest {
+        val r = AssistantRig(
+            { 1_000_000L + testScheduler.currentTime }, backgroundScope,
+            provider = ScriptedProvider(listOf(ScriptedProvider.call("reminder", obj("action" to "add", "text" to "Call Sam", "in_seconds" to 600)), ScriptedProvider.say("All right."))),
+        )
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope, day = r.day)
+        fun row() = (talk.state.value.cards.single().card.shape as Card.Rows).rows.single()
+        talk.onIntent(TalkIntent.Send("remind me to call Sam in ten minutes"))
+        settle()
+        val before = row().detail!!
+        val id = r.day.book.view().reminders.single().id
+        r.day.book.later(id, Deadline.after(3_600_000, r.day.now()))
+        settle()
+        assertTrue(row().detail!!, row().title == "Call Sam" && row().detail != before && row().detail!!.startsWith("Again"))
+        r.day.book.remove(id)
+        settle()
+        assertEquals("No reminders", row().title)
     }
 
     @Test

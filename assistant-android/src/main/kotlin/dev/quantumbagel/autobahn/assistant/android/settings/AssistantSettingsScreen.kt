@@ -88,6 +88,7 @@ import java.util.Locale
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
  * Each thing has one place: what Android allows is on Ready for the car, what goes where on Privacy, what it may do in which app on Apps.
+ * [onTry] opens Talk with a sentence in its text field, or with none for a first question; null where there is no Talk to go to.
  * The main page lists them in the order of [SETTINGS_ORDER]. Each page says what is sent where once, at the control it concerns.
  */
 @Composable
@@ -97,6 +98,7 @@ fun AssistantSettingsScreen(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     besideList: Boolean = false,
+    onTry: ((String) -> Unit)? = null,
 ) {
     // Android's switches, the speech engine's voices or Talk may have changed what these pages show.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onIntent(SettingsIntent.Refresh) }
@@ -109,6 +111,7 @@ fun AssistantSettingsScreen(
     val title = stringResource(
         when (state.page) {
             SettingsPage.MAIN -> R.string.assistant_settings_title
+            SettingsPage.SAYINGS -> R.string.assistant_sayings_title
             SettingsPage.READY -> R.string.assistant_ready_title
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
@@ -121,7 +124,8 @@ fun AssistantSettingsScreen(
     )
     SettingsPageFrame(title, if (state.page == SettingsPage.MAIN) onBack else toMain, besideList, modifier) {
         when (state.page) {
-            SettingsPage.MAIN -> MainPage(state, onIntent)
+            SettingsPage.MAIN -> MainPage(state, onIntent, onTry)
+            SettingsPage.SAYINGS -> SayingsPage(state, onIntent, onTry)
             SettingsPage.READY -> ReadyForCarPage(state, onIntent)
             SettingsPage.PROVIDER -> {
                 AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
@@ -141,10 +145,10 @@ fun AssistantSettingsScreen(
     }
 }
 
-/** The main page's rows: first what it takes to work, then what it may do, then what it knows and who else gets to know it. */
+/** The main page's rows: first what it is good for and what it takes to work, then what it may do, then what it knows and who else gets to know it. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.ASKING, SettingsPage.APPS, SettingsPage.MEMORY,
-    SettingsPage.PRIVACY,
+    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.ASKING, SettingsPage.APPS,
+    SettingsPage.MEMORY, SettingsPage.PRIVACY,
 )
 
 @Composable
@@ -458,7 +462,7 @@ internal fun CredentialBlock(
 }
 
 @Composable
-private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit, onTry: ((String) -> Unit)?) {
     val s = state.settings
     // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
     val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
@@ -480,10 +484,14 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     Announced {
         if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done))
     }
-    if (s.enabled && state.testResult == ConnectionTestResult.Ok && state.needsWaiting > 0) BigButton(
-        stringResource(R.string.assistant_ready_offer), null, { onIntent(SettingsIntent.Open(SettingsPage.READY)) },
-        Modifier.fillMaxWidth(), primary = true,
-    )
+    // It works from here on, so that is what comes next, and the car after it.
+    if (s.enabled && state.testResult == ConnectionTestResult.Ok) {
+        onTry?.let { BigButton(stringResource(R.string.assistant_first_question), null, { it("") }, Modifier.fillMaxWidth(), primary = true) }
+        if (state.needsWaiting > 0) BigButton(
+            stringResource(R.string.assistant_ready_offer), null, { onIntent(SettingsIntent.Open(SettingsPage.READY)) },
+            Modifier.fillMaxWidth(), primary = onTry == null,
+        )
+    }
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
@@ -505,6 +513,10 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
     val s = state.settings
     return when (page) {
         SettingsPage.MAIN -> null
+        // The tools that say it are there only while the assistant is on.
+        SettingsPage.SAYINGS ->
+            if (s.enabled) PageRow(stringResource(R.string.assistant_sayings_title), stringResource(R.string.assistant_sayings_detail)) else null
+
         SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state), warning = state.waitsForAndroid)
         SettingsPage.VOICE ->
             PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
@@ -593,6 +605,18 @@ internal fun TaskPreset.terms(): Int = when (this) {
     // https://openrouter.ai/docs/faq, https://openrouter.ai/docs/guides/privacy/data-collection
     TaskPreset.OPENROUTER -> R.string.assistant_terms_openrouter
     TaskPreset.CUSTOM -> R.string.assistant_terms_custom
+}
+
+/**
+ * How a key is made there, by the services' own pages on 30 December 2026. That a subscription to their chat is billed separately:
+ * https://support.claude.com/en/articles/9876003 and https://help.openai.com/en/articles/9039756. Some plans come with a credit for keys.
+ */
+internal fun TaskPreset.steps(): Int = when (this) {
+    TaskPreset.CLAUDE -> R.string.assistant_steps_claude
+    TaskPreset.OPENAI -> R.string.assistant_steps_openai
+    TaskPreset.GEMINI -> R.string.assistant_steps_gemini
+    TaskPreset.OPENROUTER -> R.string.assistant_steps_openrouter
+    TaskPreset.CUSTOM -> R.string.assistant_steps_custom
 }
 
 /** The sentence for a connection test's answer. Pure, so the mapping is tested on the JVM. */

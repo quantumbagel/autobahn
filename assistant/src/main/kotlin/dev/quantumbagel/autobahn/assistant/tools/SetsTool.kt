@@ -13,10 +13,12 @@ import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -29,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "sets"
+    override val sayings = Sayings(Topic.WINDOWS, "Go to the last set")
     override val plain = PlainWords("The set is on screen.", "the sets") {
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             "new" -> "There is a new set."

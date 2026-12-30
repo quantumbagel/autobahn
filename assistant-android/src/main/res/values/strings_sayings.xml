@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What can be said: a few examples on Talk's empty page, and all of it on the page Settings, Assistant, What can I say? The sentences come from the tools. -->
+<resources>
+    <string name="assistant_examples">Try saying</string>
+    <string name="assistant_sayings_title">What can I say?</string>
+    <string name="assistant_sayings_detail">Everything the assistant can do</string>
+    <string name="assistant_sayings_intro">These are only examples. Say it your own way.</string>
+    <string name="assistant_sayings_intro_try">These are only examples. Say it your own way, or tap one to change it and send it.</string>
+    <string name="assistant_sayings_set_up">Not set up yet. Tap to set it up.</string>
+</resources>

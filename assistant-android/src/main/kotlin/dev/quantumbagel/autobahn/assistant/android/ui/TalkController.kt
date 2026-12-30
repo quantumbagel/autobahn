@@ -9,8 +9,11 @@ import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
 import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
+import dev.quantumbagel.autobahn.assistant.tools.REMINDERS
 import dev.quantumbagel.autobahn.assistant.tools.TIMERS
+import dev.quantumbagel.autobahn.assistant.tools.remindersCard
 import dev.quantumbagel.autobahn.assistant.tools.timersCard
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +39,7 @@ class TalkController(
     initial: TalkUiState = TalkUiState(availability = TalkAvailability.READY),
     private val available: () -> TalkAvailability = { TalkAvailability.READY },
     private val day: Day? = null,
+    private val firstTime: () -> Boolean = { false },
 ) {
     private val mutable = MutableStateFlow(initial)
     val state: StateFlow<TalkUiState> = mutable.asStateFlow()
@@ -66,7 +70,7 @@ class TalkController(
         subscriptions += session.addTurnListener { outcome ->
             flushText()
             mutable.update { TalkReducer.turnFinished(it, outcome, session.selection.selected) }
-            renewTimers()
+            renewDay()
             refreshRun()
         }
         // An app-control run is shown while it lasts (the controlled app may be in front, hiding Autobahn).
@@ -78,8 +82,8 @@ class TalkController(
         watchers += scope.launch {
             session.recordedSteps.collect { steps -> mutable.update { it.copy(recordedSteps = steps) } }
         }
-        // A timer also ends by itself, and gets more time from its own window.
-        day?.let { day -> watchers += scope.launch { day.book.state.collect { renewTimers() } } }
+        // Timers and reminders also end by themselves, and are put off in their own window.
+        day?.let { day -> watchers += scope.launch { day.book.state.collect { renewDay() } } }
         session.mic?.let { mic ->
             watchers += scope.launch { mic.hearing.collect { words -> mutable.update { it.copy(hearing = words) } } }
             watchers += scope.launch { mic.settled.collect { settled -> mutable.update { it.copy(settled = settled) } } }
@@ -118,10 +122,11 @@ class TalkController(
         }
     }
 
-    private fun renewTimers() {
-        if (mutable.value.entries.any { it is ConversationEntry.Shown && it.shown.card.about == TIMERS }) {
-            day?.timersCard()?.let { card -> mutable.update { TalkReducer.renewed(it, card) } }
-        }
+    private fun renewDay() {
+        val day = day ?: return
+        val shown = mutable.value.entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown?.card?.about }
+        if (TIMERS in shown) mutable.update { TalkReducer.renewed(it, day.timersCard()) }
+        if (REMINDERS in shown) mutable.update { TalkReducer.renewed(it, day.remindersCard()) }
     }
 
     /** Whether the capture that [m] ends was left alone and still heard no words. */
@@ -181,6 +186,7 @@ class TalkController(
         when (intent) {
             TalkIntent.Talk, TalkIntent.Reword -> {
                 confirmations.seen()
+                suggest()
                 when {
                     !ready -> needsSetup()
                     !(if (intent == TalkIntent.Talk) session.talk() else session.reword()) && session.pendingConfirmations > 0 ->
@@ -206,9 +212,16 @@ class TalkController(
                 session.end()
                 mutable.update { TalkReducer.ended(it) }
                 refreshRun()
+                suggest()
             }
 
-            is TalkIntent.Send -> send(intent.text, ready)
+            is TalkIntent.Send -> send(intent.text, ready, aloud = intent.aloud)
+            is TalkIntent.Write -> {
+                mutable.update { it.copy(write = intent.text) }
+                suggest()
+            }
+
+            TalkIntent.Written -> mutable.update { it.copy(write = null) }
             is TalkIntent.TapResult -> tap(intent.resultId, intent.itemId)
             is TalkIntent.Answer -> confirmations.answer(intent.confirmationId, intent.approved, intent.text)
             is TalkIntent.Hold -> confirmations.hold(intent.confirmationId)
@@ -259,6 +272,7 @@ class TalkController(
 
         /** Streamed reply text reaches the screen at most this often. */
         private const val FLUSH_MS = 50L
+        private const val MOST_EXAMPLES = 4
     }
 
     private val appRun = session.registry["app_action"] as? AppActionTool
@@ -275,7 +289,7 @@ class TalkController(
     private fun needsSetup() = mutable.update { it.copy(notice = TalkNotice.NEEDS_PROVIDER) }
 
     /** [said] is what the session gets, and with it the provider, where that isn't what the person sees of it. */
-    private fun send(text: String, ready: Boolean, said: String = text) {
+    private fun send(text: String, ready: Boolean, said: String = text, aloud: Boolean = false) {
         val t = text.trim()
         if (t.isEmpty()) return
         if (!ready) return needsSetup()
@@ -284,7 +298,16 @@ class TalkController(
         if (t == FINISH_RECORDING && mutable.value.busy && last?.text == t) return
         mutable.update { TalkReducer.youSaid(it, t, InputMode.TYPED) }
         // Started like a voice turn: a Stop, End or Close that comes before it runs drops it.
-        session.startTurn(UserInput.Typed(said.trim()))
+        session.startTurn(UserInput.Typed(said.trim(), aloud))
+    }
+
+    /** What can be said now, while nothing was: it can be another thing each time Talk opens. */
+    private fun suggest() {
+        if (mutable.value.entries.isNotEmpty()) return
+        scope.launch {
+            val now = WhatToSay.now(session.registry.all, MOST_EXAMPLES)
+            mutable.update { it.copy(examples = now, firstTime = firstTime()) }
+        }
     }
 
     private fun tap(resultId: String, itemId: String) {

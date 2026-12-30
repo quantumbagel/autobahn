@@ -564,6 +564,13 @@ class AssistantHost(
         runtime.onTalkIntent(TalkIntent.Talk)
     }
 
+    /** Opens Talk on the phone with [words] in its text field, or only with what can be said. It doesn't listen until somebody presses Talk. */
+    fun writeTalk(words: String) {
+        opened.value = TalkSurfaceKind.PHONE
+        follow()
+        runtime.onTalkIntent(TalkIntent.Write(words))
+    }
+
     /** What is asked next is about the display Talk is open on. A question that waits can be answered on either. */
     private fun follow() {
         opened.value?.let { askFrom(it, always = false) }

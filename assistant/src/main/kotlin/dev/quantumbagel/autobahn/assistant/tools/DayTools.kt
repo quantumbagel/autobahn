@@ -31,7 +31,9 @@ import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -40,13 +42,14 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /** What the tools for timers, reminders, alarms and lists have in common: they change only what is Autobahn's own, and can take it back. */
 abstract class DayTool(protected val day: Day) : Tool, TakesBack {
@@ -142,11 +145,40 @@ fun Day.timersCard(): Card {
     )
 }
 
+private const val REMINDER = "reminder"
+private const val REMINDER_ID = "reminder-"
+
+/** What the reminders' card is about ([Card.about]). */
+const val REMINDERS: String = "reminders"
+
+private fun Day.remindersInOrder(): List<Reminder> =
+    now().let { n -> book.view().reminders.sortedBy { it.nextAt(n) ?: if (it.toldAtMs != null) 0 else Long.MAX_VALUE } }
+
+/** When it comes, or that it was told and waits for a "done". */
+private fun Day.stateOf(r: Reminder): String = when {
+    r.again != null -> "again ${at(r.again.wall(now()))}"
+    r.once && r.toldAtMs != null -> "told ${at(r.toldAtMs)}"
+    else -> whenOf(r)
+}
+
+/** All reminders as they are now, for the same reason as [timersCard]. */
+fun Day.remindersCard(): Card = Card(
+    "Reminders",
+    Card.Rows(
+        remindersInOrder().map { r ->
+            val id = REMINDER_ID + r.id
+            Row(r.text, stateOf(r).replaceFirstChar { it.uppercase() }, id, action = CardAction("Done", REMINDER, obj("action" to if (r.once) "remove" else "done", "reminder" to id)))
+        }.ifEmpty { listOf(Row("No reminders")) },
+    ),
+    about = REMINDERS,
+)
+
 /** Timers of Autobahn's own: they ring with the app closed, count down on their card and can be asked about. */
 class TimerTool(day: Day) : DayTool(day) {
     private val book: DayBook = day.book
     override val name = TIMER
     override val group = ToolGroup.TIME
+    override val sayings = Sayings(Topic.TIME, "Set a timer for ten minutes")
     override val plain = PlainWords("The timer is taken care of.", "the timer") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "started" -> "A timer was started."
@@ -167,6 +199,9 @@ class TimerTool(day: Day) : DayTool(day) {
     override val capability = ToolCapability("timers")
     override val ownFields = setOf(DID, "id", "seconds_left", "ends_at", "ringing")
     override val outsideFields = setOf("name")
+
+    override suspend fun suggestion(): Suggestion =
+        if (book.view().timers.any { it.endedAtMs == null }) Suggestion("How long is left on the timer?", now = true) else Suggestion("Set a timer for ten minutes")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = trying(ctx) {
         val seconds = args.long("seconds")
@@ -272,8 +307,9 @@ internal inline fun saved(change: () -> Boolean): Boolean = try {
 /** Reminders by time or by what the car does. One is no automation: it needs no approval and does nothing except remind. */
 class ReminderTool(day: Day) : DayTool(day) {
     private val book: DayBook = day.book
-    override val name = "reminder"
+    override val name = REMINDER
     override val group = ToolGroup.TIME
+    override val sayings = Sayings(Topic.TIME, "Remind me at five to call Sam", "Remind me to buy milk when I park")
     override val plain = PlainWords("The reminder is taken care of.", "the reminder") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "added" -> "A reminder was set."
@@ -309,7 +345,7 @@ class ReminderTool(day: Day) : DayTool(day) {
                 val car = if (r.due is Due.On && !day.device.inCar) " Your car has to be connected for that." else ""
                 ctx.result(
                     this, ResultStatus.OK, withTrouble("I'll remind you ${day.whenOf(r)}: ${ended(r.text)}$car"), items = listOf(item(r)),
-                    facts = did("added"), outsideWords = true, card = card(), textFrom = from(r.said),
+                    facts = did("added"), outsideWords = true, card = day.remindersCard(), textFrom = from(r.said),
                 ).copy(undo = undo)
             }
 
@@ -321,7 +357,7 @@ class ReminderTool(day: Day) : DayTool(day) {
                 ctx.result(
                     this, ResultStatus.OK,
                     "${if (all.size == 1) "One reminder." else "${all.size} reminders."} $said" + if (more > 0) " And $more more, on the screen." else "",
-                    items = all.map(::item), selectable = true, facts = did(LOOKED), outsideWords = true, card = card(), textFrom = from(all.all { it.said }),
+                    items = all.map(::item), selectable = true, facts = did(LOOKED), outsideWords = true, card = day.remindersCard(), textFrom = from(all.all { it.said }),
                 )
             }
 
@@ -348,30 +384,15 @@ class ReminderTool(day: Day) : DayTool(day) {
     private fun ended(text: String) = if (text.last() in ".!?") text else "$text."
 
     private fun answered(ctx: ToolContext, words: String, r: Reminder, what: String, undo: String) =
-        ctx.result(this, ResultStatus.OK, words, facts = did(what), outsideWords = true, card = card(), textFrom = from(r.said)).copy(undo = undo)
+        ctx.result(this, ResultStatus.OK, words, facts = did(what), outsideWords = true, card = day.remindersCard(), textFrom = from(r.said)).copy(undo = undo)
 
-    private fun sorted(): List<Reminder> = day.now().let { n -> book.view().reminders.sortedBy { it.nextAt(n) ?: if (it.toldAtMs != null) 0 else Long.MAX_VALUE } }
+    private fun sorted(): List<Reminder> = day.remindersInOrder()
 
-    /** When it comes, or that it was told and waits for a "done". */
-    private fun state(r: Reminder): String = when {
-        r.again != null -> "again ${day.at(r.again.wall(day.now()))}"
-        r.once && r.toldAtMs != null -> "told ${day.at(r.toldAtMs)}"
-        else -> day.whenOf(r)
-    }
+    private fun state(r: Reminder): String = day.stateOf(r)
 
     private fun item(r: Reminder) = ResultItem(
-        ID + r.id, "reminder",
+        ID + r.id, REMINDER,
         mapOf("text" to JsonPrimitive(r.text), "when" to JsonPrimitive(state(r)), "state" to JsonPrimitive(if (r.toldAtMs != null && r.once && r.again == null) "told" else "waiting")),
-    )
-
-    private fun card() = Card(
-        "Reminders",
-        Card.Rows(
-            sorted().map { r ->
-                Row(r.text, state(r).replaceFirstChar { it.uppercase() }, ID + r.id, action = CardAction("Done", name, obj("action" to if (r.once) "remove" else "done", "reminder" to ID + r.id)))
-            }.ifEmpty { listOf(Row("No reminders")) },
-        ),
-        about = "reminders",
     )
 
     private fun due(args: ToolArgs): Due? {
@@ -424,7 +445,7 @@ class ReminderTool(day: Day) : DayTool(day) {
         const val WHEN = "Say when, such as \"at five\", \"in ten minutes\" or \"when I park\"."
         const val LATER_MS = 10 * 60_000L
         const val MOST_SAID = 5
-        const val ID = "reminder-"
+        const val ID = REMINDER_ID
         const val YEARS_S = 400 * 86_400L
     }
 }
@@ -433,6 +454,7 @@ class ReminderTool(day: Day) : DayTool(day) {
 class WakeTool(day: Day) : DayTool(day) {
     override val name = "wake_alarm"
     override val group = ToolGroup.TIME
+    override val sayings = Sayings(Topic.TIME, "Wake me at seven")
     override val plain = PlainWords("The alarm was asked for.", "the alarm")
     override val description = "An alarm to wake the person up, set in the phone's own clock app. It takes the next time that comes, or days of the week."
     override val params = listOf(

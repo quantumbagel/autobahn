@@ -24,14 +24,17 @@ import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.SourceLink
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -60,6 +63,7 @@ class WeatherTool(
 ) : Tool {
     override val name = "weather"
     override val group = WEATHER
+    override val sayings = Sayings(Topic.NEWS, "Will it rain tonight?")
     override val plain = PlainWords("The weather was looked up.", "looking up the weather")
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.LOCATION, PrivateData.CALENDAR)
@@ -87,6 +91,8 @@ class WeatherTool(
         class There(val place: Place) : Where
         class Nowhere(val status: ResultStatus, val words: String, val outside: Boolean = false) : Where
     }
+
+    override suspend fun suggestion(): Suggestion = Suggestion("Will it rain today?")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val whenWords = args.string("when")?.lowercase() ?: "today"

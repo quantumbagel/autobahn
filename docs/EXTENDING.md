@@ -92,6 +92,9 @@ disclosure filter are all derived from its properties.
    **`group` is one line**: `override val group = ToolGroup.AUTOMATIONS`, or a new one, `ToolGroup("timers", "timers and reminders")`. Tools with the same id are
    one group. It counts only when there are more than 50 tools: a tool without the line is then still part of every request, which is right for what most requests need
    ([how groups come and go](../assistant/README.md#which-tools-a-request-declares)).
+   **Say what people say for it:** `override val sayings = Sayings(Topic.CAR, "How much fuel is left?")`, whole sentences that work, with a `Topic` of your own if
+   none fits. They are on the page **What can I say?**. If the tool isn't available, they are dimmed there, and `Availability.Unavailable(reason, where = ...)` says which
+   settings page a press opens. `suggestion()` can offer one sentence for Talk's empty page that fits the moment. It runs as soon as it's pressed, so nothing that is lost by it.
 2. Register it where the registry is built: `StandardTools.registry(...).with(MyTool())`. In the shipped app, return it
    from an `AutobahnExtension`'s `tools`; the container passes them to `AssistantDeps.extraTools`, and
    `:assistant-android` registers them with the built-ins only while the assistant is on. A name that collides with a

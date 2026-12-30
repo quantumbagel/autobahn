@@ -193,8 +193,9 @@ App windows has its own required page and stays reachable from Settings → Apps
 - Group notifications, messages, calls and the next turn under one Android access request. Show their separate choices and
   explain that turning on messages also turns on notifications.
 - Android's restricted settings get a step of their own, for installs that didn't come from a store.
-- The assistant is one screen: the service, where to make its key, the key, and one button that saves, tests and turns it on.
-  Model and address are under Advanced.
+- The assistant is one screen in three steps: the service, where to make its key, the key, and one button that saves, tests and turns it on. Write it for somebody who has never
+  heard of a key. Model and address are under Advanced. The next step after that is a first question, not another setting.
+- **Show what can be said, don't explain it.** Talk's empty page has a few whole sentences that fit the moment. In the car only as many as fit without scrolling.
 - **In the car the phone is away.** Nothing there may wait for it. What Android has to allow is offered beforehand on the phone, on **Ready for the car**: at the end of the
   assistant's setup and of the car step, and in Settings → Assistant. If something is missing in the car, say it once, with where to allow it later. Don't ask on the phone.
   No button on the car display opens anything on the phone. A window there that can't show its app has Close, unless it only waits for the phone to be unlocked. If something can wait, say "later".

@@ -469,7 +469,7 @@ class AssistantSession(
             said = words
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
-            mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left, asks = asks(outcome, words))
+            mic?.reply(words, settings.voice, speak = input.aloud && !task.left, asks = asks(outcome, words))
         } else if (outcome.cancelCause == CancelCause.PERMISSION_LOST) {
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
@@ -681,7 +681,7 @@ class AssistantSession(
     private fun question(consequence: Consequence?, of: Long, goes: Boolean) {
         val task = current?.takeIf { it.cancelCause == null && it.turnId == of } ?: return
         if (consequence == null) mic?.answered()
-        else if (task.input.mode == InputMode.SPEECH && !task.left) {
+        else if (task.input.aloud && !task.left) {
             val words = consequence.draft?.let { spoken(it.name, it.how, it.text, goes) }
                 ?: if (goes) consequence.whatWillHappen else "${consequence.whatWillHappen} $YES_OR_NO"
             mic?.ask(words, settings.voice, listens = !goes)

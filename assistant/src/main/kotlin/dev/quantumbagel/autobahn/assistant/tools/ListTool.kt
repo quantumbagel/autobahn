@@ -16,12 +16,14 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -30,6 +32,7 @@ class ListTool(day: Day) : DayTool(day) {
     private val book: ListBook = day.lists
     override val name = "list"
     override val group = ToolGroup.LISTS
+    override val sayings = Sayings(Topic.TIME, "Add milk to the shopping list")
     override val plain = PlainWords("The list is taken care of.", "the list") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "added" -> "It was written down."

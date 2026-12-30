@@ -26,8 +26,10 @@ import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
+import dev.quantumbagel.autobahn.assistant.tool.TopicSayings
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, READY, VOICE, PROVIDER, SEARCH, ASKING, APPS, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, SAYINGS, READY, VOICE, PROVIDER, SEARCH, ASKING, APPS, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -114,6 +116,8 @@ data class AssistantSettingsUiState(
     /** What the phone's speech recognition offers, as language tags. Read when the Voice page opens; null: not asked yet. */
     val speechLanguages: List<String>? = null,
     val recognition: RecognitionMode = RecognitionMode.UNAVAILABLE,
+    /** Read only for the page "What can I say?"; empty on every other, and while no session runs. */
+    val sayings: List<TopicSayings> = emptyList(),
     val apps: List<AppCapabilities> = emptyList(),
     val mediaAccess: SpecialAccessState = SpecialAccessState(),
     val assistedControl: SpecialAccessState = SpecialAccessState(),
@@ -241,6 +245,9 @@ sealed interface SettingsIntent {
 
     data object OpenAppInfo : SettingsIntent
 
+    /** One press on what isn't set up yet: the page where it is, of the assistant's or of the app's. */
+    data class SetUp(val page: OwnPage) : SettingsIntent
+
     data class EditMemory(val key: String, val value: String) : SettingsIntent
 
     data class ForgetMemory(val key: String) : SettingsIntent
@@ -290,6 +297,9 @@ class SettingsController(
     /** What the host's features need from Android. */
     moreNeeds: List<CarNeed> = emptyList(),
     private val recordings: Recordings? = null,
+    /** What the tools there are say about themselves. */
+    private val sayings: () -> List<TopicSayings> = { emptyList() },
+    private val openPage: (OwnPage) -> Unit = {},
 ) {
     private val needs = CarNeeds(ownNeeds(access, screens, ::onIntent) + moreNeeds, access::permitted)
     private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
@@ -499,6 +509,7 @@ class SettingsController(
             }
 
             SettingsIntent.OpenAppInfo -> screens.appInfo()
+            is SettingsIntent.SetUp -> openPage(intent.page)
             is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
             is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
             is SettingsIntent.ForgetName -> memoryOp { people.forget(intent.called) }
@@ -693,6 +704,7 @@ class SettingsController(
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,
             usage = usage(s.page),
+            sayings = if (s.page == SettingsPage.SAYINGS) runCatching(sayings).getOrDefault(emptyList()) else emptyList(),
             recordings = if (s.page == SettingsPage.PRIVACY) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
             recordingProblem = recordings?.problem?.value,
         )

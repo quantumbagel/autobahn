@@ -112,6 +112,14 @@ data class TalkUiState(
     val recognition: RecognitionMode = RecognitionMode.UNAVAILABLE,
     val busy: Boolean = false,
     val entries: List<ConversationEntry> = emptyList(),
+    /** What can be said now, for as long as nothing was. */
+    val examples: List<String> = emptyList(),
+    /** Nobody has asked anything here yet. */
+    val firstTime: Boolean = false,
+    /** What is to stand in the text field. */
+    val write: String? = null,
+    /** A provider and its key are there, whether the assistant is on or not. */
+    val setUp: Boolean = true,
     val confirmation: ConfirmationUi? = null,
     val clarification: ClarificationUi? = null,
     val notice: TalkNotice? = null,
@@ -159,7 +167,14 @@ sealed interface TalkIntent {
      */
     data object Rest : TalkIntent
 
-    data class Send(val text: String) : TalkIntent
+    /** [aloud]: an example pressed in the car, where the answer is for the ears. */
+    data class Send(val text: String, val aloud: Boolean = false) : TalkIntent
+
+    /** Talk opens with [text] in its field, to be changed and sent. Empty: only open, for a first question. */
+    data class Write(val text: String) : TalkIntent
+
+    /** The field has it. */
+    data object Written : TalkIntent
 
     data class TapResult(val resultId: String, val itemId: String) : TalkIntent
 

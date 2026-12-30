@@ -323,6 +323,14 @@ tool in `UntrustedContentTest.outsideTextOfEveryToolReachesTheProviderAsDataOnly
 `StandardTools.registry(...).with(MyTool())`. The declaration, when it is sent, resolution, gate and disclosure all come
 from the registry, so you don't touch the session or the prompt builder.
 
+**Say what people say for it** (`Tool.sayings`, `Topic`). `WhatToSay` makes all of these from the tools, and there is no second list:
+
+- the page **What can I say?**, by topic. What doesn't work yet is there too, with why and where to set it up (`Tool.lacks`, by default the tool's `availability`);
+- the examples on Talk's empty page: `Tool.suggestion`, first what goes on now (a route, a timer, music), then other topics;
+- the answer to "What can you do?", which the `autobahn` tool gives without the model (`Tool.spoken`). On the phone it opens that page, in the car it shows three sentences.
+
+`PhoneAndSettingsTest` fails for a built-in tool without sentences.
+
 **Name a group.** One line: `override val group = ToolGroup.AUTOMATIONS`, or one of your own,
 `ToolGroup("timers", "timers and reminders", "timer*", "remind me", "wecker*")`. Without it the tool is part of every request, which
 is right only for what most requests need. Keep the description short: say what the tool does and when to use it, and nothing that the

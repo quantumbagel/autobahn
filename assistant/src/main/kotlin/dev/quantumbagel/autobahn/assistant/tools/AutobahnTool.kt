@@ -2,10 +2,12 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
+import dev.quantumbagel.autobahn.assistant.session.LocalCommands
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -17,14 +19,18 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
+import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
+import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -32,6 +38,7 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -56,6 +63,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
 
     override val name = "autobahn"
     override val group = ToolGroup.AUTOBAHN
+    override val sayings = Sayings(Topic.PHONE, "Use dark mode", "Only calls for this drive", "Why did the car disconnect?")
     override val capability = ToolCapability.AUTOBAHN
     override val sensitivity = Sensitivity.CONSEQUENTIAL
     override val plain = PlainWords("That is done in Autobahn.", "changing that in Autobahn") { r ->
@@ -63,14 +71,15 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             SETTINGS -> "I looked at the settings."
             STATUS -> "I looked at the connection. The answer is on the screen."
             EXIT -> "The car display is closing."
+            ABILITIES -> "I said what I can do."
             else -> null
         }
     }
     override val description =
         "Autobahn itself. settings: each setting and what it is now. set: change one. alerts: whose messages come up. status: the car connection, why it last ended, and if the phone is too warm. " +
-                "open_page: one of its settings pages on the phone. exit: close the car display. For windows use the window tools."
+                "open_page: one of its settings pages on the phone. exit: close the car display. abilities: when they ask what you can do or what they can say. For windows use the window tools."
     override val params = listOf(
-        Param("action", ParamType.STRING, "What to do.", allowed = listOf(SETTINGS, SET, ALERTS, STATUS, OPEN_PAGE, EXIT)),
+        Param("action", ParamType.STRING, "What to do.", allowed = listOf(SETTINGS, SET, ALERTS, STATUS, OPEN_PAGE, EXIT, ABILITIES)),
         Param(
             "setting", ParamType.STRING, "For set. Dark mode at night is theme auto.", required = false,
             allowed = (OwnSetting.entries.map { it.name } + ByHand.entries.map { it.name }).map { it.lowercase() },
@@ -104,6 +113,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         STATUS -> status(ctx)
         OPEN_PAGE -> open(args, ctx)
         EXIT -> exit(ctx)
+        ABILITIES -> abilities(ctx)
         else -> settings(ctx)
     }
 
@@ -274,6 +284,24 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         else ctx.no(ResultStatus.ERROR, "It didn't open. You find it under ${page.where}.")
     }
 
+    override fun spoken(words: String, reachable: Boolean, after: Tool?): JsonObject? =
+        if (WHAT_CAN_YOU_DO.matches(LocalCommands.command(words))) obj("action" to ABILITIES) else null
+
+    /** Two sentences, and all of it on the phone's screen. In the car nobody reads a page: there it is what fits this moment. */
+    private suspend fun abilities(ctx: ToolContext): ToolResult {
+        val can = WhatToSay.inOneSentence(ctx.tools)
+        val facts = mapOf("action" to JsonPrimitive(ABILITIES))
+        if (own != null && !own.onCar && own.open(OwnPage.WHAT_CAN_I_SAY)) {
+            return ctx.result(this, ResultStatus.OK, "$can You can see all of it on the screen now, in words to say.", facts = facts)
+        }
+        val now = WhatToSay.now(ctx.tools, MOST_SAID)
+        return ctx.result(
+            this, ResultStatus.OK, listOfNotNull(can, now.firstOrNull()?.let { "Try this: $it" }).joinToString(" "), facts = facts,
+            // The name of an app or a window can be in them.
+            outsideWords = now.isNotEmpty(), card = if (now.isEmpty()) null else Card("You can say", Card.Rows(now.map { Row(it) })),
+        )
+    }
+
     private fun exit(ctx: ToolContext): ToolResult {
         if (own?.carComesBack() == null) return ctx.no(ResultStatus.REJECTED, "There is no car display to close.")
         own.closeCar()
@@ -315,10 +343,16 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         const val STATUS: String = "status"
         const val OPEN_PAGE: String = "open_page"
         const val EXIT: String = "exit"
+        const val ABILITIES: String = "abilities"
 
         /** What the theme was before, for an undo: the mode is not in every display's own layout. */
         const val PREVIOUS_MODE: String = "previous_mode"
         private const val WAS = "was"
+        private const val MOST_SAID = 3
+        private val WHAT_CAN_YOU_DO = Regex(
+            "what (?:all |else |things )?(?:can|could) you do(?: for me)?|what are you able to do|what (?:all |else )?(?:can|could|should|do) i (?:say|ask|ask you|say to you|tell you)|" +
+                    "(?:how|what) can you help(?: me)?(?: with)?|what do you understand",
+        )
         private const val ONLY_CALLS = "only_calls"
         private const val ALL = "all"
         private const val AUTOMATIC = "automatic"

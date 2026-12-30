@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.json.bool
 import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
 import dev.quantumbagel.autobahn.assistant.json.str
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
@@ -93,8 +94,8 @@ value class ToolCapability(val id: String) {
 sealed interface Availability {
     data object Available : Availability
 
-    /** [otherwise]: another tool does it now, so the model isn't told that it can't be done. */
-    data class Unavailable(val reason: String, val otherwise: Boolean = false) : Availability
+    /** [otherwise]: another tool does it now, so the model isn't told that it can't be done. [where]: the page to set it up on, if there is one. */
+    data class Unavailable(val reason: String, val otherwise: Boolean = false, val where: OwnPage? = null) : Availability
 }
 
 /**
@@ -404,6 +405,9 @@ interface ToolContext {
     val selection: SelectionView
     val permissions: PermissionView
 
+    /** Every tool there is, for one that tells what can be done. */
+    val tools: Collection<Tool> get() = emptyList()
+
     fun newResultId(): String
 
     /** False once the task was stopped, ended, disconnected or replaced; a tool must not act after that. */
@@ -565,6 +569,21 @@ interface Tool {
      * person can turn it on. Asked before every request, so it must be quick.
      */
     fun availability(): Availability = Availability.Available
+
+    /** What people say for it, for the page "What can I say?". Null: nobody asks for it by itself, only for what it helps with. */
+    val sayings: Sayings? get() = null
+
+    /**
+     * Why its [sayings] don't work yet, or null. By default as its [availability]. One that is there all the same, because it can say what
+     * is missing or does something else besides, says so here. Asked for a page and for Talk, so it must be quick.
+     */
+    fun lacks(): Availability.Unavailable? = (availability() as? Availability.Unavailable)?.takeUnless { it.otherwise }
+
+    /**
+     * One sentence that fits this moment, for Talk's empty page, or null. It runs as soon as somebody presses it: nothing that is lost by it, no made-up
+     * name, and nothing the person has to ask for before you may look at it, such as their messages.
+     */
+    suspend fun suggestion(): Suggestion? = null
 
     /**
      * Looks up what [assess] needs, where that takes a moment, such as who a name means. It changes nothing. A result ends the call

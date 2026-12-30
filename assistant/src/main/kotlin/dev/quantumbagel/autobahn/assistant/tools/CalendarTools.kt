@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
 import dev.quantumbagel.autobahn.assistant.port.NewEvent
 import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
@@ -21,7 +22,9 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -30,9 +33,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -40,6 +42,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /** What reading and changing the calendar have in common: whether it may be used, and an event in the person's own time. */
 internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool {
@@ -50,7 +54,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
     override val ownMessages = true
 
     override fun availability(): Availability =
-        if (calendar.access() == CalendarAccess.CLOSED) Availability.Unavailable(NOT_ALLOWED) else Availability.Available
+        if (calendar.access() == CalendarAccess.CLOSED) Availability.Unavailable(NOT_ALLOWED, where = OwnPage.READY_FOR_THE_CAR) else Availability.Available
 
     override fun told(result: ToolResult): String = result.message
 
@@ -185,6 +189,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
 /** What comes next, a day, one event by its name, or whether a time is free. */
 internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar) {
     override val name = "calendar_read"
+    override val sayings = Sayings(Topic.CALENDAR, "What’s next today?", "Am I free at three?")
     override val plain = PlainWords("I looked in the calendar.", "looking in the calendar")
     override val description =
         "The person's calendar: what comes next, a day's events, one event by its name, or whether they are free at a time. Say only the next one or two events, the rest is on the screen."
@@ -200,6 +205,8 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
     )
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf("place_is", "when", "starts", "ends", "all_day", "repeats", "free", "from", "to", "events")
+
+    override suspend fun suggestion(): Suggestion = Suggestion("What’s next today?")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         closed(ctx)?.let { return it }
@@ -303,6 +310,7 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
  */
 internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calendar), TakesBack {
     override val name = "calendar_change"
+    override val sayings = Sayings(Topic.CALENDAR, "Add lunch with Sam on Friday at noon")
     override val plain = PlainWords("The calendar was changed.", "changing the calendar") { r ->
         when ((r.facts["action"] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             ADD -> "The event is in the calendar."

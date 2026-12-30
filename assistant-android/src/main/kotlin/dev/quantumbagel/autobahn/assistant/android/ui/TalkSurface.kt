@@ -478,7 +478,7 @@ private fun TalkBar(
                 }
             } else {
                 AssistantUnavailable(
-                    state.availability, Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), onOpenSettings, car,
+                    state.availability, Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), onOpenSettings, car, state.setUp,
                 )
             }
             SecondaryButton(state, onIntent, car)
@@ -500,7 +500,7 @@ private fun TalkBar(
  *
  * [onClose] closes Talk and keeps the conversation (the host's close); null hides Close. [onOpenSettings] opens the
  * assistant's settings; null leaves the button out and the sentence says where to go. [onAllowMicrophone] opens Android's
- * page for this app.
+ * page for this app. [onSayings] opens the page with everything that can be said.
  */
 @Composable
 fun TalkSurface(
@@ -513,10 +513,17 @@ fun TalkSurface(
     carMicrophone: Boolean = false,
     details: Boolean = true,
     onToggleDetails: (() -> Unit)? = null,
+    onSayings: (() -> Unit)? = null,
 ) {
     val ready = state.availability == TalkAvailability.READY
     // Keep a draft through minimize, but never save it across closing Talk or losing permission to type.
     val draft = remember(ready) { mutableStateOf("") }
+    if (ready) LaunchedEffect(state.write) {
+        state.write?.let {
+            if (it.isNotEmpty()) draft.value = it
+            onIntent(TalkIntent.Written)
+        }
+    }
     val answer = state.entries.lastOrNull { it !is ConversationEntry.You }?.id
     var typing by remember(ready) { mutableStateOf(false) }
     LaunchedEffect(answer) { if (draft.value.isBlank()) typing = false }
@@ -535,7 +542,7 @@ fun TalkSurface(
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(state, onClose, car = false, onCollapse = onToggleDetails)
             if (!ready) {
-                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), onOpenSettings)
+                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), onOpenSettings, setUp = state.setUp)
                 return@Column
             }
             Column(
@@ -554,7 +561,8 @@ fun TalkSurface(
                     }
                 } else {
                     RecordingStatus(state, car = false)
-                    Conversation(state, onIntent, Modifier.weight(1f, fill = false))
+                    if (showsExamples(state)) Examples(state, onIntent, Modifier.weight(1f, fill = false), onSayings)
+                    else Conversation(state, onIntent, Modifier.weight(1f, fill = false))
                     ControlRun(state, car = false)
                     Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
                     if (!folded) TypedInput(onIntent, draft, open = typing)
@@ -598,11 +606,16 @@ fun CompactTalkSurface(
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(state, onClose, car = true, onCollapse = onToggleDetails) { if (asking) SecondaryButton(state, onIntent, car = true) }
             if (!ready) {
-                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true)
+                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true, setUp = state.setUp)
                 return@Column
             }
             // Above what scrolls, except under a question, which needs the room.
             if (state.confirmation == null) RecordingStatus(state, car = true, Modifier.padding(end = 8.dp))
+            if (showsExamples(state)) {
+                Problem(state, onIntent, null, null, car = true)
+                CarExamples(state, onIntent, Modifier.weight(1f, fill = false).padding(end = 8.dp, top = RING_ROOM, bottom = RING_ROOM))
+                return@Column
+            }
             // Never a text field here: the car's display has no keyboard Autobahn can handle, so typing stays on the
             // phone even at Park.
             Column(
@@ -1038,7 +1051,7 @@ internal fun Caption(text: String, car: Boolean, center: Boolean = false) = Text
 
 /** A quiet text action (Try again, Open settings) at the end of a problem sentence. */
 @Composable
-private fun TextAction(label: String, car: Boolean, onClick: () -> Unit) {
+internal fun TextAction(label: String, car: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = if (car) CAR_TARGET else PHONE_TARGET)
@@ -1068,9 +1081,11 @@ fun AssistantUnavailable(
     modifier: Modifier = Modifier,
     onOpenSettings: (() -> Unit)? = null,
     car: Boolean = false,
+    /** There is a provider with its key, so it only has to be turned on. */
+    setUp: Boolean = true,
 ) {
     if (availability == TalkAvailability.READY) return
-    val off = availability == TalkAvailability.OFF
+    val off = availability == TalkAvailability.OFF && setUp
     val c = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val title = when {
@@ -1083,11 +1098,12 @@ fun AssistantUnavailable(
             style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
             color = c.onSurface,
         )
+        if (!car && !setUp) BodyText(stringResource(R.string.assistant_set_up_for))
         // The button goes there; only without it does the way need words.
         if (!car && onOpenSettings == null) BodyText(stringResource(R.string.assistant_set_up_in_settings))
         Caption(stringResource(R.string.assistant_mic_is_off), car)
         if (!car && onOpenSettings != null) {
-            BigButton(stringResource(R.string.assistant_open_settings), null, onOpenSettings, Modifier.fillMaxWidth())
+            BigButton(stringResource(if (setUp) R.string.assistant_open_settings else R.string.assistant_set_it_up), null, onOpenSettings, Modifier.fillMaxWidth())
         }
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PageResponse
@@ -25,14 +26,17 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.SourceLink
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -42,13 +46,13 @@ import dev.quantumbagel.autobahn.assistant.voice.ReplyLanguage
 import dev.quantumbagel.autobahn.assistant.web.Snippets
 import dev.quantumbagel.autobahn.assistant.web.WebTimes
 import dev.quantumbagel.autobahn.assistant.web.WebTimes.known
+import java.net.URI
+import java.time.ZoneOffset
+import java.util.Locale
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.net.URI
-import java.time.ZoneOffset
-import java.util.Locale
 
 internal const val WEB_PAGE = "web_page"
 private const val HOUR_MS = 3_600_000L
@@ -196,6 +200,7 @@ internal class WebSearchTool(
     private val language: () -> Locale,
 ) : Tool, AnswerAware {
     override val name = WebAnswers.SEARCH
+    override val sayings = Sayings(Topic.NEWS, "What’s in the news today?", "Who won the game last night?")
     override val plain = PlainWords.search("The web was searched.", "searching the web")
     override val outsideText = OutsideText.PAGE
     override val wordsOut = WordsOut("Search the web for", "query", "site")
@@ -223,11 +228,13 @@ internal class WebSearchTool(
 
     override fun availability(): Availability =
         if (port.available) Availability.Available else Availability.Unavailable(
-            "No web search service is set up. One can be added in Assistant settings, Search.",
+            "No web search service is set up. One can be added in Assistant settings, Search.", where = OwnPage.SEARCH,
         )
 
     override fun onAnswer(question: String, reply: String, results: List<ToolResult>, selection: SelectionView, nowMs: Long): AnswerView? =
         answers.view(question, reply, results, selection, nowMs)
+
+    override suspend fun suggestion(): Suggestion = Suggestion("What’s in the news today?")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val limit = (args.long("limit") ?: 8).toInt().coerceIn(1, 8)
@@ -342,6 +349,7 @@ internal class PageLanguages(val first: String, private val others: Set<String>)
 internal class WebReadTool(private val port: WebPagePort, private val sources: WebSources, private val opener: PageOpener?) : Tool {
     override val name = WebAnswers.READ
     override val group = ToolGroup.WEB
+    override val sayings = Sayings(Topic.NEWS, "Read me the second one")
     override val plain = PlainWords("The page was read.", "reading a web page") {
         if (it.status == ResultStatus.EMPTY) "The page couldn't be read." else null
     }
@@ -459,6 +467,7 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
 internal class WebOpenTool(private val opener: PageOpener, private val lock: PhoneLockPort, private val byTyping: () -> Boolean = { false }) : Tool {
     override val name = "web_open"
     override val group = ToolGroup.WEB
+    override val sayings = Sayings(Topic.NEWS, "Open that page")
     override val plain = PlainWords("The page was handed to the browser.", "opening a web page")
     override val outsideText = OutsideText.NAMES
     override val description = "Show a page that was found, a link the person gave or a site they named, in a browser window, which it opens too. Only when they ask to see it."

@@ -54,7 +54,7 @@
     <string name="setup_car_certificate_detail">Create or import one to connect to your car.</string>
     <string name="setup_music_detail">Shows and controls what\'s playing. Doesn\'t read your notifications.</string>
     <string name="setup_alerts_detail">An app’s icon shows on both screens when it has something new.</string>
-    <string name="setup_assistant_detail">Use Talk to change layouts or find places. Requires your own AI provider key.</string>
+    <string name="setup_assistant_detail">Ask for apps, music, places, routes and your messages. You need a key from an AI provider. The setup shows how to get one.</string>
     <string name="setup_switch_detail">Turn on Autobahn in the list that opens, then come back.</string>
     <string name="setup_switch_restricted_detail">Turn on Autobahn in the list, then return here. If Android blocks the setting, return here for help.</string>
     <string name="setup_restricted_detail">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings.</string>

@@ -38,7 +38,8 @@ account. `settings/ModelChoices.kt` lists them, with the date they were checked 
 address changes, and you have to enter a new one.
 
 No service is chosen for the user. Under each stands in one line what it costs and what happens to the data (`TaskPreset.terms`, with the pages it is from).
-The rest of the setup appears with the choice. To switch to another service, open **Provider
+The rest of the setup appears with the choice, as steps 2 and 3: what a key is, how it is made at that service (`TaskPreset.steps`) and where to paste it. After the test passed,
+**Ask your first question** opens Talk with a few examples. To switch to another service, open **Provider
 and key**, select it, enter its API key and choose **Save and test**. This replaces the old key. After saving, test tool calling under Advanced. The opt-in, billable
 `S27_LiveWindowTasksTest` needs **Gemini chat (Google)** with `gemini-3.5-flash-lite`; see the [tablet test
 command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
@@ -446,7 +447,10 @@ The provider also gets tool results: installed apps (package names and labels, u
 readings (`vehicle_reading`), web results, and media and places unless the user keeps those on the phone (below). The context message names every
 pane's app by package and label, whatever the sharing grant. Only screen _contents_ depend on the grant.
 
-**Each thing has one page:** Ready for the car, Apps, Privacy and When to ask, below. A page or switch that moves keeps its old name in `OwnPage.also` (`:assistant`), so that
+**What can I say?** (`settings/SayingsPage.kt`) shows what the tools say about themselves, while the assistant is on. A press puts a sentence into Talk's text field (`TalkIntent.Write`), because
+the names in it are made up. What isn't set up is dimmed, and a press opens the page for it (`SettingsIntent.SetUp`).
+
+**Each other thing has one page too:** Ready for the car, Apps, Privacy and When to ask, below. A page or switch that moves keeps its old name in `OwnPage.also` (`:assistant`), so that
 the assistant still opens the right page for it.
 
 **Apps** has the two opt-ins that go for all apps (using them, and seeing what plays) and each app. Control and screen sharing are separate per-app switches, both off by default;
@@ -569,12 +573,15 @@ paints a background or covers anything. From top to bottom:
 
 1. The state in a word (Listening, Thinking, Speaking, nothing when idle), a small microphone with three level bars
    while it is open, and Close.
-2. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll. Under the reply stands what
+2. While nothing was said yet: up to four sentences that fit the moment, each to be pressed, and on the phone **What can I say?** (`ui/TalkExamples.kt`). The car shows
+   three, or as many as fit whole, without scrolling, and answers a press aloud. For somebody who has never asked anything (`AssistantSettings.asked`) the panel comes out
+   by itself for this; later only when it is pulled out.
+3. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll. Under the reply stands what
    code saw each action do, but not a look-up that went well: its results or its answer are there (`ui.extraLines`).
-3. One problem sentence with at most one action.
-4. A confirmation or clarification.
-5. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read.
-6. The controls, and a caption saying which microphone listens.
+4. One problem sentence with at most one action.
+5. A confirmation or clarification.
+6. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read.
+7. The controls, and a caption saying which microphone listens.
 
 | Control | When | Does |
 | --- | --- | --- |

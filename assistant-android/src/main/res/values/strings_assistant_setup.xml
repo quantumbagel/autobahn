@@ -2,10 +2,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Setting up the assistant: one screen. -->
 <resources>
-    <string name="assistant_setup_intro">Choose your provider. Requests may cost money.</string>
+    <string name="assistant_setup_intro">Tell Autobahn what to do, by voice or in writing. An AI service on the internet works out what you mean. That’s your provider, and you choose it.</string>
+    <!-- The three steps the first time -->
+    <string name="assistant_setup_step_provider">1. Choose your provider</string>
+    <string name="assistant_setup_step_key">2. Get a key</string>
+    <string name="assistant_setup_step_paste">3. Paste the key here</string>
     <string name="assistant_setup_who">Provider</string>
     <string name="assistant_setup_key">API key</string>
-    <string name="assistant_setup_key_detail">Create a separate key for Autobahn. Keep it private.</string>
+    <string name="assistant_setup_key_detail">A key, also called an API key, is a long password that lets Autobahn use the provider for you. You make it once, on their website. Don’t show it to anybody.</string>
+    <!-- How a key is made at each of them, and what it takes -->
+    <string name="assistant_steps_claude">Make an account, buy a little credit, then create a key and copy it. A Claude subscription is billed separately.</string>
+    <string name="assistant_steps_openai">Make an account, add a way to pay, then create a key and copy it. A ChatGPT subscription is billed separately.</string>
+    <string name="assistant_steps_gemini">Sign in with your Google account, then create a key and copy it. You don’t have to pay to start.</string>
+    <string name="assistant_steps_openrouter">Make an account, buy a little credit, then create a key and copy it.</string>
+    <string name="assistant_steps_custom">Use the key of your server.</string>
     <string name="assistant_setup_get_key">Get a key</string>
     <string name="assistant_setup_get_key_at">Opens %1$s in your browser.</string>
     <string name="assistant_setup_no_browser">Couldn\'t open a browser. Go to %1$s.</string>
@@ -22,6 +32,8 @@
     <string name="assistant_setup_model_missing">Enter a model ID.</string>
     <string name="assistant_setup_custom">Use a server you trust. It must support Chat Completions with tools, and it needs a key even on your own network.</string>
     <string name="assistant_setup_rest">Other settings</string>
+    <!-- After the test passed: opens Talk with a few examples. -->
+    <string name="assistant_first_question">Ask your first question</string>
 
     <!-- The saved model has shut down or will -->
     <string name="assistant_model_shut_down">%1$s has shut down. Your provider may refuse it, or answer with another model at that model\'s price.</string>

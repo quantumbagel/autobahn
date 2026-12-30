@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
@@ -19,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
+import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -33,7 +35,9 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.Suggestion
 import dev.quantumbagel.autobahn.assistant.tool.TakenBack
 import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -42,6 +46,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -80,6 +85,7 @@ private fun SavedPlace.whole() = listOfNotNull(name, address?.takeIf { it != nam
 class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
     override val name = "saved_places"
     override val group = PLACES
+    override val sayings = Sayings(Topic.ROUTES, "What places have I saved?")
     override val plain = PlainWords("The saved places were looked up.", "looking at the saved places")
     override val outsideText = OutsideText.KEPT_PLACE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
@@ -133,6 +139,7 @@ class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
 class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HerePort?, private val route: RoutePort?) : Tool, TakesBack {
     override val name = "place_keep"
     override val group = PLACES
+    override val sayings = Sayings(Topic.ROUTES, "Save this place as Work")
     override val plain = PlainWords("The saved places changed.", "the saved places") {
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             SAVE -> "The place is saved."
@@ -359,6 +366,7 @@ class ParkedCarTool(
 ) : Tool {
     override val name = "parked_car"
     override val group = PLACES
+    override val sayings = Sayings(Topic.ROUTES, "Where did I park?")
     override val plain = PlainWords("The parking spot was looked up.", "the parking spot") {
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             GO -> "The map app got the way to the car."
@@ -393,6 +401,10 @@ class ParkedCarTool(
 
         else -> Assessment(noConsequenceBecause = "It only looks, or notes the last spot, which every drive does.")
     }
+
+    override fun lacks(): Availability.Unavailable? = if (parked.on) null else Availability.Unavailable(OFF, where = OwnPage.CAR_DISPLAY)
+
+    override suspend fun suggestion(): Suggestion? = if (!parked.inCar && parked.spot()?.movedOn == false) Suggestion("Where did I park?", now = true) else null
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val action = action(args)

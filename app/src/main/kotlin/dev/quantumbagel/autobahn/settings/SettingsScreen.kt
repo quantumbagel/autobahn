@@ -103,6 +103,8 @@ fun SettingsScreen(
     onExit: () -> Unit,
     /** The first-launch steps again; they come back to the Setup page. */
     onRunSetup: () -> Unit = {},
+    /** To Home with Talk open and this in its text field; null where Home isn't what comes next. */
+    onTalk: ((String) -> Unit)? = null,
 ) {
     val twoPane = settingsTwoPane()
     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(keyboardInsets())
@@ -133,6 +135,7 @@ fun SettingsScreen(
                                 onOpen(SettingsPage.APP_PROFILE_EDITOR)
                             },
                             onHome = onExit,
+                            onTalk = onTalk,
                         )
                     }
                 }
@@ -330,6 +333,7 @@ private fun PageFor(
     profilePackage: String?,
     onEditProfile: (String) -> Unit,
     onHome: () -> Unit,
+    onTalk: ((String) -> Unit)?,
 ) {
     val onIntent: (HomeIntent) -> Unit = { container.controller.onIntent(it) }
     val title = stringResource(SettingsLabels.title(page))
@@ -383,7 +387,7 @@ private fun PageFor(
             val state by container.assistant.runtime.settings.collectAsState()
             AssistantSettingsScreen(
                 state, container.assistant.runtime::onSettingsIntent, onBack,
-                besideList = LocalPageBesideList.current,
+                besideList = LocalPageBesideList.current, onTry = onTalk,
             )
         }
 

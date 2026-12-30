@@ -17,11 +17,15 @@ sealed interface UserInput {
     val text: String
     val mode: InputMode
 
+    /** What comes of it is said aloud. */
+    val aloud: Boolean get() = mode == InputMode.SPEECH
+
     data class Speech(override val text: String) : UserInput {
         override val mode: InputMode get() = InputMode.SPEECH
     }
 
-    data class Typed(override val text: String) : UserInput {
+    /** [aloud]: it was pressed where somebody shouldn't have to read, in the car. */
+    data class Typed(override val text: String, override val aloud: Boolean = false) : UserInput {
         override val mode: InputMode get() = InputMode.TYPED
     }
 

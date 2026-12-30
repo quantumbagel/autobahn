@@ -48,6 +48,8 @@
     <!-- Off or not set up: one short state. -->
     <string name="assistant_off_title">The assistant is off</string>
     <string name="assistant_needs_provider_title">The assistant isn\'t set up</string>
+    <string name="assistant_set_it_up">Set it up</string>
+    <string name="assistant_set_up_for">Then you can ask for music, places, routes and your messages, by voice or in writing.</string>
     <string name="assistant_set_up_in_settings">Go to Settings, then Assistant.</string>
     <string name="assistant_off_car">The assistant is off. Turn it on later, on your phone.</string>
     <string name="assistant_needs_provider_car">The assistant isn\'t set up. Set it up later, on your phone.</string>

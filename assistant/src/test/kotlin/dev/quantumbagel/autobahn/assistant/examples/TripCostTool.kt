@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.examples
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sayings
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -11,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
@@ -28,6 +30,7 @@ import java.util.Locale
 class TripCostTool(private val monitor: () -> DrivingMonitor) : Tool {
     override val name = "trip_cost"
     override val group = ToolGroup("trip", "what a drive costs")
+    override val sayings = Sayings(Topic("trip", "Trip costs", "work out what a trip costs"), "What did this trip cost?")
     override val description =
         "Estimate the fuel cost of a distance from a price per litre and a consumption in litres per 100 km."
     override val params = listOf(

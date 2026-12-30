@@ -25,6 +25,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaCatalog
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.AppWindowsTools
 import dev.quantumbagel.autobahn.assistant.android.ports.ClockToday
@@ -107,6 +108,7 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import dev.quantumbagel.autobahn.assistant.rail.RailCommands
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
+import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tools.AutomationHost
 import dev.quantumbagel.autobahn.assistant.tools.StandardPorts
 import dev.quantumbagel.autobahn.assistant.tools.StandardTools
@@ -476,7 +478,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private val workflows = WorkflowBook(platform.workflowStore())
     private val people = PeopleBook(platform.peopleStore(), deps.clock)
     private val off =
-        MutableStateFlow(TalkUiState(availability = TalkAvailability.OFF))
+        MutableStateFlow(TalkUiState(availability = TalkAvailability.OFF, setUp = false))
     private val talkFlow = MutableStateFlow(off.value)
     private var live: Live? = null
     private var liveWatch: Job? = null
@@ -518,6 +520,8 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
         moreNeeds = deps.needs,
         recordings = recordings,
+        sayings = { live?.session?.registry?.all?.let(WhatToSay::byTopic).orEmpty() },
+        openPage = { page -> this.scope.launch { deps.autobahn?.open(page) } },
     )
 
     val settings: StateFlow<AssistantSettingsUiState> get() = settingsController.state
@@ -731,9 +735,11 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     /** True when the live audio port, if any, has no capture open or armed (for checks and tests). */
     val audioClosed: Boolean get() = live?.audio?.captureClosed != false
 
+    private fun setUp(s: AssistantSettings) = s.provider.target() != null && vaults.getValue(CredentialField.PROVIDER_KEY).isConfigured
+
     private fun availability(s: AssistantSettings = store.state.value): TalkAvailability = when {
         !s.enabled -> TalkAvailability.OFF
-        s.provider.target() == null || !vaults.getValue(CredentialField.PROVIDER_KEY).isConfigured -> TalkAvailability.NEEDS_PROVIDER
+        !setUp(s) -> TalkAvailability.NEEDS_PROVIDER
         else -> TalkAvailability.READY
     }
 
@@ -923,7 +929,11 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
             day = deps.day,
         )
-        session.addTurnListener { if (it.workflowCommand) settingsController.refresh() }
+        session.addTurnListener {
+            val first = it.status == TurnStatus.COMPLETED && !store.state.value.asked
+            if (first) store.update { s -> s.copy(asked = true) }
+            if (it.workflowCommand || first) settingsController.refresh()
+        }
         sessionRef = session
         session.mic?.captureAllowed = deps.captureAllowed
         session.mic?.listensAfterQuestions = { store.state.value.listenAfterQuestions }
@@ -937,6 +947,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             ),
             available = { availability() },
             day = deps.day,
+            firstTime = { !store.state.value.asked },
         )
         val rail = RailCommands(
             deps.rail, session, ::confined,
@@ -982,6 +993,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     }
 
     private fun stopLive() {
+        off.update { it.copy(setUp = setUp(store.state.value)) }
         val l = live ?: run {
             talkFlow.value = off.value
             return

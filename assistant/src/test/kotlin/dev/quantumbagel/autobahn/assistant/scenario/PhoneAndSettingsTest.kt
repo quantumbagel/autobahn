@@ -16,8 +16,10 @@ import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -102,6 +104,31 @@ class PhoneAndSettingsTest {
         r.own.onCar = true
         assertEquals(ResultStatus.UNSUPPORTED, r.use("autobahn", "action" to "open_page", "page" to "layouts").first)
         assertEquals(listOf(OwnPage.LAYOUTS), r.own.opened)
+    }
+
+    @Test
+    fun whatCanBeSaidComesFromTheToolsFitsTheMomentAndIsShownWhereThePersonIs() = runTest {
+        val r = rig(provider = provider)
+        r.session.localFirst = true
+        suspend fun now() = WhatToSay.now(r.registry.all, 4)
+        assertEquals("a new tool says what people say for it", emptyList<String>(), r.registry.all.filter { it.sayings == null }.map { it.name })
+        assertEquals(listOf("Open Autobahn Probe", "Find a gas station near me", "Read my messages", "Set a timer for ten minutes"), now())
+        r.route.runs(null)
+        r.people.messagesOff = "Autobahn may not read your messages yet."
+        assertEquals("what goes on comes first, and what isn't set up isn't offered", "How long until we arrive?", now().first())
+        assertFalse(now().toString(), "Read my messages" in now())
+        val read = WhatToSay.byTopic(r.registry.all).flatMap { it.sayings }.single { it.words == "Read my messages" }
+        assertEquals("it is on the page all the same, with the way to it", OwnPage.READY_FOR_THE_CAR, read.missing?.where)
+
+        val onPhone = r.session.submit(UserInput.Speech("What can you do?"))
+        assertEquals("I can arrange your apps, play music, find places and set timers and reminders. You can see all of it on the screen now, in words to say.", onPhone.reply)
+        assertEquals(listOf(OwnPage.WHAT_CAN_I_SAY), r.own.opened)
+        r.own.onCar = true
+        val inCar = r.session.submit(UserInput.Typed("what can i say", aloud = true))
+        assertTrue(inCar.reply, inCar.reply.endsWith("Try this: How long until we arrive?"))
+        assertEquals("nothing to scroll", 3, (inCar.exec("autobahn").result.card!!.shape as Card.Rows).rows.size)
+        assertEquals("the phone is away", 1, r.own.opened.size)
+        assertTrue("none of it needs the model", provider.requests.isEmpty())
     }
 
     @Test

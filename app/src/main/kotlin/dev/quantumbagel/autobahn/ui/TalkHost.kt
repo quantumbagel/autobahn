@@ -29,11 +29,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
 import dev.quantumbagel.autobahn.assistant.android.ui.CompactTalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
+import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -75,6 +78,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     var last by remember { mutableStateOf(now) }
     if (open) SideEffect { last = now }
     val state = if (open) now else last
+    if (open && state.write != null) LaunchedEffect(workspace) { workspace.talkOut = true }
     val out = open && (workspace.talkOut || toRead(state))
     val quiet = open && !out && !state.busy && state.controlling == null &&
             (state.mic == MicState.OFF || state.mic == MicState.MUTED_BY_POLICY)
@@ -99,6 +103,13 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
                 onOpenSettings = onOpenSettings?.let { { a.closeTalk(); container.phonePages.open(SettingsPage.ASSISTANT) } },
                 onAllowMicrophone = { openAppInfo(context) },
                 carMicrophone = carMicrophone,
+                onSayings = onOpenSettings?.let {
+                    {
+                        a.closeTalk()
+                        a.runtime.onSettingsIntent(SettingsIntent.Open(AssistantPage.SAYINGS))
+                        container.phonePages.open(SettingsPage.ASSISTANT)
+                    }
+                },
             )
         }
     }
@@ -110,7 +121,9 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
  */
 internal fun toRead(s: TalkUiState): Boolean {
     if (s.availability != TalkAvailability.READY || s.confirmation != null || s.clarification != null || s.failure != null) return true
-    if (s.micProblem != null || s.notice != null || s.recordedSteps != null || s.hearing != null) return true
+    if (s.micProblem != null || s.notice != null || s.recordedSteps != null || s.hearing != null || s.write != null) return true
+    // Who has never asked anything doesn't know what there is to ask.
+    if (s.firstTime && showsExamples(s)) return true
     val said = s.entries.drop(s.entries.indexOfLast { it is ConversationEntry.You } + 1)
     return said.any { it is ConversationEntry.Shown } ||
             said.filterIsInstance<ConversationEntry.Reply>().any {

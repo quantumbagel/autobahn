@@ -183,6 +183,10 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                             stepsAgain = true
                             route = Route.Choose
                         },
+                        onTalk = {
+                            container.assistant.writeTalk(it)
+                            route = Route.Home
+                        },
                     )
                 }
             }
