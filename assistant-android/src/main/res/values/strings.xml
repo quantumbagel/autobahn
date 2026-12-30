@@ -116,13 +116,9 @@
     <string name="assistant_settings_search">Search</string>
     <string name="assistant_settings_memory">Memory</string>
     <string name="assistant_settings_memory_detail">Saved preferences and workflows</string>
-    <string name="assistant_settings_apps">App permissions</string>
-    <string name="assistant_settings_apps_detail">Which apps the assistant can control or see</string>
-    <string name="assistant_settings_media">Media access</string>
-    <string name="assistant_settings_assisted">Assisted control</string>
+    <string name="assistant_settings_apps">Apps</string>
+    <string name="assistant_settings_apps_detail">What the assistant may do in which app</string>
     <string name="assistant_settings_privacy">Privacy</string>
-    <string name="assistant_settings_privacy_detail">What leaves your phone</string>
-    <string name="assistant_state_on">On</string>
     <string name="assistant_state_off">Off</string>
 
     <!-- Settings: provider. The material facts sit at the controls they concern. -->
@@ -173,12 +169,11 @@
     <string name="assistant_verbosity_normal">Normal</string>
     <string name="assistant_verbosity_detailed">Detailed</string>
 
-    <!-- Settings: app permissions -->
-    <string name="assistant_apps_intro">Naming an app in a request allows it. You can also allow it here. An app you turn off is asked about again.</string>
-    <string name="assistant_apps_control">Control this app</string>
-    <string name="assistant_apps_control_detail">Control lets the assistant search and play media. Assisted control also lets it use the app’s screen.</string>
+    <!-- Settings: apps. First what goes for all of them. -->
+    <string name="assistant_apps_intro">Name an app in a request, and it’s allowed. Otherwise the assistant asks the first time. It asks again about an app you turn off.</string>
+    <string name="assistant_apps_control">May use this app</string>
+    <string name="assistant_apps_control_detail">It taps, types and plays there. What it reads on the screen goes to your provider.</string>
     <string name="assistant_apps_share">Share its screen with your provider</string>
-    <string name="assistant_apps_share_detail">Only screen sharing lets your provider see what Assisted control reads in the app.</string>
     <string name="assistant_apps_hosting_local">Opens in split screen or as a shortcut</string>
     <string name="assistant_apps_hosting_projected">Opens on your phone as a shortcut</string>
     <string name="assistant_apps_hosting_embedded">Can run in a window</string>
@@ -189,7 +184,6 @@
     <string name="assistant_apps_media_refused">Doesn\'t share its media library</string>
     <string name="assistant_apps_media_not_tried">Media library not checked yet</string>
     <string name="assistant_apps_media_none">No media library</string>
-    <string name="assistant_apps_control_unavailable">To use app screens, turn on Assisted control and allow it in Android.</string>
     <string name="assistant_apps_none">No apps found.</string>
 
     <!-- Settings: search -->
@@ -204,22 +198,16 @@
     <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
     <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. If you ask for something near you or on your way, your own places service also gets where you are, to about a kilometer. Charges may apply to searches, opening hours and tests.</string>
 
-    <!-- Settings: media access -->
-    <string name="assistant_media_body">Some apps allow play and pause only through notification access. In Android settings, turn on Autobahn media. It doesn\'t read notification content or show notifications.</string>
-    <string name="assistant_media_switch">Use notification access</string>
-    <string name="assistant_media_open">Open notification access</string>
-    <string name="assistant_android_granted">Allowed in Android</string>
-    <string name="assistant_android_not_granted">Not allowed in Android yet</string>
+    <!-- Settings: apps, what plays -->
+    <string name="assistant_media_body">What’s playing on the dashboard needs this too. It doesn’t read your notifications.</string>
+    <string name="assistant_media_switch">See and control what plays</string>
     <string name="assistant_media_without">Without notification access, search and play still work in apps that allow them.</string>
 
-    <!-- Settings: assisted control. What accessibility-based control can do, said where it is turned on. -->
-    <string name="assistant_assisted_body">Lets the assistant tap, type and scroll in apps you allow, through an Android accessibility service. It stops when you touch the app.</string>
+    <!-- Settings: apps, using them. What it can do is said where it is turned on. -->
+    <string name="assistant_assisted_body">It taps, types and scrolls in the apps you allow, and stops when you touch the app. Passwords, payments and permission prompts are always left to you.</string>
     <string name="assistant_assisted_where">Works on your phone\'s screen and in app windows, including on the car display. Windows need Android 12 or later, and some phones may not allow it.</string>
-    <string name="assistant_assisted_sensitive">Passwords, payments and permission prompts are always left to you.</string>
-    <string name="assistant_assisted_sharing">What it reads goes to your provider only if you share that app\'s screen.</string>
     <string name="assistant_assisted_policy">App stores restrict this use of accessibility services.</string>
-    <string name="assistant_assisted_restricted">This copy didn\'t come from an app store, so Android may block accessibility access. To allow it, open App info, then the menu, then Allow restricted settings.</string>
-    <string name="assistant_assisted_switch">Use assisted control</string>
+    <string name="assistant_assisted_switch">Use apps for you</string>
     <string name="assistant_assisted_open">Open accessibility settings</string>
     <string name="assistant_assisted_app_info">Open App info</string>
 
@@ -230,11 +218,11 @@
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>
 
-    <!-- Settings: privacy, the long form of what each page says at its control -->
+    <!-- Settings: privacy, for who wants to know more -->
     <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>
     <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. A places service learns where you are, to a kilometer or two, only if you ask for something near you or on your way. A service may also infer your area from your IP address. Keep personal details out of searches.</string>
     <string name="assistant_privacy_media">Autobahn sends media searches to the media app on your phone. That app may contact its own service.</string>
-    <string name="assistant_privacy_control">With assisted control, an app\'s screen text goes to your provider only if that app\'s screen is shared. You allow this app by app, or for every app it uses under When to ask.</string>
+    <string name="assistant_privacy_control">What it reads on an app’s screen goes there only if you share that app’s screen. You choose that under Apps, or for every app under When to ask.</string>
     <string name="assistant_privacy_never">Each service has its own key. Diagnostics hold only counts and timings.</string>
 
     <!-- Android\'s own settings lists name the app -->

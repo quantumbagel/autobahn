@@ -204,11 +204,12 @@ Expect `OK (5 tests)`; the one for `service` may be skipped. Add `-e words "No."
 doesn't](evidence/assistant/tab-s11-api37-20261230-voice/README.md)). For each, keep `outcome`, `right`, `wordMs`, `quietMs`, `closedMs` (about 1500, and 7000 for `silence`), `stretchMs` and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
-Settings, Assistant, **Private data**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
+Settings, Assistant, **Privacy**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
 there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
 second one" goes there.
 
-**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, contacts, calls, text messages, the calendar, music, using apps, messages and Do Not Disturb. Allow the microphone. Refuse it twice on another try: the row
+**Ready for the car**, with a copy installed from a file and no permission given: the page has a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one card for music,
+your route and messages. What is allowed moves into one line at the end. On the card of three, uncheck messages: only the other two are on afterwards. Allow the microphone. Refuse it twice on another try: the row
 says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
 return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
 
@@ -306,7 +307,7 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 14. **Words and names.** Speak a long sentence and watch Talk's page: it comes out with your words, slanted, and goes back in when you are done.
     Does that disturb? Ask to open an app with an unusual name five times, once with it already open. Then choose another language
     under **Language you speak** and ask in it, on the phone and in the car.
-    Then with **Record what happens** on, ask ten things as you would, some with a pause of a second in the middle, on the phone's own microphone and in the car. Nothing may be cut off, and nothing may
+    Then with **Record what happens** (Settings, Assistant, Privacy) on, ask ten things as you would, some with a pause of a second in the middle, on the phone's own microphone and in the car. Nothing may be cut off, and nothing may
     be said or done before you are through. "Got it, still listening" comes about half a second after your last word: does it flicker while you speak? `tools/assistant_log.py show` counts how often the
     early request was used.
 15. **Said unasked.** In a debug build, Settings, Developer, **Say something unasked**. Press **However late**, and within 5 seconds, one try each:

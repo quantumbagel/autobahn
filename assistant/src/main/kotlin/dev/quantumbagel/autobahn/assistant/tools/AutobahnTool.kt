@@ -82,7 +82,11 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             required = false,
         ),
         Param("app", ParamType.STRING, "For alerts: whose. Without it, everyone's.", required = false, ref = RefKind.APP),
-        Param("page", ParamType.STRING, "For open_page.", required = false, allowed = OwnPage.entries.map { it.name.lowercase() }),
+        Param(
+            "page", ParamType.STRING,
+            "For open_page. " + OwnPage.entries.mapNotNull { p -> p.also?.let { "${p.name.lowercase()} is also: $it." } }.joinToString(" "),
+            required = false, allowed = OwnPage.entries.map { it.name.lowercase() },
+        ),
     )
     override val ownFields get() = EDIT_FACTS + setOf("action", "setting", "now", "values", "mode", "side", WAS, PREVIOUS_MODE, "connected", "phone_strained", ONLY_CALLS)
 

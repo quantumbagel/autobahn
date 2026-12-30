@@ -31,7 +31,7 @@ import java.util.Locale
 /** Why operating other apps is unavailable by default (docs/COMPATIBILITY.md, "Input into a hosted app"). */
 object ControlReasons {
     const val OFF: String =
-        "Assisted control is off. Turn it on in Assistant settings to use an app's screen. " +
+        "Using apps is off. Turn it on in Assistant settings, Apps. " +
                 "It works through an Android accessibility service."
     const val SERVICE_NOT_ENABLED: String =
         "Assisted control needs its accessibility service turned on in Android settings. " +

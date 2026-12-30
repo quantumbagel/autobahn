@@ -52,9 +52,10 @@ background location, storage or camera permission, none to read text messages or
   Autobahn. It shows nothing and starts the service. USB needs no permission in advance; Android asks when you plug in.
 - **The media listener and the accessibility service** (`:assistant-android`), both declared disabled: the listener
   reads the playback state of other apps' media sessions and can play or pause them; the accessibility service is for
-  assisted control. Each needs two steps: turn on **Use notification access** or **Use assisted control** in Settings →
-  Assistant, which enables the component, then turn on **Autobahn media** or **Autobahn assisted control** in Android's
-  settings. Nothing else needs them.
+  assisted control. Each needs two steps: Autobahn's own switch, which enables the component (**See and control what plays** or **Use apps for you** in
+  Settings → Assistant → **Apps**), then **Autobahn media** or **Autobahn assisted control** in Android's
+  settings. **Ready for the car** does both with one button. There, one card has what needs access to your notifications: music, your route and messages. It turns on only what you leave
+  checked. If that is more than music, it opens the broader [notifications listener](#notification-access-alerts-calls-and-the-next-turn), which is enough for music too. Nothing else needs these two.
 - **The notifications listener** (`:app`, not exported), also declared disabled: see [notification
   access](#notification-access-alerts-calls-and-the-next-turn).
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. **Use Autobahn as the home app** in
@@ -218,7 +219,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
 | AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
-| Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant). |
 | Which calendar new events go to, if you had to choose | Private preferences `assistant_calendar` | One number. Events themselves are never copied or kept. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
@@ -248,7 +249,7 @@ Settings → Backup & restore writes one JSON document (`autobahn-profile`, sche
 **The file is personal.** A saved place can be your home address, so keep the file where only you can read it.
 
 **Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
-places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask** and **Private data**,
+places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask** and **Privacy**,
 kept memory, timers, reminders, lists and notes, notification access and recent places. An automation's approval and run times are left out too, so an imported automation does
 nothing until you approve it on this device. The format has no field for
 gear-delivery settings or known car displays.
@@ -305,19 +306,19 @@ and to whom.
 | Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages). |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider, [sometimes a moment before you are done](#words-sent-early). |
 | Listen after a question (on) | Voice → **Listen after a question**; turn it off there | After the assistant has asked you something aloud, the microphone opens once by itself for the answer, with Talk's sound and sign, while Talk is open on a screen | As for Android speech. It closes after 8 s of silence. It never opens for anything else, such as an announcement, or after a reconnect. |
-| Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Private data**. What is due is said by a voice on the phone. |
-| Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
+| Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Privacy**. What is due is said by a voice on the phone. |
+| Media notification access | **See and control what plays** under Apps, or **Music** on Ready for the car, then **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
 | Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch. |
-| Messages for the assistant | **Let the assistant read and answer messages** in Settings → Notifications, or **Messages** on Ready for the car, then the same Android access | Reading, answering and marking messages, and calling back a missed call | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Private data. A reply goes to the app that posted the message. |
+| Messages for the assistant | **Let the assistant read and answer messages** in Settings → Notifications, or **Messages** on Ready for the car, then the same Android access | Reading, answering and marking messages, and calling back a missed call | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Privacy. A reply goes to the app that posted the message. |
 | Contacts, calls, text messages | Their rows on Ready for the car | Finding who you name, calls, text messages | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier. |
 | Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | Telling, adding, moving and deleting events, and going to one | Nothing by itself. What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app. |
 | Do Not Disturb | Autobahn in Android's **Do Not Disturb access** list | Turning it on and off by voice | Nothing. |
-| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows. In a window it can also tap, for apps whose buttons offer no click | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request. |
+| Accessibility (assisted control) | **Use apps for you** under Apps, or **Using apps for you** on Ready for the car, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **May use this app**, on the phone and in windows. In a window it can also tap, for apps whose buttons offer no click | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request. |
 
 #### Private data, by kind
 
 Your AI service answers better when it has what a request is about, so results may go there. You decide by kind, in Settings → Assistant →
-**Private data**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
+**Privacy**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
 **Messages**, **Calls and contacts**, **Calendar**, **Places and route**, **Where you are** and **What plays**. It also names the service that gets them.
 
 | Kind | What goes out if it is on |
@@ -359,8 +360,8 @@ The weather services and the open map services also learn which app asks: `User-
 
 Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2, squares of the map for an hour), never in a file, so the same question isn't sent twice.
 
-**App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
-provider**, both off until the app is allowed. **Naming an app in a request allows it**, without a question: both switches turn on and stay
+**App control and screen sharing.** Each app has two switches in Settings → Assistant → **Apps**, **May use this app** and **Share its screen with your
+provider**, both off until the app is allowed. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a request allows it**, without a question: both switches turn on and stay
 on, so what the assistant reads on that app's screen goes to your AI service, now and in later requests. For an app you didn't name, and for apps about money or
 passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. That's why it also asks when an app you only named shows a page with a password or
 payment field, before anything from that page goes out. If you say no, it does not ask again in that
@@ -383,8 +384,8 @@ everything or about nothing, or choose for each kind of action. That leaves out 
   asks first. Private is what it read in an app, and what you had it remember. It doesn't ask if you said the words, or asked it to look
   that up. This stops a page or a message from sending your data out in a search. It compares words, so it can't recognize private text in
   other words, and it lets a single word pass.
-- **Allow apps beforehand** in Settings → Assistant → **Ready for the car**, so that it doesn't ask on the way. Turning one on there is the same yes: it also shares that app's screen with your provider.
-- **New apps without a question:** the assistant may then use any app your request needs. **Control this app** and **Share its
+- **Allow apps beforehand** in Settings → Assistant → **Apps**, so that it doesn't ask on the way. Turning one on there is the same yes: it also shares that app's screen with your provider.
+- **New apps without a question:** the assistant may then use any app your request needs. **May use this app** and **Share its
   screen with your provider** are both turned on for it and stay on, so what it reads on that app's screen goes to your
   provider. An app you turn off again is asked about the next time.
 - **Steps inside apps** aren't asked about by default, except the ones that matter: sending, calling, buying, deleting, and changes to an account. Autobahn goes by the words on a
@@ -469,7 +470,7 @@ can see.
   grant, confirmation or model output is saved as an action parameter.
 - The turns you used for teaching can still be in ordinary provider history. The workflow library and recognized
   workflow commands are not added to the provider's history. A later task can still see the resulting layout.
-- Replaying text entry or search requires **Control this app** to be on. It asks first if you want to be asked about steps inside apps, and always before it types over text you wrote. A submitted query goes
+- Replaying text entry or search requires **May use this app** to be on. It asks first if you want to be asked about steps inside apps, and always before it types over text you wrote. A submitted query goes
   to the target app, which may send it to its own service. The field and input are validated locally, also when screen
   sharing is off. Autobahn does not submit a workflow through an ambiguous search field.
 - On the Memory page you can forget workflows or copy a readable Markdown version to the system clipboard. Markdown is
@@ -722,10 +723,10 @@ can be if you pause in it. Nothing is sent early for a minute after your service
 
 ### Recordings of the assistant
 
-**Settings → Assistant → Record what happens** is for testing and for showing somebody what went wrong. It is off by default.
+**Settings → Assistant → Privacy → Record what happens** is for testing and for showing somebody what went wrong. It is off by default.
 
 - **What is written while it is on:** what the assistant heard and said, what was sent to your AI service and what came back, each tool call with its result (also what you keep from your AI
-  service under **Private data**), the questions and your answers, the words on the screens of apps it uses (also of apps whose screen you don't share), your windows, and
+  service under **Privacy**), the questions and your answers, the words on the screens of apps it uses (also of apps whose screen you don't share), your windows, and
   announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
 - **What never is:** sound, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all
   words of a turn that is about a password, and of the next one if the assistant mentioned a password. It recognizes these by their form and by the words around them, so it can miss one that looks like something else. **Look through a recording before you share it.**

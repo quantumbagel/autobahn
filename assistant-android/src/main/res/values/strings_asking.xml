@@ -5,50 +5,45 @@
     <string name="assistant_asking_title">When to ask</string>
     <string name="assistant_asking_now">Now: %1$s</string>
     <string name="assistant_asking_matters">Only for what matters</string>
-    <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes, changes your calendar or uses an app for the first time. Everything else just happens, and it tells you what it did.</string>
+    <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes, changes your calendar or uses a new app. The rest just happens, and it tells you.</string>
     <string name="assistant_asking_everything">Ask about everything</string>
-    <string name="assistant_asking_everything_detail">It asks before each thing listed below.</string>
+    <string name="assistant_asking_everything_detail">It asks before anything on the list below.</string>
     <string name="assistant_asking_never">Don’t ask</string>
     <string name="assistant_asking_never_detail">It also sends, calls and deletes without asking. Anyone who can speak in the car can have that done, also while your phone is locked.</string>
     <string name="assistant_asking_custom">Custom</string>
-    <string name="assistant_asking_always">Always up to you: spending money, passwords, Android’s permission questions and imported automations.</string>
-    <string name="assistant_asking_strangers">After reading a web page, a message or an app’s screen, it asks before it starts a route, plays something, sets up an automation or remembers something that you didn’t ask for. Somebody else’s text could be behind it.</string>
+    <string name="assistant_asking_always">Always up to you: payments, passwords, Android’s permissions and imported automations.</string>
+    <string name="assistant_asking_strangers">After it has read a web page, a message or an app, it still asks before a route, music, an automation or a memory that you didn’t ask for. Somebody else’s text could be behind it.</string>
 
-    <!-- One switch per topic under this heading. On: it asks. -->
+    <!-- Every topic by itself, closed until somebody wants it. -->
+    <string name="assistant_asking_single">Choose one by one</string>
+    <string name="assistant_asking_count">Asks about %1$d of %2$d</string>
+    <string name="assistant_asking_off">Turn one off, and it just happens. Before it sends or calls, you still have a few seconds to stop it, and it asks about names and words you didn’t say. What it deletes can’t be brought back.</string>
+
+    <!-- One switch per topic under this heading, in one line. On: it asks. -->
     <string name="assistant_asking_before">Ask before</string>
     <string name="assistant_asking_messages">Sending a message</string>
-    <string name="assistant_asking_messages_detail">Replies and posts too. If off, you see who and what for a few seconds and can stop it. It still asks about words you didn’t say, and about a chat you didn’t name or that it can’t see.</string>
     <string name="assistant_asking_calls">Calling someone</string>
-    <string name="assistant_asking_calls_detail">If off, you see who for a few seconds and can stop it. It still asks about a name or number you didn’t say.</string>
-    <string name="assistant_asking_routes">Starting a route</string>
-    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends or changes the route you’re on. If off, it tells you what became of that route.</string>
-    <string name="assistant_asking_playback">Playing something you didn’t ask for</string>
-    <string name="assistant_asking_searches">Searching for words you didn’t say</string>
-    <string name="assistant_asking_searches_detail">When a search repeats something private that it read in an app or remembers about you, and you didn’t ask it to look that up.</string>
-    <string name="assistant_asking_new_apps">Using an app for the first time</string>
-    <string name="assistant_asking_new_apps_detail">An app you name in a request is allowed by that and stays allowed, unless it’s about money or passwords. If off, it can use any app it needs. What it reads on an app’s screen goes to your provider. If you turn one off in App permissions, it asks about that one again.</string>
+    <string name="assistant_asking_routes">Changing your route</string>
+    <string name="assistant_asking_playback">Playing something unasked</string>
+    <string name="assistant_asking_searches">Private words in a search</string>
+    <string name="assistant_asking_searches_off">It can be something it read in an app or remembers about you.</string>
+    <string name="assistant_asking_new_apps">Using a new app</string>
+    <string name="assistant_asking_new_apps_off">It can use any app it needs. What it reads there goes to your provider.</string>
     <string name="assistant_asking_app_deletions">Deleting inside apps</string>
-    <string name="assistant_asking_app_deletions_detail">Also typing over text that’s already there.</string>
-    <string name="assistant_asking_app_accounts">Accounts and permissions inside apps</string>
-    <string name="assistant_asking_app_accounts_detail">Signing in or out, passwords, accepting terms, blocking, reporting and leaving a group.</string>
-    <string name="assistant_asking_saved_layouts">Deleting or replacing a saved layout</string>
-    <string name="assistant_asking_lost">This can’t be undone.</string>
-    <string name="assistant_asking_layout_reset">Closing everything and starting over</string>
-    <string name="assistant_asking_layout_reset_detail">Closes every app and set. “Undo that” brings them back.</string>
-    <string name="assistant_asking_new_automations">Setting up or changing an automation</string>
-    <string name="assistant_asking_new_automations_detail">If off, it tells you what it does from then on. “Undo that” deletes a new one and puts a changed one back.</string>
+    <string name="assistant_asking_app_accounts">Accounts inside apps</string>
+    <string name="assistant_asking_saved_layouts">Losing a saved layout</string>
+    <string name="assistant_asking_layout_reset">Closing everything</string>
+    <string name="assistant_asking_new_automations">New or changed automations</string>
     <string name="assistant_asking_automation_deletions">Deleting an automation</string>
     <string name="assistant_asking_remembering">Remembering something new</string>
-    <string name="assistant_asking_remembering_detail">A preference or a workflow. You can take a preference back with “undo that”, or remove either under Memory.</string>
-    <string name="assistant_asking_forgetting">Forgetting something it remembers</string>
-    <string name="assistant_asking_forgetting_detail">Also putting something else in its place. This can’t be undone.</string>
+    <string name="assistant_asking_forgetting">Forgetting something</string>
 
     <string name="assistant_asking_steps">Steps inside apps</string>
-    <string name="assistant_asking_steps_detail">Buttons such as OK or Save, buttons without a name, and typing words you didn’t say. Autobahn can’t always tell what a button does, so one of these can also send or delete something.</string>
+    <string name="assistant_asking_steps_detail">Buttons such as OK or Save, and typing words you didn’t say. Autobahn can’t always tell what a button does, so one can also send or delete something.</string>
     <string name="assistant_asking_steps_every">Every step</string>
     <string name="assistant_asking_steps_once">Once per task</string>
     <string name="assistant_asking_steps_once_detail">One yes covers more steps like it in the same app, until the task is done.</string>
 
-    <!-- App permissions, while new apps are not asked about -->
-    <string name="assistant_asking_apps_note">You chose not to be asked about new apps, so each one is allowed here when it’s first used. If you turn one off, the assistant asks about it again.</string>
+    <!-- Apps, while new ones are not asked about -->
+    <string name="assistant_asking_apps_note">You chose not to be asked about new apps, so each one is allowed when it’s first used. If you turn one off, the assistant asks about it again.</string>
 </resources>

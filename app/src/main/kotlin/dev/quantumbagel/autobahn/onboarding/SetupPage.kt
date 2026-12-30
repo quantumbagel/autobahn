@@ -65,7 +65,10 @@ import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
+import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.assistant.android.settings.rememberPermissionQuestions
+import dev.quantumbagel.autobahn.assistant.android.settings.waitsForAndroid
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
@@ -120,7 +123,8 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             calls = device.alerts.calls,
             turns = device.alerts.turns,
             microphone = device.microphone,
-            control = assistant.assistedControl.let { AccessFact(it.componentEnabled, it.grantedInAndroid) },
+            assistantWaits = assistant.needsWaiting > 0,
+            assistantStuck = assistant.waitsForAndroid,
             assistantReady = assistant.settings.provider.target() != null &&
                     assistant.credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured,
             assistantOn = assistant.settings.enabled,
@@ -170,7 +174,6 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             SetupAction.TURN_ON_CALLS -> read { showCalls(true) }
             SetupAction.TURN_ON_TURNS -> read { showTurns(true) }
             SetupAction.ALERTS_SWITCH -> if (!device.alerts.openAndroidSettings()) unavailable = item
-            SetupAction.CONTROL_SWITCH -> settings(SettingsIntent.OpenAccessibilitySettings)
             SetupAction.ALLOW_RESTRICTED -> {
                 // Next time the switch itself again: Android has let go of it by then, or says so once more.
                 tried = tried - (if (item in SetupItem.READ_NOTIFICATIONS) SetupItem.READ_NOTIFICATIONS else setOf(item))
@@ -179,6 +182,11 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
 
             SetupAction.SET_UP_ASSISTANT -> onOpen(SettingsPage.ASSISTANT)
             SetupAction.TURN_ON_ASSISTANT -> settings(SettingsIntent.SetEnabled(true))
+            SetupAction.READY_FOR_CAR -> {
+                settings(SettingsIntent.Open(AssistantPage.READY))
+                onOpen(SettingsPage.ASSISTANT)
+            }
+
             SetupAction.ALLOW_BATTERY -> if (!device.askBattery()) unavailable = item
             SetupAction.ALLOW_BACKGROUND -> if (!device.appInfo()) unavailable = item
             SetupAction.ALLOW_MICROPHONE -> askMicrophone(listOf(Manifest.permission.RECORD_AUDIO))
@@ -212,7 +220,7 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
 
 private val SWITCHES = setOf(
     SetupAction.TURN_ON_MUSIC, SetupAction.MUSIC_SWITCH, SetupAction.TURN_ON_ALERTS, SetupAction.ALERTS_SWITCH,
-    SetupAction.CONTROL_SWITCH, SetupAction.TURN_ON_MESSAGES, SetupAction.TURN_ON_CALLS, SetupAction.TURN_ON_TURNS,
+    SetupAction.TURN_ON_MESSAGES, SetupAction.TURN_ON_CALLS, SetupAction.TURN_ON_TURNS,
 )
 
 @Composable

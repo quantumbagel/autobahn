@@ -305,7 +305,7 @@ class Gate(
 
     private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long, said: String?): GateVerdict.Blocked? {
         if (synchronized(refused) { app in refused }) {
-            return refusal("You haven't allowed that app. You can in Assistant settings, App permissions.")
+            return refusal("You haven't allowed that app. You can in Assistant settings, Apps.")
         }
         val name = appName(app)
         val unread = permissions.withdrawn(app, Grant.SHARE_SCREEN)

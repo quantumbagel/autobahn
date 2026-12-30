@@ -53,7 +53,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Apps by voice are much quicker.** "Open Reelhouse and play season 2, episode 2 of Skylark" is one go now: the assistant plans the whole way, and Autobahn goes it as fast as the app
   shows its pages. It starts from the page that is open, makes a window that is too small bigger, checks what really plays, and says so in one sentence.
 - It doesn't go in circles in an app any more. If it gets no further, it stops soon and says how far it got.
-- Using an app you name needs no question any more. Apps that hold money or passwords still ask the first time. Reading an app's screen is part of using it; **App permissions** has a switch for each app.
+- Using an app you name needs no question any more. Apps that hold money or passwords still ask the first time. Reading an app's screen is part of using it; **Apps**, in Settings, Assistant, has a switch for each app.
 - Inside an app only what matters asks: sending, calling, buying, deleting, and changes to an account. In chats, shops, ride and money apps it also asks about buttons it doesn't know. It never presses anything twice that could order or send,
   and calls a message sent only once it sees it in the chat.
 - "Open NASA's website in Chrome" opens it, in the browser you name, also when the page has scrolled the address bar away.
@@ -72,7 +72,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Search the web with the key you already have,** if it is from Anthropic or OpenRouter. One button sets it up and tests it, with the price beside it. For other services
   there is Tavily, free for 1,000 searches a month.
 - On the phone, **Open** shows a page in a browser window. In the car the assistant reads it out, sums it up or shows its text.
-- **Ready for the car.** One page in Settings, Assistant shows what Android still has to allow for Talk, music and using apps, with a button for each. The assistant's setup and the car
+- **Ready for the car.** One page in Settings, Assistant shows what Android still has to allow, what's missing first, with a button for each. Music, your route and messages share one, and you uncheck what you don't want. The assistant's setup and the car
   setup offer it at the end. In the car Autobahn no longer asks for the microphone on your phone. It tells you once where you can allow it later.
 - **Nothing you press in the car opens on your phone any more.** An app that can't be shown in the car says so in its window, with Close, and Try again where that can help. A notification
   that can't be opened there stays in the list for later.
@@ -87,10 +87,12 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **"Where did I park?"** Turn on **Remember where I parked** in Settings, Car display. Only the last spot is kept, only on your phone.
 - In the car, No, Change and Send are always in sight, also under a long message. On a phone held upright, Talk shows whole answers instead of three lines.
 - With the knob, every button of the assistant has a ring, and what is lit can be read. The buttons for a timer, a reminder, a call and in **Ready for the car** look like buttons.
-- **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
+- **You choose which private data your AI service gets.** Settings, Assistant, Privacy has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, where you are, and what plays.
-- **Record what happens.** If the assistant gets something wrong, turn this on in Settings, Assistant and try again. Autobahn then writes down each step on your phone, and you can share or delete it there. It is
+- **Record what happens.** If the assistant gets something wrong, turn this on in Settings, Assistant, Privacy and try again. Autobahn then writes down each step on your phone, and you can share or delete it there. It is
   off by default, because it keeps what you say and see. It never keeps sound, your keys or a page to pay on.
+- **Assistant settings are shorter, and each thing has one place:** Ready for the car has what Android allows, Privacy what goes where and the recordings, Apps what the assistant may do in which app. **When to ask** starts with
+  three choices and shows the single ones only if you open them. The pages Private data, App permissions, Media access, Assisted control and Record what happens went into these. Ask for one by its old name, and the right page opens.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
 - Setting up the assistant no longer picks a provider for you. Under each it says in one line what it costs and what happens to your data. If your key is for
   Google's Gemini, it says what Google does with it on its free tier.
@@ -169,7 +171,7 @@ Nothing has been released yet. The first version will be 0.1.0.
   Everything else just happens, also while your phone is locked, and it says what it did: routes, music, automations, remembering, steps inside apps. "Undo that" now also takes back a new or changed automation or something it
   remembered. If it has read a web page, a message or an app's screen, it still asks about things you didn't ask for. Under **When to ask,** in Settings, Assistant, you can have it ask about everything or
   nothing, or choose for each kind of action. What you chose there before stays.
-- Allow the apps the assistant may use before you drive, in Settings, Assistant, **Ready for the car**. Then it doesn't ask about them on the way.
+- Allow the apps the assistant may use before you drive, in Settings, Assistant, **Apps**. Then it doesn't ask about them on the way.
 - A new route by voice takes the place of the one you're on, and the assistant says so. It asked before.
 - A question from the assistant no longer gets lost when you close Talk, turn the phone or switch apps. It waits up to a minute and is there
   again when you open Talk, on the phone or in the car. If nobody answers, or the phone is locked or the car disconnects first, Talk says

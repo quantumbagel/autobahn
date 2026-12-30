@@ -5,7 +5,7 @@
     <string name="assistant_ready_title">Ready for the car</string>
     <!-- Offered once the assistant is set up, and at the end of the car setup. -->
     <string name="assistant_ready_offer">Get ready for the car</string>
-    <string name="assistant_ready_intro">In the car your phone can stay in your pocket. Allow here what you want to use there, so nothing asks for your phone while you drive.</string>
+    <string name="assistant_ready_intro">Allow here what you want to use in the car. Then nothing there needs your phone.</string>
     <string name="assistant_ready_all">Everything here is allowed.</string>
     <plurals name="assistant_ready_waiting">
         <item quantity="one">%1$d thing isn’t allowed yet</item>
@@ -23,20 +23,19 @@
     <string name="assistant_ready_refused">Android doesn’t ask again. In App info, open Permissions and allow it there.</string>
     <string name="assistant_ready_restricted">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings. Then come back and try again.</string>
 
-    <!-- The one question for each app, answered beforehand. -->
+    <!-- One switch in Android does for all of these. Each has its own name and line, as below. -->
+    <string name="assistant_ready_notifications">Access to notifications</string>
+    <string name="assistant_ready_notifications_why">One switch in Android is enough for all of these. It lets Autobahn read your notifications. Uncheck what you don’t want.</string>
+
+    <!-- The way to Apps, where the one question for each app can be answered beforehand. -->
     <string name="assistant_ready_apps">Apps the assistant may use</string>
-    <string name="assistant_ready_apps_none">It asks you the first time it uses one</string>
-    <plurals name="assistant_ready_apps_allowed">
-        <item quantity="one">%1$d app allowed</item>
-        <item quantity="other">%1$d apps allowed</item>
-    </plurals>
-    <string name="assistant_ready_apps_why">The first time it uses an app, the assistant asks you, because it types and taps there and what it reads on that app’s screen goes to your provider. Turn on here what you want it to use in the car, and it won’t ask while you drive.</string>
+    <string name="assistant_ready_apps_why">Allow them now, and it won’t ask on the way.</string>
 
     <!-- One row per feature: what it is, and what it’s for. -->
     <string name="assistant_need_microphone">Talk</string>
     <string name="assistant_need_microphone_why">Needs the microphone, also when you talk to your car.</string>
     <string name="assistant_need_music">Music</string>
-    <string name="assistant_need_music_why">Needs notification access to see and control what plays. It doesn’t read your notifications.</string>
+    <string name="assistant_need_music_why">Shows and controls what plays. It doesn’t read your notifications.</string>
     <string name="assistant_need_apps">Using apps for you</string>
     <string name="assistant_need_apps_why">Needs Android’s accessibility access to tap and type in apps you allow.</string>
 </resources>

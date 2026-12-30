@@ -10,7 +10,5 @@
 
     <!-- Settings, Assistant, When to ask. -->
     <string name="assistant_asking_new_places">Saving a new place</string>
-    <string name="assistant_asking_new_places_detail">If off, it tells you what it saved. You can have it forget the place again.</string>
-    <string name="assistant_asking_places">Replacing or forgetting a saved place</string>
-    <string name="assistant_asking_places_detail">Also forgetting where you went lately. This can’t be undone.</string>
+    <string name="assistant_asking_places">Losing a saved place</string>
 </resources>

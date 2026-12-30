@@ -23,27 +23,35 @@ private fun AskingPreset.detail(): Int = when (this) {
     AskingPreset.NEVER -> R.string.assistant_asking_never_detail
 }
 
-/** The step a topic is about, and what a person should know before they turn its question off. */
-private fun AskingTopic.words(): Pair<Int, Int?> = when (this) {
-    AskingTopic.MESSAGES -> R.string.assistant_asking_messages to R.string.assistant_asking_messages_detail
-    AskingTopic.CALLS -> R.string.assistant_asking_calls to R.string.assistant_asking_calls_detail
-    AskingTopic.ROUTES -> R.string.assistant_asking_routes to R.string.assistant_asking_routes_detail
-    AskingTopic.PLAYBACK -> R.string.assistant_asking_playback to null
-    AskingTopic.SEARCHES -> R.string.assistant_asking_searches to R.string.assistant_asking_searches_detail
-    AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps to R.string.assistant_asking_new_apps_detail
-    AskingTopic.APP_STEPS -> R.string.assistant_asking_steps to R.string.assistant_asking_steps_detail
-    AskingTopic.APP_DELETIONS -> R.string.assistant_asking_app_deletions to R.string.assistant_asking_app_deletions_detail
-    AskingTopic.APP_ACCOUNTS -> R.string.assistant_asking_app_accounts to R.string.assistant_asking_app_accounts_detail
-    AskingTopic.SAVED_LAYOUTS -> R.string.assistant_asking_saved_layouts to R.string.assistant_asking_lost
-    AskingTopic.LAYOUT_RESET -> R.string.assistant_asking_layout_reset to R.string.assistant_asking_layout_reset_detail
-    AskingTopic.NEW_AUTOMATIONS -> R.string.assistant_asking_new_automations to R.string.assistant_asking_new_automations_detail
-    AskingTopic.AUTOMATION_DELETIONS -> R.string.assistant_asking_automation_deletions to R.string.assistant_asking_lost
-    AskingTopic.CALENDAR -> R.string.assistant_asking_calendar to R.string.assistant_asking_calendar_detail
-    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display to R.string.assistant_asking_car_display_detail
-    AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering to R.string.assistant_asking_remembering_detail
-    AskingTopic.FORGETTING -> R.string.assistant_asking_forgetting to R.string.assistant_asking_forgetting_detail
-    AskingTopic.NEW_PLACES -> R.string.assistant_asking_new_places to R.string.assistant_asking_new_places_detail
-    AskingTopic.SAVED_PLACES -> R.string.assistant_asking_places to R.string.assistant_asking_places_detail
+/** The step a topic is about. */
+private fun AskingTopic.label(): Int = when (this) {
+    AskingTopic.MESSAGES -> R.string.assistant_asking_messages
+    AskingTopic.CALLS -> R.string.assistant_asking_calls
+    AskingTopic.ROUTES -> R.string.assistant_asking_routes
+    AskingTopic.PLAYBACK -> R.string.assistant_asking_playback
+    AskingTopic.SEARCHES -> R.string.assistant_asking_searches
+    AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps
+    AskingTopic.APP_STEPS -> R.string.assistant_asking_steps
+    AskingTopic.APP_DELETIONS -> R.string.assistant_asking_app_deletions
+    AskingTopic.APP_ACCOUNTS -> R.string.assistant_asking_app_accounts
+    AskingTopic.SAVED_LAYOUTS -> R.string.assistant_asking_saved_layouts
+    AskingTopic.LAYOUT_RESET -> R.string.assistant_asking_layout_reset
+    AskingTopic.NEW_AUTOMATIONS -> R.string.assistant_asking_new_automations
+    AskingTopic.AUTOMATION_DELETIONS -> R.string.assistant_asking_automation_deletions
+    AskingTopic.CALENDAR -> R.string.assistant_asking_calendar
+    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display
+    AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering
+    AskingTopic.FORGETTING -> R.string.assistant_asking_forgetting
+    AskingTopic.NEW_PLACES -> R.string.assistant_asking_new_places
+    AskingTopic.SAVED_PLACES -> R.string.assistant_asking_places
+}
+
+/** Said under a switch that is off, where more follows from it than its label says. */
+private fun AskingTopic.unasked(): Int? = when (this) {
+    AskingTopic.SEARCHES -> R.string.assistant_asking_searches_off
+    AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps_off
+    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display_off
+    else -> null
 }
 
 private fun Asking.label(): Int = when (this) {
@@ -53,8 +61,8 @@ private fun Asking.label(): Int = when (this) {
 }
 
 /**
- * The presets, then every topic by itself: a switch that is on while it asks, or its choices where there are more than two.
- * What the choices amount to has a line of its own, so nothing moves under the finger when they become the person's own mix.
+ * The presets, and every topic by itself only for who opens it: a switch in one line that is on while it asks, or its choices where there are
+ * more than two. What the choices amount to has a line of its own, so nothing moves under the finger when they become the person's own mix.
  */
 @Composable
 internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
@@ -69,20 +77,27 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
     }
     Note(stringResource(R.string.assistant_asking_always))
     Note(stringResource(R.string.assistant_asking_strangers))
-    Section(stringResource(R.string.assistant_asking_before))
-    AskingTopic.entries.forEach { topic ->
-        val (title, detail) = topic.words()
-        val now = asking.of(topic)
-        if (topic.choices.size > 2) Disclosure(stringResource(title), stringResource(now.label())) {
-            detail?.let { Note(stringResource(it)) }
-            Choices {
-                topic.choices.forEach { choice ->
-                    val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
-                    RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
+    val topics = AskingTopic.entries
+    Disclosure(
+        stringResource(R.string.assistant_asking_single),
+        stringResource(R.string.assistant_asking_count, topics.count { asking.of(it) != Asking.NEVER }, topics.size),
+    ) {
+        Note(stringResource(R.string.assistant_asking_off))
+        Section(stringResource(R.string.assistant_asking_before))
+        topics.forEach { topic ->
+            val title = stringResource(topic.label())
+            val now = asking.of(topic)
+            if (topic.choices.size > 2) Disclosure(title, stringResource(now.label())) {
+                Note(stringResource(R.string.assistant_asking_steps_detail))
+                Choices {
+                    topic.choices.forEach { choice ->
+                        val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
+                        RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
+                    }
                 }
+            } else SwitchRow(title, topic.unasked()?.takeIf { now == Asking.NEVER }?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
+                onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
             }
-        } else SwitchRow(stringResource(title), detail?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
-            onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
         }
     }
 }

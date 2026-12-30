@@ -67,7 +67,7 @@ Times count from the last word: `tone` is the sound that says it has heard you, 
 ## Reading a recording
 
 ```sh
-python3 tools/assistant_log.py record on   # or Settings, Assistant, Record what happens
+python3 tools/assistant_log.py record on   # or Settings, Assistant, Privacy, Record what happens
 python3 tools/assistant_log.py pull
 python3 tools/assistant_log.py list
 python3 tools/assistant_log.py show        # the newest, or a part of its name; --full for everything

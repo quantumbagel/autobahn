@@ -20,11 +20,17 @@ private fun PrivateData.words(): Pair<Int, Int> = when (this) {
     PrivateData.NOW_PLAYING -> R.string.assistant_sharing_playing to R.string.assistant_sharing_playing_detail
 }
 
+/** Whether anything is written down counts more than how much is kept back. */
 @Composable
-internal fun sharingSummary(state: AssistantSettingsUiState): String {
+internal fun privacySummary(state: AssistantSettingsUiState): String {
     val kept = state.settings.onPhone.count { it in state.privateData }
-    return if (kept == 0) stringResource(R.string.assistant_sharing_row_all)
-    else pluralStringResource(R.plurals.assistant_sharing_row_some, kept, kept)
+    return when {
+        state.settings.record || state.recordingProblem != null ->
+            stringResource(R.string.assistant_privacy_row_recording, stringResource(R.string.assistant_recording_title), recordingSummary(state))
+
+        kept == 0 -> stringResource(R.string.assistant_sharing_row_all)
+        else -> pluralStringResource(R.plurals.assistant_sharing_row_some, kept, kept)
+    }
 }
 
 /** The service as its owner is called, or the address of a server of the person's own. Null while none is chosen. */
@@ -38,27 +44,42 @@ private fun service(settings: AssistantSettings): String? {
     }
 }
 
-/** One switch per kind that some tool can bring in. On: results go to the provider. */
+/**
+ * Everything about what goes where: a switch per kind of private data that some tool can bring in (on: results go to the provider), who else
+ * gets something, and what is kept on this phone, with the recordings.
+ */
 @Composable
-internal fun SharingPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
     val service = service(s)
+    Section(stringResource(R.string.assistant_sharing_may))
     Note(
         if (service == null) stringResource(R.string.assistant_sharing_goes_later)
         else stringResource(R.string.assistant_sharing_goes, service)
     )
     if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
-    Note(stringResource(R.string.assistant_sharing_off))
-    Section(stringResource(R.string.assistant_sharing_may))
     PrivateData.entries.filter { it in state.privateData }.forEach { kind ->
         val (title, detail) = kind.words()
         SwitchRow(stringResource(title), stringResource(detail), kind !in s.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
     }
-    Note(stringResource(R.string.assistant_sharing_cut))
-    Note(stringResource(R.string.assistant_sharing_words))
-    Note(stringResource(R.string.assistant_sharing_codes))
-    Note(stringResource(R.string.assistant_sharing_apps))
+    Note(stringResource(R.string.assistant_sharing_off))
+    Facts(
+        R.string.assistant_ui_privacy_provider, R.string.assistant_task_context, R.string.assistant_sharing_words, R.string.assistant_sharing_codes,
+        R.string.assistant_privacy_places, R.string.assistant_privacy_control, R.string.assistant_sharing_cut, R.string.assistant_privacy_off, R.string.assistant_model_cost,
+    )
+
+    Section(stringResource(R.string.assistant_ui_privacy_others))
+    Facts(R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained)
+    Facts(R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media)
+
+    Section(stringResource(R.string.assistant_ui_privacy_phone))
+    Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state)) { Recordings(state, onIntent) }
+    Facts(R.string.assistant_ui_privacy_kept, R.string.assistant_workflows_local, R.string.assistant_privacy_never)
 }
+
+/** Sentences for who wants to know more. */
+@Composable
+private fun Facts(title: Int, vararg facts: Int) = Disclosure(stringResource(title)) { facts.forEach { Note(stringResource(it)) } }
 
 /** Nobody can see from a key which tier it is on, so it is said wherever Google gets something. */
 @Composable

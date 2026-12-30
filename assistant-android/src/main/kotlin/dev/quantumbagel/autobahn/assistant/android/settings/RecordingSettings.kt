@@ -37,9 +37,9 @@ internal fun recordingSummary(state: AssistantSettingsUiState): String = stringR
     }
 )
 
-/** What is written down, how much of it there is, and what can be done with it. Only the phone has this page. */
+/** What is written down, how much of it there is, and what can be done with it. */
 @Composable
-internal fun RecordingPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+internal fun Recordings(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val limits = JournalLimits()
     SwitchRow(
         stringResource(R.string.assistant_recording_switch), stringResource(R.string.assistant_recording_switch_detail), state.settings.record,

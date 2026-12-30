@@ -4,7 +4,7 @@
     <string name="assistant_models_switch_detail">When off, Talk doesn’t listen and sends nothing.</string>
     <string name="assistant_task_title">Provider and key</string>
     <string name="assistant_task_missing">Not set up</string>
-    <string name="assistant_task_context">Your provider gets what you type or say, the assistant’s instructions and what a task needs, such as the date, time zone and language, your layout, selection, saved memories and what the assistant finds for you. Under Private data you choose which kinds stay on your phone.</string>
+    <string name="assistant_task_context">Your provider gets what you type or say, the assistant’s instructions and what a task needs, such as the date, time zone and language, your layout, selection, saved memories and what the assistant finds for you.</string>
     <string name="assistant_model_cost">Charges may apply. Check each provider’s billing page for costs.</string>
     <string name="assistant_task_claude">Claude (Anthropic)</string>
     <string name="assistant_task_openai">OpenAI</string>

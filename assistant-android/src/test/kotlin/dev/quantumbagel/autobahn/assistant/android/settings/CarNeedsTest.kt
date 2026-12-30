@@ -30,7 +30,7 @@ class CarNeedsTest {
             listOf(CarNeed("calls", 1, 2, permissions = listOf("contacts", "phone")), CarNeed("music", 3, 4, switch = phone)), permitted::contains,
         )
         fun steps() = needs.rows().map { it.step }
-        fun press(id: String) = needs.press(id) { phone.went += "app info" }
+        fun press(id: String) = needs.press(setOf(id)) { phone.went += "app info" }
 
         assertEquals(listOf(NeedStep.ASK, NeedStep.SWITCH), steps())
         permitted += "contacts"
@@ -55,10 +55,44 @@ class CarNeedsTest {
     }
 
     @Test
+    fun whatSharesAnAccessIsOneCardAndOnlyWhatThePersonLeftOnIsTurnedOn() {
+        val went = ArrayList<String>()
+        var allowed = false
+        fun use(name: String, all: Boolean) = object : AndroidSwitch {
+            var wanted = false
+            override fun on() = wanted && allowed
+            override fun want() {
+                wanted = true
+            }
+
+            override fun open() {
+                went += name
+            }
+
+            override val shared = SharedAccess.NOTIFICATIONS
+            override val forAll = all
+            override val restricted = true
+        }
+
+        val (music, route, messages) = listOf("music" to false, "route" to true, "messages" to true).map { (id, all) -> CarNeed(id, 1, 2, switch = use(id, all)) }
+        val needs = CarNeeds(listOf(music, CarNeed("calls", 1, 2, listOf("phone")), route, messages)) { false }
+        fun cards() = needs.rows().waiting().map { card -> card.map { it.need.id } to card.first().step }
+        val three = listOf("music", "route", "messages")
+        assertEquals(listOf(three to NeedStep.SWITCH, listOf("calls") to NeedStep.ASK), cards())
+
+        needs.press(setOf("music", "messages")) { error("not yet") }
+        assertEquals("the one switch that does for both, and once", listOf("messages"), went)
+        needs.returned()
+        assertEquals(three to NeedStep.RESTRICTED, cards().first())
+        allowed = true
+        assertEquals("nobody asked for the route", listOf("route") to NeedStep.SWITCH, cards().last())
+    }
+
+    @Test
     fun aCopyFromAStoreIsSentToTheSwitchAgain() {
         val phone = Phone().apply { restricted = false }
         val needs = CarNeeds(listOf(CarNeed("music", 3, 4, switch = phone))) { false }
-        needs.press("music") { error("nothing to allow there") }
+        needs.press(setOf("music")) { error("nothing to allow there") }
         needs.returned()
         assertEquals(NeedStep.SWITCH, needs.rows().single().step)
     }

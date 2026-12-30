@@ -7,8 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -16,17 +22,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.BodyText
+import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
-import dev.quantumbagel.autobahn.assistant.gate.Grant
 
 /** How many features still wait for something. */
 val AssistantSettingsUiState.needsWaiting: Int get() = needs.count { it.step != NeedStep.READY }
@@ -38,7 +46,10 @@ internal fun needsSummary(state: AssistantSettingsUiState): String {
     else pluralStringResource(R.plurals.assistant_ready_waiting, waiting, waiting)
 }
 
-/** One row per feature with what it is for, how it stands and one button; and one button for all that Android can ask here. */
+/**
+ * All that Android has to allow, in one place. First a card for each thing that is missing, with what it is for and one button; below them
+ * what is there already, in one line that opens.
+ */
 @Composable
 internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val ask = rememberPermissionQuestions { onIntent(SettingsIntent.PermissionsAnswered(it)) }
@@ -51,35 +62,36 @@ internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (Setting
         stringResource(R.string.assistant_ready_allow_all), null,
         { ask(questions.flatMap { it.missing }.distinct()) }, Modifier.fillMaxWidth(), primary = true,
     )
-    state.needs.forEach { row ->
-        key(row.need.id) {
-            NeedCard(row) { if (row.step == NeedStep.ASK) ask(row.missing) else onIntent(SettingsIntent.OpenNeed(row.need.id)) }
-        }
-    }
-    AppsBeforehand(state, onIntent)
-}
-
-/** The one question per app, answered here instead of on the way. On is what a yes to it allows. */
-@Composable
-private fun AppsBeforehand(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    val allowed = state.apps.count { it.controlGranted && it.shareGranted }
-    val summary = if (allowed == 0) stringResource(R.string.assistant_ready_apps_none)
-    else pluralStringResource(R.plurals.assistant_ready_apps_allowed, allowed, allowed)
-    Disclosure(stringResource(R.string.assistant_ready_apps), summary) {
-        Note(stringResource(R.string.assistant_ready_apps_why))
-        AppList(state) { app ->
-            SwitchRow(app.label, null, app.controlGranted && app.shareGranted) { on ->
-                listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(app.packageName, it, on)) }
+    state.needs.waiting().forEach { rows ->
+        key(rows.first().need.id) {
+            NeedCard(rows) { ids ->
+                if (rows.first().step == NeedStep.ASK) ask(rows.flatMap { it.missing }) else onIntent(SettingsIntent.OpenNeeds(ids))
             }
         }
     }
+    val allowed = state.needs.filter { it.step == NeedStep.READY }
+    val names = allowed.map { stringResource(it.need.title) }
+    if (allowed.isNotEmpty()) Disclosure(stringResource(R.string.assistant_ready_allowed), names.joinToString(", ")) {
+        allowed.forEach { row ->
+            Column(Modifier.padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}) {
+                Title(stringResource(row.need.title))
+                BodyText(stringResource(row.need.reason), muted = true)
+            }
+        }
+        BigButton(stringResource(R.string.assistant_assisted_app_info), null, { onIntent(SettingsIntent.OpenAppInfo) }, Modifier.fillMaxWidth())
+    }
+    NavRow(stringResource(R.string.assistant_ready_apps), stringResource(R.string.assistant_ready_apps_why), SettingsPage.APPS, onIntent)
 }
 
+/** [rows] have one access of Android's in common. If there are several, the person picks which of them they want with it. */
 @Composable
-private fun NeedCard(row: NeedRow, onPress: () -> Unit) {
-    val title = stringResource(row.need.title)
-    val (state, button) = when (row.step) {
-        NeedStep.READY -> R.string.assistant_ready_allowed to null
+private fun NeedCard(rows: List<NeedRow>, onPress: (ids: Set<String>) -> Unit) {
+    val one = rows.singleOrNull()?.need
+    val title = stringResource(one?.title ?: R.string.assistant_ready_notifications)
+    var left by remember { mutableStateOf(emptySet<String>()) }
+    val wanted = rows.map { it.need.id }.toSet() - left
+    val (state, button) = when (rows.first().step) {
+        NeedStep.READY -> null to null
         NeedStep.ASK -> null to R.string.assistant_ready_allow
         NeedStep.REFUSED -> R.string.assistant_ready_refused to R.string.assistant_assisted_app_info
         NeedStep.SWITCH -> null to R.string.assistant_ready_open
@@ -92,13 +104,33 @@ private fun NeedCard(row: NeedRow, onPress: () -> Unit) {
     ) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Title(title)
-            BodyText(stringResource(row.need.reason), muted = true)
+            BodyText(stringResource(one?.reason ?: R.string.assistant_ready_notifications_why), muted = true)
             Announced { state?.let { BodyText(stringResource(it)) } }
+        }
+        if (one == null) rows.forEach { row ->
+            val id = row.need.id
+            CheckRow(stringResource(row.need.title), stringResource(row.need.reason), id in wanted) { left = if (it) left - id else left + id }
         }
         button?.let {
             val label = stringResource(it)
-            BigButton(label, null, onPress, description = stringResource(R.string.assistant_ready_button_for, label, title), onCard = true)
+            BigButton(
+                label, null, { onPress(wanted) }, enabled = wanted.isNotEmpty(),
+                description = stringResource(R.string.assistant_ready_button_for, label, title), onCard = true,
+            )
         }
+    }
+}
+
+@Composable
+private fun CheckRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = PHONE_TARGET).toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Checkbox(checked = checked, onCheckedChange = null)
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+        Title(title)
+        BodyText(detail, muted = true)
     }
 }
 

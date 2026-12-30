@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, READY, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, RECORDING, PRIVACY }
+enum class SettingsPage { MAIN, READY, VOICE, PROVIDER, SEARCH, ASKING, APPS, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -229,8 +229,8 @@ sealed interface SettingsIntent {
 
     data class SetMediaAccess(val on: Boolean) : SettingsIntent
 
-    /** The button of a row on "Ready for the car", where Android doesn't ask in place. */
-    data class OpenNeed(val id: String) : SettingsIntent
+    /** The button of a card on "Ready for the car", where Android doesn't ask in place. [ids]: what of the card the person wants. */
+    data class OpenNeeds(val ids: Set<String>) : SettingsIntent
 
     /** Android's questions were answered. [refusedSilently]: those permissions it didn't even ask about any more. */
     data class PermissionsAnswered(val refusedSilently: Set<String>) : SettingsIntent
@@ -238,8 +238,6 @@ sealed interface SettingsIntent {
     data object OpenNotificationAccess : SettingsIntent
 
     data class SetAssistedControl(val on: Boolean) : SettingsIntent
-
-    data object OpenAccessibilitySettings : SettingsIntent
 
     data object OpenAppInfo : SettingsIntent
 
@@ -345,7 +343,7 @@ class SettingsController(
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
                 }
-                if (intent.page == SettingsPage.APPS || intent.page == SettingsPage.READY) refreshApps()
+                if (intent.page == SettingsPage.APPS) refreshApps()
                 if (intent.page == SettingsPage.VOICE) scope.launch {
                     val offered = languages()
                     mutable.update { it.copy(speechLanguages = offered) }
@@ -480,8 +478,8 @@ class SettingsController(
                 refresh()
             }
 
-            is SettingsIntent.OpenNeed -> {
-                needs.press(intent.id, screens::appInfo)
+            is SettingsIntent.OpenNeeds -> {
+                needs.press(intent.ids, screens::appInfo)
                 refresh()
             }
 
@@ -500,7 +498,6 @@ class SettingsController(
                 change { it.copy(assistedControlOptIn = intent.on) }
             }
 
-            SettingsIntent.OpenAccessibilitySettings -> screens.accessibility()
             SettingsIntent.OpenAppInfo -> screens.appInfo()
             is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
             is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
@@ -696,7 +693,7 @@ class SettingsController(
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,
             usage = usage(s.page),
-            recordings = if (s.page == SettingsPage.RECORDING) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
+            recordings = if (s.page == SettingsPage.PRIVACY) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
             recordingProblem = recordings?.problem?.value,
         )
     }

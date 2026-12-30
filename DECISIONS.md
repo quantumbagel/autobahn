@@ -170,8 +170,11 @@ simulation or parked.
   tells the result in code's words, and the service learns only that it did and whether it worked; the model's own words are used only
   where it read something else. Turning one off clears the conversation. Login codes never go out, whatever is chosen: better too much hidden than a code that gets
   through. App screens keep their permission per app.
+- **Each thing has one place in the assistant's settings.** Since 2026-12-30, because the same switches and sentences stood on several pages. What Android allows is only on
+  **Ready for the car**, with what is missing first; what goes where, with private data and recordings, on **Privacy**; what the assistant may do in which app on **Apps**. The pages Private data, Media
+  access, Assisted control and Record what happens are gone. Ask the assistant for one of them, and the page that has it now opens. **When to ask** shows its presets and the single questions only on demand.
 - **In the car the phone is away.** Decided 2026-12-30. Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from
-  Android is allowed beforehand on the phone, on one page, **Ready for the car**, with a row per feature. A missing permission is said once in the car, with where to allow it.
+  Android is allowed beforehand on the phone, on one page, **Ready for the car**, with a card for each access that is missing. A missing permission is said once in the car, with where to allow it.
 - **Nothing pressed on the car display opens on the phone.** Decided 2026-12-30, for the same reason: nobody would see it until the drive is over. A window that can't show its app
   says why, and can be closed or tried again. **Open on phone**, **Install** and the way to App windows' setup are only on the phone's own screen. A notification that can't be opened in the
   car stays in the list. What only the phone can do is said in a few words. Answering a call is up to the calling app, which may still show its own screen on the phone.

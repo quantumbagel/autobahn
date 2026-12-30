@@ -26,8 +26,7 @@
     <string name="assistant_recording_delete_body">They are deleted from this phone. What you shared stays where you sent it. This can’t be undone.</string>
     <string name="assistant_recording_delete_yes">Delete</string>
 
-    <!-- The row on the main page, and the line on the Privacy page. -->
+    <!-- How it stands, in a row. -->
     <string name="assistant_recording_on">On. It keeps what you say and see</string>
     <string name="assistant_recording_ended">Ended by itself</string>
-    <string name="assistant_recording_privacy">If you turn on Record what happens, everything the assistant hears, says and does is written to files on this phone, until you delete them there.</string>
 </resources>

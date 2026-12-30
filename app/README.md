@@ -128,7 +128,7 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
   ringer follows that and falls silent. In the car nothing depends on the phone's notification.
 - **The alarm's sound.** From Android 17 on, an app that isn't on the screen can only be heard as an alarm (`USAGE_ALARM`, with the exact-alarm permission). So the tone,
   the voice and its audio focus use that on the phone. `RingService` keeps the phone awake for it.
-- **Permissions** are all in `DayPermissions`, which also has the row for "Ready for the car".
+- **Permissions** are all in `DayPermissions`, which also has their entry for "Ready for the car".
 
 ## Messages and calls for the assistant (`banners/`)
 

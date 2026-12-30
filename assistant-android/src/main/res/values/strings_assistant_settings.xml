@@ -61,15 +61,13 @@
     <string name="assistant_ui_search_cost_tavily">Tavily gives you 1,000 searches a month for free, without a credit card. (December 2026)</string>
     <string name="assistant_ui_search_kept_key">Unused key: %1$s</string>
 
-    <!-- App permissions -->
+    <!-- Apps -->
     <string name="assistant_ui_apps_find">Find an app</string>
     <string name="assistant_ui_apps_no_match">No matching apps.</string>
-    <string name="assistant_ui_apps_control">Control allowed</string>
-    <string name="assistant_ui_apps_share">Screen sharing allowed, control off</string>
-    <string name="assistant_ui_apps_both">Control and screen sharing allowed</string>
+    <string name="assistant_ui_apps_control">Allowed, but its screen isn’t shared</string>
+    <string name="assistant_ui_apps_share">Only its screen is shared</string>
+    <string name="assistant_ui_apps_both">Allowed</string>
 
-    <!-- Media access and assisted control -->
-    <string name="assistant_ui_media_window">What\'s playing on the dashboard uses this too. Turning it off stops both.</string>
     <string name="assistant_ui_assisted_more">Where it works</string>
 
     <!-- Memory -->
@@ -79,8 +77,10 @@
     <string name="assistant_ui_memory_storage_problem">Couldn’t save that change on this phone. Try again.</string>
 
     <!-- Privacy: who gets what -->
-    <string name="assistant_ui_privacy_provider">Your provider</string>
+    <string name="assistant_ui_privacy_provider">More about your provider</string>
+    <string name="assistant_ui_privacy_others">Who else gets something</string>
     <string name="assistant_ui_privacy_hears">Who hears you</string>
     <string name="assistant_ui_privacy_services">Search and media apps</string>
     <string name="assistant_ui_privacy_phone">On this phone</string>
+    <string name="assistant_ui_privacy_kept">What else is kept</string>
 </resources>

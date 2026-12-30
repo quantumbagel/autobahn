@@ -190,7 +190,7 @@ internal class OwnAutobahn(
         when (page) {
             OwnPage.PROVIDER_AND_KEY -> AssistantPage.PROVIDER
             OwnPage.WHEN_TO_ASK -> AssistantPage.ASKING
-            OwnPage.PRIVATE_DATA -> AssistantPage.SHARING
+            OwnPage.PRIVATE_DATA -> AssistantPage.PRIVACY
             OwnPage.APP_PERMISSIONS -> AssistantPage.APPS
             OwnPage.READY_FOR_THE_CAR -> AssistantPage.READY
             OwnPage.ASSISTANT -> AssistantPage.MAIN

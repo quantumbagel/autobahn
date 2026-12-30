@@ -24,13 +24,24 @@ class CarNeed(
     val switch: AndroidSwitch? = null,
 )
 
+/** An access of Android's that several features use. One switch there does for all of them, so they share a card. */
+enum class SharedAccess { NOTIFICATIONS }
+
 /** One switch in Android's settings. */
 interface AndroidSwitch {
     /** The feature can use it now. */
     fun on(): Boolean
 
-    /** Turns on what Autobahn has to have on for it, and opens the page with the switch if that isn't enough. */
+    /** Turns on what Autobahn itself has to have on for the feature. */
+    fun want() = Unit
+
+    /** Opens Android's page with the switch, unless it is on there already. */
     fun open()
+
+    val shared: SharedAccess? get() = null
+
+    /** It does for the others with the same [shared] access, too. */
+    val forAll: Boolean get() = true
 
     /** Android may keep it grey for a copy that didn't come from a store, until that is allowed in App info. */
     val restricted: Boolean
@@ -60,6 +71,12 @@ enum class NeedStep {
 /** [need] as it stands. [missing]: the permissions Android would be asked for. */
 data class NeedRow(val need: CarNeed, val step: NeedStep, val missing: List<String> = emptyList())
 
+/** What still waits, a card each. What shares an access of Android's is on one card, where the first of it stands. */
+internal fun List<NeedRow>.waiting(): List<List<NeedRow>> = filter { it.step != NeedStep.READY }.groupBy { it.need.access }.values.toList()
+
+/** What there is to turn on in Android: the access that features share, or the feature's own. */
+private val CarNeed.access: String get() = switch?.shared?.name ?: id
+
 /** How far the person has come with [needs]. Android says what is allowed; the rest is what happened on the page. */
 internal class CarNeeds(private val needs: List<CarNeed>, private val permitted: (String) -> Boolean) {
     init {
@@ -67,6 +84,8 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
     }
 
     private var opened: String? = null
+
+    /** The [access] whose switch the person has been to, and came back without. */
     private val tried = HashSet<String>()
     private val refused = HashSet<String>()
 
@@ -78,7 +97,9 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
             missing.isNotEmpty() -> NeedRow(need, NeedStep.ASK, missing)
             switch?.stuck == true -> NeedRow(need, NeedStep.STUCK)
             switch == null || switch.on() -> NeedRow(need, NeedStep.READY)
-            need.id in tried && switch.restricted -> NeedRow(need, NeedStep.RESTRICTED)
+            need.access in tried && switch.restricted && needs.none { it.access == need.access && it.switch?.on() == true } ->
+                NeedRow(need, NeedStep.RESTRICTED)
+
             else -> NeedRow(need, NeedStep.SWITCH)
         }
     }
@@ -94,18 +115,20 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
         opened = null
     }
 
-    /** The button of [id]'s row, where Android doesn't ask here. */
-    fun press(id: String, appInfo: () -> Unit) {
-        val row = rows().firstOrNull { it.need.id == id } ?: return
+    /** The button of a card, where Android doesn't ask here. [ids]: what of the card the person wants. */
+    fun press(ids: Set<String>, appInfo: () -> Unit) {
+        val wanted = rows().filter { it.need.id in ids && it.step != NeedStep.READY }
+        val row = wanted.firstOrNull { it.need.switch?.forAll == true } ?: wanted.firstOrNull() ?: return
         when (row.step) {
             NeedStep.SWITCH -> {
-                opened = id
+                opened = row.need.access
+                wanted.forEach { it.need.switch?.want() }
                 row.need.switch?.open()
             }
 
             NeedStep.RESTRICTED -> {
                 // The switch itself again next: by then Android has let go of it, or says so once more.
-                tried -= id
+                tried -= row.need.access
                 appInfo()
             }
 
@@ -118,14 +141,21 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
 
 /** What the features of this module need. [settings] turns on Autobahn's own switch, which Android's is for. */
 internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, settings: (SettingsIntent) -> Unit): List<CarNeed> {
-    fun switch(state: () -> SpecialAccessState, wanted: SettingsIntent, page: () -> Unit) = object : AndroidSwitch {
+    fun switch(state: () -> SpecialAccessState, wanted: SettingsIntent, share: SharedAccess? = null, page: () -> Unit) = object : AndroidSwitch {
         override fun on() = state().let { it.componentEnabled && it.grantedInAndroid }
 
-        override fun open() {
+        override fun want() {
             if (!state().componentEnabled) settings(wanted)
+        }
+
+        override fun open() {
             if (!state().grantedInAndroid || stuck) page()
         }
 
+        override val shared = share
+
+        // The switch for music shows Autobahn what plays, and no notification.
+        override val forAll = share == null
         override val stuck get() = state().stuck
 
         override val restricted get() = access.restrictedSettingsLikely()
@@ -145,11 +175,11 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, set
         CarNeed("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
         CarNeed(
             "music", R.string.assistant_need_music, R.string.assistant_need_music_why,
-            switch = switch(access::mediaAccess, SettingsIntent.SetMediaAccess(true), screens::notificationAccess),
+            switch = switch(access::mediaAccess, SettingsIntent.SetMediaAccess(true), SharedAccess.NOTIFICATIONS, screens::notificationAccess),
         ),
         CarNeed(
             "apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why,
-            switch = switch(access::assistedControl, SettingsIntent.SetAssistedControl(true), screens::accessibility),
+            switch = switch(access::assistedControl, SettingsIntent.SetAssistedControl(true), page = screens::accessibility),
         ),
     )
 }

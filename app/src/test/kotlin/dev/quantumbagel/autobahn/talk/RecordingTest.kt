@@ -49,7 +49,7 @@ class RecordingTest {
         for (step in listOf("\"control\":\"talk\"", "phone, on_device", "why do leaves turn red", "\"what\":\"request\"", "\"what\":\"answer\"", "\"what\":\"turn\"")) assertTrue(step, step in text)
 
         // The page says how much there is.
-        rig.runtime.onSettingsIntent(SettingsIntent.Open(SettingsPage.RECORDING))
+        rig.runtime.onSettingsIntent(SettingsIntent.Open(SettingsPage.PRIVACY))
         rig.step()
         assertEquals(1, rig.runtime.settings.value.recordings.size)
 

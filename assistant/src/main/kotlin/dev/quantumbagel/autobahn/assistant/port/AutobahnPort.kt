@@ -15,8 +15,11 @@ enum class OwnSetting(val says: String, vararg val values: String) {
     ANSWER_LENGTH("how long my answers are", "brief", "normal", "detailed"),
 }
 
-/** Settings pages of the phone. [where] is the way there, as the person reads it. */
-enum class OwnPage(val where: String) {
+/**
+ * Settings pages of the phone. [where] is the way there, as the person reads it. [also]: what else people call the page or something on it,
+ * with the names of pages that went into it. Whoever asks for one of these gets there.
+ */
+enum class OwnPage(val where: String, val also: String? = null) {
     SETUP("Settings, Setup"),
     APPEARANCE("Settings, Appearance"),
     DASHBOARD("Settings, Dashboard"),
@@ -32,8 +35,8 @@ enum class OwnPage(val where: String) {
     ASSISTANT("Settings, Assistant"),
     PROVIDER_AND_KEY("Settings, Assistant, Provider and key"),
     WHEN_TO_ASK("Settings, Assistant, When to ask"),
-    PRIVATE_DATA("Settings, Assistant, Private data"),
-    APP_PERMISSIONS("Settings, Assistant, App permissions"),
+    PRIVATE_DATA("Settings, Assistant, Privacy", "the assistant's privacy, what the provider gets, recordings, record what happens"),
+    APP_PERMISSIONS("Settings, Assistant, Apps", "the assistant's apps, assisted control, media access"),
     READY_FOR_THE_CAR("Settings, Assistant, Ready for the car"),
 }
 

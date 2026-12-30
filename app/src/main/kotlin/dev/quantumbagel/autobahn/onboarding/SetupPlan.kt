@@ -18,7 +18,6 @@ enum class SetupItem(@param:StringRes val title: Int, @param:DrawableRes val ico
     CALLS(R.string.setup_calls, R.drawable.ic_call),
     TURNS(R.string.setup_turns, R.drawable.ic_navigation),
     ASSISTANT(R.string.settings_assistant, R.drawable.ic_mic),
-    CONTROL(R.string.setup_control, R.drawable.ic_apps),
     BATTERY(R.string.setup_battery, R.drawable.ic_bolt),
     NOTIFICATIONS(R.string.setup_notifications, R.drawable.ic_info),
     ;
@@ -40,10 +39,10 @@ enum class SetupAction(@param:StringRes val label: Int) {
     TURN_ON_TURNS(R.string.setup_do_turn_on),
     MUSIC_SWITCH(R.string.setup_do_android),
     ALERTS_SWITCH(R.string.setup_do_android),
-    CONTROL_SWITCH(R.string.setup_do_android),
     ALLOW_RESTRICTED(R.string.setup_do_restricted),
     SET_UP_ASSISTANT(R.string.setup_do_set_up),
     TURN_ON_ASSISTANT(R.string.setup_do_turn_on),
+    READY_FOR_CAR(R.string.setup_do_see_missing),
     ALLOW_BATTERY(R.string.setup_do_allow),
     ALLOW_BACKGROUND(R.string.setup_do_allow),
     ALLOW_NOTIFICATIONS(R.string.setup_do_allow),
@@ -99,8 +98,10 @@ internal data class SetupFacts(
     val turns: Boolean,
     /** The microphone, to answer by voice. */
     val microphone: Boolean,
-    /** The assistant operating apps; its row shows only once it was turned on in the assistant. */
-    val control: AccessFact,
+    /** Android hasn't allowed yet what some feature of the assistant needs. Which one, its page Ready for the car says. */
+    val assistantWaits: Boolean,
+    /** One of them is turned on already and does nothing without it. */
+    val assistantStuck: Boolean,
     val assistantReady: Boolean,
     val assistantOn: Boolean,
     /** Android does not put Autobahn to sleep to save battery. */
@@ -159,8 +160,6 @@ internal object SetupPlan {
         reading(SetupItem.CALLS, f, SetupAction.TURN_ON_CALLS, R.string.call_setting_detail),
         reading(SetupItem.TURNS, f, SetupAction.TURN_ON_TURNS, R.string.turn_setting_detail),
         assistant(f),
-        access(SetupItem.CONTROL, f.control, f, null, SetupAction.CONTROL_SWITCH, R.string.setup_control_detail)
-            .takeIf { f.control.wanted },
         battery(f),
         if (f.notifications) SetupRow(SetupItem.NOTIFICATIONS, R.string.setup_allowed, SetupMark.READY)
         else SetupRow(
@@ -197,6 +196,11 @@ internal object SetupPlan {
         )
 
         !f.assistantOn -> SetupRow(SetupItem.ASSISTANT, R.string.setup_off, SetupMark.OPTIONAL, SetupAction.TURN_ON_ASSISTANT)
+        f.assistantWaits -> SetupRow(
+            SetupItem.ASSISTANT, R.string.setup_assistant_waiting, if (f.assistantStuck) SetupMark.NEEDS_YOU else SetupMark.OPTIONAL,
+            SetupAction.READY_FOR_CAR,
+        )
+
         else -> SetupRow(SetupItem.ASSISTANT, R.string.setup_on, SetupMark.READY)
     }
 

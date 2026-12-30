@@ -87,9 +87,8 @@ import java.util.Locale
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * The main page lists what a person wants, in this order: the switch, Ready for the car, Voice, Provider, Search, Memory, When to ask, Private data, App
- * permissions, Media access, Assisted control, Record what happens, Privacy. Each page says what is sent where once, at the control it
- * concerns; the Privacy page has the long form.
+ * Each thing has one place: what Android allows is on Ready for the car, what goes where on Privacy, what it may do in which app on Apps.
+ * The main page lists them in the order of [SETTINGS_ORDER]. Each page says what is sent where once, at the control it concerns.
  */
 @Composable
 fun AssistantSettingsScreen(
@@ -114,13 +113,9 @@ fun AssistantSettingsScreen(
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
             SettingsPage.ASKING -> R.string.assistant_asking_title
-            SettingsPage.SHARING -> R.string.assistant_sharing_title
             SettingsPage.APPS -> R.string.assistant_settings_apps
             SettingsPage.SEARCH -> R.string.assistant_settings_search
-            SettingsPage.MEDIA -> R.string.assistant_settings_media
-            SettingsPage.ASSISTED_CONTROL -> R.string.assistant_settings_assisted
             SettingsPage.MEMORY -> R.string.assistant_settings_memory
-            SettingsPage.RECORDING -> R.string.assistant_recording_title
             SettingsPage.PRIVACY -> R.string.assistant_settings_privacy
         },
     )
@@ -138,22 +133,18 @@ fun AssistantSettingsScreen(
             }
 
             SettingsPage.ASKING -> AskingPage(state, onIntent)
-            SettingsPage.SHARING -> SharingPage(state, onIntent)
             SettingsPage.APPS -> AppsPage(state, onIntent)
             SettingsPage.SEARCH -> SearchPage(state, onIntent)
-            SettingsPage.MEDIA -> MediaPage(state, onIntent)
-            SettingsPage.ASSISTED_CONTROL -> AssistedPage(state, onIntent)
             SettingsPage.MEMORY -> MemoryPage(state, onIntent)
-            SettingsPage.RECORDING -> RecordingPage(state, onIntent)
-            SettingsPage.PRIVACY -> PrivacyPage()
+            SettingsPage.PRIVACY -> PrivacyPage(state, onIntent)
         }
     }
 }
 
-/** The order of the main page's rows: what a person looks for first comes first. */
+/** The main page's rows: first what it takes to work, then what it may do, then what it knows and who else gets to know it. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.SHARING,
-    SettingsPage.APPS, SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.RECORDING, SettingsPage.PRIVACY,
+    SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.ASKING, SettingsPage.APPS, SettingsPage.MEMORY,
+    SettingsPage.PRIVACY,
 )
 
 @Composable
@@ -234,7 +225,7 @@ internal fun SwitchRow(
 }
 
 @Composable
-private fun NavRow(
+internal fun NavRow(
     title: String,
     detail: String,
     page: SettingsPage,
@@ -514,7 +505,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
     val s = state.settings
     return when (page) {
         SettingsPage.MAIN -> null
-        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state))
+        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state), warning = state.waitsForAndroid)
         SettingsPage.VOICE ->
             PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
 
@@ -553,39 +544,18 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
 
         SettingsPage.ASKING -> PageRow(stringResource(R.string.assistant_asking_title), stringResource(s.asking.label()))
 
-        SettingsPage.SHARING -> PageRow(stringResource(R.string.assistant_sharing_title), sharingSummary(state))
-
         SettingsPage.APPS ->
             PageRow(stringResource(R.string.assistant_settings_apps), stringResource(R.string.assistant_settings_apps_detail))
 
-        SettingsPage.MEDIA ->
-            accessRow(stringResource(R.string.assistant_settings_media), s.mediaAccessOptIn, state.mediaAccess)
-
-        SettingsPage.ASSISTED_CONTROL ->
-            accessRow(stringResource(R.string.assistant_settings_assisted), s.assistedControlOptIn, state.assistedControl)
-
-        SettingsPage.RECORDING -> PageRow(stringResource(R.string.assistant_recording_title), recordingSummary(state), warning = state.recordingProblem != null)
-
         SettingsPage.PRIVACY ->
-            PageRow(stringResource(R.string.assistant_settings_privacy), stringResource(R.string.assistant_settings_privacy_detail))
+            PageRow(stringResource(R.string.assistant_settings_privacy), privacySummary(state), warning = state.recordingProblem != null)
     }
 }
 
-@Composable
-private fun accessRow(title: String, wanted: Boolean, access: SpecialAccessState): PageRow {
-    val waiting = wanted && !access.grantedInAndroid
-    return PageRow(
-        title,
-        stringResource(
-            when {
-                !wanted -> R.string.assistant_state_off
-                waiting -> R.string.assistant_ui_access_waiting
-                else -> R.string.assistant_state_on
-            }
-        ),
-        warning = waiting,
-    )
-}
+/** Something the person turned on does nothing until Android allows it. */
+val AssistantSettingsUiState.waitsForAndroid: Boolean
+    get() = settings.assistedControlOptIn && (!assistedControl.grantedInAndroid || assistedControl.stuck) ||
+            settings.mediaAccessOptIn && !mediaAccess.grantedInAndroid
 
 /** The name of a kind's chosen service, "Off", or that it still needs something. */
 @Composable
@@ -741,23 +711,34 @@ private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent
     }
 }
 
+/** What the assistant may do in which app: first what goes for all of them, then each app. */
 @Composable
 private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    // The same for every app, so it is said once.
-    Note(stringResource(R.string.assistant_apps_intro))
-    if (state.settings.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER) Note(stringResource(R.string.assistant_asking_apps_note))
-    Note(stringResource(R.string.assistant_apps_control_detail))
-    Note(stringResource(R.string.assistant_apps_share_detail))
-    if (state.apps.any { it.control is ControlAvailability.Unavailable }) {
-        Note(stringResource(R.string.assistant_apps_control_unavailable))
+    val s = state.settings
+    SwitchRow(stringResource(R.string.assistant_assisted_switch), stringResource(R.string.assistant_assisted_body), s.assistedControlOptIn) {
+        onIntent(SettingsIntent.SetAssistedControl(it))
     }
+    SwitchRow(stringResource(R.string.assistant_media_switch), stringResource(R.string.assistant_media_body), s.mediaAccessOptIn) {
+        onIntent(SettingsIntent.SetMediaAccess(it))
+    }
+    if (state.waitsForAndroid) NavRow(
+        stringResource(R.string.assistant_ready_title), stringResource(R.string.assistant_ui_access_waiting), SettingsPage.READY, onIntent, warning = true,
+    )
+    Disclosure(stringResource(R.string.assistant_ui_assisted_more)) {
+        Note(stringResource(R.string.assistant_assisted_where))
+        Note(stringResource(R.string.assistant_assisted_policy))
+        Note(stringResource(R.string.assistant_media_without))
+    }
+    Section(stringResource(R.string.assistant_ready_apps))
+    val everyApp = s.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER
+    Note(stringResource(if (everyApp) R.string.assistant_asking_apps_note else R.string.assistant_apps_intro))
     state.apps.firstNotNullOfOrNull { it.appWindows }?.let { Note(stringResource(appWindowsText(it))) }
     AppList(state) { AppBlock(it, onIntent) }
 }
 
 /** Every installed app as a [row], with a field to find one. */
 @Composable
-internal fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabilities) -> Unit) {
+private fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabilities) -> Unit) {
     if (state.apps.isEmpty()) return Note(stringResource(R.string.assistant_apps_none))
     var query by remember { mutableStateOf("") }
     OutlinedTextField(
@@ -801,6 +782,13 @@ private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) =
         }
     ),
 ) {
+    // One yes, as the question for a new app is one. Sharing the screen can be taken back by itself.
+    SwitchRow(stringResource(R.string.assistant_apps_control), stringResource(R.string.assistant_apps_control_detail), app.controlGranted) { on ->
+        listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(app.packageName, it, on)) }
+    }
+    if (app.controlGranted || app.shareGranted) SwitchRow(stringResource(R.string.assistant_apps_share), null, app.shareGranted) {
+        onIntent(SettingsIntent.SetGrant(app.packageName, Grant.SHARE_SCREEN, it))
+    }
     // What this app offers, in one line.
     val facts = listOf(
         stringResource(hostingText(app)),
@@ -814,12 +802,6 @@ private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) =
         ),
     )
     Note(facts.joinToString(". ", postfix = "."))
-    SwitchRow(stringResource(R.string.assistant_apps_control), null, app.controlGranted) {
-        onIntent(SettingsIntent.SetGrant(app.packageName, Grant.CONTROL, it))
-    }
-    SwitchRow(stringResource(R.string.assistant_apps_share), null, app.shareGranted) {
-        onIntent(SettingsIntent.SetGrant(app.packageName, Grant.SHARE_SCREEN, it))
-    }
 }
 
 @Composable
@@ -951,75 +933,6 @@ private fun sentence(reason: String): String {
 }
 
 @Composable
-private fun AndroidState(s: SpecialAccessState) =
-    Note(
-        stringResource(
-            when {
-                s.stuck -> R.string.assistant_ready_stuck
-                s.grantedInAndroid -> R.string.assistant_android_granted
-                else -> R.string.assistant_android_not_granted
-            },
-        ),
-        warning = s.optedIn && (!s.grantedInAndroid || s.stuck)
-    )
-
-@Composable
-private fun MediaPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    Note(stringResource(R.string.assistant_media_body))
-    Note(stringResource(R.string.assistant_ui_media_window))
-    SwitchRow(stringResource(R.string.assistant_media_switch), null, state.settings.mediaAccessOptIn) {
-        onIntent(SettingsIntent.SetMediaAccess(it))
-    }
-    if (state.settings.mediaAccessOptIn) {
-        AndroidState(state.mediaAccess)
-        BigButton(
-            stringResource(R.string.assistant_media_open),
-            null,
-            { onIntent(SettingsIntent.OpenNotificationAccess) },
-            Modifier.fillMaxWidth()
-        )
-    }
-    Note(stringResource(R.string.assistant_media_without))
-}
-
-@Composable
-private fun AssistedPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    Note(stringResource(R.string.assistant_assisted_body))
-    // What accessibility-based control can do, where it is turned on.
-    Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(
-            R.string.assistant_assisted_sensitive,
-            R.string.assistant_assisted_sharing,
-        ).forEach { BodyText(stringResource(it)) }
-    }
-    Disclosure(stringResource(R.string.assistant_ui_assisted_more)) {
-        Note(stringResource(R.string.assistant_assisted_where))
-        Note(stringResource(R.string.assistant_assisted_policy))
-    }
-    if (state.restrictedSettingsLikely) Note(stringResource(R.string.assistant_assisted_restricted), warning = true)
-    SwitchRow(stringResource(R.string.assistant_assisted_switch), null, state.settings.assistedControlOptIn) {
-        onIntent(SettingsIntent.SetAssistedControl(it))
-    }
-    if (state.settings.assistedControlOptIn) {
-        AndroidState(state.assistedControl)
-        BigButton(
-            stringResource(R.string.assistant_assisted_open),
-            null,
-            { onIntent(SettingsIntent.OpenAccessibilitySettings) },
-            Modifier.fillMaxWidth()
-        )
-        if (state.restrictedSettingsLikely) {
-            BigButton(
-                stringResource(R.string.assistant_assisted_app_info),
-                null,
-                { onIntent(SettingsIntent.OpenAppInfo) },
-                Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
 private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     // Asked again when there is something else to forget than what the question was about.
     var forgetting by remember(state.memory, state.workflows, state.workflowsUnreadable) { mutableStateOf(false) }
@@ -1089,33 +1002,3 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
 
 /** `favorite_music` as a person writes it. The stored key stays as it is. */
 internal fun memoryName(key: String): String = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
-
-@Composable
-private fun PrivacyPage() {
-    PrivacyGroup(
-        R.string.assistant_ui_privacy_provider, R.string.assistant_privacy_off, R.string.assistant_task_context,
-        R.string.assistant_privacy_places, R.string.assistant_privacy_control, R.string.assistant_model_cost,
-    )
-    PrivacyGroup(
-        R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained,
-    )
-    PrivacyGroup(
-        R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media,
-    )
-    PrivacyGroup(
-        R.string.assistant_ui_privacy_phone, R.string.assistant_workflows_local, R.string.assistant_recording_privacy, R.string.assistant_privacy_never,
-    )
-}
-
-@Composable
-private fun PrivacyGroup(title: Int, vararg facts: Int) {
-    Section(stringResource(title))
-    facts.forEach {
-        Text(
-            stringResource(it),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-}

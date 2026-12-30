@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
+import dev.quantumbagel.autobahn.assistant.android.settings.SharedAccess
 import dev.quantumbagel.autobahn.assistant.port.Handed
 import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.port.MissedCall
@@ -151,10 +152,13 @@ internal fun messagesNeed(context: Context, restricted: () -> Boolean): CarNeed 
         switch = object : AndroidSwitch {
             override fun on() = access.assistant && access.granted
 
+            override fun want() = access.forAssistant(true)
+
             override fun open() {
-                access.forAssistant(true)
                 if (!access.granted) access.openAndroidSettings()
             }
+
+            override val shared = SharedAccess.NOTIFICATIONS
 
             override val restricted get() = restricted()
         },

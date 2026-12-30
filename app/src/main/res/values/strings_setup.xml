@@ -21,7 +21,6 @@
     <string name="setup_messages">Hear and answer messages</string>
     <string name="setup_calls">Calls on the car display</string>
     <string name="setup_turns">Next turn</string>
-    <string name="setup_control">Assistant uses apps</string>
     <string name="setup_battery">Battery limits</string>
     <string name="setup_notifications">Autobahn notifications</string>
 
@@ -32,8 +31,11 @@
     <string name="setup_do_restricted">Open App info</string>
     <string name="setup_do_set_up">Set up</string>
     <string name="setup_do_allow">Allow</string>
+    <!-- Opens the assistant's page Ready for the car. -->
+    <string name="setup_do_see_missing">See what\'s missing</string>
 
     <string name="setup_on">On</string>
+    <string name="setup_assistant_waiting">On, but not everything is allowed yet</string>
     <string name="setup_off">Off</string>
     <string name="setup_checking">Checking</string>
     <string name="setup_allowed">Allowed</string>
@@ -52,7 +54,6 @@
     <string name="setup_car_certificate_detail">Create or import one to connect to your car.</string>
     <string name="setup_music_detail">Shows and controls what\'s playing. Doesn\'t read your notifications.</string>
     <string name="setup_alerts_detail">An app’s icon shows on both screens when it has something new.</string>
-    <string name="setup_control_detail">Lets the assistant tap and type in apps you allow.</string>
     <string name="setup_assistant_detail">Use Talk to change layouts or find places. Requires your own AI provider key.</string>
     <string name="setup_switch_detail">Turn on Autobahn in the list that opens, then come back.</string>
     <string name="setup_switch_restricted_detail">Turn on Autobahn in the list, then return here. If Android blocks the setting, return here for help.</string>

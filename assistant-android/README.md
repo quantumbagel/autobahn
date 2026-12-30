@@ -431,12 +431,12 @@ Places request: `{"query": "botanical gardens", "near": "Columbus, Ohio", "limit
 | None (default) | — | Home, screens, car screen. With the assistant off there is no session, HTTP port, recognizer, speech engine, media connection or accessibility listener. | Nothing |
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools | Words, instructions, the date, time zone and phone language, screen layout, selection and saved preferences go to the chosen provider. Queries go to the search/places endpoints. Search terms go to media apps on the phone |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies | Audio goes to the recognizer. It stays on the phone with on-device recognition; otherwise it goes to the installed service under its terms (the Talk screen says which) |
-| Notification access | Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing by itself. This listener never reads notifications |
+| Notification access | On Ready for the car or under Apps. Opting in inside Autobahn enables a disabled listener component; then turn on Android's switch, unless another listener of the app already has it | Playback state and play/pause for apps whose browser refuses Autobahn | Nothing by itself. This listener never reads notifications |
 | Contacts | `READ_CONTACTS`, on Ready for the car | Finding who the user names | Up to five names that fit, with number and kind, if **Calls and contacts** is on. Never the list |
 | Calls | `CALL_PHONE`, `ANSWER_PHONE_CALLS`, on Ready for the car | Placing, answering and ending calls | The same |
 | Text messages | `SEND_SMS`, on Ready for the car. From Android 15 a sideloaded copy needs "Allow restricted settings" first | Sending a text message | The text goes to the carrier. The provider has it too, since the user dictated it |
 | Messages | The app's notification listener, on Ready for the car | Reading and answering what waits in the notifications | The messages that were asked for, if **Messages** is on |
-| Accessibility (assisted control) | Opting in inside Autobahn enables a disabled service; then turn on Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant, on the phone and in windows | That app's screen text goes to the provider only if its separate screen-sharing grant is on |
+| Accessibility (assisted control) | On Ready for the car or under Apps. Opting in inside Autobahn enables a disabled service; then turn on Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant, on the phone and in windows | That app's screen text goes to the provider only if its separate screen-sharing grant is on |
 
 With the assistant off, two user actions still do something. **Test connection** sends the stored key and a short
 request to the endpoint the user entered. The settings **Apps** page lists installed apps from `PackageManager`; nothing
@@ -446,22 +446,27 @@ The provider also gets tool results: installed apps (package names and labels, u
 readings (`vehicle_reading`), web results, and media and places unless the user keeps those on the phone (below). The context message names every
 pane's app by package and label, whatever the sharing grant. Only screen _contents_ depend on the grant.
 
-Control and screen sharing are separate per-app switches, both off by default. They are stored in the assistant settings
+**Each thing has one page:** Ready for the car, Apps, Privacy and When to ask, below. A page or switch that moves keeps its old name in `OwnPage.also` (`:assistant`), so that
+the assistant still opens the right page for it.
+
+**Apps** has the two opt-ins that go for all apps (using them, and seeing what plays) and each app. Control and screen sharing are separate per-app switches, both off by default;
+turning on control turns on both, as a yes does. They are stored in the assistant settings
 and read and written by `:assistant`'s `AppPermissions` through `AssistantSettingsStore.grantStore`. The store also keeps
 which of them were turned off again.
 
 **Ready for the car** (`settings/ReadyForCarPage.kt`) is where the user allows beforehand what features need from Android, because in the car nobody can be asked.
-Register a `CarNeed` and it has a row: in `ownNeeds` (`settings/CarNeeds.kt`) for a feature of this module, in `AssistantDeps.needs` for one of the app's. It names permissions, which Android
-asks for one after another from one press, or an `AndroidSwitch`, for access that is turned on in Android's settings, or both. `CarNeeds` finds the next step of each row: ask, open the switch,
+What is missing comes first, a card each; what is there is one line that opens. Register a `CarNeed` and it is on the page: in `ownNeeds` (`settings/CarNeeds.kt`) for a feature of this module, in `AssistantDeps.needs` for one of the app's. It names permissions, which Android
+asks for one after another from one press, or an `AndroidSwitch`, for access that is turned on in Android's settings, or both. Features whose switch has the same `SharedAccess` share a card, on which the user unchecks what they don't want; one press
+turns on Autobahn's own switch for each of the others and opens Android's once. `CarNeeds` finds the next step of each: ask, open the switch,
 allow restricted settings in App info (after a try, as Android wants it), or App info when Android doesn't ask any more. Don't ask for a permission because of something done in the car.
-Below the rows, **Apps the assistant may use** answers the one question per app beforehand: a switch there gives both grants, as a yes does.
+A last row leads to **Apps**, where the one question per app can be answered beforehand.
 `CarAudioPort` never asks: Talk ends with `PERMISSION_NEEDS_PHONE`, and `:app` says so aloud once per connection.
 
-**When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, then a
-row per topic. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at
+**When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, and closed below them a
+switch per topic, in one line. `AskingTopic.unasked` adds a second line to one that is off, if more follows from that than its label says. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at
 each question. What can't be read asks. [`:assistant`](../assistant/README.md#when-to-ask) has the rules.
 
-**Private data** (`settings/SharingSettings.kt`) has a switch for each kind of data a tool can bring in (`AssistantSettings.onPhone`, stored and
+**Privacy** (`settings/SharingSettings.kt`) has everything about what goes where, and the recordings. First a switch for each kind of data a tool can bring in (`AssistantSettings.onPhone`, stored and
 kept out of exports in the same way). A new kind of a built-in tool goes into `BuiltInToolNames.PRIVATE_DATA`, or its switch isn't shown; a test compares
 the two. Turning one off is an End first, as for a shared screen. The page and the setup say what Google's free tier does with the data when the address
 is Google's (`EndpointPolicy.isGoogle`). [`:assistant`](../assistant/README.md#what-stays-on-the-phone) has the rules.

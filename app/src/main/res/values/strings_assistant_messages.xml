@@ -8,7 +8,7 @@
 
     <!-- A row of Assistant, Ready for the car. -->
     <string name="assistant_messages_need">Messages</string>
-    <string name="assistant_messages_need_why">Needs notification access to read and answer messages when you ask. Passengers hear them, and see them in Talk. It turns on no banners.</string>
+    <string name="assistant_messages_need_why">Reads and answers messages when you ask. Passengers hear them, and see them in Talk. It turns on no banners.</string>
 
     <!-- Said by the assistant, in the car too. -->
     <string name="assistant_messages_off">Autobahn may not read your messages yet. You can allow it later on your phone, in Settings, Assistant, Ready for the car.</string>

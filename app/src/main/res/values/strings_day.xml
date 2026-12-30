@@ -47,7 +47,7 @@
     <string name="day_clock_behind">Your phone\'s clock app can only be reached while Autobahn is open there.</string>
     <string name="day_clock_none">No clock app on this phone took the alarm.</string>
 
-    <string name="day_stored">Your timers, reminders, lists and notes. They aren\'t in backups. What you read out or change with the assistant goes to your AI service, unless you turn that off under Private data. Simple commands stay on your phone.</string>
+    <string name="day_stored">Your timers, reminders, lists and notes. They aren\'t in backups. What you read out or change with the assistant goes to your AI service, unless you turn that off under Assistant, Privacy. Simple commands stay on your phone.</string>
     <string name="day_perm_alarms_title">Alarms</string>
     <string name="day_perm_alarms">Timers, reminders and alarms ring on time, also with the screen off or after a restart. A request to your clock app sets a morning alarm.</string>
 </resources>

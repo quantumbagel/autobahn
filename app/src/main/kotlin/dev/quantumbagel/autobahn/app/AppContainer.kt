@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
 import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
+import dev.quantumbagel.autobahn.assistant.android.settings.SharedAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
@@ -539,10 +540,13 @@ class AppContainer(
             CarNeed("route", R.string.need_route, R.string.need_route_why, switch = object : AndroidSwitch {
                 override fun on() = bannerAccess.turns && bannerAccess.granted
 
+                override fun want() = bannerAccess.showTurns(true)
+
                 override fun open() {
-                    if (!bannerAccess.turns) bannerAccess.showTurns(true)
                     if (!bannerAccess.granted) bannerAccess.openAndroidSettings()
                 }
+
+                override val shared = SharedAccess.NOTIFICATIONS
 
                 override val restricted get() = assistant.runtime.settings.value.restrictedSettingsLikely
             }),
