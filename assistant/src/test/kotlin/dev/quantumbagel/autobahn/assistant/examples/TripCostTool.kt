@@ -20,7 +20,7 @@ import java.util.Locale
 /**
  * An example of adding a tool: one class, registered with `ToolRegistry.with(TripCostTool { monitor })` where the app
  * builds its registry. The session, the prompt builder, the gate and the disclosure filter are not edited; they read
- * the tool's name, description, parameters, capability and sensitivity.
+ * the tool's name, description, parameters, capability, sensitivity and declared fields.
  *
  * It estimates fuel cost for a distance from a price the person gives and, when known, the car's trip distance.
  */
@@ -40,6 +40,10 @@ class TripCostTool(private val monitor: () -> DrivingMonitor) : Tool {
     )
     override val capability = ToolCapability("trip_cost")
     override val sensitivity = Sensitivity.READ
+
+    // Only these reach the provider. Text from outside would be named in `outsideFields`.
+    override val ownFields = setOf("cost", "distance_km", "distance_from_trip")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val tripKm = (monitor().view().signals.reading(Signals.TRIP_DISTANCE).value as? SignalValue.Numeric)?.amount

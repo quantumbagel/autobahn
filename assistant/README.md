@@ -48,17 +48,19 @@ are grouped by benchmark, corpus, provider and timeline.
 4. **Gate** (`Gate.check`). The first failure wins:
    - `AVAILABILITY`: the capability is switched on and its port is present.
    - `APP_PERMISSION`: the per-app control grant. Denied by default, asked for once at the point of need (see below).
-   - `CONFIRMATION`: consequential calls go through `ConfirmationPort`, with text built in code that says exactly what
-     will happen. The user answers by touch or a spoken yes or no; the model can't answer. Pressing Talk doesn't cancel
-     a waiting confirmation.
+   - `CONFIRMATION`: a `CONSEQUENTIAL` call names its `Assessment.consequence`, or states in `noConsequenceBecause` why it
+     has none this time. The gate refuses one that does neither. Every question goes through `Gate.confirm` to
+     `ConfirmationPort`, with text built in code that says exactly what will happen. The user answers by touch or a spoken
+     yes or no; the model can't answer. Pressing Talk doesn't cancel a waiting confirmation.
    - Availability and the grant are then checked again, since confirming takes time.
 5. **Execute** through `DrivingMonitor.guarded`, bounded by `toolTimeoutMs`. Driving state blocks nothing today:
    `:vehicle` permits every capability in every state. Layout tools submit `EditRequest`s with the call's request id and
    a base revision, so `:core` runs its own capability, driving, fit and revision stages and never applies a request
    twice.
 6. **Drop late results.** If the task was stopped, ended, disconnected or replaced, its result is counted and dropped.
-7. **Disclose.** The result is filtered to declared fields. Outside text goes only into `data` envelopes, and app screen
-   text is withheld unless that app's `SHARE_SCREEN` grant is on.
+7. **Disclose.** Only item fields and facts the tool declares are sent: `ownFields` as they are, `outsideFields` in a
+   `data` envelope. A message that names an app, a layout or a display (`ToolResult.outsideWords`) goes into `data` too, and
+   ids that aren't plain tokens are sent as hashes. App screen text is withheld unless that app's `SHARE_SCREEN` grant is on.
 
 **What needs confirmation:**
 
@@ -66,6 +68,8 @@ are grouped by benchmark, corpus, provider and timeline.
 - starting any route that would end one already running
 - starting playback the user didn't ask for
 - approving or deleting an automation, or deleting a named screen
+- saving under the name of a saved layout, which replaces it for good (a new name saves at once)
+- resetting the layout, which closes every app and set on that display and removes the pins (one Undo brings them back)
 - sending a message or spending money
 - remembering a preference
 
@@ -134,7 +138,11 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
 ## Adding a tool
 
 Implement `Tool`: name, description, `params` with `RefKind` for references, `capability`, `sensitivity`, optional
-`assess` for app/grant/driving/consequence, and `execute` returning a `ToolResult`. Register it with
+`assess` for app/grant/driving/consequence, and `execute` returning a `ToolResult`. Declare what a provider may see, by
+name, for item fields and facts alike: `ownFields` for Autobahn's own ids, enum words, counts and times, `outsideFields` for
+anything that can hold text from elsewhere. **What you don't declare stays on the phone.** Messages are sent as data unless
+`ownMessages` is true; then mark each result that names something from outside with `outsideWords = true`. Use a new built-in
+tool in `UntrustedContentTest.outsideTextOfEveryToolReachesTheProviderAsDataOnly`, which fails until you do. Register it with
 `StandardTools.registry(...).with(MyTool())`. The declaration, prompt line, resolution, gate and disclosure all come
 from the registry, so you don't touch the session or the prompt builder. `unit/ExtensibilityTest` shows this with
 `examples/TripCostTool`.
@@ -152,8 +160,8 @@ before that. The session tells each `ChangeAware` tool about every change as it 
 - The screen goes back through the editor's own Undo steps, so on-screen Undo continues from there. Where that would
   lose an unsaved arrangement, the earlier revision is restored instead.
 - A renamed layout gets its old name back. Playback that was started, paused or skipped is put back.
-- Actions inside an app, a route already handed over, saved or deleted layouts and automations stay, and the reply names
-  them.
+- Actions inside an app, a route already handed over, saved, replaced or deleted layouts and automations stay, and the
+  reply names them.
 - After a manual change, only that change is undone, and the reply says so.
 
 Gemini Live has it as the direct control `undo`.
@@ -284,8 +292,8 @@ message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped 
 - the bounded history, tool declarations and reply settings
 - a separate context **data** message: date, time, time zone, phone language, screen panes and labels, active result
   ids, the selection and saved preferences
-- tool results: status, a message written in code, trusted facts and declared item fields. Outside text (titles,
-  snippets, names, addresses, app labels, URLs) appears only inside `data` envelopes marked as never instructions
+- tool results: status, a message written in code, and the declared facts and item fields. Outside text (titles, snippets,
+  names of apps, layouts and displays, addresses, URLs) appears only inside `data` envelopes marked as never instructions
 
 **Withheld:** any app's screen text without its sharing grant, undeclared fields, password and payment nodes, metrics,
 and keys (redacted from `HttpRequest.toString`).

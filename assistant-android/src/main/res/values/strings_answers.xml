@@ -8,6 +8,8 @@
     <string name="assistant_confirm_allow">Allow</string>
     <string name="assistant_confirm_save">Save</string>
     <string name="assistant_confirm_forget">Forget</string>
+    <string name="assistant_confirm_replace">Replace</string>
+    <string name="assistant_confirm_reset">Reset</string>
     <!-- What a yes means beyond the step that is named. -->
     <string name="assistant_confirm_cost">This may cost money.</string>
     <string name="assistant_confirm_lasts">Stays allowed until you turn it off in Assistant settings, App permissions.</string>

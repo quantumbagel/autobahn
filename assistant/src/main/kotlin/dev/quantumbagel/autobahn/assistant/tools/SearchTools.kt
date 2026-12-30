@@ -28,11 +28,11 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.dayWord
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.assistant.tool.sha
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.security.MessageDigest
 import java.time.DayOfWeek
 import java.util.Locale
 
@@ -137,6 +137,9 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
     )
     override val capability = ToolCapability.WEB_SEARCH
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("published_at_ms", "count", "searched_at_ms")
+    override val outsideFields = setOf("title", "url", "snippet")
+    override val ownMessages = true
 
     override fun availability(): Availability =
         if (port.available) Availability.Available else Availability.Unavailable(
@@ -164,7 +167,6 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
                             "url" to JsonPrimitive(hit.url),
                             "snippet" to JsonPrimitive(hit.snippet),
                         ) + (hit.publishedAtMs?.let { mapOf("published_at_ms" to JsonPrimitive(it)) } ?: emptyMap()),
-                        untrusted = setOf("title", "url", "snippet"),
                     )
                 }
                 ctx.result(
@@ -206,6 +208,12 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf(
+        "hours", "latitude", "longitude", "day", "open_on_day", "opens_at", "closes_at", "count", "searched_at_ms", "open_on",
+        "excluded_closed_ids", "hours_unknown_ids",
+    )
+    override val outsideFields = setOf("name", "address", "source", "category")
+    override val ownMessages = true
     override val guidance =
         "Use only the requested search terms and named area. Cite sources. These are regular hours, not holiday guarantees. For follow-ups use place_hours or places_compare without searching again."
 
@@ -283,10 +291,7 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
             }
         }
         val id = placeId(p.id)
-        return ResultItem(
-            id = id, kind = "place", fields = fields,
-            untrusted = setOf("name", "address", "source", "category"),
-        )
+        return ResultItem(id = id, kind = "place", fields = fields)
     }
 }
 
@@ -300,6 +305,8 @@ class PlaceHoursTool(private val today: Today) : Tool {
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("place_id", "day", "hours", "searched_at_ms")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val target = args.item("place")?.takeIf { it.item.kind == "place" && it.set.tool == "places_search" }
@@ -344,6 +351,9 @@ class PlacesCompareTool(private val today: Today) : Tool {
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
+    override val ownFields =
+        setOf("day", "by", "compared_result_id", "ranking", "hours_unknown_ids", "closed_ids", "winner_id")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val requested = args.string("result_id")
@@ -413,6 +423,3 @@ class PlacesCompareTool(private val today: Today) : Tool {
 internal fun placeId(raw: String): String = if (SAFE_ID.matches(raw)) raw else "place-" + sha(raw)
 
 private val SAFE_ID = Regex("[A-Za-z0-9._:-]{1,64}")
-
-internal fun sha(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }

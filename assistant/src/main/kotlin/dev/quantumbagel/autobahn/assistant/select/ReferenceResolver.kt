@@ -24,10 +24,14 @@ sealed interface Resolution {
 
     /**
      * Ambiguous or stale: the session asks [question] and offers [candidates] instead of guessing. [stale] is true
-     * when the reference pointed at something superseded or gone.
+     * when the reference pointed at something superseded or gone. [outsideWords]: [question] names a result.
      */
-    data class NeedsClarification(val question: String, val candidates: List<Candidate>, val stale: Boolean = false) :
-        Resolution
+    data class NeedsClarification(
+        val question: String,
+        val candidates: List<Candidate>,
+        val stale: Boolean = false,
+        val outsideWords: Boolean = false,
+    ) : Resolution
 
     /** Cannot mean anything here (an app that is not installed, a result that cannot be placed). */
     data class Invalid(val reason: String) : Resolution
@@ -156,7 +160,7 @@ class ReferenceResolver(
         Resolution.NeedsClarification(
             "Do you mean ${label(item)} from the earlier results, or one of the newer ones?",
             listOf(Candidate(item.id, label(item))) + candidates(active?.items.orEmpty().filter { it.id != item.id }),
-            stale = true,
+            stale = true, outsideWords = true,
         ).also { check(set.resultId != active?.resultId) }
 
     private fun noList(): Resolution {

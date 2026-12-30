@@ -14,7 +14,8 @@ data class ResultSet(
     val verified: Boolean,
     val atMs: Long,
 ) {
-    fun item(id: String): ResultItem? = items.firstOrNull { it.id == id }
+    /** By its own id, or by what a provider calls it. */
+    fun item(id: String): ResultItem? = items.firstOrNull { it.id == id } ?: items.firstOrNull { it.ref == id }
 }
 
 /** What "that one" points at. */

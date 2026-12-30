@@ -4,6 +4,7 @@
 package dev.quantumbagel.autobahn
 
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
+import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
@@ -24,6 +25,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.headunit.HeadUnitFaults
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
@@ -35,6 +37,7 @@ import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.Storage
+import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.link.secure.IdentityImporter
@@ -48,10 +51,13 @@ import dev.quantumbagel.autobahn.link.testing.TestingOnly
 import dev.quantumbagel.autobahn.link.testing.ThrowawayIdentity
 import dev.quantumbagel.autobahn.link.transport.LinkTransport
 import dev.quantumbagel.autobahn.link.transport.MemoryLink
+import dev.quantumbagel.autobahn.panes.AppPaneSlot
 import dev.quantumbagel.autobahn.talk.RigPhone
 import dev.quantumbagel.autobahn.talk.TalkRig
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
+import dev.quantumbagel.autobahn.windows.pane.PaneEvent
+import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -143,6 +149,26 @@ class ProductTest {
         app.plugIn()
         assertEquals(CarLinkPhase.CONNECTED, app.car.state.value.phase)
         assertTrue(app.home.onCar.ready)
+    }
+
+    @Test
+    fun anAppThatFailedOnTheCarIsStartedAgainThereByVoice() = runTest {
+        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        app.plugIn()
+        app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
+        app.after(100)
+
+        app.ask("Open Music", "layout_place" to """{"content":"app:$MUSIC"}""")
+        val failed = app.musicOnCar
+        app.musicIs(HostState.Failed("gone"))
+        assertTrue(app.report, "You can try again" in app.report)
+
+        app.ask("Try again", "layout_recover" to """{"action":"retry"}""")
+        assertEquals("the same window", failed.number, app.musicOnCar.number)
+        assertTrue("a new attempt", app.musicOnCar.generation > failed.generation)
+        app.musicIs(HostState.FrameSeen(3), HostState.AppConfirmed(3, "$MUSIC/.Main"), HostState.Interactive(3, "$MUSIC/.Main"))
+        assertTrue(app.report, "Every window appeared" in app.report)
+        assertFalse(app.phoneShowsMusic)
     }
 }
 
@@ -237,6 +263,25 @@ private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPref
 
     val phoneShowsMusic: Boolean
         get() = home.state.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == MUSIC }
+
+    val musicOnCar: AppPaneSlot get() = home.onCar.appPanes.values.single { it.content.packageName == MUSIC }
+
+    /** What the window that shows Music on the car reports. */
+    fun musicIs(vararg states: HostState) {
+        for (s in states) home.send(AppPaneIntent.Event(PaneEvent.StateChanged(musicOnCar.number, musicOnCar.generation, s)))
+        after(200)
+    }
+
+    /** One request, for which the model makes [call]. */
+    fun ask(words: String, call: Pair<String, String>) {
+        model.calls += call
+        talk.host.onTalkIntent(TalkIntent.Send(words))
+        after(300)
+    }
+
+    /** What code saw the last request do. */
+    val report: String
+        get() = talk.runtime.talk.value.entries.filterIsInstance<ConversationEntry.Reply>().lastOrNull()?.report.toString()
 
     fun plugIn(with: HeadUnitFaults = HeadUnitFaults()) {
         faults = with

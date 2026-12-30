@@ -59,6 +59,8 @@ object AppWindowsTools {
 }
 
 private class InstalledAppsWithHint(private val inner: Tool, private val hosting: AppPaneHosting) : Tool by inner {
+    override val ownFields get() = inner.ownFields + AppWindowsTools.FIELD
+
     override val guidance: String
         get() = listOfNotNull(
             inner.guidance,
@@ -78,6 +80,8 @@ private class PlaceWithHint(
     private val catalog: AndroidAppCatalog,
 ) : Tool by inner, LivePlacementWrapper {
     override val placement = inner as? LayoutPlaceTool
+    override val ownFields get() = inner.ownFields + setOf(AppWindowsTools.FIELD, "unsupported_reason")
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val c = args.content("content")
         val app = c?.content as? PaneContent.App

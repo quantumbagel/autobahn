@@ -46,3 +46,6 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Gone too: the "Where to?" page. Your saved places are still there. Ask Talk to go to one, or let an automation do it. To save or correct
   one, share it from your map app. You can't rename or remove one yet. A route opens in the map window you have open, else in the map app
   that is already guiding, else in Android's default app.
+- Saving a layout by voice under a name you already use now asks before it replaces the old one. A new name saves at once.
+- Asked to reset the layout, the assistant first says what that closes, and waits for a yes.
+- When an app doesn't appear in its window, telling the assistant to try again now starts it again, on the phone and in the car.

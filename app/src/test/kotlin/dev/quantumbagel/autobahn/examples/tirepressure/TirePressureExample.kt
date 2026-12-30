@@ -73,6 +73,8 @@ class TirePressureTool(private val view: () -> VehicleView) : Tool {
     override val params: List<Param> = emptyList()
     override val capability: ToolCapability = ToolCapability.VEHICLE_DATA
     override val sensitivity: Sensitivity = Sensitivity.READ
+    override val ownFields: Set<String> = setOf("value", "unit", "source", "age_ms", "unknown_reason")
+    override val ownMessages: Boolean = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val r = TirePressureReading.from(view(), Locale.ROOT)

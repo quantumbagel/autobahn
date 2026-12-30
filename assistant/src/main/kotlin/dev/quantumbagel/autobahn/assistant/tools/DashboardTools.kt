@@ -36,6 +36,7 @@ class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host
         Param("remove", ParamType.BOOLEAN, "True to unpin it.", required = false),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("app", "pinned")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val app = args.app("app") ?: return ctx.result(this, ResultStatus.REJECTED, "Which app?")
@@ -43,11 +44,12 @@ class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host
         val pinned = host.editor.live.rail.shortcuts.any { it.packageName == app.packageName }
         if (pinned != remove) return ctx.result(
             this, ResultStatus.EMPTY, if (remove) "${app.label} isn't pinned." else "${app.label} is pinned already.",
+            outsideWords = true,
         )
         val op = if (remove) EditOp.UnpinShortcut(RailItem.APP_PREFIX + app.packageName) else EditOp.PinShortcut(app.packageName, app.label)
         return edit(
             ctx, args, op, mapOf("app" to JsonPrimitive(app.packageName), "pinned" to JsonPrimitive(!remove)),
-            done = if (remove) "${app.label} isn't pinned any more" else "${app.label} now comes first in Apps",
+            done = if (remove) "${app.label} isn't pinned any more" else "${app.label} now comes first in Apps", outsideWords = true,
         )
     }
 }
@@ -61,6 +63,7 @@ class RailPositionTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
         Param("edge", ParamType.STRING, "The edge.", allowed = EDGES.keys.toList() + "automatic"),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + "edge"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val edge = args.string("edge")!!.lowercase()
@@ -82,6 +85,7 @@ class ThemeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, 
         Param("mode", ParamType.STRING, "The theme.", allowed = ThemeMode.entries.map { it.name.lowercase() }),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("mode", PREVIOUS_MODE)
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val mode = ThemeMode.entries.first { it.name.equals(args.string("mode"), ignoreCase = true) }
@@ -99,7 +103,9 @@ class ThemeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, 
         )
         val switch = host.modeSwitch() ?: return edit(ctx, args, EditOp.SetTheme(before.theme.copy(mode = mode)), facts, done = done)
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled. Nothing was changed.")
-        switch(mode, ctx.requestId)?.let { return ctx.result(this, ResultStatus.REJECTED, "Not changed. ${sentenceOf(it.reason)}") }
+        switch(mode, ctx.requestId)?.let {
+            return ctx.result(this, ResultStatus.REJECTED, "Not changed. ${sentenceOf(it.reason)}", outsideWords = true)
+        }
         log.replaced(editor, before)
         // On a display whose theme is another's this is no edit, and there is no new revision.
         if (editor.live.revision != before.revision) {
@@ -127,6 +133,8 @@ class ScreenRenameTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
         Param("new_name", ParamType.STRING, "Its new name."),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + "to"
+    override val outsideFields get() = super.outsideFields + "from"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val editor = host.editor
@@ -137,7 +145,7 @@ class ScreenRenameTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
         return edit(
             ctx, args, EditOp.RenameScreen(from, to), mapOf("from" to JsonPrimitive(from), "to" to JsonPrimitive(to)),
             // A saved layout is the same on every display.
-            done = "\"$from\" is now called \"$to\"", display = null,
+            done = "\"$from\" is now called \"$to\"", outsideWords = true, display = null,
         )
     }
 }
@@ -152,6 +160,7 @@ class LayoutDockTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
         Param("edge", ParamType.STRING, "The edge.", allowed = EDGES.keys.toList()),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("pane", "edge")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val (pane, ask) = focusedOrAsk(ctx, args, "pane")
@@ -177,6 +186,7 @@ class LayoutMinimizeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTo
         Param("restore", ParamType.BOOLEAN, "True to bring a minimized pane back.", required = false),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("pane", "restored")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.bool("restore") == true) {

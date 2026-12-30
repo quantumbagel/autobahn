@@ -192,6 +192,9 @@ class AssistantHost(
     private fun editorOn(display: TalkSurfaceKind): ScreenEditor? =
         if (display == TalkSurfaceKind.CAR) controller.carEditor else controller.editor
 
+    /** The layout the assistant changes. */
+    private fun askedEditor(): ScreenEditor? = editorOn(asked) ?: controller.editor
+
     /** Said only while there are two displays to tell apart. */
     private fun displayName(display: TalkSurfaceKind): String? =
         if (controller.carEditor == null) null else displayWords(display)
@@ -290,7 +293,7 @@ class AssistantHost(
     private fun newRuntime(): AssistantRuntime = create(
         editorScope,
         AssistantDeps(
-            editor = { editorOn(asked) ?: controller.editor },
+            editor = ::askedEditor,
             tiles = registry,
             profile = ::activeProfile,
             monitor = monitor,
@@ -300,9 +303,9 @@ class AssistantHost(
             ),
             outcomes = watcher,
             // Home's own focus (the app pane last touched), so "make it smaller" has a pane without a tap on Talk.
-            // No `showAgain`: Home's Retry re-requests an app pane inside HomeController, which the assistant cannot
-            // reach from here, so `layout_recover retry` answers that it is unavailable rather than pretending (F-11).
             focus = { controller.stateOn(asked == TalkSurfaceKind.CAR).value.focusedApp },
+            // Home's own new attempt, in the layout whose edit is awaited again. The session runs on the editor's worker too.
+            showAgain = { pane, _ -> askedEditor()?.let { controller.showAgain(it, pane) } },
             automation = SimpleAutomationHost(
                 { engine }, signals, executor, SyntheticDrives.ALL, place = { DisplayActionExecutor.place(asked) },
                 // Only on the phone's own Talk, with the phone in front: the car display has no keyboard.

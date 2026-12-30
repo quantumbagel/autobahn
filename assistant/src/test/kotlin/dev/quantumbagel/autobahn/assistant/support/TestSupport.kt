@@ -61,10 +61,11 @@ fun TestScope.rig(
     bounds: AppActionBounds = AppActionBounds(),
     initial: ((FakeAppCatalog) -> ScreenDocument)? = null,
     savedPlaces: List<SavedPlace> = emptyList(),
+    corpus: RigCorpus = corpus(),
 ): AssistantRig = AssistantRig(
     now = { 1_000_000L + testScheduler.currentTime },
     scope = backgroundScope,
-    corpus = corpus(),
+    corpus = corpus,
     initialScreen = initial ?: { Screens.row(screen, it) },
     storeDir = storeDir,
     provider = provider,

@@ -45,6 +45,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.fact
+import dev.quantumbagel.autobahn.assistant.tool.plainId
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.screen.HostingMode
@@ -72,6 +73,9 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
         listOf(Param("query", ParamType.STRING, "An app's name, or part of it. Every installed app is searched.", required = false))
     override val capability = ToolCapability.APP_CATALOG
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("can_do", "allowed", "not_listed")
+    override val outsideFields = setOf("label")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val q = args.string("query")?.trim()?.lowercase()?.ifEmpty { null }
@@ -99,7 +103,6 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
                 kind = "app",
                 fields = mapOf("label" to JsonPrimitive(app.label), "can_do" to JsonArray(canDo.map { JsonPrimitive(it) })) +
                         if (allowed.isEmpty()) emptyMap() else mapOf("allowed" to JsonArray(allowed.map { JsonPrimitive(it) })),
-                untrusted = setOf("label"),
                 placeAs = PaneContent.App(app.packageName, ReferenceResolver.bestMode(app), app.label),
             )
         }
@@ -117,7 +120,7 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
 }
 
 private fun playbackJson(p: PlaybackState): JsonElement =
-    obj("status" to p.status.name.lowercase(), "item_id" to p.itemId)
+    obj("status" to p.status.name.lowercase(), "item_id" to p.itemId?.let(::plainId))
 
 /** Searches one app's media catalog and returns the observed items. Never starts playback. */
 class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
@@ -131,6 +134,12 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     )
     override val capability = ToolCapability.MEDIA_CATALOG
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf(
+        "media_kind", "app", "playback_before", "playback_after", "playback_change", "playback_unchanged", "unsupported_reason",
+        "by_name_only", "searched_at_ms",
+    )
+    override val outsideFields = setOf("title", "artist")
+    override val ownMessages = true
 
     override fun assess(args: ToolArgs, ctx: ToolContext) =
         Assessment(app = args.app("app")?.packageName, needsControlGrant = true)
@@ -177,6 +186,7 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
                 verified = false,
                 unverifiedReason = "The app doesn't say what it has. Don't say that anything was found.",
                 selectable = true,
+                outsideWords = true,
                 // The item is only the person's own words, so "play it" can mean it.
             ).copy(pickable = true)
 
@@ -211,7 +221,6 @@ private fun item(it: MediaItem, packageName: String) = ResultItem(
         "media_kind" to JsonPrimitive(it.kind.name.lowercase()),
         "app" to JsonPrimitive(packageName),
     ),
-    untrusted = setOf("title", "artist"),
 )
 
 /**
@@ -230,6 +239,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     )
     override val capability = ToolCapability.MEDIA_CONTROL
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields = setOf("app", "action", "playback_before", "playback_after", "failure")
+    override val ownMessages = true
 
     /** "Next" twice is two skips. */
     override val repeatable = true
@@ -246,6 +257,11 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
                 ConsequenceKind.START_PLAYBACK_UNASKED,
                 if (app == null) "Start playing music." else "Start playing $what in ${app.label}."
             ) else null,
+            noConsequenceBecause = when {
+                unasked -> null
+                action == MediaAction.PLAY -> "The person asked to play."
+                else -> "It doesn't start playback."
+            },
         )
     }
 
@@ -275,7 +291,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
                 else ctx.result(this, ResultStatus.REJECTED, "Nothing is playing. Say it with the app's name.", facts = facts)
 
             is PlayerAnswer.Declined ->
-                ctx.result(this, ResultStatus.UNSUPPORTED, "${answer.app} didn't take that.", facts = facts)
+                ctx.result(this, ResultStatus.UNSUPPORTED, "${answer.app} didn't take that.", facts = facts, outsideWords = true)
 
             PlayerAnswer.Silent -> ctx.result(
                 this, ResultStatus.ERROR, "The last player was asked to go on, and nothing was heard.", facts = facts,
@@ -328,6 +344,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         return ctx.result(
             this, ResultStatus.OK, if (seen) done else "$asked, but $unseen.",
             verified = seen, unverifiedReason = if (seen) null else sentenceOf(unseen), facts = facts,
+            outsideWords = app != null && (action == MediaAction.PLAY || !seen),
         )
     }
 
@@ -419,6 +436,9 @@ class NavigateTool(
     )
     override val capability = ToolCapability.NAVIGATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields = setOf("place_id", "preview", "shown")
+    override val outsideFields = setOf("app")
+    override val ownMessages = true
 
     override fun availability(): Availability =
         if (navigation.available) Availability.Available else Availability.Unavailable("No navigation app is available.")
@@ -426,18 +446,20 @@ class NavigateTool(
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         // Nothing can be started, so there is nothing to ask: execute says why.
         held = lock.away()?.let { ctx.callId to it }
-        if (held != null) return Assessment()
+        if (held != null) return Assessment(noConsequenceBecause = "Behind the phone's lock no route starts.")
         val preview = args.string("mode") == "preview"
         val ref = ref(args)
         val d = if (ref == null) destination(args) else null
         // A ref that is not open goes nowhere, so there is nothing to ask: execute refuses it.
-        val where = if (ref != null) offered[ref] ?: return Assessment()
+        val where = if (ref != null) offered[ref] ?: return Assessment(noConsequenceBecause = "That choice isn't open.")
         else d?.let { listOfNotNull(it.label, it.address?.takeIf { a -> a != it.label }).joinToString(", ") }
-            ?: args.string("place") ?: return Assessment()
+            ?: args.string("place") ?: return Assessment(noConsequenceBecause = "No destination was given.")
         if (!preview && navigation.routeRunning) {
             return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, "End the current route and start navigation to $where."))
         }
-        if (ref == null && NavigationIntent.asked(ctx.userText) && theirs(args, ctx.userText)) return Assessment()
+        if (ref == null && NavigationIntent.asked(ctx.userText) && theirs(args, ctx.userText)) {
+            return Assessment(noConsequenceBecause = "The person asked to go there.")
+        }
         // A preview also opens a navigation app on the phone, chosen by the model: it is asked like a start (F-28).
         val words = if (preview) {
             "Show $where in the navigation app on your phone. No route is started."
@@ -490,7 +512,8 @@ class NavigateTool(
                 ResultStatus.UNAVAILABLE,
                 "Navigation isn't available. ${sentenceOf(r.reason)}",
                 verified = false,
-                unverifiedReason = r.reason
+                unverifiedReason = r.reason,
+                outsideWords = true,
             )
 
             is NavigationResponse.Requested -> ctx.result(
@@ -504,10 +527,11 @@ class NavigateTool(
                 },
                 facts = mapOf(
                     "app" to JsonPrimitive(r.app),
-                    "place_id" to (d?.placeId?.let { JsonPrimitive(it) } ?: JsonNull),
+                    "place_id" to (d?.placeId?.let { JsonPrimitive(plainId(it)) } ?: JsonNull),
                     "preview" to JsonPrimitive(preview),
                     "shown" to JsonPrimitive(r.shown.name.lowercase()),
                 ),
+                outsideWords = true,
             )
         }
     }
@@ -589,6 +613,11 @@ class VehicleReadingTool(
         listOf(Param("signal", ParamType.STRING, "A signal id such as speed, fuel_level, outside_temp, or all."))
     override val capability = ToolCapability.VEHICLE_DATA
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf(
+        "signal", "label", "value", "unit", "source", "trusted_source", "simulated", "age_ms", "freshness", "unknown_reason",
+        "known_signals", "driving_decision", "driving_code", "stale_count",
+    )
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val view = monitor.view()

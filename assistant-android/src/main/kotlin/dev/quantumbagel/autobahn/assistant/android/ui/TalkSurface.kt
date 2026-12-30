@@ -287,6 +287,8 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.DELETE_AUTOMATION, ConsequenceKind.DELETE_CONTENT ->
         R.string.assistant_confirm_delete
 
+    ConsequenceKind.REPLACE_NAMED_SCREEN -> R.string.assistant_confirm_replace
+    ConsequenceKind.RESET_LAYOUT -> R.string.assistant_confirm_reset
     ConsequenceKind.SEND_MESSAGE -> R.string.assistant_confirm_send
     ConsequenceKind.PLACE_CALL -> R.string.assistant_confirm_call
     ConsequenceKind.REMEMBER_PREFERENCE -> R.string.assistant_confirm_remember

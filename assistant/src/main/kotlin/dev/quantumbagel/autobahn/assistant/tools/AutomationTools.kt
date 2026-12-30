@@ -214,6 +214,8 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
     )
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields = setOf("rule_id", "state", "fingerprint", "trigger", "limits")
+    override val ownMessages = true
 
     private class Draft(val rule: AutomationRule, val preview: RulePreview)
 
@@ -319,6 +321,11 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                     "Approve this automation:\n" + it.preview.text()
                 )
             },
+            noConsequenceBecause = when {
+                d == null || d.preview.problems.isNotEmpty() -> "It can't be saved, so there is nothing to approve."
+                host.editorOpen -> "It only opens in the editor, where the person turns it on."
+                else -> null
+            },
         )
     }
 
@@ -341,6 +348,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             return ctx.result(
                 this, ResultStatus.REJECTED,
                 "That automation can't be saved. ${d.preview.problems.joinToString(" ") { sentenceOf(it) }}",
+                outsideWords = true,
             )
         }
         val engine = host.engine
@@ -349,7 +357,8 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             is RuleChange.Invalid -> return ctx.result(
                 this,
                 ResultStatus.REJECTED,
-                "That automation can't be saved. ${c.problems.joinToString(" ") { sentenceOf(it.message) }}"
+                "That automation can't be saved. ${c.problems.joinToString(" ") { sentenceOf(it.message) }}",
+                outsideWords = true,
             )
 
             else -> return ctx.result(this, ResultStatus.REJECTED, "That automation couldn't be saved.")
@@ -381,6 +390,9 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
     override val params = emptyList<Param>()
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("state", "trigger")
+    override val outsideFields = setOf("name", "actions")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val items = host.engine.rules().map { r ->
@@ -393,7 +405,6 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
                     "trigger" to JsonPrimitive(p.trigger),
                     "actions" to JsonArray(p.actions.map { JsonPrimitive(it) }),
                 ),
-                untrusted = setOf("name", "actions"),
             )
         }
         return ctx.result(
@@ -413,6 +424,8 @@ class AutomationExplainTool(private val host: AutomationHost) : Tool {
     override val params = listOf(ruleParam)
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val (rule, ask) = ruleOrAsk(host, args, ctx)
@@ -437,6 +450,8 @@ class AutomationExplainTool(private val host: AutomationHost) : Tool {
                 "last_run_status" to (e.lastRun?.status?.name?.lowercase()?.let { JsonPrimitive(it) }
                     ?: JsonPrimitive("none")),
             ),
+            // How a run went can name the app it was about.
+            outsideWords = !e.lastRun?.detail.isNullOrBlank(),
         )
     }
 }
@@ -447,6 +462,8 @@ class AutomationPauseTool(private val host: AutomationHost) : Tool {
     override val params = listOf(ruleParam, Param("paused", ParamType.BOOLEAN, "True to pause, false to resume."))
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CHANGE
+    override val ownFields = setOf("rule_id", "paused", "saved", "failure")
+    override val ownMessages = true
 
     override fun assess(args: ToolArgs, ctx: ToolContext) = Assessment(driving = Capability.AUTOMATION_EDITING)
 
@@ -475,6 +492,8 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
     override val params = listOf(ruleParam)
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields = setOf("rule_id", "saved", "failure")
+    override val ownMessages = true
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val rule = (findRule(host, args.string("rule"), ctx) as? RuleRef.Found)?.rule
@@ -486,6 +505,7 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
                     "Delete the automation \"${it.name}\"."
                 )
             },
+            noConsequenceBecause = if (rule == null) "It isn't clear which one yet, so nothing is deleted." else null,
         )
     }
 
@@ -544,6 +564,8 @@ class AutomationDryRunTool(private val host: AutomationHost) : Tool {
     override val params = listOf(ruleParam, Param("timeline", ParamType.STRING, "The synthetic timeline's name."))
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf("rule_id", "would_run_count", "held_back_count", "entries")
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val (rule, ask) = ruleOrAsk(host, args, ctx)

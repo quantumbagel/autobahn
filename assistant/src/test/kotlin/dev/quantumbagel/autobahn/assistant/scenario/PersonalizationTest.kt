@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
@@ -9,7 +11,9 @@ import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tools.LayoutResizeTool
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -18,8 +22,10 @@ import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
+import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.SizeClass
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -138,6 +144,70 @@ class PersonalizationTest {
         r.session.submit(UserInput.Typed("save as Commute"))
         assertEquals(listOf(1.0, LayoutResizeTool.SMALLER_FACTOR), weights(r))
         assertEquals(listOf("Commute"), r.editor.namedScreens)
+    }
+
+    @Test
+    fun aSavedLayoutIsReplacedOnlyAfterAYesToThatOneAndThisScreen() = runTest {
+        val save = listOf(step(call("screen_save", "name" to "weekend")), say("All right."))
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED)
+        val provider = ScriptedProvider(save + save + save + step(call("layout_undo")) + say("All right."))
+        val r = rig(screen = listOf("tile:clock", "tile:trip"), provider = provider, confirmations = confirmations)
+        val e = r.editor
+        fun touch(op: EditOp) = assertTrue(
+            e.submit(EditRequest("t${e.live.revision}", EditSource.TOUCH, e.live.revision, op)) is EditResult.Committed,
+        )
+        touch(EditOp.SaveAs("Weekend"))
+        touch(EditOp.SetWeights(emptyList(), listOf(1.0, 2.0)))
+        val saved = e.namedScreenLayouts
+
+        val no = r.session.submit(UserInput.Speech("Save this as weekend"))
+        assertEquals(ResultStatus.DECLINED, no.exec("screen_save").result.status)
+        assertEquals(ConsequenceKind.REPLACE_NAMED_SCREEN, confirmations.asked.single().kind)
+        assertTrue(confirmations.asked.single().whatWillHappen.startsWith("Replace the saved layout \"Weekend\" with what's on screen?"))
+        assertEquals(saved, e.namedScreenLayouts)
+
+        // The screen the question was about is another one by the time of the yes.
+        confirmations.hold = true
+        val late = async { r.session.submit(UserInput.Speech("Save this as weekend")) }
+        settle(1_000)
+        touch(EditOp.SetWeights(emptyList(), listOf(3.0, 1.0)))
+        confirmations.release(ConfirmationAnswer.APPROVED)
+        assertEquals(ResultStatus.REJECTED, late.await().exec("screen_save").result.status)
+        assertEquals(saved, e.namedScreenLayouts)
+
+        confirmations.hold = false
+        confirmations.answer(ConfirmationAnswer.APPROVED)
+        val yes = r.session.submit(UserInput.Speech("Save this as weekend"))
+        assertEquals(ResultStatus.OK, yes.exec("screen_save").result.status)
+        assertEquals(listOf(NamedScreen("Weekend", e.live.layout)), e.namedScreenLayouts)
+
+        val undone = r.session.submit(UserInput.Speech("Undo what you did there, please")).exec("layout_undo").result
+        assertTrue(undone.message, "What \"Weekend\" was before can't come back." in undone.message)
+    }
+
+    @Test
+    fun aResetSaysWhatItClosesAndAsksAndUndoBringsEverySetBack() = runTest {
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.APPROVED)
+        val reset = listOf(step(call("layout_reset")), say("All right."))
+        val provider = ScriptedProvider(reset + reset + step(call("layout_undo")) + say("All right."))
+        val r = rig(screen = start, provider = provider, confirmations = confirmations)
+        val e = r.editor
+        assertTrue(e.submit(EditRequest("s", EditSource.TOUCH, e.live.revision, EditOp.NewSet(PaneContent.Tile("places")))) is EditResult.Committed)
+        assertTrue(e.submit(EditRequest("p", EditSource.TOUCH, e.live.revision, EditOp.PinShortcut("com.example.tunes", "Tunes"))) is EditResult.Committed)
+        val before = e.live
+        assertEquals(1, before.sets.others.size)
+
+        val no = r.session.submit(UserInput.Speech("Even out the windows"))
+        assertEquals(ResultStatus.DECLINED, no.exec("layout_reset").result.status)
+        assertEquals(before, e.live)
+        val asked = confirmations.asked.single()
+        assertEquals(ConsequenceKind.RESET_LAYOUT, asked.kind)
+        for (word in listOf("Every app and set", "pins", "Saved layouts stay", "undo")) assertTrue(word, word in asked.whatWillHappen)
+
+        r.session.submit(UserInput.Speech("Start over with an empty layout"))
+        assertTrue(e.live.sets.others.isEmpty() && e.live.rail.shortcuts.isEmpty())
+        r.session.submit(UserInput.Speech("Undo what you did there, please"))
+        assertTrue(e.live.sameContentAs(before))
     }
 
     @Test

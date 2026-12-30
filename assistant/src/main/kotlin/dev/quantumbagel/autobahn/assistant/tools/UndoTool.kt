@@ -72,6 +72,9 @@ class LayoutUndoTool(
         /** By app; null is the player the person's playback keys are for. */
         val playback = ArrayList<Pair<String?, MediaAction>>()
         val stays = LinkedHashSet<String>()
+
+        /** What there is to say about it names a saved layout. */
+        var named = false
     }
 
     private val requests = ArrayDeque<Request>()
@@ -96,10 +99,13 @@ class LayoutUndoTool(
                 changed.mode = switched.first
                 changed.modeSwitch = switched.second
             }
+            if (result.tool in NAMING) request.named = true
             when (result.tool) {
                 // A name is not part of the screen, so it has an undo of its own.
                 "screen_rename" -> request.renames += result.text("from").orEmpty() to result.text("to").orEmpty()
-                "screen_save" -> request.stays += "The saved layout \"${result.text("name")}\" stays. You can ask me to delete it."
+                "screen_save" -> request.stays +=
+                    if (ScreenSaveTool.REPLACED in result.facts) "What \"${result.text("name")}\" was before can't come back."
+                    else "The saved layout \"${result.text("name")}\" stays. You can ask me to delete it."
                 "screen_delete" -> request.stays += "The deleted layout \"${result.text("name")}\" can't come back."
                 else -> if (switched == null) changed.screen = true
             }
@@ -156,8 +162,9 @@ class LayoutUndoTool(
         var result: ToolResult? = null
         // Names first: the screen before this request may belong to a layout under its old name.
         val any = here.firstOrNull()?.editor ?: host.editor
-        for ((from, to) in request.renames.asReversed()) {
-            val renamed = edit(ctx, NOTHING, EditOp.RenameScreen(to, from), id = "${ctx.requestId}-$from", editor = any, display = null)
+        for ((i, names) in request.renames.asReversed().withIndex()) {
+            val (from, to) = names
+            val renamed = edit(ctx, NOTHING, EditOp.RenameScreen(to, from), id = "${ctx.requestId}-name-$i", editor = any, display = null)
             if (renamed.status == ResultStatus.REJECTED) stays += "\"$to\" keeps its name." else done += "\"$from\" has its name back."
             result = renamed
         }
@@ -188,7 +195,9 @@ class LayoutUndoTool(
             result?.status == ResultStatus.PARTIAL -> "$words ${result.message}"
             else -> words
         }
-        return result?.copy(status = status, message = text) ?: ctx.result(this, status, text)
+        val outsideWords = request.named || result?.outsideWords == true
+        return result?.copy(status = status, message = text, outsideWords = outsideWords)
+            ?: ctx.result(this, status, text, outsideWords = outsideWords)
     }
 
     /** The display still shows what the request left there. A theme that is another display's does not count. */
@@ -248,6 +257,7 @@ class LayoutUndoTool(
 
     private companion object {
         const val MOST_REQUESTS = 20
+        val NAMING = setOf("screen_rename", "screen_save", "screen_delete")
         const val LAST_UNDONE = "The last change to your layout is undone"
         const val MUSIC_STAYS = "The music doesn't go back to what it was."
         const val THEME_STAYS = "The theme stays as it is."

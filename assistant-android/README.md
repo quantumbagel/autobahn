@@ -680,10 +680,10 @@ Also pass `captureAllowed` = "Talk is open on a surface that is on screen", and 
 Home/Back/Talk/Stop. The UI reads only `MaterialTheme`, so inside the app's `AutobahnTheme` it follows day, night and
 high contrast. `AssistantTheme` supplies the same tokens elsewhere.
 
-**What the app passes today:** `focus` (Home's focused app pane), but no `panes` (Home's pane runtime is private to
-`HomeController`) and no `showAgain`. `layout_recover retry` therefore answers that retrying isn't available here
-(Restore works), and `app_action` takes a window's attempt from `AppPaneHosting` (see [Assisted
-control](#assisted-control-shipped-opt-in-off-by-default)).
+**What the app passes today:** `focus` (Home's focused app pane) and `showAgain` (`HomeController.showAgain`: a new
+attempt for a window's app, on the display Talk was last opened on, so "try again" works after an app failed to appear), but no
+`panes` (Home's pane runtime is private to `HomeController`). `app_action` therefore takes a window's attempt from
+`AppPaneHosting` (see [Assisted control](#assisted-control-shipped-opt-in-off-by-default)).
 
 **Adding app tools.** Pass `AssistantDeps(extraTools = listOf(MyTool()))`, a `List<Tool>` of `:assistant`'s `Tool`. They
 join the same registry as the built-ins, so the same gate, declarations and prompt line apply. They're registered only

@@ -61,7 +61,11 @@ sealed interface Availability {
     data class Unavailable(val reason: String) : Availability
 }
 
-/** How much a call can change. Only [CONSEQUENTIAL] calls ask, and they always ask (see [Assessment.consequence]). */
+/**
+ * How much a call can change. A [CONSEQUENTIAL] call names what it would do ([Assessment.consequence]), which the person is
+ * asked about, or says why there is nothing to ask this time ([Assessment.noConsequenceBecause]). The gate refuses one that
+ * does neither.
+ */
 enum class Sensitivity { READ, CHANGE, CONSEQUENTIAL }
 
 /** The kinds of consequential action, for the confirmation sheet and the metrics. */
@@ -73,6 +77,12 @@ enum class ConsequenceKind {
     ALLOW_APP,
     APPROVE_AUTOMATION,
     DELETE_NAMED_SCREEN,
+
+    /** Saving under the name of a saved layout, which loses the old one. */
+    REPLACE_NAMED_SCREEN,
+
+    /** Closing every window and set, and going back to a new install's edge and theme. */
+    RESET_LAYOUT,
     DELETE_AUTOMATION,
     SEND_MESSAGE,
     SPEND_MONEY,
@@ -105,6 +115,11 @@ data class Assessment(
     val readsScreen: Boolean = false,
     val driving: Capability? = null,
     val consequence: Consequence? = null,
+    /**
+     * Why this call of a [Sensitivity.CONSEQUENTIAL] tool has no [consequence]: the person asked for exactly this, or there
+     * is nothing to delete. For whoever reads the code; nobody is shown it.
+     */
+    val noConsequenceBecause: String? = null,
 )
 
 /** A reference resolved by the session. */
@@ -206,8 +221,23 @@ interface Tool {
     val capability: ToolCapability
     val sensitivity: Sensitivity
 
-    /** Item fields a provider may see. Null means all fields. */
-    val disclosedFields: Set<String>? get() = null
+    /**
+     * The item fields and facts that are Autobahn's own words, by name: ids, enum words, counts, times. A provider reads them
+     * as they are. What is neither here nor in [outsideFields] stays on the phone.
+     */
+    val ownFields: Set<String> get() = emptySet()
+
+    /**
+     * The item fields and facts a provider may see that can hold text from outside Autobahn: a page, an app and its name, a
+     * places directory, the car. They go into a data envelope.
+     */
+    val outsideFields: Set<String> get() = emptySet()
+
+    /**
+     * True when this tool's messages are Autobahn's own words, except where a result says otherwise
+     * ([ToolResult.outsideWords]). False (the default) sends all of them as data.
+     */
+    val ownMessages: Boolean get() = false
 
     /** Optional extra sentence for the prompt about how to use this tool. */
     val guidance: String? get() = null
@@ -246,7 +276,8 @@ fun ToolContext.result(
     selectable: Boolean = false,
     select: String? = null,
     clarification: List<Candidate> = emptyList(),
+    outsideWords: Boolean = !tool.ownMessages,
 ): ToolResult = ToolResult(
     newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
-    selectable, select, clarification,
+    selectable, select, clarification, outsideWords = outsideWords,
 )

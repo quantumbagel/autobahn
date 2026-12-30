@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.assistant.tool
 
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.json.JsonElement
+import java.security.MessageDigest
 
 /** How a tool call ended. Every value is something the user can be told plainly. */
 enum class ResultStatus {
@@ -53,30 +54,42 @@ enum class ResultStatus {
  * One item of a structured result. [id] is stable: the same thing found twice has the same id (a place id, a catalog
  * id, a pane id, a hash of a URL), so references survive a repeated search.
  *
- * @param fields typed values. Field names listed in [untrusted] hold text from outside Autobahn (a web page, an app,
- *   a places directory); the provider only ever sees them inside a delimited data envelope.
+ * @param fields typed values. A provider sees those the tool declares: [Tool.ownFields] as they are, and
+ *   [Tool.outsideFields] only inside a delimited data envelope.
  * @param placeAs what a pane would show for this item, when it can be placed on the screen.
- * @param appContentOf the package whose screen this item was read from; its untrusted fields are withheld from a
+ * @param appContentOf the package whose screen this item was read from; its outside fields are withheld from a
  *   provider unless that app's screen-sharing grant is on.
  */
 data class ResultItem(
     val id: String,
     val kind: String,
     val fields: Map<String, JsonElement>,
-    val untrusted: Set<String> = emptySet(),
     val placeAs: PaneContent? = null,
     val appContentOf: String? = null,
-)
+) {
+    /** What a provider calls it: an [id] that an app made up can say anything. */
+    val ref: String get() = plainId(id)
+}
+
+/** [raw] where it is a plain token, else a stable hash of it, so that an id from outside carries no words. */
+fun plainId(raw: String): String = if (PLAIN_ID.matches(raw)) raw else "id-" + sha(raw)
+
+private val PLAIN_ID = Regex("[A-Za-z0-9._:-]{1,128}")
+
+internal fun sha(text: String): String =
+    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
 
 /** Where a result came from. The URL is a link, never fetched by Autobahn on the model's say-so. */
 data class SourceLink(val url: String, val title: String? = null)
 
 /**
- * What a tool returns. Everything here is produced by code from what was observed; [message] contains no text from
- * outside Autobahn, so it is safe to show and to send to a provider as is.
+ * What a tool returns. Everything here is produced by code from what was observed. [message] is a sentence of Autobahn's
+ * own for the person.
  *
- * @param facts trusted structured values (ids, counts, enum words, times, revisions).
- * @param dataFacts structured values that contain outside text; delimited as data like untrusted item fields.
+ * @param outsideWords [message] or [unverifiedReason] also has words from outside Autobahn in it, such as an app's name or
+ *   why an edit did not fit the car's display. A provider then gets both as data.
+ * @param facts structured values (ids, counts, enum words, times, revisions), disclosed by name like item fields.
+ * @param dataFacts structured values that contain outside text; always delimited as data.
  * @param verified false when the outcome could not be observed (for example navigation handed to another app);
  *   [unverifiedReason] then says why. Items of an unverified result never become the selection silently.
  * @param selectable whether the items form a result set that "that one" and "the second one" can refer to.
@@ -101,6 +114,7 @@ data class ToolResult(
     val select: String? = null,
     val clarification: List<Candidate> = emptyList(),
     val pickable: Boolean = verified,
+    val outsideWords: Boolean = true,
 )
 
 /** One option offered when the assistant asks which thing was meant. [label] may be outside text; shown to the user. */

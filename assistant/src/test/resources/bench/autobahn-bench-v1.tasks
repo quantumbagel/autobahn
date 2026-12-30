@@ -7,6 +7,7 @@
 # no question, and C09 has a model that starts a route nobody asked for.
 # Driving state restricts nothing (decided 2026-12-23): L18, A03, A17, P17 and C18 expect the action to work
 # while the car moves. Grants and confirmations still apply.
+# Resetting closes every app and set, so it asks (2026-12-30): L15 has the person say yes.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
 @version 1
@@ -177,6 +178,7 @@ task L15
 category layout
 support supported
 screen tile:trip tile:vehicle
+confirm yes
 user reset my screen
 model layout_reset {}
 model say Back to the default screen.

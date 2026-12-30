@@ -209,7 +209,7 @@ class FakeSavedPlaces(private val kept: List<SavedPlace>, private val navigation
         navigation.navigate(NavDestination(null, kept.first { it.name == name }.name, null, null, null), preview = false)
 }
 
-class FakeNavigation(private val app: String = "Maps") : NavigationPort {
+class FakeNavigation(var app: String = "Maps") : NavigationPort {
     override var available: Boolean = true
     val requests = ArrayList<Pair<NavDestination, Boolean>>()
 

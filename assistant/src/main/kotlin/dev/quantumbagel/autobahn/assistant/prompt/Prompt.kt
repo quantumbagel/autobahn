@@ -8,11 +8,13 @@ import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tool.PHONE
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.plainId
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -61,55 +63,72 @@ object PromptBuilder {
     }
 }
 
-/** What leaves the device for a provider: tool results filtered to declared fields, outside text in data envelopes. */
+/** What leaves the device for a provider: what a tool declares of its results, and outside text in data envelopes only. */
 object Disclosure {
+    /** What the session itself adds to any tool's facts, in its own words. */
+    private val SESSION_FACTS =
+        setOf("unknown_tool", "problem", "stale", "driving_code", "playback_started", "playback_paused", PHONE)
+
     fun forProvider(result: ToolResult, tool: Tool?, permissions: PermissionView): JsonObject {
         val fields = linkedMapOf<String, JsonElement>(
             "result_id" to JsonPrimitive(result.resultId),
             "status" to JsonPrimitive(result.status.name.lowercase()),
             "verified" to JsonPrimitive(result.verified),
             "retrieved_at_ms" to JsonPrimitive(result.retrievedAtMs),
-            "message" to JsonPrimitive(result.message),
         )
-        result.unverifiedReason?.let { fields["unverified_reason"] = JsonPrimitive(it) }
-        if (result.facts.isNotEmpty()) fields["facts"] = JsonObject(result.facts)
-        if (result.items.isNotEmpty()) fields["items"] =
-            JsonArray(result.items.map { item(it, tool?.disclosedFields, permissions) })
-        if (result.dataFacts.isNotEmpty() || result.sources.isNotEmpty()) {
-            val data = linkedMapOf<String, JsonElement>("notice" to JsonPrimitive(DATA_NOTICE))
-            if (result.dataFacts.isNotEmpty()) data["facts"] = JsonObject(result.dataFacts)
-            if (result.sources.isNotEmpty()) {
-                data["sources"] = JsonArray(result.sources.map { s ->
-                    JsonObject(
-                        listOfNotNull(
-                            "url" to JsonPrimitive(s.url),
-                            s.title?.let { "title" to JsonPrimitive(it) }).toMap()
-                    )
-                })
-            }
-            fields["data"] = JsonObject(data)
+        val data = LinkedHashMap<String, JsonElement>()
+        val words = if (result.outsideWords) data else fields
+        words["message"] = JsonPrimitive(result.message)
+        result.unverifiedReason?.let { words["unverified_reason"] = JsonPrimitive(it) }
+        val facts = own(result.facts, tool)
+        if (facts.isNotEmpty()) fields["facts"] = JsonObject(facts)
+        if (result.items.isNotEmpty()) fields["items"] = JsonArray(result.items.map { item(it, tool, permissions) })
+        val outside = outside(result.facts, tool) + result.dataFacts
+        if (outside.isNotEmpty()) data["facts"] = JsonObject(outside)
+        if (result.sources.isNotEmpty()) {
+            data["sources"] = JsonArray(result.sources.map { s ->
+                JsonObject(
+                    listOfNotNull(
+                        "url" to JsonPrimitive(s.url),
+                        s.title?.let { "title" to JsonPrimitive(it) }).toMap()
+                )
+            })
         }
+        if (data.isNotEmpty()) fields["data"] = envelope(data)
         if (result.clarification.isNotEmpty()) {
             fields["candidates"] =
-                JsonArray(result.clarification.map { JsonObject(mapOf("ref" to JsonPrimitive(it.ref))) })
+                JsonArray(result.clarification.map { JsonObject(mapOf("ref" to JsonPrimitive(plainId(it.ref)))) })
         }
         return JsonObject(fields)
     }
 
-    fun item(item: ResultItem, declared: Set<String>?, permissions: PermissionView): JsonObject {
-        val allowed = item.fields.filterKeys { declared == null || it in declared }
-        val trusted = allowed.filterKeys { it !in item.untrusted }
-        val untrusted = allowed.filterKeys { it in item.untrusted }
-        val out = linkedMapOf<String, JsonElement>("id" to JsonPrimitive(item.id), "kind" to JsonPrimitive(item.kind))
-        if (trusted.isNotEmpty()) out["fields"] = JsonObject(trusted)
+    /** The [facts] of a change that took effect in a call that was then cut short. */
+    fun committed(facts: Map<String, JsonElement>, tool: Tool?): Map<String, JsonElement> {
+        val outside = outside(facts, tool)
+        return own(facts, tool) + if (outside.isEmpty()) emptyMap() else mapOf("data" to envelope(outside))
+    }
+
+    fun item(item: ResultItem, tool: Tool?, permissions: PermissionView): JsonObject {
+        val own = own(item.fields, tool)
+        val outside = outside(item.fields, tool)
+        val out = linkedMapOf<String, JsonElement>("id" to JsonPrimitive(item.ref), "kind" to JsonPrimitive(item.kind))
+        if (own.isNotEmpty()) out["fields"] = JsonObject(own)
         val withheld = item.appContentOf?.let { !permissions.shareGranted(it) } == true
         if (withheld) {
             out["withheld"] = JsonPrimitive("screen contents of ${item.appContentOf} are not shared with the provider")
-        } else if (untrusted.isNotEmpty()) {
-            out["data"] = JsonObject(untrusted + ("notice" to JsonPrimitive(DATA_NOTICE)))
+        } else if (outside.isNotEmpty()) {
+            out["data"] = envelope(outside)
         }
         return JsonObject(out)
     }
+
+    private fun own(values: Map<String, JsonElement>, tool: Tool?) =
+        values.filterKeys { it in SESSION_FACTS || tool != null && it in tool.ownFields && it !in tool.outsideFields }
+
+    private fun outside(values: Map<String, JsonElement>, tool: Tool?) =
+        values.filterKeys { tool != null && it in tool.outsideFields }
+
+    private fun envelope(data: Map<String, JsonElement>) = JsonObject(data + ("notice" to JsonPrimitive(DATA_NOTICE)))
 
     /** The context message: the date and time, the live screen, the selection and kept preferences, as data. */
     fun context(
@@ -156,7 +175,7 @@ object Disclosure {
                     "items" to JsonArray(set.items.map {
                         JsonObject(
                             mapOf(
-                                "id" to JsonPrimitive(it.id),
+                                "id" to JsonPrimitive(it.ref),
                                 "label" to JsonPrimitive(ReferenceResolver.label(it))
                             )
                         )
@@ -168,7 +187,7 @@ object Disclosure {
             is Selection.Item -> JsonObject(
                 mapOf(
                     "result_id" to JsonPrimitive(s.resultId),
-                    "item_id" to JsonPrimitive(s.itemId)
+                    "item_id" to JsonPrimitive(plainId(s.itemId))
                 )
             )
 

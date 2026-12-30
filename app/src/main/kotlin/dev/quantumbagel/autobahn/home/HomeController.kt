@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.headless.HeadlessDashboard
 import dev.quantumbagel.autobahn.core.headless.TapResult
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
+import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -849,6 +850,16 @@ class HomeController(
         sync()
         report(appPanes.awaiting(requestId, apps, displayOf(editor)))
         return true
+    }
+
+    /**
+     * A new attempt for the app in [pane] of [editor]'s layout, for an edit the assistant awaits once more: then
+     * [awaitAppPanes] reports how it went. An app that came after that edit had given up on it goes on as it is. Call on the
+     * editor's worker.
+     */
+    fun showAgain(editor: ScreenEditor, pane: PaneId) {
+        val on = displayOf(editor)
+        if (appPanes.slots(on)[pane]?.state != PaneState.INTERACTIVE && appPanes.again(pane, on)) publishApps()
     }
 
     /** Saved, but an app did not appear: say so, with Retry and Restore. */

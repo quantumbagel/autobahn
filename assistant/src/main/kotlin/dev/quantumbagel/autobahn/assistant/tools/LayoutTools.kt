@@ -33,7 +33,9 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.RecoveryAction
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -76,6 +78,11 @@ class LayoutRecoveryLog {
 abstract class LayoutTool(protected val host: DashboardHost, protected val log: LayoutRecoveryLog) : Tool {
     override val capability: ToolCapability get() = ToolCapability.LAYOUT
     override val sensitivity: Sensitivity get() = Sensitivity.CHANGE
+    override val ownFields: Set<String> get() = EDIT_FACTS
+
+    /** Why something didn't fit or appear names windows by their apps, and the car's display as the car calls it. */
+    override val outsideFields: Set<String> get() = setOf("reason", "problems", "failures")
+    override val ownMessages: Boolean get() = true
 
     protected open val baseRevisionParam = Param(
         "base_revision", ParamType.INTEGER,
@@ -92,6 +99,8 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
         confirmed: Boolean = false,
         /** What to say when it worked, without the full stop: which display it was follows. Null: that the layout changed. */
         done: String? = null,
+        /** [done] names an app or a saved layout. */
+        outsideWords: Boolean = false,
         /** Another one than the call's own where one call makes several edits ([LayoutUndoTool]). */
         id: String = ctx.requestId,
         /** The display to change, and its name: the one asked from, except for an undo of what was asked on another. */
@@ -118,6 +127,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                     "reason" to JsonPrimitive(r.reason),
                     "problems" to JsonArray(r.problems.map { JsonPrimitive(it.detail) }),
                 ),
+                outsideWords = true,
             )
 
             is EditResult.Committed -> {
@@ -157,6 +167,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                     return ctx.result(
                         this, ResultStatus.OK, "${onDisplay(done ?: "Layout changed")}. ${away.todo} to see $apps.",
                         facts = facts + away.fact(),
+                        outsideWords = outsideWords,
                     )
                 }
                 facts["outcome"] = JsonPrimitive(
@@ -184,6 +195,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                         (if (display == null) "Your layout changed" else changed) + ", but ${windows(outcome.failures.size)} didn't appear. " +
                                 outcome.failures.joinToString(" ") { sentenceOf(it.reason) } + " You can try again or put it back.",
                         facts = facts,
+                        outsideWords = true,
                     )
 
                     is EditOutcome.Pending -> ctx.result(
@@ -200,6 +212,7 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
                         ResultStatus.OK,
                         onDisplay(done ?: "Layout changed") + if (hidden) ". One of its windows was minimized since." else ".",
                         facts = facts,
+                        outsideWords = outsideWords,
                     )
                 }
             }
@@ -221,10 +234,31 @@ abstract class LayoutTool(protected val host: DashboardHost, protected val log: 
         )
     }
 
-    private companion object {
+    protected companion object {
         /** Long enough to hand the windows over, and no wait to speak of. */
         const val GLANCE_MS = 100L
+
+        /** What every edit's result says; each tool adds the facts of its own. */
+        val EDIT_FACTS = setOf(
+            "request_id", "stage", "revision", "previous_revision", "temporary", "display", "affected_panes", "new_panes",
+            "outcome", "recovery",
+        )
     }
+}
+
+/** What a tool's `assess` found for each call, for its `execute`. Bounded: a call that is declined never gets there. */
+private class Assessed<T : Any> {
+    private val byCall = object : LinkedHashMap<String, T>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean = size > 64
+    }
+
+    @Synchronized
+    fun put(ctx: ToolContext, found: T?) {
+        if (found != null) byCall[ctx.callId] = found else byCall.remove(ctx.callId)
+    }
+
+    @Synchronized
+    fun take(ctx: ToolContext): T? = byCall.remove(ctx.callId)
 }
 
 class LayoutDescribeTool(private val host: DashboardHost) : Tool {
@@ -234,6 +268,14 @@ class LayoutDescribeTool(private val host: DashboardHost) : Tool {
     override val params = emptyList<Param>()
     override val capability = ToolCapability.LAYOUT
     override val sensitivity = Sensitivity.READ
+    override val ownFields = setOf(
+        "pane", "content", "x_dp", "y_dp", "width_dp", "height_dp", "weight", "focused", "visible", "minimized", "display",
+        "revision", "size_class", "shape", "fullscreen", "unsaved_changes", "rail_edge", "theme",
+    )
+
+    /** A saved layout can be named after its apps, or have come with an imported file. */
+    override val outsideFields = setOf("label", "active_screen", "named_screens", "pinned_apps")
+    override val ownMessages = true
     override val latestOnly = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -255,7 +297,6 @@ class LayoutDescribeTool(private val host: DashboardHost) : Tool {
                     "visible" to JsonPrimitive(p.visible),
                     "minimized" to JsonPrimitive(p.minimized),
                 ),
-                untrusted = setOf("label"),
             )
         }
         val shown = v.shownPanes.size
@@ -317,6 +358,7 @@ class LayoutPlaceTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
         ),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("content", "restored")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val content =
@@ -366,6 +408,7 @@ class LayoutResizeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
         Param("direction", ParamType.STRING, "Bigger or smaller.", ref = RefKind.SIZE_STEP),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("pane", "weight_before", "weight_after", "step_factor")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val (pane, ask) = focusedOrAsk(ctx, args, "pane")
@@ -412,6 +455,7 @@ class LayoutSwapTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
         Param("second", ParamType.STRING, "The other pane.", required = false, ref = RefKind.PANE),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + setOf("first", "second")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val first = args.pane("first") ?: return ctx.result(this, ResultStatus.REJECTED, "Which window?")
@@ -437,6 +481,7 @@ class LayoutCloseTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
     override val description = "Close a pane (the last pane is emptied instead)."
     override val params =
         listOf(Param("pane", ParamType.STRING, "The pane to close.", ref = RefKind.PANE), baseRevisionParam)
+    override val ownFields get() = EDIT_FACTS + "pane"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val pane = args.pane("pane") ?: return ctx.result(this, ResultStatus.REJECTED, "Which window?")
@@ -452,6 +497,7 @@ class LayoutFullscreenTool(host: DashboardHost, log: LayoutRecoveryLog) : Layout
         Param("restore", ParamType.BOOLEAN, "True to leave full screen.", required = false),
         baseRevisionParam,
     )
+    override val ownFields get() = EDIT_FACTS + "pane"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.bool("restore") == true) return edit(ctx, args, EditOp.ExitFullscreen)
@@ -461,19 +507,61 @@ class LayoutFullscreenTool(host: DashboardHost, log: LayoutRecoveryLog) : Layout
     }
 }
 
+/**
+ * Saves what is on screen under a name. A new name loses nothing. Under a taken one [EditOp.SaveAs] loses the old layout for
+ * good, and Undo can't bring it back, so that is a consequence for the gate to have confirmed. [execute] then replaces only
+ * the layout that was named there, with the screen it was about.
+ */
 class ScreenSaveTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_save"
-    override val description = "Save the current layout as a named screen."
+    override val description = "Save the current layout as a named screen (asks before it replaces a saved one)."
     override val params = listOf(Param("name", ParamType.STRING, "The screen's name."), baseRevisionParam)
+    override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields get() = EDIT_FACTS + setOf("name", REPLACED)
 
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult =
-        edit(ctx, args, EditOp.SaveAs(args.string("name")!!), mapOf("name" to JsonPrimitive(args.string("name")!!)))
+    private class Save(val layout: ScreenLayout, val replaces: NamedScreen?)
+
+    private val assessed = Assessed<Save>()
+
+    private fun saved(args: ToolArgs): NamedScreen? =
+        args.string("name")?.let { wanted -> host.editor.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, wanted) } }
+
+    override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        val old = saved(args)
+        assessed.put(ctx, Save(host.editor.live.layout, old))
+        if (old == null) return Assessment(noConsequenceBecause = "No saved layout has that name, so nothing is lost.")
+        return Assessment(
+            consequence = Consequence(
+                ConsequenceKind.REPLACE_NAMED_SCREEN,
+                "Replace the saved layout \"${old.name}\" with what's on screen? The old one can't be brought back.",
+            ),
+        )
+    }
+
+    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        val save = assessed.take(ctx)
+        val old = saved(args)
+        if (old != null && (save == null || old != save.replaces || host.editor.live.layout != save.layout)) {
+            val changed = if (old != save?.replaces) "The saved layout \"${old.name}\" is not the one it was" else "What's on screen changed"
+            return ctx.result(this, ResultStatus.REJECTED, "Nothing was saved. $changed. Ask again to replace it.")
+        }
+        // Under the name it has: how a word was heard is no reason to write it differently.
+        val name = old?.name ?: args.string("name")!!
+        val facts = mapOf("name" to JsonPrimitive(name))
+        return edit(ctx, args, EditOp.SaveAs(name), if (old == null) facts else facts + (REPLACED to JsonPrimitive(true)))
+    }
+
+    companion object {
+        /** The layout that had the name before is gone, which an undo has to say. */
+        const val REPLACED: String = "replaced"
+    }
 }
 
 class ScreenSwitchTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_switch"
     override val description = "Switch to a saved screen by name."
     override val params = listOf(Param("name", ParamType.STRING, "The saved screen's name."), baseRevisionParam)
+    override val ownFields get() = EDIT_FACTS + "name"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult =
         edit(ctx, args, EditOp.SwitchTo(args.string("name")!!), mapOf("name" to JsonPrimitive(args.string("name")!!)))
@@ -495,12 +583,16 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
     override val params = listOf(Param("name", ParamType.STRING, "The saved screen's name."))
     override val capability = ToolCapability.LAYOUT
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields get() = deleter?.ownFields.orEmpty()
+    override val outsideFields get() = deleter?.outsideFields.orEmpty()
+    override val ownMessages = true
 
     /** The edit plumbing (revision, outcome, facts) is [LayoutTool]'s; this is the same tool, seen as one. */
     private class Deleter(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
         override val name = "screen_delete"
         override val description = ""
         override val params = emptyList<Param>()
+        override val ownFields get() = EDIT_FACTS + "name"
 
         override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult =
             throw UnsupportedOperationException("only delete() is used")
@@ -512,13 +604,10 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
     private val deleter: Deleter? = host?.let { Deleter(it, log) }
 
     /**
-     * The saved screen each call's confirmation named, by call id (the gate confirms what [assess] found). [execute]
-     * deletes only that screen: one saved under the name between the two is refused, never deleted
-     * unconfirmed. Bounded: a call that is declined never reaches [execute].
+     * The saved screen each call's confirmation named (the gate confirms what [assess] found). [execute] deletes only that
+     * screen: one saved under the name between the two is refused, never deleted unconfirmed.
      */
-    private val confirmedScreens = object : LinkedHashMap<String, String>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 64
-    }
+    private val confirmedScreens = Assessed<String>()
 
     override fun availability(): Availability =
         if (deleter != null) Availability.Available
@@ -527,9 +616,7 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val saved = args.string("name")
             ?.let { wanted -> host?.editor?.namedScreens?.firstOrNull { ScreenNames.same(it, wanted) } }
-        synchronized(confirmedScreens) {
-            if (saved != null) confirmedScreens[ctx.callId] = saved else confirmedScreens.remove(ctx.callId)
-        }
+        confirmedScreens.put(ctx, saved)
         return Assessment(
             driving = Capability.DETAILED_LAYOUT_EDITING,
             consequence = saved?.let {
@@ -538,6 +625,7 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
                     "Delete the saved layout \"$it\". This can't be undone.",
                 )
             },
+            noConsequenceBecause = if (saved == null) "No saved layout has that name, so there is nothing to delete." else null,
         )
     }
 
@@ -548,7 +636,7 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
             "Deleting a saved layout isn't available here."
         )
         val name = args.string("name")!!
-        val asked = synchronized(confirmedScreens) { confirmedScreens.remove(ctx.callId) }
+        val asked = confirmedScreens.take(ctx)
         val now = host?.editor?.namedScreens?.firstOrNull { ScreenNames.same(it, name) }
         // No saved screen now: `:core` refuses the delete with its own reason, as before.
         if (now != null && (asked == null || !ScreenNames.same(asked, now))) {
@@ -562,10 +650,29 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
     }
 }
 
+/**
+ * [EditOp.Reset] on the display asked from: the document of a new install in place of this one, so also without the other
+ * sets, the apps that are open in none, and the pins. Only the saved layouts are not part of it. One Undo brings all of it back.
+ */
 class LayoutResetTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_reset"
-    override val description = "Reset the screen to the default layout (can be undone)."
+    override val description =
+        "Start over: close every app and set on this display, remove all pins, and put the edge and theme back as in a new installation (asks first, can be undone). Only when the person wants everything gone. Not for evening out, tidying or resizing windows, and not for going back a step."
     override val params = listOf(baseRevisionParam)
+    override val sensitivity = Sensitivity.CONSEQUENTIAL
+
+    override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        val where = host.display()?.let { " on $it" }.orEmpty()
+        // A car's display has the phone's colors, which no edit there changes.
+        val back = if (host.editor.ownsTheme) "the edge and the look go" else "the edge goes"
+        return Assessment(
+            consequence = Consequence(
+                ConsequenceKind.RESET_LAYOUT,
+                "Reset the layout$where? Every app and set closes, your pins are removed, and $back back to how a new " +
+                        "installation starts. Saved layouts stay. You can undo this.",
+            ),
+        )
+    }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = edit(ctx, args, EditOp.Reset)
 }
@@ -584,6 +691,7 @@ class LayoutRecoverTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutToo
             required = false
         ),
     )
+    override val ownFields get() = EDIT_FACTS + setOf("unsupported_reason", "retried", "restored_from")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val failedId = args.string("request_id") ?: log.lastFailedRequest
@@ -631,7 +739,8 @@ class LayoutRecoverTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutToo
                             " "
                         ) { sentenceOf(it.reason) }
                     }",
-                    facts = facts
+                    facts = facts,
+                    outsideWords = true,
                 )
 
                 else -> ctx.result(

@@ -739,7 +739,7 @@ class AssistantSession(
                         if (failure.kind == FailureKind.TIMEOUT) TurnStatus.TIMED_OUT else TurnStatus.PROVIDER_FAILED
                     return finish(task, status, reply.toString(), started, failure = failure)
                 }
-                val recorded = if (response.calls.isEmpty()) groundedReply(task, response.text)
+                val recorded = if (response.calls.isEmpty()) groundedReply(task, response.text, toProvider = true)
                 else if (task.hasRefusal() || task.requestsPage) "" else response.text
                 history += ModelMessage.Assistant(recorded, response.calls)
                 if (response.calls.isEmpty()) {
@@ -954,7 +954,7 @@ class AssistantSession(
         }
         val words = groundedReply(task, last.text)
         task.lastWords = words
-        history += ModelMessage.Assistant(words)
+        history += ModelMessage.Assistant(groundedReply(task, last.text, toProvider = true))
         return finish(task, TurnStatus.BOUNDED, words, started)
     }
 
@@ -993,12 +993,17 @@ class AssistantSession(
 
     // The compact surface and TTS do not read the action report. A model saying “done” after a refusal
     // must not override observed outcomes, including the successful part of a combined request.
-    private fun groundedReply(task: Task, reply: String): String {
+    // [toProvider]: as it goes into the history, which is no data envelope, so without a message's outside words.
+    private fun groundedReply(task: Task, reply: String, toProvider: Boolean = false): String {
         if (task.missingPage()) return PlainResults.UNVERIFIED_PAGE
         if (!task.hasRefusal()) return reply
         val results = task.executions.map { it.result }
         val messages = results.sortedBy { it.status !in REFUSALS }.map {
-            if (it.status == ResultStatus.DECLINED && results.size > 1) "One action was not confirmed." else it.message
+            when {
+                it.status == ResultStatus.DECLINED && results.size > 1 -> "One action was not confirmed."
+                toProvider && it.outsideWords -> PlainResults.of(it)
+                else -> it.message
+            }
         }
         return messages.distinct().take(3).joinToString(" ").take(600)
     }
@@ -1057,7 +1062,7 @@ class AssistantSession(
                 JsonObject(mapOf("status" to JsonPrimitive("cancelled"), "message" to JsonPrimitive(why)))
             } else {
                 JsonObject(
-                    done.third + mapOf(
+                    Disclosure.committed(done.third, registry[name]) + mapOf(
                         "status" to JsonPrimitive("committed"),
                         "message" to JsonPrimitive(
                             "${done.second} The task then ended ($why) before the outcome was observed; " +
@@ -1307,7 +1312,10 @@ class AssistantSession(
 
                 is Resolution.NeedsClarification -> return ToolExecution(
                     call.id, tool.name, args,
-                    ctx.plain(tool.name, ResultStatus.NEEDS_CLARIFICATION, r.question, r.candidates, r.stale),
+                    ctx.plain(
+                        tool.name, ResultStatus.NEEDS_CLARIFICATION, r.question, r.candidates, r.stale,
+                        outsideWords = r.outsideWords,
+                    ),
                 )
 
                 is Resolution.Invalid -> return ToolExecution(
@@ -1458,6 +1466,7 @@ class AssistantSession(
             stale: Boolean = false,
             drivingCode: String? = null,
             facts: Map<String, JsonElement> = emptyMap(),
+            outsideWords: Boolean = false,
         ): ToolResult = ToolResult(
             newResultId(), tool, status, message, nowMs, verified = status != ResultStatus.ERROR,
             facts = buildMap {
@@ -1466,6 +1475,7 @@ class AssistantSession(
                 if (drivingCode != null) put("driving_code", JsonPrimitive(drivingCode))
             },
             clarification = candidates,
+            outsideWords = outsideWords,
         )
     }
 

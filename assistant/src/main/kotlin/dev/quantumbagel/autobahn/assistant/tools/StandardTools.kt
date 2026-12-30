@@ -46,6 +46,8 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
     )
     override val capability = ToolCapability.MEMORY
     override val sensitivity = Sensitivity.CONSEQUENTIAL
+    override val ownFields = setOf("key")
+    override val ownMessages = true
 
     override fun assess(args: ToolArgs, ctx: ToolContext) = Assessment(
         consequence = Consequence(
@@ -73,6 +75,7 @@ class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val params = listOf(Param("key", ParamType.STRING, "The preference's name."))
     override val capability = ToolCapability.MEMORY
     override val sensitivity = Sensitivity.CHANGE
+    override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val key = runCatching { LongTermMemory.normalizeKey(args.string("key")!!) }.getOrNull()

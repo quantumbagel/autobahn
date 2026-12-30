@@ -126,6 +126,12 @@ class AppActionTool(
     )
     override val capability = ToolCapability.APP_CONTROL
     override val sensitivity = Sensitivity.CHANGE
+    override val ownFields = setOf(
+        "role", "actions", "needs_confirmation", "behind", "run_id", "pane", "pane_generation", "app", "steps",
+        "observed_successes", "cost_used", "cost_budget", "screen_shared", "ended", "detail", "unsupported_reason",
+    )
+    override val outsideFields = setOf("label")
+    override val ownMessages = true
 
     /** Identical steps are legitimate (scroll twice); [AppActionBounds.maxIdenticalRepeats] bounds them. */
     override val repeatable = true
@@ -396,6 +402,7 @@ class AppActionTool(
             return null to ctx.result(
                 this, ResultStatus.UNSUPPORTED, "I can't operate ${host.label(app)} here. ${sentenceOf(u.reason)}",
                 facts = mapOf("app" to JsonPrimitive(app.packageName), "unsupported_reason" to JsonPrimitive(u.reason)),
+                outsideWords = true,
             )
         }
         val runtime = host.panes
@@ -412,6 +419,7 @@ class AppActionTool(
             ResultStatus.REJECTED,
             if (app.mode == HostingMode.EMBEDDED) "${host.label(app)} isn't in front in its window."
             else "${host.label(app)} isn't open in front on your phone.",
+            outsideWords = true,
         )
         val r = Run("run-${++runs}", PaneBinding(pane, generation, token, app.packageName), clock.nowMillis())
         run = r
@@ -466,7 +474,7 @@ class AppActionTool(
             )
             if (n.behind) fields["behind"] = JsonPrimitive(true)
             if (share && n.label != null) fields["label"] = JsonPrimitive(n.label)
-            ResultItem(n.id, "ui_node", fields, untrusted = setOf("label"), appContentOf = r.binding.packageName)
+            ResultItem(n.id, "ui_node", fields, appContentOf = r.binding.packageName)
         }
         val withheld = if (share) "" else " I can't read the app's text because screen sharing is off for it."
         return ctx.result(

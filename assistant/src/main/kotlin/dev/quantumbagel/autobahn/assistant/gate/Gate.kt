@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -129,7 +130,7 @@ enum class GateStage {
     /** The per-app control grant, when the call operates an app. */
     APP_PERMISSION,
 
-    /** A consequential call was confirmed by the person through the confirmation port. */
+    /** A consequential call named what it would do, and the person confirmed that through the confirmation port. */
     CONFIRMATION,
 }
 
@@ -251,6 +252,15 @@ class Gate(
 
     suspend fun check(tool: Tool, assessment: Assessment, localWorkflow: Boolean = false): GateVerdict {
         unavailable(tool)?.let { return it }
+        // A mistake in the tool, found before anybody is asked anything: without the words there is no fair question.
+        if (tool.sensitivity == Sensitivity.CONSEQUENTIAL && assessment.consequence == null &&
+            assessment.noConsequenceBecause == null
+        ) {
+            return blocked(
+                GateStage.CONFIRMATION, ResultStatus.UNSUPPORTED,
+                "I can't tell you what that would do, so I didn't do it.",
+            )
+        }
         // Local replay never asks to regain a revoked grant or to share anything with a model.
         notAllowed(assessment)?.let { app ->
             if (localWorkflow) return refusal("This workflow needs permission to control the app. Nothing was done there.")

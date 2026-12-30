@@ -82,15 +82,19 @@ disclosure filter are all derived from its properties.
 1. Implement `Tool` (`assistant/src/main/kotlin/dev/quantumbagel/autobahn/assistant/tool/Tool.kt`): `name`
    (`[a-z][a-z0-9_]*`, unique), `description`, `params` (use `RefKind` for arguments that refer to earlier results),
    `capability`, `sensitivity`, and `execute` returning a `ToolResult`. Optional: `assess` for the app, grant, driving
-   and consequence of a call, `availability`, `disclosedFields`, `guidance`, `repeatable`.
+   and consequence of a call, `availability`, `guidance`, `repeatable`.
+   Declare the item fields and facts a provider may see: `ownFields` (Autobahn's own ids, enum words, counts, times) and
+   `outsideFields` (anything that can hold text from elsewhere, sent as data). The rest isn't sent. Set `ownMessages` if your
+   messages are only ever your own words.
 2. Register it where the registry is built: `StandardTools.registry(...).with(MyTool())`. In the shipped app, return it
    from an `AutobahnExtension`'s `tools`; the container passes them to `AssistantDeps.extraTools`, and
    `:assistant-android` registers them with the built-ins only while the assistant is on. A name that collides with a
    built-in tool, or an invalid tool, is refused when the deps are built.
 
-Consequential calls go through the gate's confirmation. Submit layout changes to `:core` as `EditRequest`s with the call's
-request id, so `:core` runs its own checks and never applies a call twice. Treat outside text as untrusted data: put it in
-the result's `data` fields, never in instructions.
+Consequential calls go through the gate's confirmation. A `CONSEQUENTIAL` tool's `assess` returns the `consequence` to ask
+about, or says in `noConsequenceBecause` why this call has none; the gate refuses a call that does neither. Submit layout changes
+to `:core` as `EditRequest`s with the call's request id, so `:core` runs its own checks and never applies a call twice. Treat
+outside text as untrusted data: declare it in `outsideFields` or put it in `dataFacts`, never in instructions.
 
 **Tests.** `ExtensibilityTest` in `:assistant` registers `TripCostTool`, an example that lives only in the test sources,
 without editing `AssistantSession` or `PromptBuilder`:

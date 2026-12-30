@@ -155,6 +155,9 @@ simulation or parked.
 - Verify effects before reporting success. Ask before consequential actions. Leave passwords, payments and permission
   dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.
+- Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
+  unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;
+  the gate refuses anything else.
 - One microphone owner at a time. Never silently reopen capture. Stop cancels work; End also ends capture and clears
   transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
