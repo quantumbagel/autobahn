@@ -388,24 +388,33 @@ internal class BannerSlot(
             val claim = pending[this] ?: return false
             val valid = runCatching { !blocked.value && claim.valid() }.getOrDefault(false)
             // Check identity *after* Binder calls: removal or revocation may have raced the check.
-            return pending.remove(this, claim) && valid && claim.send(display)
+            val opened = pending.remove(this, claim) && valid && claim.send(display)
+            if (opened) scope.launch { if (entries[claim.key]?.banner?.open === this@Deferred) drop(claim.key) }
+            return opened
         }
     }
 
-    /** Claim before handing off to the asynchronous host. No display is required to stay attached. */
+    /**
+     * Claim before handing off to the asynchronous host. No display is required to stay attached. The notification stays in the
+     * list, as seen, until it was opened: one that can't be opened is there for later. Null while it is on its way already.
+     */
     fun consume(banner: HomeBanner, fromHistory: Boolean = false, allowed: () -> Boolean = { true }): HomeBanner? {
         if ((!fromHistory && current.value !== banner) || !canAct(banner) || !allowed()) return null
         val (key, entry) = find(banner) ?: return null
         val action = entry.open ?: return null
         val token = banner.open ?: return null
+        if (pending.containsKey(token)) return null
         val valid = entry.valid
-        drop(key)
+        if (key == activeKey) hide()
+        release(key)
+        entry.unread = false
+        publish()
         if (pending.size >= LIMIT) pending.keys.firstOrNull()?.let { pending.remove(it) }
-        pending[token] = Pending(key, banner.packageName, { allowed() && valid() }, action)
-        // The timer captures only an opaque token, never the notification key or action.
+        val claim = Pending(key, banner.packageName, { allowed() && valid() }, action)
+        pending[token] = claim
         scope.launch {
             delay(30_000L)
-            pending.remove(token)
+            pending.remove(token, claim)
         }
         // The launcher needs no notification content, just the package and one-use capability.
         return HomeBanner(banner.packageName, null, null, token)

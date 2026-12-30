@@ -9,6 +9,8 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpResponse
+import dev.quantumbagel.autobahn.banners.BannerSlot
+import dev.quantumbagel.autobahn.banners.BannerTarget
 import dev.quantumbagel.autobahn.car.CarProjectionConfig
 import dev.quantumbagel.autobahn.car.service.LinkSignals
 import dev.quantumbagel.autobahn.car.service.ProjectionState
@@ -35,9 +37,12 @@ import dev.quantumbagel.autobahn.headunit.SensorTimeline
 import dev.quantumbagel.autobahn.headunit.SimIdentity
 import dev.quantumbagel.autobahn.headunit.SimStage
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
+import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.Storage
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.link.MonotonicClock
@@ -53,13 +58,22 @@ import dev.quantumbagel.autobahn.link.testing.TestingOnly
 import dev.quantumbagel.autobahn.link.testing.ThrowawayIdentity
 import dev.quantumbagel.autobahn.link.transport.LinkTransport
 import dev.quantumbagel.autobahn.link.transport.MemoryLink
+import dev.quantumbagel.autobahn.panes.AppPanePresenter
+import dev.quantumbagel.autobahn.panes.AppPaneShow
 import dev.quantumbagel.autobahn.panes.AppPaneSlot
+import dev.quantumbagel.autobahn.panes.CoverAction
+import dev.quantumbagel.autobahn.panes.WindowCovers
+import dev.quantumbagel.autobahn.panes.WindowSituation
 import dev.quantumbagel.autobahn.talk.RigPhone
 import dev.quantumbagel.autobahn.talk.TalkRig
+import dev.quantumbagel.autobahn.ui.openChoices
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.day.DayEvents
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
+import dev.quantumbagel.autobahn.windows.LostReason
+import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
+import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -269,9 +283,67 @@ class ProductTest {
         val told = app.talk.runtime.talk.value.entries.last() as ConversationEntry.Reply
         assertEquals("You hadn't answered yet, so that wasn't done.", told.text)
     }
+
+    /** The phone is put away in the car, so nothing there may open on its screen: no window's button, no app, no notification. */
+    @Test
+    fun nothingPressedInTheCarOpensAnythingOnThePhone() = runTest {
+        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val opened = mutableListOf<HomeEffect>()
+        backgroundScope.launch { app.home.controller.effects.collect { opened += it } }
+        app.plugIn()
+        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
+        app.after(100)
+        app.musicIs(HostState.Failed("gone"))
+
+        // Whatever a window has to say instead of its app, it can be closed there.
+        val window = AppPanePresenter.render(PaneId("p1"), MUSIC, "Music", app.home.onCar.appContext(onPhone = false), true)
+        val says = listOf(
+            window, window.copy(protected = true), window.copy(failed = false, protected = true),
+            window.copy(failure = PaneFailure.PROTECTED), window.copy(failure = PaneFailure.ASKS_FIRST),
+        ).map { WindowCovers.of(it, WindowSituation(ModeState.On("1", emptySet()), onPhone = false)) } +
+                listOf(ModeState.Off, ModeState.Lost(LostReason.CompanionStopped("ended")), ModeState.Unsupported("old")).map {
+                    WindowCovers.of(window.copy(show = AppPaneShow.OFF), WindowSituation(it, onPhone = false))
+                }
+        for (cover in says) {
+            val buttons = listOfNotNull(cover!!.action, cover.secondAction)
+            assertTrue("$cover", CoverAction.CLOSE in buttons && (buttons - CAR_BUTTONS).isEmpty())
+        }
+        for (action in AppPaneAction.entries - AppPaneAction.CLOSE) app.home.sendOnCar(SurfaceIntent.AppPaneButton(PaneId("p1"), action))
+        app.after(100)
+
+        app.home.send(AppPaneIntent.Mode(false))
+        app.home.sendOnCar(ShellIntent.OpenApp(MUSIC, "Music"))
+        app.after(100)
+        assertNull("nothing is asked", app.home.onCar.sheet)
+        assertEquals("App windows is off. Start it on your phone.", app.home.onCar.notice?.detail)
+
+        // A notification that can't be opened in the car waits in the list. One that was opened leaves it.
+        for (on in listOf(true, false)) for (open in listOf(true, false)) {
+            assertTrue(openChoices(car = true, appsOnCar = true, windowsOn = on, hasWindow = open).none { it.target == BannerTarget.PHONE })
+        }
+        var opens = false
+        val alerts = BannerSlot(backgroundScope).apply { attach(restricted = false) }
+        alerts.post("1", MUSIC, previews = true, open = { opens }) { "New song" }
+        fun press() = alerts.consume(alerts.history.value.single(), fromHistory = true)!!.open!!(3)
+        assertFalse(press())
+        app.after(100)
+        assertEquals("New song", alerts.history.value.single().preview)
+        opens = true
+        assertTrue(press())
+        app.after(100)
+        assertTrue(alerts.history.value.isEmpty())
+
+        assertEquals(emptyList<HomeEffect>(), opened)
+        app.home.send(ShellIntent.OpenApp(MUSIC, "Music"))
+        app.after(100)
+        assertEquals("on the phone itself it opens", listOf(HomeEffect.LaunchApp(MUSIC, "Music")), opened)
+    }
 }
 
 private const val MUSIC = "com.example.music"
+
+/** What a window on the car display may offer. */
+private val CAR_BUTTONS = setOf(CoverAction.TRY_AGAIN, CoverAction.BACK, CoverAction.CLOSE)
 
 /** One process of the app on [dir]; another one on the same directory is the app after a restart. */
 private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPreferenceStore) {

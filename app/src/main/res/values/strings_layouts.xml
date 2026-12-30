@@ -12,7 +12,6 @@
     <!-- A window whose app can not run here. -->
     <string name="window_not_installed">%1$s isn\'t installed</string>
     <string name="window_install">Install</string>
-    <string name="window_on_phone">The app store opens on your phone.</string>
     <string name="window_no_store">No app store found to install %1$s.</string>
     <string name="notice_switch_refused">Couldn\'t open %1$s. %2$s</string>
 

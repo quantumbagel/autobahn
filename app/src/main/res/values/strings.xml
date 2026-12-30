@@ -31,12 +31,7 @@
 
     <!-- The Home panel -->
 
-    <string name="menu_settings_on_phone">Open settings on your phone.</string>
-
-    <!-- Opening a pinned app -->
-    <string name="open_on_phone_title">Open %1$s on your phone?</string>
-    <string name="open_on_phone_detail">It won\'t show on this display.</string>
-    <string name="open_on_phone_confirm">Open on phone</string>
+    <string name="menu_settings_on_phone">Turn it on later, on your phone.</string>
 
     <!-- Layouts -->
     <string name="screens_none">No saved layouts yet.</string>

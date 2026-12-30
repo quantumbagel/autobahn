@@ -89,7 +89,7 @@ style. Don't use emoji or text glyphs as icons.
    glance: large targets, few words. Never show "parked" when the state is unknown.
 2. **Parked** (verified Park, or no car). The same controls.
 3. **Phone configuration.** Anything with credentials, long text or more than one level of navigation. The car picture
-   never shows a settings page; it says "Open settings on your phone." Nothing is typed into Autobahn there, because Android's
+   never shows a settings page; it says "Turn it on later, on your phone." Nothing is typed into Autobahn there, because Android's
    keyboard can't appear on the car display. You say a reply or pick a short one.
 
 Both surfaces share the dashboard renderer. They differ in target sizes, text size, where a sheet sits and which actions are
@@ -191,6 +191,7 @@ App windows has its own required page and stays reachable from Settings → Apps
   Model and address are under Advanced.
 - **In the car the phone is away.** Nothing there may wait for it. What Android has to allow is offered beforehand on the phone, on **Ready for the car**: at the end of the
   assistant's setup and of the car step, and in Settings → Assistant. If something is missing in the car, say it once, with where to allow it later. Don't ask on the phone.
+  No button on the car display opens anything on the phone. A window there that can't show its app has Close, unless it only waits for the phone to be unlocked. If something can wait, say "later".
 
 ## When something fails
 
@@ -222,12 +223,14 @@ one decimal, in the locale's own digits and separators. A rule made in miles is 
 ## A window whose app can't run
 
 A layout keeps the window of an app that isn't installed when you switch to it, undo to it, restore it from a backup or open
-it for a car. The window says why in one line and offers Install and Choose another. On the car display, Install continues on
-the phone and the window says so. The layout is also kept while App windows is off, but its [setup page](#app-windows-first)
+it for a car. The window says why in one line and offers Install and Close, on the car display only Close. The layout is also kept while App windows is off, but its [setup page](#app-windows-first)
 stands in front of Home.
 
 Many apps ask for a permission before they show anything. Those questions can't be answered in a window, so after a moment the window says so
-and offers to open the app on the phone. Try again then starts it here.
+and offers to open the app on the phone. Try again then starts it here. In the car it says that this can be allowed later on the phone, with Try again and Close.
+The same goes for an app that doesn't let itself be shown in a window.
+
+A notification leaves the list once its app has it. One that couldn't be opened stays, and the car display says so.
 
 ## Sets for the phone and for each car
 

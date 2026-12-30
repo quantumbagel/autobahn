@@ -10,7 +10,8 @@
     <string name="home_banner_reminder">Reminder</string>
     <string name="home_banner_open">Open notification in %1$s</string>
     <string name="home_banner_open_failed">Couldn’t open this notification. Check your phone.</string>
-    <string name="home_banner_sent_to_phone">Sent to your phone.</string>
+    <!-- The same on the car display. It stays in the list. -->
+    <string name="home_banner_not_here">Couldn’t open this here. It’s in your notifications.</string>
     <string name="home_banner_dismiss">Dismiss</string>
     <string name="home_banner_dismiss_both">Dismiss on both screens</string>
     <string name="home_banner_title">Notifications</string>
@@ -66,5 +67,5 @@
     <string name="home_banner_review">Review reply</string>
     <string name="home_banner_edit">Edit</string>
     <string name="home_banner_send">Send</string>
-    <string name="home_banner_send_failed">Couldn’t send. Check the conversation on your phone.</string>
+    <string name="home_banner_send_failed">Couldn’t send. Check the conversation later.</string>
 </resources>

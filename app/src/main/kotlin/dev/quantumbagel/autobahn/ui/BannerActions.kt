@@ -44,14 +44,15 @@ internal enum class OpenChoice(val target: BannerTarget, @param:StringRes val la
 
 /**
  * Only choices that differ. An app with a window ([hasWindow]) opens there whatever side is asked for. While the car
- * display runs the apps ([appsOnCar]), a window for the phone's alert would be on the car's.
+ * display runs the apps ([appsOnCar]), a window for the phone's alert would be on the car's. The [car] display opens
+ * nothing on the phone, which is put away there: without App windows there is no choice at all.
  */
 internal fun openChoices(car: Boolean, appsOnCar: Boolean, windowsOn: Boolean, hasWindow: Boolean): List<OpenChoice> {
-    val away = if (car) OpenChoice.ON_PHONE else OpenChoice.OUTSIDE
     return when {
-        !windowsOn -> listOf(away)
-        !car && appsOnCar -> listOf(OpenChoice.ON_PHONE, OpenChoice.ON_CAR)
-        hasWindow -> listOf(OpenChoice.ITS_WINDOW, away)
+        car -> if (windowsOn) listOf(OpenChoice.ITS_WINDOW) else emptyList()
+        !windowsOn -> listOf(OpenChoice.OUTSIDE)
+        appsOnCar -> listOf(OpenChoice.ON_PHONE, OpenChoice.ON_CAR)
+        hasWindow -> listOf(OpenChoice.ITS_WINDOW, OpenChoice.OUTSIDE)
         else -> listOf(OpenChoice.LEFT, OpenChoice.RIGHT, OpenChoice.FULLSCREEN, OpenChoice.PHONE)
     }
 }
@@ -94,7 +95,7 @@ internal fun BannerActions(
         reader.problem(item)?.let { Body(it, muted = true) }
         when {
             item.locked -> Body(stringResource(R.string.message_unlock_first), muted = true)
-            item.open == null -> Body(stringResource(R.string.desktop_notification_no_action), muted = true)
+            item.open == null || choices.isEmpty() -> Body(stringResource(R.string.desktop_notification_no_action), muted = true)
             else -> OpenChoices(choices, open)
         }
         // A locked phone changes no settings.

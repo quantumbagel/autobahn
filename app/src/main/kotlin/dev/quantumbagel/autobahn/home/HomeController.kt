@@ -466,14 +466,14 @@ class HomeController(
             }
 
             is SurfaceIntent.AppPaneButton -> when (intent.action) {
-                AppPaneAction.OPEN_ON_PHONE -> appPanes.slots(on)[intent.pane]?.let {
+                AppPaneAction.OPEN_ON_PHONE -> phoneSlot(intent.pane)?.let {
                     ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
-                        if (appPanes.leftToPhone(intent.pane, on)) publishApps()
+                        if (appPanes.leftToPhone(intent.pane)) publishApps()
                         effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
                     }
                 }
 
-                AppPaneAction.INSTALL -> appPanes.slots(on)[intent.pane]?.let {
+                AppPaneAction.INSTALL -> phoneSlot(intent.pane)?.let {
                     effectFlow.tryEmit(HomeEffect.InstallApp(it.content.packageName, it.label))
                 }
 
@@ -545,8 +545,6 @@ class HomeController(
             is ShellIntent.OpenApp -> {
                 openApp(editor, intent.packageName, intent.label)
             }
-
-            is ShellIntent.LaunchOnPhone -> launchOnPhone(intent.packageName, intent.label)
 
             ShellIntent.CloseSheet -> closeSheets()
             is ShellIntent.DismissNotice -> here.update { s ->
@@ -666,7 +664,7 @@ class HomeController(
 
     /**
      * To an app wherever it is: here, in the set that has it, or, if none has, beside what is on screen. While apps can't run in windows it
-     * opens on the phone; from the car display that is asked first, because it isn't the display being touched.
+     * opens as an ordinary app on the phone, and not at all from the car display.
      */
     private fun openApp(editor: ScreenEditor, pkg: String, label: String) {
         when {
@@ -678,18 +676,18 @@ class HomeController(
                 plans.going(editor.live, app, profile, deskMemory(displayOf(editor)))?.let { edit(editor, it, null) }
             }
 
-            fromCar -> openSheet(Sheet.OpenOnPhone(pkg, label))
-            else -> launchOnPhone(pkg, label)
+            fromCar -> declined(APP_WINDOWS_OFF)
+
+            // Opening another app is arbitrary app interaction, checked again at launch.
+            else -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+                closeSheets()
+                effectFlow.tryEmit(HomeEffect.LaunchApp(pkg, label))
+            }
         }
     }
 
-    /** Opening another app is arbitrary app interaction, checked again at launch. */
-    private fun launchOnPhone(packageName: String, label: String) {
-        ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
-            closeSheets()
-            effectFlow.tryEmit(HomeEffect.LaunchApp(packageName, label))
-        }
-    }
+    /** The app of a window on the phone, for what opens there. The phone is put away in the car, so null for a window there. */
+    private fun phoneSlot(pane: PaneId) = if (fromCar) null else appPanes.slots(AppDisplay.PHONE)[pane]
 
     private fun paneTapped(editor: ScreenEditor, tap: SurfaceIntent.PaneTapped) {
         talkHook?.paneTapped(tap.pane, fromCar)
@@ -711,13 +709,7 @@ class HomeController(
 
     private fun closeSheets() = here.update { it.copy(sheet = null) }
 
-    private fun openSheet(sheet: Sheet) {
-        val show = { here.update { it.copy(sheet = sheet, sheetOnCar = fromCar) } }
-        when (sheet) {
-            is Sheet.OpenOnPhone -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) { show() }
-            Sheet.HomeMenu, Sheet.AssistantOff -> show()
-        }
-    }
+    private fun openSheet(sheet: Sheet) = here.update { it.copy(sheet = sheet, sheetOnCar = fromCar) }
 
     /** Runs [block] with [display] as the display edits are planned, hit-tested and scaled on. */
     private inline fun withDisplay(display: DisplayProfile, block: () -> Unit) {
@@ -1008,5 +1000,6 @@ class HomeController(
         // Whole sentences, as `:core` and `:vehicle` word theirs.
         internal const val CAR_GONE = "Your car display isn't connected."
         internal const val UNLOCK_PHONE = "Unlock your phone to open this app here."
+        internal const val APP_WINDOWS_OFF = "App windows is off. Start it on your phone."
     }
 }

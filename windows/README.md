@@ -93,10 +93,8 @@ because a second one would end it. Turn off clears the stored choice. After one 
 companion that stayed connected for a minute.
 
 **Turn on in a window.** A host can share one controller between the page and its windows, as Autobahn does
-(`panes/WindowTurnOn.kt` in `:app`). If Shizuku is running and allowed, Turn on in a window starts the helper right there, on
-the phone or the car display. Otherwise the App windows page opens on the phone, and the car display says in one sentence
-what's left to do there. Android can refuse to bring a background app to the front. In that case the page waits behind a
-notification (if allowed) and opens the next time Autobahn does.
+(`panes/WindowTurnOn.kt` in `:app`). If Shizuku is running and allowed, Turn on in a window on the phone starts the helper right
+there. Otherwise the App windows page opens. A window on the car display has no Turn on. It says to start App windows on the phone.
 
 The manifest adds:
 
@@ -457,7 +455,7 @@ pane's. This module can't show those windows; it only detects them:
   or no answer, counts as "not secure".
 - An app that is secure from the start fails with `PaneFailure.PROTECTED` and is closed. One that shows a secure screen later
   keeps running, and the pane reports `PaneEvent.Protected(on)` until something can be seen again. Autobahn then says "This app
-  can't be shown in a window" with Open on phone, and Back or Try again.
+  can't be shown in a window" with Back or Try again, and Open on phone. On the car display it has Close instead of Open on phone.
 
 Not covered: a player that protects only its video surface and leaves the window itself unmarked (the rest of the app
 shows, the video is black), and the exact text of manufacturers' dumps.

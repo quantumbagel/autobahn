@@ -166,6 +166,9 @@ simulation or parked.
   through. App screens keep their permission per app.
 - **In the car the phone is away.** Decided 2026-12-30. Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from
   Android is allowed beforehand on the phone, on one page, **Ready for the car**, with a row per feature. A missing permission is said once in the car, with where to allow it.
+- **Nothing pressed on the car display opens on the phone.** Decided 2026-12-30, for the same reason: nobody would see it until the drive is over. A window that can't show its app
+  says why, and can be closed or tried again. **Open on phone**, **Install** and the way to App windows' setup are only on the phone's own screen. A notification that can't be opened in the
+  car stays in the list. What only the phone can do is said in a few words. Answering a call is up to the calling app, which may still show its own screen on the phone.
 - Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
   Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.

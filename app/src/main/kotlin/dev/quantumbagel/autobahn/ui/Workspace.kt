@@ -153,18 +153,18 @@ internal fun workspaceFrame(
 @Composable
 internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceFrame, restricted: Boolean) {
     val ws = frame.workspace
-    val failed = stringResource(R.string.home_banner_open_failed)
-    val onPhone = stringResource(R.string.home_banner_sent_to_phone)
+    val failed = stringResource(if (ws.car) R.string.home_banner_not_here else R.string.home_banner_open_failed)
 
     HomeNotificationBanner(container, restricted, ws) { banner, target ->
         val pkg = banner.packageName
         val launch = banner.open ?: return@HomeNotificationBanner
-        if (!container.appInteraction.allowed()) return@HomeNotificationBanner
+        // Said on the display that was pressed, and the notification stays in the list. On no display it is not opened at all.
+        fun openOn(display: Int) {
+            if (!runCatching { launch(display) }.getOrDefault(false)) container.controller.tell(failed, ws.car)
+        }
         if (target == BannerTarget.PHONE || container.windows.mode.value !is ModeState.On) {
-            // Said on the display that was pressed. Android took it; which screen it shows is not known here.
-            val sent = runCatching { launch(Display.DEFAULT_DISPLAY) }.getOrDefault(false)
-            if (!sent) container.controller.tell(failed, ws.car)
-            else if (ws.car) container.controller.tell(onPhone, ws.car)
+            // The phone is put away in the car, so nothing opens on it from there.
+            openOn(if (ws.car) Display.INVALID_DISPLAY else Display.DEFAULT_DISPLAY)
         } else {
             // The app gets its window first, then what the notification leads to opens in that. The action is spent on one attempt.
             val label = container.apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg
@@ -177,9 +177,7 @@ internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceF
                     }
                     @Suppress("UNREACHABLE_CODE") null
                 }
-                if (display == null || !container.appInteraction.allowed() || !runCatching { launch(display) }.getOrDefault(false)) {
-                    container.controller.tell(failed, ws.car)
-                }
+                openOn(display ?: Display.INVALID_DISPLAY)
             }
         }
     }

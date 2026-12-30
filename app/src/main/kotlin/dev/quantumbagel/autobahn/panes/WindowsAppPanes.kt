@@ -162,12 +162,12 @@ class WindowsAppPanes(
             }
             val turnOn = helper()
             val mode by turnOn.mode.collectAsState()
-            val step by turnOn.step.collectAsState()
+            val starting by turnOn.starting.collectAsState()
             val car = frame?.workspace?.car == true
             val phone by lock(false).collectAsState()
             val here by lock(car).collectAsState()
             val goesOn by whileLocked.collectAsState()
-            val cover = WindowCovers.of(render, WindowSituation(mode, step, here, !car, phone, goesOn == WhileLocked.UNLOCK_FIRST))
+            val cover = WindowCovers.of(render, WindowSituation(mode, starting, here, !car, phone, goesOn == WhileLocked.UNLOCK_FIRST))
             val press: (CoverAction) -> Unit = { button ->
                 when (button) {
                     CoverAction.TURN_ON -> turnOn.turnOn()
@@ -210,7 +210,8 @@ class WindowsAppPanes(
                     paneId = render.number,
                     generation = render.generation,
                     target = PaneTarget(render.packageName, label = render.label),
-                    onOpenGuide = turnOn::details,
+                    // A page on the phone, which is put away in the car.
+                    onOpenGuide = { if (!car) turnOn.details() },
                     modifier = shape
                         // Watches, never consumes: the app still gets the touch.
                         .pointerInput(pane.id) {

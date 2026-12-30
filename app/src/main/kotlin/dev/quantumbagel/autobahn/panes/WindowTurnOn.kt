@@ -22,42 +22,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Where turning App windows on from a window stands: under way, or what is left to do on the phone. */
-enum class HelperStep {
-    /** Nothing to say: it was not asked for, or it can be done now. */
-    NONE,
-    STARTING,
-    INSTALL_SHIZUKU,
-    START_SHIZUKU,
-    UPDATE_SHIZUKU,
-    ALLOW,
-
-    /** Shizuku runs as root or something else the helper does not run as. */
-    RESTART_SHIZUKU,
-    FAILED,
-    ;
-
-    /** Only the phone can take this further. */
-    val onPhone: Boolean get() = this != NONE && this != STARTING
-
-    companion object {
-        fun of(state: ShizukuState): HelperStep = when (state) {
-            ShizukuState.Checking, ShizukuState.Ready -> NONE
-            ShizukuState.Starting, ShizukuState.Started -> STARTING
-            ShizukuState.NotInstalled -> INSTALL_SHIZUKU
-            ShizukuState.NotRunning -> START_SHIZUKU
-            ShizukuState.TooOld -> UPDATE_SHIZUKU
-            ShizukuState.NeedsPermission, is ShizukuState.Denied -> ALLOW
-            ShizukuState.RunsAsRoot, is ShizukuState.OtherIdentity -> RESTART_SHIZUKU
-            is ShizukuState.Failed -> FAILED
-        }
-    }
-}
-
 /**
- * "Turn on" pressed in a window, on either display. With Shizuku running and allowed, the press starts the helper from
- * there. Otherwise it opens the App windows page on the phone ([openPage]), and [step] is what the window says is left
- * to do; it follows Shizuku from then on until App windows is on.
+ * "Turn on" pressed in a window on the phone. With Shizuku running and allowed, the press starts the helper from there.
+ * Otherwise it opens the App windows page ([openPage]), which says what is left to do. A window on the car display has no such
+ * button: the phone is put away there.
  *
  * **Starting by itself.** Once somebody turned App windows on, the setup page starts the helper again without a press,
  * while it is in front ([inFront]) and Shizuku is ready. Never in the background, never after [turnOff], and only once:
@@ -78,7 +46,6 @@ class WindowTurnOn(
         fun setKeepOn(on: Boolean)
     }
 
-    private val pressed = MutableStateFlow(false)
     private var press: Job? = null
     private val front = MutableStateFlow(false)
     private var automatic = true
@@ -90,18 +57,15 @@ class WindowTurnOn(
     /** The helper is about to be started without a press. */
     val startingItself: StateFlow<Boolean> = _startingItself.asStateFlow()
 
-    val step: StateFlow<HelperStep> = combine(pressed, shizuku.state) { asked, state ->
-        HelperStep.of(state).takeIf { asked || it == HelperStep.STARTING } ?: HelperStep.NONE
-    }.stateIn(scope, SharingStarted.Eagerly, HelperStep.NONE)
+    /** The helper is being started, by whichever press. */
+    val starting: StateFlow<Boolean> = shizuku.state.map { it == ShizukuState.Starting || it == ShizukuState.Started }
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
         scope.launchKept {
             mode.collectKept {
                 shizuku.onMode(it.label())
-                if (it is ModeState.On) {
-                    pressed.value = false
-                    shizuku.detach(this@WindowTurnOn)
-                }
+                if (it is ModeState.On) shizuku.detach(this@WindowTurnOn)
             }
         }
         scope.launchKept {
@@ -159,10 +123,9 @@ class WindowTurnOn(
         press = scope.launch {
             shizuku.attach(this@WindowTurnOn)
             val now = shizuku.turnOnAndSettle()
-            automatic = HelperStep.of(now).onPhone && now !is ShizukuState.Failed
+            automatic = now != ShizukuState.Ready && now !is ShizukuState.Failed
             if (mode.value is ModeState.On || mode.value == ModeState.Connecting) return@launch
-            pressed.value = true
-            if (HelperStep.of(now).onPhone) openPage()
+            if (now != ShizukuState.Ready) openPage()
         }
     }
 

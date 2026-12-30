@@ -143,6 +143,8 @@ without a banner.
   can't tell whether a link opens an activity, so Open isn't available there.
 - The link works once, within 30 s, and only while access, the lock state and the notification itself still allow it. If
   it fails, Autobahn doesn't retry or open the app's start page instead.
+- The notification leaves the list once Android took its link. If that failed, it stays there. The car display never opens one on
+  the phone: without a window for the app it says so.
 - Android can accept the link without showing the right screen, or show it on another display. If an app withdraws its
   notification while it starts, open the app by hand.
 - Summaries and private text have separate switches. Replying is a separate action each time.

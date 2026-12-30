@@ -6,6 +6,8 @@
     <!-- The app marked its screen as not to be shown on other displays. -->
     <string name="window_asks">This app asks for permission first</string>
     <string name="window_asks_detail">Answer it on your phone, then try again.</string>
+    <!-- On the car display. -->
+    <string name="window_asks_later">You can allow it later on your phone.</string>
     <string name="window_protected">This app can\'t be shown in a window</string>
     <string name="pane_failure_protected">The app doesn\'t allow it.</string>
 
@@ -15,21 +17,9 @@
     <string name="window_asks_locked">This app opened a screen you can only use on your phone.</string>
     <string name="window_phone_asleep">Turn on your phone\'s screen</string>
 
-    <!-- On the car display after Turn on, when only the phone can go on: one sentence. -->
-    <string name="window_phone_install">Install Shizuku on your phone first.</string>
-    <string name="window_phone_start">Start Shizuku on your phone, then tap Turn on.</string>
-    <string name="window_phone_update">Update Shizuku on your phone first.</string>
-    <string name="window_phone_allow">Allow Autobahn in Shizuku on your phone, then tap Turn on.</string>
-    <string name="window_phone_restart">Restart Shizuku on your phone with wireless debugging.</string>
-    <string name="window_phone_failed">App windows didn\'t start. Check your phone.</string>
+    <!-- On the car display, where App windows can't be started. -->
+    <string name="window_start_on_phone">Start it on your phone.</string>
 
-    <!-- The notification that opens a page the car display asked for. -->
-    <string name="phone_page_channel">Steps to finish on this phone</string>
-    <string name="phone_page_windows_title">Turn on App windows</string>
-    <string name="phone_page_windows_text">Tap to finish setup.</string>
-    <!-- Open on phone pressed on the car display while Android keeps Autobahn from opening it. %1$s: the app -->
-    <string name="phone_app_title">Open %1$s</string>
-    <string name="phone_app_text">Tap to open it on this phone.</string>
-    <string name="phone_store_title">Install %1$s</string>
-    <string name="phone_store_text">Tap to open it in your app store.</string>
+    <!-- Autobahn's notifications on the phone: an automation's notice, and an offer to open when charging starts. -->
+    <string name="phone_page_channel">Automation notices and charging</string>
 </resources>

@@ -74,16 +74,14 @@ private fun NotInstalled(app: String, onAction: (AppPaneAction) -> Unit) {
                 style = type.titleMedium, color = palette.onSurface.toColor(), textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            // The store is on the phone.
-            if (LocalDashSurface.current == DashSurface.CAR) Text(
-                stringResource(R.string.window_on_phone), style = type.bodyLarge,
-                color = palette.onSurfaceMuted.toColor(), textAlign = TextAlign.Center,
-            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Dash.space2, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(Dash.space2),
             ) {
-                SecondaryButton(stringResource(R.string.window_install), { onAction(AppPaneAction.INSTALL) })
+                // The store would open on the phone, which is put away in the car.
+                if (LocalDashSurface.current == DashSurface.PHONE) {
+                    SecondaryButton(stringResource(R.string.window_install), { onAction(AppPaneAction.INSTALL) })
+                }
                 SecondaryButton(stringResource(R.string.action_close), { onAction(AppPaneAction.CLOSE) })
             }
         }
@@ -91,7 +89,7 @@ private fun NotInstalled(app: String, onAction: (AppPaneAction) -> Unit) {
 }
 
 /** The app's page in whichever store this phone has. */
-internal fun storeIntent(packageName: String): Intent = Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri())
+private fun storeIntent(packageName: String): Intent = Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri())
 
 /** Opens [storeIntent]. False when there is no store. */
 internal fun openStore(context: Context, packageName: String): Boolean = try {

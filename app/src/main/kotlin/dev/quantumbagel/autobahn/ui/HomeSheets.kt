@@ -18,7 +18,7 @@ import dev.quantumbagel.autobahn.theme.Dash
 @Composable
 internal fun HomeSheet(ui: HomeUiState, onIntent: (HomeIntent) -> Unit, onCar: Boolean) {
     val close = { onIntent(ShellIntent.CloseSheet) }
-    when (val sheet = ui.sheetFor(onCar)) {
+    when (ui.sheetFor(onCar)) {
         // The set view answers this one.
         null, Sheet.HomeMenu -> Unit
 
@@ -27,17 +27,6 @@ internal fun HomeSheet(ui: HomeUiState, onIntent: (HomeIntent) -> Unit, onCar: B
                 Body(stringResource(if (onCar) R.string.menu_settings_on_phone else R.string.talk_off_sheet_body))
                 Body(stringResource(R.string.talk_off_sheet_mic), muted = true)
                 PrimaryButton(stringResource(R.string.action_ok), close, Modifier.fillMaxWidth())
-            }
-        }
-
-        is Sheet.OpenOnPhone -> SheetFrame(stringResource(R.string.open_on_phone_title, sheet.label), close) {
-            Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                Body(stringResource(R.string.open_on_phone_detail), muted = true)
-                PrimaryButton(
-                    stringResource(R.string.open_on_phone_confirm), { onIntent(ShellIntent.LaunchOnPhone(sheet.packageName, sheet.label)) },
-                    Modifier.fillMaxWidth(), icon = R.drawable.ic_phone,
-                )
-                SecondaryButton(stringResource(R.string.action_cancel), close, Modifier.fillMaxWidth())
             }
         }
     }

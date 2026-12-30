@@ -158,6 +158,9 @@ screenshots or text.
 6. **Endurance.** Do 100 rounds of open, resize, swap, close and restore at each size, then leave it connected for hours.
    Every tenth round and at rest, record memory, threads, open files, frame gaps, heat and failures. The acceptance
    scenarios are in [STATUS.md](../STATUS.md#acceptance-tests).
+7. **Nothing opens on the phone from the car display,** wide and compact, by touch and with the knob. Try an app that forbids being shown, one that asks for a permission first, one that
+   isn't installed, and a notification whose app can't show in a window. Each says why and has something to press, Back works, the notification is still in the list, and the phone's
+   screen stays as it was. Then answer a call: does the calling app come up on the phone?
 
 ## Automations
 

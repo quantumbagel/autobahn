@@ -47,6 +47,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - On the phone, **Open** shows a page in a browser window. In the car the assistant reads it out, sums it up or shows its text.
 - **Ready for the car.** One page in Settings, Assistant shows what Android still has to allow for Talk, music and using apps, with a button for each. The assistant's setup and the car
   setup offer it at the end. In the car Autobahn no longer asks for the microphone on your phone. It tells you once where you can allow it later.
+- **Nothing you press in the car opens on your phone any more.** An app that can't be shown in the car says so in its window, with Close, and Try again where that can help. A notification
+  that can't be opened there stays in the list for later.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, and what plays.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
@@ -90,7 +92,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Windows no longer flash black when you come back to the dashboard, open a saved layout, wake or unlock the phone, or disconnect the car.
   Each shows its app's last picture, or its icon, until the app itself is there.
 - Android's Back goes to the app you touched last in the set on screen. When it leaves Autobahn, your apps keep running.
-- An app that asks for permission before it starts says so in its window right away, with a button to answer on your phone.
+- An app that asks for permission before it starts says so in its window right away, with a button on the phone to answer it there.
 - The assistant suggests current models from Anthropic, OpenAI, Google and OpenRouter. If the one you saved shuts down, Settings, Assistant
   says so and offers another with one press. It never switches by itself.
 - Gone: the rail and its pinned apps, Control Center, Overview, edit mode, temporary windows, notification banners and background pictures.

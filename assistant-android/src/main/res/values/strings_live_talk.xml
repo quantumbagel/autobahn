@@ -10,7 +10,7 @@
 
     <!-- Some are also said about Android speech, so these name no service. -->
     <string name="assistant_notice_live_setup">Finish setting up Talk in Assistant settings.</string>
-    <string name="assistant_notice_live_setup_car">Finish setting up Talk on your phone.</string>
+    <string name="assistant_notice_live_setup_car">Finish setting up Talk later, on your phone.</string>
     <string name="assistant_notice_live_connection">Couldn’t connect to the voice service. Check your connection.</string>
     <string name="assistant_notice_live_audio">Talk’s audio isn’t working.</string>
     <string name="assistant_notice_live_no_speech">Didn’t hear anything.</string>

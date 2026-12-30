@@ -28,10 +28,10 @@ sealed interface MediaKeyResult {
     /** The last player was asked to go on and was not heard. */
     data object Silent : MediaKeyResult
 
-    /** What to tell the person; null when the music itself is the answer. */
-    fun message(resources: Resources): String? = when (this) {
+    /** What to tell the person; null when the music itself is the answer. With the [assistant] on, one page has what is missing. */
+    fun message(resources: Resources, assistant: Boolean): String? = when (this) {
         Sent -> null
-        NeedsAccess -> resources.getString(R.string.car_key_media_access)
+        NeedsAccess -> resources.getString(if (assistant) R.string.car_key_media_ready else R.string.car_key_media_access)
         NothingPlaying -> resources.getString(R.string.media_nothing)
         is Declined -> resources.getString(R.string.car_key_media_declined, app)
         Silent -> resources.getString(R.string.music_silent)

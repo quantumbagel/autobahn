@@ -46,7 +46,8 @@ data class WindowCover(
 /** What decides, besides the window itself, whether its app can run on this display. */
 data class WindowSituation(
     val mode: ModeState,
-    val step: HelperStep = HelperStep.NONE,
+    /** App windows is being started. */
+    val starting: Boolean = false,
     /** What keeps apps from running in this display's windows. */
     val lock: PhoneLock = PhoneLock.OPEN,
     val onPhone: Boolean = true,
@@ -57,8 +58,9 @@ data class WindowSituation(
 )
 
 /**
- * Decides what an app window says, the same on the phone and on the car display. Null leaves it to `:windows`: the app
- * itself, that it is starting, or that it is on another display. Pure.
+ * Decides what an app window says on the phone and on the car display. Null leaves it to `:windows`: the app itself, that it
+ * is starting, or that it is on another display. The phone is put away in the car, so a window there offers nothing that opens
+ * on it: it can be closed, and tried again where that can help. Pure.
  */
 object WindowCovers {
     fun of(render: AppPaneRender, now: WindowSituation): WindowCover? = when {
@@ -78,19 +80,15 @@ object WindowCovers {
             detail = if (render.protected || render.failure == PaneFailure.PROTECTED) R.string.window_protected else R.string.window_asks_locked,
         )
 
+        // A screen inside the app can be left. An app that is closed by it can only be tried again.
         render.show == AppPaneShow.LIVE && (render.protected || render.failure == PaneFailure.PROTECTED) -> WindowCover(
             R.string.window_protected,
-            action = CoverAction.OPEN_ON_PHONE,
-            // A screen inside the app can be left. An app that is closed by it can only be tried again.
-            secondAction = if (render.failed) CoverAction.TRY_AGAIN else CoverAction.BACK,
-        )
+        ).offering(if (render.failed) CoverAction.TRY_AGAIN else CoverAction.BACK, now)
 
         render.show == AppPaneShow.LIVE && render.failure == PaneFailure.ASKS_FIRST -> WindowCover(
             R.string.window_asks,
-            detail = R.string.window_asks_detail,
-            action = CoverAction.OPEN_ON_PHONE,
-            secondAction = CoverAction.TRY_AGAIN,
-        )
+            detail = if (now.onPhone) R.string.window_asks_detail else R.string.window_asks_later,
+        ).offering(CoverAction.TRY_AGAIN, now)
 
         render.show == AppPaneShow.LIVE && render.failed -> WindowCover(
             R.string.window_failed,
@@ -103,40 +101,29 @@ object WindowCovers {
         else -> null
     }
 
+    /** For an app that only the phone's own screen can show: [here] is what can be done in the window itself. */
+    private fun WindowCover.offering(here: CoverAction, now: WindowSituation) =
+        if (now.onPhone) copy(action = CoverAction.OPEN_ON_PHONE, secondAction = here)
+        else copy(action = here, secondAction = CoverAction.CLOSE)
+
     private fun onlyOnPhone(render: AppPaneRender): Boolean = render.covered == AppLeftReason.DENIED_SURFACE ||
             render.protected || render.failure == PaneFailure.PROTECTED || render.failure == PaneFailure.ASKS_FIRST
 
     private fun off(render: AppPaneRender, now: WindowSituation): WindowCover {
-        val instead = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CLOSE
         val mode = now.mode
-        return when {
-            mode is ModeState.Unsupported ->
-                WindowCover(WindowsR.string.windows_pane_unsupported, action = CoverAction.DETAILS, secondAction = instead)
-
-            mode == ModeState.Connecting || now.step == HelperStep.STARTING ->
-                WindowCover(WindowsR.string.windows_pane_connecting)
-
-            else -> WindowCover(
-                // The phone opened the page that says it at length.
-                stepOnPhone(now.step).takeUnless { now.onPhone }
-                    ?: if (mode is ModeState.Lost) WindowsR.string.windows_pane_needs_restart
-                    else WindowsR.string.windows_pane_off,
-                action = CoverAction.TURN_ON,
-                secondAction = instead,
-            )
+        val says = when {
+            mode is ModeState.Unsupported -> WindowCover(WindowsR.string.windows_pane_unsupported)
+            mode == ModeState.Connecting || now.starting -> return WindowCover(WindowsR.string.windows_pane_connecting)
+            mode is ModeState.Lost -> WindowCover(WindowsR.string.windows_pane_needs_restart)
+            else -> WindowCover(WindowsR.string.windows_pane_off)
         }
-    }
-
-    /** What is left to do on the phone, in one sentence for the car display. */
-    @StringRes
-    private fun stepOnPhone(step: HelperStep): Int? = when (step) {
-        HelperStep.NONE, HelperStep.STARTING -> null
-        HelperStep.INSTALL_SHIZUKU -> R.string.window_phone_install
-        HelperStep.START_SHIZUKU -> R.string.window_phone_start
-        HelperStep.UPDATE_SHIZUKU -> R.string.window_phone_update
-        HelperStep.ALLOW -> R.string.window_phone_allow
-        HelperStep.RESTART_SHIZUKU -> R.string.window_phone_restart
-        HelperStep.FAILED -> R.string.window_phone_failed
+        if (!now.onPhone) return says.copy(
+            detail = R.string.window_start_on_phone.takeUnless { mode is ModeState.Unsupported }, action = CoverAction.CLOSE,
+        )
+        return says.copy(
+            action = if (mode is ModeState.Unsupported) CoverAction.DETAILS else CoverAction.TURN_ON,
+            secondAction = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CLOSE,
+        )
     }
 }
 

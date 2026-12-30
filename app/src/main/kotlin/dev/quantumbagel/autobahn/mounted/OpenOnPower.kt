@@ -22,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.MainActivity
-import dev.quantumbagel.autobahn.ui.PhonePages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +42,7 @@ class OpenOnPower(
     private val app: Application,
     private val scope: CoroutineScope,
     private val homeApp: HomeApp,
-    private val phone: PhonePages.Phone,
+    private val bringToFront: () -> Unit,
     private val offer: () -> Unit,
 ) {
     private val prefs: SharedPreferences by lazy { app.getSharedPreferences(FILE, Context.MODE_PRIVATE) }
@@ -147,8 +146,8 @@ class OpenOnPower(
         if (inFront) return null
         return scope.launch {
             if (way == OpenWay.BY_ITSELF) {
-                phone.bringToFront()
-                delay(PhonePages.REFUSED_MS)
+                bringToFront()
+                delay(REFUSED_MS)
             }
             // Android does not say that it refused, so Autobahn looks whether it is there.
             if (!inFront) offer()
@@ -184,6 +183,7 @@ class OpenOnPower(
         private const val KEY_DUE = "charge_due"
         private val JOBS = listOf(4301, 4302)
         private const val JOB_FIRST_MILLIS = 10_000L
+        private const val REFUSED_MS = 1_500L
     }
 }
 

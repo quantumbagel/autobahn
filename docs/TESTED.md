@@ -68,6 +68,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   no live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
 - **Messages, calls and contacts** (2026-12-30) have only run in automated tests with made-up people. No message was read from a real notification, no text sent, no call placed, answered or ended, also not with
   the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
+- **The car display opens nothing on the phone** (2026-12-30) has only been tested on the JVM. Nobody has seen the changed windows in a car or on the emulator. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
   [had returned no words][tai]. No person's voice, no car and no other device has been tried.

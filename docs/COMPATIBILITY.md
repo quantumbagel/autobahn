@@ -56,7 +56,7 @@ Other results:
   simulated car, with the phone's screen on and off ([emulator](evidence/windows/emulator-api37-20261230-locked/README.md)).
 - **Secure apps.** Not tried. An app can mark a window secure, as banking apps do, and the companion lacks the permission to
   capture those, so we expect them to be black. Autobahn reads the mark and says "This app can't be shown in a window", with
-  **Open on phone**.
+  **Open on phone** on the phone and **Close** in the car.
 
 ## Without App windows
 

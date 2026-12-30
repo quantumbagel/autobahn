@@ -165,7 +165,7 @@ private fun CallCard(call: IncomingCall, modifier: Modifier) {
                     maxLines = 1 + labelLines(), overflow = TextOverflow.Ellipsis,
                 )
                 if (call.answer == null && !pressed && !stuck) Text(
-                    stringResource(R.string.call_on_phone), style = MaterialTheme.typography.bodyLarge,
+                    stringResource(R.string.call_not_here), style = MaterialTheme.typography.bodyLarge,
                 )
             }
             IconAction(R.drawable.ic_close, stringResource(R.string.call_hide)) { phoneCalls.hide() }

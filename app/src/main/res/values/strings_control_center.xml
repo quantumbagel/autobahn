@@ -4,9 +4,9 @@
 <resources>
 
     <string name="control_center_banners_setup">Turn on notifications in Settings → Notifications.</string>
-    <string name="control_center_banners_setup_car">Turn on notifications in Settings → Notifications on your phone.</string>
+    <string name="control_center_banners_setup_car">Turn on notifications later, on your phone.</string>
     <string name="control_center_banners_permission">Allow notification access in Settings → Notifications.</string>
-    <string name="control_center_banners_permission_car">Allow notification access on your phone.</string>
+    <string name="control_center_banners_permission_car">Allow notification access later, on your phone.</string>
 
     <string name="control_center_microphone_car">Car microphone on</string>
 

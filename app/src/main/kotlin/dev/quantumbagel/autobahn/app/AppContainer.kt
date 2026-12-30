@@ -104,7 +104,6 @@ import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.day.DayOnPhone
 import dev.quantumbagel.autobahn.day.DayPermissions
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
-import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.InstalledPackages
 import dev.quantumbagel.autobahn.home.OnDisplay
@@ -460,16 +459,11 @@ class AppContainer(
 
     /** Opens Autobahn when charging starts, if the person turned that on. */
     val openOnPower: OpenOnPower by lazy {
-        OpenOnPower(context.applicationContext as Application, scope, homeApp, phone, phone::offerDashboard)
+        OpenOnPower(context.applicationContext as Application, scope, homeApp, phone::bringToFront, phone::offerDashboard)
     }
 
-    /** Pages of the phone's settings asked for from elsewhere, the car display above all. */
-    val phonePages: PhonePages = PhonePages(scope, phone)
-
-    /** An app was opened on the phone. With Autobahn not in front there Android may have refused it without a word. */
-    fun openedOnPhone(packageName: String, label: String) {
-        if (micPermission == null) phone.offerApp(packageName, label)
-    }
+    /** Pages of the phone's settings asked for from outside them. */
+    val phonePages: PhonePages = PhonePages()
 
     /** Turn on in a window and on the App windows page. Built when one of them is first drawn. */
     val windowTurnOn: WindowTurnOn by lazy {
@@ -630,14 +624,6 @@ class AppContainer(
 
     /** Tells Home whenever App windows mode changes (panes start or fall back to their placeholder). */
     fun installAppWindows() {
-        scope.launchKept {
-            controller.effects.collectKept {
-                when (it) {
-                    is HomeEffect.LaunchApp -> openedOnPhone(it.packageName, it.label)
-                    is HomeEffect.InstallApp -> if (micPermission == null) phone.offerStore(it.packageName, it.label)
-                }
-            }
-        }
         if (safeStart) return
         scope.launchKept {
             windows.mode.collectKept { mode ->
@@ -1116,7 +1102,7 @@ class AppContainer(
             mediaSessions, { mediaFeed.state.value }, mediaFeed::refresh, scope, Dispatchers.IO.limitedParallelism(1),
             resume = musicResume::resume,
         ) {
-            it.message(context.resources)?.let(controller::explain)
+            it.message(context.resources, assistant.enabled.value)?.let(controller::explain)
         }
     }
 

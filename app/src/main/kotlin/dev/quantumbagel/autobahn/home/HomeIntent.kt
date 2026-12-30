@@ -35,7 +35,10 @@ sealed interface SurfaceIntent : HomeIntent {
     data class AppPaneButton(val pane: PaneId, val action: AppPaneAction) : SurfaceIntent
 }
 
-/** [INSTALL] and [CLOSE] are for an app window that cannot run here: get the app, or close it. */
+/**
+ * [INSTALL] and [CLOSE] are for an app window that cannot run here: get the app, or close it. [OPEN_ON_PHONE] and [INSTALL] do
+ * nothing for the car display: the phone is put away there.
+ */
 enum class AppPaneAction { OPEN_ON_PHONE, BACK, RETRY, INSTALL, CLOSE }
 
 /** What `:windows` and the outcome notices report about app panes; handled where `:core`'s pane runtime lives. */
@@ -74,12 +77,6 @@ sealed interface Sheet {
     data object HomeMenu : Sheet
 
     data object AssistantOff : Sheet
-
-    /**
-     * An app was opened on the car display while apps cannot run in windows: asked first, because the app would
-     * open on the phone, not on the display the person is touching.
-     */
-    data class OpenOnPhone(val packageName: String, val label: String) : Sheet
 }
 
 sealed interface ShellIntent : HomeIntent {
@@ -90,9 +87,6 @@ sealed interface ShellIntent : HomeIntent {
 
     /** To an app wherever it is, or beside what is on screen if it isn't open yet. */
     data class OpenApp(val packageName: String, val label: String) : ShellIntent
-
-    /** The person confirmed opening an app on the phone from the car display ([Sheet.OpenOnPhone]). */
-    data class LaunchOnPhone(val packageName: String, val label: String) : ShellIntent
 
     data object CloseSheet : ShellIntent
 
@@ -270,7 +264,7 @@ sealed interface EditIntent : HomeIntent {
 /** The edits the dashboard surface itself can send: each is one saved change that Undo takes back in one step. */
 sealed interface ArrangeIntent : EditIntent, SurfaceIntent
 
-/** One-off requests to the host that are not state (launching another app). */
+/** One-off requests to the host that are not state (launching another app). They open on the phone, so none comes from the car display. */
 sealed interface HomeEffect {
     data class LaunchApp(val packageName: String, val label: String) : HomeEffect
 
