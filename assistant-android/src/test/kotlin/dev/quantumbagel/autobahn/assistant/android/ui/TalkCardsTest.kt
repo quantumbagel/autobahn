@@ -61,6 +61,46 @@ class TalkCardsTest {
     }
 
     @Test
+    fun theTimersCardShowsTheTimersAsTheyAreNow() = runTest {
+        val r = AssistantRig(
+            { 1_000_000L + testScheduler.currentTime }, backgroundScope,
+            provider = ScriptedProvider(listOf(ScriptedProvider.call("timer", obj("action" to "start", "seconds" to 300)), ScriptedProvider.say("All right."))),
+        )
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope, day = r.day)
+        fun end() = ((talk.state.value.cards.single().card.shape as Card.Facts).large.single()).endsAtMs
+        talk.onIntent(TalkIntent.Send("set a timer for five minutes"))
+        settle()
+        val before = end()!!
+        // Its own window did this, not the assistant.
+        r.day.book.extend(r.day.book.view().timers.single().id, 120_000)
+        settle()
+        assertEquals(before + 120_000, end())
+        r.day.book.stopTimers(setOf(r.day.book.view().timers.single().id))
+        settle()
+        assertNull(end())
+        assertNull(talk.state.value.cards.single().card.action)
+    }
+
+    @Test
+    fun aLineAboutALookUpGoesWhereWhatItFoundIsThere() = runTest {
+        val r = AssistantRig(
+            { 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = ScriptedProvider(
+                listOf(
+                    ScriptedProvider.call("web_search", obj("query" to "tram")), ScriptedProvider.call("timer", obj("action" to "start", "seconds" to 300)),
+                    ScriptedProvider.call("web_read", obj("link" to "https://gone.example.test/")), ScriptedProvider.say("It opened."),
+                ),
+            ),
+        )
+        r.publish("https://a.example.test/", "Tram", "The tram opened today.", null, "It opened.")
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
+        talk.onIntent(TalkIntent.Send("when does the tram open? look at https://gone.example.test/ too, and set a timer for five minutes"))
+        settle()
+        val reply = talk.state.value.entries.filterIsInstance<ConversationEntry.Reply>().last()
+        assertEquals(reply.report.toString(), 3, reply.report.size)
+        assertEquals(reply.report.drop(1).map(::reportLine), extraLines(reply))
+    }
+
+    @Test
     fun whatCanBeChosenIsShownWithoutACardToo() {
         val items = listOf("a" to "Garden", "b" to "Park").map { (id, name) -> ResultItem(id, "thing", mapOf("name" to JsonPrimitive(name))) }
         val found = result(items = items)

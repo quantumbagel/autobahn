@@ -936,6 +936,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 recognition = audio.recognition
             ),
             available = { availability() },
+            day = deps.day,
         )
         val rail = RailCommands(
             deps.rail, session, ::confined,

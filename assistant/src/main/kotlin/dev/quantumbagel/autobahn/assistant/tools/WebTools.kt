@@ -377,10 +377,10 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
             is PageResponse.Unreadable -> return nothing(r.reason)
             is PageResponse.Read -> r
         }
-        val text = read.page.paragraphs.filter { it.isNotBlank() }
+        val text = body(read.page)
         if (text.isEmpty()) return nothing("it has no text")
         val now = ctx.nowMs
-        val lead = lead(read.page)
+        val lead = lead(read.page, text)
         val whole = Snippets.plain(text.joinToString("\n"), read.page.title.orEmpty(), MOST_SHOWN)
         val shown = if (all) whole.ifEmpty { lead } else lead
         sources.keep(page.id, read.page, now)
@@ -412,6 +412,14 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
         )
     }
 
+    /** The page's text without its heading, which the title says already: whole, or up to the name of the site. */
+    private fun body(page: WebPage): List<String> {
+        fun plain(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
+        val title = plain(page.title.orEmpty())
+        val all = page.paragraphs.filter { it.isNotBlank() }
+        return all.dropWhile { title.startsWith(plain(it)) }.ifEmpty { all }
+    }
+
     /** What fits of a page, and which part of it that is. */
     private fun excerpt(paragraphs: List<String>, about: String?): Pair<String, String> {
         if (paragraphs.sumOf { it.length + 1 } <= MOST_TEXT) return ALL to paragraphs.joinToString("\n")
@@ -430,10 +438,10 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
     }
 
     /** The page's own words for what it is about, or how it begins. Not a word of it is the model's. */
-    private fun lead(page: WebPage): String {
+    private fun lead(page: WebPage, text: List<String>): String {
         page.about?.takeIf { it.length >= SHORTEST_LEAD }?.let { return Snippets.plain(it, "", MOST_LEAD) }
         val title = page.title.orEmpty()
-        val body = Snippets.plain(page.paragraphs.joinToString("\n") { it.removePrefix(title) }, title, MOST_LEAD * 4)
+        val body = Snippets.plain(text.joinToString("\n") { it.removePrefix(title) }, title, MOST_LEAD * 4)
         return Snippets.glance(body, title, MOST_LEAD) ?: body.ifEmpty { title }.cut(MOST_LEAD)
     }
 

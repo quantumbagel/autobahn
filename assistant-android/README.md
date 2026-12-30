@@ -37,9 +37,10 @@ Model and address are under Advanced. The suggested model IDs are offline and ed
 account. `settings/ModelChoices.kt` lists them, with the date they were checked on the services' own pages. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
 address changes, and you have to enter a new one.
 
-New setups suggest **Gemini chat (Google)** with `gemini-3.5-flash-lite`. To switch to another service, open **Provider
+No service is chosen for the user. Under each stands in one line what it costs and what happens to the data (`TaskPreset.terms`, with the pages it is from).
+The rest of the setup appears with the choice. To switch to another service, open **Provider
 and key**, select it, enter its API key and choose **Save and test**. This replaces the old key. After saving, test tool calling under Advanced. The opt-in, billable
-`S27_LiveWindowTasksTest` needs that suggested service and model; see the [tablet test
+`S27_LiveWindowTasksTest` needs **Gemini chat (Google)** with `gemini-3.5-flash-lite`; see the [tablet test
 command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
 
 **A model that shuts down.** `retiredModels`, next to the suggestions, names the ones Autobahn used to suggest, with their
@@ -561,10 +562,11 @@ paints a background or covers anything. From top to bottom:
 
 1. The state in a word (Listening, Thinking, Speaking, nothing when idle), a small microphone with three level bars
    while it is open, and Close.
-2. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll.
+2. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll. Under the reply stands what
+   code saw each action do, but not a look-up that went well: its results or its answer are there (`ui.extraLines`).
 3. One problem sentence with at most one action.
 4. A confirmation or clarification.
-5. Typed input, on the phone only.
+5. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read.
 6. The controls, and a caption saying which microphone listens.
 
 | Control | When | Does |
@@ -618,7 +620,8 @@ about stays the display it was asked on, wherever it is answered; the next reque
 
 **Cards.** A result's `Card` (`:assistant`'s `tool/Card.kt`) is drawn in `ui/TalkCards.kt` by its shape, never by the tool's
 name: rows, facts (one large value, a countdown, or lines of a name and a value) or a text. The phone keeps every card in the
-conversation, and a newer one with the same `about` replaces the old one. The car shows the last one. Card text is drawn as plain
+conversation, and a newer one with the same `about` replaces the old one. The timers' card is drawn anew whenever the timers change, also from
+their own window (`TalkController`). The car shows the last one. Card text is drawn as plain
 text. A press on a card's button (`TalkIntent.Press`) runs its tool through the gate without asking the model. Buttons that
 don't fit beside each other with whole words stand below each other. For the knob, a long text has a stop every three lines.
 

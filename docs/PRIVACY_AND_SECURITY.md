@@ -437,8 +437,8 @@ playing. This uses the same media access as the edge. If you turn off **Places a
 
 **Providers and connections.**
 
-- Autobahn bundles no key. New setups suggest one service (Gemini chat, from Google), but nothing is sent to it
-  until you save a key for it.
+- Autobahn bundles no key and chooses no service for you. The setup says of each what it costs and what happens to your data, in one line, by
+  the services' own pages on 30 December 2026. Nothing is sent to one until you save a key for it.
 - Requests use HTTPS (plain HTTP only to loopback, in debug builds).
 - **No sound goes from Autobahn to an internet service.** The microphone's sound goes only to Android's speech recognition on this phone. The installed
   recognition service may use its own servers.

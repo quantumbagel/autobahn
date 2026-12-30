@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.select.Selection
+import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
@@ -17,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.CompletableDeferred
@@ -68,6 +70,8 @@ sealed interface ConversationEntry {
         val navigation: NavigationShown? = null,
         /** Why the provider request failed, typed; the surface shows the sentence for its kind. */
         val failure: TurnFailure? = null,
+        /** The messages in [report] of look-ups that went well: what they found is on the screen, as a card or in [text]. */
+        val seen: Set<String> = emptySet(),
     ) : ConversationEntry
 
     data class Shown(override val id: Long, val shown: ShownCard) : ConversationEntry
@@ -228,6 +232,7 @@ object TalkReducer {
             streamingLast?.takeIf { it.streaming }?.id ?: next++, text, outcome.status, outcome.report, false,
             navigation = outcome.executions.lastNotNullOrNull { navigationShown(it.result) },
             failure = outcome.failure,
+            seen = outcome.executions.filter { it.onlyLooked && (it.result.shown != null || text.isNotBlank()) }.map { it.result.message }.toSet(),
         )
         val instead = outcome.answer?.instead.orEmpty()
         val cards = outcome.executions.filter { it.result.resultId !in instead }.mapNotNull { shown(it.result) } +
@@ -250,6 +255,13 @@ object TalkReducer {
             )
         )
     }
+
+    /** [card] in the place of an older one about the same thing. Without one here it is no news. */
+    fun renewed(s: TalkUiState, card: Card): TalkUiState = s.copy(
+        entries = s.entries.map { e ->
+            if (e is ConversationEntry.Shown && e.shown.card.about == card.about) e.copy(shown = e.shown.copy(card = card)) else e
+        },
+    )
 
     /** Marks the selected row (if it is an item shown here) and clears the others. */
     fun select(s: TalkUiState, selection: Selection?): TalkUiState {
@@ -282,6 +294,9 @@ object TalkReducer {
         return NavigationShown.entries.firstOrNull { it.name.equals(wire, ignoreCase = true) }
             ?.takeIf { it != NavigationShown.UNSPECIFIED }
     }
+
+    private val ToolExecution.onlyLooked: Boolean
+        get() = result.status == ResultStatus.OK && result.verified && definition?.changed(result) == false
 
     private inline fun <T, R : Any> List<T>.lastNotNullOrNull(f: (T) -> R?): R? = asReversed().firstNotNullOfOrNull(f)
 

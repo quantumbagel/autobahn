@@ -7,13 +7,13 @@ import dev.quantumbagel.autobahn.assistant.port.WebPage
  * The text a person would read of an HTML page, as plain text.
  *
  * It goes through the page once from front to back, whatever is wrong with it, and runs nothing. It keeps what is inside `article`
- * or `main` where a page has that, and leaves out menus, forms, lists of links and what the page's own markup hides. What only a style
- * sheet hides it can't tell.
+ * or `main` where a page has that, and leaves out menus, forms, lists of links, an encyclopedia's notices and what the page's own markup
+ * hides. What only a style sheet hides it can't tell. The box of facts beside an encyclopedia's article comes behind its text.
  */
 object HtmlPage {
-    private class Open(val name: String, val out: Boolean, val main: Boolean, val link: Boolean)
+    private class Open(val name: String, val out: Boolean, val main: Boolean, val link: Boolean, val beside: Boolean)
 
-    private class Block(val text: String, val links: Double, val main: Boolean)
+    private class Block(val text: String, val links: Double, val main: Boolean, val beside: Boolean)
 
     private const val MOST_CHARS = 60_000
     private const val DEEPEST = 400
@@ -30,6 +30,9 @@ object HtmlPage {
         "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q", "s", "samp",
         "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr", "br", "img", "td", "th", "label",
     )
+    /** What isn't an article's text, as MediaWiki marks it, which Wikipedia runs on: "This article is about ...", or what is wrong with it. */
+    private val NOTICES = setOf("hatnote", "ambox", "noprint", "mw-indicators")
+    private val BESIDE = setOf("infobox", "taxobox")
     private val HIDDEN = Regex("display\\s*:\\s*none|visibility\\s*:\\s*hidden|opacity\\s*:\\s*0(\\.0*)?(\\D|$)|font-size\\s*:\\s*0(\\D|$)")
     private val PUBLISHED = listOf("article:published_time", "og:published_time", "datepublished", "date", "dc.date", "pubdate", "publishdate", "parsely-pub-date")
     private val UPDATED = listOf("article:modified_time", "og:updated_time", "datemodified", "last-modified")
@@ -73,7 +76,8 @@ object HtmlPage {
             val main = blocks.filter { it.main }
             val from = if (main.sumOf { it.text.length } >= ENOUGH) main else blocks
             // A line that is all links is a way to somewhere else, unless it has numbers, as a list of results does.
-            val read = from.filter { it.links < 0.6 || it.text.length > ENOUGH || it.text.any(Char::isDigit) }.map { it.text }
+            val read = from.filter { it.links < 0.6 || it.text.length > ENOUGH || it.text.any(Char::isDigit) }
+                .sortedBy { it.beside }.map { it.text }
             fun dated(keys: List<String>) = keys.firstNotNullOfOrNull { WebTimes.parse(meta[it]) }
             return WebPage(
                 url = url,
@@ -99,7 +103,7 @@ object HtmlPage {
             text.delete(0, text.length)
             val letters = line.count { !it.isWhitespace() }
             if (letters > 0) {
-                blocks += Block(line, linked.toDouble() / letters, open.lastOrNull()?.main == true)
+                blocks += Block(line, linked.toDouble() / letters, open.lastOrNull()?.main == true, open.lastOrNull()?.beside == true)
                 kept += line.length
             }
             linked = 0
@@ -149,8 +153,10 @@ object HtmlPage {
             val main = around?.main == true || name == "article" || name == "main" || attributes["role"] == "main"
             val hidden = "hidden" in attributes || attributes["aria-hidden"] == "true" ||
                     attributes["style"]?.lowercase()?.let(HIDDEN::containsMatchIn) == true
+            val marks = attributes["class"]?.lowercase()?.split(SPACES).orEmpty()
             open += Open(
-                name, around?.out == true || name in OUT || hidden || name == "header" && !main, main, around?.link == true || name == "a",
+                name, around?.out == true || name in OUT || hidden || marks.any { it in NOTICES } || name == "header" && !main, main,
+                around?.link == true || name == "a", around?.beside == true || marks.any { it in BESIDE },
             )
         }
 

@@ -116,10 +116,36 @@ abstract class DayTool(protected val day: Day) : Tool, TakesBack {
     }
 }
 
+private const val TIMER = "timer"
+private const val TIMER_ID = "timer-"
+
+/** What the timers' card is about ([Card.about]). */
+const val TIMERS: String = "timers"
+
+/** The timers as they are now. Always all of them, so that no older card goes on counting down what was stopped. */
+fun Day.timersCard(): Card {
+    val now = now()
+    val all = book.view().timers.sortedBy { it.ends.wall(now) }
+    fun stop(which: String, label: String) = CardAction(label, TIMER, obj("action" to "stop", "timer" to which))
+    return Card(
+        if (all.size > 1) "Timers" else "Timer",
+        Card.Facts(
+            all.map { t -> Fact("Time's up", t.label.replaceFirstChar { it.uppercase() }, endsAtMs = t.ends.wall(now)) }
+                .ifEmpty { listOf(Fact("Stopped")) },
+        ),
+        action = when (all.size) {
+            0 -> null
+            1 -> stop(TIMER_ID + all.single().id, "Stop")
+            else -> stop("all", "Stop all")
+        },
+        about = TIMERS,
+    )
+}
+
 /** Timers of Autobahn's own: they ring with the app closed, count down on their card and can be asked about. */
 class TimerTool(day: Day) : DayTool(day) {
     private val book: DayBook = day.book
-    override val name = "timer"
+    override val name = TIMER
     override val group = ToolGroup.TIME
     override val plain = PlainWords("The timer is taken care of.", "the timer") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
@@ -192,36 +218,16 @@ class TimerTool(day: Day) : DayTool(day) {
     private fun shown(ctx: ToolContext, message: String, about: List<DayTimer>, what: String, undo: String? = null): ToolResult = ctx.result(
         this, ResultStatus.OK, message,
         items = if (what == "stopped") emptyList() else about.map(::item), selectable = what == LOOKED && about.size > 1,
-        facts = did(what), outsideWords = about.any { it.name != null }, card = card(), textFrom = from(about.all { it.said }),
+        facts = did(what), outsideWords = about.any { it.name != null }, card = day.timersCard(), textFrom = from(about.all { it.said }),
     ).copy(undo = undo)
 
     private fun item(t: DayTimer) = ResultItem(
-        ID + t.id, "timer",
+        TIMER_ID + t.id, TIMER,
         listOfNotNull(
             t.name?.let { "name" to JsonPrimitive(it) }, "seconds_left" to JsonPrimitive((leftMs(t) + 999) / 1000),
             "ends_at" to JsonPrimitive(day.now().local(t.ends.wall(day.now())).withNano(0).toString()), "ringing" to JsonPrimitive(t.endedAtMs != null),
         ).toMap(),
     )
-
-    /** Always all of them, so that no older card goes on counting down what was stopped. */
-    private fun card(): Card {
-        val now = day.now()
-        val all = book.view().timers.sortedBy { it.ends.wall(now) }
-        fun stop(which: String, label: String) = CardAction(label, name, obj("action" to "stop", "timer" to which))
-        return Card(
-            if (all.size > 1) "Timers" else "Timer",
-            Card.Facts(
-                all.map { t -> Fact("Time's up", t.label.replaceFirstChar { it.uppercase() }, endsAtMs = t.ends.wall(now)) }
-                    .ifEmpty { listOf(Fact("Stopped")) },
-            ),
-            action = when (all.size) {
-                0 -> null
-                1 -> stop(ID + all.single().id, "Stop")
-                else -> stop("all", "Stop all")
-            },
-            about = "timers",
-        )
-    }
 
     /** The timer that is meant, or what to answer instead. Without a name it is the one that rings, or the only one. */
     private fun one(args: ToolArgs, ctx: ToolContext): Pair<DayTimer?, ToolResult?> {
@@ -229,7 +235,7 @@ class TimerTool(day: Day) : DayTool(day) {
         val said = args.string("timer")?.let { ctx.pointed(it, "timer")?.id ?: it }
         val fits = when {
             said == null || ListBook.key(said) in ONLY -> all.filter { it.endedAtMs != null }.ifEmpty { all }
-            else -> all.filter { ID + it.id == said }.ifEmpty {
+            else -> all.filter { TIMER_ID + it.id == said }.ifEmpty {
                 val k = ListBook.key(said.lowercase().removeSuffix("timer"))
                 all.filter { t -> k == ListBook.key(t.name ?: "") || k == ListBook.key(DayWords.lengthBefore(t.lengthMs)) || k == ListBook.key(DayWords.length(t.lengthMs)) }
                     .ifEmpty { all.filter { t -> t.name?.let { " $k " in " ${ListBook.key(it)} " } == true } }
@@ -240,7 +246,7 @@ class TimerTool(day: Day) : DayTool(day) {
         val from = fits.ifEmpty { all }
         return null to ctx.result(
             this, ResultStatus.NEEDS_CLARIFICATION, if (fits.isEmpty()) "I don't have that timer. Which one do you mean?" else "Which timer?",
-            clarification = from.map { Candidate(ID + it.id, it.label.replaceFirstChar { c -> c.uppercase() }, detail = "${left(it)} left") },
+            clarification = from.map { Candidate(TIMER_ID + it.id, it.label.replaceFirstChar { c -> c.uppercase() }, detail = "${left(it)} left") },
             items = from.map(::item), selectable = true, textFrom = from(from.all { it.said }),
         )
     }
@@ -251,7 +257,6 @@ class TimerTool(day: Day) : DayTool(day) {
     private companion object {
         val ALL = setOf("all", "everything", "all timers", "both", "both timers")
         val ONLY = setOf("", "timer", "it", "that", "this")
-        const val ID = "timer-"
         const val DAY_S = 400 * 86_400L
     }
 }

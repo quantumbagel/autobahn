@@ -530,7 +530,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
                     failure != null -> stringResource(testResultText(failure))
                     else -> stringResource(
                         R.string.assistant_ui_provider_summary,
-                        stringResource(TaskPreset.forEndpoint(s.provider.endpoint).label()), s.provider.model,
+                        TaskPreset.forEndpoint(s.provider.endpoint)?.let { stringResource(it.label()) }.orEmpty(), s.provider.model,
                     )
                 },
                 warning = !state.taskConfigured || failure != null,
@@ -611,6 +611,18 @@ internal fun TaskPreset.label(): Int = when (this) {
     TaskPreset.GEMINI -> R.string.assistant_task_gemini
     TaskPreset.OPENROUTER -> R.string.assistant_task_openrouter
     TaskPreset.CUSTOM -> R.string.assistant_task_custom
+}
+
+/** What it costs and what happens to what it gets, by the services' own pages on 30 December 2026. */
+internal fun TaskPreset.terms(): Int = when (this) {
+    // https://platform.claude.com/docs/en/about-claude/pricing, https://privacy.claude.com/en/articles/7996868
+    TaskPreset.CLAUDE -> R.string.assistant_terms_no_training
+    // https://developers.openai.com/api/docs/guides/your-data
+    TaskPreset.OPENAI -> R.string.assistant_terms_no_training
+    TaskPreset.GEMINI -> R.string.assistant_terms_gemini
+    // https://openrouter.ai/docs/faq, https://openrouter.ai/docs/guides/privacy/data-collection
+    TaskPreset.OPENROUTER -> R.string.assistant_terms_openrouter
+    TaskPreset.CUSTOM -> R.string.assistant_terms_custom
 }
 
 /** The sentence for a connection test's answer. Pure, so the mapping is tested on the JVM. */

@@ -52,7 +52,7 @@ class WebTest {
     @Test
     fun aFoundPageIsReadAndStaysReadableWhateverWasSearchedForSince() = runTest {
         val r = web()
-        r.publish("https://paper.example.test/tram", "The tram opens", "Fourteen stops.", NOW - 3 * HOUR, "The tram opens\nIt has 14 stops and runs from 5 am until midnight, seven days a week.")
+        r.publish("https://paper.example.test/tram", "The tram opens", "Fourteen stops.", NOW - 3 * HOUR, "The tram\nIt has 14 stops and runs from 5 am until midnight, seven days a week.")
         r.publish("https://old.example.test/tram", "Tram delayed", "Not this year.", NOW - 400 * DAY, "The tram is late.")
         val (found, page) = r.ask("news about the tram?", search("tram", "news" to true, "days" to 7), read("the first one"))
         assertEquals("what is too old is left out, also where the service can't", 1, found.items.size)
@@ -66,6 +66,7 @@ class WebTest {
         assertEquals("web_open", card.action?.tool)
         val told = model.requests.last().messages.filterIsInstance<ModelMessage.ToolOutput>().last().content.toString()
         assertTrue(told, "\"age\":\"3 hours\"" in told && "seven days a week" in told)
+        assertTrue("the title is there once: $told", "\"text\":\"It has 14 stops" in told)
 
         // Another search since then: "open that" is still the page they talk about, and the button does the same.
         r.publish("https://zoo.example.test/", "The zoo", "Open daily.", null, "Open daily.")

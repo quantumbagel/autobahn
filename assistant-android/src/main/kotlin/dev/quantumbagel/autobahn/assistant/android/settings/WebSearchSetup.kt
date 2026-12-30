@@ -30,13 +30,13 @@ private fun TaskPreset.searchCost(): Int? = when (this) {
 internal fun WebSearchSetup(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit, others: @Composable () -> Unit) {
     val mode = state.settings.webMode
     val preset = TaskPreset.forEndpoint(state.settings.provider.endpoint)
-    val service = stringResource(preset.label())
+    val service = preset?.let { stringResource(it.label()) }.orEmpty()
     val busy = state.checking != null
     var key by remember(state.credentials[CredentialField.TAVILY_KEY]) { mutableStateOf("") }
     Section(stringResource(R.string.assistant_results_web))
     if (state.searchConfigured(SearchKind.WEB)) {
         val cost = when (mode) {
-            SearchMode.SERVICE -> preset.searchCost()
+            SearchMode.SERVICE -> preset?.searchCost()
             SearchMode.DIRECT -> R.string.assistant_ui_search_cost_tavily
             SearchMode.CUSTOM, SearchMode.OFF, SearchMode.OPEN -> null
         }
@@ -54,9 +54,9 @@ internal fun WebSearchSetup(state: AssistantSettingsUiState, onIntent: (Settings
         val stored = state.credentials[CredentialField.TAVILY_KEY] is VaultState.Configured
         if (own) {
             Note(stringResource(R.string.assistant_ui_search_can, service))
-            Note(stringResource(checkNotNull(preset.searchCost())))
+            Note(stringResource(checkNotNull(preset?.searchCost())))
         } else {
-            Note(stringResource(R.string.assistant_ui_search_cannot, service))
+            if (preset != null) Note(stringResource(R.string.assistant_ui_search_cannot, service))
             Note(stringResource(R.string.assistant_ui_search_cost_tavily))
             if (!stored) KeyEntry(key, state.credentialProblem?.takeIf { it.first == CredentialField.TAVILY_KEY }?.second, TAVILY_KEYS) { key = it }
         }

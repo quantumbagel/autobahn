@@ -11,6 +11,13 @@
     <string name="assistant_task_gemini">Gemini chat (Google)</string>
     <string name="assistant_task_openrouter">OpenRouter</string>
     <string name="assistant_task_custom">My own server</string>
+
+    <!-- Under each of them in the setup: what it costs and what happens to what it gets. One line. -->
+    <string name="assistant_terms_no_training">Pay as you go. Doesn\'t train on what you send unless you agree.</string>
+    <string name="assistant_terms_gemini">Free up to a limit, and Google learns from what you send. If you pay, it doesn\'t.</string>
+    <string name="assistant_terms_openrouter">Pay in advance, plus a fee. Passes what you send to whoever runs the model.</string>
+    <string name="assistant_terms_custom">Cost and privacy depend on the server.</string>
+
     <string name="assistant_task_suggestions">Choose a suggestion or enter a model ID. Your account may not include every model listed.</string>
 
     <string name="assistant_android_short">Your provider gets what you say as text, and may charge you.</string>

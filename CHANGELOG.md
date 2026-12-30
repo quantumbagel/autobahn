@@ -24,7 +24,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
 - **Timers.** "Timer for ten minutes." "Another one for the pasta, eight minutes." "How long left?" They count down on their card and ring on time,
-  in the car or on your phone, also with the screen off. Stop one by voice, touch or knob, or give it two more minutes.
+  in the car or on your phone, also with the screen off. Stop one by voice, touch or knob, or give it two more minutes, and its card goes along.
 - **Reminders.** "Remind me at five to call Sam." "Remind me to buy milk when I park." "Every weekday at eight." Answer with "done" or "later, in ten
   minutes". What your phone slept through while it was off, it tells you once afterwards.
 - **Lists and notes.** "Add milk and eggs to the shopping list." "What's on it?" "Cross off milk." "Note: the garage code is under the mat." What you clear
@@ -68,7 +68,7 @@ Nothing has been released yet. The first version will be 0.1.0.
   sound. Say "never mind", or nothing, to leave it. Turn it off with **Listen after a question** in Settings, Assistant, Voice.
 - **Ask about games, news and articles.** "Did the Gulls win?", "What's new with the tram?", "Sum up the second one", "Read me that page". The assistant looks for recent
   pages, reads them, names its source and says how old it is. The score, the article or the pages it used come up as a card. A score appears only if
-  a page really says so.
+  a page really says so. An article begins with its text, without its title again or a wiki's notices.
 - **Search the web with the key you already have,** if it is from Anthropic or OpenRouter. One button sets it up and tests it, with the price beside it. For other services
   there is Tavily, free for 1,000 searches a month.
 - On the phone, **Open** shows a page in a browser window. In the car the assistant reads it out, sums it up or shows its text.
@@ -92,7 +92,9 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Record what happens.** If the assistant gets something wrong, turn this on in Settings, Assistant and try again. Autobahn then writes down each step on your phone, and you can share or delete it there. It is
   off by default, because it keeps what you say and see. It never keeps sound, your keys or a page to pay on.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
-- If your key is for Google's Gemini, Autobahn says what Google does with your data on its free tier.
+- Setting up the assistant no longer picks a provider for you. Under each it says in one line what it costs and what happens to your data. If your key is for
+  Google's Gemini, it says what Google does with it on its free tier.
+- On a phone on its side, Talk keeps the room for the answer: the text field is a button beside the microphone. Lines such as "2 web results." are gone where you see the results.
 - Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.
 - "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
 - "Remember that as…" works after Talk has closed by itself.

@@ -7,7 +7,7 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.plainModelName
 import java.time.LocalDate
 
 /**
- * Offline suggestions, not a registry of supported models. Only the actual address and ID are saved. A new setup gets the
+ * Offline suggestions, not a registry of supported models. Only the actual address and ID are saved. Choosing a service fills in its
  * first one. The hosted ones take tool calls at their [endpoint][TaskPreset.endpoint], by the services' own pages on
  * 30 December 2026. OpenAI has one: for its larger current models it describes tools only with another API. A model that
  * leaves this list because its maker ends it goes on [retiredModels].
@@ -45,7 +45,8 @@ internal enum class TaskPreset(
     CUSTOM(null, listOf("qwen3:8b", "llama3.1:8b"));
 
     companion object {
-        fun forEndpoint(endpoint: String): TaskPreset = if (endpoint.isBlank()) GEMINI
+        /** Null while none is chosen. */
+        fun forEndpoint(endpoint: String): TaskPreset? = if (endpoint.isBlank()) null
             else entries.firstOrNull { it.endpoint == endpoint } ?: CUSTOM
     }
 }
@@ -70,7 +71,7 @@ internal data class Retirement(val lastDay: LocalDate, val replacement: String)
 internal val ProviderSettings.retirement: Retirement?
     get() {
         val old = retiredModels.firstOrNull { it.name == plainModelName(model) } ?: return null
-        val instead = TaskPreset.forEndpoint(endpoint).suggestions.firstOrNull { plainModelName(it) == old.replacement }
+        val instead = TaskPreset.forEndpoint(endpoint)?.suggestions?.firstOrNull { plainModelName(it) == old.replacement }
         return instead?.let { Retirement(old.lastDay, it) }
     }
 
@@ -102,7 +103,7 @@ internal fun AssistantSettingsUiState.searchConfigured(kind: SearchKind): Boolea
 
 /** The key the person has for the AI service can search the web as well. */
 internal val AssistantSettingsUiState.canSearchWithProvider: Boolean
-    get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint).searches
+    get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint)?.searches == true
 
 internal val AssistantSettingsUiState.taskConfigured: Boolean
     get() = settings.provider.target() != null && credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured

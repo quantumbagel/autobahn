@@ -428,6 +428,7 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
   added since.
 - **`wake_alarm`** goes to the phone's clock app (`ClockApp`). It says "will wake you" only if the phone's next alarm is that one, else that nothing can be seen. If the
   clock can't be reached, it offers to ring here, which is a reminder that rings.
+- **The timers' card** is always of all timers (`Day.timersCard`), so that whoever shows one can put it in the place of an older one.
 - **Limits:** 20 timers of up to 24 hours, 100 reminders up to a year ahead, 30 lists of 200 entries of 500 characters.
 
 ## Searching, reading and showing the web
@@ -443,7 +444,8 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 - **Which addresses.** Only those of results, and a link that stands, whole, in the person's words of this request (`PersonLinks`). A page's text can't
   name one: an address can carry private words out. `RefKind.PAGE` finds pages of earlier searches too.
 - **Pages as text.** `web/HtmlPage` goes through the HTML once and keeps what is in `article` or `main`, else everything but menus, forms and
-  lists of links. It drops what the page's own markup hides and invisible characters. What only a style sheet hides, it can't tell.
+  lists of links. It drops what the page's own markup hides and invisible characters. What only a style sheet hides, it can't tell. Of a wiki it drops
+  notices such as "This article is about ...", and puts the box of facts behind the text. `web_read` leaves out a heading that only repeats the title.
 - **Snippets as text.** Services return Markdown in pieces. `web/Snippets` makes plain lines of it as it comes in, for the model and the screen alike, and takes the
   site's name off a title. A row on the screen has the title, the site and the age, and a whole sentence or two if there is one. Tables, menus and headings aren't shown.
 - **Languages.** Pages in the language of the question come first, or in the phone's where the question doesn't show one (`ReplyLanguage`). The service is asked for that

@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -304,9 +306,9 @@ fun reportLine(line: String): String? {
     return if (i < 0) null else line.substring(i + 3).trim().ifEmpty { null }
 }
 
-/** What code saw each action do, without what the reply already says. */
+/** What code saw each action do, without what is on the screen already. */
 internal fun extraLines(e: ConversationEntry.Reply): List<String> =
-    e.report.mapNotNull(::reportLine).distinct().filter { it !in e.text }
+    e.report.mapNotNull(::reportLine).distinct().filter { it !in e.text && it !in e.seen }
 
 // ------------------------------------------------------------------------------------------------------- words
 
@@ -494,6 +496,7 @@ private fun TalkBar(
  * The phone's Talk panel, top to bottom: the state and Close; the conversation (it scrolls, the newest at the end),
  * with result lists and clarification choices; one problem sentence; a waiting confirmation; typed input;
  * the round button with Start over; and one line about who hears the microphone ([carMicrophone]: it is the car's).
+ * On its side a phone has no room for an answer and the text field: with an answer there, the field is a button beside the round one.
  *
  * [onClose] closes Talk and keeps the conversation (the host's close); null hides Close. [onOpenSettings] opens the
  * assistant's settings; null leaves the button out and the sentence says where to go. [onAllowMicrophone] opens Android's
@@ -514,6 +517,10 @@ fun TalkSurface(
     val ready = state.availability == TalkAvailability.READY
     // Keep a draft through minimize, but never save it across closing Talk or losing permission to type.
     val draft = remember(ready) { mutableStateOf("") }
+    val answer = state.entries.lastOrNull { it !is ConversationEntry.You }?.id
+    var typing by remember(ready) { mutableStateOf(false) }
+    LaunchedEffect(answer) { if (draft.value.isBlank()) typing = false }
+    val folded = lowPhone() && answer != null && !typing && draft.value.isBlank()
     if (!details && state.confirmation == null && onToggleDetails != null) {
         TalkBar(
             state, onIntent, modifier, false, carMicrophone, onClose, onToggleDetails, onOpenSettings, onAllowMicrophone,
@@ -550,12 +557,12 @@ fun TalkSurface(
                     Conversation(state, onIntent, Modifier.weight(1f, fill = false))
                     ControlRun(state, car = false)
                     Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
-                    TypedInput(state, onIntent, draft)
+                    if (!folded) TypedInput(onIntent, draft, open = typing)
                 }
             }
         }
         if (ready) {
-            Footer(state, onIntent, car = false, carMicrophone)
+            Footer(state, onIntent, car = false, carMicrophone, onType = { typing = true }.takeIf { folded && state.confirmation == null })
         }
     }
 }
@@ -846,7 +853,9 @@ const val TAG_START_OVER: String = "talk_start_over"
 // ------------------------------------------------------------------------------------------------- the controls
 
 @Composable
-private fun Footer(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean, carMicrophone: Boolean) {
+private fun Footer(
+    state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean, carMicrophone: Boolean, onType: (() -> Unit)? = null,
+) {
     Column(
         Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -856,7 +865,10 @@ private fun Footer(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Bool
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { if (canStartOver(state)) StartOver(onIntent, car, Modifier) }
             MainButton(state, onIntent, car, Modifier)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SecondaryButton(state, onIntent, car) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                SecondaryButton(state, onIntent, car)
+                onType?.let { IconButtonLabelled(R.drawable.assistant_ic_keyboard, stringResource(R.string.assistant_type_hint), it) }
+            }
         }
         VoiceNotes(state, car, carMicrophone, minimized = false)
     }
@@ -896,9 +908,12 @@ internal fun voiceDetail(state: TalkUiState): Int? = when {
 private const val LOW_DP = 480
 
 @Composable
+private fun lowPhone(): Boolean = LocalConfiguration.current.screenHeightDp < LOW_DP
+
+@Composable
 private fun VoiceNotes(state: TalkUiState, car: Boolean, carMicrophone: Boolean, minimized: Boolean) {
     // The car display and a phone on its side have no room to say it while nothing listens: there the answers and their buttons come first.
-    val low = car || LocalConfiguration.current.screenHeightDp < LOW_DP
+    val low = car || lowPhone()
     val line = voiceNote(state, carMicrophone, minimized)?.takeIf { !low || state.mic == MicState.MUTED_BY_POLICY || capturing(state.mic) }?.let { stringResource(it) }
     val detail = if (car || minimized) null else voiceDetail(state)?.let { stringResource(it) }
     if (line != null && detail != null) VoiceDetails(line, detail)
@@ -1243,9 +1258,12 @@ private fun Reply(e: ConversationEntry.Reply, sayStatus: Boolean) {
     }
 }
 
+/** [open]: a press on its button brought it, so the keyboard comes with it. */
 @Composable
-private fun TypedInput(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft: MutableState<String>) {
+private fun TypedInput(onIntent: (TalkIntent) -> Unit, draft: MutableState<String>, open: Boolean) {
     var text by draft
+    val field = remember { FocusRequester() }
+    LaunchedEffect(open) { if (open) field.requestFocus() }
     val send = {
         if (text.isNotBlank()) {
             onIntent(TalkIntent.Send(text))
@@ -1256,7 +1274,7 @@ private fun TypedInput(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRequester(field),
             placeholder = { Text(stringResource(R.string.assistant_type_hint)) },
             singleLine = false,
             maxLines = 4,

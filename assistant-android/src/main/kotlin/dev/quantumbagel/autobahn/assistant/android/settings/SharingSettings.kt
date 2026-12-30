@@ -31,11 +31,10 @@ internal fun sharingSummary(state: AssistantSettingsUiState): String {
 @Composable
 private fun service(settings: AssistantSettings): String? {
     val address = settings.provider.endpoint
-    val preset = TaskPreset.forEndpoint(address)
-    return when {
-        address.isBlank() -> null
-        preset != TaskPreset.CUSTOM -> stringResource(preset.label())
-        else -> runCatching { URI(address.trim()).host }.getOrNull() ?: stringResource(preset.label())
+    return when (val preset = TaskPreset.forEndpoint(address)) {
+        null -> null
+        TaskPreset.CUSTOM -> runCatching { URI(address.trim()).host }.getOrNull() ?: stringResource(preset.label())
+        else -> stringResource(preset.label())
     }
 }
 

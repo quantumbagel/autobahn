@@ -369,6 +369,7 @@ class ProviderLoopbackTest {
         assertNull("still running", successor(TaskPreset.GEMINI, "gemini-2.5-flash-lite"))
         assertNull("the maker's date says nothing about another server", successor(TaskPreset.CUSTOM, "gpt-4.1"))
         TaskPreset.entries.forEach { preset -> preset.suggestions.forEach { assertNull(it, successor(preset, it)) } }
+        assertNull("nobody but the person chooses a service", TaskPreset.forEndpoint(""))
     }
 
     // credentials

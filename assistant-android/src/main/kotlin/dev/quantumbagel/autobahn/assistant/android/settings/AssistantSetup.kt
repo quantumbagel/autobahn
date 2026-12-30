@@ -57,7 +57,7 @@ internal fun RetiredModelNotice(state: AssistantSettingsUiState, onIntent: (Sett
 }
 
 /**
- * Everything the assistant needs, on one screen: the service, a link to where its key is made, the key, and one button
+ * Everything the assistant needs, on one screen: the service, which nobody chooses but the person, a link to where its key is made, the key, and one button
  * that saves, tests and turns it on ([SettingsIntent.Connect]). The model and the address are under Advanced, filled in
  * for the services in the list. The typed key lives in plain `remember` only, never in saved state.
  */
@@ -69,23 +69,19 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     var preset by remember(saved.endpoint) { mutableStateOf(start) }
     var custom by remember(saved.endpoint) { mutableStateOf(if (start == TaskPreset.CUSTOM) saved.endpoint else "") }
     var model by remember(saved.endpoint, saved.model) {
-        mutableStateOf(saved.model.ifBlank { start.suggestions.first().takeIf { start != TaskPreset.CUSTOM }.orEmpty() })
+        mutableStateOf(saved.model.ifBlank { start?.takeIf { it != TaskPreset.CUSTOM }?.suggestions?.first().orEmpty() })
     }
     var key by remember(vault, preset) { mutableStateOf("") }
     var advanced by remember { mutableStateOf(start == TaskPreset.CUSTOM) }
     // Once something is saved, the choice and the key are closed rows that say what is in use.
     var choosing by remember { mutableStateOf(false) }
     var replacing by remember(vault) { mutableStateOf(false) }
-    val address = preset.endpoint ?: custom
-    val moved = saved.endpoint.isNotBlank() && address.trim() != saved.endpoint.trim()
-    val service = stringResource(preset.label())
-    val configured = vault is VaultState.Configured && !moved
     RetiredModelNotice(state, onIntent)
 
     val providers: @Composable () -> Unit = {
         Choices {
             TaskPreset.entries.forEach { option ->
-                RadioRow(stringResource(option.label()), preset == option) {
+                RadioRow(stringResource(option.label()), preset == option, stringResource(option.terms())) {
                     if (preset != option) {
                         preset = option
                         model = when {
@@ -100,19 +96,25 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         }
     }
     if (state.taskConfigured) {
-        Disclosure(stringResource(R.string.assistant_setup_who), service, choosing, { choosing = !choosing }) { providers() }
+        Disclosure(
+            stringResource(R.string.assistant_setup_who), preset?.let { stringResource(it.label()) }, choosing, { choosing = !choosing },
+        ) { providers() }
     } else {
         Note(stringResource(R.string.assistant_setup_intro))
         Section(stringResource(R.string.assistant_setup_who))
         providers()
     }
 
+    val chosen = preset ?: return
+    val address = chosen.endpoint ?: custom
+    val moved = saved.endpoint.isNotBlank() && address.trim() != saved.endpoint.trim()
+    val configured = vault is VaultState.Configured && !moved
     if (EndpointPolicy.isGoogle(address)) GoogleFreeTier()
 
     val problem = state.credentialProblem?.takeIf { it.first == CredentialField.PROVIDER_KEY }?.second
     val keyEntry: @Composable () -> Unit = {
         KeyEntry(
-            key, problem, preset.keyPage,
+            key, problem, chosen.keyPage,
             onRemove = { onIntent(SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY)) }.takeIf { vault != VaultState.Empty },
         ) { key = it }
     }
@@ -141,9 +143,9 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         model.ifBlank { stringResource(R.string.assistant_setup_model_missing) },
         advanced, { advanced = !advanced },
     ) {
-        if (preset == TaskPreset.CUSTOM) Note(stringResource(R.string.assistant_setup_custom))
+        if (chosen == TaskPreset.CUSTOM) Note(stringResource(R.string.assistant_setup_custom))
         OutlinedTextField(
-            value = address, onValueChange = { custom = it }, readOnly = preset != TaskPreset.CUSTOM, singleLine = true,
+            value = address, onValueChange = { custom = it }, readOnly = chosen != TaskPreset.CUSTOM, singleLine = true,
             label = { Text(stringResource(R.string.assistant_provider_endpoint)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             isError = error != null, supportingText = error?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth(),
@@ -151,7 +153,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         QueryCredentialWarning(address)
         Section(stringResource(R.string.assistant_setup_model))
         Note(stringResource(R.string.assistant_task_suggestions))
-        Choices { preset.suggestions.forEach { id -> RadioRow(id, model == id) { model = id } } }
+        Choices { chosen.suggestions.forEach { id -> RadioRow(id, model == id) { model = id } } }
         OutlinedTextField(
             value = model, onValueChange = { model = it }, singleLine = true,
             label = { Text(stringResource(R.string.assistant_setup_model_id)) },
@@ -169,7 +171,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         }
     }
 
-    Note(stringResource(R.string.assistant_ui_test_sends, service))
+    Note(stringResource(R.string.assistant_ui_test_sends, stringResource(chosen.label())))
     val missing = when {
         address.isBlank() -> R.string.assistant_endpoint_blank
         model.isBlank() -> R.string.assistant_setup_model_missing

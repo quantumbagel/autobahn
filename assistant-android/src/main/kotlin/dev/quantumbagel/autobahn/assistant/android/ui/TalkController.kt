@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.ui
 
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
+import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
@@ -9,6 +10,8 @@ import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
+import dev.quantumbagel.autobahn.assistant.tools.TIMERS
+import dev.quantumbagel.autobahn.assistant.tools.timersCard
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -32,6 +35,7 @@ class TalkController(
     private val scope: CoroutineScope,
     initial: TalkUiState = TalkUiState(availability = TalkAvailability.READY),
     private val available: () -> TalkAvailability = { TalkAvailability.READY },
+    private val day: Day? = null,
 ) {
     private val mutable = MutableStateFlow(initial)
     val state: StateFlow<TalkUiState> = mutable.asStateFlow()
@@ -62,6 +66,7 @@ class TalkController(
         subscriptions += session.addTurnListener { outcome ->
             flushText()
             mutable.update { TalkReducer.turnFinished(it, outcome, session.selection.selected) }
+            renewTimers()
             refreshRun()
         }
         // An app-control run is shown while it lasts (the controlled app may be in front, hiding Autobahn).
@@ -73,6 +78,8 @@ class TalkController(
         watchers += scope.launch {
             session.recordedSteps.collect { steps -> mutable.update { it.copy(recordedSteps = steps) } }
         }
+        // A timer also ends by itself, and gets more time from its own window.
+        day?.let { day -> watchers += scope.launch { day.book.state.collect { renewTimers() } } }
         session.mic?.let { mic ->
             watchers += scope.launch { mic.hearing.collect { words -> mutable.update { it.copy(hearing = words) } } }
             watchers += scope.launch { mic.settled.collect { settled -> mutable.update { it.copy(settled = settled) } } }
@@ -108,6 +115,12 @@ class TalkController(
                     }
                 }
             }
+        }
+    }
+
+    private fun renewTimers() {
+        if (mutable.value.entries.any { it is ConversationEntry.Shown && it.shown.card.about == TIMERS }) {
+            day?.timersCard()?.let { card -> mutable.update { TalkReducer.renewed(it, card) } }
         }
     }
 

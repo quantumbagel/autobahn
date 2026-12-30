@@ -43,6 +43,15 @@ class WebTextTest {
         assertTrue(page.paragraphs[1].startsWith("It has 14 stops and runs until 12 am, says the city."))
         assertEquals(listOf("A <b>tag</b> as text here", "Gulls 24", "Otters 17"), page.paragraphs.drop(2))
 
+        val article = HtmlPage.read(
+            "https://wiki.example.test/Tram",
+            """<title>Tram - Sample Wiki</title><main><h1>Tram</h1><div class="mw-indicators">1\u00b0N 2\u00b0E</div><div class="noprint">From Sample Wiki</div>
+            <div role="note" class="hatnote x">This article is about the vehicle. For the film, see <a href=/f>Tram (film)</a>.</div>
+            <table class="box-x plainlinks Ambox"><tr><td>This article needs more sources.</table>
+            <table class="infobox vevent"><tr><th>Tram<tr><th>Speed<td>70 km/h</table><p>A tram runs on rails in a street. ${"Really. ".repeat(30)}</p><p>It stops.</p></main>""",
+        )
+        assertEquals(listOf("Tram", "A tram runs on rails in a street.", "It stops.", "Tram", "Speed 70 km/h"), article.paragraphs.map { it.substringBefore(" Really.") })
+
         // Whatever comes, it ends, and soon.
         listOf("<".repeat(300_000), "<div>".repeat(200_000) + "x", "<a ".repeat(100_000), "<script>".repeat(50_000), "&#".repeat(200_000), "<p title='", "")
             .forEach { HtmlPage.read("https://a.example.test", it) }
