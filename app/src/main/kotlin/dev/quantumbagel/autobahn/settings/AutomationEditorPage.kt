@@ -52,7 +52,6 @@ import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.talk.AutomationIntent
 import dev.quantumbagel.autobahn.talk.DisplayActionExecutor
-import dev.quantumbagel.autobahn.talk.DraftOrigin
 import dev.quantumbagel.autobahn.talk.EditorAction
 import dev.quantumbagel.autobahn.talk.EditorUi
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
@@ -160,7 +159,6 @@ internal fun EditorContent(
 ) {
     val draft = editor.draft
     var discarding by remember { mutableStateOf(false) }
-    if (editor.origin == DraftOrigin.ASSISTANT) Body(stringResource(R.string.automation_from_assistant), muted = true)
 
     SectionTitle(stringResource(R.string.automation_when))
     WhenPart(editor, options, onChange)

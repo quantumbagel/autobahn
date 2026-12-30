@@ -1105,7 +1105,6 @@ class AppContainer(
                 Surroundings(LocalDateTime.now(), dark = night == Configuration.UI_MODE_NIGHT_YES)
             },
             copyName = { context.getString(R.string.automation_copy_name, it) },
-            openAutomationEditor = { scope.launch { phonePages.open(SettingsPage.AUTOMATION_EDITOR) } },
             savedPlaces = KeptPlaces(places, { context.getString(pinName(it)) }, ::projecting),
             route = routes,
             here = here,

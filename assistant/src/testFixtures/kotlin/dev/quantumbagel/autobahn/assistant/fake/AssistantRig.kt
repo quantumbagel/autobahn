@@ -160,7 +160,6 @@ class AssistantRig(
     appActionBounds: AppActionBounds = AppActionBounds(),
     val units: Units = Units(UnitSystem.METRIC, Locale.ROOT),
     /** The automation editor on the screen the person talks from; null: there is none. */
-    ruleEditor: ((AutomationRule) -> Unit)? = null,
     /** What a rule's action says about the display it was asked for on. */
     actionPlace: Map<String, String> = emptyMap(),
     savedPlaces: List<SavedPlace> = emptyList(),
@@ -300,7 +299,6 @@ class AssistantRig(
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
     val automation = SimpleAutomationHost(
         { engine }, signals, executor, place = { actionPlace },
-        editorOpenNow = { ruleEditor != null }, showInEditor = { ruleEditor?.invoke(it) },
     ) { units }
     val metrics = AssistantMetrics(Journal(now, now))
     val permissions = AppPermissions()

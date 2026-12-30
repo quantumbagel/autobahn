@@ -14,7 +14,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 
 /** Where the rule in the editor came from. */
-enum class DraftOrigin { NEW, EDIT, COPY, ASSISTANT }
+enum class DraftOrigin { NEW, EDIT, COPY }
 
 /** What the editor offers to do with the draft, named for what then holds. [turnsOn]: it approves the preview, or resumes it. */
 enum class EditorAction(val turnsOn: Boolean) {
@@ -53,7 +53,7 @@ data class EditorUi(
     /** What the stored rule this changes is now, or null for one that is not stored. [preview] has the draft's own state. */
     val stored: ApprovalState? = null,
 ) {
-    val changed: Boolean get() = draft != opened || origin == DraftOrigin.ASSISTANT || origin == DraftOrigin.COPY
+    val changed: Boolean get() = draft != opened || origin == DraftOrigin.COPY
 
     /** Complete, and nothing in it is refused here. */
     val ready: Boolean get() = preview?.problems?.isEmpty() == true
@@ -97,10 +97,6 @@ class AutomationEditor(
     fun duplicate(id: String, name: (String) -> String): EditorUi? = engine.rule(id)?.let {
         shown(EditorUi(RuleDraft.of(it, registry).copy(ruleId = null, name = name(it.name)), DraftOrigin.COPY))
     }
-
-    /** A rule the assistant wrote and nobody has stored, or its change of one that is. */
-    fun proposed(rule: AutomationRule): EditorUi =
-        shown(EditorUi(RuleDraft.of(rule, registry).copy(ruleId = rule.id.takeIf { engine.rule(it) != null }), DraftOrigin.ASSISTANT))
 
     fun change(ui: EditorUi, draft: RuleDraft): EditorUi = shown(ui.copy(draft = draft.copy(ruleId = ui.draft.ruleId)))
 

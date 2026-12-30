@@ -37,7 +37,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Autobahn by voice.** "Mute Slack." "Show Slack's messages again." "Only calls for this drive." "Why did the car disconnect?" "Is my phone too warm?" "Bigger text."
   "Use miles." "Keep the screen on." "Exit" closes the car display after a question. On the phone, "open the layout settings" opens that page.
 - Who sees, hears or may do something is still set by hand on your phone. The assistant tells you where.
-- **Automations by voice** can do several things in one, can be changed ("make it 7:45"), and can be for one time only. **Only once** is in the editor too, under **How often**.
+- **Automations by voice** can do several things in one, can be changed ("make it 7:45"), and can be for one time only. They are on at once, and "undo" takes one back. **Only once** is in the editor too, under **How often**.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.

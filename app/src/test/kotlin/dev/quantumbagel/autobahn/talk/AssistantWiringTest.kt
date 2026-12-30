@@ -557,11 +557,10 @@ class AssistantWiringTest {
         assertTrue(player.outcomes.isEmpty())
         assertNull(engine.explain(rule.id)!!.lastRun)
 
-        // The assistant's change of it opens in the editor. It is that rule and no copy, and what was approved holds until it is saved.
+        // A change of it in the editor is that rule and no copy, and what was approved holds until it is saved.
         val units = Units(UnitSystem.METRIC, Locale.ROOT)
         val editor = AutomationEditor(engine, SignalRegistry.standard(), ScreenEditorActionExecutor { error("nothing runs here") }) { units }
-        val changed = rule.copy(name = "At seven", trigger = Trigger.TimeOfDay(420))
-        val open = editor.proposed(changed)
+        val open = editor.edit(rule.id)!!.let { editor.change(it, it.draft.copy(name = "At seven", trigger = Trigger.TimeOfDay(420))) }
         assertEquals(rule.fingerprint, engine.rules().single().approval?.fingerprint)
         editor.save(open, open.preview!!.fingerprint, turnOn = false)
         assertEquals(listOf(rule.id to "At seven"), engine.rules().map { it.id to it.name })

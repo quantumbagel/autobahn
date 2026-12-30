@@ -20,7 +20,6 @@
     <string name="automation_editor_title">Automation</string>
     <string name="automation_editor_gone">This draft is no longer available.</string>
     <string name="automation_editor_back">Back to automations</string>
-    <string name="automation_from_assistant">Written by the assistant. Review it before you turn it on.</string>
     <string name="automation_name">Name</string>
     <string name="automation_name_suggested">If empty: %1$s</string>
     <string name="automation_when">When</string>

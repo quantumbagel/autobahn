@@ -5,8 +5,8 @@ import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
-import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.Screens
+import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.SimulatedPaneHost
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
@@ -16,8 +16,8 @@ import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
-import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.corpus
+import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
@@ -28,6 +28,9 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
+import dev.quantumbagel.autobahn.core.edit.EditOp
+import dev.quantumbagel.autobahn.core.edit.EditRequest
+import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -37,10 +40,11 @@ import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
-import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -49,7 +53,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /**
  * Automation: "open <app> whenever I park" is proposed, approved only through the confirmation port, then a synthetic
@@ -342,48 +345,18 @@ class AutomationScenarioTest {
         assertEquals("the second run finds PodCatch already open and edits nothing", 1, dash.store.commits)
     }
 
-    /** On the phone the person has the editor in front of them: the proposal is theirs to change and turn on there. */
-    @Test
-    fun whereTheEditorIsOnScreenAProposalOpensThereAndNothingIsStoredOrAsked() = runTest {
-        val provider = ScriptedProvider(
-            listOf(
-                step(
-                    call(
-                        "automation_propose", "name" to "Podcasts", "trigger" to "started_driving",
-                        "action" to "open_app", "app" to "PodCatch",
-                    ),
-                ),
-                say("Have a look."),
-            ),
-        )
-        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED)
-        val opened = ArrayList<AutomationRule>()
-        val r = AssistantRig(
-            { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider, confirmations = confirmations,
-            ruleEditor = { opened += it },
-        )
-        val out = r.session.submit(UserInput.Typed("open PodCatch when I drive"))
-        val result = out.exec("automation_propose").result
-        assertEquals("$result", ResultStatus.OK, result.status)
-        assertEquals(JsonPrimitive("in_editor"), result.facts["state"])
-        assertTrue(confirmations.asked.isEmpty())
-        assertTrue(r.engine.rules().isEmpty())
-        assertEquals("PodCatch", opened.single().actions.single().parameters["label"])
-        assertFalse(opened.single().isApproved)
-    }
-
-    /** Proposes with [args] where the editor is on screen, and gives back the rule it wrote, or null and why. */
+    /** Proposes with [args], and gives back the rule it wrote, or null and why. */
     private suspend fun kotlinx.coroutines.test.TestScope.written(
         vararg args: Pair<String, Any?>, place: Map<String, String> = emptyMap(),
     ): Pair<AutomationRule?, String> {
-        val opened = ArrayList<AutomationRule>()
         val provider = ScriptedProvider(listOf(step(call("automation_propose", "name" to "R", *args)), say("Done.")))
         val r = AssistantRig(
-            { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider, ruleEditor = { opened += it },
-            actionPlace = place,
+            { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider,
+            confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED), actionPlace = place,
         )
+        r.editor.submit(EditRequest("w", EditSource.TOUCH, r.editor.live.revision, EditOp.SaveAs("Weekend")))
         val out = r.session.submit(UserInput.Typed("make it so"))
-        return opened.singleOrNull() to out.exec("automation_propose").result.message
+        return r.engine.rules().singleOrNull() to out.exec("automation_propose").result.message
     }
 
     /** A layout or a theme belongs to the display the person asked on. Music, a route and a notice belong to none. */

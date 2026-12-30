@@ -151,8 +151,6 @@ data class AutomationsUi(
     val runHistory: RunHistoryProblem? = null,
     /** The automation being written or changed, or null. */
     val editor: EditorUi? = null,
-    /** The person's own unfinished automation while the assistant's proposal is in the editor; it comes back after. */
-    val setAside: EditorUi? = null,
     /** Counts what the editor finished, so its page knows when to leave. */
     val editorDone: Int = 0,
 )
@@ -193,16 +191,6 @@ class AutomationsModel(
 
     /** The readings each test drive has. */
     private val driven = timelines.mapValues { (_, t) -> t.events.filterIsInstance<TimelineEvent.Sample>().mapTo(HashSet()) { it.id } }
-
-    /** A rule the assistant wrote, opened for the person to check. An unfinished one of their own is not thrown away. */
-    fun review(rule: AutomationRule, previous: AutomationsUi): AutomationsUi {
-        val own = previous.editor?.takeIf { it.changed && it.origin != DraftOrigin.ASSISTANT }
-        return snapshot(
-            previous.withoutResult().copy(editor = editor.proposed(rule), setAside = own ?: previous.setAside),
-        )
-    }
-
-    private fun AutomationsUi.closeEditor() = copy(editor = setAside, setAside = null)
 
     /** For another draft: what was said about the last one, and the Retry that would save it, go with it. */
     private fun AutomationsUi.withoutResult() =
@@ -268,12 +256,12 @@ class AutomationsModel(
                 val open = previous.editor ?: return snapshot(previous)
                 val saved = editor.save(open, intent.fingerprint, intent.turnOn)
                 val next = saved.editor?.let { previous.copy(editor = it) }
-                    ?: previous.closeEditor().copy(editorDone = previous.editorDone + 1)
+                    ?: previous.copy(editor = null).copy(editorDone = previous.editorDone + 1)
                 // What a test drive said was about the rule as it was.
                 changed(next.copy(dryRunRule = null, dryRun = null), saved.change, about = (saved.editor ?: open).draft.ruleId)
             }
 
-            AutomationIntent.DiscardDraft -> snapshot(previous.closeEditor().withoutResult())
+            AutomationIntent.DiscardDraft -> snapshot(previous.copy(editor = null).withoutResult())
             is AutomationIntent.DryRun -> {
                 val report = dryRun(intent.id, intent.timeline)
                 snapshot(previous.copy(dryRunRule = intent.id, dryRun = report))

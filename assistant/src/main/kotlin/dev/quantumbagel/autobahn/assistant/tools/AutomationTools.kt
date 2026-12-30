@@ -74,12 +74,6 @@ interface AutomationHost {
 
     /** How the person reads speeds, distances and temperatures in a rule. The rule itself keeps the signals' units. */
     val units: Units get() = Units(UnitSystem.METRIC, Locale.ROOT)
-
-    /** The person can check and change a proposal in the automation editor right now, on the screen they talk from. */
-    val editorOpen: Boolean get() = false
-
-    /** Shows [rule] in the editor, neither stored nor approved: that is the person's to do there. */
-    fun openInEditor(rule: AutomationRule) = Unit
 }
 
 class SimpleAutomationHost(
@@ -87,17 +81,11 @@ class SimpleAutomationHost(
     override val signals: SignalRegistry,
     override val executor: ActionExecutor,
     private val place: () -> Map<String, String> = { emptyMap() },
-    private val editorOpenNow: () -> Boolean = { false },
-    private val showInEditor: (AutomationRule) -> Unit = {},
     private val unitsNow: () -> Units = { Units(UnitSystem.METRIC, Locale.ROOT) },
 ) : AutomationHost {
     override val actionPlace: Map<String, String> get() = place()
 
     override val units: Units get() = unitsNow()
-
-    override val editorOpen: Boolean get() = editorOpenNow()
-
-    override fun openInEditor(rule: AutomationRule) = showInEditor(rule)
 
     override val engine: AutomationEngine get() = engineRef()
 }
@@ -146,18 +134,14 @@ private val AUTOMATION_WORDS = PlainWords("The automation is taken care of.", "t
 private const val RULE = "The automation's id or name, or 'that one'."
 
 /**
- * Proposes an automation, or a change of one. Where the person has the automation editor in front of them ([AutomationHost.editorOpen])
- * it opens there, to change and turn on like one they wrote. Elsewhere (the car display) the rule is turned on as the `:vehicle`
- * preview says it, and the result says what it does. If the person is asked, that preview is the question, and nothing is stored
- * before their yes. "Undo that" deletes a new one again, and puts a changed one back as it was.
+ * Sets up an automation, or changes one. It is on at once, and the result says what it does, in the words of the `:vehicle` preview. If the
+ * person is asked, that preview is the question, and nothing is stored before their yes. "Undo that" deletes a new one again, and puts a
+ * changed one back as it was.
  */
 class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool, TakesBack {
     override val name = "automation_propose"
     override val group = ToolGroup.AUTOMATIONS
-    override val plain = PlainWords(AUTOMATION_WORDS.done, AUTOMATION_WORDS.about) { r ->
-        if (r.status != ResultStatus.OK || r.facts["state"] != JsonPrimitive("in_editor")) null
-        else "The automation is on the screen, not turned on yet. The person has to turn it on there."
-    }
+    override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
     override val description =
         "Set up an automation, for example to open an app whenever the person parks, or change one they have. Only when they ask for that. Then tell them what it does."
@@ -360,7 +344,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         return Assessment(
             driving = Capability.AUTOMATION_EDITING,
             // A rule that can't be approved is not shown for approval; execution reports the reasons instead.
-            consequence = d?.takeIf { it.preview.problems.isEmpty() && !host.editorOpen && !it.onlyRenamed }?.let {
+            consequence = d?.takeIf { it.preview.problems.isEmpty() && !it.onlyRenamed }?.let {
                 Consequence(
                     ConsequenceKind.APPROVE_AUTOMATION,
                     (if (it.old == null) "Approve this automation:\n" else "Change this automation. From then on:\n") + it.preview.text(),
@@ -369,7 +353,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             },
             noConsequenceBecause = when {
                 d == null || d.preview.problems.isNotEmpty() -> "It can't be saved, so there is nothing to approve."
-                host.editorOpen -> "It only opens in the editor, where the person turns it on."
                 d.onlyRenamed -> "It does what it did."
                 else -> null
             },
@@ -406,16 +389,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                     "a place, a time, or a reading and a level.",
         )
         if (d.same) return ctx.result(this, ResultStatus.EMPTY, "The automation is like that already.")
-        if (host.editorOpen) {
-            host.openInEditor(d.rule)
-            return ctx.result(
-                this, ResultStatus.OK,
-                if (d.old == null) "I've written it down for you. Check it on this screen and turn it on there."
-                else "I've written the change down for you. Check it on this screen and approve it there. Until then it goes on as before.",
-                facts = mapOf("state" to JsonPrimitive("in_editor"), "trigger" to JsonPrimitive(d.preview.trigger)),
-                dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
-            )
-        }
         if (d.preview.problems.isNotEmpty()) return cantBeSaved(ctx, d.preview.problems)
         return if (d.old == null) add(d, ctx) else change(d, d.old, ctx)
     }

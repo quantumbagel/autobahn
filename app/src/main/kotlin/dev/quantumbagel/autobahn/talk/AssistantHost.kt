@@ -161,8 +161,6 @@ class AssistantHost(
     },
     /** A copied automation's name, from the original's (app strings). */
     private val copyName: (String) -> String = { "$it 2" },
-    /** Brings the automation editor to the front of the phone; null where there is none. */
-    private val openAutomationEditor: (() -> Unit)? = null,
     /** Music, navigation and notices for automations. */
     automationPorts: AutomationPorts = NoAutomationPorts,
     /** A string of the app's by its id, for what automations say. */
@@ -403,12 +401,6 @@ class AssistantHost(
             showAgain = { pane, _ -> askedEditor()?.let { controller.showAgain(it, pane) } },
             automation = SimpleAutomationHost(
                 { engine }, signals, executor, place = { DisplayActionExecutor.place(asked) },
-                // Only on the phone's own Talk, with the phone in front: the car display has no keyboard.
-                editorOpenNow = {
-                    openAutomationEditor != null && opened.value == TalkSurfaceKind.PHONE &&
-                            (onScreen.value[TalkSurfaceKind.PHONE] ?: 0) > 0
-                },
-                showInEditor = ::review,
                 unitsNow = units,
             ),
             displayMode = { if (car.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL },
@@ -661,13 +653,6 @@ class AssistantHost(
     /** A run without a car changes what the page says about its rule; in a car the page is opened anew. */
     private fun refreshAutomationsIfShown() {
         if (automationsUi.subscriptionCount.value > 0) automationsUi.value = automationModel.snapshot(pageState())
-    }
-
-    private fun review(rule: AutomationRule) {
-        editorScope.launch {
-            automationsUi.value = automationModel.review(rule, pageState())
-            openAutomationEditor?.invoke()
-        }
     }
 
     /** The page's state with what was found when the files were read. */

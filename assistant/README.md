@@ -959,10 +959,9 @@ Adopted:
 - **Which display.** An action on a layout, a window or the theme names the display it was asked for on
   (`AutomationHost.actionPlace`, `ScreenEditorActionExecutor.onOneDisplay`), and that is part of what the user approves.
   Music, routes and notices name none.
-- **Proposals and the editor.** If the app's automation editor is on the screen the user is talking from
-  (`AutomationHost.editorOpen`), `automation_propose` opens its rule there. Nothing is stored or approved until the user
-  turns it on. Anywhere else, including the car display, it is on at once and the result says what it does. If there is a question, that is the exact preview. A rule
-  with an action that can't run here (`ActionExecutor.check`) isn't offered for approval, and the answer says why.
+- **New automations.** `automation_propose` turns its rule on at once, on the phone and on the car display, and the result says what it does. If there is a
+  question, that is the exact preview, and nothing is stored before the yes. "Undo that" takes it back. A rule with an action that can't run here
+  (`ActionExecutor.check`) isn't offered for approval, and the answer says why.
 - **Stable codes.** Branch on codes, never on sentences.
   - `automation_list` with a rule reports `reasons` as `:vehicle`'s `ReasonCode.wire` (`armed`, `policy_restricted`,
     `cooldown_active`, ...), not class names. `decision_codes` adds the driving policy's own code where a reason is
