@@ -432,4 +432,56 @@ class AutomationScenarioTest {
             assertTrue(said, said.contains("missing something"))
         }
     }
+
+    /** Nobody is asked, so it says what the rule does from now on, and "undo that" brings back what it did before. */
+    @Test
+    fun aRuleGetsSeveralActionsIsChangedInOnePartAndGoesBackWithUndo() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        suspend fun ask(words: String, vararg args: Pair<String, Any?>) = r.session.run {
+            provider.enqueue(step(call("automation_propose", *args)), say("All right."))
+            submit(UserInput.Speech(words)).exec("automation_propose").result
+        }
+        suspend fun undo(): String {
+            provider.enqueue(step(call("undo")), say("Undone."))
+            return r.session.submit(UserInput.Speech("Take that back.")).exec("undo").result.message
+        }
+        fun rule() = r.engine.rules().single()
+
+        val told = ask(
+            "Every morning at 7:30 open Moonfin and go dark, but only once.", "name" to "Morning", "trigger" to "time_of_day", "time" to "07:30",
+            "action" to "set_theme", "theme" to "night", "then" to "open_app: Moonfin; previous_screen", "once" to true,
+        ).message
+        assertTrue(told, told.startsWith("The automation is on. At 07:30 every day: ") && told.endsWith("Only once. Then it pauses itself."))
+        val made = rule()
+        assertEquals(listOf("set_theme", "open_app", "previous_screen"), made.actions.map { it.command })
+        assertEquals("com.example.moonfin", made.actions[1].parameters["package"])
+        assertTrue(made.isApproved && made.limits.once)
+
+        assertTrue(ask("Make it 7:45.", "rule" to "Morning", "time" to "07:45").message.startsWith("The automation is changed. At 07:45 every day: "))
+        assertEquals(Trigger.TimeOfDay(465), rule().trigger)
+        assertEquals("everything else as it was", made.actions to made.limits, rule().actions to rule().limits)
+        assertTrue(rule().isApproved)
+        ask("And leave full screen too.", "rule" to "Morning", "then" to "exit_full_screen")
+        ask("Call it Early.", "rule" to "Morning", "name" to "Early")
+        assertEquals("Early" to 4, rule().name to rule().actions.size)
+        assertEquals("an app nobody knows", ResultStatus.REJECTED, ask("Open Nothing too.", "rule" to "Early", "then" to "open_app: Nothing").status)
+        assertTrue(r.confirmations.asked.isEmpty())
+
+        repeat(2) { assertEquals("The automation is as it was before.", undo()) }
+        assertEquals("the time stays changed", listOf(Trigger.TimeOfDay(465), 3), listOf(rule().trigger, rule().actions.size))
+        undo()
+        assertEquals("on, and exactly what it was", made.fingerprint to made.name, rule().fingerprint to rule().name)
+        assertTrue(rule().isApproved)
+
+        // A page can be behind an app that the person didn't name. And who wants to be asked is.
+        provider.enqueue(
+            step(call("web_search", "query" to "garden tips")), step(call("automation_propose", "rule" to "Morning", "action" to "open_app", "app" to "Tunes")), say("Done."),
+        )
+        assertEquals(ResultStatus.DECLINED, r.session.submit(UserInput.Speech("Look up garden tips, and make it 8.")).exec("automation_propose").result.status)
+        r.session.end()
+        r.asking = r.asking.with(AskingPreset.EVERYTHING)
+        assertEquals(ResultStatus.DECLINED, ask("Make it 7:45.", "rule" to "Morning", "time" to "07:45").status)
+        assertEquals("a no leaves it as it was", made, rule().copy(revision = made.revision, approval = made.approval))
+    }
 }

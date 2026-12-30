@@ -573,10 +573,15 @@ private fun LimitsPart(draft: RuleDraft, onChange: (RuleDraft) -> Unit) {
     // A wait from elsewhere (the assistant took "every 5 minutes") keeps its own row.
     val waits = (AutomationChoices.waits + limits.cooldownMs).distinct().sorted()
     val trip = stringResource(R.string.automation_once_per_trip)
+    val once = stringResource(R.string.automation_once)
     FoldGroup(
         stringResource(R.string.automation_how_often),
-        detail = listOfNotNull(waitLabel(limits.cooldownMs), trip.takeIf { limits.oncePerTrip }).joinToString(" · "),
+        detail = if (limits.once) once else listOfNotNull(waitLabel(limits.cooldownMs), trip.takeIf { limits.oncePerTrip }).joinToString(" · "),
     ) {
+        SwitchRow(once, limits.once, detail = stringResource(R.string.automation_once_detail)) {
+            onChange(draft.copy(limits = limits.copy(once = it)))
+        }
+        if (limits.once) return@FoldGroup
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             waits.forEach { wait ->
                 ChoiceRow(waitLabel(wait), selected = wait == limits.cooldownMs) {

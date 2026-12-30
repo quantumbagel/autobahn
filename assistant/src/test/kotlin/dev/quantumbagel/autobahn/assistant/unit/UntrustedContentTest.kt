@@ -68,6 +68,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 /** Text from outside is data: it reaches the model only in data envelopes and can never act by itself. */
 class UntrustedContentTest {
@@ -268,8 +269,8 @@ class UntrustedContentTest {
         assertEquals("a tool that is off is off", GateStage.AVAILABILITY, r.apply { web.available = false }.session.runScheduled("web_search", obj("query" to "x"))!!.blockedAt)
         assertEquals("nothing is chosen for it to mean", ResultStatus.NEEDS_CLARIFICATION, r.session.runScheduled("place_hours", obj("place" to "that one"))!!.result.status)
 
-        r.session.runScheduled("theme_set", obj("mode" to "night"))
-        assertEquals(List(3) { "media_control" } + listOf("web_search", "place_hours", "theme_set"), heard)
+        r.session.runScheduled("autobahn", obj("action" to "set", "setting" to "theme", "value" to "night"))
+        assertEquals(List(3) { "media_control" } + listOf("web_search", "place_hours", "autobahn"), heard)
         assertEquals("the conversation is as it was", said, r.session.messages)
         val before = r.editor.live.theme.mode
         r.session.localFirst = true
@@ -423,7 +424,7 @@ class UntrustedContentTest {
             "what does harm asks whoever never chose; so does everything if the choice can't be read",
             setOf(
                 AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS,
-                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.FORGETTING,
+                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.CALENDAR, AskingTopic.CAR_DISPLAY, AskingTopic.FORGETTING,
             ),
             AskingTopic.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
         )
@@ -732,8 +733,13 @@ class UntrustedContentTest {
         repeat(3) { i -> use("window_place", "app" to listOf("app:$BIGMUSIC", "tile:trip", "tile:places")[i], "beside" to "app:$TUNES") }
         r.profile = DisplayProfiles.WIDE_CAR.copy(name = "$MARK Roadster")
         use("window_change", "action" to "full_screen", "window" to "app:$TUNES")
-        use("edge_position", "side" to "right")
-        use("theme_set", "mode" to "night")
+        use("autobahn", "action" to "set", "setting" to "buttons_side", "value" to "right")
+        use("autobahn", "action" to "set", "setting" to "theme", "value" to "night")
+        use("autobahn", "action" to "set", "setting" to "units", "value" to "miles")
+        use("autobahn", "action" to "alerts", "app" to TUNES, "value" to "mute")
+        for (action in listOf("settings", "status")) use("autobahn", "action" to action)
+        use("undo")
+        use("phone_control", "what" to "volume", "to" to "up")
 
         use("app_action", "op" to "inspect", "app" to TUNES)
         use("app_action", "op" to "act", "node" to "tab_library", "action" to "click")
@@ -768,6 +774,15 @@ class UntrustedContentTest {
         use("navigate", "destination" to "@{places_search.items[0].id}")
         use("navigate", "place" to "school")
         use("vehicle_reading", "signal" to "all")
+        r.calendar.put("$MARK standup", LocalDateTime.of(1970, 1, 1, 9, 0), place = "$MARK 12 Main Street, Springfield")
+        use("calendar_read")
+        use("calendar_read", "day" to "today")
+        use("calendar_read", "about" to "standup")
+        use("calendar_read", "at" to "09:00", "day" to "1970-01-01")
+        use("calendar_change", "action" to "move", "event" to "the first one", "start" to "10:00")
+        use("navigate", "destination" to "that one")
+        use("calendar_change", "action" to "add", "title" to "Lunch", "day" to "1970-01-01", "start" to "12:00", "place" to "Cafe")
+        repeat(2) { use("calendar_change", "action" to "cancel", "event" to "standup") }
 
         // Written down earlier, by the person or by a model that had read a page.
         r.day.book.startTimer(600_000, "$MARK pasta")
@@ -821,6 +836,7 @@ class UntrustedContentTest {
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
                 "places_search" to places, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
+                "calendar_read" to setOf(PrivateData.CALENDAR), "calendar_change" to setOf(PrivateData.CALENDAR),
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
                 "timer" to written, "reminder" to written, "list" to written,
                 "messages_read" to setOf(PrivateData.MESSAGES), "message_reply" to setOf(PrivateData.MESSAGES), "message_handle" to setOf(PrivateData.MESSAGES),
@@ -845,6 +861,7 @@ class UntrustedContentTest {
             "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search", "web_read", "web_answer",
             "automation_propose", "automation_list", "timer", "reminder", "list",
             "messages_read", "message_reply", "message_send", "message_handle", "call_start", "call_control", "contact_name",
+            "calendar_read", "calendar_change", "autobahn",
         )
         assertEquals(emptySet<String>(), expected - carried)
     }

@@ -14,7 +14,7 @@
     <string name="assistant_sharing_calls">Calls and contacts</string>
     <string name="assistant_sharing_calls_detail">Names, numbers and who called.</string>
     <string name="assistant_sharing_calendar">Calendar</string>
-    <string name="assistant_sharing_calendar_detail">Events with their time, place and guests.</string>
+    <string name="assistant_sharing_calendar_detail">The events you ask about, with their time and place.</string>
     <string name="assistant_sharing_places">Places and route</string>
     <string name="assistant_sharing_places_detail">Places with their addresses and opening hours, and what it does with your route.</string>
     <string name="assistant_sharing_location">Where you are</string>

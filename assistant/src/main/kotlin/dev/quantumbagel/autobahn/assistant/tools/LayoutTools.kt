@@ -17,11 +17,9 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.edit.EditOp
-import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -146,76 +144,5 @@ class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
 
         /** The layout that had the name before is gone, which an undo has to say. */
         const val REPLACED: String = "replaced"
-    }
-}
-
-/** Which side of the display the edge is on. */
-class EdgePositionTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
-    override val name = "edge_position"
-    override val group = ToolGroup.LOOK
-    override val plain = PlainWords("The edge moved.", "moving the edge")
-    override val description =
-        "Move the edge, Autobahn's own strip with the time, Talk and Apps, to a side of the display. automatic lets it follow the display's shape. For windows use window_place."
-    override val params = listOf(Param("side", ParamType.STRING, "The side.", allowed = SIDES.keys.toList() + "automatic"))
-    override val ownFields get() = EDIT_FACTS + "side"
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val word = args.string("side")!!.lowercase()
-        val facts = mapOf("side" to JsonPrimitive(word))
-        val side = SIDES[word] ?: return edit(ctx, args, EditOp.UseDefaultDock, facts, Said("The edge follows the display's shape", outsideWords = false))
-        return edit(ctx, args, EditOp.SetDockPosition(DockPosition.valueOf(side.name)), facts, Said("The edge moved to the $word", outsideWords = false))
-    }
-}
-
-/**
- * Day, night, high contrast, or by the light, on one display alone, as an automation's `set_theme` does it. The accent colour and text size
- * stay as they are.
- */
-class ThemeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
-    override val name = "theme_set"
-    override val group = ToolGroup.LOOK
-    override val plain = PlainWords("The theme changed.", "changing the theme")
-    override val description = "Change the theme: day (light), night (dark), high_contrast, or auto (by the light outside)."
-    override val params = listOf(
-        Param("mode", ParamType.STRING, "The theme.", allowed = ThemeMode.entries.map { it.name.lowercase() }),
-    )
-    override val ownFields get() = EDIT_FACTS + setOf("mode", PREVIOUS_MODE)
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val mode = ThemeMode.entries.first { it.name.equals(args.string("mode"), ignoreCase = true) }
-        val editor = host.editor
-        val before = editor.live
-        if (before.theme.mode == mode) return ctx.no(ResultStatus.EMPTY, "That theme is already on.")
-        val done = when (mode) {
-            ThemeMode.AUTO -> "Changed to the theme that follows the light"
-            ThemeMode.DAY -> "Changed to the day theme"
-            ThemeMode.NIGHT -> "Changed to the night theme"
-            ThemeMode.HIGH_CONTRAST -> "Changed to high contrast"
-        }
-        val facts = linkedMapOf<String, JsonElement>(
-            "mode" to JsonPrimitive(mode.name.lowercase()), PREVIOUS_MODE to JsonPrimitive(before.theme.mode.name.lowercase()),
-        )
-        val switch = host.modeSwitch() ?: return edit(ctx, args, EditOp.SetTheme(before.theme.copy(mode = mode)), facts, Said(done, outsideWords = false))
-        if (!ctx.isCurrent()) return ctx.no(ResultStatus.CANCELLED, "Cancelled. Nothing was changed.")
-        switch(mode, ctx.requestId)?.let {
-            return ctx.no(ResultStatus.REJECTED, "Not changed. ${sentenceOf(it.reason)}", outsideWords = true)
-        }
-        val display = host.display()
-        log.replaced(editor, before, ctx.requestId, display, switch)
-        facts["request_id"] = JsonPrimitive(ctx.requestId)
-        // On a display whose theme is another's this is no edit, and there is no new revision.
-        if (editor.live.revision != before.revision) {
-            facts["revision"] = JsonPrimitive(editor.live.revision)
-            facts["previous_revision"] = JsonPrimitive(before.revision)
-            facts["undo_steps"] = JsonPrimitive(1)
-        }
-        val words = if (display == null) "$done." else "$done on $display."
-        ctx.committed(words, facts)
-        return ctx.result(this, ResultStatus.OK, words, facts = facts)
-    }
-
-    companion object {
-        /** What it was before, for an undo: the mode is not in every display's own layout. */
-        const val PREVIOUS_MODE: String = "previous_mode"
     }
 }

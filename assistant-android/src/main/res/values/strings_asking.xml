@@ -5,7 +5,7 @@
     <string name="assistant_asking_title">When to ask</string>
     <string name="assistant_asking_now">Now: %1$s</string>
     <string name="assistant_asking_matters">Only for what matters</string>
-    <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes or uses an app for the first time. Everything else just happens, and it tells you what it did.</string>
+    <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes, changes your calendar or uses an app for the first time. Everything else just happens, and it tells you what it did.</string>
     <string name="assistant_asking_everything">Ask about everything</string>
     <string name="assistant_asking_everything_detail">It asks before each thing listed below.</string>
     <string name="assistant_asking_never">Don’t ask</string>
@@ -33,8 +33,8 @@
     <string name="assistant_asking_lost">This can’t be undone.</string>
     <string name="assistant_asking_layout_reset">Closing everything and starting over</string>
     <string name="assistant_asking_layout_reset_detail">Closes every app and set. “Undo that” brings them back.</string>
-    <string name="assistant_asking_new_automations">Turning on an automation</string>
-    <string name="assistant_asking_new_automations_detail">If off, it tells you what the new one does. You can take it back with “undo that”, or delete it under Automations.</string>
+    <string name="assistant_asking_new_automations">Setting up or changing an automation</string>
+    <string name="assistant_asking_new_automations_detail">If off, it tells you what it does from then on. “Undo that” deletes a new one and puts a changed one back.</string>
     <string name="assistant_asking_automation_deletions">Deleting an automation</string>
     <string name="assistant_asking_remembering">Remembering something new</string>
     <string name="assistant_asking_remembering_detail">A preference or a workflow. You can take a preference back with “undo that”, or remove either under Memory.</string>

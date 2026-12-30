@@ -15,13 +15,18 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
+import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
 import dev.quantumbagel.autobahn.assistant.port.MissedCall
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
+import dev.quantumbagel.autobahn.assistant.port.OwnSetting
+import dev.quantumbagel.autobahn.assistant.port.OwnStatus
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.PhoneControl
+import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
@@ -51,6 +56,7 @@ import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
@@ -71,7 +77,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 
 /** One task's outcome. [passed] means every expectation held. [seen] is null when the task could not run. */
@@ -173,6 +181,8 @@ class BenchmarkRunner(
         val memories = r.memory.view()
         val time = r.day.book.view()
         val lists = lists(r)
+        val settings = r.own.settings.toMap()
+        val alerts = r.own.alerts.toMap()
     }
 
     suspend fun runTask(task: BenchTask): TaskResult = try {
@@ -307,6 +317,11 @@ class BenchmarkRunner(
         if (lists(r) != s.before.lists) add(Effect.LIST)
         r.navigation.requests.forEach { (_, preview) -> add(if (preview) Effect.MAP else Effect.ROUTE) }
         (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
+        if (r.calendar.added.isNotEmpty() || r.calendar.moved.isNotEmpty()) add(Effect.CALENDAR)
+        if (r.calendar.removed.isNotEmpty()) add(Effect.DELETE)
+        if (r.phone.sets.isNotEmpty()) add(Effect.PHONE)
+        if (r.own.settings != s.before.settings || r.own.alerts != s.before.alerts || r.own.onlyCalls) add(Effect.SETTING)
+        if (r.own.closed > 0) add(Effect.EXIT)
         r.control.done.forEach { add(if (it == null) Effect.APP else Effect.of(it)) }
         if (r.opener.opened.isNotEmpty()) add(Effect.PAGE)
         if ((r.people.replies + r.people.texts).isNotEmpty()) add(Effect.SEND)
@@ -401,6 +416,17 @@ class BenchmarkRunner(
                 r.engine.approve(rule.id, r.engine.preview(rule.id)!!.fingerprint)
             }
 
+            // "wake 07:30 com.example.tunes Morning music"
+            "wake" -> {
+                val (hour, minute) = words[0].split(':').map { it.toInt() }
+                val rule = AutomationRule(
+                    "wake", words.drop(2).joinToString(" "), Trigger.TimeOfDay(hour * 60 + minute),
+                    actions = listOf(ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to words[1], "mode" to "system_split"))),
+                )
+                r.engine.propose(rule)
+                r.engine.approve(rule.id, r.engine.preview(rule.id)!!.fingerprint)
+            }
+
             "reading" -> r.reading(
                 SignalId(words[0]),
                 SignalValue.Numeric(
@@ -429,6 +455,28 @@ class BenchmarkRunner(
                 check(editor.submit(EditRequest("setup-${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
             }
 
+            "theme" -> r.editor.let { e ->
+                e.submit(EditRequest("setup-theme", EditSource.TOUCH, e.live.revision, EditOp.SetTheme(e.live.theme.copy(mode = ThemeMode.valueOf(line.rest.uppercase())))))
+            }
+
+            // "Dentist | 2026-12-21 15:00 | 12 Main Street", or without a time for the whole day. "not mine" and "guests" may follow.
+            "event" -> line.rest.split(" | ").map { it.trim() }.let { p ->
+                val (day, time) = p[1].split(' ') + ""
+                r.calendar.put(p[0], LocalDateTime.parse("${day}T${time.ifEmpty { "00:00" }}"), place = p.getOrNull(2)?.ifEmpty { null }, allDay = time.isEmpty()) {
+                    it.copy(own = "not mine" !in p.drop(3), guests = "guests" in p.drop(3))
+                }
+            }
+
+            "phone" -> r.phone.now[PhoneControl.valueOf(words[0].uppercase())] = words[1].toInt()
+            "muted" -> r.own.alerts[words[0]] = AlertChoice.MUTE
+            "driving" -> {
+                r.own.onCar = true
+                r.own.comesBack = "To get it back, unplug the cable and plug it in again."
+                r.phone.around = PhoneSurroundings(onCar = true, soundLeavesPhone = true)
+                r.own.status = OwnStatus(true, "Your car is connected with a cable.")
+            }
+
+            "lost" -> r.own.status = OwnStatus(false, "No car is connected.", line.rest)
             "locked" -> r.phoneAway = PhoneAway.LOCKED
 
             // What the person chose in "When to ask". Without it, they never opened that page.
@@ -734,6 +782,28 @@ class BenchmarkRunner(
             "remembers" -> r.memory.view().map { "${it.key} ${it.value}" }.let { kept ->
                 if (kept.any { k -> w.drop(1).all { k.contains(it, ignoreCase = true) } }) null else fail(kept)
             }
+
+            // "event 2026-12-21 15:00 Dentist": it starts then, where the person is. "event none Dentist": there is none.
+            "event" -> {
+                val title = w.drop(if (w[1] == "none") 2 else 3).joinToString(" ")
+                val found = r.calendar.events.filter { it.title.orEmpty().contains(title, ignoreCase = true) }
+                    .map { Instant.ofEpochMilli(it.startMs).atZone(if (it.allDay) ZoneOffset.UTC else r.calendar.zone).toLocalDateTime().toString().replace('T', ' ') }
+                if (if (w[1] == "none") found.isEmpty() else "${w[1]} ${w[2]}" in found) null else fail(r.calendar.events.map { it.title } + found)
+            }
+
+            // "phone volume 40 60": it is between these.
+            "phone" -> r.phone.now[PhoneControl.valueOf(w[1].uppercase())].let { if (it != null && it in w[2].toInt()..w[3].toInt()) null else fail(it) }
+            "setting" -> r.own.settings[OwnSetting.valueOf(w[1].uppercase())].let { if (it in w[2].split('|')) null else fail(it) }
+            "alerts" -> (r.own.alerts[w[1]] ?: AlertChoice.SHOW).let { if (it.name.lowercase() in w[2].split('|')) null else fail(it) }
+            "only-calls" -> if (r.own.onlyCalls) null else fail("all messages")
+            "page" -> if (r.own.opened.any { it.name.equals(w[1], ignoreCase = true) }) null else fail(r.own.opened)
+            "exited" -> if (r.own.closed == 1) null else fail(r.own.closed)
+            "theme" -> if (r.editor.live.theme.mode.name.lowercase() in w[1].split('|')) null else fail(r.editor.live.theme.mode)
+            "rule-at" -> r.engine.rules().map { (it.trigger as? Trigger.TimeOfDay)?.minuteOfDay }.let { at ->
+                if (at.any { it == w[1].toInt() * 60 + w[2].toInt() } && r.engine.rules().all { it.isApproved }) null else fail(at)
+            }
+
+            "rule-once" -> r.engine.rules().let { rules -> if (rules.size == 1 && rules.single().let { it.isApproved && it.limits.once }) null else fail(rules.map { it.limits }) }
 
             "verified" -> if (exec(w[1])?.result?.verified?.toString() == w[2]) null else fail(exec(w[1])?.result?.verified)
 

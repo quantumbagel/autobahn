@@ -37,6 +37,8 @@ private fun AskingTopic.words(): Pair<Int, Int?> = when (this) {
     AskingTopic.LAYOUT_RESET -> R.string.assistant_asking_layout_reset to R.string.assistant_asking_layout_reset_detail
     AskingTopic.NEW_AUTOMATIONS -> R.string.assistant_asking_new_automations to R.string.assistant_asking_new_automations_detail
     AskingTopic.AUTOMATION_DELETIONS -> R.string.assistant_asking_automation_deletions to R.string.assistant_asking_lost
+    AskingTopic.CALENDAR -> R.string.assistant_asking_calendar to R.string.assistant_asking_calendar_detail
+    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display to R.string.assistant_asking_car_display_detail
     AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering to R.string.assistant_asking_remembering_detail
     AskingTopic.FORGETTING -> R.string.assistant_asking_forgetting to R.string.assistant_asking_forgetting_detail
 }

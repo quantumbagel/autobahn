@@ -620,7 +620,7 @@ class NavigateTool(
     override val description =
         "Start or preview a route to a place result, a saved place or an address. Any request to start a route or get somewhere is for this tool, not for operating a map app. To show navigation in a window, place the map window on the current display first and verify it; without one it may open on the phone. Check shown before reporting where it opened."
     override val params = listOf(
-        Param("destination", ParamType.STRING, "A place result.", required = false, ref = RefKind.ITEM),
+        Param("destination", ParamType.STRING, "A place result, or a calendar event to go to.", required = false, ref = RefKind.ITEM),
         Param("address", ParamType.STRING, "When there is no place result: the place in the person's words, without a street or city they didn't say. Put a name right that was clearly misheard.", required = false),
         Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
         Param(
@@ -644,6 +644,7 @@ class NavigateTool(
         // Nothing can be started, so there is nothing to ask: execute says why.
         held = lock.away()?.let { ctx.callId to it }
         if (held != null) return Assessment(noConsequenceBecause = "Behind the phone's lock no route starts.")
+        if (nowhere(args) != null) return Assessment(noConsequenceBecause = "The event has no place to go to.")
         val preview = args.string("mode") == "preview"
         val ref = ref(args)
         val d = if (ref == null) destination(args) else null
@@ -660,7 +661,10 @@ class NavigateTool(
             else -> "Start navigation to $where."
         }
         val against = !preview && NavigationIntent.forbidden(ctx.userText)
-        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words, askedFor = own, always = against))
+        // An event's place is a stranger's text, also where the model hasn't read it: the person keeps it on the phone, or no model was asked.
+        val event = place(args)
+        val unclear = if ((event as? EventPlace.There)?.address == false) " That is all the event says about where it is, so the map may find another place." else ""
+        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words + unclear, askedFor = own, always = against || event != null && !own))
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -669,6 +673,7 @@ class NavigateTool(
         (lock.away() ?: held?.takeIf { it.first == ctx.callId }?.second)?.let {
             return ctx.result(this, ResultStatus.UNAVAILABLE, "No route was started. ${it.todo}, then ask again.", facts = it.fact())
         }
+        nowhere(args)?.let { return ctx.result(this, ResultStatus.REJECTED, it) }
         val ref = ref(args)
         val d = if (ref == null) destination(args) else null
         val preview = args.string("mode") == "preview"
@@ -754,7 +759,20 @@ class NavigateTool(
     private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean {
         val item = args.item("destination")?.item
             ?: return ctx.said(args.string("address") ?: args.string("place"))
+        // Whoever sent the invitation wrote its place. It counts where the person means that event, and as an address.
+        place(args)?.let { return it is EventPlace.There && it.address && CalendarIntent.means(ctx.userText, ReferenceResolver.label(item)) }
         return "address" in item.fields || "latitude" in item.fields
+    }
+
+    /** What the event says of its place, if the destination is one. */
+    private fun place(args: ToolArgs): EventPlace? = args.item("destination")?.item?.takeIf { it.kind == CalendarTool.KIND }
+        ?.let { EventPlace.of((it.fields["place"] as? JsonPrimitive)?.content) }
+
+    /** Why the event that was named leads nowhere. */
+    private fun nowhere(args: ToolArgs): String? = when (place(args)) {
+        EventPlace.None -> "That event doesn't say where it is. Tell me the address, or let me look for the place."
+        EventPlace.Online -> "That event is online or a call, so there is nowhere to drive."
+        else -> null
     }
 
     private sealed interface Kept {
@@ -787,6 +805,7 @@ class NavigateTool(
     }
 
     private fun destination(args: ToolArgs): NavDestination? {
+        place(args)?.let { return (it as? EventPlace.There)?.let { there -> NavDestination(null, there.text, there.text, null, null) } }
         args.item("destination")?.item?.let { item ->
             val address = (item.fields["address"] as? JsonPrimitive)?.content
             return NavDestination(

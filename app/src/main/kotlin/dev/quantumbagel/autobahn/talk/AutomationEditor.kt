@@ -98,9 +98,9 @@ class AutomationEditor(
         shown(EditorUi(RuleDraft.of(it, registry).copy(ruleId = null, name = name(it.name)), DraftOrigin.COPY))
     }
 
-    /** A rule the assistant wrote and nobody has stored. */
+    /** A rule the assistant wrote and nobody has stored, or its change of one that is. */
     fun proposed(rule: AutomationRule): EditorUi =
-        shown(EditorUi(RuleDraft.of(rule, registry).copy(ruleId = null), DraftOrigin.ASSISTANT))
+        shown(EditorUi(RuleDraft.of(rule, registry).copy(ruleId = rule.id.takeIf { engine.rule(it) != null }), DraftOrigin.ASSISTANT))
 
     fun change(ui: EditorUi, draft: RuleDraft): EditorUi = shown(ui.copy(draft = draft.copy(ruleId = ui.draft.ruleId)))
 

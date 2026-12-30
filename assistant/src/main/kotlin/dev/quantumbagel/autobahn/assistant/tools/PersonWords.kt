@@ -131,7 +131,16 @@ object RuleIntent {
         "wanneer", "als", "zodra", "elke", "iedere", "altijd", "automatisering(en)?",
     )
 
+    /** "Make it 7:45 instead": something they already have is to be different. */
+    private val CHANGE = words(
+        "change", "make (it|that|the)", "instead", "move", "earlier", "later", "add", "also", "too", "as well", "rename", "call (it|that)",
+        "ändere?", "mach", "stattdessen", "lieber", "auch", "modifie[rz]?", "change[rz]?", "plutôt", "aussi", "cambia(r)?", "mejor", "también",
+        "modifica(re)?", "invece", "anche", "muda(r)?", "altera(r)?", "também", "wijzig", "verander", "liever", "ook",
+    )
+
     fun asked(text: String): Boolean = ASKED.containsMatchIn(plain(text))
+
+    fun asksChange(text: String): Boolean = CHANGE.containsMatchIn(plain(text))
 }
 
 /** Whether the person's own words ask to be taken somewhere, or for a route. */
@@ -201,4 +210,38 @@ object LookupIntent {
         if (!ASKED.containsMatchIn(t)) return emptySet()
         return NAMED.filterValues { it.containsMatchIn(t) }.keys + setOfNotNull(latest.takeIf { POINTS.containsMatchIn(t) })
     }
+}
+
+/** What the person's own words say of their calendar. */
+object CalendarIntent {
+    private val EVENT = words(
+        "calendar", "meetings?", "appointments?", "events?", "reservation", "booking", "invit(e|ation)", "there", "that", "it", "next( one)?",
+        "kalender", "termine?", "besprechung", "treffen", "dahin", "dorthin", "calendrier", "rendez-vous", "réunion", "là-bas",
+        "calendario", "cita", "reunión", "allí", "ahí", "appuntamento", "riunione", "lì", "calendário", "compromisso", "reunião", "lá",
+        "afspraak", "vergadering", "agenda", "daarheen",
+    )
+    private val ADD = words(
+        "add", "put", "schedule", "book", "create", "set up", "füge?", "trage?", "eintragen", "hinzufügen", "erstelle?", "ajoute[rz]?", "mets", "crée[rz]?",
+        "añade", "añadir", "agrega(r)?", "agendar", "pon", "crea(r)?", "aggiungi", "aggiungere", "metti", "adiciona(r)?", "marca(r)?", "voeg", "zet", "maak",
+    )
+    private val MOVE = words(
+        "move", "shift", "change", "push", "postpone", "reschedule", "bring forward", "make (it|that)", "verschiebe?n?", "verlege?n?", "déplace[rz]?", "décale[rz]?",
+        "repousse[rz]?", "mueve", "mover", "cambia(r)?", "pospón", "sposta(re)?", "rimanda", "muda(r)?", "adia(r)?", "verplaats(en)?", "verzet(ten)?",
+    )
+    private val CANCEL = words(
+        "cancel", "delete", "remove", "drop", "call off", "take ([\\p{L}']+ ){1,4}?off", "lösche?n?", "streiche?n?", "sage? ([\\p{L}]+ ){0,4}?ab", "absagen", "annule[rz]?",
+        "supprime[rz]?", "cancela(r)?", "borra(r)?", "elimina(re?)?", "annulla(re)?", "cancella(re)?", "apaga(r)?", "annuleer", "annuleren", "verwijder(en)?", "schrap",
+    )
+
+    /** They mean the event called [title], or one that was just talked about. */
+    fun means(text: String, title: String?): Boolean {
+        if (EVENT.containsMatchIn(plain(text))) return true
+        val said = PersonWords.of(text)
+        return PersonWords.of(title).any { it.length > 3 && it in said }
+    }
+
+    /** They ask for this kind of change. Not for just any: "add lunch" is no reason to cancel something. */
+    fun asksToAdd(text: String): Boolean = ADD.containsMatchIn(plain(text))
+    fun asksToMove(text: String): Boolean = MOVE.containsMatchIn(plain(text))
+    fun asksToCancel(text: String): Boolean = CANCEL.containsMatchIn(plain(text))
 }

@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The app itself declares one permission: to ask Android's own question about battery limits, from Settings, Setup, when
-  the person taps Allow there. The libraries merge in what they need, each explained on the Privacy page:
+  The app itself declares two permissions: to ask Android's own question about battery limits, from Settings, Setup, when
+  the person taps Allow there; and to appear in Android's list of apps that may change Do Not Disturb, which the person
+  turns on there themselves, for "turn on do not disturb" by voice. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
   opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions;
   :assistant-android INTERNET for configured providers and
-  RECORD_AUDIO (asked on the first Talk).
+  RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets the pin picker list launchable apps and lets a pinned shortcut be opened; it is a
   visibility declaration, not a permission.
   Backup: Android takes one rules file of each kind, so the app's own files are referenced; they exclude everything,
@@ -17,6 +18,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!--
       Timers, reminders and alarms that ring on time (day/). USE_EXACT_ALARM comes with the installation from Android 13 on, for apps whose

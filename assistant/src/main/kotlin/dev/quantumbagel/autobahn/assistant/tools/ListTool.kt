@@ -201,7 +201,7 @@ class ListTool(day: Day) : DayTool(day) {
         )
     }
 
-    override fun takeBack(token: String): TakenBack {
+    override suspend fun takeBack(token: String): TakenBack {
         val list = try {
             book.takeBack(token)
         } catch (_: java.io.IOException) {

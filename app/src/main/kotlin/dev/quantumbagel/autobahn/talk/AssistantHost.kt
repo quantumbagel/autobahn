@@ -32,7 +32,10 @@ import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.CallsPort
 import dev.quantumbagel.autobahn.assistant.port.MessagesPort
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
@@ -179,6 +182,11 @@ class AssistantHost(
     private val freeMicrophone: suspend () -> Unit = {},
     /** The phone's lock at this moment, as the windows of that display feel it. */
     private val phoneLock: (TalkSurfaceKind) -> PhoneLock = { PhoneLock.OPEN },
+    /** Asks Android for permissions on the phone's own screen; null while Autobahn isn't in front there. */
+    private val permissions: () -> PermissionRequester? = { null },
+    private val phoneControls: PhoneControlsPort? = null,
+    /** Autobahn's own settings, alerts, connection and pages, for the assistant. */
+    private val own: AutobahnPort? = null,
     /** What the app's own features need from Android, for the page "Ready for the car". */
     private val needs: List<CarNeed> = emptyList(),
     /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
@@ -425,6 +433,10 @@ class AssistantHost(
             },
             day = day?.invoke(),
             unreadable = ReadingSupport.NEVER,
+            // In the car nobody has the phone in hand to answer on it.
+            permissions = { permissions().takeIf { asked == TalkSurfaceKind.PHONE } },
+            phoneControls = phoneControls,
+            autobahn = own,
             needs = needs,
         ),
     )

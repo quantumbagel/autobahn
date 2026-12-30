@@ -176,7 +176,7 @@ simulation or parked.
   local and structured, and save one only when the person says so; exported Markdown is for review, not execution.
 - **It asks only about what does harm, and the person can change that.** Decided 2026-12-30. The owner's reason: "it should only ask on those dangerous things, there's no harm in it not doing anything."
   On the tablet one website had taken two or three spoken answers. Dangerous is what loses or gives away something for good: sending, calling, deleting, replacing, forgetting, and the first use of an
-  app, which shares its screen. The rest happens, is told, and can be taken back where that is possible. The person can have it ask about everything or nothing, by kind of action. A new kind asks until
+  app, which shares its screen. So are calendar changes, also an added event, because people want to hear of those first, and closing the car display, because the way back takes the phone or its cable. The rest happens, is told, and can be taken back where that is possible. The person can have it ask about everything or nothing, by kind of action. A new kind asks until
   it is sorted into one side. Turning a question off removes the question, not a check, a permission or the report. Spending money always asks. So does sending or calling when the
   text or the recipient didn't come from the person's own words.
 - **A stranger's text brings the question back.** Since 2026-12-30. Those questions were also what kept a web page or message from giving orders. Once the model has read one, a route, music, an
@@ -204,6 +204,12 @@ simulation or parked.
 - **A request declares the tools it is about, not all of them.** Since 2026-12-30. Models choose worse from long lists, and more tools are coming.
   Code on the phone picks the groups from the person's words; no second model is asked. A wrong guess costs one request and never a
   refusal: the model can fetch a group, and every tool still runs when it is called. What is off is told with where to turn it on.
+- **What decides who sees, hears or may do something isn't changed by voice.** Since 2026-12-30. Anyone in the car can speak, and a stranger's text can steer a model. So
+  private data, When to ask, permissions, keys, App windows, which messages show and apps behind the lock are set by hand on the phone, and the assistant says where. How things look
+  and read, and whose messages come up, can be changed by voice, because each can be set back.
+- **An event's place is a stranger's text,** because anyone can send an invitation. It is used only when the person asks to go to that event, and Autobahn asks first unless it is
+  plainly an address. Nothing else in an event can start anything. Changing an event that others are invited to always asks, whatever was chosen.
+- **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
 - **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was
   told to is reported as that.
 - **A model's words are spoken only when no action can follow them.** Since 2026-12-30. Models often announce an action before they take it,
@@ -375,3 +381,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Replaced "nothing can be answered until the phone is unlocked" for the assistant in a car session. By touch it still holds. Autobahn now asks for contacts, calls and text messages. See [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |
 | 2026-12-30 | Removed Gemini Live, with its key, follow-ups and name sharing. Before, it was the opt-in way to talk to Google's voice model, which passed tasks on. |
+| 2026-12-30 | The assistant can change some of Autobahn's settings by voice. Before, only the theme and the edge's side.                                |

@@ -320,7 +320,12 @@ class AutomationEngine(
         val hold = held ?: holdFor(rule, asked, key)
         if (hold != null) {
             return when (val done = ledger.finish(key, RunStatus.HELD_BACK, view.atMs, hold.first, hold.second)) {
-                is TransitionResult.Done -> EdgeOutcome.HeldBack(done.record)
+                is TransitionResult.Done -> {
+                    // "At five" was today's five. Tomorrow's would come as a surprise.
+                    if (rule.limits.once && hold.first == HoldReason.MISSED) spend(rule)
+                    EdgeOutcome.HeldBack(done.record)
+                }
+
                 else -> EdgeOutcome.LedgerUnavailable("could not record that $key was held back")
             }
         }
@@ -402,6 +407,8 @@ class AutomationEngine(
             notParkedWhy(first, key)?.let { return hold(key, HoldReason.POLICY_RESTRICTED, it) }
         }
 
+        // Before it acts: whatever ends this process then, it doesn't run a second time.
+        if (rule.limits.once) spend(rule)
         val results = ArrayList<String>()
         var ran = 0
         val reduced = ArrayList<String>()
@@ -486,6 +493,9 @@ class AutomationEngine(
             else -> RunOutcome.Duplicate(key, ledger.get(key))
         }
     }
+
+    /** A rule for one time has had it. It is paused and not deleted, so that the person sees what became of it and can use it again. */
+    private fun spend(rule: AutomationRule) = setPaused(rule.id, true)
 
     private fun holdReasonOf(kind: RunStatus): HoldReason? =
         if (kind == RunStatus.HELD_BACK) HoldReason.POLICY_RESTRICTED else null

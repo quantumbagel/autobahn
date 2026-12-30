@@ -260,6 +260,12 @@ Android puts them in the phone's messages app. `placeCall`, `acceptRingingCall` 
 **During a call** (`audio.CallFocus`) Android refuses the sound to every other app. A press of Talk then opens the microphone without asking for the sound, so that "answer" and "hang up" can be said, and
 nothing is spoken. Whether the phone or the car lets another app hear the microphone meanwhile isn't known yet ([device checks](../docs/DEVICE_CHECKS.md#assistant-and-voice)).
 
+**`PhoneControlsPort`, `AutobahnPort`.** The app's too (`AssistantDeps.phoneControls`, `autobahn`).
+
+**`CalendarPort`: `ports.AndroidCalendar`.** Reads Android's `CalendarContract.Instances`, so repeating events come expanded, from every calendar the user shows, without declined and cancelled ones.
+It writes through `Events`, and changes one time of a repeating event with an exception to it. Needs `READ_CALENDAR` and `WRITE_CALENDAR`, asked for on **Ready for the car** or, on the phone, at
+the first question (`AssistantDeps.permissions`; null in the car). A new event gets no reminder, as Android adds none. Only the chosen calendar's id is stored. Not tried on a device.
+
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,
 `CallbackRailNavigator` calls back into the app, and `PollingOutcomeWatcher` polls `ScreenEditor.outcome` until it isn't

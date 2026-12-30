@@ -135,7 +135,9 @@ class ReferenceResolver(
             }
         }
         if (active == null) return noList()
-        val matches = active.items.filter { normalize(label(it)).contains(n) }
+        val named = active.items.filter { normalize(label(it)).contains(n) }
+        // "Team" is the event of that name and not the one that has the word in it.
+        val matches = named.filter { normalize(label(it)) == n }.takeIf { it.size == 1 } ?: named
         return when (matches.size) {
             1 -> Resolution.Ok(Resolved.Item(active, matches.single()))
             0 -> Resolution.NeedsClarification("Which one do you mean?", candidates(active.items))

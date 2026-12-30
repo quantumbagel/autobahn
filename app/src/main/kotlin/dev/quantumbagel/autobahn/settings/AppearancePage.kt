@@ -218,14 +218,15 @@ private fun ScaleSteps(options: List<Pair<Double, Int>>, current: Double, onSele
     )
 }
 
-private val TEXT_SCALES = listOf(
+/** In the order of the assistant's words for them. */
+internal val TEXT_SCALES = listOf(
     1.0 to R.string.size_standard,
     1.15 to R.string.size_large,
     1.3 to R.string.size_larger,
     1.5 to R.string.size_largest,
 )
 
-private val ICON_SCALES = listOf(
+internal val ICON_SCALES = listOf(
     0.75 to R.string.size_small,
     1.0 to R.string.size_standard,
     1.25 to R.string.size_large,

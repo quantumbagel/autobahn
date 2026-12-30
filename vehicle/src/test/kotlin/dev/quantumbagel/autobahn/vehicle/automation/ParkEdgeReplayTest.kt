@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.MessageDigest
 
 /**
  * "Whenever I park", replayed from synthetic timelines. The trigger fires when the policy decision becomes verified
@@ -186,6 +187,28 @@ class ParkEdgeReplayTest {
         assertEquals(2, s.recorder.calls.size)
         assertEquals(listOf(RunKey("on-park", "s1", 1), RunKey("on-park", "s1", 2)), s.ledger.records().map { it.key })
         assertTrue(s.ledger.records().all { it.status == RunStatus.EXECUTED })
+    }
+
+    @Test
+    fun aRuleForOneTimeRunsAtTheFirstParkingAndPausesItselfForTheSecond() = runTest {
+        val s = session("park-drive-park", parkRule(cooldownMs = 0).let { it.copy(limits = it.limits.copy(once = true)) })
+        s.runTo("connected-parked")
+        assertTrue("waiting for a parking isn't one", s.engine.rule("on-park")!!.isActive)
+        s.runTo("first-park")
+        assertEquals(1, s.recorder.calls.size)
+        assertTrue(s.engine.rule("on-park")!!.let { it.paused && it.isApproved })
+        s.runToEnd()
+        assertEquals(1, s.recorder.calls.size)
+    }
+
+    /** What a person approved is known by this text. A field added to it would turn off every automation there is. */
+    @Test
+    fun rulesApprovedByAnEarlierVersionStayApproved() {
+        val then = """{"trigger":{"type":"became_parked","dwellMs":1000},"conditions":[],"actions":[{"command":"open_app",""" +
+                """"parameters":{"app":"example","pane":"right"},"allowance":"VERIFIED_PARK_ONLY"}],""" +
+                """"limits":{"cooldownMs":60000,"oncePerTrip":false}}"""
+        val digest = MessageDigest.getInstance("SHA-256").digest(then.toByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals(digest, parkRule().fingerprint)
     }
 
     @Test

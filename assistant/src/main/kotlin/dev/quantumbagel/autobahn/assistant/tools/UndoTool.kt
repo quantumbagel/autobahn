@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * "Undo that": takes back everything the person's last request changed, in one step, however many tools it took and on
  * whichever display that was, also when "undo" is said on another one. A second "undo" takes back the request before it.
  * The windows, sets, edge and theme return to how they were before it, a renamed layout gets its name back, and playback the
- * request started, stopped or skipped is put back. What cannot be taken back (something done in an app, a route handed
+ * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a route handed
  * over, a saved or deleted layout, a car display that is gone) is named, never passed over.
  *
  * When windows were changed by hand since (going to another set is no change), only the last change on that display is undone, whoever made it, as the
@@ -43,14 +43,14 @@ class UndoTool(
     log: EditLog,
     private val media: MediaCatalogPort? = null,
     private val player: PlayerPort? = null,
-    /** The tools whose changes are none of the screen's, by name. */
-    private val others: Map<String, TakesBack> = emptyMap(),
+    /** The tools that take back their own changes, by name. */
+    private val others: () -> Map<String, TakesBack> = { emptyMap() },
 ) : EditTool(host, log), ChangeAware {
     override val name = "undo"
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, a new automation and something newly remembered, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, an automation, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */
@@ -98,7 +98,7 @@ class UndoTool(
             requests += it
             if (requests.size > MOST_REQUESTS) requests.removeFirst()
         }
-        val other = others[result.tool]
+        val other = others()[result.tool]
         if (other != null && result.undo != null) {
             request.others += other to result.undo
             request.named = true
@@ -107,7 +107,7 @@ class UndoTool(
         val from = result.number("previous_revision")
         val to = result.number("revision")
         val where = log.where(result.text("request_id"))
-        val switched = result.text(ThemeTool.PREVIOUS_MODE)?.let { was -> where?.mode?.let { switch -> ThemeMode.valueOf(was.uppercase()) to switch } }
+        val switched = result.text(AutobahnTool.PREVIOUS_MODE)?.let { was -> where?.mode?.let { switch -> ThemeMode.valueOf(was.uppercase()) to switch } }
         if ((from != null && to != null) || switched != null) {
             // The display it was made on, which need not be the one asked from.
             val editor = where?.editor ?: host.editor
@@ -147,7 +147,7 @@ class UndoTool(
             "forget_preference" -> "What you asked me to forget doesn't come back."
             else -> when {
                 result.tool.startsWith("automation_") -> "The automation stays as it is."
-                // An alarm in the clock app, a list that was shared.
+                // An alarm in the clock app, a list that was shared, an event that was moved.
                 other != null -> "It stays as it is."
                 else -> "Something else stays as it is."
             }

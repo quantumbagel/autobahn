@@ -18,6 +18,10 @@
     <!-- What Android or Autobahn asks about first. -->
     <string name="info_asked">Access you choose</string>
     <string name="info_perm_mic">Asked the first time you talk or say a reply. Autobahn doesn\'t keep recordings.</string>
+    <string name="info_perm_calendar_title">Calendar</string>
+    <string name="info_perm_calendar">Asked before you need it in the car, or the first time you ask about your calendar on the phone. Read only when you ask. Autobahn keeps no copy.</string>
+    <string name="info_perm_quiet_title">Do Not Disturb</string>
+    <string name="info_perm_quiet">Only for turning it on and off by voice. You allow it in Android\'s settings.</string>
     <string name="info_perm_consents_title">Messages, calls and next turn</string>
     <string name="info_perm_consents">Each has its own switch in Settings, Notifications, over the same Android access. Autobahn doesn\'t save what they say.</string>
     <string name="info_perm_wireless_title">Wireless car connection</string>

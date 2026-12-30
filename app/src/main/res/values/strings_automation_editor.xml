@@ -123,6 +123,8 @@
     <string name="automation_display_car_detail">Only works while a car is connected.</string>
 
     <string name="automation_once_per_trip">Once per trip</string>
+    <string name="automation_once">Only once</string>
+    <string name="automation_once_detail">Pauses itself after it has run.</string>
     <string name="automation_wait_none">None</string>
     <string name="automation_wait_seconds">%1$d s</string>
     <string name="automation_wait_minutes">%1$d min</string>

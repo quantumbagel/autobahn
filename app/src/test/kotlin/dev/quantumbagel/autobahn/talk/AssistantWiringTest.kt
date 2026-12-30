@@ -4,6 +4,9 @@
 package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.ui.ConfirmationUi
+import java.util.Locale
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.android.AssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
@@ -553,6 +556,16 @@ class AssistantWiringTest {
         assertTrue(s.home.localMonitor.decision.value.restricted)
         assertTrue(player.outcomes.isEmpty())
         assertNull(engine.explain(rule.id)!!.lastRun)
+
+        // The assistant's change of it opens in the editor. It is that rule and no copy, and what was approved holds until it is saved.
+        val units = Units(UnitSystem.METRIC, Locale.ROOT)
+        val editor = AutomationEditor(engine, SignalRegistry.standard(), ScreenEditorActionExecutor { error("nothing runs here") }) { units }
+        val changed = rule.copy(name = "At seven", trigger = Trigger.TimeOfDay(420))
+        val open = editor.proposed(changed)
+        assertEquals(rule.fingerprint, engine.rules().single().approval?.fingerprint)
+        editor.save(open, open.preview!!.fingerprint, turnOn = false)
+        assertEquals(listOf(rule.id to "At seven"), engine.rules().map { it.id to it.name })
+        assertFalse("saved and not approved, it is off", engine.rules().single().isActive)
     }
 
     @Test

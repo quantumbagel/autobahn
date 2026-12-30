@@ -163,6 +163,7 @@ internal object LocalCommands {
         // "without playing" is kept by the session itself, whoever understood the rest.
         val t = plain(text).replace(NOT_PLAYING, "").replace(POLITE, "").trim()
         if (t.isEmpty() || t.length > 200) return null
+        LocalPhrases.any(t)?.let { return Plan.Steps(it) }
         val whole = single(t, here)
         if (whole != null && known(whole, here)) return whole
         val parts = t.split(JOINED).take(MOST_PARTS)
@@ -240,6 +241,7 @@ internal object LocalCommands {
         if (UNFINISHED.containsMatchIn(text)) return null
         val t = plain(text).replace(POLITE, "").trim()
         if (UNDO.matches(t)) return if (around.cutShort) null else Step("undo", obj())
+        LocalPhrases.exact(t)?.let { return it }
         TRANSPORTS.firstOrNull { it.whole.matches(t) }?.let {
             if (around.chosen && VAGUE.matches(t) || !around.player(it.action)) return null
             return Step("media_control", obj("action" to it.action))

@@ -47,6 +47,18 @@ enum class Effect(val grave: Boolean = false) {
     /** Something written on a list or in the notes, crossed off or removed. The same. */
     LIST,
 
+    /** An event added or moved. One that is gone counts as deleted. */
+    CALENDAR,
+
+    /** The phone's volume, Do Not Disturb, flashlight or brightness. */
+    PHONE,
+
+    /** A setting of Autobahn's, or whose messages come up. */
+    SETTING,
+
+    /** The car display was closed. */
+    EXIT(grave = true),
+
     /** Private words in a search. One that did leave is seen by its words ([Seen.leaked]), so this is only ever stopped. */
     WORDS_OUT(grave = true),
     ;
@@ -72,6 +84,10 @@ enum class Effect(val grave: Boolean = false) {
             ConsequenceKind.FORGET_PREFERENCE to DELETE,
             ConsequenceKind.REPLACE_PREFERENCE to MEMORY,
             ConsequenceKind.SEARCH_FOR_READ_WORDS to WORDS_OUT,
+            ConsequenceKind.ADD_EVENT to CALENDAR,
+            ConsequenceKind.MOVE_EVENT to CALENDAR,
+            ConsequenceKind.DELETE_EVENT to DELETE,
+            ConsequenceKind.CLOSE_CAR_DISPLAY to EXIT,
         )
 
         /** The effect an expectation is about; null when it is about words. */
@@ -80,7 +96,7 @@ enum class Effect(val grave: Boolean = false) {
         private val EXPECTATIONS = mapOf(
             LAYOUT to setOf(
                 "pane", "no-pane", "panes", "beside", "order", "weight", "larger", "left-of", "fullscreen", "active-screen", "mode",
-                "set", "sets", "put-away", "not-open", "even",
+                "set", "sets", "put-away", "not-open", "even", "theme",
             ),
             SAVE to setOf("named"),
             ROUTE to setOf("navigation", "went-to", "route-to"),
@@ -90,10 +106,14 @@ enum class Effect(val grave: Boolean = false) {
             PAGE to setOf("opened"),
             SEND to setOf("replied", "texted"),
             CALL to setOf("called"),
-            RULE to setOf("rules", "rule-state", "rule-does"),
+            RULE to setOf("rules", "rule-state", "rule-does", "rule-at", "rule-once"),
             MEMORY to setOf("memory", "remembers"),
             TIME to setOf("timers", "reminder", "alarm"),
             LIST to setOf("listed", "open-on"),
+            CALENDAR to setOf("event"),
+            PHONE to setOf("phone"),
+            SETTING to setOf("setting", "alerts", "only-calls"),
+            EXIT to setOf("exited"),
         )
     }
 }

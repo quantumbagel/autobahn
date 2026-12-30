@@ -252,8 +252,12 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.START_PLAYBACK_UNASKED -> R.string.assistant_confirm_play
     ConsequenceKind.APPROVE_AUTOMATION -> R.string.assistant_confirm_approve
     ConsequenceKind.ALLOW_APP -> R.string.assistant_confirm_allow
-    ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.DELETE_AUTOMATION, ConsequenceKind.DELETE_CONTENT ->
+    ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.DELETE_AUTOMATION, ConsequenceKind.DELETE_CONTENT, ConsequenceKind.DELETE_EVENT ->
         R.string.assistant_confirm_delete
+
+    ConsequenceKind.ADD_EVENT -> R.string.assistant_confirm_add
+    ConsequenceKind.MOVE_EVENT -> R.string.assistant_confirm_move
+    ConsequenceKind.CLOSE_CAR_DISPLAY -> R.string.assistant_confirm_close
 
     ConsequenceKind.REPLACE_NAMED_SCREEN, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.REPLACE_CONTENT ->
         R.string.assistant_confirm_replace

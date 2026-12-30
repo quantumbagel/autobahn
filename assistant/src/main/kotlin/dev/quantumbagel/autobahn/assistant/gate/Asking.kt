@@ -39,6 +39,10 @@ enum class AskingTopic(vararg kinds: ConsequenceKind, val harmless: Boolean = fa
     /** Deleted again, a new rule leaves everything as it was. */
     NEW_AUTOMATIONS(ConsequenceKind.APPROVE_AUTOMATION, harmless = true),
     AUTOMATION_DELETIONS(ConsequenceKind.DELETE_AUTOMATION),
+    CALENDAR(ConsequenceKind.ADD_EVENT, ConsequenceKind.MOVE_EVENT, ConsequenceKind.DELETE_EVENT),
+
+    /** The way back takes the phone or its cable, which nobody has in hand in the car. */
+    CAR_DISPLAY(ConsequenceKind.CLOSE_CAR_DISPLAY),
     REMEMBERING(ConsequenceKind.REMEMBER_PREFERENCE, harmless = true),
     FORGETTING(ConsequenceKind.FORGET_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE);
 

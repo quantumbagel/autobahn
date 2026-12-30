@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.banners
 
+import android.app.Notification
 import dev.quantumbagel.autobahn.app.InternalProblems
 import dev.quantumbagel.autobahn.display.AppAlerts
 import java.util.concurrent.ConcurrentHashMap
@@ -112,6 +113,17 @@ internal class BannerSlot(
     /** Conversations and notifications that show no banner until the car is gone. */
     private val hushed = HashSet<String>()
 
+    /**
+     * "Only calls for this drive": messages are listed and don't pop up, until the car is gone. A ringing alarm and a missed call still do.
+     * Not kept: a drive that is over must not leave the next one silent.
+     */
+    @Volatile
+    var onlyCalls = false
+        set(value) {
+            field = value
+            if (value && current.value?.let { it.category !in COMES_ANYWAY } == true) hide()
+        }
+
     private val leftOut = MutableStateFlow<Set<String>>(emptySet())
 
     /** Apps whose alerts were left out only because they do not say what kind they are. Package names, for Settings. */
@@ -163,6 +175,7 @@ internal class BannerSlot(
         previews: Boolean,
         category: String? = null,
         open: ((Int) -> Boolean)? = null,
+        /** The person's choice for this app. */
         alerts: AppAlerts = AppAlerts.BANNER,
         valid: () -> Boolean = { true },
         readConversation: () -> String? = { null },
@@ -185,6 +198,7 @@ internal class BannerSlot(
             remove(key)
             return
         }
+        val silent = alerts == AppAlerts.SILENT || onlyCalls && category !in COMES_ANYWAY
         val before = entries[key]
         if (refresh && before == null) return
         invalidate(key)
@@ -205,7 +219,7 @@ internal class BannerSlot(
         val again = arrival == Arrival.REPEAT && before != null
         val name = if (conversation != null) "$packageName/$conversation" else key
         val quiet = since != null || stamp.silent || (stamp.once && arrival == Arrival.NEWS) || key in hushed || name in hushed
-        val loud = alerts == AppAlerts.BANNER && !quiet
+        val loud = !silent && !quiet
         val banner = HomeBanner(
             packageName, preview, category, open?.let { Deferred() }, conversation, reply != null,
             key = key, spoken = spoken,
@@ -215,7 +229,7 @@ internal class BannerSlot(
             onCar = if (blocked.value) BannerDetail.APP else onCar, locked = locked,
         )
         if (again) {
-            entries[key] = Entry(banner, valid, open, reply, before.unread, oldest, before.loud && alerts == AppAlerts.BANNER)
+            entries[key] = Entry(banner, valid, open, reply, before.unread, oldest, before.loud && !silent)
             publish()
             if (current.value === before.banner) current.value = banner
             return
@@ -224,7 +238,7 @@ internal class BannerSlot(
         entries[key] = Entry(banner, valid, open, reply, since = oldest, loud = loud)
         if (entries.size > LIMIT) drop(entries.keys.first())
         publish()
-        if (alerts == AppAlerts.SILENT) {
+        if (silent) {
             if (current.value?.packageName == packageName && held == null) hide()
             return
         }
@@ -503,6 +517,9 @@ internal class BannerSlot(
         private const val BURST_GAP_MS = 10_000L
         private const val BURST_MS = 60_000L
         private const val REMEMBERED = 200
+
+        /** What nobody means to miss when they want calls only. */
+        private val COMES_ANYWAY = setOf(Notification.CATEGORY_ALARM, Notification.CATEGORY_MISSED_CALL)
         const val LIMIT = 40
         const val MAX_REPLY = 500
     }

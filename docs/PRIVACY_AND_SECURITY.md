@@ -13,7 +13,7 @@ analytics and no crash reporting, and Android backup and device transfer are off
 
 This table was compared on 2026-12-26 with the merged release manifest of `:app` built that day
 (`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`). The app itself declares
-the battery permission and those for timers and alarms; its libraries add the others. The rows for contacts, calls and text messages came on 2026-12-30, from the source. There is no
+the permissions for the battery, for timers and alarms, and for Do Not Disturb; its libraries add the others. The rows for contacts, calls, text messages, the calendar and Do Not Disturb came on 2026-12-30, from the source. There is no
 background location, storage or camera permission, none to read text messages or the call log, and none to read the phone's state.
 
 | Permission | From | What it is for, and when it is first used |
@@ -23,6 +23,8 @@ background location, storage or camera permission, none to read text messages or
 | `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Contacts are read for that request, compared on the phone and not kept. |
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number. |
 | `SEND_SMS` | `:assistant-android` | Sends a text message you asked for. Android keeps it in your messages app. It gives no access to messages you have. From Android 15, a copy from outside a store needs **Allow restricted settings** first. |
+| `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, going to an event, and adding, moving or deleting one. Android asks when you tap **Allow** on **Ready for the car**, or the first time you ask about your calendar on the phone. It never asks because of something you did in the car. Nothing is read until you ask about your calendar. |
+| `ACCESS_NOTIFICATION_POLICY` | `:app` | Turning Do Not Disturb on and off by voice. It only puts Autobahn on Android's list of apps that may; you turn it on there. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
 | `ACCESS_NETWORK_STATE` | `:car`, `:assistant-android` | Network availability and loss during wireless projection. Whether there is a network at all when you ask the assistant something. |
@@ -197,6 +199,7 @@ While a route is running, Autobahn asks before an automation or a shared place e
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
 | AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Which calendar new events go to, if you had to choose | Private preferences `assistant_calendar` | One number. Events themselves are never copied or kept. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | Your timers and reminders | `noBackupFilesDir/day/time.json` | What you called them, when they are due and whether they were told. A reminder that comes once goes a day after it was told. An unreadable file is moved aside, never deleted. |
 | Your lists and notes | `noBackupFilesDir/day/lists.json` | Your text, what is done, and whether you said it yourself. Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose. Not in a backup, because notes hold whatever you say. |
@@ -284,18 +287,21 @@ and to whom.
 | Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch. |
 | Messages for the assistant | **Let the assistant read and answer messages** in Settings → Notifications, or **Messages** on Ready for the car, then the same Android access | Reading, answering and marking messages, and calling back a missed call | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Private data. A reply goes to the app that posted the message. |
 | Contacts, calls, text messages | Their rows on Ready for the car | Finding who you name, calls, text messages | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier. |
+| Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | Telling, adding, moving and deleting events, and going to one | Nothing by itself. What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app. |
+| Do Not Disturb | Autobahn in Android's **Do Not Disturb access** list | Turning it on and off by voice | Nothing. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
 
 #### Private data, by kind
 
 Your AI service answers better when it has what a request is about, so results may go there. You decide by kind, in Settings → Assistant →
 **Private data**. Every switch is on until you turn it off. The page has a switch only for kinds that some tool can bring in: today
-**Messages**, **Calls and contacts**, **Places and route** and **What plays**. It also names the service that gets them.
+**Messages**, **Calls and contacts**, **Calendar**, **Places and route** and **What plays**. It also names the service that gets them.
 
 | Kind | What goes out if it is on |
 | --- | --- |
 | Messages | For messages you ask about: who wrote, in which app, how long ago and what, up to ten conversations with 300 characters each, or 1,500 of one you want whole. The text and recipient of what you send |
 | Calls and contacts | Of the person you name, up to five contacts that fit, with their number and its kind. Who calls, or whom you called |
+| Calendar | The events a question is about, at most 20: title, time, place, and whether they repeat. Never notes, guests or which account they are in |
 | Places and route | Places that a search found, with address, coordinates, opening hours and source. Which app a route was handed to, and where it opened. Automations that start a route, with the place they go to |
 | What plays | Titles, artists, and ids of what plays and of what was found in a music app |
 
@@ -315,8 +321,8 @@ Your AI service answers better when it has what a request is about, so results m
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
 phone. If you say no, it does not ask again in that conversation.
 
-**When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, or uses an app for the first time. What does no harm just happens, and it
-says what it did: routes, music, new automations, something new to remember, closing windows and steps inside apps. In Settings → Assistant → **When to ask** you can have it ask about
+**When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, changes your calendar, closes the car display, or uses an app for the first time. What does no harm just happens, and it
+says what it did: routes, music, new or changed automations, the volume and other settings, something new to remember, closing windows and steps inside apps. In Settings → Assistant → **When to ask** you can have it ask about
 everything or about nothing, or choose for each kind of action. That leaves out the question and nothing else: the assistant still checks the result.
 
 - **Anyone who can speak in the car can have it done.** The assistant doesn't recognize voices. What it doesn't ask about, a passenger can have done as well as you, also while your phone is locked. If you

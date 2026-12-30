@@ -98,6 +98,8 @@ disclosure filter are all derived from its properties.
    `:assistant-android` registers them with the built-ins only while the assistant is on. A name that collides with a
    built-in tool, or an invalid tool, is refused when the deps are built.
 
+If a tool has to ask Android for a permission in place, do it inside `ctx.whileAsked { }`, so that the wait counts against no limit. Only on the phone: in the car nobody can answer.
+
 Consequential calls go through the gate's confirmation. A `CONSEQUENTIAL` tool's `assess` returns the `consequence` to ask
 about, or says in `noConsequenceBecause` why this call has none; the gate refuses a call that does neither. Submit layout changes
 to `:core` as `EditRequest`s with the call's request id, so `:core` runs its own checks and never applies a call twice. Treat

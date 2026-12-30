@@ -18,10 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.prefs.Navigator
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OneDashboard
 import dev.quantumbagel.autobahn.prefs.Route
+import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.ui.AutobahnApp
 
 /**
@@ -38,6 +40,15 @@ class MainActivity : ComponentActivity() {
     private var micGranted: Boolean? = null
     private lateinit var askMic: ActivityResultLauncher<String>
     private lateinit var askNotifications: ActivityResultLauncher<String>
+
+    private var pendingOthers: ((Boolean) -> Unit)? = null
+    private lateinit var askOthers: ActivityResultLauncher<Array<String>>
+    private val brightness by lazy { WindowBrightness(this) }
+
+    private val others = PermissionRequester { permissions, onResult ->
+        pendingOthers = onResult
+        askOthers.launch(permissions.toTypedArray())
+    }
 
     private val requester = MicPermissionRequester { onResult ->
         pending = onResult
@@ -65,6 +76,10 @@ class MainActivity : ComponentActivity() {
         }
         // Android decides whether there is still something to ask. The answer is read where it matters.
         askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        askOthers = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            pendingOthers?.invoke(granted.isNotEmpty() && granted.values.all { it })
+            pendingOthers = null
+        }
         enableEdgeToEdge()
         container.controller.start()
         val navigator = Navigator(container.prefs)
@@ -92,10 +107,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.inSight.value = true
+        brightness.start()
+        container.brightness = brightness
     }
 
     override fun onStop() {
         container.inSight.value = false
+        if (container.brightness === brightness) container.brightness = null
+        brightness.stop()
         super.onStop()
     }
 
@@ -103,6 +122,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         container.micPermission = requester
         container.askNotifications = ask
+        container.permissions = others
         // The user may have switched 12/24 h or the time zone while away.
         container.clockService.refresh()
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -115,6 +135,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         if (container.micPermission === requester) container.micPermission = null
         if (container.askNotifications === ask) container.askNotifications = null
+        if (container.permissions === others) container.permissions = null
         super.onPause()
     }
 

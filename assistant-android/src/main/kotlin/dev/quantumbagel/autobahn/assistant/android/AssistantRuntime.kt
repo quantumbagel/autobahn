@@ -16,6 +16,10 @@ import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedAppControl
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidAppCatalog
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
+import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaCatalog
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -217,6 +221,12 @@ class AssistantDeps(
     val day: Day? = null,
     /** Vehicle signals the registry knows by name, but that no car reports here. */
     val unreadable: Set<SignalId> = emptySet(),
+    /** Asks Android for permissions where the person is now; null in the car, and while no phone Activity is in front. */
+    val permissions: () -> PermissionRequester? = { null },
+    /** The phone's volume, Do Not Disturb, flashlight and brightness; null leaves their tool out. */
+    val phoneControls: PhoneControlsPort? = null,
+    /** The host's own settings, alerts, connection and pages. */
+    val autobahn: AutobahnPort? = null,
     /** What the host's own features need from Android: a row each on "Ready for the car". */
     val needs: List<CarNeed> = emptyList(),
 ) {
@@ -261,10 +271,12 @@ object BuiltInToolNames {
         "sets",
         "layout_open",
         "layout_manage",
-        "edge_position",
-        "theme_set",
+        "autobahn",
         "undo",
         "app_action",
+        "calendar_read",
+        "calendar_change",
+        "phone_control",
         "automation_propose",
         "automation_list",
         "automation_change",
@@ -285,7 +297,7 @@ object BuiltInToolNames {
 
     /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
     val PRIVATE_DATA: Set<PrivateData> = setOf(
-        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS,
+        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
     )
 }
 
@@ -343,6 +355,9 @@ interface AssistantPlatform {
     fun offline(): Boolean = false
 
     fun intents(): IntentLauncher
+
+    /** The phone's calendars; null leaves their tools out. [ask] as in [AssistantDeps.permissions]. */
+    fun calendar(ask: () -> PermissionRequester?): CalendarPort? = null
 
     fun accessibility(): A11yHost?
 
@@ -774,6 +789,9 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             pages = WebPages(platform.pages(), elsewhere = search::extract),
             opener = deps.pageOpener,
             people = PeoplePorts(deps.messages, platform.texting(), deps.calls, platform.contacts()),
+            calendar = platform.calendar(deps.permissions),
+            phone = deps.phoneControls,
+            autobahn = deps.autobahn,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()

@@ -172,7 +172,12 @@ import dev.quantumbagel.autobahn.talk.CarAudioBridge
 import dev.quantumbagel.autobahn.talk.CarAudioLink
 import dev.quantumbagel.autobahn.talk.KeptPlaces
 import dev.quantumbagel.autobahn.talk.KeysPlayer
+import dev.quantumbagel.autobahn.talk.OwnAutobahn
+import dev.quantumbagel.autobahn.talk.PhoneControls
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
+import dev.quantumbagel.autobahn.talk.WindowBrightness
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
@@ -850,6 +855,7 @@ class AppContainer(
             override fun onReleased() {
                 vehicleSimulated.value = false
                 scope.launch {
+                    homeBanners.onlyCalls = false
                     carWorkspace.reset()
                     homeBanners.clearHistory()
                 }
@@ -869,6 +875,13 @@ class AppContainer(
     /** Shows Android's question about notifications; set as [micPermission] is. */
     @Volatile
     var askNotifications: (() -> Unit)? = null
+
+    /** The same for other permissions, and how bright the phone's screen is while Autobahn is on it. Set and cleared with it. */
+    @Volatile
+    var permissions: PermissionRequester? = null
+
+    @Volatile
+    var brightness: WindowBrightness? = null
 
     private val carAudio = CarAudioBridge(
         object : CarAudioLink {
@@ -982,6 +995,17 @@ class AppContainer(
             openAutomationEditor = { scope.launch { phonePages.open(SettingsPage.AUTOMATION_EDITOR) } },
             savedPlaces = KeptPlaces(places) { assistant.display == TalkSurfaceKind.CAR && car.state.value.projecting },
             player = KeysPlayer { mediaKeys },
+            permissions = { permissions },
+            phoneControls = PhoneControls(
+                context,
+                around = {
+                    PhoneSurroundings(assistant.display == TalkSurfaceKind.CAR, phoneSound.awayFromPhone(), WirelessProjection.state.value.active)
+                },
+                window = { brightness },
+            ),
+            own = OwnAutobahn(
+                context, scope, controller, phonePages, { assistant }, { carSources.value }, { carLoad.value }, { prefs.answer.value?.choice },
+            ),
             ringing = { phoneCalls.ringing.value != null },
             calling = { phoneCalls.ringing.value != null || phoneCalls.going.value != null },
             messages = shadeMessages,
@@ -993,7 +1017,8 @@ class AppContainer(
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
             day = { day.day },
-            needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely },
+            needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
+                    PhoneControls.need(context),
             openPage = { pageWindows.open(it) },
         )
     }

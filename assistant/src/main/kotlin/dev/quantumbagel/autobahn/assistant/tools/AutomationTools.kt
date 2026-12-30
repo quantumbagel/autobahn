@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
+import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
@@ -40,6 +41,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.Limits
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
+import dev.quantumbagel.autobahn.vehicle.automation.RuleEdit
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreviewer
 
@@ -144,10 +146,10 @@ private val AUTOMATION_WORDS = PlainWords("The automation is taken care of.", "t
 private const val RULE = "The automation's id or name, or 'that one'."
 
 /**
- * Proposes an automation. Where the person has the automation editor in front of them ([AutomationHost.editorOpen]) the
- * proposal opens there, to change and turn on like one they wrote. Elsewhere (the car display) the rule is turned on as the
- * `:vehicle` preview says it, and the result says what it does. If the person is asked, that preview is the question, and
- * nothing is stored before their yes. "Undo that" deletes it again.
+ * Proposes an automation, or a change of one. Where the person has the automation editor in front of them ([AutomationHost.editorOpen])
+ * it opens there, to change and turn on like one they wrote. Elsewhere (the car display) the rule is turned on as the `:vehicle`
+ * preview says it, and the result says what it does. If the person is asked, that preview is the question, and nothing is stored
+ * before their yes. "Undo that" deletes a new one again, and puts a changed one back as it was.
  */
 class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool, TakesBack {
     override val name = "automation_propose"
@@ -158,34 +160,22 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
     }
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Set up an automation, for example to open an app whenever the person parks. Only when they ask for one. Then tell them what it does."
+        "Set up an automation, for example to open an app whenever the person parks, or change one they have. Only when they ask for that. Then tell them what it does."
     override val params = listOf(
-        Param("name", ParamType.STRING, "A short name for it."),
-        Param(
-            "trigger",
-            ParamType.STRING,
-            "When it runs.",
-            allowed = listOf(
-                "became_parked", "started_driving", "signal_crossed", "signal_on", "signal_off", "car_connected",
-                "car_disconnected", "time_of_day", "gets_dark", "gets_light",
-            ),
-        ),
-        Param(
-            "action",
-            ParamType.STRING,
-            "What it does.",
-            allowed = listOf(
-                ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN,
-                ScreenEditorActionExecutor.PREVIOUS_SCREEN, ScreenEditorActionExecutor.FULL_SCREEN,
-                ScreenEditorActionExecutor.EXIT_FULL_SCREEN, ScreenEditorActionExecutor.SET_THEME,
-                "play_music", "pause_music", "navigate", "show_notice",
-            ),
-        ),
+        Param("rule", ParamType.STRING, "Only to change one: its id or name, or 'that one'. Then give just what is different.", required = false),
+        Param("name", ParamType.STRING, "A short name. A new one needs it.", required = false),
+        Param("trigger", ParamType.STRING, "When it runs. A new one needs it.", required = false, allowed = TRIGGERS),
+        Param("action", ParamType.STRING, "What it does. A new one needs it.", required = false, allowed = ACTIONS),
         Param("app", ParamType.STRING, "For open_app and full_screen.", required = false, ref = RefKind.APP),
         Param("screen", ParamType.STRING, "For switch_screen: the saved layout.", required = false),
         Param("theme", ParamType.STRING, "For set_theme.", required = false, allowed = ThemeMode.entries.map { it.name.lowercase() }),
         Param("place", ParamType.STRING, "For navigate: a place the person saved, as they call it.", required = false),
         Param("text", ParamType.STRING, "For show_notice: what it says.", required = false),
+        Param(
+            "then", ParamType.STRING,
+            "More actions after that one, up to four, in order: such as 'navigate: Work; open_app: Maps; pause_music'. To add to an automation, give rule and then without action.",
+            required = false,
+        ),
         Param("time", ParamType.STRING, "For time_of_day, such as 07:30.", required = false),
         Param(
             "days", ParamType.STRING,
@@ -208,78 +198,133 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             "Its unit. Default: km/h, km, °C or %.", required = false,
             allowed = ExprUnit.entries.filter { it != ExprUnit.MIN }.map { it.symbol },
         ),
-        Param("condition", ParamType.STRING, "What must be so as well, such as 'fuel_level < 20 %'.", required = false),
+        Param("condition", ParamType.STRING, "What must be so as well, such as 'fuel_level < 20 %'. none takes it away.", required = false),
         Param("cooldown_s", ParamType.INTEGER, "Least seconds between runs, default 60.", required = false),
         Param("once_per_trip", ParamType.BOOLEAN, "At most once per drive.", required = false),
+        Param("once", ParamType.BOOLEAN, "Only the next time, as in 'when I park next' or 'at five today'. Then it pauses itself.", required = false),
     )
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
     override val ownFields = setOf("rule_id", "state", "fingerprint", "trigger", "limits")
     override val ownMessages = true
 
-    private class Draft(val rule: AutomationRule, val preview: RulePreview)
+    /** [old]: the rule as it is, where this changes one. */
+    private class Draft(val rule: AutomationRule, val preview: RulePreview, val old: AutomationRule?) {
+        val onlyRenamed: Boolean get() = old != null && old.fingerprint == rule.fingerprint
+        val same: Boolean get() = onlyRenamed && old!!.name == rule.name
+    }
 
     private val drafts = LinkedHashMap<String, Draft?>()
 
     private fun draft(args: ToolArgs, ctx: ToolContext): Draft? = drafts.getOrPut(ctx.requestId) {
         while (drafts.size > 16) drafts.remove(drafts.keys.first())
-        val trigger = when (args.string("trigger")) {
+        val old = args.string("rule")?.let { (findRule(host, it, ctx) as? RuleRef.Found)?.rule ?: return@getOrPut null }
+        val name = args.string("name")?.take(48) ?: old?.name ?: return@getOrPut null
+        val condition = args.string("condition")
+        val rule = AutomationRule(
+            id = old?.id ?: uniqueId(name),
+            name = name,
+            trigger = trigger(args, old?.trigger) ?: return@getOrPut null,
+            conditions = when (condition?.lowercase()) {
+                null -> old?.conditions.orEmpty()
+                "none" -> emptyList()
+                else -> listOf(Condition.Expr(condition))
+            },
+            actions = actions(args, old?.actions) ?: return@getOrPut null,
+            limits = (old?.limits ?: Limits()).let { was ->
+                Limits(
+                    args.long("cooldown_s")?.let { it * 1000 } ?: was.cooldownMs, args.bool("once_per_trip") ?: was.oncePerTrip, args.bool("once") ?: was.once,
+                )
+            },
+        )
+        Draft(rule, host.units.say(host.engine.preview(rule)), old)
+    }
+
+    /** What isn't given is as it was in [old], as far as that is the same kind. Null where something is missing or can't be read. */
+    private fun trigger(args: ToolArgs, old: Trigger?): Trigger? {
+        val kind = args.string("trigger") ?: when (old) {
+            is Trigger.TimeOfDay -> "time_of_day"
+            is Trigger.SignalCrossed -> "signal_crossed"
+            is Trigger.SignalSwitched -> if (old.on) "signal_on" else "signal_off"
+            // The others have nothing to say in a call.
+            else -> return old
+        }
+        val signal = args.string("signal") ?: (old as? Trigger.SignalCrossed)?.signal ?: (old as? Trigger.SignalSwitched)?.signal
+        return when (kind) {
             "became_parked" -> Trigger.BecameParked()
             "started_driving" -> Trigger.StartedDriving()
             "car_connected" -> Trigger.CarConnected
             "car_disconnected" -> Trigger.CarDisconnected
             "gets_dark" -> Trigger.LightChanged(dark = true)
             "gets_light" -> Trigger.LightChanged(dark = false)
-            "signal_on" -> Trigger.SignalSwitched(args.string("signal") ?: return@getOrPut null, on = true)
-            "signal_off" -> Trigger.SignalSwitched(args.string("signal") ?: return@getOrPut null, on = false)
-            "time_of_day" -> Trigger.TimeOfDay(
-                minuteOfDay(args.string("time")) ?: return@getOrPut null,
-                weekdays(args.string("days")) ?: return@getOrPut null,
-            )
+            "signal_on" -> Trigger.SignalSwitched(signal ?: return null, on = true)
+            "signal_off" -> Trigger.SignalSwitched(signal ?: return null, on = false)
+            "time_of_day" -> (old as? Trigger.TimeOfDay).let { was ->
+                Trigger.TimeOfDay(
+                    if ("time" in args.raw) minuteOfDay(args.string("time")) ?: return null else was?.minuteOfDay ?: return null,
+                    if ("days" in args.raw) weekdays(args.string("days")) ?: return null else was?.days.orEmpty(),
+                )
+            }
 
-            else -> {
-                val signal = args.string("signal") ?: return@getOrPut null
+            else -> (old as? Trigger.SignalCrossed)?.takeIf { it.signal == signal }.let { was ->
                 Trigger.SignalCrossed(
-                    signal,
-                    if (args.string("direction") == "below") Trigger.Direction.BELOW else Trigger.Direction.ABOVE,
-                    inSignalUnit(args.double("threshold") ?: return@getOrPut null, signal, args.string("threshold_unit"))
-                        ?: return@getOrPut null,
+                    signal ?: return null,
+                    when (args.string("direction")) {
+                        "below" -> Trigger.Direction.BELOW
+                        "above" -> Trigger.Direction.ABOVE
+                        else -> was?.direction ?: Trigger.Direction.ABOVE
+                    },
+                    args.double("threshold")?.let { inSignalUnit(it, signal, args.string("threshold_unit")) ?: return null } ?: was?.threshold ?: return null,
                 )
             }
         }
-        val action = when (args.string("action")) {
-            ScreenEditorActionExecutor.OPEN_APP -> {
-                val app = args.app("app") ?: return@getOrPut null
-                val installed = apps?.installed()?.firstOrNull { it.packageName == app.packageName }
-                val mode = installed?.let { ReferenceResolver.bestMode(it) }?.name?.lowercase() ?: "shortcut"
-                anytime(ScreenEditorActionExecutor.OPEN_APP, "package" to app.packageName, "label" to app.label, "mode" to mode)
-            }
+    }
 
-            ScreenEditorActionExecutor.FULL_SCREEN -> {
-                val app = args.app("app") ?: return@getOrPut null
-                anytime(ScreenEditorActionExecutor.FULL_SCREEN, "package" to app.packageName, "label" to app.label)
-            }
-
-            ScreenEditorActionExecutor.SWITCH_SCREEN ->
-                anytime(ScreenEditorActionExecutor.SWITCH_SCREEN, "name" to (args.string("screen") ?: return@getOrPut null))
-
-            ScreenEditorActionExecutor.SET_THEME ->
-                anytime(ScreenEditorActionExecutor.SET_THEME, "mode" to (args.string("theme") ?: return@getOrPut null))
-
-            "navigate" -> anytime("navigate", "place" to (args.string("place") ?: return@getOrPut null))
-            "show_notice" -> anytime("show_notice", "text" to (args.string("text")?.take(120) ?: return@getOrPut null))
-            else -> anytime(args.string("action") ?: return@getOrPut null)
-        }
-        val name = args.string("name")!!.take(48)
-        val rule = AutomationRule(
-            id = uniqueId(name),
-            name = name,
-            trigger = trigger,
-            conditions = listOfNotNull(args.string("condition")?.let { Condition.Expr(it) }),
-            actions = listOf(action),
-            limits = Limits((args.long("cooldown_s") ?: 60) * 1000, args.bool("once_per_trip") ?: false),
+    private fun actions(args: ToolArgs, old: List<ActionSpec>?): List<ActionSpec>? {
+        val command = args.string("action")
+        val first = if (command == null) old ?: return null else listOf(
+            action(
+                command, args.app("app"),
+                when (command) {
+                    ScreenEditorActionExecutor.SWITCH_SCREEN -> args.string("screen")
+                    ScreenEditorActionExecutor.SET_THEME -> args.string("theme")
+                    "navigate" -> args.string("place")
+                    "show_notice" -> args.string("text")
+                    else -> null
+                },
+            ) ?: return null,
         )
-        Draft(rule, host.units.say(host.engine.preview(rule)))
+        val more = args.string("then")?.split(';', '\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().map { step ->
+            val what = step.substringBefore(':').trim().lowercase().replace(' ', '_')
+            val value = step.substringAfter(':', "").trim().ifEmpty { null }
+            if (what !in ACTIONS) return null
+            action(what, value?.let(::appCalled), value) ?: return null
+        }
+        return first + more
+    }
+
+    /** [app] or [value] is what [command] needs. Null without it. */
+    private fun action(command: String, app: Resolved.App?, value: String?): ActionSpec? = when (command) {
+        ScreenEditorActionExecutor.OPEN_APP -> app?.let {
+            val installed = apps?.installed()?.firstOrNull { it.packageName == app.packageName }
+            val mode = installed?.let { ReferenceResolver.bestMode(it) }?.name?.lowercase() ?: "shortcut"
+            anytime(command, "package" to app.packageName, "label" to app.label, "mode" to mode)
+        }
+
+        ScreenEditorActionExecutor.FULL_SCREEN -> app?.let { anytime(command, "package" to it.packageName, "label" to it.label) }
+        ScreenEditorActionExecutor.SWITCH_SCREEN -> value?.let { anytime(command, "name" to it) }
+        ScreenEditorActionExecutor.SET_THEME ->
+            value?.lowercase()?.replace(' ', '_')?.takeIf { v -> ThemeMode.entries.any { it.name.lowercase() == v } }?.let { anytime(command, "mode" to it) }
+        "navigate" -> value?.let { anytime(command, "place" to it) }
+        "show_notice" -> value?.let { anytime(command, "text" to it.take(120)) }
+        else -> anytime(command)
+    }
+
+    /** The one installed app of that whole name, or that package. */
+    private fun appCalled(name: String): Resolved.App? {
+        val wanted = ReferenceResolver.normalize(name)
+        return apps?.installed().orEmpty().filter { it.packageName == name || ReferenceResolver.normalize(it.label) == wanted }.singleOrNull()
+            ?.let { Resolved.App(it.packageName, it.label) }
     }
 
     /** Whatever the car does, and for what is on one display, that display. */
@@ -301,9 +346,9 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
     }
 
     /** [amount] in what [signal] is measured in; null when [unit] does not measure that at all (a speed in miles). */
-    private fun inSignalUnit(amount: Double, signal: String, unit: String?): Double? {
+    private fun inSignalUnit(amount: Double, signal: String?, unit: String?): Double? {
         val given = ExprUnit.parse(unit ?: return amount) ?: return null
-        val measured = runCatching { SignalId(signal) }.getOrNull()?.let { host.signals[it] }?.unit ?: return null
+        val measured = signal?.let { runCatching { SignalId(it) }.getOrNull() }?.let { host.signals[it] }?.unit ?: return null
         val own = ExprNames.exprUnitOf(measured)
         return if (given.dimension == own.dimension) own.fromBase(given.toBase(amount)) else null
     }
@@ -315,95 +360,148 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         return Assessment(
             driving = Capability.AUTOMATION_EDITING,
             // A rule that can't be approved is not shown for approval; execution reports the reasons instead.
-            consequence = d?.takeIf { it.preview.problems.isEmpty() && !host.editorOpen }?.let {
+            consequence = d?.takeIf { it.preview.problems.isEmpty() && !host.editorOpen && !it.onlyRenamed }?.let {
                 Consequence(
                     ConsequenceKind.APPROVE_AUTOMATION,
-                    "Approve this automation:\n" + it.preview.text(),
-                    askedFor = theirs(args, ctx),
+                    (if (it.old == null) "Approve this automation:\n" else "Change this automation. From then on:\n") + it.preview.text(),
+                    askedFor = theirs(it, ctx),
                 )
             },
             noConsequenceBecause = when {
                 d == null || d.preview.problems.isNotEmpty() -> "It can't be saved, so there is nothing to approve."
                 host.editorOpen -> "It only opens in the editor, where the person turns it on."
+                d.onlyRenamed -> "It does what it did."
                 else -> null
             },
         )
     }
 
-    /** Their words ask for a rule, and name what this one is about. */
-    private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean = RuleIntent.asked(ctx.userText) && when (args.string("action")) {
-        ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.FULL_SCREEN -> ctx.said(args.app("app")?.label)
-        ScreenEditorActionExecutor.SWITCH_SCREEN -> ctx.said(args.string("screen"))
-        ScreenEditorActionExecutor.SET_THEME -> ctx.said(args.string("theme"))
-        "navigate" -> ctx.said(args.string("place"))
-        "show_notice" -> ctx.said(args.string("text"))
-        "play_music" -> PlayIntent.asked(ctx.userText)
-        else -> false
-    }
-
-    /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if fuel level is below 20 %." */
-    private fun RulePreview.says(): String =
-        (listOf("$trigger: ${actions.joinToString(", ")}") + conditions).joinToString(" ") { sentenceOf(it) }
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val d = draft(args, ctx) ?: return ctx.result(
-            this,
-            ResultStatus.REJECTED,
-            "That automation is missing something: what its trigger or its action needs, such as an app, a saved layout, " +
-                    "a place, a time, or a reading and a level.",
-        )
-        if (host.editorOpen) {
-            host.openInEditor(d.rule)
-            return ctx.result(
-                this, ResultStatus.OK, "I've written it down for you. Check it on this screen and turn it on there.",
-                facts = mapOf("state" to JsonPrimitive("in_editor"), "trigger" to JsonPrimitive(d.preview.trigger)),
-                dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
-            )
-        }
-        if (d.preview.problems.isNotEmpty()) {
-            return ctx.result(
-                this, ResultStatus.REJECTED,
-                "That automation can't be saved. ${d.preview.problems.joinToString(" ") { sentenceOf(it) }}",
-                outsideWords = true,
-            )
-        }
-        val engine = host.engine
-        when (val c = engine.propose(d.rule)) {
-            is RuleChange.Changed -> Unit
-            is RuleChange.Invalid -> return ctx.result(
-                this,
-                ResultStatus.REJECTED,
-                "That automation can't be saved. ${c.problems.joinToString(" ") { sentenceOf(it.message) }}",
-                outsideWords = true,
-            )
-
-            else -> return ctx.result(this, ResultStatus.REJECTED, "That automation couldn't be saved.")
-        }
-        return when (engine.approve(d.rule.id, d.preview.fingerprint, "user")) {
-            is RuleChange.Changed -> ctx.result(
-                this, ResultStatus.OK, "The automation is on. ${d.preview.says()}",
-                facts = mapOf(
-                    "rule_id" to JsonPrimitive(d.rule.id),
-                    "state" to JsonPrimitive("approved"),
-                    "fingerprint" to JsonPrimitive(d.preview.fingerprint),
-                    "trigger" to JsonPrimitive(d.preview.trigger),
-                    "limits" to JsonPrimitive(d.preview.limits),
-                ),
-                dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
-                outsideWords = true,
-            ).copy(undo = "${d.rule.fingerprint} ${d.rule.id}")
-
-            else -> {
-                engine.delete(d.rule.id)
-                ctx.result(this, ResultStatus.REJECTED, "It wasn't approved, so I removed the draft.")
+    /** Their words ask for a rule, or for a change of this one, and name what it is now about. */
+    private fun theirs(d: Draft, ctx: ToolContext): Boolean {
+        if (!RuleIntent.asked(ctx.userText) && (d.old == null || !RuleIntent.asksChange(ctx.userText))) return false
+        return (d.rule.actions - d.old?.actions.orEmpty().toSet()).all { action ->
+            when (action.command) {
+                ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.FULL_SCREEN -> ctx.said(action.parameters["label"])
+                ScreenEditorActionExecutor.SWITCH_SCREEN -> ctx.said(action.parameters["name"])
+                ScreenEditorActionExecutor.SET_THEME -> ctx.said(action.parameters["mode"])
+                "navigate" -> ctx.said(action.parameters["place"])
+                "show_notice" -> ctx.said(action.parameters["text"])
+                "play_music" -> PlayIntent.asked(ctx.userText)
+                else -> false
             }
         }
     }
 
-    override fun takeBack(token: String): TakenBack {
+    /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if fuel level is below 20 %." */
+    private fun Draft.says(): String =
+        (listOf("${preview.trigger}: ${preview.actions.joinToString(", ")}") + preview.conditions + if (rule.limits.once) listOf(preview.limits) else emptyList())
+            .joinToString(" ") { sentenceOf(it) }
+
+    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        if (args.string("rule") != null) ruleOrAsk(host, args, ctx).second?.let { return it }
+        val d = draft(args, ctx) ?: return ctx.result(
+            this,
+            ResultStatus.REJECTED,
+            "That automation is missing something: a name, or what its trigger or one of its actions needs, such as an app, a saved layout, " +
+                    "a place, a time, or a reading and a level.",
+        )
+        if (d.same) return ctx.result(this, ResultStatus.EMPTY, "The automation is like that already.")
+        if (host.editorOpen) {
+            host.openInEditor(d.rule)
+            return ctx.result(
+                this, ResultStatus.OK,
+                if (d.old == null) "I've written it down for you. Check it on this screen and turn it on there."
+                else "I've written the change down for you. Check it on this screen and approve it there. Until then it goes on as before.",
+                facts = mapOf("state" to JsonPrimitive("in_editor"), "trigger" to JsonPrimitive(d.preview.trigger)),
+                dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
+            )
+        }
+        if (d.preview.problems.isNotEmpty()) return cantBeSaved(ctx, d.preview.problems)
+        return if (d.old == null) add(d, ctx) else change(d, d.old, ctx)
+    }
+
+    private fun cantBeSaved(ctx: ToolContext, problems: List<String>) = ctx.result(
+        this, ResultStatus.REJECTED, "That automation can't be saved. ${problems.joinToString(" ") { sentenceOf(it) }}", outsideWords = true,
+    )
+
+    private fun add(d: Draft, ctx: ToolContext): ToolResult {
+        val engine = host.engine
+        when (val c = engine.propose(d.rule)) {
+            is RuleChange.Changed -> Unit
+            is RuleChange.Invalid -> return cantBeSaved(ctx, c.problems.map { it.message })
+            else -> return ctx.result(this, ResultStatus.REJECTED, "That automation couldn't be saved.")
+        }
+        if (engine.approve(d.rule.id, d.preview.fingerprint, "user") is RuleChange.Changed) return on(d, ctx, "The automation is on. ${d.says()}", undo = "${d.rule.fingerprint} ${d.rule.id}")
+        engine.delete(d.rule.id)
+        return ctx.result(this, ResultStatus.REJECTED, "It wasn't approved, so I removed the draft.")
+    }
+
+    private fun change(d: Draft, old: AutomationRule, ctx: ToolContext): ToolResult {
+        val engine = host.engine
+        val now = engine.rule(old.id)
+        if (now == null || now.fingerprint != old.fingerprint || now.name != old.name) {
+            return ctx.result(this, ResultStatus.REJECTED, "That automation has changed in the meantime, so I left it alone. Ask again to change it.")
+        }
+        when (val c = edit(d.rule)) {
+            is RuleChange.Changed -> Unit
+            is RuleChange.Invalid -> return cantBeSaved(ctx, c.problems.map { it.message })
+            is RuleChange.NotSaved -> return ctx.result(
+                this, ResultStatus.REJECTED,
+                if (c.inEffect) "The change couldn't be saved because ${storeWords(c.failure)}, and the automation is off until that works. Look at it on the Automations page."
+                else "Nothing changed because ${storeWords(c.failure)}.",
+            )
+
+            else -> return ctx.result(this, ResultStatus.REJECTED, "That automation couldn't be changed.")
+        }
+        val paused = if (old.paused) " It's still paused." else ""
+        if (!d.onlyRenamed && engine.approve(old.id, d.preview.fingerprint, "user") !is RuleChange.Changed) return ctx.result(
+            this, ResultStatus.REJECTED,
+            if (restore(old)) "The change wasn't approved, so the automation is as it was."
+            else "The change wasn't approved, and the automation is off now. Look at it on the Automations page.",
+        )
+        val token = "$CHANGE${++changes}"
+        replaced[token] = old to d.rule
+        return on(d, ctx, if (d.onlyRenamed) "The automation has its new name.$paused" else "The automation is changed. ${d.says()}$paused", token)
+    }
+
+    private fun on(d: Draft, ctx: ToolContext, words: String, undo: String) = ctx.result(
+        this, ResultStatus.OK, words,
+        facts = mapOf(
+            "rule_id" to JsonPrimitive(d.rule.id),
+            "state" to JsonPrimitive("approved"),
+            "fingerprint" to JsonPrimitive(d.preview.fingerprint),
+            "trigger" to JsonPrimitive(d.preview.trigger),
+            "limits" to JsonPrimitive(d.preview.limits),
+        ),
+        dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
+        outsideWords = true,
+    ).copy(undo = undo)
+
+    private fun edit(to: AutomationRule) = host.engine.edit(to.id, RuleEdit(to.name, to.trigger, to.conditions, to.actions, to.limits))
+
+    /** By the change that ended it: each rule as it was, and what it became. Changing one is as good as deleting it otherwise. */
+    private val replaced = object : LinkedHashMap<String, Pair<AutomationRule, AutomationRule>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<AutomationRule, AutomationRule>>?) = size > 20
+    }
+    private var changes = 0
+
+    /** [old] again, with the approval it had. */
+    private fun restore(old: AutomationRule): Boolean {
+        if (edit(old) !is RuleChange.Changed) return false
+        return !old.isApproved || host.engine.rule(old.id)?.isApproved == true || host.engine.approve(old.id, old.fingerprint, "user") is RuleChange.Changed
+    }
+
+    override suspend fun takeBack(token: String): TakenBack {
+        val since = TakenBack(false, "The automation was changed or deleted since then.")
+        if (token.startsWith(CHANGE)) {
+            val (old, new) = replaced.remove(token) ?: return since
+            val now = host.engine.rule(old.id)
+            if (now == null || now.fingerprint != new.fingerprint || now.name != new.name) return since
+            return if (restore(old)) TakenBack(true, "The automation is as it was before.")
+            else TakenBack(false, "The automation couldn't be put back. Look at it on the Automations page.")
+        }
         val (fingerprint, id) = token.split(' ', limit = 2)
-        val rule = host.engine.rules().firstOrNull { it.id == id && it.fingerprint == fingerprint }
-            ?: return TakenBack(false, "The automation was changed or deleted since then.")
+        val rule = host.engine.rules().firstOrNull { it.id == id && it.fingerprint == fingerprint } ?: return since
         val change = host.engine.delete(rule.id)
         return when {
             change is RuleChange.Changed -> TakenBack(true, "The automation is deleted again.")
@@ -412,6 +510,20 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
 
             else -> TakenBack(false, "The automation couldn't be deleted.")
         }
+    }
+
+    private companion object {
+        const val CHANGE = "change "
+        val TRIGGERS = listOf(
+            "became_parked", "started_driving", "signal_crossed", "signal_on", "signal_off", "car_connected",
+            "car_disconnected", "time_of_day", "gets_dark", "gets_light",
+        )
+        val ACTIONS = listOf(
+            ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN,
+            ScreenEditorActionExecutor.PREVIOUS_SCREEN, ScreenEditorActionExecutor.FULL_SCREEN,
+            ScreenEditorActionExecutor.EXIT_FULL_SCREEN, ScreenEditorActionExecutor.SET_THEME,
+            "play_music", "pause_music", "navigate", "show_notice",
+        )
     }
 }
 
@@ -429,7 +541,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
     override val params = listOf(Param("rule", ParamType.STRING, RULE, required = false))
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("state", "trigger", "rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
+    override val ownFields = setOf("state", "trigger", "limits", "rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
     override val outsideFields = setOf("name", "actions")
     override val ownMessages = true
 
@@ -450,6 +562,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
                     "name" to JsonPrimitive(r.name),
                     "state" to JsonPrimitive(p.state.name.lowercase()),
                     "trigger" to JsonPrimitive(p.trigger),
+                    "limits" to JsonPrimitive(p.limits),
                     "actions" to JsonArray(p.actions.map { JsonPrimitive(it) }),
                 ),
             )
@@ -499,7 +612,8 @@ class AutomationChangeTool(private val host: AutomationHost) : Tool {
     override val group = ToolGroup.AUTOMATIONS
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
-    override val description = "Pause, resume or delete an automation. Autobahn asks the person before it deletes."
+    override val description =
+        "Pause, resume or delete an automation. To change when it runs or what it does, use automation_propose with rule. Autobahn asks the person before it deletes."
     override val params = listOf(
         Param("rule", ParamType.STRING, RULE),
         Param("change", ParamType.STRING, "What to do with it.", allowed = listOf(PAUSE, RESUME, DELETE)),

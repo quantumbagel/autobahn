@@ -466,6 +466,8 @@ internal class ToolRunner(
         override suspend fun confirm(consequence: Consequence): Boolean =
             errand.answering { gate.confirm(request.name, consequence.guarded(this), errand.id) }
 
+        override suspend fun <T> whileAsked(ask: suspend () -> T): T = errand.answering(ask)
+
         override fun committed(message: String, facts: Map<String, JsonElement>) {
             // In effect whatever becomes of the task, so that "undo that" covers it too.
             changed(errand, plain(ResultStatus.OK, message, facts = facts))

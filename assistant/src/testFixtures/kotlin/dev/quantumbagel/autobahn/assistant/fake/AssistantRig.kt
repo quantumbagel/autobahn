@@ -59,6 +59,12 @@ import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
+import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
+import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
+import dev.quantumbagel.autobahn.vehicle.automation.ActionPosition
+import dev.quantumbagel.autobahn.vehicle.automation.ActionResult
+import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
@@ -113,6 +119,22 @@ object Screens {
             panes.map { LayoutNode.Leaf(it.id) })
         return ScreenDocument(revision = 1, layout = ScreenLayout(panes, root))
     }
+}
+
+/** The app's own automation actions beside those of the layout: here they are carried out and do nothing. */
+private class AppActions(private val layout: ActionExecutor) : ActionExecutor by layout {
+    private val own = mapOf("play_music" to "play music", "pause_music" to "pause the music", "navigate" to "go to", "show_notice" to "show")
+
+    override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
+        if (action.command in own) ActionResult.Done() else layout.execute(action, context)
+
+    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
+        if (action.command in own) ActionResult.Done() else layout.execute(action, context, position)
+
+    override fun check(action: ActionSpec): ActionCheck = if (action.command in own) ActionCheck.Fine else layout.check(action)
+
+    override fun describe(action: ActionSpec): String =
+        own[action.command]?.let { listOfNotNull(it, action.parameters["place"] ?: action.parameters["text"]).joinToString(" ") } ?: layout.describe(action)
 }
 
 /**
@@ -253,6 +275,9 @@ class AssistantRig(
     ) { pane ->
         (editor.live.layout.content(pane) as? PaneContent.App)?.packageName
     }
+    val calendar = FakeCalendar()
+    val phone = FakePhoneControls()
+    val own = FakeAutobahn()
     val today = FixedToday(today)
     val phoneDay = FakeDayPhone()
 
@@ -266,7 +291,7 @@ class AssistantRig(
     val people = FakePeople(clock)
     val peopleBook = PeopleBook(clock = clock)
     val ledger = InMemoryRunLedger()
-    val executor = ScreenEditorActionExecutor { dashboard }
+    val executor: ActionExecutor = AppActions(ScreenEditorActionExecutor { dashboard })
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
     val automation = SimpleAutomationHost(
         { engine }, signals, executor, place = { actionPlace },
@@ -276,7 +301,7 @@ class AssistantRig(
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports),
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports, calendar, phone, own),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),

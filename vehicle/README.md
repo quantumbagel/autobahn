@@ -479,6 +479,9 @@ by name.
 `ActionExecutor.check(action)` says before approval whether an action can run here: `Fine`, `Note` (shown with the preview) or
 `Refused` (the preview's `problems`; `approve` returns `RuleChange.Invalid`). You can still store a refused rule.
 
+A rule for one time (`Limits.once`) pauses itself right before its first run, or when its time of day was missed. It isn't deleted, so its
+owner sees what became of it and can resume it for another time. The limit is stored only when set, because it is part of the fingerprint.
+
 Approval is bound to the definition (trigger, conditions, actions, limits), so any edit un-approves. `approve(id, fingerprint)`
 takes the fingerprint from the preview that was shown. Each firing claims `ruleId/sessionId#edge` in the ledger before anything
 runs, and the engine rechecks the driving policy right before each Park-only action.

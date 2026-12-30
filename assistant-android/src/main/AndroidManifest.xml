@@ -11,6 +11,8 @@
   - READ_CONTACTS: finds who the person names, on the phone. CALL_PHONE and ANSWER_PHONE_CALLS: places, answers and ends a
     call they ask for. SEND_SMS: sends a text message they said yes to; no text message is ever read. All four are asked for
     on the page "Ready for the car", and everything else works without them. Telephony isn't required: a tablet has none.
+  - READ_CALENDAR, WRITE_CALENDAR: "what's next", going to an event, adding and moving one. Asked on Ready for the car, or at the
+    first question about the calendar on the phone. Denying them leaves everything else working.
   The <queries> entries are package-visibility declarations (no QUERY_ALL_PACKAGES): launcher activities and media
   browser services for the app catalog, the speech recognizer and text-to-speech services, and map apps for geo: and
   navigation links.
@@ -26,6 +28,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 

@@ -89,18 +89,58 @@ class ToolGroup(
             "heb ik open", "staat er open", "staan er open", "op het scherm", "opnieuw", "ga terug in",
         )
 
-        val LOOK = ToolGroup(
-            "look", "day or night theme, and the side of the display that the edge with the time and Autobahn's buttons is on",
+        val AUTOBAHN = ToolGroup(
+            "autobahn", "Autobahn itself: its settings such as theme, text size, units and the side of the edge; whose messages come up; the car connection " +
+                    "and how warm the phone is; its settings pages; closing the car display",
             "theme*", "dark*", "light mode", "day mode", "night mode", "contrast*", "buttons", "edge",
-            "dunkel*", "helles", "tagmodus", "nachtmodus", "kontrast*", "knopfe", "rand", "sombre", "clair",
-            "boutons", "bord", "oscuro", "claro", "tema", "botones", "borde", "scuro", "chiaro", "pulsanti", "bordo", "escuro", "botoes", "borda",
-            "donker*", "thema", "knoppen",
+            "the text", "text size", "bigger text", "larger text", "smaller text", "text bigger", "text larger", "text smaller", "font*", "icons", "units", "miles", "kilomet*",
+            "fahrenheit", "celsius", "keep the screen", "screen on", "stay on", "setting*", "autobahn", "exit", "quit", "disconnect*", "connected",
+            "connection", "reconnect*", "too warm", "too hot", "it warm", "phone warm", "phone hot", "overheat*", "mute", "unmute", "only calls", "notification*",
+            "alert*", "messages from", "more messages", "messages again", "let calls", "calls through", "shorter answers", "longer answers", "phone is locked",
+            "car display", "letters", "too small", "can't read",
+            "dunkel*", "helles", "tagmodus", "nachtmodus", "kontrast*", "knopfe", "rand", "schrift*", "einheiten", "meilen", "einstellung*", "beenden",
+            "getrennt", "verbunden", "verbindung", "stumm*", "benachrichtigung*", "nur anrufe", "zu heiß", "zu warm", "bildschirm an",
+            "sombre", "clair", "boutons", "bord", "police", "taille du texte", "unites", "reglage*", "parametre*", "quitte*", "deconnect*", "connecte*",
+            "connexion", "que les appels", "trop chaud",
+            "oscuro", "claro", "tema", "botones", "borde", "tamano del texto", "unidades", "millas", "ajuste*", "configuracion", "salir", "desconect*",
+            "conectado", "conexion", "silencia*", "notificacion*", "solo llamadas", "solo las llamadas",
+            "scuro", "chiaro", "pulsanti", "bordo", "dimensione del testo", "miglia", "chilometri", "impostazion*", "esci", "disconness*", "connesso",
+            "connessione", "notific*", "solo chiamate", "solo le chiamate",
+            "escuro", "botoes", "borda", "tamanho do texto", "milhas", "quilometros", "configurac*", "definic*", "sair", "conexao", "ligacao", "so chamadas",
+            "donker*", "thema", "knoppen", "tekst", "eenheden", "mijlen", "instelling*", "afsluiten", "verbonden", "verbinding", "melding*", "alleen oproepen",
+        )
+
+        val PHONE = ToolGroup(
+            "phone", "the phone's volume, Do Not Disturb, flashlight and brightness, and why Bluetooth, Wi-Fi and the hotspot can't be switched",
+            "volume", "louder", "loud", "quieter", "softer", "turn it up", "turn it down", "turn that up", "turn that down", "turn the music up", "turn the music down",
+            "turn up", "turn down", "mute", "unmute", "can't hear", "disturb*", "dnd", "flashlight", "flash light", "torch", "bright*", "dim", "dimmer", "bluetooth", "wifi", "wi-fi",
+            "wireless network", "hotspot", "airplane mode", "some light",
+            "lauter", "leiser", "lautstarke", "stumm*", "nicht storen", "taschenlampe", "heller", "dunkler", "helligkeit", "wlan", "flugmodus",
+            "plus fort", "moins fort", "deranger", "lampe torche", "lampe de poche", "luminosite", "mode avion",
+            "mas alto", "mas bajo", "volumen", "sube el", "baja el", "no molestar", "linterna", "brillo", "modo avion",
+            "piu forte", "piu alto", "piu basso", "non disturbare", "torcia", "luminosita", "modalita aereo",
+            "mais alto", "mais baixo", "nao perturb*", "lanterna", "brilho", "harder", "zachter", "niet storen", "zaklamp", "helderheid", "vliegtuigmodus",
+        )
+
+        val CALENDAR = ToolGroup(
+            "calendar", "the person's calendar: what comes next, a day's events, whether they are free, and adding, moving or cancelling an event",
+            "calendar", "meeting*", "appointment*", "event", "events", "my schedule", "schedule a*", "schedule my", "what's next", "what is next", "next up",
+            "am i free", "am i busy", "i'm free", "free at", "do i have on", "do i have today", "do i have tomorrow", "do i have this", "do i have next", "planned", "coming up",
+            "when am i", "which day am i", "what day am i", "could i meet", "can i meet",
+            "lunch with", "dinner with", "breakfast with", "coffee with", "drinks with", "call with", "reservation",
+            "kalender", "termin*", "besprechung*", "verabredung*", "bin ich frei", "habe ich zeit", "steht an", "mittagessen mit", "abendessen mit",
+            "calendrier", "agenda", "rendez-vous", "reunion*", "suis-je libre", "je suis libre", "dejeuner avec", "diner avec",
+            "calendario", "cita", "citas", "estoy libre", "comida con", "cena con", "almuerzo con",
+            "appuntament*", "riunion*", "sono libero", "sono libera", "impegni", "pranzo con",
+            "compromisso*", "reuniao", "reunioes", "estou livre", "almoco com", "jantar com",
+            "afspra*", "vergadering*", "ben ik vrij", "lunch met", "eten met",
+            results = setOf("event"),
         )
 
         val AUTOMATIONS = ToolGroup(
             "automations", "do something by itself whenever something happens: set up, list, explain, pause or delete",
             // "automat*" is also Polish, Czech, Swedish and more.
-            "automat*", "whenever", "every time", "each time", "as soon as", "every day", "every morning", "every evening", "every night",
+            "automat*", "whenever", "every time", "each time", "as soon as", "every day", "every morning", "every evening", "every night", "next time i", "next time we",
             "rule", "rules", "by itself", "on its own", "when i", "when i'm", "when we", "when my", "when it gets", "when the car",
             "when the fuel", "when the tank", "when the speed", "when the temperature", "if the fuel", "if the tank", "if the speed",
             "if the temperature", "drops below", "falls below", "gets below", "gets under", "goes above", "goes over",

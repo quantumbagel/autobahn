@@ -75,6 +75,9 @@ value class ToolCapability(val id: String) {
         val MEMORY = ToolCapability("memory")
         val MESSAGES = ToolCapability("messages")
         val CALLS = ToolCapability("calls")
+        val CALENDAR = ToolCapability("calendar")
+        val PHONE_CONTROLS = ToolCapability("phone_controls")
+        val AUTOBAHN = ToolCapability("autobahn")
     }
 }
 
@@ -133,6 +136,13 @@ enum class ConsequenceKind {
 
     /** A step inside an app that code could not classify as benign navigation: asked, never assumed harmless. */
     UNCLASSIFIED_APP_ACTION,
+
+    ADD_EVENT,
+    MOVE_EVENT,
+    DELETE_EVENT,
+
+    /** Ending the car's picture, and Talk with it. Coming back can take a new connection. */
+    CLOSE_CAR_DISPLAY,
 
     /** Sending words off the phone, in a search, that repeat private text the assistant read and the person didn't ask about. */
     SEARCH_FOR_READ_WORDS,
@@ -347,6 +357,9 @@ interface ToolContext {
     /** Asks the person through the confirmation port. False for no, a timeout or a cancelled task. */
     suspend fun confirm(consequence: Consequence): Boolean
 
+    /** Runs [ask], in which somebody else asks the person something, such as Android for a permission. That time counts against no limit. */
+    suspend fun <T> whileAsked(ask: suspend () -> T): T = ask()
+
     /**
      * The call's change is already in effect ([message] and [facts] say what, for example the committed revision), but
      * the tool still waits for something (panes to appear). If the task is stopped before the tool returns, this is what
@@ -367,7 +380,7 @@ interface ChangeAware {
 /** A tool with changes of its own that "undo that" can take back. The result of one names it ([ToolResult.undo]). */
 interface TakesBack {
     /** Takes back the change [token], and says so. */
-    fun takeBack(token: String): TakenBack
+    suspend fun takeBack(token: String): TakenBack
 }
 
 /** [done] false: it can't be taken back any more, and [words] say what stays. */

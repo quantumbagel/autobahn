@@ -170,6 +170,9 @@ Use rules you can throw away.
 2. End the app just before and just after a rule runs, reboot during a cooldown, fill the storage, take away a permission and
    unplug while connecting. No rule may run twice or open something in the wrong window, and the Automations page should say
    what happened.
+3. Ask for one by voice that does three things, on the phone and in the car. Change its time by voice: the question shows the whole new rule, and a No leaves it as it was. On the phone it
+   opens in the editor as that rule, not as a copy.
+4. Make one for one time. It runs, then says Paused. End the app while it runs: it must not run again.
 
 ## Assistant and voice
 
@@ -192,7 +195,7 @@ Settings, Assistant, **Private data**, on the phone and with large text: the ser
 there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
 second one" goes there.
 
-**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, contacts, calls, text messages, music, using apps and messages. Allow the microphone. Refuse it twice on another try: the row
+**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, contacts, calls, text messages, the calendar, music, using apps, messages and Do Not Disturb. Allow the microphone. Refuse it twice on another try: the row
 says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
 return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
 
@@ -287,12 +290,25 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 15. **Said unasked.** In a debug build, Settings, Developer, **Say something unasked**. Press **However late**, and within 5 seconds, one try each:
     do nothing, start music, press Talk and speak, have a message read, call the phone. It must never talk into Talk or the call, and comes after them.
     Press Talk while it speaks: it stops for good. Repeat the first two with a car or head unit.
-16. **Live cost and time.** Set a spending limit first, then see
+16. **Calendar.** Use a test account with two calendars, a weekly event, an all-day event, a declined invitation, one with a guest and one somebody else set up. Nothing here has been
+    tried on a device.
+    1. Compare "what do I have this week" with the calendar app. The declined one is missing, and the all-day event is on its own day. Change the phone's time zone and compare again.
+    2. Add an event, move it, undo another one. Check each in the calendar app, and on the web after it has synced.
+    3. Move and delete one time of the weekly event. Only that one may change, also after it has synced.
+    4. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
+    5. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
+17. **Volume and the rest of the phone.** On Android 16 and 17, each on the phone, in a real car with music over Bluetooth, and with the phone locked:
+    1. "Louder", "volume to half", "mute", "unmute". Is it louder in the car? Does the car follow the phone's volume or keep its own? What is said must match what is heard.
+    2. Ask something with the phone muted: Autobahn's voice in the car should be as loud as before.
+    3. Do Not Disturb on and off, also when the phone's own switch or a schedule turned it on. The flashlight, with the phone locked. "Brighter" on the phone, then move Android's own slider: that one must win.
+18. **Autobahn by voice.** In the car: "only calls for this drive", then have a message, an alarm and a call come in. Disconnect: messages come up again. Pull the cable and ask "why did the
+    car disconnect?" on the phone. Say "exit" on a cable and without one: is the way back that it names right? Does its last word come through?
+19. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live). Only on a phone where Gemini Live was in use before the update: open Settings, Assistant.
     It must say once that the voice service is gone and its key was deleted, Talk must work, and
     `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` must list no `vault-gemini_live_key.bin`.
 
-17. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. No service has
+20. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. No service has
     been tried live. Set a spending limit first.
     1. Ask for last night's result of a team, a game that is on now, one next week, and the news about your town. Compare each card with the
        site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.

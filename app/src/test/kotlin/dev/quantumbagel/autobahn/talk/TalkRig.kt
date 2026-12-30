@@ -3,6 +3,13 @@
 
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
+import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
+import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.NewEvent
+import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
+import java.time.ZoneId
 import dev.quantumbagel.autobahn.assistant.android.AssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioFocus
@@ -298,6 +305,22 @@ class ScriptedEndpoint : HttpPort {
 /** A synthetic credential, not shaped like any real provider's key. */
 const val RIG_KEY = "rig-credential-0000"
 
+/** A phone whose calendar has nothing in it. */
+private object EmptyCalendar : CalendarPort {
+    override val zone: ZoneId = ZoneId.of("UTC")
+    override val hour24 = true
+    override fun access() = CalendarAccess.OPEN
+    override suspend fun ask() = true
+    override suspend fun between(fromMs: Long, toMs: Long) = emptyList<CalendarEvent>()
+    override suspend fun any() = true
+    override suspend fun calendars() = emptyList<OwnCalendar>()
+    override suspend fun chosen(): Long? = null
+    override suspend fun choose(calendar: Long) = Unit
+    override suspend fun add(event: NewEvent): Long? = null
+    override suspend fun move(event: CalendarEvent, startMs: Long, endMs: Long, allDay: Boolean) = false
+    override suspend fun remove(event: CalendarEvent) = false
+}
+
 /** What the rig's phone has besides a microphone and a voice. Nothing, unless a test says so. */
 class RigPhone(
     val packages: List<PackageEntry> = emptyList(),
@@ -416,6 +439,7 @@ class TalkRig(
             override fun launch(intent: ViewIntent) = false
         }
 
+        override fun calendar(ask: () -> PermissionRequester?): CalendarPort = EmptyCalendar
         override fun accessibility(): A11yHost? = phone.accessibility
         override fun listenAccessibility(listener: ((A11yEvent) -> Unit)?) {
             phone.accessibilityEvents = listener ?: {}

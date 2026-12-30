@@ -25,7 +25,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. [What is heard](#what-is-heard-of-a-turn) goes through it. |
 | `voice` | `Guesses` | Which of the recognizer's guesses counts, by the names of what is here. |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Card`, `Assessment`, `RefKind` | The tool contract, structured results and what they look like. |
-| `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory, timers, reminders, alarms, lists. |
+| `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory, timers, reminders, alarms, lists, calendar, the phone, Autobahn itself. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
 | `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see. |
@@ -95,6 +95,8 @@ message, an event, a saved preference, or the text of a tool that didn't say.
 **What needs confirmation,** unless the user [chose otherwise](#when-to-ask): what loses or gives away something for good.
 
 - sending a message, calling or spending money
+- adding, moving or deleting an event. An added one can be undone, but a calendar is something people want to hear about first
+- closing the car display, because nobody gets back in without the phone or its cable
 - deleting inside an app, and typing over text that is already there
 - deleting a named screen, or saving under its name, which replaces it for good (a new name saves at once)
 - deleting an automation
@@ -103,7 +105,7 @@ message, an event, a saved preference, or the text of a tool that didn't say.
 - a search that repeats private text after a stranger's text was read (above)
 
 **What has a consequence but just happens:** starting or previewing a route, also one that ends another, which the result says; playback;
-a new automation, which the result tells in words; something new to remember; closing everything; steps inside an app. Each can be
+a new or changed automation, which the result tells in words; something new to remember; closing everything; steps inside an app. Each can be
 ended or taken back, or does no harm. These ask in two cases:
 
 - **A stranger's text was read** (`ToolContext.read`), and the user's own words in this turn didn't ask for it (`Consequence.askedFor`). Then somebody else may be behind the call. The check is
@@ -233,7 +235,7 @@ It is read at each call and request, and what can't be read is kept. Results of 
 
 `ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`, `WebPagePort`, `PageOpener`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
-`PhoneLockPort`, `AskingPort`, `SharingPort`, `MessagesPort`, `TextingPort`, `CallsPort`, `ContactsPort` (together `PeoplePorts`), `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
+`PhoneLockPort`, `AskingPort`, `SharingPort`, `MessagesPort`, `TextingPort`, `CallsPort`, `ContactsPort` (together `PeoplePorts`), `CalendarPort`, `PhoneControlsPort`, `AutobahnPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
 `CapabilitySwitch` is optional. The Android app doesn't pass one, so every capability is on and no setting switches
 them. If a port is missing, `StandardTools.registry` leaves its tools out.
@@ -343,7 +345,7 @@ holds text by somebody else than the tool usually does, set `ToolResult.textFrom
 
 ## The dashboard by voice, and one Undo
 
-Eleven tools, in the words of the interface: window, set, layout (only a saved one), edge and side. `window_place`, `window_change`,
+Nine tools, in the words of the interface: window, set, layout (only a saved one), edge and side. `window_place`, `window_change`,
 `window_close`, `sets` and `undo` are core tools. The rest come with their [group](#which-tools-a-request-declares).
 
 | Tool | Does |
@@ -355,7 +357,6 @@ Eleven tools, in the words of the interface: window, set, layout (only a saved o
 | `window_app` | The app's own window buttons: Back and try again. Needs no accessibility service |
 | `sets` | Go to one, make one with several apps, close one, close everything |
 | `layout_open`, `layout_manage` | Opens a saved layout as a set; saves, renames, deletes one |
-| `edge_position`, `theme_set` | The edge's side, the theme's mode |
 | `undo` | Below |
 
 - **The same rules as a tap.** Without a place, an app goes where a tap puts it (`DashboardHost.going`, `:core`'s `SetPlans`): to the set
@@ -383,9 +384,12 @@ before that. The session tells each `ChangeAware` tool about every change as it 
   reply names them.
 - After another manual change, only that change is undone, and the reply says so.
 
+A tool that can take back its own changes is a `TakesBack`: its result names the change (`ToolResult.undo`), and undo hands that back, the newest first. Timers, reminders and lists do
+that, a new or changed automation, something newly remembered, an added event, the phone's controls, Autobahn's settings and whose messages come up.
+
 Each display has its own layout, so requests are remembered per display. "Undo that" works from either display and names
 the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed stays as it was and the reply says so.
-`theme_set` and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
+`autobahn` changes the theme and the edge's side, too, and undo puts them back. A theme and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
 `set_theme` does.
 
 ## Timers, reminders and lists
@@ -439,6 +443,31 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 - **A page that can't be read** is a result without anything in it, not a refusal, so the reply keeps what else was found.
 - The last four pages are kept in memory for 15 minutes, for these checks.
 
+## The calendar
+
+`calendar_read` tells what comes next, a day, one event by its name, or whether a time is free. `calendar_change` adds, moves and cancels. `CalendarPort` gives events as
+Android keeps them, so the days and time zones are worked out here (`CalendarTools.kt`, `DayWords`).
+
+- **An all-day event** has its times in UTC and is on its own day wherever the user is. Timed ones follow the phone's time zone.
+- **Unread is not empty.** A calendar that couldn't be read never sounds like a free day. "Am I free" says that nothing is in the calendar, not that the user is free.
+- **Next** includes a meeting that began up to 15 minutes ago: somebody who is late means that one.
+- **It asks by itself,** after looking the event up, so the question has its real title and time. Then it reads the event again. If it changed meanwhile, nothing is done.
+- **It reads back** every change, and says it is done only if the calendar shows it.
+- **It always asks** if others are invited. While a stranger's text is in the conversation, it also does if the user's words don't ask for that kind of change (`CalendarIntent`), and for every
+  event after the first in one request.
+- **Of a repeating event** only the one time is changed. Events that somebody else set up aren't changed.
+- **Several calendars:** it asks once which one to add to, if there is more than one main one, and keeps the answer.
+- **Going to one:** `navigate` takes an event as a destination. `EventPlace` tells an address from another name, and from a link, a video call or a telephone number, which lead nowhere.
+  An address goes without a question if the user meant that event. Everything else asks and shows what the event says.
+
+## The phone, and Autobahn itself
+
+`phone_control` reads and changes the media volume, Do Not Disturb, the flashlight and the brightness (`PhoneControlsPort`). Android may ignore a change without a word, so it reads each back and
+says only what is so. For Bluetooth, Wi-Fi, the hotspot and airplane mode it says why no app can switch them.
+
+`autobahn` is one tool for the settings in `OwnSetting`, whose messages come up, the connection, the settings pages and Exit (`AutobahnPort`). A setting belongs in that list only if nobody sees,
+hears or may do more through it and it can be set back. The others are in `ByHand`: the tool says where they are. Pages open only from the phone. Exit asks, with what it takes to come back.
+
 ## The user's own player and places
 
 **Music by name.** `media_control` takes what to play or queue as a name ("Chlorine", "the album Trench") or as something found
@@ -473,6 +502,8 @@ and go to a saved place.
 Timers, reminders, alarms, lists and notes work too (`session/LocalDay`), such as "timer for ten minutes", "remind me at five to call Sam" and "add
 milk to the shopping list".
 
+Of the phone, Autobahn and the calendar it knows the commonest sentences (`LocalPhrases`), such as "louder", "exit", "what's next", "am I free at three" and "take me to my next meeting".
+
 These become ordinary tool calls, so names, grants, questions and "without playing" work as usual. Joined commands
 ("open Maps and pause") run in order up to the first one it doesn't know, and the reply says the rest needs the
 assistant. Everything else fails as before, with a message about what still works. For a minute after a failure, known
@@ -491,7 +522,8 @@ instead. Speech still needs a recognizer that works offline.
 With `AssistantSession.localFirst` (off by default in the library, on in the Android app), exact English commands for
 playback, undo, saved layouts and windows run without a task-model request. Examples: “Switch to my Desk layout”, “Swap
 the two windows”, “Make Calculator wider”, “Make them even”, “Put Calculator away”, “Last set”, “New set with Maps and Music” and “Exit
-full screen”. A name must resolve to one visible window, and a resize must match its split axis. A name nobody knows goes to the model,
+full screen”.
+“Louder”, “Mute”, “Turn on the flashlight”, “Dark mode” and “Exit” run locally too. A name must resolve to one visible window, and a resize must match its split axis. A name nobody knows goes to the model,
 since it may have been misheard. This applies to typed, spoken and delegated turns. Saved workflows always run locally.
 
 With two sibling windows, “Swap the windows and make Clock bigger” and “Swap the two windows, then show Clock full

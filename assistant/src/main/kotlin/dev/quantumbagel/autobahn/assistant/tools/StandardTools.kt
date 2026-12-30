@@ -13,10 +13,13 @@ import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.people.PeopleDesk
+import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
+import dev.quantumbagel.autobahn.assistant.port.CalendarPort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
+import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -109,7 +112,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
         ).copy(undo = if (old == null) "${kept.key} ${kept.value}" else null)
     }
 
-    override fun takeBack(token: String): TakenBack {
+    override suspend fun takeBack(token: String): TakenBack {
         val (key, value) = token.split(' ', limit = 2)
         val same = runCatching { memory.view().any { it.key == key && it.value == value } && memory.forget(key) }.getOrDefault(false)
         return if (same) TakenBack(true, "What you asked me to remember is forgotten again.")
@@ -175,6 +178,9 @@ class StandardPorts(
     val pages: WebPagePort? = null,
     val opener: PageOpener? = null,
     val people: PeoplePorts? = null,
+    val calendar: CalendarPort? = null,
+    val phone: PhoneControlsPort? = null,
+    val autobahn: AutobahnPort? = null,
 )
 
 /** The built-in tools. An app adds its own with [ToolRegistry.with]; nothing else needs to change. */
@@ -195,11 +201,7 @@ object StandardTools {
         peopleBook: PeopleBook = PeopleBook(),
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
-        val ofTheDay = ports.day?.let { listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }.orEmpty()
-        val propose = automation?.let { AutomationProposeTool(it, ports.apps) }
-        val remember = memory?.let { RememberPreferenceTool(it) }
-        val takesBack = (ofTheDay + listOfNotNull(propose, remember)).associateBy({ it.name }, { it as TakesBack })
-        tools += ofTheDay
+        ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }
         ports.web?.let { tools += WebSearchTool(it) }
         val pages = WebSources()
         ports.pages?.let { tools += listOf(WebReadTool(it, pages, ports.opener), WebAnswerTool(pages, ports.opener), WebScoreTool(pages, ports.opener)) }
@@ -227,16 +229,17 @@ object StandardTools {
                 SetsTool(host, log),
                 LayoutOpenTool(host, log),
                 LayoutManageTool(host, log),
-                EdgePositionTool(host, log),
-                ThemeTool(host, log),
-                UndoTool(host, log, ports.media, ports.player, takesBack),
+                AutobahnTool(host, log, ports.autobahn),
+                UndoTool(host, log, ports.media, ports.player) { tools.filterIsInstance<TakesBack>().associateBy { (it as Tool).name } },
             )
             ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics) }
         }
+        ports.calendar?.let { tools += listOf(CalendarReadTool(it), CalendarChangeTool(it)) }
+        ports.phone?.let { tools += PhoneTool(it) }
         automation?.let { a ->
-            tools += listOf(propose!!, AutomationListTool(a), AutomationChangeTool(a))
+            tools += listOf(AutomationProposeTool(a, ports.apps), AutomationListTool(a), AutomationChangeTool(a))
         }
-        memory?.let { tools += listOf(remember!!, ForgetPreferenceTool(it)) }
+        memory?.let { tools += listOf(RememberPreferenceTool(it), ForgetPreferenceTool(it)) }
         ports.people?.let { tools += people(it, peopleBook, ports) }
         return ToolRegistry.of(tools)
     }

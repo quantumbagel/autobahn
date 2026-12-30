@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.vehicle.automation
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -145,8 +147,17 @@ data class ActionSpec(
 )
 
 /** [cooldownMs] is the least time between two runs of the rule; [oncePerTrip] allows one run per car session. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class Limits(val cooldownMs: Long = 60_000, val oncePerTrip: Boolean = false)
+data class Limits(
+    val cooldownMs: Long = 60_000,
+    val oncePerTrip: Boolean = false,
+    /**
+     * It pauses itself as it runs for the first time, or once its time of day was missed. Written only when it is so: it is part of
+     * the fingerprint, and rules approved before there was such a limit have to stay approved.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val once: Boolean = false,
+)
 
 /** Records that a person approved exactly the definition whose [fingerprint] is stored. */
 @Serializable

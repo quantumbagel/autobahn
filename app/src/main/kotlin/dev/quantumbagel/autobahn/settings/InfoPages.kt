@@ -44,6 +44,8 @@ internal fun PrivacyPage(debugBuild: Boolean) {
     }
     FoldGroup(stringResource(R.string.info_asked)) {
         InfoRow(R.string.privacy_perm_mic_title, R.string.info_perm_mic)
+        InfoRow(R.string.info_perm_calendar_title, R.string.info_perm_calendar)
+        InfoRow(R.string.info_perm_quiet_title, R.string.info_perm_quiet)
         InfoRow(R.string.privacy_perm_notifications_title, R.string.privacy_perm_notifications)
         InfoRow(R.string.home_banner_media_title, R.string.home_banner_media_detail)
         InfoRow(R.string.home_banner_title, R.string.settings_banners_privacy, R.string.home_banner_limits)

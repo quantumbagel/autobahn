@@ -136,8 +136,9 @@ object RulePreviewer {
 
     private const val AWAY = "Autobahn must be running or your car connected."
 
-    /** The limits as a person would say them: "At most every 10 min. Once per trip.", "No limit". */
+    /** The limits as a person would say them: "At most every 10 min. Once per trip.", "Only once. Then it pauses itself.", "No limit". */
     fun describeLimits(limits: Limits): String {
+        if (limits.once) return "Only once. Then it pauses itself."
         val cooldown = if (limits.cooldownMs == 0L) null else "At most every ${durationOf(limits.cooldownMs)}."
         return when {
             cooldown != null && limits.oncePerTrip -> "$cooldown Once per trip."

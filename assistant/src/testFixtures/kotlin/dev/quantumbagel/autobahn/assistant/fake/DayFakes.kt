@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.fake
+
+import dev.quantumbagel.autobahn.assistant.port.AlertChoice
+import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
+import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
+import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
+import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.NewEvent
+import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
+import dev.quantumbagel.autobahn.assistant.port.OwnSetting
+import dev.quantumbagel.autobahn.assistant.port.OwnStatus
+import dev.quantumbagel.autobahn.assistant.port.PhoneControl
+import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
+import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** A calendar in memory. [events] is what it holds, whoever put it there. */
+class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : CalendarPort {
+    var access = CalendarAccess.OPEN
+    var saysYes = true
+    val events = ArrayList<CalendarEvent>()
+    val calendars = arrayListOf(OwnCalendar(1, "Sam", "sam@example.test", main = true))
+    var chosen: Long? = null
+    var unreadable = false
+
+    /** Takes a change and doesn't carry it out, as a provider that throws it away later. */
+    var forgets = false
+    val added = ArrayList<NewEvent>()
+    val moved = ArrayList<CalendarEvent>()
+    val removed = ArrayList<CalendarEvent>()
+    override var hour24 = false
+    private var ids = 100L
+
+    /** Puts an event there as somebody would who writes local times. Without [from] it is all day. */
+    fun put(
+        title: String, from: LocalDateTime, minutes: Long = 60, place: String? = null, allDay: Boolean = false, change: (CalendarEvent) -> CalendarEvent = { it },
+    ): CalendarEvent {
+        val at = if (allDay) ZoneOffset.UTC else zone
+        fun ms(t: LocalDateTime) = t.atZone(at).toInstant().toEpochMilli()
+        return change(CalendarEvent(++ids, title, place, ms(from), ms(from.plusMinutes(if (allDay) 1440 else minutes)), allDay)).also { events += it }
+    }
+
+    override fun access() = access
+
+    override suspend fun ask(): Boolean {
+        if (saysYes) access = CalendarAccess.OPEN
+        return saysYes
+    }
+
+    override suspend fun between(fromMs: Long, toMs: Long): List<CalendarEvent>? =
+        if (unreadable) null else events.filter { it.startMs <= toMs && it.endMs >= fromMs }
+
+    override suspend fun any() = calendars.isNotEmpty()
+    override suspend fun calendars() = calendars.toList()
+    override suspend fun chosen() = chosen
+    override suspend fun choose(calendar: Long) {
+        chosen = calendar
+    }
+
+    override suspend fun add(event: NewEvent): Long {
+        added += event
+        if (!forgets) events += CalendarEvent(++ids, event.title, event.place, event.startMs, event.endMs, event.allDay)
+        return ids
+    }
+
+    override suspend fun move(event: CalendarEvent, startMs: Long, endMs: Long, allDay: Boolean): Boolean {
+        moved += event
+        if (!forgets) {
+            events -= event
+            events += event.copy(startMs = startMs, endMs = endMs, allDay = allDay)
+        }
+        return true
+    }
+
+    override suspend fun remove(event: CalendarEvent): Boolean {
+        removed += event
+        if (!forgets) events -= event
+        return true
+    }
+}
+
+/** The phone's own controls. One in [ignored] takes no change and says nothing, as Android does. */
+class FakePhoneControls : PhoneControlsPort {
+    var around = PhoneSurroundings()
+    val now = hashMapOf(PhoneControl.VOLUME to 40, PhoneControl.DO_NOT_DISTURB to 0, PhoneControl.FLASHLIGHT to 0, PhoneControl.BRIGHTNESS to 50)
+    val obstacles = HashMap<PhoneControl, String>()
+    val ignored = HashSet<PhoneControl>()
+    val sets = ArrayList<Pair<PhoneControl, Int>>()
+
+    override fun surroundings() = around
+    override suspend fun obstacle(control: PhoneControl) = obstacles[control]
+    override suspend fun read(control: PhoneControl) = now[control]
+    override suspend fun set(control: PhoneControl, percent: Int) {
+        sets += control to percent
+        if (control !in ignored) now[control] = percent
+    }
+}
+
+/** Autobahn's own settings, connection and pages. */
+class FakeAutobahn : AutobahnPort {
+    override var onCar = false
+    val settings = sortedMapOf(
+        OwnSetting.TEXT_SIZE to "standard", OwnSetting.ICON_SIZE to "standard", OwnSetting.UNITS to "kilometers",
+        OwnSetting.KEEP_SCREEN_ON to "off", OwnSetting.ANSWER_LENGTH to "normal",
+    )
+    val alerts = HashMap<String, AlertChoice>()
+    override var onlyCalls = false
+    var messagesOff: String? = null
+    var status = OwnStatus(connected = false, connection = "No car is connected.")
+    var opens = true
+    val opened = ArrayList<OwnPage>()
+
+    /** What it takes to get the car display back. Null: no car. */
+    var comesBack: String? = null
+    var closed = 0
+
+    override suspend fun settings() = settings.toMap()
+    override suspend fun set(setting: OwnSetting, value: String) {
+        settings[setting] = value
+    }
+
+    override suspend fun alerts(packageName: String) = alerts[packageName] ?: AlertChoice.SHOW
+    override suspend fun setAlerts(packageName: String, choice: AlertChoice) {
+        alerts[packageName] = choice
+    }
+
+    override suspend fun showOnlyCalls(on: Boolean) {
+        onlyCalls = on
+    }
+
+    override suspend fun messagesOff() = messagesOff
+    override suspend fun callsOff(): String? = null
+    override suspend fun status() = status
+    override suspend fun open(page: OwnPage): Boolean = opens.also { if (it) opened += page }
+    override fun carComesBack() = comesBack
+    override fun closeCar() {
+        closed++
+        comesBack = null
+    }
+}

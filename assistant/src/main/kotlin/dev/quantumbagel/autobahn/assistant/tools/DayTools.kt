@@ -246,7 +246,7 @@ class TimerTool(day: Day) : DayTool(day) {
         )
     }
 
-    override fun takeBack(token: String): TakenBack =
+    override suspend fun takeBack(token: String): TakenBack =
         if (saved { book.takeBackTimers(token) }) TakenBack(true, "The timers are as they were.") else TakenBack(false, "The timer stays as it is.")
 
     private companion object {
@@ -413,7 +413,7 @@ class ReminderTool(day: Day) : DayTool(day) {
         )
     }
 
-    override fun takeBack(token: String): TakenBack =
+    override suspend fun takeBack(token: String): TakenBack =
         if (saved { book.takeBackReminders(token) }) TakenBack(true, "Your reminders are as they were.") else TakenBack(false, "The reminder stays as it is.")
 
     private companion object {
@@ -479,7 +479,7 @@ class WakeTool(day: Day) : DayTool(day) {
         ),
     )
 
-    override fun takeBack(token: String): TakenBack =
+    override suspend fun takeBack(token: String): TakenBack =
         if (saved { day.book.takeBackReminders(token) }) TakenBack(true, "I won't ring.") else TakenBack(false, "The alarm stays as it is.")
 
     companion object {

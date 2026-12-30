@@ -27,6 +27,17 @@ Nothing has been released yet. The first version will be 0.1.0.
   comes back with "undo".
 - "Wake me at seven" sets an alarm in your phone's clock app, and says so if it can't.
 - All of that works without a network in plain English. Settings, **Timers and lists** shows everything, removes it and shares a list as text.
+- **Your calendar.** "What's next?" "What do I have on Friday?" "When is my dentist appointment?" "Am I free at three?" "Add lunch with Sam on Friday at noon,"
+  then "move it to one" or "cancel it". It covers every calendar your phone shows. Autobahn asks before it changes anything, checks that the change is in your calendar
+  before it says so, and can undo an event it just added. If others are invited, it always asks and says that they may be told. An event it adds has no reminder of its own.
+- "Take me to my next meeting" goes to the event's place. If that isn't clearly an address, Autobahn tells you what it says and asks. For an online meeting
+  it says that there is nowhere to drive.
+- **The phone by voice.** "Louder", "volume to half", "mute", "do not disturb", "flashlight" and, on the phone, "brighter". If Android or your car doesn't go along, Autobahn says so.
+  It can't switch Bluetooth, Wi-Fi or the hotspot, because Android doesn't let apps.
+- **Autobahn by voice.** "Mute Slack." "Show Slack's messages again." "Only calls for this drive." "Why did the car disconnect?" "Is my phone too warm?" "Bigger text."
+  "Use miles." "Keep the screen on." "Exit" closes the car display after a question. On the phone, "open the layout settings" opens that page.
+- Who sees, hears or may do something is still set by hand on your phone. The assistant tells you where.
+- **Automations by voice** can do several things in one, can be changed ("make it 7:45"), and can be for one time only. **Only once** is in the editor too, under **How often**.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.
@@ -117,8 +128,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The assistant no longer pins apps, since nothing shows a pin. An app you had pinned is sorted like the others in Apps.
 - Saving a layout by voice under a name you already use now asks before it replaces the old one. A new name saves at once.
 - "Close everything" and "start over" work by voice. "Undo that" brings all of it back.
-- **The assistant asks only about what does harm:** before it sends, calls, deletes, replaces or forgets something, spends money, or uses an app for the first time.
-  Everything else just happens, also while your phone is locked, and it says what it did: routes, music, automations, remembering, steps inside apps. "Undo that" now also takes back a new automation or something it
+- **The assistant asks only about what does harm:** before it sends, calls, deletes, replaces or forgets something, changes your calendar, closes the car display, spends money, or uses an app for the first time.
+  Everything else just happens, also while your phone is locked, and it says what it did: routes, music, automations, remembering, steps inside apps. "Undo that" now also takes back a new or changed automation or something it
   remembered. If it has read a web page, a message or an app's screen, it still asks about things you didn't ask for. Under **When to ask,** in Settings, Assistant, you can have it ask about everything or
   nothing, or choose for each kind of action. What you chose there before stays.
 - Allow the apps the assistant may use before you drive, in Settings, Assistant, **Ready for the car**. Then it doesn't ask about them on the way.

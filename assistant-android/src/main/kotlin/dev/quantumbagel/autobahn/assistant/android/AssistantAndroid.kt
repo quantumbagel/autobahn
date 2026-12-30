@@ -47,6 +47,7 @@ import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidContacts
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidPackageSource
@@ -55,6 +56,8 @@ import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
+import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
+import dev.quantumbagel.autobahn.assistant.port.CalendarPort
 import dev.quantumbagel.autobahn.assistant.android.ports.ResolvedComponent
 import dev.quantumbagel.autobahn.assistant.android.ports.PreferenceFiles
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
@@ -253,6 +256,8 @@ class AndroidAssistantPlatform(
     }
 
     override fun intents(): IntentLauncher = AndroidIntentLauncher(context)
+
+    override fun calendar(ask: () -> PermissionRequester?): CalendarPort = AndroidCalendar(context, ask)
 
     override fun accessibility(): A11yHost? = AssistedControlHub.host
 

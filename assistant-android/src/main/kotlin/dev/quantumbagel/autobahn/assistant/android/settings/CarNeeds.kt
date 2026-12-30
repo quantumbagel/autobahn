@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.android.settings
 import android.Manifest
 import androidx.annotation.StringRes
 import dev.quantumbagel.autobahn.assistant.android.R
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
 
 /**
  * What one feature needs from Android. In the car the phone is away and nobody can be asked there, so it is allowed beforehand, on
@@ -131,6 +132,7 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, set
             if (access.restrictedSettingsLikely()) R.string.assistant_need_texting_why_restricted else R.string.assistant_need_texting_why,
             listOf(Manifest.permission.SEND_SMS),
         ),
+        CarNeed("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
         CarNeed(
             "music", R.string.assistant_need_music, R.string.assistant_need_music_why,
             switch = switch(access::mediaAccess, SettingsIntent.SetMediaAccess(true), screens::notificationAccess),
