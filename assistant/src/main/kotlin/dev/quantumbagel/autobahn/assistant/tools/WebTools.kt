@@ -179,11 +179,13 @@ internal class WebSearchTool(
     override val description =
         "Search the web for what is current or changes: news, scores, events, prices, facts you aren't sure of."
     override val guidance =
-        "If it is about now or lately, set news or days. If nothing answers it, try other words, at most twice. Then say you couldn't find it, and don't guess."
+        "For something that happened lately, set news or days. Not for a record, standings, a total or a price: their pages are kept current under " +
+                "an old date, so search without both for the page that has it, and read it if the snippet doesn't show the number. Never work one out " +
+                "from other results. If nothing answers it, try other words, at most twice. Then say you couldn't find it, and don't guess."
     override val params = listOf(
         Param("query", ParamType.STRING, "What to search for, in the language they asked in."),
         Param("news", ParamType.BOOLEAN, "Only news.", required = false),
-        Param("days", ParamType.INTEGER, "Nothing older than this many days.", required = false),
+        Param("days", ParamType.INTEGER, "Only what was published in this many days.", required = false),
         Param("site", ParamType.STRING, "Only this site, such as example.com.", required = false),
         Param("country", ParamType.STRING, "Two letters, for results from there first.", required = false),
         Param("limit", ParamType.INTEGER, "1 to 8, default 5.", required = false),

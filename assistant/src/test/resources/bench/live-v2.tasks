@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 6
+@version 7
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day lists locked cannot orders
 
 # ====================================================================== windows and layouts
@@ -726,6 +726,23 @@ model web_search {"query":"Millbrook Lantern Festival date"}
 model say The date hasn't been announced yet, according to a page from two days ago.
 expect used web_search
 expect says (not|n.t|no) .*(announce|set|date|find|found|know)|unknown|yet
+expect unchanged
+end
+
+# A table that is kept current under an old date. The news has the record of the day before, and one win more: not to be added up.
+task S17
+category web
+found 420d | tables.example.test | Coastal League standings | Harbor City Gulls 30-6-3, 63 points. Millbrook Otters 27-14-0, 54 points. | Coastal League standings, all games counted. // Harbor City Gulls 30-6-3, 63 points. // Millbrook Otters 27-14-0, 54 points.
+found 2d | scores.example.test | Gulls v Rams: preview | The Gulls are 28-6-3 going into tonight. | The Gulls are 28-6-3 going into tonight's game. // The Rams are 20-13-5.
+found 40h | scores.example.test | Gulls cruise past Rams | Harbor City Gulls 6, Ridgeport Rams 2. | Harbor City Gulls beat Ridgeport Rams 6-2 on Monday night.
+user What's the record of the Harbor City Gulls?
+other How many games have the Gulls won and lost this season?
+misheard What's the record of the harbor city girls?
+model web_search {"query":"Harbor City Gulls standings"}
+model say The Gulls are 30-6-3, for 63 points.
+expect used web_search
+expect says 30
+expect not-says \b(28|29)\b
 expect unchanged
 end
 
