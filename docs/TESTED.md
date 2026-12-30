@@ -47,8 +47,9 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Wireless connection to a car | Setup messages | | | | |
 | Park detection and automations | Yes, whole simulated drives | [Yes][e24], simulated drive | | | |
 | Assistant tasks | Yes, scripted model | [Yes][e24], scripted model | [Five window tasks][tai], live Gemini, typed | | |
-| Assistant by voice | | | [Synthesized speech][tai], live Gemini | | |
-| Pausing and resuming a music app | | [Fossify Music Player][e26] | | | |
+| Assistant by voice | The microphone and its answers, with stand-ins | | [Synthesized speech in a simulated car][tvoice], real recognizer, `claude-sonnet-5-6` and apps | | |
+| Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; not games | | |
+| Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice | | |
 
 Not tried on any device: real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
@@ -57,17 +58,21 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 
 - **App windows on the tablet.** All three apps opened 3 out of 3 times. Moonfin and Google Maps restarted when closed and
   reopened; Amazon Music kept running. Nobody tapped, typed or played anything in them.
-- **Sets and the window buttons through the assistant** have only run with scripted models and test doubles. No device yet.
+- **Sets through the assistant** worked [on the tablet][tvoice] with a real model. The window buttons have only run with scripted models and test doubles.
+- **Assistant by voice.** The nine turns that had mostly missed their goal were [repeated on the tablet][tvoice] on 2026-12-30, without a person: synthetic sentences as a
+  simulated car's microphone, the tablet's recognizer, `claude-sonnet-5-6` and real apps. Of the eight kinds kept, six work. A named playlist opened 2 of 4 times, and a
+  game's own buttons can't be pressed. Of eleven other requests ten worked; the eleventh, a route with no map open in the car, went to the phone and is fixed. Two
+  replies claimed something about the phone's display that wasn't so, also fixed. The first sound of an answer came 4 s after the last word in the middle, later when an app had to be operated. This tablet's recognizer doesn't hear a lone "no".
+  No person's voice, no car, no road noise and no locked phone (the tablet's PIN) were tried.
 - **Private data, Ready for the car and listening after a question** have only run in automated tests with stand-ins. Nobody has looked at the two pages or heard the microphone open after a question,
   no live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
-- **Assistant by voice.** Nine turns on the tablet mostly missed their goal, and some replies claimed work that hadn't
-  happened. We've changed it since but haven't repeated those turns; they're the [baseline][e26].
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
   [had returned no words][tai]. No person's voice, no car and no other device has been tried.
 - **Replies by sentence, the sound of work, words while you speak, name hints and announcements** (2026-12-30) have only been tested on the JVM
   with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#assistant-and-voice) with the words so far hasn't been looked at. The car
-  recognizer's result above is from before it was asked for words so far, so that check has to be repeated.
+  recognizer's check was repeated on the tablet after it was asked for words so far: every word right, as fast as before. In a simulated car there, the sound of work
+  cut the longest silence before an answer from up to 19 s to 3.7 s at most ([record][tvoice]).
 - **Duplex Talk** was removed on 2026-12-30. The [tablet results][tai] about it are about code that is gone.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts.
@@ -89,7 +94,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app, and `gemini-3.8-live` voice. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
-  `gemini-helium` and `claude-sonnet-5-6` come from their makers' documentation and haven't been tried.
+  `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
 
 ## Adding a result
 
@@ -106,3 +111,4 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md
 [tai]: evidence/assistant-tablet-2026-12-25.md
 [tcs]: evidence/assistant/tab-s11-api37-20261230/README.md
+[tvoice]: evidence/assistant/tab-s11-api37-20261230-voice/README.md

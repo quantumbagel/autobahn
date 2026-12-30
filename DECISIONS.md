@@ -66,8 +66,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **No "Where to?", 2026-12-30.** The page for typing, saying or picking a destination is gone, with its place editor, its choice of map
   app and Autobahn's own keyboard on the car display. Only the Navigation widget opened it. Saved places stay, Home and Work too: Talk and
   automations go to them, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it.
-  Renaming and removing one is left to Talk, which can't do it yet. A route goes to a map window on the same display, else to the app that
-  is guiding already, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
+  Renaming and removing one is left to Talk, which can't do it yet. A route goes to a map window on the same display. The car opens one if
+  none is there, because the phone is meant to be away while it is connected. On the phone it goes to the app that is guiding already, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
   still kept, because automations offer them and use their addresses.
 - Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets

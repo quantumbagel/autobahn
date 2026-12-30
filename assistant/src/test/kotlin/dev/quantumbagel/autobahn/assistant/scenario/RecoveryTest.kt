@@ -704,6 +704,18 @@ class RecoveryTest {
     }
 
     @Test
+    fun aLookTakenBeforeTheAppWasOpenAndThenRepeatedLeavesNothingUndone() = runTest {
+        val look = step(call("app_action", "op" to "inspect", "app" to "Tunes"))
+        val open = step(call("window_place", "app" to "Tunes"))
+        val press = step(call("app_action", "op" to "act", "node" to "tab_library", "action" to "click"))
+        val r = rig(provider = ScriptedProvider(listOf(look, open, look, press, say("Your library is open."))))
+        r.grant("com.example.tunes", Grant.CONTROL)
+        val out = r.session.submit(UserInput.Speech("open my library in Tunes"))
+        assertEquals(ResultStatus.REJECTED, out.executions.first().result.status)
+        assertEquals(out.report.toString(), TurnStatus.COMPLETED, out.status)
+    }
+
+    @Test
     fun startingToMoveDoesNotCancelAppWorkInFlight() = runTest {
         val provider = ScriptedProvider(
             listOf(
@@ -744,6 +756,29 @@ class RecoveryTest {
         assertTrue(r.session.messages.isEmpty())
         assertNull(r.session.selection.activeSet)
         assertTrue(r.navigation.requests.isEmpty())
+    }
+
+    @Test
+    fun anAnswerTheRecognizerLostIsAskedForAgainInsteadOfSilence() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(step(call("navigate", "address" to "1 Test Street")), say("Not going."))))
+        r.park()
+        r.confirmations.hold = true
+        val turn = async { r.session.submit(UserInput.Speech("what's at 1 Test Street?")) }
+        runCurrent()
+        val mic = r.session.mic!!
+        fun answer(heard: String) {
+            mic.onAudio(AudioEvent.PlaybackFinished)
+            r.session.talk()
+            for (event in listOf(AudioEvent.PermissionGranted, AudioEvent.CaptureStarted, AudioEvent.SpeechStarted, AudioEvent.SpeechEnded(heard))) mic.onAudio(event)
+            runCurrent()
+        }
+        // Some recognizers give no words for a lone "no".
+        answer("")
+        assertEquals("I didn't get that. Say yes, or cancel.", r.audio.spoken.last())
+        assertEquals(1, r.session.pendingConfirmations)
+        answer("cancel")
+        assertTrue(r.navigation.requests.isEmpty())
+        assertEquals(ResultStatus.DECLINED, turn.await().executions.single().result.status)
     }
 
     @Test

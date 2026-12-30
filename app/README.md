@@ -54,8 +54,8 @@ windows [may go on](../windows/README.md#while-the-phone-is-locked). `CarWhileLo
 (`AppPrefs.carWhileLocked`) and a car is there, and asks anew with every session over a cable (`CarStay`). Window covers, routes, set
 pictures and the assistant all go by `PhoneLockWatch`. Notifications don't: they look at the phone itself.
 
-While the phone can't show anything, `RouteWindows` opens a map in the car's windows if none is there, and `IntentNavigation` opens nothing on
-the phone.
+A route for the car opens a map in the car's windows if none is there (`RouteWindows`): the phone may be in a pocket. While the phone can't show
+anything, `IntentNavigation` opens nothing on it.
 
 For crash recovery, see [safe start](../docs/DESIGN.md#when-something-fails). For first launch, Turn off and reconnection,
 see the [device tests](../tools/check.sh).

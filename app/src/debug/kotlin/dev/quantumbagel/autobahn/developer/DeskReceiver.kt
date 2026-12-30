@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.inspector.WindowInspector
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.output.CarScreen
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
@@ -16,7 +17,9 @@ import dev.quantumbagel.autobahn.link.message.KeyCode
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.link.message.VideoFrameRate
 import dev.quantumbagel.autobahn.link.state.LinkState
+import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
+import java.util.Base64
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -53,6 +56,11 @@ class DeskReceiver : BroadcastReceiver() {
         val value = intent.getStringExtra("value")
         if (op == "stop" && bench.desk?.id == id) {
             bench.stop()
+            return "stopped"
+        }
+        // The word goes also when the session has ended meanwhile.
+        if (op == "forget") {
+            tools.voice.forgetWord()
             return "stopped"
         }
         if (CarProjection.state.value.link.isLive) return "error:usb-active"
@@ -103,6 +111,25 @@ class DeskReceiver : BroadcastReceiver() {
             "tap" -> {
                 val (x, y) = value?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 } ?: return "error:tap"
                 session.profile.visible.let { sim.tapFrame(it.x + x, it.y + y) }
+            }
+            // One request by voice ([VoiceCheck]). Its words come base64-encoded, so that no shell reads them.
+            "configure" -> tools.voice.configure(
+                intent.getStringExtra("endpoint") ?: return "error:endpoint", intent.getStringExtra("model") ?: return "error:model",
+                intent.getStringExtra("word") ?: return "error:word", intent.getStringExtra("search"),
+            )
+            "say", "say-phone" -> {
+                val words = String(Base64.getDecoder().decode(value.orEmpty().removePrefix("b64")))
+                session.keepAlive(app, bench)
+                val surface = if (op == "say") TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
+                if (!tools.voice.say(words, surface, sim)) return "error:busy"
+            }
+            // A new conversation, as "Start over" on the page.
+            "fresh" -> app.assistant.onTalkIntent(TalkIntent.End)
+            // Talk's page covers a window, which a picture is to show.
+            "close" -> app.assistant.closeTalk()
+            "heard" -> {
+                session.keepAlive(app, bench)
+                return if (tools.voice.busy) "starting" else "stopped"
             }
             else -> return "error:operation"
         }

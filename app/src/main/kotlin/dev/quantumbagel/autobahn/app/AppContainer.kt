@@ -423,8 +423,8 @@ class AppContainer(
             guiding = ::guidingApp,
             open = windows::openLink,
             restore = ::showApp,
-            instead = { onCar, maps ->
-                if (!onCar || !phoneLock.hidesApps() || phoneLock.hidesApps(onCar = true)) null
+            instead = { maps ->
+                if (phoneLock.hidesApps(onCar = true)) null
                 else maps.firstOrNull { it.packageName == guidingApp() } ?: usualMap(maps)
             },
             main = Dispatchers.Main.immediate,
@@ -961,7 +961,9 @@ class AppContainer(
             vehicleClock = vehicleClock,
             clock = clock,
             car = car.state,
-            carAudio = { if (car.state.value.projecting && !car.state.value.simulated) carAudio.seam() else null },
+            carAudio = {
+                car.state.value.let { if (!it.projecting) null else if (it.simulated) developer?.simulatedCarAudio else carAudio.seam() }
+            },
             micPermission = { micPermission },
             // Resolved when the automation stores are opened, on a worker: getNoBackupFilesDir() checks the disk.
             dataDir = { context.noBackupFilesDir.toPath() },

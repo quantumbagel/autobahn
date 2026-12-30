@@ -27,7 +27,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Random
 
@@ -65,6 +64,17 @@ class CarSpeechDeviceTest {
     @Test
     fun theInstalledServiceHearsTheWholeRequest() = check("service", RecognitionMode.RECOGNIZER_SERVICE)
 
+    /** The answers the assistant asks for when it got none. Each is said three times; `-e words "No."` tries others. */
+    @Test
+    fun aOneWordAnswerIsHeard() {
+        val words = InstrumentationRegistry.getArguments().getString("words")?.split(',') ?: listOf("Yes.", "Cancel.")
+        val missed = words.filterIndexed { i, word ->
+            val speech = runBlocking { SpokenSentence.pcm(context, word) }
+            (1..3).count { normal(listen("answer$i.$it", RecognitionMode.ON_DEVICE, speech, 0).second) == normal(word) } < 3
+        }
+        assertEquals("not heard every time", emptyList<String>(), missed)
+    }
+
     @Test
     fun silenceEndsWithoutWords() {
         val end = listen("silence", RecognitionMode.ON_DEVICE, ByteArray(0), 0)
@@ -72,7 +82,7 @@ class CarSpeechDeviceTest {
     }
 
     private fun check(test: String, mode: RecognitionMode, noise: Int = 0) {
-        val (outcome, words) = listen(test, mode, runBlocking { spoken() }, noise)
+        val (outcome, words) = listen(test, mode, runBlocking { SpokenSentence.pcm(context, *SAID.toTypedArray()) }, noise)
         // An installed service can want the permission from this APK, which must not have it. That says nothing about the app.
         assumeFalse("the service wants RECORD_AUDIO", mode == RecognitionMode.RECOGNIZER_SERVICE && outcome == SpeechError.PERMISSION.name)
         assertEquals("words", outcome)
@@ -125,7 +135,7 @@ class CarSpeechDeviceTest {
             val spoken = withTimeoutOrNull(1_000) { spokenAt.await() }
             val closed = withTimeoutOrNull(1_000) { closedAt.await() }
             report(
-                test, "outcome" to end.first, "right" to (normal(end.second) == SAID.joinToString(" ")),
+                test, "outcome" to end.first, "right" to (normal(end.second) == SAID.joinToString(" ")), "words" to normal(end.second).split(" ").count { it.isNotEmpty() },
                 "closedMs" to (if (spoken != null && closed != null) closed - spoken else "never"),
                 "answerMs" to (if (spoken != null) answered - spoken else "early"),
                 "pipesLeft" to openPipes() - before,
@@ -135,30 +145,6 @@ class CarSpeechDeviceTest {
         } finally {
             recognizer.cancel()
             scope.cancel()
-        }
-    }
-
-    /** [SAID] by the device's speech engine as 16 kHz mono PCM16, with a pause of a second in the middle. */
-    private suspend fun spoken(): ByteArray {
-        val engine = AndroidSpeechOutput(context, MainPoster())
-        try {
-            withTimeout(10_000) { while (!engine.available) delay(50) }
-            val out = ByteArrayOutputStream()
-            for (part in SAID) {
-                if (out.size() > 0) out.write(ByteArray(32_000))
-                var frames: LiveFrames? = null
-                FileSynthesizer(engine, { File(context.cacheDir, "car-speech") }).synthesize(part, null).collect { chunk ->
-                    when (chunk) {
-                        is PcmChunk.Format -> frames = LiveFrames(chunk.format, LIVE_MIC.sampleRate)
-                        is PcmChunk.Data -> frames!!.accept(chunk.bytes) { out.write(it) }
-                        is PcmChunk.Said -> Unit
-                    }
-                }
-            }
-            assertTrue("the speech engine said nothing", out.size() > 64_000)
-            return out.toByteArray()
-        } finally {
-            engine.shutdown()
         }
     }
 

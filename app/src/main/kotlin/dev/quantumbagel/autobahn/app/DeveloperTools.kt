@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.app
 
 import androidx.compose.runtime.Composable
+import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,9 @@ interface DeveloperTools {
      * tests can press. Null for what a person gets, as always in a release build.
      */
     val testLayout: ScreenDocument? get() = null
+
+    /** The simulated car's microphone and speaker for Talk. Null: Talk on a simulated car listens on the phone. */
+    val simulatedCarAudio: CarAudioSeam? get() = null
 
     /** The Developer settings page. */
     @Composable

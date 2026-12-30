@@ -277,7 +277,7 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 **`NavigationPort`: `ports.IntentNavigation`, `MapLinks`, `MapHost`.**
 
 - The host's map window on the display that asked comes first (`MapHost.window`; the app opens it through `:windows`)
-  and is reported as `SHOWN_IN_PANE`. Otherwise the phone opens a route link, if the map app that is guiding already
+  and is reported as `SHOWN_IN_PANE`. Asked for in the car, the app opens one there if none is open. Otherwise the phone opens a route link, if the map app that is guiding already
   (`MapHost.guiding`), or without one Android's default, takes it, or else a link that shows the place (`PLACE_ONLY`).
 - Behind the phone's lock `:assistant` doesn't ask this port (`AssistantDeps.phoneLock`), unless it is asked from the car and apps go on
   there. The place then goes to a window or nowhere: while the phone's own screen is locked or off (`MapHost.phoneAway`), nothing is opened
@@ -675,7 +675,7 @@ audio), never the phone's.
 
 A car that offers no microphone gets no Talk: it says "Couldn't use your car's microphone." and never opens the phone's. Only the
 simulated car uses the phone's microphone, with Autobahn possibly in the background, where Android may not let the recognizer
-record. No `microphone` foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
+record. [tools/voice.py](../tools/README.md#requests-by-voice) gives it a microphone and speaker of its own, in debug builds only. No `microphone` foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
 [Check 5](../docs/DEVICE_CHECKS.md#assistant-and-voice) covers both.
 
 ## Wiring it into the app

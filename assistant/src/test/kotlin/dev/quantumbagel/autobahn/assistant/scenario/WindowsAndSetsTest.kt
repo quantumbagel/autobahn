@@ -235,6 +235,8 @@ class WindowsAndSetsTest {
     fun onlyTheDisplayTheyAskFromIsChangedAndUndoKnowsWhichItWas() = runTest {
         assertFalse("where it goes is no wish to play it", PlayIntent.asked("put Tunes on the car") || PlayIntent.asked("put Tunes on a new set"))
         assertTrue(PlayIntent.asked("put some jazz on"))
+        assertTrue(PlayIntent.asked("keep playing my music"))
+        assertFalse(PlayIntent.asked("don't keep playing") || PlayIntent.asked("stop playing") || PlayIntent.asked("what's playing"))
         val r = windows("tunes")
         assertFalse("one display needs no name", "display" in model.also { r.ask(call("windows_describe")) }.requests.last().context["screen"] as JsonObject)
         r.connectCar(listOf("app:com.example.waymark"))

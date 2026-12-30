@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.DeveloperTools
+import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
@@ -77,6 +78,8 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
         container.vehicleSimulated,
     )
     val bench = BenchControl(context, container, drive)
+    internal val voice = VoiceCheck(context, container, bench)
+    override val simulatedCarAudio: CarAudioSeam? get() = voice.carAudio
     override val stopSimulated: () -> Unit = { bench.stop() }
     private val diagnostics = CarDiagnostics(container)
 

@@ -217,6 +217,10 @@ class SimulatedHeadUnit(
     private var audioMessages = 0
     private var audioBytes = 0L
     private var audioStarted = false
+
+    /** Hears each piece of sound as it arrives, in the format of the sound channel. */
+    @Volatile
+    var onSound: ((ByteArray) -> Unit)? = null
     private val focusRequests = ArrayList<Int>()
     private var versionRequestAt: Long? = null
     private var firstFrameAt: Long? = null
@@ -587,6 +591,7 @@ class SimulatedHeadUnit(
                     audioMessages++
                     audioBytes += d.payload.size
                 }
+                onSound?.invoke(d.payload.toByteArray())
                 if (!silent && acknowledging) send(MediaAck(1, 1), m.channel)
                 if (first && !silent && profile.behavior.unsolicitedNotifications) {
                     sendMessage(m.channel, MediaId.AUDIO_UNDERFLOW, byteArrayOf(0x08, 0x00))

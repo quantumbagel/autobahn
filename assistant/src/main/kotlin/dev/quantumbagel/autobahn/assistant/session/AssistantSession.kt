@@ -1192,7 +1192,9 @@ class AssistantSession(
 
     private fun classify(task: Task): TurnStatus {
         if (task.missingPage()) return TurnStatus.PARTIAL
-        val attempted = task.executions.filter { it.result.status != ResultStatus.DECLINED || it.unanswered }
+        val attempted = task.executions.filterIndexed { i, e ->
+            (e.result.status != ResultStatus.DECLINED || e.unanswered) && !madeGood(e, task.executions.drop(i + 1))
+        }
         if (attempted.isEmpty()) return TurnStatus.COMPLETED
         val ok = attempted.count { it.result.status.succeeded || it.result.status == ResultStatus.DUPLICATE }
         val partial = attempted.any { it.result.status == ResultStatus.PARTIAL }
@@ -1202,6 +1204,10 @@ class AssistantSession(
             else -> TurnStatus.PARTIAL
         }
     }
+
+    /** Refused, and then done after all: the very same call went through later, such as a look at an app that had to be opened first. */
+    private fun madeGood(call: ToolExecution, later: List<ToolExecution>): Boolean = call.result.status == ResultStatus.REJECTED &&
+            later.any { it.tool == call.tool && it.arguments == call.arguments && it.result.status == ResultStatus.OK }
 
     private fun report(task: Task): List<String> {
         val ran = task.executions.map { it.callId }.toSet()
@@ -1368,7 +1374,9 @@ class AssistantSession(
         /** The model did not answer: no connection, or nothing came back in time. */
         private val AWAY = setOf(FailureKind.NETWORK, FailureKind.TIMEOUT)
         private const val AWAY_MS = 60_000L
-        private const val ASK_AGAIN = "Please say yes or no."
+
+        /** "Cancel", because the recognizer of the tablet we tested gives no words for a lone "no" (docs/TESTED.md). */
+        private const val ASK_AGAIN = "I didn't get that. Say yes, or cancel."
         private val OUTCOME_KEYS = setOf("result_id", "status", "message")
     }
 }

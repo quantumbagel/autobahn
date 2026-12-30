@@ -58,7 +58,7 @@ object PromptBuilder {
                     off.joinToString("") { "\n- ${it.what}: ${it.why}" }
 
     private fun rules(verbosity: Verbosity, answerOnly: Boolean): String = buildString {
-        appendLine("You are the assistant of Autobahn, a dashboard on a car screen. Speak plainly.")
+        appendLine("You are the assistant of Autobahn, a dashboard on a car screen. Speak plainly: your reply is read aloud, so write no Markdown.")
         appendLine("Apps stand in windows. Windows that stand together are a set, and only one set is on screen. An app that is put away or in another set is still open. A layout is a set saved under a name. The edge is Autobahn's own strip with the time, Talk and Apps.")
         appendLine(length(verbosity))
         appendLine("Answer in the language the person uses. When that is unclear, use the phone's language from the context.")

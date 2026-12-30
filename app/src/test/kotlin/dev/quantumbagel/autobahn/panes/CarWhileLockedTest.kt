@@ -78,23 +78,23 @@ class CarWhileLockedTest {
     }
 
     @Test
-    fun aRouteBehindTheLockOpensTheMapInTheCarWhenNoWindowHasOne() = runTest {
+    fun aRouteForTheCarOpensTheMapThereWhenNoWindowHasOne() = runTest {
         val maps = MapApp("com.example.maps", "Maps", guides = true)
         val shown = MutableStateFlow(ShownWindows())
         val sent = ArrayList<Int>()
-        var locked = true
+        var hidden = false
         val routes = RouteWindows(
             shown = { shown }, mapApps = { listOf(maps) }, guiding = { null },
             open = { number, _, _ -> sent += number; 0 },
             restore = { pkg, _ -> shown.value = ShownWindows(listOf(AppWindow(pkg, number = 7, generation = 1, ready = true))) },
-            instead = { onCar, apps -> apps.first().takeIf { onCar && locked } }, main = EmptyCoroutineContext,
+            instead = { apps -> apps.first().takeIf { !hidden } }, main = EmptyCoroutineContext,
         )
         val home = NavDestination(null, "Home", "1 Main Street", null, null)
         assertNull("not in the phone's window", routes.open(home, preview = false, onCar = false))
         assertEquals("Maps", routes.open(home, preview = false, onCar = true)!!.app)
         assertEquals(listOf(7), sent)
-        // With the phone open it goes where it went before.
-        locked = false
+        // Behind the lock no app may start in the car either.
+        hidden = true
         shown.value = ShownWindows()
         assertNull(routes.open(home, preview = false, onCar = true))
 

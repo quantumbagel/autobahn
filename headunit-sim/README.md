@@ -121,7 +121,7 @@ while the phone has it open), `setVideoFocus(granted)`.
 **Observe:** `record()` / `awaitRecord { … }` give a `HeadUnitRecord`: every message in order (`messages`), video
 frames with kind (config / keyframe / delta from NAL types), size, timestamp and SEI text, acks sent, audio received,
 bound keys, microphone and sensor requests, goodbyes, and `firstFrameAfterVersionRequestMillis` (the bench's
-"first frame" figure, by the simulator's clock).
+"first frame" figure, by the simulator's clock). `onSound` gets each piece of the phone's sound as it arrives.
 
 **Faults:** at start (`HeadUnitFaults`): `rejectIdentity` (TLS alert or auth status −3), `silentFrom` a stage,
 `grantFocus = false` (the phone then waits, with no deadline), `acknowledge = false`, `answerKeyBinding = false`,

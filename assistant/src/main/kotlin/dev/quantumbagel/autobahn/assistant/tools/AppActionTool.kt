@@ -114,7 +114,7 @@ class AppActionTool(
     override val outsideText = OutsideText.APP_SCREEN
     override val laterStepsNeedIt = true
     override val description =
-        "Operate an app in a window, for what no other tool does. Not for starting a route, playing, pausing or skipping, or moving windows. inspect starts a run, act uses one control and returns the updated screen, finish ends the run. Use only actions listed on the latest node. To search, click search if needed, type into the editable field, then submit that field: typing alone searches nothing. Submit elsewhere only when requested. Verify the requested outcome before finishing; a changed screen alone is not proof."
+        "Operate an app in a window, for what no other tool does. Not for starting a route, playing, pausing or skipping, or moving windows. The app has to be on screen first: open its window if it isn't. inspect starts a run, act uses one control and returns the updated screen, finish ends the run. Use only actions listed on the latest node. To search, click search if needed, type into the editable field, then submit that field: typing alone searches nothing. Submit elsewhere only when requested. Verify the requested outcome before finishing; a changed screen alone is not proof."
     override val params = listOf(
         Param("op", ParamType.STRING, "The step.", allowed = listOf("inspect", "act", "finish")),
         Param(

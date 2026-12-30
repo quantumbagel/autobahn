@@ -200,7 +200,7 @@ class Microphone(
     /** The voice for the short words that fill a wait. */
     var voice: () -> String? = { null }
 
-    /** Called with the words of an utterance that answers a waiting question ([talkForAnswer]). */
+    /** Called with the words of an utterance that answers a waiting question ([talkForAnswer]); blank when none were heard. */
     var onAnswer: (String) -> Unit = {}
 
     /** Called when a press or an event interrupts the work in progress; the session cancels the task. */
@@ -326,11 +326,12 @@ class Microphone(
             is AudioEvent.Hearing -> if (capturing(state.value) && event.words.isNotBlank()) hearingNow.value = event.words
             is AudioEvent.SpeechEnded -> if (capturing(state.value)) {
                 closeCapture()
-                if (event.transcript.isBlank()) {
-                    move(resting)
-                } else if (answering) {
+                if (answering) {
+                    // Also without words, so that whoever answered hears that the question still waits.
                     move(MicState.THINKING)
                     onAnswer(event.transcript)
+                } else if (event.transcript.isBlank()) {
+                    move(resting)
                 } else {
                     speechEndedAtMs = clock.nowMillis()
                     spokenRequest = true

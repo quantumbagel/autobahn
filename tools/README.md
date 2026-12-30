@@ -19,7 +19,7 @@ It stops at the first failure. It **does not** run device tests.
 | [secret-scan.py](secret-scan.py) | `--all` scans tracked and non-ignored untracked files; `--staged` checks the proposed commit. Review [exceptions](secret-scan-allowlist.txt) rather than exempting real secrets. |
 
 The API and secret scanners support `--self-test`. Standalone tests: `python3 -B tools/test_headunit.py`,
-`python3 -B tools/test_ui.py` and `python3 -B tools/test_release.py`.
+`python3 -B tools/test_ui.py`, `python3 -B tools/test_voice.py` and `python3 -B tools/test_release.py`.
 
 ## Working with a device
 
@@ -28,11 +28,39 @@ The API and secret scanners support `--self-test`. Standalone tests: `python3 -B
 - [ui.py](ui.py) records local journeys with `adb`, `emulator`, `ffmpeg` and `ffprobe`. It boots `headfake` read-only
   without snapshots, installs the supplied APK, starts App windows and **clears Autobahn data** for first run. Only use
   `--serial emulator-5554` to attach to a disposable emulator. Attach leaves the APK and app data there.
+- [voice.py](voice.py) says a list of requests to the debug build through the simulated car, with a synthetic voice and nobody
+  speaking, and records what came of each. See [Requests by voice](#requests-by-voice).
 - For instrumented tests, read the **header** of [check.sh](check.sh) before installing anything. It lists the APKs,
   suite order, companion state and device precautions. Some steps clear app data. Use the documented `am instrument`
   commands, not `connectedDebugAndroidTest`, which removes the test package and its result files.
 - [Device checks](../docs/DEVICE_CHECKS.md) covers manual checks. Follow the [evidence rules](../CONTRIBUTING.md#recording-a-test-on-a-device)
   when recording a run.
+
+## Requests by voice
+
+```sh
+VOICE_BASE_URL=https://api.example.com VOICE_KEY=... \
+  python3 tools/voice.py .scratch/voice/tasks.jsonl .scratch/voice/run1 --model MODEL --pictures
+```
+
+The device's speech engine makes each sentence, the simulated head unit sends it as the car's microphone, and Talk does the rest with
+the real recognizer, the real model and the apps on the device. The reply is recorded where the car's speaker would be. `voice.py`
+needs the debug build with App windows on, the microphone allowed for Autobahn, and `ffmpeg` and `scrcpy` for `--pictures`. To operate apps,
+turn on Autobahn's accessibility service too, after the first run: that turns on the switch in Autobahn that the service needs.
+
+One task a line: `{"id": "site", "say": "Open example dot com in Chrome.", "answers": ["Yes."], "to": ["ALLOW_APP"]}`. Only questions of the
+kinds in `to` (`*` for all) get an answer from `answers`; any other gets "Cancel." An empty `say` stays silent. `phone` presses Talk on the phone's display,
+which also listens through the car while one is connected. `fresh` starts a new conversation, and `shell` runs commands on the device first.
+
+- **The key stays on the computer.** A forwarder on 127.0.0.1 adds it, for the one model only. The device reaches it with `adb reverse` and knows
+  a word that is made for the run and removed after it. The forwarder also keeps to `--per-minute` requests and waits when the service refuses.
+- **It really operates the apps on the device,** with the accounts in them. Choose requests that can't send, buy or delete anything.
+- The output holds what was said and shown. Keep it in `.scratch/`; only numbers and judgments belong in the evidence.
+- It changes the assistant's settings: address, model, search, assisted control and music access. Save `shared_prefs/autobahn_assistant.xml` first if they matter.
+- `--search FILE` answers web searches from a JSON list of made-up results.
+
+Times count from the last word: `tone` is the sound that says it has heard you, `sound` the first of the reply or question, `effect` the last change.
+`held_ms` is what the forwarder waited, which is in all of them.
 
 ## Recording journeys
 

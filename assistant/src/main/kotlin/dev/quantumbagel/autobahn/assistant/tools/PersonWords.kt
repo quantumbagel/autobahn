@@ -43,7 +43,7 @@ fun ToolContext.dictated(text: String?): Boolean = PersonWords.dictated(text, us
 /** Whether the person's own words ask to start playback, or ask that nothing plays. */
 object PlayIntent {
     private val VERB = words(
-        "play", "resume", "unpause", "listen to",
+        "play", "(keep|continue|start|go on) playing", "resume", "unpause", "listen to",
         "spiele?", "abspielen", "joue[rz]?", "écoute[rz]?", "reproduce", "reproducir", "pon(me)?", "toca(r)?",
         "riproduci", "metti", "speel", "afspelen",
     )

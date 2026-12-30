@@ -47,6 +47,11 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.
 - "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
 - "Remember that as…" works after Talk has closed by itself.
+- A route you ask for in the car stays in the car. If no map is open there, one opens. It went to the phone.
+- "Take me to…" a well-known place starts the route without asking first. It asked, because the assistant had added a street address to what you said.
+- If the assistant asks you something and your answer isn't recognized, it says so and asks again. It stayed silent, which some phones caused with a plain "no".
+- "Keep playing my music" plays on without asking whether it may.
+- A request that worked in the end no longer says "Partly done" because of a first look at an app that wasn't open yet.
 - Talk in the car was reworked, because it could end without your words. You can pause for a second in the middle of a request. If your phone's
   own recognizer lacks your language, its speech service takes over. Needs Android 13. Not yet tried in a car.
 - Talk never listens without an end. If it took too long, it says so, and nothing is done.

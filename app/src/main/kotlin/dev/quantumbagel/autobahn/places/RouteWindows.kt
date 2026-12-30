@@ -48,8 +48,8 @@ data class WindowRoute(val app: String, val route: Boolean) {
 }
 
 /**
- * "Go" in the window that shows a map, on the display that asked and in that display's own layout. Without one there the
- * place opens on the phone's own screen.
+ * "Go" in the window that shows a map, on the display that asked and in that display's own layout. The car opens one if
+ * none is there, because the phone may be in a pocket. On the phone the place then opens on its own screen.
  */
 internal class RouteWindows(
     private val shown: (onCar: Boolean) -> Flow<ShownWindows>,
@@ -60,11 +60,8 @@ internal class RouteWindows(
     private val open: suspend (number: Int, generation: Int, links: List<String>) -> Int?,
     /** Brings a minimized window back, or opens the app in one. */
     private val restore: (packageName: String, onCar: Boolean) -> Unit,
-    /**
-     * The map app to open in a window [onCar] when none is there; null: the phone's own screen can take the place. Behind
-     * the phone's lock it can't, and nobody would see it.
-     */
-    private val instead: (onCar: Boolean, apps: List<MapApp>) -> MapApp? = { _, _ -> null },
+    /** The map app to open in the car when no window there has one; null while none can start there. */
+    private val instead: (apps: List<MapApp>) -> MapApp? = { null },
     private val main: CoroutineContext,
 ) {
     /** Whether [open] would find a window with a map there now. */
@@ -77,7 +74,7 @@ internal class RouteWindows(
     suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean): WindowRoute? {
         val apps = mapApps().associateBy { it.packageName }
         // Asks Android too, so not on the main thread.
-        val otherwise = instead(onCar, apps.values.toList())?.packageName
+        val otherwise = if (onCar) instead(apps.values.toList())?.packageName else null
         return withContext(main) {
             val now = shown(onCar)
             val there = choose(now.first(), apps)

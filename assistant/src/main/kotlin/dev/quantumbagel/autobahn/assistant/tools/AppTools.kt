@@ -618,7 +618,7 @@ class NavigateTool(
         "Start or preview a route to a place result, a saved place or an address. Any request to start a route or get somewhere is for this tool, not for operating a map app. To show navigation in a window, place the map window on the current display first and verify it; without one it may open on the phone. Check shown before reporting where it opened."
     override val params = listOf(
         Param("destination", ParamType.STRING, "A place result.", required = false, ref = RefKind.ITEM),
-        Param("address", ParamType.STRING, "An address, when there is no place result.", required = false),
+        Param("address", ParamType.STRING, "When there is no place result: the place in the person's words, without a street or city they didn't say. Put a name right that was clearly misheard.", required = false),
         Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
         Param(
             "mode",

@@ -430,7 +430,7 @@ class AssistantHost(
     fun microphone(): TalkMicrophone = TalkPolicy.microphone(useCarAudio())
 
     // A missing receiver audio channel must never turn a car session into a phone recording.
-    private fun useCarAudio(): Boolean = car.value.let { it.projecting && !it.simulated }
+    private fun useCarAudio(): Boolean = car.value.let { it.projecting && (!it.simulated || carAudio() != null) }
 
     private fun activeProfile() = profileOf(asked)
 

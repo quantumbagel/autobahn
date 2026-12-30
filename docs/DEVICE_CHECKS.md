@@ -181,7 +181,8 @@ adb install -r -t assistant-android/build/outputs/apk/androidTest/debug/assistan
 adb shell am instrument -w -r -e carSpeech true -e class dev.quantumbagel.autobahn.assistant.android.audio.CarSpeechDeviceTest dev.quantumbagel.autobahn.assistant.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Expect `OK (4 tests)`; the one for `service` may be skipped. For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
+Expect `OK (5 tests)`; the one for `service` may be skipped. Add `-e words "No."` to `#aOneWordAnswerIsHeard` to see whether this recognizer hears a lone "no" ([the tablet's
+doesn't](evidence/assistant/tab-s11-api37-20261230-voice/README.md)). For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
 Settings, Assistant, **Private data**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
@@ -195,6 +196,8 @@ return. It is offered after the assistant's test passes and on the car step. In 
 **After a question,** on the phone with its speaker loud, and in the car: ask by voice for something that needs a yes, and answer when you hear the sound. Does it hear the end of its own
 question? How long is it from the last word to the sound? Then say nothing (it closes after about 8 s, silent), talk to somebody else (it asks once more and stops), press Talk just as it opens, and
 have a phone call come in while it asks. With the phone locked in the car it works the same.
+
+Then the whole chain, still without a car or anyone speaking: [requests by voice](../tools/README.md#requests-by-voice). It operates the real apps on the device.
 
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
    microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
