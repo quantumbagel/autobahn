@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGate
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
-import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
@@ -75,8 +74,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.display.CarDisplays
 import dev.quantumbagel.autobahn.display.DisplayPreferences
@@ -100,7 +97,6 @@ import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.InstalledPackages
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.OpenedStore
-import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.Storage
 import dev.quantumbagel.autobahn.link.message.AudioConfig
@@ -109,14 +105,10 @@ import dev.quantumbagel.autobahn.media.AndroidPhoneSound
 import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.MediaConsent
-import dev.quantumbagel.autobahn.media.MediaConsentActions
 import dev.quantumbagel.autobahn.media.MediaFeed
-import dev.quantumbagel.autobahn.media.MediaSources
-import dev.quantumbagel.autobahn.media.MediaTileDefinition
 import dev.quantumbagel.autobahn.media.MusicOnConnect
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
-import dev.quantumbagel.autobahn.media.ResumeStage
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OpenOnPower
@@ -133,8 +125,6 @@ import dev.quantumbagel.autobahn.places.FilePlaces
 import dev.quantumbagel.autobahn.places.MapApps
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.PlacesService
-import dev.quantumbagel.autobahn.places.PlacesTileDefinition
-import dev.quantumbagel.autobahn.places.PlacesTileRenderer
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
 import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
@@ -162,6 +152,7 @@ import dev.quantumbagel.autobahn.profiles.import
 import dev.quantumbagel.autobahn.render.DashboardEnvironment
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RailTalk
+import dev.quantumbagel.autobahn.render.OwnTile
 import dev.quantumbagel.autobahn.render.RenderModelMapper
 import dev.quantumbagel.autobahn.render.key
 import dev.quantumbagel.autobahn.talk.AppWindowsHosting
@@ -174,13 +165,6 @@ import dev.quantumbagel.autobahn.talk.KeysPlayer
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
-import dev.quantumbagel.autobahn.tiles.AdaptiveMusicTileRenderer
-import dev.quantumbagel.autobahn.tiles.ClockTileRenderer
-import dev.quantumbagel.autobahn.tiles.CounterTileRenderer
-import dev.quantumbagel.autobahn.tiles.TileRenderers
-import dev.quantumbagel.autobahn.tiles.TripTileRenderer
-import dev.quantumbagel.autobahn.tiles.UnknownTileRenderer
-import dev.quantumbagel.autobahn.tiles.VehicleTileRenderer
 import dev.quantumbagel.autobahn.ui.AndroidPhone
 import dev.quantumbagel.autobahn.ui.AppHistory
 import dev.quantumbagel.autobahn.ui.CarDashboard
@@ -236,6 +220,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AppContainer(
     private val context: Context,
     val recovery: Recovery,
+    /** Windows of its own that a debug build brings for its tests. */
+    testTiles: List<OwnTile>,
     developerFactory: (AppContainer) -> DeveloperTools?,
 ) {
     /**
@@ -278,14 +264,8 @@ class AppContainer(
     }
     val clock: Clock = Clock.SYSTEM
 
-    /** One counter state: the registry's counter tile, the renderer and the headless path all use it. */
-    val counters: CounterState = CounterState()
-
     /** Media sessions through `:assistant-android`'s notification-access consent; nothing is read at construction. */
-    private val mediaSessions: AndroidMediaSessions by lazy { AndroidMediaSessions(context, mediaSources, lastMusic) }
-
-    /** The player chosen on the media tile, and the one that played last. */
-    private val mediaSources = MediaSources()
+    private val mediaSessions: AndroidMediaSessions by lazy { AndroidMediaSessions(context, lastMusic) }
     val musicPreferences: MusicPreferences = MusicPreferences {
         context.getSharedPreferences(MusicPreferences.FILE, Context.MODE_PRIVATE)
     }
@@ -293,7 +273,7 @@ class AppContainer(
     private val phoneSound by lazy { AndroidPhoneSound(context) }
     private val musicResume: MusicResume by lazy {
         MusicResume(
-            mediaSessions, lastMusic, AndroidMediaBrowserGateway(context), { phoneSound.playKey() }, { mediaFeed.refresh() },
+            mediaSessions, lastMusic, AndroidMediaBrowserGateway(context), { phoneSound.playKey() },
             mediaSessions::installedLabel, scope, Dispatchers.IO,
         )
     }
@@ -305,65 +285,12 @@ class AppContainer(
         return { controller.onIntent(OnDisplay(display, it)) }
     }
 
-    /** The player's window on the display that was tapped, as if its icon had been. */
-    private fun openPlayer(packageName: String, label: String): Boolean {
-        val onCar = controller.fromCar
-        val send = sender(onCar) ?: return false
-        if (lastMusic.stage == ResumeStage.FAILED) lastMusic.stage = ResumeStage.READY
-        scope.launch {
-            workspace(onCar).route(ShellIntent.OpenApp(packageName, label), send)
-        }
-        return true
-    }
+    /** What extensions ([Extensions.ALL]) may read; resolved when they run, never while the graph is built. */
+    private val extensionContext = ExtensionContext { deviceMonitor }
 
-    /** The library's own consent flow: its opt-in switch, then Android's notification-access screen for Autobahn. */
-    private val mediaConsent = object : MediaConsentActions {
-        override fun optIn() {
-            assistant.runtime.onSettingsIntent(SettingsIntent.SetMediaAccess(true))
-            // Android's switch for the notifications on the dashboard is enough for this too.
-            if (MediaAccess(context).allowedInAndroid()) mediaFeed.refresh() else openAndroidSwitch()
-        }
-
-        override fun openAndroidSwitch() = assistant.runtime.onSettingsIntent(SettingsIntent.OpenNotificationAccess)
-    }
-
-    /**
-     * `:core`'s tiles, with the app's tap handlers for the two tiles that have several controls (media, places): the
-     * same handler runs for a tap on the phone, on the car and in the headless tests.
-     */
-    /** What extensions ([Extensions.ALL]) may read; resolved when they draw or run, never while the graph is built. */
-    private val extensionContext = ExtensionContext({ deviceMonitor }, { vehicleFeed.frames })
-
-    val tileRegistry: TileRegistry = Extensions.tiles(
-        TileRegistry.of(
-            listOfNotNull(SafeStart.tile.takeIf { safeStart }) +
-            BuiltInTiles.definitions(counters).map { d ->
-                when (d.id) {
-                    BuiltInTiles.MEDIA -> MediaTileDefinition(
-                        snapshot = { mediaFeed.state.value },
-                        port = mediaSessions,
-                        consent = mediaConsent,
-                        decision = { deviceMonitor.recheck().decision },
-                        refreshed = { mediaFeed.refresh() },
-                        open = ::openPlayer,
-                        choose = { mediaSources.choose(it) },
-                        resume = { scope.launch { musicResume.resume() } },
-                    )
-
-                    BuiltInTiles.PLACES -> PlacesTileDefinition(
-                        service = { places },
-                        decision = { deviceMonitor.recheck().decision },
-                        openEntry = { sender(controller.fromCar)?.invoke(ShellIntent.OpenSheet(Sheet.Destination)) },
-                        onCar = { controller.fromCar },
-                        turn = { routeAhead.turn.value },
-                    )
-
-                    else -> d
-                }
-            },
-        ),
-        extensions,
-    )
+    /** The windows Autobahn draws itself. All others are apps, and a stored one that is not among these is dropped. */
+    private val ownTiles: List<OwnTile> = testTiles + listOfNotNull(SafeStart.tile(::startNormally).takeIf { safeStart })
+    val tileRegistry: TileRegistry = TileRegistry.of(ownTiles.map { it.definition })
     val compat: CompatProfiles = CompatProfiles.builtIn()
     val solver: LayoutSolver = LayoutSolver(compat)
     val fitValidator: FitValidator = FitValidator(tileRegistry, solver)
@@ -395,7 +322,7 @@ class AppContainer(
     /** The Car screen page's per-car gear setting and "Forget what was learned". */
     val gearSettings: GearSettings = GearSettings(deviceMonitor)
 
-    /** True while a simulated drive or the debug bench feeds [deviceMonitor]; Home and the vehicle tile say so. */
+    /** True while a simulated drive or the debug bench feeds [deviceMonitor]; Home says so. */
     val vehicleSimulated: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /**
@@ -414,7 +341,7 @@ class AppContainer(
     val clockService: ClockService = ClockService(clock) { clockFormat() }
     val vehicleFeed: VehicleFeed = VehicleFeed(deviceMonitor, vehicleSimulated)
 
-    /** Read only while a media tile is drawn. */
+    /** Read only while an edge is drawn. */
     val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
 
     /** Play or pause, from the edge. */
@@ -425,11 +352,10 @@ class AppContainer(
         }
     }
 
-
     /**
      * Places, through the assistant library's `IntentNavigation` (public intents; the navigation app opens as its own
-     * app). The list file (and the preferences entry it replaced) is opened on the first load, when a Places tile is
-     * drawn, on the service's worker.
+     * app). The list file (and the preferences entry it replaced) is opened on the first load, on the service's
+     * worker.
      */
     val places: PlacesService by lazy {
         PlacesService(
@@ -463,7 +389,7 @@ class AppContainer(
         })
     }
 
-    /** "Go" in the window that shows a map, for the Places tile and the assistant alike. */
+    /** "Go" in the window that shows a map, for "Where to?", a shared place and the assistant alike. */
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
             shown = { onCar ->
@@ -487,23 +413,6 @@ class AppContainer(
 
     /** Units, per-app display settings and Home's bars. Reads its file on first use. */
     private val displayPreferences get() = DisplayPreferences.get(context)
-
-    /** The tile renderers still take a restrictions flow; driving state restricts nothing. */
-    private val unrestricted = kotlinx.coroutines.flow.MutableStateFlow(false)
-
-    val tiles: TileRenderers = Extensions.renderers(
-        TileRenderers.of(
-            UnknownTileRenderer,
-            BuiltInTiles.CLOCK to ClockTileRenderer(clockService.reading),
-            BuiltInTiles.COUNTER to CounterTileRenderer(counters.all),
-            BuiltInTiles.VEHICLE to VehicleTileRenderer(vehicleFeed.frames) { displayPreferences.units },
-            BuiltInTiles.MEDIA to AdaptiveMusicTileRenderer(mediaFeed.state, vehicleFeed.frames, unrestricted),
-            BuiltInTiles.TRIP to TripTileRenderer(vehicleFeed.frames) { displayPreferences.units },
-            BuiltInTiles.PLACES to PlacesTileRenderer(places, vehicleFeed.frames, unrestricted, routeAhead.turn),
-        ).let { if (safeStart) it.with(SafeStart.TILE_ID, SafeStartTileRenderer(::startNormally)) else it },
-        extensionContext, extensions,
-    ).guardedBy(recovery.tiles)
-
 
     /** App windows mode (`:windows`). Getting it starts nothing: the mode stays Off until a companion connects. */
     val windows: WindowHost get() = WindowHost.get(context)
@@ -569,7 +478,7 @@ class AppContainer(
 
     val environment: DashboardEnvironment = DashboardEnvironment(
         RenderModelMapper(solver),
-        tiles,
+        ownTiles,
         MissingAppWindow(
             { installed },
             WindowsAppPanes(
@@ -587,7 +496,6 @@ class AppContainer(
         ),
         images = images,
         railTalk = { railTalk() },
-        tileRoom = { tileRegistry[it]?.minSize },
         plans = DeskPlans(solver, fitValidator),
     )
 
@@ -636,7 +544,7 @@ class AppContainer(
         io = Dispatchers.IO,
         openStore = {
             if (safeStart) OpenedStore(InMemoryScreenStore(SafeStart.layout(), clock), null)
-            else Storage.open(context.filesDir.toPath().resolve(SCREENS_DIR), clock, ::defaultScreen)
+            else Storage.open(context.filesDir.toPath().resolve(SCREENS_DIR), clock, tileRegistry, ::defaultScreen)
         },
         registry = tileRegistry,
         compat = compat,
@@ -848,7 +756,6 @@ class AppContainer(
             scope = scope,
             worker = controller.editorDispatcher,
             editor = { controller.editor },
-            registry = tileRegistry,
             installed = installed,
             kinds = AndroidAppKinds(context, apps),
             newRequestId = { "shared-${System.currentTimeMillis()}-${++n}" },
@@ -1111,7 +1018,7 @@ class AppContainer(
         a.start()
     }
 
-    /** The steering wheel's playback keys, on the session the media tile shows. */
+    /** The steering wheel's playback keys, on the session the edge shows. */
     private val mediaKeys by lazy {
         CarMediaKeys(
             mediaSessions, { mediaFeed.state.value }, mediaFeed::refresh, scope, Dispatchers.IO.limitedParallelism(1),
@@ -1182,7 +1089,7 @@ class AppContainer(
                 carModeEnabled = { prefs.startChoice != StartChoice.THIS_DEVICE },
                 openApp = open,
                 onFailure = problems::record,
-                onPictureFailure = recovery::pictureFailed,
+                onPictureFailure = recovery::carriedOn,
             ),
         )
         car.start()
@@ -1190,25 +1097,18 @@ class AppContainer(
 
     val developer: DeveloperTools? by lazy { developerFactory(this) }
 
-    /** What a fresh install opens with, and Reset returns to: nothing. The acceptance tests start with tiles they can press. */
+    /** What a fresh install opens with, and Reset returns to: nothing. The acceptance tests start with windows they can press. */
     fun defaultScreen(): ScreenDocument {
-        if (developer?.testLayoutDefault == true) return DefaultScreens.builtIn(builtTiles)
-        val doc = DefaultScreens.builtIn(emptySet())
+        developer?.testLayout?.let { return it }
+        val doc = DefaultScreens.empty()
         return doc.copy(theme = doc.theme.copy(accent = AccentChoice.SIGNAL.hex))
     }
 
     internal fun contentName(content: PaneContent, res: android.content.res.Resources): String = when (content) {
         is PaneContent.App -> content.label ?: content.packageName
-        is PaneContent.Tile -> res.getString(tiles[content.tileId].title)
+        is PaneContent.Tile -> environment.tile(content.tileId)?.let { res.getString(it.title) }.orEmpty()
         else -> ""
     }
-
-    /** Autobahn's own things that have a window like an app: a tile's id and its name. The edge has the time and the music already. */
-    internal val tileApps: List<Pair<String, Int>>
-        get() = tileRegistry.all.map { it.id }.filter { tiles.isReady(it) && it !in ON_THE_EDGE }.map { it to tiles[it].title }
-
-    private val builtTiles: Set<String>
-        get() = tileRegistry.all.map { it.id }.filter { tiles.isReady(it) }.toSet()
 
     fun deviceProfile(): DisplayProfile {
         val m = context.resources.displayMetrics
@@ -1220,20 +1120,9 @@ class AppContainer(
         )
     }
 
-    private fun clockFormat(): ClockFormat {
-        val locale = Locale.getDefault()
-        return ClockFormat(
-            use24Hour = DateFormat.is24HourFormat(context),
-            locale = locale,
-            zone = ZoneId.systemDefault(),
-            datePattern = DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"),
-        )
-    }
+    private fun clockFormat() = ClockFormat(DateFormat.is24HourFormat(context), Locale.getDefault(), ZoneId.systemDefault())
 
     companion object {
-        /** Tiles of earlier versions that don't have a window of their own any more. */
-        private val ON_THE_EDGE = setOf(BuiltInTiles.CLOCK, BuiltInTiles.MEDIA, BuiltInTiles.COUNTER, SafeStart.TILE_ID)
-
         /** Under the app's private files directory; `:core`'s FileScreenStore owns everything inside. */
         const val SCREENS_DIR: String = "screens"
 

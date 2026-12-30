@@ -5,26 +5,19 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
-import dev.quantumbagel.autobahn.core.screen.DpSize
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.home.SurfaceIntent
@@ -32,9 +25,6 @@ import dev.quantumbagel.autobahn.panes.AppPaneContext
 import dev.quantumbagel.autobahn.panes.AppPaneRender
 import dev.quantumbagel.autobahn.panes.AppPaneShow
 import dev.quantumbagel.autobahn.theme.Palette
-import dev.quantumbagel.autobahn.theme.TextScaling
-import dev.quantumbagel.autobahn.tiles.ExplainedPane
-import dev.quantumbagel.autobahn.tiles.TileRenderers
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 
 /** Microphone status shown inside Home. */
@@ -85,10 +75,11 @@ interface AppPaneRenderer {
     }
 }
 
-/** The long-lived parts the renderer uses: `:core`'s solver (through the mapper), the tile and app pane renderers. */
+/** The long-lived parts the renderer uses: `:core`'s solver (through the mapper) and the app pane renderer. */
 class DashboardEnvironment(
     val mapper: RenderModelMapper,
-    val tiles: TileRenderers,
+    /** The windows Autobahn draws itself. */
+    private val tiles: List<OwnTile> = emptyList(),
     val appPanes: AppPaneRenderer = AppPaneRenderer.STATIC,
     /** Apps' icons, loaded on demand. */
     val images: DashboardImages = DashboardImages.NONE,
@@ -96,9 +87,9 @@ class DashboardEnvironment(
     val railTalk: @Composable () -> RailTalk = { RailTalk.IDLE },
     /** The rules for windows, with the editor's own solver and minimums. */
     val plans: DeskPlans = DeskPlans(LayoutSolver(), null),
-    /** The least room a tile can be read in at text size 1, by its id. */
-    val tileRoom: (String) -> DpSize? = { null },
-)
+) {
+    fun tile(id: String): OwnTile? = tiles.firstOrNull { it.definition.id == id }
+}
 
 /** Controllers only for this picture, not the other display showing the same pane id. */
 internal val LocalResizeViews = staticCompositionLocalOf<MutableMap<PaneId, AppPaneController>?> { null }
@@ -123,19 +114,11 @@ internal fun Modifier.pressable(
 }
 
 @Composable
-internal fun tileDensity(least: DpSize?, pane: PaneModel, documentScale: Double): Density {
-    val here = LocalDensity.current
-    val scale = if (least == null) here.fontScale
-    else TextScaling.inWindow(here.fontScale, documentScale, pane.bounds.width, pane.bounds.height, least)
-    return remember(here, scale) { if (scale == here.fontScale) here else Density(here.density, scale) }
-}
-
-@Composable
 internal fun paneTitle(pane: PaneModel, environment: DashboardEnvironment): String = kindTitle(pane.kind, environment)
 
 @Composable
 private fun kindTitle(kind: PaneKind, environment: DashboardEnvironment): String = when (kind) {
-    is PaneKind.Tile -> stringResource(environment.tiles[kind.tileId].title)
+    is PaneKind.Tile -> stringResource(environment.tile(kind.tileId)?.title ?: R.string.pane_empty)
     is PaneKind.App -> kind.label
     is PaneKind.External -> kind.label
     PaneKind.Empty -> stringResource(R.string.pane_empty)

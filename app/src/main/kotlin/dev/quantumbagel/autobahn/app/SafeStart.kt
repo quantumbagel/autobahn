@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DpSize
-import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -25,38 +24,31 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailConfig
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.core.tile.SimpleTile
-import dev.quantumbagel.autobahn.core.tile.TileDefinition
 import dev.quantumbagel.autobahn.prefs.SettingsPage
+import dev.quantumbagel.autobahn.render.OwnTile
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.tiles.TileContext
-import dev.quantumbagel.autobahn.tiles.TileRenderer
 import dev.quantumbagel.autobahn.ui.DashSurface
 import dev.quantumbagel.autobahn.ui.LocalDashSurface
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 
 /**
- * Home after two failed starts in a row: the clock and a window that says what happened and how to go back. It is held
- * in memory only, so the saved layouts are neither read nor written.
+ * Home after two failed starts in a row: one window that says what happened and how to go back. It is held in memory
+ * only, so the saved layouts are neither read nor written.
  */
 object SafeStart {
     const val TILE_ID: String = "safe_start"
 
-    val tile: TileDefinition = SimpleTile(TILE_ID, "Safe start", DpSize(200.0, 140.0))
+    /** [startNormally] restarts Autobahn, which would end the car's picture. */
+    fun tile(startNormally: () -> Unit): OwnTile =
+        OwnTile(SimpleTile(TILE_ID, "Safe start", DpSize(200.0, 140.0)), R.string.safe_start_title) { SafeStartNotice(startNormally) }
 
     fun layout(): ScreenDocument {
-        val clock = Pane(PaneId("p1"), PaneContent.Tile(BuiltInTiles.CLOCK, mapOf("format" to "system")))
-        val note = Pane(PaneId("p2"), PaneContent.Tile(TILE_ID, emptyMap()))
-        val leaves = listOf(LayoutNode.Leaf(clock.id), LayoutNode.Leaf(note.id))
-        val layout = ScreenLayout(
-            listOf(clock, note),
-            wide = LayoutNode.Split(Axis.ROW, leaves),
-            portrait = LayoutNode.Split(Axis.COLUMN, leaves),
-        )
-        return ScreenDocument(revision = 1, layout = layout, rail = RailConfig(autoDock = true))
+        val note = Pane(PaneId("p1"), PaneContent.Tile(TILE_ID))
+        val leaf = LayoutNode.Leaf(note.id)
+        return ScreenDocument(revision = 1, layout = ScreenLayout(listOf(note), wide = leaf, portrait = leaf), rail = RailConfig(autoDock = true))
     }
 
     /** What these pages change or show is left out of a safe start, so they explain that instead. */
@@ -68,26 +60,22 @@ object SafeStart {
     }
 }
 
-/** The window that explains a safe start. The way back restarts Autobahn, which would end the car's picture. */
-class SafeStartTileRenderer(private val startNormally: () -> Unit) : TileRenderer {
-    override val title: Int get() = R.string.safe_start_title
-
-    @Composable
-    override fun Content(context: TileContext) {
-        val palette = LocalPalette.current
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dash.space4),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(Dash.space3, Alignment.CenterVertically),
-        ) {
-            Text(
-                stringResource(R.string.safe_start_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.onSurface.toColor(),
-                modifier = Modifier.semantics { heading() },
-            )
-            SafeStartPage(startNormally, R.string.safe_start_body)
-        }
+/** What the window says. */
+@Composable
+private fun SafeStartNotice(startNormally: () -> Unit) {
+    val palette = LocalPalette.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dash.space4),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Dash.space3, Alignment.CenterVertically),
+    ) {
+        Text(
+            stringResource(R.string.safe_start_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = palette.onSurface.toColor(),
+            modifier = Modifier.semantics { heading() },
+        )
+        SafeStartPage(startNormally, R.string.safe_start_body)
     }
 }
 

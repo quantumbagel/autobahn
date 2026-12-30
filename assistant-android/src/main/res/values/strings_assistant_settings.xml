@@ -58,7 +58,7 @@
     <string name="assistant_ui_apps_both">Control and screen sharing allowed</string>
 
     <!-- Media access and assisted control -->
-    <string name="assistant_ui_media_window">The media window on your dashboard uses this too. Turning it off stops both.</string>
+    <string name="assistant_ui_media_window">What\'s playing on the dashboard uses this too. Turning it off stops both.</string>
     <string name="assistant_ui_assisted_more">Where it works</string>
 
     <!-- Memory -->

@@ -22,8 +22,8 @@ enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"),
 enum class RefKind(val accepts: String) {
     NONE(""),
     ITEM("an item id, 'that one', 'it', 'the other one', or an ordinal such as 'the second one'"),
-    PANE("a pane id, 'focused', 'that one', 'the other side', 'left'/'right'/'top'/'bottom', or 'tile:<id>'/'app:<package>' or a tile or app name"),
-    CONTENT("'tile:<id>', 'app:<package>', a tile or app name, or an item reference such as 'that one'"),
+    PANE("a pane id, 'focused', 'that one', 'the other side', 'left'/'right'/'top'/'bottom', 'app:<package>' or an app name"),
+    CONTENT("'app:<package>', an app name, or an item reference such as 'that one'"),
     APP("a package, an app name, 'app:<package>', or a reference to an app pane or app item"),
     SIZE_STEP("'smaller' or 'bigger'"),
 }

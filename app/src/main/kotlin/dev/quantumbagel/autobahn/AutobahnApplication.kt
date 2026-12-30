@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.DeveloperTools
 import dev.quantumbagel.autobahn.app.Recovery
 import dev.quantumbagel.autobahn.app.StartupTimings
+import dev.quantumbagel.autobahn.render.OwnTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -17,7 +18,7 @@ open class AutobahnApplication : Application() {
     /** What the last starts came to, and what catches a crash. Before everything else, which it decides about. */
     private val recovery: Recovery by lazy { Recovery.open(this) }
 
-    val container: AppContainer by lazy { AppContainer(this, recovery, ::createDeveloperTools) }
+    val container: AppContainer by lazy { AppContainer(this, recovery, testTiles(), ::createDeveloperTools) }
 
     /** The cold start's phases, logged once when the first Home frame is drawn (MainActivity). */
     val startup: StartupTimings = StartupTimings(Process.getStartUptimeMillis(), SystemClock::uptimeMillis)
@@ -51,6 +52,9 @@ open class AutobahnApplication : Application() {
         }
         startup.applicationCreateFinished()
     }
+
+    /** Windows for the acceptance tests, which only a debug build has. */
+    protected open fun testTiles(): List<OwnTile> = emptyList()
 
     protected open fun createDeveloperTools(container: AppContainer): DeveloperTools? = null
 }

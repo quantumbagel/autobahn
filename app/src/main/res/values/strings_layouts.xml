@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-
     <string name="notice_updated">%1$s updated</string>
     <string name="notice_reverted">Back to the saved %1$s</string>
 
@@ -17,9 +16,12 @@
     <string name="window_no_store">No app store found to install %1$s.</string>
     <string name="notice_switch_refused">Couldn\'t open %1$s. %2$s</string>
 
-    <!-- What a tile shows. -->
-    <string name="tile_setting_reading">Reading</string>
-    <string name="tile_setting_reading_absent">Your car isn\'t sending this now.</string>
+    <!-- What the car reports, by name. -->
+    <string name="signal_speed">Speed</string>
+    <string name="signal_gear">Gear</string>
+    <string name="value_unknown">Unknown</string>
+    <string name="trip_distance">Trip</string>
+    <string name="trip_odometer">Odometer</string>
     <string name="signal_parking_brake">Parking brake</string>
     <string name="signal_fuel_level">Fuel</string>
     <string name="signal_fuel_range">Range</string>

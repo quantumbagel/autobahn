@@ -46,13 +46,11 @@ enum class EditKind {
  * What the driving check is asked: the kind of edit and what it would put on screen that needs attention.
  *
  * @param newAppPackages apps the edit puts into panes (other than as shortcuts) that are not already there.
- * @param newDistractingTiles titles of Park-only tiles the edit puts on screen that are not already there.
  */
 data class DrivingQuery(
     val source: EditSource,
     val kind: EditKind,
     val newAppPackages: List<String>,
-    val newDistractingTiles: List<String>,
 )
 
 sealed interface DrivingVerdict {
@@ -86,7 +84,7 @@ enum class DriveState {
 }
 
 /**
- * The conservative default: detailed editing, apps in panes and distracting tiles only when Park is verified or the
+ * The conservative default: detailed editing and apps in panes only when Park is verified or the
  * device is off-trip. [state] is read on every check, so a car that starts moving restricts the next edit.
  */
 class ParkGate(private val state: () -> DriveState) : DrivingCheck {
@@ -95,7 +93,6 @@ class ParkGate(private val state: () -> DriveState) : DrivingCheck {
         if (s == DriveState.PARKED_VERIFIED || s == DriveState.OFF_TRIP) return DrivingVerdict.Allowed
         // Known to be moving: lead with the fix. Unknown: say so, and never sound parked or moving.
         val moving = s == DriveState.MOVING
-        val tiles = query.newDistractingTiles.joinToString(" and ")
         return when {
             query.kind == EditKind.DETAILED -> DrivingVerdict.Restricted(
                 if (moving) "Park to edit your layout." else "Can't confirm Park. Editing is off.",
@@ -103,10 +100,6 @@ class ParkGate(private val state: () -> DriveState) : DrivingCheck {
 
             query.newAppPackages.isNotEmpty() -> DrivingVerdict.Restricted(
                 if (moving) "Park to open apps in a window." else "Can't confirm Park. Opening apps is off.",
-            )
-
-            query.newDistractingTiles.isNotEmpty() -> DrivingVerdict.Restricted(
-                if (moving) "Park to see $tiles." else "Can't confirm Park. $tiles can't show yet.",
             )
 
             else -> DrivingVerdict.Allowed

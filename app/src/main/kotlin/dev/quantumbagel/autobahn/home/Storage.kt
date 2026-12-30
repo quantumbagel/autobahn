@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.core.store.InMemoryCarScreenStores
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.store.LoadReport
 import dev.quantumbagel.autobahn.core.store.ScreenStore
+import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import java.io.IOException
 import java.nio.file.Path
 
@@ -30,14 +31,15 @@ data class OpenedStore(
 object Storage {
     /**
      * Opens `:core`'s file store in [directory] (the app's private files). Never throws: a corrupt file is recovered by
-     * the store itself and reported; an unusable directory falls back to memory so Home still opens.
+     * the store itself and reported; an unusable directory falls back to memory so Home still opens. Stored windows of
+     * our own that are not in [tiles] are left out.
      */
-    fun open(directory: Path, clock: Clock, defaults: () -> ScreenDocument): OpenedStore = try {
-        val store = FileScreenStore.open(directory, clock, defaults)
+    fun open(directory: Path, clock: Clock, tiles: TileRegistry, defaults: () -> ScreenDocument): OpenedStore = try {
+        val store = FileScreenStore.open(directory, clock, tiles, defaults)
         val problem = (store.loadReport as? LoadReport.Recovered)?.let {
             StoreProblem.Recovered("${it.problem}. Opened ${it.recoveredFrom} instead.")
         }
-        OpenedStore(store, problem, FileCarScreenStores(directory, clock))
+        OpenedStore(store, problem, FileCarScreenStores(directory, clock, tiles))
     } catch (e: IOException) {
         inMemory(clock, defaults, e)
     } catch (e: RuntimeException) {

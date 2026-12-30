@@ -18,7 +18,6 @@ import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.GearHoldCode
 import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.drive.CarDataPresenter
-import dev.quantumbagel.autobahn.drive.VehicleTileModel
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossDetail
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossReason
 import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
@@ -150,12 +149,9 @@ class SensorChannelWiringTest {
         assertFalse(view.gear.held)
         assertEquals(GearHoldCode.NOT_HELD_MOVEMENT_LOST, view.gear.hold)
         assertNull("a movement sensor failing is not a lost channel", view.gear.sensorsLost)
-        val line = CarDataPresenter.headline(view.gear)
+        val line = CarDataPresenter.lines(view.gear).first()
         assertEquals(CarDataLine.HoldEnded(GearHoldCode.NOT_HELD_MOVEMENT_LOST, view.gear.sentence), line)
         assertTrue((line as CarDataLine.HoldEnded).movementLost)
-        val tile = VehicleTileModel.from(monitor.view(), simulatedSession = false)
-        assertEquals(line, tile.gear!!.carDataHeadline)
-        assertTrue(tile.restricted)
 
         // Speed comes back: the old Park is still not kept until the car reports its gear again.
         clock.advance(500)
@@ -166,7 +162,7 @@ class SensorChannelWiringTest {
         assertTrue(back.decision.restricted)
         assertEquals(
             CarDataLine.HoldEnded(GearHoldCode.NOT_HELD_GEAR_NOT_REESTABLISHED, back.gear.sentence),
-            CarDataPresenter.headline(back.gear),
+            CarDataPresenter.lines(back.gear).first(),
         )
         link.onBatch(SensorBatch(speedE3 = listOf(0), gear = listOf(SensorBatch.GEAR_PARK)), clock.nowMs())
         assertTrue(monitor.recheck().decision is DrivingDecision.VerifiedPark)

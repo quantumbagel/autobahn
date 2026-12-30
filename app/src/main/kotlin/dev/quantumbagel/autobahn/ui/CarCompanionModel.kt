@@ -147,15 +147,13 @@ internal fun companionWords(
 }
 
 /**
- * One window of a preview, as fractions of the window area. [tile] is the id of one of Autobahn's own tiles; for an app
- * or a widget it is null, so a preview cannot say which one it is.
+ * One window of a preview, as fractions of the window area. It cannot say which app it is.
  */
 internal data class WindowShape(
     val x: Float,
     val y: Float,
     val width: Float,
     val height: Float,
-    val tile: String?,
     val empty: Boolean,
 )
 
@@ -175,7 +173,6 @@ internal fun SolvedLayout.geometry(): LayoutGeometry? {
                 y = ((b.y - area.y) / area.height).toFloat(),
                 width = (b.width / area.width).toFloat(),
                 height = (b.height / area.height).toFloat(),
-                tile = (pane.content as? PaneContent.Tile)?.tileId,
                 empty = pane.content == PaneContent.Empty,
             )
         },

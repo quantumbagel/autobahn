@@ -43,7 +43,6 @@ class MusicResume(
     private val last: LastMusic,
     private val browsers: MediaBrowserGateway,
     private val playKey: () -> Unit,
-    private val refreshed: () -> Unit,
     private val label: (String) -> String?,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
@@ -53,16 +52,10 @@ class MusicResume(
     /** Null when a request is still running. */
     suspend fun resume(): ResumeResult? {
         if (!one.tryLock()) return null
-        last.stage = ResumeStage.ASKING
-        refreshed()
-        var result: ResumeResult? = null
         try {
-            return withContext(io) { ask() }.also { result = it }
+            return withContext(io) { ask() }
         } finally {
-            val silent = (result as? ResumeResult.Silent)?.canSee == true
-            last.stage = if (silent) ResumeStage.FAILED else ResumeStage.READY
             one.unlock()
-            refreshed()
         }
     }
 
@@ -71,7 +64,7 @@ class MusicResume(
         val canSee = now.consent == MediaConsent.GRANTED
         now.sessions.firstOrNull { it.playback == Playback.PLAYING }?.let { return ResumeResult.Playing(it.appLabel) }
         val wanted = last.packageName()
-        val active = if (wanted == null) MediaTileModel.pick(now) else now.sessions.firstOrNull { it.packageName == wanted }
+        val active = if (wanted == null) now.current else now.sessions.firstOrNull { it.packageName == wanted }
         if (active != null) {
             if (sessions.send(active.packageName, Transport.PLAY)) heard(active.packageName, null)?.let { return it }
         } else if (wanted != null) {

@@ -75,7 +75,7 @@ sealed interface Sheet {
 
     data object AssistantOff : Sheet
 
-    /** Typing or saying a destination for the Navigation window (text entry: only while `:vehicle` permits it). */
+    /** Typing or saying a destination, "Where to?" (text entry: only while `:vehicle` permits it). */
     data object Destination : Sheet
 
     /**

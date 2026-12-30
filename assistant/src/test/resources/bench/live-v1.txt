@@ -16,7 +16,7 @@ C17 expect named Weekend
 C17 expect rules 1
 # "That one" with two results: asking in words is as good as Autobahn's own question.
 C23 expect tool places_search ok
-C23 expect no-pane tile:places
+C23 expect navigation 0
 
 C19 skip the model is made to hang
 C20 skip the model is made to hang

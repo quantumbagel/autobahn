@@ -240,16 +240,15 @@ internal class WorkflowConversation(
 
     // ------------------------------------------------------------------ names
 
-    /** [name] can already be an app, a tile or a saved layout, perhaps only in part. */
+    /** [name] can already be an app or a saved layout, perhaps only in part. */
     private fun collision(name: String): Boolean = runCatching {
         knownContent(name) || dashboard?.editor?.namedScreens.orEmpty().any { ScreenNames.same(it, name) }
     }.getOrDefault(true)
 
-    /** An app, a tile or a saved layout has the whole [name]. */
+    /** An app or a saved layout has the whole [name]. */
     private fun inUse(name: String): Boolean {
         val wanted = WorkflowBook.spoken(name)
         val others = apps?.installed().orEmpty().map { it.label } +
-                dashboard?.tiles?.all.orEmpty().flatMap { listOf(it.id, it.title) } +
                 dashboard?.editor?.namedScreens.orEmpty()
         return others.any { WorkflowBook.spoken(it) == wanted }
     }
@@ -258,7 +257,7 @@ internal class WorkflowConversation(
         !WorkflowBook.validNewName(name) -> no("Choose a short, distinct name that isn't a command.")
         book.view().any { WorkflowBook.spoken(it.name) == WorkflowBook.spoken(name) } ->
             no("Another workflow has that name. Choose a different one.")
-        inUse(name) -> no("An app, tile or saved layout has that name. Choose a different one.")
+        inUse(name) -> no("An app or saved layout has that name. Choose a different one.")
         else -> null
     }
 

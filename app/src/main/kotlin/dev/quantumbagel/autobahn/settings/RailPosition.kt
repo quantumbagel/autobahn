@@ -88,7 +88,7 @@ internal fun DashboardMiniature(ui: HomeUiState, container: AppContainer) {
                 .graphicsLayer { alpha = 0.6f + 0.4f * settled() }
                 .then(edge),
         ) {
-            DeskPicture(doc, profile, palette, container.environment, scale, time?.time)
+            DeskPicture(doc, profile, palette, container.environment, scale, time)
         }
     }
 }

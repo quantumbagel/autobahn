@@ -205,8 +205,8 @@ Use a debug build unless a step says otherwise, and a provider you have set up y
    - airplane mode during a turn (NETWORK, said briefly)
    - Test tool calling, with streaming on and off
 10. **Search follow-ups.** With places on: "Find two gardens in Test City open Saturday", "Which closes later?", tap the
-    other result, "What are that one's hours on Sunday?", "Put that one beside my trip". The follow-ups should use the
-    list without another search, unknown hours must not win a comparison, and the placed window is a place tile.
+    other result, "What are that one's hours on Sunday?", "Take me to that one". The follow-ups should use the
+    list without another search, unknown hours must not win a comparison, and the route goes to the place that was meant.
 11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
     on a short display and with large text, check that the recording controls and the whole confirmation are reachable
     by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.

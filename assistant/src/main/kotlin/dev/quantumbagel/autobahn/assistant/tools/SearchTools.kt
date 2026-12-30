@@ -28,8 +28,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.dayWord
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
-import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -288,7 +286,6 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
         return ResultItem(
             id = id, kind = "place", fields = fields,
             untrusted = setOf("name", "address", "source", "category"),
-            placeAs = PaneContent.Tile(BuiltInTiles.PLACES, mapOf("place_id" to id)),
         )
     }
 }

@@ -277,7 +277,7 @@ class CarVehicleLink(
     }
 
     /**
-     * A reading that only informs is not coming: the tiles and rules that use it say why instead of waiting. Written
+     * A reading that only informs is not coming: the rules that use it say why instead of waiting. Written
      * to the store alone, so it is neither car data nor evidence about the gear.
      */
     private fun missing(event: SensorChannelEvent.Unavailable, atMs: Long) {

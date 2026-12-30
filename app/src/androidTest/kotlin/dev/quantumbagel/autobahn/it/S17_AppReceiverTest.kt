@@ -9,7 +9,7 @@ import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Opt in with -e receiverApps true on the developer tile layout. Opens real apps but sends them no
+ * Opt in with -e receiverApps true on the developer test layout. Opens real apps but sends them no
  * input. Check the window identity and process, not the contents of a frame or the app's user data.
  */
 @RunWith(AndroidJUnit4::class)
@@ -58,8 +58,8 @@ class S17_AppReceiverTest {
             assumeTrue(original.fullscreen == null && original.layout.panes.all { it.content is PaneContent.Tile })
             assumeTrue(app.car.state.value.phase == CarLinkPhase.NONE)
             val id =
-                original.layout.panes.firstOrNull { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.CLOCK }?.id
-            assumeTrue("requires a clock tile", id != null)
+                original.layout.panes.firstOrNull { (it.content as? PaneContent.Tile)?.tileId == TestTiles.FIRST }?.id
+            assumeTrue("requires the test layout", id != null)
             val pane = checkNotNull(id)
             val content = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
             val bench = Device.developer.bench
@@ -118,7 +118,7 @@ class S17_AppReceiverTest {
                 if (app.car.state.value.phase != CarLinkPhase.NONE || Device.home.appsOnCar) stop()
                 if (Device.home.document?.layout?.content(pane) == content) {
                     app.controller.onIntent(EditIntent.Undo)
-                    Device.await("original tile layout restored") { Device.home.document?.layout == original.layout }
+                    Device.await("original layout restored") { Device.home.document?.layout == original.layout }
                 }
             }
         }

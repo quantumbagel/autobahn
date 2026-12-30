@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.core.importer.InstalledApps
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +57,6 @@ class LayoutSharing(
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher,
     private val editor: () -> ScreenEditor?,
-    private val registry: TileRegistry,
     private val installed: InstalledApps,
     private val kinds: AppKinds,
     private val newRequestId: () -> String,
@@ -78,13 +76,7 @@ class LayoutSharing(
     /** The saved layout [name] as a file, or null when there is none. */
     suspend fun export(name: String): SharedFile? = withContext(worker) {
         val saved = editor()?.namedScreenLayouts?.firstOrNull { ScreenNames.same(it.name, name) } ?: return@withContext null
-        val plain = LayoutFileCodec.plain(saved.layout)
-        val layout = plain.copy(panes = plain.panes.map { pane ->
-            val tile = pane.content as? PaneContent.Tile ?: return@map pane
-            // Only settings the tile itself declares: whatever else is in a config is not for others.
-            val declared = registry[tile.tileId]?.defaultConfig.orEmpty().keys
-            pane.copy(content = tile.copy(config = tile.config.filterKeys { it in declared }))
-        })
+        val layout = LayoutFileCodec.plain(saved.layout)
         val packages = layout.panes.mapNotNull { (it.content as? PaneContent.App)?.packageName }
         val known = packages.mapNotNull { pkg -> kinds.kindOf(pkg)?.let { pkg to it } }.toMap()
         SharedFile(

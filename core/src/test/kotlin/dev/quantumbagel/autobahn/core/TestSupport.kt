@@ -23,7 +23,7 @@ class FakeClock(var now: Long = 1_000_000L) : Clock {
 
 fun id(value: String): PaneId = PaneId(value)
 
-fun tile(tileId: String, config: Map<String, String> = emptyMap()): PaneContent = PaneContent.Tile(tileId, config)
+fun tile(tileId: String): PaneContent = PaneContent.Tile(tileId)
 
 fun app(pkg: String, mode: HostingMode = HostingMode.EMBEDDED, label: String? = null): PaneContent =
     PaneContent.App(pkg, mode, label)

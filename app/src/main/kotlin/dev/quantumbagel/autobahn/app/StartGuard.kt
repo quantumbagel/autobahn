@@ -5,16 +5,13 @@ import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.replace
 import java.io.IOException
 import java.nio.file.Path
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /** A start that has neither settled nor failed yet, by its process. */
 data class RunningStart(val pid: Int, val atMillis: Long)
 
 /**
- * Counts starts that failed in a row, and keeps which tiles were stopped. One small file, read once before anything
- * else is built; without it, or when it cannot be read, Autobahn starts as usual.
+ * Counts starts that failed in a row. One small file, read once before anything else is built; without it, or when it
+ * cannot be read, Autobahn starts as usual.
  *
  * A start fails when the process crashes before [settled]. One that ended without a word (Autobahn hung, or native code
  * crashed) is only known at the next [begin], which asks [endedBadly] about it. After [FAILURES] in a row the start is a
@@ -25,19 +22,10 @@ class StartGuard(
     private val version: String,
     private val files: StoreFiles = StoreFiles.SYSTEM,
 ) {
-    private data class Record(
-        val version: String,
-        val failed: Int = 0,
-        val running: RunningStart? = null,
-        val stopped: Set<String> = emptySet(),
-    )
+    private data class Record(val version: String, val failed: Int = 0, val running: RunningStart? = null)
 
     private var record = Record(version)
     private var over = false
-    private val stoppedFlow = MutableStateFlow<Set<String>>(emptySet())
-
-    /** Tiles that took Autobahn down and are not drawn until the person tries them again. */
-    val stopped: StateFlow<Set<String>> = stoppedFlow.asStateFlow()
 
     /** This start uses the built-in layout and leaves out what may have failed. Decided by [begin]. */
     @Volatile
@@ -51,8 +39,7 @@ class StartGuard(
         val again = last.running?.let { runCatching { endedBadly(it) }.getOrDefault(false) } == true
         // An update may be what repairs it, so it gets its own two tries.
         val failed = if (last.version != version) 0 else last.failed + if (again) 1 else 0
-        record = Record(version, failed, stopped = last.stopped)
-        stoppedFlow.value = last.stopped
+        record = Record(version, failed)
         safe = failed >= FAILURES
         return safe
     }
@@ -86,19 +73,6 @@ class StartGuard(
         return store(record.copy(failed = FAILURES - 1, running = null))
     }
 
-    @Synchronized
-    fun stop(tile: String) = keepStopped(record.stopped + tile)
-
-    /** The person wants the tile back. */
-    @Synchronized
-    fun retry(tile: String) = keepStopped(record.stopped - tile)
-
-    private fun keepStopped(tiles: Set<String>) {
-        if (tiles == record.stopped) return
-        stoppedFlow.value = tiles
-        store(record.copy(stopped = tiles))
-    }
-
     private fun store(next: Record): Boolean {
         record = next
         return try {
@@ -119,7 +93,6 @@ class StartGuard(
         appendLine("version ${r.version}")
         appendLine("failed ${r.failed}")
         r.running?.let { appendLine("running ${it.pid} ${it.atMillis}") }
-        r.stopped.forEach { appendLine("stopped $it") }
     }
 
     private fun decode(text: String): Record {
@@ -130,7 +103,6 @@ class StartGuard(
             when (line.substringBefore(' ')) {
                 "version" -> r = r.copy(version = value)
                 "failed" -> r = r.copy(failed = (value.toIntOrNull() ?: 0).coerceIn(0, MAX_COUNT))
-                "stopped" -> r = r.copy(stopped = r.stopped + value)
                 "running" -> {
                     val pid = value.substringBefore(' ').toIntOrNull()
                     val at = value.substringAfter(' ', "").toLongOrNull()

@@ -74,13 +74,11 @@ import dev.quantumbagel.autobahn.home.ForCar
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.render.tileMark
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.tiles.TileRenderers
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -232,7 +230,7 @@ fun CarCompanion(
                         )
                         val geometry = shown?.geometry
                         val picture: @Composable (Dp) -> Unit = { height ->
-                            if (geometry != null) Figure(shown.name, car, geometry, container.tiles, height)
+                            if (geometry != null) Figure(shown.name, car, geometry, height)
                         }
                         if (wide) {
                             Row(horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP)) {
@@ -504,18 +502,10 @@ private fun layoutDescription(name: String?, car: String): String =
     if (name == null) stringResource(R.string.car_companion_current_for, car)
     else stringResource(R.string.car_companion_layout_for, name, car)
 
-/** The layout's windows, each with its kind: a tile's name, "App" for any app, or that it is empty. */
+/** The layout's windows, each with its kind: "App" for any app, or that it is empty. */
 @Composable
-private fun Figure(name: String?, car: String, geometry: LayoutGeometry, tiles: TileRenderers, maxHeight: Dp) {
-    val kinds = geometry.windows.map { w ->
-        stringResource(
-            when {
-                w.empty -> R.string.pane_empty
-                w.tile != null -> tiles[w.tile].title
-                else -> R.string.car_companion_app
-            },
-        )
-    }
+private fun Figure(name: String?, car: String, geometry: LayoutGeometry, maxHeight: Dp) {
+    val kinds = geometry.windows.map { stringResource(if (it.empty) R.string.pane_empty else R.string.car_companion_app) }
     val description = layoutDescription(name, car) + ": " + kinds.joinToString(", ")
     Box(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
@@ -704,7 +694,7 @@ private fun WindowKind(window: WindowShape, kind: String?, mark: Dp) {
                 maxLines = 1, softWrap = false,
             )
             if (!window.empty) Icon(
-                painterResource(window.tile?.let(::tileMark) ?: R.drawable.ic_apps),
+                painterResource(R.drawable.ic_apps),
                 contentDescription = null, tint = ink,
             )
         },

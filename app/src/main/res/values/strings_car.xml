@@ -140,7 +140,7 @@
     <string name="car_data_rule_within" tools:ignore="PluralsCandidate">Within %1$d seconds</string>
     <string name="car_data_rule_default">Default: %1$d s</string>
 
-    <!-- What the car is sending (also the vehicle tile's line) -->
+    <!-- What the car is sending -->
     <string name="car_data_stopped">No data</string>
     <string name="car_data_lost">%1$s Automations that need Park wait until you reconnect.</string>
     <string name="car_data_no_movement">Your car hasn\'t sent its speed or driving status, so an old Park report isn\'t kept.</string>

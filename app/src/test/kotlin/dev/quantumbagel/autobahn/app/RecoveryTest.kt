@@ -146,47 +146,7 @@ class RecoveryTest {
         Files.write(dir.resolve("starts"), byteArrayOf(-1, 0, 13, 10, 3))
         assertFalse(start().safeStart)
         Files.write(dir.resolve("starts"), "version 1\nfailed lots\nrunning me\nstopped\n".toByteArray())
-        val r = start()
-        assertFalse(r.safeStart)
-        assertEquals(emptySet<String>(), r.tiles.stopped.value)
-    }
-
-    @Test
-    fun theTileBeingDrawnIsStoppedUntilItIsTriedAgain() {
-        val first = start()
-        first.tiles.enter("clock")
-        first.tiles.leave("clock")
-        first.tiles.enter("trip")
-        first.crashed(failure())
-        assertEquals("trip", first.log.read().single().tile)
-
-        val next = start()
-        assertEquals(setOf("trip"), next.tiles.stopped.value)
-        next.tiles.retry("trip")
-        assertEquals(emptySet<String>(), next.tiles.stopped.value)
-        assertEquals(emptySet<String>(), start().tiles.stopped.value)
-    }
-
-    @Test
-    fun aTileIsKnownByItsRendererInTheTraceAndAnotherThreadBlamesNone() {
-        val r = start()
-        r.tiles.owners = mapOf("other" to "com.example.Other", "mine" to FailingRenderer::class.java.name)
-        val e = runCatching { FailingRenderer().paint() }.exceptionOrNull()!!
-        r.pictureFailed(RuntimeException(e))
-        assertEquals(setOf("mine"), r.tiles.stopped.value)
-        assertEquals("mine", r.log.read().single().tile)
-        assertFalse("Autobahn carried on", r.log.read().single().ended)
-
-        r.tiles.enter("clock")
-        r.crashed(failure(), Thread())
-        assertNull(r.log.read().first().tile)
-        assertEquals(setOf("mine"), r.tiles.stopped.value)
-    }
-
-    private class FailingRenderer {
-        fun paint() {
-            listOf(1).forEach { check(it == 2) }
-        }
+        assertFalse(start().safeStart)
     }
 
     @Test
@@ -195,7 +155,7 @@ class RecoveryTest {
         assertNull(layout.theme.wallpaper)
         assertTrue(layout.rail.shortcuts.isEmpty())
         assertTrue(layout.layout.panes.all { it.content is PaneContent.Tile })
-        val registry = TileRegistry.builtIn().with(SafeStart.tile)
+        val registry = TileRegistry.of(listOf(SafeStart.tile {}.definition))
         val fit = FitValidator(registry, LayoutSolver(CompatProfiles.builtIn()))
         assertEquals(emptyList<Any>(), fit.validate(layout, DisplayProfiles.ALL))
         assertTrue(SafeStart.leavesOut(SettingsPage.ASSISTANT) && SafeStart.leavesOut(SettingsPage.APP_WINDOWS))

@@ -161,7 +161,7 @@ class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, priva
     }
 }
 
-/** The player the playback keys go to: the app of [media] that plays, else the one [last] on the music tile. */
+/** The player the playback keys go to: the app of [media] that plays, else the one [last] on the edge. */
 class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatalogPort) : PlayerPort {
     var last: String? = null
     var access = true

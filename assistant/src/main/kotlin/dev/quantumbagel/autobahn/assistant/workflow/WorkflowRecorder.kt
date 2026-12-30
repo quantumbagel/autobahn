@@ -137,8 +137,6 @@ internal class WorkflowRecorder {
         val target = reference(content.content) ?: return null
         val showing = screen.panes.filter { reference(it.content) == target }.map { it.id }
         if (showing != listOfNotNull(content.existingPane)) return null
-        // A new tile set up in its own way is more than its id says.
-        if (showing.isEmpty() && (content.content as? PaneContent.Tile)?.config?.isNotEmpty() == true) return null
         val side = args.string("side")?.lowercase()
         if (side != null && Side.entries.none { it.name.lowercase() == side }) return null
 

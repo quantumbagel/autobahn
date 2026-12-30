@@ -2,62 +2,39 @@
 
 # Extending Autobahn
 
-How to add a tile, a signal, a theme or an assistant tool, and the tests that check you didn't have to edit the shell or the
+How to add a signal, a theme or an assistant tool, and the tests that check you didn't have to edit the shell or the
 assistant's session and prompt. There's no general plugin runtime: an extension is a small class or one registry entry.
+
+An extension can't add a window. Windows are apps ([decision](../DECISIONS.md#dashboard)), so write an Android app for that.
 
 ## A feature in the app: one `AutobahnExtension`
 
-Put your feature in its own package as one `AutobahnExtension`. It can hold `:core` tile definitions, an app renderer for
-each, `:vehicle` signal descriptors and `:assistant` tools. Then add it to `Extensions.ALL`; that's the only registration.
-`examples/tirepressure` is a working example.
+Put your feature in its own package as one `AutobahnExtension`. It can hold `:vehicle` signal descriptors and `:assistant`
+tools. Then add it to `Extensions.ALL`; that's the only registration. The list is empty now.
+[TirePressureExample](../app/src/test/kotlin/dev/quantumbagel/autobahn/examples/tirepressure/TirePressureExample.kt), a signal and
+a tool that reads it, is a working example that lives with the tests.
 
-`AppContainer` builds `tileRegistry`, `signalRegistry` and `tiles` through `Extensions.tiles`, `.signals` and `.renderers`,
-and passes `Extensions.tools(...)` to the assistant host, which hands them to `AssistantDeps.extraTools`. Fit checks, the
-driving check, hit-testing and the assistant's tool gate then apply to your extension as they do to built-ins.
-`AssistantDeps` refuses an extra tool whose name collides with a built-in one, and `Extensions.renderers` refuses a tile
-without its renderer.
+`AppContainer` builds `signalRegistry` through `Extensions.signals` and passes `Extensions.tools(...)` to the assistant host,
+which hands them to `AssistantDeps.extraTools`. The assistant's tool gate then applies to your extension as it does to
+built-ins. `AssistantDeps` refuses an extra tool whose name collides with a built-in one.
 
 `ExtensionWiringTest` (`:app`) covers this:
 
-- `theAppListsTheExampleAndItsRegistrationAloneAddsTileRendererSignalAndTool`
-- `theNewTileIsPlacedFitCheckedAndTappedByCoreAndItsSignalFlowsThroughVehicle`
-- `anExtensionTileWithoutItsRendererIsRefusedSoNothingAppearsAsUnknown`
+- `itsRegistrationAloneAddsSignalAndTool`
+- `itsSignalFlowsThroughVehicle`
 - `theShellTheSolverTheEditPipelineAndThePromptBuilderNeverNameTheExample`
 
-The last one reads the source of the app's Home controller, intents, UI state, renderer, Home and car screens, container,
-assistant host and renderer registry; `:core`'s solver, fit validator, headless dashboard and every file of its edit
-pipeline; and `:assistant`'s prompt builder. It fails if any of them names the example.
+The last one reads the source of the app's Home controller, intents, UI state, renderer, Home and car screens, container and
+assistant host; `:core`'s solver, fit validator, headless dashboard and every file of its edit pipeline; and `:assistant`'s
+prompt builder. It fails if any of them names the example.
 
 The sections below cover each part at the library level.
 
 | You add | Where it is registered | Test that nothing else changes |
 | --- | --- | --- |
-| A tile | `TileRegistry` (`:core`) and its renderer, both through `Extensions.ALL` | `app/.../extensions/ExtensionWiringTest.kt` |
 | A signal | `SignalRegistry` (`:vehicle`), through `Extensions.ALL` in the app | `app/.../extensions/ExtensionWiringTest.kt` |
 | A theme | Not an extension point yet; [see below](#a-theme) | None |
 | An assistant tool | `ToolRegistry` (`:assistant`); in the app, `AssistantDeps.extraTools` | `assistant/.../unit/ExtensibilityTest.kt`, with `assistant/.../examples/TripCostTool.kt` |
-
-## A tile
-
-A tile is Autobahn's own content in a pane. A `TileDefinition` in `:core` sets its size and what a tap does.
-
-1. Implement `TileDefinition` (`core/src/main/kotlin/dev/quantumbagel/autobahn/core/tile/TileRegistry.kt`): `id`
-   (unique), `title`, `minSize` in dp, `distracting`, `defaultConfig` and optionally `onTap`. Use `SimpleTile` if
-   it doesn't respond to taps.
-2. Register it where the host builds its registry: `TileRegistry.builtIn().with(MyTile())`. In `:app`, put it in an
-   `AutobahnExtension`'s `tiles` and list the extension in `Extensions.ALL`.
-3. Give `:app` a `TileRenderer` for the id, from the same extension's `renderers`. Without one, the
-   tile is refused when the container is built.
-
-The solver, `FitValidator`, the driving check, the edit pipeline and `HeadlessDashboard` all read the registry, so they pick
-up the tile unchanged.
-
-If your tile has options, store the choice in its `config` and describe it in the renderer: return true from `configurable`,
-and have `settings()` list each config key with its values in words. The picker then asks before placing the tile, and the
-window's menu offers **Tile settings**, on both the phone and the car.
-
-**Tests.** In `:app`, `ExtensionWiringTest` registers the tire-pressure renderer through `Extensions.renderers` and checks that it's
-ready.
 
 ## A signal
 
@@ -76,9 +53,8 @@ the Automations page all take it. The store, the expression language (`ExprNames
 and the timeline parser read the registry too, so they pick up the signal. Safety-relevant signals can't have a freshness
 window over 5 s.
 
-To feed the signal, call `DrivingMonitor.onSample`. Whoever wires the provider decides whether that source is `trusted`. The
-Vehicle tile can show any registered signal through its `reading` setting, which the picker and the window's menu offer
-under the descriptor's own label. Replay fixtures use the
+To feed the signal, call `DrivingMonitor.onSample`. Whoever wires the provider decides whether that source is `trusted`.
+Automations can use any registered signal, and their editor offers it under the descriptor's own label. Replay fixtures use the
 [timeline format](../vehicle/README.md#fixture-format-srctestresourcestimelinestimeline), with synthetic data only.
 
 **Tests.** `ExtensionWiringTest` in `:app` registers the example's signal and follows it through `:vehicle`.
@@ -96,7 +72,7 @@ scale). The rest is in `:app`'s `theme/ThemeResolver.kt`:
   `@SerialName`. That changes the stored document, so work out the migration first.
   Check the palette's text contrast yourself (4.5:1).
 
-Palettes could become registry entries like tiles and signals, but that hasn't been built.
+Palettes could become registry entries like signals, but that hasn't been built.
 
 ## An assistant tool
 

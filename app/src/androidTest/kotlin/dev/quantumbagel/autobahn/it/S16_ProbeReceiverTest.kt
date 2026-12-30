@@ -10,7 +10,7 @@ import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.link.message.SensorBatch
@@ -24,7 +24,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Opt in with -e probeReceiver true on the developer tile layout, after turning on App windows. */
+/** Opt in with -e probeReceiver true on the developer test layout, after turning on App windows. */
 @RunWith(AndroidJUnit4::class)
 class S16_ProbeReceiverTest {
     private fun probeState(pid: String): Map<String, Int> {
@@ -63,7 +63,7 @@ class S16_ProbeReceiverTest {
             val original = Device.home.document!!
             assumeTrue(original.fullscreen == null && original.layout.panes.all { it.content is PaneContent.Tile })
             assumeTrue(app.car.state.value.phase == CarLinkPhase.NONE)
-            val id = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
+            val id = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
             val probe = PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe")
 
             val bench = Device.developer.bench

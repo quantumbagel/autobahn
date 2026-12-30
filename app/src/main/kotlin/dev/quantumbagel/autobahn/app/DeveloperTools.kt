@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.app
 
 import androidx.compose.runtime.Composable
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -26,11 +27,10 @@ interface DeveloperTools {
     val realAutomationsWhileSimulated: Boolean get() = false
 
     /**
-     * True while the automated acceptance tests drive this (debug) build: a fresh install and Reset then give the test
-     * layout (clock, counter, vehicle) the tests tap, instead of the starter layout a person gets. Never true in a
-     * release build, which has no implementation of this interface.
+     * What a fresh install and Reset give while the automated acceptance tests drive this (debug) build: windows the
+     * tests can press. Null for what a person gets, as always in a release build.
      */
-    val testLayoutDefault: Boolean get() = false
+    val testLayout: ScreenDocument? get() = null
 
     /** The Developer settings page. */
     @Composable

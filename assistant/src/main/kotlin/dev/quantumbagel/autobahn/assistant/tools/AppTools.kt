@@ -208,7 +208,7 @@ private fun item(it: MediaItem, packageName: String) = ResultItem(
 
 /**
  * Play, pause, skip and queue in one app, as separate explicit calls. Without an app they go to [player], the way the
- * wheel's playback keys and an automation's `play_music` do: the player on the music tile, else the last one. Starting
+ * wheel's playback keys and an automation's `play_music` do: the player on the edge, else the last one. Starting
  * playback the person did not ask for needs confirmation; the observed playback state before and after is reported.
  */
 class MediaControlTool(private val media: MediaCatalogPort, private val player: PlayerPort? = null) : Tool {

@@ -702,7 +702,7 @@ private fun ParkSettings(container: AppContainer, gear: MutableState<GearDeliver
     )
 }
 
-/** What the connected car shares, behind one row: tiles and automations have nothing else to show. */
+/** What the connected car shares, behind one row: automations have nothing else to go by. */
 @Composable
 private fun CarOffers(container: AppContainer, status: CarStatus) {
     val source by container.carSources.collectAsState()

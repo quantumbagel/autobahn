@@ -49,7 +49,7 @@ data class ScreenSnapshot(val live: ScreenDocument, val saved: ScreenDocument, v
  *    [Stage.REVISION] when the base revision is stale, since the caller was looking at another screen);
  * 2. **capability**: every content the edit introduces must be supported by [capability] (and tiles must exist), except
  *    an app in a layout that is brought back whole ([EditOp.keepsMissingApps]), which keeps its window;
- * 3. **driving**: [driving] decides from the edit's [EditKind], new apps and new Park-only tiles;
+ * 3. **driving**: [driving] decides from the edit's [EditKind] and new apps;
  * 4. **fit**: document rules and fit on every display in [fitProfiles]; only problems the live screen does not already
  *    have reject the edit, so a screen that stopped fitting (a smaller car) can still be repaired step by step. While a
  *    window is minimized the screen is judged with it back in its place too, so restoring it always fits;
@@ -97,7 +97,7 @@ class ScreenEditor(
     private val capability: CapabilityCheck = CapabilityCheck.OWN_CONTENT_ONLY,
     private val fitProfiles: () -> List<DisplayProfile> = { listOf(activeProfile()) },
     compat: CompatProfiles = CompatProfiles.builtIn(),
-    private val defaults: () -> ScreenDocument = { DefaultScreens.standard() },
+    private val defaults: () -> ScreenDocument = { DefaultScreens.empty() },
     /**
      * The theme this screen has, when it is not its own: a car's display looks like the phone ([DisplayScreens]). No edit
      * here changes it, Undo included. Null: this screen has its own.
@@ -111,7 +111,7 @@ class ScreenEditor(
     internal var committed: ((op: EditOp, namesBefore: List<String>) -> Unit)? = null
     private val solver = LayoutSolver(compat)
     private val fit = FitValidator(registry, solver)
-    private val planner = EditPlanner(registry, solver, fit)
+    private val planner = EditPlanner(solver, fit)
 
     private var state: StoreState = store.read()
     private var temp: ScreenDocument? = null
@@ -396,8 +396,6 @@ class ScreenEditor(
             newAppPackages = appearing.filterIsInstance<PaneContent.App>().filter { it.mode != HostingMode.SHORTCUT }
                 .map { it.packageName } +
                     appearing.filterIsInstance<PaneContent.Widget>().map { it.provider.packageName },
-            newDistractingTiles = appearing.filterIsInstance<PaneContent.Tile>()
-                .mapNotNull { t -> registry[t.tileId]?.takeIf { it.distracting }?.title },
         )
         (driving.check(query) as? DrivingVerdict.Restricted)?.let { return reject(request, Stage.DRIVING, it.reason) }
 

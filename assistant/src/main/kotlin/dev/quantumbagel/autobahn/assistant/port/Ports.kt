@@ -160,7 +160,7 @@ interface MediaCatalogPort {
     suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse
 }
 
-/** The player the person's own playback keys are for: the one on the music tile, or with none active the last one. */
+/** The player the person's own playback keys are for: the one on the edge, or with none active the last one. */
 interface PlayerPort {
     /** Null while no player is active, or its state may not be read. */
     suspend fun current(): Player?

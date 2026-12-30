@@ -15,7 +15,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TapEffect
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.message.TouchAction
 import dev.quantumbagel.autobahn.link.secure.IdentityImporter
@@ -126,9 +126,9 @@ object SyntheticEncoder {
 /** Autobahn's counter screen: two counters and a clock side by side (pane ids a, b, c), default rail. */
 fun counterScreen(): ScreenDocument {
     val panes = listOf(
-        Pane(PaneId("a"), PaneContent.Tile("counter", emptyMap())),
-        Pane(PaneId("b"), PaneContent.Tile("counter", emptyMap())),
-        Pane(PaneId("c"), PaneContent.Tile("clock", emptyMap())),
+        Pane(PaneId("a"), PaneContent.Tile("counter")),
+        Pane(PaneId("b"), PaneContent.Tile("counter")),
+        Pane(PaneId("c"), PaneContent.Tile("clock")),
     )
     return ScreenDocument(
         revision = 1,
@@ -144,7 +144,7 @@ fun counterScreen(): ScreenDocument {
  */
 class DashboardPhone(private val session: CarSession, private val timeline: LinkTimeline) {
     val counters = CounterState()
-    private val registry = TileRegistry.builtIn(counters)
+    private val registry = TestTiles.registry(counters)
     private val document = counterScreen()
     var dashboard: HeadlessDashboard? = null
         private set

@@ -83,7 +83,7 @@ class S8_SavedLayoutsAndSetsTest {
         Device.await("and back") { layout == saved }
         Device.openApps()
         // Both sets have the same three windows. The one on screen says so besides.
-        val picture = Device.awaitStill(Device.string(R.string.sets_more, Device.string(R.string.tile_clock), 2))
+        val picture = Device.awaitStill(Device.string(R.string.sets_more, Device.string(R.string.test_tile_first), 2))
         Device.tap(picture.exactCenterX(), picture.exactCenterY())
         Device.await("the other set, from its picture") { layout == plain }
         Device.awaitDashboard()

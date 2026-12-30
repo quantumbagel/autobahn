@@ -2,9 +2,6 @@
 package dev.quantumbagel.autobahn.places
 
 import dev.quantumbagel.autobahn.app.InternalProblems
-import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.home.HomeUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -132,14 +129,5 @@ internal class RouteAhead(private val scope: CoroutineScope) {
     companion object {
         /** Map apps post at least every few hundred metres. Silent this long, the turn may be behind. */
         const val STALE_MS: Long = 180_000
-    }
-}
-
-/** Whether the Navigation tile is on screen, where it asks its own questions. */
-internal fun placesTileShown(ui: HomeUiState): Boolean {
-    val layout = ui.document?.layout ?: return false
-    return layout.panes.any {
-        (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.PLACES && !layout.isMinimized(it.id) &&
-                (ui.document.fullscreen == null || ui.document.fullscreen == it.id)
     }
 }

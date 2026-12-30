@@ -5,7 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.it.Device.observe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -16,9 +15,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
 
-private val TRIP = PaneContent.Tile(BuiltInTiles.TRIP)
-
-private val ScreenLayout.hasTrip: Boolean get() = panes.any { (it.content as? PaneContent.Tile)?.tileId == TRIP.tileId }
+private val ScreenLayout.hasClock: Boolean get() = panes.any { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
 
 /**
  * Scenario 2, by touch: open a window from Apps, Undo, open it again, resize by dragging a line, save as a named layout;
@@ -37,17 +34,16 @@ class S2_EditRoundTripTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         val start = Device.home.document!!
 
-        // Apps, then one of the tiles there. The edge takes it back while its Undo is there.
-        val trip = Device.string(R.string.tile_trip)
-        Device.openFromApps(TRIP, trip)
-        Device.await("Trip in a window") { Device.home.document!!.layout.hasTrip }
+        // Apps, then one of them. The edge takes it back while its Undo is there.
+        Device.openFromApps(Device.clock, Device.CLOCK_LABEL)
+        Device.await("Clock in a window") { Device.home.document!!.layout.hasClock }
         assertNotEquals(start.layout, Device.home.document!!.layout)
         Device.tapUndo(activity)
         Device.await("undone") { Device.home.document!!.layout == start.layout }
         observe(name, "after undo equals before opening", true)
 
-        Device.openFromApps(TRIP, trip)
-        Device.await("Trip in a window again") { Device.home.document!!.layout.hasTrip }
+        Device.openFromApps(Device.clock, Device.CLOCK_LABEL)
+        Device.await("Clock in a window again") { Device.home.document!!.layout.hasClock }
         observe(name, "after opening", Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" })
         Device.screenshot("s2-opened", activity)
 
@@ -119,7 +115,7 @@ class S2b_RestoredAfterForceStopTest {
         assertEquals(expected, doc.layout.toString())
         assertEquals("Trip", doc.activeScreen)
         assertTrue("Trip" in Device.home.namedScreens)
-        assertTrue("the window that was opened is there", doc.layout.hasTrip)
+        assertTrue("the window that was opened is there", doc.layout.hasClock)
         scenario.close()
     }
 }

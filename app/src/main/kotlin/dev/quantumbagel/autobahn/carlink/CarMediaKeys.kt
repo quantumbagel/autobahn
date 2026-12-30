@@ -5,11 +5,10 @@ import android.content.res.Resources
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.input.MediaKey
 import dev.quantumbagel.autobahn.media.MediaConsent
-import dev.quantumbagel.autobahn.media.MediaControl
 import dev.quantumbagel.autobahn.media.MediaSession
 import dev.quantumbagel.autobahn.media.MediaSessionsPort
 import dev.quantumbagel.autobahn.media.MediaSnapshot
-import dev.quantumbagel.autobahn.media.MediaTileModel
+import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.ResumeResult
 import dev.quantumbagel.autobahn.media.Transport
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,8 +39,7 @@ sealed interface MediaKeyResult {
 }
 
 /**
- * The steering wheel's playback keys on the media session the music tile shows, through the tile's own port and rules.
- * With no tile on screen that is the session a tile would show. The session's state is read again for each press, so
+ * The steering wheel's playback keys on the media session the edge shows. The session's state is read again for each press, so
  * play/pause turns what is true now, not up to a second ago. With no player active, play goes to [resume] and waits for
  * what came of it. [worker] must run one press at a time, in order; a press during that wait goes ahead.
  */
@@ -67,8 +65,8 @@ class CarMediaKeys(
     }
 
     private fun choose(now: MediaSnapshot): MediaSession? {
-        val onTile = shown()?.let(MediaTileModel::pick)?.packageName
-        return now.sessions.firstOrNull { it.packageName == onTile } ?: MediaTileModel.pick(now)
+        val onEdge = shown()?.current?.packageName
+        return now.sessions.firstOrNull { it.packageName == onEdge } ?: now.current
     }
 
     internal suspend fun act(key: MediaKey): MediaKeyResult {
@@ -83,9 +81,9 @@ class CarMediaKeys(
         val transport = when (key) {
             MediaKey.PLAY -> Transport.PLAY.takeIf { session.canPlayPause }
             MediaKey.PAUSE -> Transport.PAUSE.takeIf { session.canPlayPause }
-            MediaKey.PLAY_PAUSE -> MediaTileModel.transportFor(MediaControl.PLAY_PAUSE, session)
-            MediaKey.NEXT -> MediaTileModel.transportFor(MediaControl.NEXT, session)
-            MediaKey.PREVIOUS -> MediaTileModel.transportFor(MediaControl.PREVIOUS, session)
+            MediaKey.PLAY_PAUSE -> (if (session.playback == Playback.PLAYING) Transport.PAUSE else Transport.PLAY).takeIf { session.canPlayPause }
+            MediaKey.NEXT -> Transport.NEXT.takeIf { session.canNext }
+            MediaKey.PREVIOUS -> Transport.PREVIOUS.takeIf { session.canPrevious }
         }
         if (transport == null || !port.send(session.packageName, transport)) return MediaKeyResult.Declined(session.appLabel)
         refreshed()

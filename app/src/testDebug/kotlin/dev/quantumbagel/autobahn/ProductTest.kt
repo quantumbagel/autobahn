@@ -21,7 +21,7 @@ import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -152,7 +152,7 @@ private const val MUSIC = "com.example.music"
 private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPreferenceStore) {
     val home = HomeFixture(
         scope,
-        openStore = { Storage.open(dir.resolve("screens"), Clock { 1_000L }, { DefaultScreens.builtIn() }) },
+        openStore = { Storage.open(dir.resolve("screens"), Clock { 1_000L }, TestTiles.registry(), TestTiles::screen) },
         appWindowsOn = true,
     )
     val model = ScriptedModel()

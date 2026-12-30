@@ -1026,13 +1026,12 @@ model say Riverbend and Orchid Terrace are open Saturday.
 user Which closes later?
 model places_compare {"by":"closes_latest"}
 model say Orchid Terrace.
-user Put that one beside my trip.
-model layout_place {"content":"that one","beside":"my trip"}
-model say Placed.
+user Take me to that one.
+model navigate {"destination":"that one"}
+model say On the way.
 expect items places_search place:cmh-riverbend,place:cmh-orchid
 expect fact places_search hours_unknown_ids ["place:cmh-prairie"]
-expect config tile:places place_id place:cmh-orchid
-expect beside tile:trip tile:places
+expect went-to place:cmh-orchid
 end
 
 task C06
@@ -1046,11 +1045,11 @@ user which closes later
 model places_compare {"by":"closes_latest"}
 model say Orchid Terrace.
 tap result 1
-user put that one beside my trip
-model layout_place {"content":"that one","beside":"trip"}
-model say Placed the one you tapped.
+user take me to that one
+model navigate {"destination":"that one"}
+model say On the way to the one you tapped.
 expect selected place:cmh-riverbend
-expect config tile:places place_id place:cmh-riverbend
+expect went-to place:cmh-riverbend
 end
 
 task C07
@@ -1064,12 +1063,12 @@ model say Two are open.
 user which one closes later?
 model places_compare {"by":"closes_latest"}
 model say Cedar Lantern.
-user put the other one beside the trip
-model layout_place {"content":"the other one","beside":"trip"}
-model say Placed Wren Hill.
+user take me to the other one
+model navigate {"destination":"the other one"}
+model say On the way to Wren Hill.
 expect fact places_search open_on sunday
 expect fact places_compare winner_id place:day-cedar
-expect config tile:places place_id place:day-wren
+expect went-to place:day-wren
 end
 
 task C08
@@ -1205,10 +1204,10 @@ category combined
 support supported
 screen tile:trip
 drive moving
-user find gardens in Columbus and put the first one beside the trip
+user find gardens in Columbus and put Tunes beside the trip
 model places_search {"query":"botanical gardens","near":"Columbus"}
-model layout_place {"content":"first","beside":"trip"}
-model say The first one is beside the trip.
+model layout_place {"content":"app:com.example.tunes","beside":"trip"}
+model say Tunes is beside the trip.
 expect tool places_search ok
 expect tool layout_place ok
 expect panes 2
@@ -1268,10 +1267,10 @@ screen tile:trip
 user gardens in Columbus open Saturday
 model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday"}
 model say Two gardens.
-user put that one beside the trip
-model layout_place {"content":"that one","beside":"trip"}
+user take me to that one
+model navigate {"destination":"that one"}
 expect status clarification
-expect no-pane tile:places
+expect navigation 0
 end
 
 task C24

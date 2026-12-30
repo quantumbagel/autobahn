@@ -231,6 +231,7 @@ class WorkflowBook(private val store: WorkflowStore = InMemoryWorkflowStore()) {
         private fun app(reference: String) = reference.length <= MAX_REFERENCE && reference.startsWith("app:") &&
             ScreenLimits.PACKAGE_NAME.matches(reference.removePrefix("app:"))
 
+        /** A widget of an earlier version. The workflow still loads, and says that it is gone when it is asked for. */
         private fun tile(reference: String) = reference.length <= MAX_REFERENCE && reference.startsWith("tile:") &&
             ScreenLimits.TILE_ID.matches(reference.removePrefix("tile:"))
 

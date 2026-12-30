@@ -94,7 +94,7 @@ A car certificate and key don't help with any of this. They identify Autobahn to
 
 None of these replaces a real app window:
 
-- **Autobahn's own tiles**, drawn on its own surface or on a virtual display for the car. Works (emulator).
+- **Something Autobahn draws itself**, on its own surface or on a virtual display for the car. Works (emulator).
 - **An app that cooperates.** It draws into a `SurfaceControlViewHost` that Autobahn places in a pane. With the probe,
   drawing, resizing and touch work (emulator), but the keyboard doesn't.
 - **App widgets**, once you approve each one in Android's dialog. Showing and tapping one hasn't been tried.

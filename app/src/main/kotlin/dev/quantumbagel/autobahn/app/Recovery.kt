@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * What Autobahn does about its own failures, all of it on the phone: a small record of each ([log]), a safe start after
- * two failed ones ([safeStart]), and tiles that stay stopped once they took it down ([tiles]).
+ * What Autobahn does about its own failures, all of it on the phone: a small record of each ([log]) and a safe start
+ * after two failed ones ([safeStart]).
  */
 class Recovery(
     val starts: StartGuard,
@@ -22,8 +22,6 @@ class Recovery(
     private val version: String,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    val tiles: TileGuard = TileGuard(starts)
-
     /** Decided before anything is built and the same for as long as the process lives. */
     val safeStart: Boolean get() = starts.safe
 
@@ -31,24 +29,20 @@ class Recovery(
     private val drawn = MutableStateFlow(false)
 
     /** The process is ending with [e]. Keeps the record and counts the start; must not throw. */
-    fun crashed(e: Throwable, thread: Thread = Thread.currentThread()) {
+    fun crashed(e: Throwable) {
         runCatching { starts.crashed() }
-        val tile = runCatching { tiles.blame(e, thread) }.getOrNull()
-        runCatching { log.add(CrashRecord.of(e, now(), version, ended = true, tile = tile)) }
+        runCatching { log.add(CrashRecord.of(e, now(), version, ended = true)) }
     }
 
     /** Autobahn carries on after [e]. The same kind is kept once in [REPEAT_MS], so one that repeats fills nothing. */
-    fun carriedOn(e: Throwable, tile: String? = null) {
-        val record = CrashRecord.of(e, now(), version, ended = false, tile = tile)
+    fun carriedOn(e: Throwable) {
+        val record = CrashRecord.of(e, now(), version, ended = false)
         val key = record.kinds.first() + record.frames.firstOrNull().orEmpty()
         val last = written[key]
         if (last != null && record.atMillis - last < REPEAT_MS) return
         written[key] = record.atMillis
         log.add(record)
     }
-
-    /** The car's picture failed and is drawn again; a tile that did it is stopped first. */
-    fun pictureFailed(e: Throwable) = carriedOn(e, tiles.blame(e))
 
     /** Home was drawn: the start is good once it has lasted a moment. */
     fun homeDrawn() {
@@ -66,7 +60,7 @@ class Recovery(
     fun install() {
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
-            crashed(e, thread)
+            crashed(e)
             if (before != null) before.uncaughtException(thread, e) else Process.killProcess(Process.myPid())
         }
     }

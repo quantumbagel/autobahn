@@ -11,14 +11,15 @@ screen and _whether_ a change may happen. Run its tests with `./gradlew --offlin
 
 Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/).
 [Local tests](src/test/kotlin/dev/quantumbagel/autobahn/core/) cover layout compatibility, editing and persistence.
-The permissive gates in [src/testFixtures/](src/testFixtures/) are for tests only.
+[src/testFixtures/](src/testFixtures/) has the permissive gates and `TestTiles`, windows for tests that need no app. Both are
+for tests only.
 
 | Package | Main types | Role |
 | --- | --- | --- |
 | `screen` | `ScreenDocument`, `ScreenLayout`, `LayoutNode`, `Pane`, `PaneId`, `PaneContent`, `HostingMode`, `RailConfig`, `ThemeRef`, `ScreenCodec`, `ScreenRules` | The versioned, typed, JSON document (schema 1). Panes have ids independent of position. |
 | `geometry` | `DisplayProfile`, `DisplayProfiles`, `LayoutSolver`, `SolvedLayout`, `HitTarget`, `FitValidator`, `PaneMinimums` | Document + display → rects in dp and px, hit-testing, fit problems in words. |
 | `compat` | `CompatProfiles`, `CompatProfile` (the built-in table is code: `CompatProfiles.builtIn()` reads nothing) | Per-app quirks as data, applied only by the solver: surface insets and density (`SurfaceQuirks.adjust`) and a preferred width beside companions (`LayoutSolver.pairedWeights`, which the add-pane edit writes into the weights of every row the new pane lands in, wherever the app sits in it). |
-| `tile` | `TileRegistry`, `TileDefinition`, `CounterTile`, `CounterState` | Autobahn's own tiles: size, Park-only flag, default config, tap handler. |
+| `tile` | `TileRegistry`, `TileDefinition` | Windows Autobahn draws itself: size and tap handler. The app has one, the notice of a safe start. |
 | `pane` | `PaneRuntime`, `PaneState`, `Generation`, `ContentIdentity`, `InputPermit` | Per-pane runtime state machine. |
 | `edit` | `ScreenEditor` (with `snapshots`/`liveDocument`/`savedDocument`), `EditRequest`, `EditOp`, `EditResult`, `EditOutcome`, `CapabilityCheck`, `DrivingCheck`, `ParkGate` | The one edit path. |
 | `store` | `ScreenStore`, `InMemoryScreenStore`, `FileScreenStore`, `StoreRules` | Saved revisions, named screens, atomic file writes, corruption recovery. |
@@ -50,9 +51,9 @@ temporary)`. The stages run in this order, and the first failure returns `EditRe
    content. `:app` passes its own check. Edits that bring back a whole layout (`EditOp.keepsMissingApps`: `SwitchTo`,
    `Undo`, `RestoreRevision`, and an import's `ReplaceScreen`) keep the windows and pins of apps that can't run here now.
    The host shows why and offers a way on.
-3. **DRIVING** — `DrivingCheck` gets the `EditKind` (SIMPLE / DETAILED), new app packages and new Park-only tiles.
+3. **DRIVING** — `DrivingCheck` gets the `EditKind` (SIMPLE / DETAILED), and new app packages.
    The default gate, `ParkGate`, allows everything when Park is verified or off-trip. Otherwise it allows only SIMPLE edits
-   that add no app, widget or distracting tile. `UNKNOWN` drive state counts as moving.
+   that add no app or widget. `UNKNOWN` drive state counts as moving.
 
    `DrivingCheck` has no default and no allow-all implementation in `src/main`. The tests' `DrivingCheck.UNRESTRICTED` and
    `CapabilityCheck.ANY` live in `:core`'s test fixtures (`src/testFixtures`). `NoAllowAllGateInMainTest` reads every
@@ -192,7 +193,7 @@ fun drivingCheck(monitor: () -> DrivingMonitor) = DrivingCheck { q ->
 ```
 
 This example isn't compiled in `:core`, which can't see `:vehicle`. `ParkGate { DriveState }` is still the conservative
-default that also looks at new apps and distracting tiles.
+default that also looks at new apps.
 
 ## Sets (`screen.AppSets`, `arrange.Arranger`)
 
@@ -220,7 +221,7 @@ Width alone (`DisplayProfile.sizeClass`, unchanged) can't tell the 800 × 480 dp
   `DockPosition.defaultFor(shape, driverOnRight)`. On landscape that's the driver's side: the left, or the right when the
   car sets `DisplayProfile.driverOnRight`. **On portrait it's the bottom.** With `autoDock` off, the rail is at `dock` on
   every display. `SetDockPosition` makes that explicit choice; `UseDefaultDock` goes back to automatic.
-  `DefaultScreens.builtIn` starts automatic.
+  `DefaultScreens.empty` starts automatic.
 - **Rail slots.** Status (`RailLayout.clockDp`) is the first slot, and Back and Home are the last two. They never move.
   Shortcuts are centered between them. A short rail shows fewer shortcuts, but the document keeps them all;
   `FitValidator` reports `RAIL_CROWDED` when more than one is left out. Status belongs to the host and hit-tests as
@@ -271,37 +272,26 @@ focused or full-screen pane. A shortcut or mirror has its own `ContentIdentity`,
 
 ## Storage
 
-`FileScreenStore.open(dir, clock, default)` keeps one `screens.json` (format 1) with the retained history and named
+`FileScreenStore.open(dir, clock, tiles, default)` keeps one `screens.json` (format 1) with the retained history and named
 screens. A commit writes `screens.json.tmp`, forces it to disk, copies the old file to `screens.json.bak` and renames
 atomically. If the main file can't be read, it's moved to `screens.json.corrupt-<millis>` (never deleted) and the backup, or
 the default, is used. `loadReport` tells you when that happened. Temporary changes are never stored.
+
+**Widgets of earlier versions.** Until 2026-12-29 Autobahn had widgets of its own, stored as `tile` content. Reading a document
+drops every tile that is not in the `tiles` given ([`withoutTiles`](src/main/kotlin/dev/quantumbagel/autobahn/core/screen/AppSets.kt)):
+the other windows take its room, a set that held nothing else is gone, and the last such set is then an empty one. A saved layout of
+nothing but widgets is gone too, and Undo passes over a step that has nothing left to undo. The format is still 1, and the file itself
+changes with the next save. This is only for tiles: a missing app keeps its window.
 
 **More than the first limits.** Builds before 2026-12-24 refuse a whole file if it has more than four windows or pins. So a
 larger layout is written in a form they accept, with the first four windows on screen and the full layout beside it in
 `whole`. Extra pins go in `moreShortcuts` and extra minimized windows in `alsoMinimized` (`StoredForms.kt`). An older build
 opens the four and, **once it saves, keeps only those**. A file within the old limits is written as before.
 
-## Default screens
+## Default screen
 
-`DefaultScreens.builtIn(available = BuiltInTiles.BUILT)` uses only tiles that are built (clock, counter, vehicle) and listed
-in `available`, so pass the ids your host really renders. With none, you get one empty pane. It has an arrangement per
-display shape that fits all four reference displays, and an automatic rail (bottom on portrait). Pass it as the editor's
-`defaults` so Reset matches a fresh install.
-
-`DefaultScreens.standard()` still works and is still the editor's default, but it includes the media tile, which isn't in
-`BUILT`. Use it only if your host renders that tile.
-
-## Adding a tile
-
-1. Implement `TileDefinition` (id, title, `minSize`, `distracting`, `defaultConfig`, optional `onTap`).
-2. Register it: `TileRegistry.builtIn().with(MyTile())` where the app builds its registry.
-
-That's all: the solver, `FitValidator`, the driving check, the edit pipeline and `HeadlessDashboard` read the registry.
-
-If your tile has several controls (play/pause/next, a list of places), use the tap's position and the pane's size in
-`onTap` to tell them apart. `TileTap.widthDp`/`heightDp` give the size on the display the tap came from.
-`HeadlessDashboard` always fills them in; they default to 0 if you build a `TileTap` yourself. Phone, car and tests hit the
-same handler.
+`DefaultScreens.empty()` is one empty pane with an automatic rail (bottom on portrait). It is the editor's default, so Reset
+matches a fresh install.
 
 ## Data files
 

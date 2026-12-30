@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The media tile's data: [port] read every [periodMs] on [io], and at once after a command, **only while a media tile
- * is drawn** (a subscriber); nothing is read at launch or when no media tile is on screen. Null until the first read.
+ * What plays, for the edge: [port] read every [periodMs] on [io], and at once after a command, **only while an edge is
+ * drawn** (a subscriber). Null until the first read.
  */
 class MediaFeed(
     private val port: MediaSessionsPort,
@@ -40,7 +40,7 @@ class MediaFeed(
         }
     }.flowOn(io).stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
-    /** Reads again now (after a play/pause/next, or on returning from Android's settings). */
+    /** Reads again now (after a play/pause/next). */
     fun refresh() {
         nudges.tryEmit(Unit)
     }

@@ -12,9 +12,16 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.importer.InstalledApps
 import dev.quantumbagel.autobahn.core.screen.ComponentRef
 import dev.quantumbagel.autobahn.core.screen.HostingMode
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.core.tile.TestTiles
+import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.Parsed
+import dev.quantumbagel.autobahn.home.OpenedStore
 import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.AppProfile
 import dev.quantumbagel.autobahn.display.UnitChoice
@@ -54,12 +61,20 @@ class ProfileTest {
 
     private val music = "com.example.music"
 
+    /** Three windows with apps that are installed everywhere, so that nothing but the test's own changes is missing. */
+    private val three = TestTiles.screen().let { doc ->
+        doc.copy(layout = doc.layout.copy(panes = doc.layout.panes.map {
+            it.copy(content = PaneContent.App("com.example.${it.id.value}", HostingMode.SHORTCUT, it.id.value))
+        }))
+    }
+
     private inner class Rig(
         scope: TestScope,
         installed: Set<String> = setOf(music),
         val files: FaultyStoreFiles = FaultyStoreFiles(),
     ) {
-        val f = HomeFixture(scope, installed = installed)
+        private val here = InstalledApps { it in installed || three.layout.panes.any { p -> it == (p.content as PaneContent.App).packageName } }
+        val f = HomeFixture(scope, { OpenedStore(InMemoryScreenStore(three, Clock { 1_000L }), null) }, installed = installed)
         val carStore = InMemoryCarPreferenceStore()
         var assistant: ProfileAssistant? = ProfileAssistant("en-gb-x-voice", "BRIEF")
         val applied = mutableListOf<ProfileAssistant>()
@@ -78,8 +93,8 @@ class ProfileTest {
                 }
             },
             personal = personal,
-            installed = InstalledApps { it in installed },
-            capability = AppCapabilityCheck(InstalledApps { it in installed }, FakeMessages) { false },
+            installed = here,
+            capability = AppCapabilityCheck(here, FakeMessages) { false },
             fit = FitValidator(f.registry, solver),
             displays = { listOf(DisplayProfiles.WIDE_CAR, DisplayProfiles.COMPACT) },
             backup = folder.root.toPath().resolve("profiles/before-import.json"),
@@ -242,7 +257,7 @@ class ProfileTest {
         // ScreenLayout: the id of one of its own panes, nothing more
         "minimized",
         // PaneContent: Tile, App, Widget (ComponentRef)
-        "tileId", "config", "packageName", "mode", "label", "provider", "className",
+        "tileId", "packageName", "mode", "label", "provider", "className",
         // RailConfig, Shortcut
         "dock", "shortcuts", "autoDock",
         // The same layout and pins again, where there are more than an earlier build accepts
@@ -310,8 +325,8 @@ class ProfileTest {
 
     private fun keysOf(e: JsonElement, out: MutableSet<String>) {
         when (e) {
-            // A tile's config and an action's parameters are maps of data (bounded by their owners' limits), not fields.
-            is JsonObject -> e.forEach { (k, v) -> out += k; if (k != "config" && k != "parameters") keysOf(v, out) }
+            // An action's parameters are a map of data (bounded by its owner's limits), not fields.
+            is JsonObject -> e.forEach { (k, v) -> out += k; if (k != "parameters") keysOf(v, out) }
             is JsonArray -> e.forEach { keysOf(it, out) }
             else -> Unit
         }
@@ -389,6 +404,29 @@ class ProfileTest {
         assertTrue(r.profile.cars.isEmpty())
         assertEquals("my-profile-v2", ProfileCodec.fileNamePart("my profile/v2"))
         assertEquals("profile", ProfileCodec.fileNamePart("../.."))
+    }
+
+    /** As an earlier version wrote them, for a backup and for a layout from someone else. */
+    @Test
+    fun widgetsAreLeftOutOfWhatIsImportedAndTheAppsBesideThemStay() {
+        val trip = """{"type":"tile","tileId":"trip","config":{"format":"system"}}"""
+        val app = """{"type":"app","packageName":"$music","mode":"embedded","label":"Music"}"""
+        fun layout(first: String, second: String) =
+            """{"panes":[{"id":"p1","content":$first},{"id":"p2","content":$second}],
+                "wide":{"type":"split","axis":"row","children":[{"type":"pane","pane":"p1"},{"type":"pane","pane":"p2"}]}}"""
+        val alone = ScreenLayout.single(Pane(PaneId("p2"), PaneContent.App(music, HostingMode.EMBEDDED, "Music")))
+
+        val backup = ProfileCodec.decode(
+            """{"format":"autobahn-profile","schema":2,"live":{"layout":${layout(trip, trip)}},
+               "screens":[{"name":"Work","layout":${layout(trip, app)}},{"name":"Trip","layout":${layout(trip, trip)}}]}""".toByteArray(),
+        ) as ProfileRead.Ok
+        assertEquals(listOf(ProfileNamedScreen("Work", alone)), backup.profile.screens)
+        assertEquals("nothing else was on screen", listOf(PaneContent.Empty), backup.profile.live.layout.panes.map { it.content })
+
+        fun shared(layout: String) =
+            LayoutFileCodec.decode("""{"format":"autobahn-layout","schema":1,"name":"Work","layout":$layout}""".toByteArray())
+        assertEquals(alone, (shared(layout(trip, app)) as Parsed.Ok).value.layout)
+        assertTrue((shared(layout(trip, trip)) as Parsed.Invalid).reason.contains("widgets"))
     }
 
     // ------------------------------------------------------------------ preview and apply

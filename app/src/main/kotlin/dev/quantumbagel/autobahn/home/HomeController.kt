@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
 /**
  * Home's state holder: one immutable state per display out ([state] for the phone, [carState] for the car), [HomeIntent]s
  * in. It owns no layout logic: every change becomes an `EditRequest` to the `:core` [ScreenEditor] of the display it is
- * for and the result is rendered; taps on tiles go through `:core`'s [HeadlessDashboard]. [interactions] checks human
+ * for and the result is rendered; taps on windows go through `:core`'s [HeadlessDashboard]. [interactions] checks human
  * requests against the device's one [monitor] and preference.
  *
  * **Two displays.** The phone and the connected car have a current layout each ([DisplayScreens]), and a sheet, edit mode
@@ -104,7 +104,7 @@ class HomeController(
     private val clock: Clock,
     private val capability: CapabilityCheck,
     initialProfile: DisplayProfile,
-    private val defaults: () -> ScreenDocument = { DefaultScreens.builtIn() },
+    private val defaults: () -> ScreenDocument = { DefaultScreens.empty() },
     private val optionalServices: List<OptionalService> = emptyList(),
     newRequestId: () -> String = { UUID.randomUUID().toString() },
     /** True while a simulated drive or the debug bench feeds [monitor], so Home can say so. */
@@ -227,7 +227,7 @@ class HomeController(
 
     /**
      * The headless path for another host: `:core`'s dashboard on the phone's live layout (temporary changes included),
-     * hit-tested on [display]. A tap through it runs the same tile handlers and the same counter state as a tap on the phone.
+     * hit-tested on [display]. A tap through it is handled like one on the phone.
      */
     fun headlessFor(display: DisplayProfile): HeadlessDashboard =
         HeadlessDashboard(checkNotNull(editor) { "Home is not ready" }, registry, display, compat)
@@ -696,7 +696,7 @@ class HomeController(
         if ((tapThroughCore(editor, tap) as? TapResult.OtherPane)?.content == PaneContent.Empty) openSheet(Sheet.HomeMenu)
     }
 
-    /** The tap at its exact display pixel, through `:core`'s hit-testing and the tile's own tap handler. */
+    /** The tap at its exact display pixel, through `:core`'s hit-testing and the window's own tap handler. */
     private fun tapThroughCore(editor: ScreenEditor, tap: SurfaceIntent.PaneTapped): TapResult {
         val display = profile
         val headless = HeadlessDashboard(editor, registry, display, compat)
@@ -767,7 +767,7 @@ class HomeController(
             }
 
             is EditResult.Committed -> {
-                // Own tiles and shortcut placeholders are drawn by this process in the same frame as the layout; they
+                // Own windows and shortcut placeholders are drawn by this process in the same frame as the layout; they
                 // cannot fail to attach, and no host would ever report them.
                 result.affectedPanes.filter { OutcomeReports.drawnHere(editor.live.layout.content(it)) }
                     .forEach { editor.report(result.requestId, it, PaneObservation.Appeared) }

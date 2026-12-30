@@ -10,7 +10,7 @@ import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.FrameKind
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -112,12 +112,12 @@ class S5b_AppWindowsOnTest {
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         Device.await("Home knows the mode is on") { Device.home.appWindowsOn }
-        // The default screen (clock, counter, vehicle) in one set, and on screen a set with only the counter: Clock then
+        // The default screen of three windows in one set, and on screen a set with only the counter: Clock then
         // comes beside that, whatever this display has room for.
         Device.reset()
         val tiles = Device.home.document!!.layout
-        val counter = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
-        Device.container.controller.onIntent(EditIntent.NewSet(PaneContent.Tile(BuiltInTiles.COUNTER)))
+        val counter = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
+        Device.container.controller.onIntent(EditIntent.NewSet(PaneContent.Tile(TestTiles.COUNTER)))
         Device.await("the counter in a set of its own") { Device.home.document!!.layout.panes.singleOrNull()?.id == counter }
 
         // Open stock Clock by touch, from Apps.
@@ -143,11 +143,11 @@ class S5b_AppWindowsOnTest {
         assertTrue("non-blank frame: $variance", variance > 5.0)
 
         // The counter beside it still counts, and only it.
-        val before = Device.container.counters.count(counter)
+        val before = Device.developer.testTiles.count(counter)
         Device.tapPane(activity, counter)
-        Device.await("counter +1") { Device.container.counters.count(counter) == before + 1 }
+        Device.await("counter +1") { Device.developer.testTiles.count(counter) == before + 1 }
         SystemClock.sleep(500)
-        assertEquals(before + 1, Device.container.counters.count(counter))
+        assertEquals(before + 1, Device.developer.testTiles.count(counter))
         assertTrue("Clock still interactive", interactive(target))
 
         // Keeping the virtual display and the pane generation catches a detach/relaunch that a
@@ -179,7 +179,7 @@ class S5b_AppWindowsOnTest {
         val beside = Device.home.document!!.layout
         val last = Device.string(R.string.edge_last)
         Device.tapNode(last)
-        Device.await("the set with the tiles") { Device.home.document!!.layout == tiles }
+        Device.await("the set with the three") { Device.home.document!!.layout == tiles }
         SystemClock.sleep(450)
         Device.tapNode(last)
         Device.await("the set with Clock") { Device.home.document!!.layout == beside }

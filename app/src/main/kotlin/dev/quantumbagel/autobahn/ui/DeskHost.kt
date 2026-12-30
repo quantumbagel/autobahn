@@ -33,7 +33,6 @@ import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.media.MediaConsent
-import dev.quantumbagel.autobahn.media.MediaTileModel
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.panes.AppDisplay
@@ -72,7 +71,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
     val wireless by WirelessProjection.state.collectAsState()
     val link = companionLink(projection.phase, wireless.active)
     val talk = container.environment.railTalk()
-    val session = media?.takeIf { it.consent == MediaConsent.GRANTED }?.let(MediaTileModel::pick)
+    val session = media?.takeIf { it.consent == MediaConsent.GRANTED }?.current
     val message = fresh?.takeUnless(doc::shows)
     val sheet = ui.sheetFor(car)
     val resources = LocalResources.current
@@ -85,7 +84,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
     }
     return remember(time, session, turn, message, link, talk, doc, sheet, undo, going, frame.talkEnabled, talking) {
         EdgeState(
-            time = time?.time,
+            time = time,
             message = message,
             trouble = link == CompanionLink.RECONNECTING,
             turn = turn?.takeUnless { doc.shows(it.packageName) }?.let { EdgeState.Turn(it.packageName, it.distance, it.road ?: it.turn, container.apps.apps.value?.firstOrNull { app -> app.packageName == it.packageName }?.label) },
@@ -134,12 +133,8 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName)) }
         // Autobahn's own settings are among the apps. They are on the phone or tablet only.
         val ours = if (!settings || listed.isEmpty()) emptyList() else listOf(DeskApp(PaneContent.App(own, HostingMode.EMBEDDED, ownName), ownName, own = true))
-        val tiles = container.tileApps.map { (id, title) ->
-            val content = PaneContent.Tile(id)
-            DeskApp(content, resources.getString(title), content.key in open, where(content.key))
-        }
-        val known = (listed + ours + tiles).associateBy { it.key }
-        // What isn't installed any more, and what an older layout still has.
+        val known = (listed + ours).associateBy { it.key }
+        // What isn't installed any more.
         val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }
             .map { DeskApp(it.content, titleOf(it.content), true, where(it.content.key)) }
         val all = (known.values + others).sortedBy { it.label.lowercase() }

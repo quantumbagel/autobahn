@@ -155,7 +155,7 @@ While a route is running, Autobahn asks before the assistant or a tap on a place
 - **Temporary windows** can launch a third-party app before the notification destination opens. Optional retention
   leaves one dismissed app running offscreen without touch until it is replaced or released. The app is not suspended:
   audio and other background activity may continue. Android can reclaim an app at any time.
-- **Media artwork.** With notification access, the Media tile can show the selected media session's embedded cover on
+- **Media artwork.** With notification access, the edge can show the cover of what plays on
   the dashboard, including on the car display. It keeps a thumbnail of at most 256 × 256 pixels, in memory only.
   Autobahn does not fetch artwork URLs or send covers to the assistant.
 - **Resuming music.** With media access, Autobahn remembers the package name of the app that played last, never what it
@@ -186,8 +186,8 @@ While a route is running, Autobahn asks before the assistant or a tap on a place
 | AI provider key, Gemini Live key, duplex Talk key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
-| The last 20 failures of Autobahn itself: time, version, the exceptions' class names, up to 12 of Autobahn's own stack frames, and the tile being drawn | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
-| Failed starts in a row, the running start's process id and time, and tiles that were stopped | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
+| The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
+| Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
 | The app that played music last, and whether to resume it when the car connects | Private preferences `music` | A package name and one switch. Not in a backup. |
 | App windows | Nothing | The companion keeps no data and records nothing. |
 
@@ -224,8 +224,8 @@ syncs or shares the folder, that app has them too.
 
 ### Sharing one layout: what is in it and what is not
 
-**Share** on a saved layout writes one `autobahn-layout` file (schema 1): the layout's name, its windows (Autobahn's
-tiles with their settings, and apps by package and name), how they are arranged per display shape, and which of the apps
+**Share** on a saved layout writes one `autobahn-layout` file (schema 1): the layout's name, its windows (apps
+by package and name), how they are arranged per display shape, and which of the apps
 are for maps or music. Anyone who gets the file can see the layout's name and its apps.
 
 **Never in it:** anything about a car, the rail and its pins, the theme or picture, other layouts, places, automations
@@ -289,7 +289,7 @@ phone. If you say no, it does not ask again in that conversation.
 If several saved places match, their labels stay on the phone: for that question the task model sees only numbered
 references. Choosing by reference requires you to confirm the actual name, and an old reference cannot select a new
 destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
-playing, never what. This uses the media access of the Now playing tile.
+playing, never what. This uses the same media access as the edge.
 
 **Providers and connections.**
 
@@ -515,7 +515,7 @@ moving. The car or Android may still apply limits of their own.
 Autobahn still works out whether the car is parked, moving or unknown, from its speed, gear, parking brake and driving
 status. It uses that for:
 
-- **what it shows**: the vehicle tile and the Car display page
+- **what it shows** on the Car display page
 - **automations that start when you park or drive.** Park needs fresh, trusted evidence; missing gear, old data or zero
   speed never prove it. "Whenever I park" fires once, and only after real driving was seen
 - **rules approved with "only in Park".** They keep that condition because you approved it. Rules proposed since this

@@ -17,19 +17,17 @@ data class CrashRecord(
     val ended: Boolean,
     val kinds: List<String>,
     val frames: List<String>,
-    /** The tile that was being drawn, by its id. */
-    val tile: String? = null,
 ) {
     companion object {
         private const val OWN = "dev.quantumbagel.autobahn."
         private const val MAX_FRAMES = 12
         private const val MAX_KINDS = 4
 
-        fun of(e: Throwable, atMillis: Long, version: String, ended: Boolean, tile: String? = null): CrashRecord {
+        fun of(e: Throwable, atMillis: Long, version: String, ended: Boolean): CrashRecord {
             val chain = generateSequence(e) { it.cause }.take(MAX_KINDS).toList()
             // The cause is where it went wrong; what wrapped it is only on the way.
             val frames = chain.asReversed().firstNotNullOfOrNull { t -> ownFrames(t).takeIf { it.isNotEmpty() } }.orEmpty()
-            return CrashRecord(atMillis, version, ended, chain.map { it.javaClass.name }, frames, tile)
+            return CrashRecord(atMillis, version, ended, chain.map { it.javaClass.name }, frames)
         }
 
         private fun ownFrames(t: Throwable): List<String> = t.stackTrace.asSequence()
@@ -67,7 +65,8 @@ class CrashLog(private val file: Path, private val files: StoreFiles = StoreFile
     }
 
     private fun line(r: CrashRecord): String = listOf(
-        r.atMillis.toString(), if (r.ended) ENDED else CARRIED_ON, r.version, r.tile.orEmpty(),
+        // The fourth is the widget it came from, which only earlier versions had.
+        r.atMillis.toString(), if (r.ended) ENDED else CARRIED_ON, r.version, "",
         r.kinds.joinToString(LIST), r.frames.joinToString(LIST),
     ).joinToString(FIELD) { it.replace(BREAKS, " ") }
 
@@ -80,7 +79,7 @@ class CrashLog(private val file: Path, private val files: StoreFiles = StoreFile
             CARRIED_ON -> false
             else -> return null
         }
-        return CrashRecord(at, f[2], ended, items(f[4]), items(f[5]), f[3].ifEmpty { null })
+        return CrashRecord(at, f[2], ended, items(f[4]), items(f[5]))
     }
 
     private fun items(text: String): List<String> = text.split(LIST).filter { it.isNotEmpty() }

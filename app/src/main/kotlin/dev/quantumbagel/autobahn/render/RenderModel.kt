@@ -23,7 +23,7 @@ import dev.quantumbagel.autobahn.panes.AppPaneShow
 
 /** What a pane draws, decided once here so the renderer never inspects documents. */
 sealed interface PaneKind {
-    data class Tile(val tileId: String, val config: Map<String, String>) : PaneKind
+    data class Tile(val tileId: String) : PaneKind
 
     /** An app that runs in the pane through App windows (`HostingMode.EMBEDDED`). */
     data class App(val packageName: String, val label: String) : PaneKind
@@ -42,7 +42,7 @@ data class RailModel(
     val dock: DockPosition,
     val bounds: RectDp,
     val items: List<RailItemModel>,
-    /** The leading status/notifications target, even when a clock tile is visible. */
+    /** The leading status/notifications target. */
     val clock: RectDp,
 ) {
     val vertical: Boolean get() = dock == DockPosition.START || dock == DockPosition.END
@@ -145,7 +145,7 @@ class RenderModelMapper(private val solver: LayoutSolver) {
 
     companion object {
         fun kindOf(content: PaneContent): PaneKind = when (content) {
-            is PaneContent.Tile -> PaneKind.Tile(content.tileId, content.config)
+            is PaneContent.Tile -> PaneKind.Tile(content.tileId)
             is PaneContent.App ->
                 if (content.mode == HostingMode.EMBEDDED) PaneKind.App(
                     content.packageName,

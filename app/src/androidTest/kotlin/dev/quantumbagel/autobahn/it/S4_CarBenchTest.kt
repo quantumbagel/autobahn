@@ -7,8 +7,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.FrameKind
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SensorTimeline
@@ -19,7 +18,6 @@ import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
-import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +31,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Collections
-import java.util.Locale
 
 /**
  * Scenario 4: `:car`'s in-process bench (simulated head unit, in-memory link, real session, encoder, presentation and
@@ -84,24 +81,24 @@ class S4_CarBenchTest {
             "${Device.container.car.state.value.carKey} / ${Device.container.car.state.value.carName}"
         )
 
-        // A tap the head unit sends at the counter tile's coordinates, on the car's own solved layout.
-        val counterPane = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
+        // A tap the head unit sends at the counter's coordinates, on the car's own solved layout.
+        val counterPane = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
         val slot = Device.container.solver.solve(Device.onCar.document!!, car).pane(counterPane)!!
         val vis = profile.visible
         val fx = vis.x + (slot.boundsPx.left + slot.boundsPx.right) / 2
         val fy = vis.y + (slot.boundsPx.top + slot.boundsPx.bottom) / 2
-        val before = Device.container.counters.count(counterPane)
+        val before = Device.developer.testTiles.count(counterPane)
         runBlocking { sim.tapFrame(fx, fy) }
-        Device.await("counter +1 from the car") { Device.container.counters.count(counterPane) == before + 1 }
+        Device.await("counter +1 from the car") { Device.developer.testTiles.count(counterPane) == before + 1 }
         observe(
             name,
             "counter from car tap at frame ($fx, $fy)",
-            "$before -> ${Device.container.counters.count(counterPane)}"
+            "$before -> ${Device.developer.testTiles.count(counterPane)}"
         )
         // The phone shows the same counter.
         Device.awaitNode("${before + 1}", within = Device.paneRect(activity, counterPane))
         SystemClock.sleep(600)
-        assertEquals("exactly one increment", before + 1, Device.container.counters.count(counterPane))
+        assertEquals("exactly one increment", before + 1, Device.developer.testTiles.count(counterPane))
 
         // The Home key opens Apps on the car, and Back on the car's edge closes it. The voice key opens Talk directly, and
         // the Back key closes that.
@@ -116,22 +113,16 @@ class S4_CarBenchTest {
         Device.await("the Back key closes Talk") { Device.container.assistant.openOn.value == null }
         observe(name, "keys", "HOME -> Apps, SEARCH -> Talk on car, BACK -> closed")
 
-        // Sensor replay from the head unit: the vehicle tile and the driving gate follow it.
+        // Sensor replay from the head unit: the readings and the driving gate follow it.
         val monitor = Device.container.deviceMonitor
         replay.launch { sim.replay(SensorTimeline.SHORT_DRIVE) }
         Device.await("driving from the car's speed", 10_000) { monitor.decision.value is DrivingDecision.Driving }
-        Device.await("the car's 30 or 50 km/h on the vehicle tile", 10_000) {
+        Device.await("the car's 30 or 50 km/h", 10_000) {
             val v = Device.container.vehicleFeed.frames.value.view.signals.reading(Signals.SPEED).value
             (v as? SignalValue.Numeric)?.amount?.let { it >= 29.0 } == true
         }
         val speed = Device.container.vehicleFeed.frames.value.view.signals.reading(Signals.SPEED)
         observe(name, "speed reading while driving", "${speed.value} from ${speed.source}")
-        val vehiclePane = Device.home.document!!.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.VEHICLE }.id
-        val unit = DisplayPreferences.get(Device.app).units.value.units(Locale.getDefault()).symbol(SignalUnit.KM_PER_H)
-        val shown = Device.texts().filter { it.contains(unit) }
-        observe(name, "vehicle tile texts with a unit", shown)
-        assertTrue("the vehicle tile shows the car's speed with its unit: $shown", shown.isNotEmpty())
-        observe(name, "vehicle pane", vehiclePane)
         Device.changeWindows("while driving")
         Device.await("parked again from the car", 15_000) { monitor.decision.value is DrivingDecision.VerifiedPark }
         // The simulated car sends its gear only when it changes; with Automatic (no setting) Park is kept while the
@@ -147,7 +138,7 @@ class S4_CarBenchTest {
         Device.openApps()
         runBlocking { sim.tapFrame(fx, fy) }
         Device.await("car tap is still a counter tap while the phone shows its apps") {
-            Device.container.counters.count(counterPane) == before + 2
+            Device.developer.testTiles.count(counterPane) == before + 2
         }
         assertEquals(null, Device.home.sheet)
         Device.closeApps()

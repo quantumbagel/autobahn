@@ -19,32 +19,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** What the clock tile shows. [dayPeriod] is the AM/PM marker, null on a 24-hour clock. */
-data class ClockReading(val time: String, val dayPeriod: String?, val date: String, val minute: Int)
-
-/**
- * How the clock reads in one locale. [use24Hour] comes from the system setting; [datePattern] is the locale's best
- * pattern for weekday, day and month (Android's `DateFormat.getBestDateTimePattern`), passed in so this stays testable.
- */
-class ClockFormat(
-    val use24Hour: Boolean,
-    val locale: Locale,
-    val zone: ZoneId,
-    datePattern: String = "EEEE d MMMM",
-) {
+/** How the time reads in one locale. [use24Hour] comes from the system setting. */
+class ClockFormat(use24Hour: Boolean, locale: Locale, private val zone: ZoneId) {
     private val time = DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm", locale)
-    private val period = DateTimeFormatter.ofPattern("a", locale)
-    private val date = DateTimeFormatter.ofPattern(datePattern, locale)
 
-    fun read(epochMillis: Long): ClockReading {
-        val at = Instant.ofEpochMilli(epochMillis).atZone(zone)
-        return ClockReading(
-            time = time.format(at),
-            dayPeriod = if (use24Hour) null else period.format(at),
-            date = date.format(at),
-            minute = at.minute,
-        )
-    }
+    fun read(epochMillis: Long): String = time.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
 
     companion object {
         /** Milliseconds from [epochMillis] to the start of the next minute (never zero, so a tick always advances). */
@@ -55,11 +34,11 @@ class ClockFormat(
 }
 
 /**
- * The time the clock tile shows, updated at each minute boundary from an injected [Clock] while [reading] is collected
- * (a clock tile is drawn in a started activity or on the car); with nobody watching nothing ticks, and the first
- * collector gets a fresh reading at once. The first reading is computed on construction so the tile never draws empty
- * and then shifts. [format] is asked again on every tick and on [refresh] (e.g. when the activity resumes after the
- * user switched 12/24 h).
+ * The time on the edge, updated at each minute boundary from an injected [Clock] while [reading] is collected (an edge
+ * is drawn in a started activity or on the car); with nobody watching nothing ticks, and the first collector gets a
+ * fresh reading at once. The first reading is computed on construction so the edge never draws empty and then shifts.
+ * [format] is asked again on every tick and on [refresh] (e.g. when the activity resumes after the user switched
+ * 12/24 h).
  */
 class ClockService(
     private val clock: Clock,
@@ -68,7 +47,7 @@ class ClockService(
     private val state = MutableStateFlow(format().read(clock.nowMillis()))
     private var job: Job? = null
 
-    val reading: StateFlow<ClockReading> = state.asStateFlow()
+    val reading: StateFlow<String> = state.asStateFlow()
 
     fun refresh() {
         state.value = format().read(clock.nowMillis())

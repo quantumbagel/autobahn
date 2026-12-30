@@ -2,9 +2,7 @@
 package dev.quantumbagel.autobahn.it
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.NoticeKind
 
@@ -27,7 +25,7 @@ class S3_SimulatedDriveTest {
     fun aWindowOpensWhileDrivingAndStaysOpenAtVerifiedPark() {
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        // Without Trip, so that opening it is a change.
+        // Without Clock, so that opening it is a change.
         Device.reset()
         val before = Device.home.document!!.layout
         val monitor = Device.container.deviceMonitor
@@ -35,8 +33,8 @@ class S3_SimulatedDriveTest {
         Device.await("driving", timeoutMs = 20_000) { monitor.decision.value is DrivingDecision.Driving }
         observe(name, "decision while driving", monitor.decision.value.sentence)
 
-        Device.openFromApps(PaneContent.Tile(BuiltInTiles.TRIP), Device.string(R.string.tile_trip))
-        Device.await("Trip opened while driving") { trip() != null }
+        Device.openFromApps(Device.clock, Device.CLOCK_LABEL)
+        Device.await("Clock opened while driving") { clock() != null }
         val opened = Device.home.document!!.layout
         observe(name, "window opened while driving", monitor.decision.value.sentence)
         assertTrue("Home still reports the drive", Device.home.drive.restricted)
@@ -53,6 +51,6 @@ class S3_SimulatedDriveTest {
         scenario.close()
     }
 
-    private fun trip() =
-        Device.home.document!!.layout.panes.firstOrNull { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.TRIP }
+    private fun clock() =
+        Device.home.document!!.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
 }

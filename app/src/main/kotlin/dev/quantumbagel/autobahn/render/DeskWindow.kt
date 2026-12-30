@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +55,6 @@ import dev.quantumbagel.autobahn.panes.AppPanePresenter
 import dev.quantumbagel.autobahn.panes.AppPaneShow
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.tiles.ExplainedPane
-import dev.quantumbagel.autobahn.tiles.TileContext
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
@@ -189,13 +186,8 @@ internal fun DeskWindow(
         Box(Modifier.fillMaxSize().padding(pane.surface.insetIn(pane.bounds))) {
             when {
                 live -> environment.appPanes.Content(app, pane, model.profile, send)
-                pane.kind is PaneKind.Tile -> TileWindow(pane, title, state, environment, interactive && !parked && far == null, send) {
-                    environment.tiles[pane.kind.tileId].Content(
-                        TileContext(
-                            pane.id, pane.kind.tileId, pane.kind.config, pane.bounds.width.toFloat(), pane.bounds.height.toFloat(),
-                            state.document.theme.iconScale.toFloat(),
-                        ),
-                    )
+                pane.kind is PaneKind.Tile -> TileWindow(pane, title, interactive && !parked && far == null, send) {
+                    environment.tile(pane.kind.tileId)?.content?.invoke(pane.id)
                 }
 
                 // A picture of the desk says which app it is, as the set view does.
@@ -218,35 +210,25 @@ internal fun DeskWindow(
     }
 }
 
-/** One of ours: a press anywhere in it is the tile's, at its exact place, and a stopped one is tried again. */
+/** One of ours: a press anywhere in it is the tile's. */
 @Composable
-private fun TileWindow(
-    pane: PaneModel, title: String, state: DashboardState, environment: DashboardEnvironment, enabled: Boolean, send: (SurfaceIntent) -> Unit, content: @Composable () -> Unit,
-) {
-    val id = (pane.kind as PaneKind.Tile).tileId
-    val retry = environment.tiles.retryOf(id)
+private fun TileWindow(pane: PaneModel, title: String, enabled: Boolean, send: (SurfaceIntent) -> Unit, content: @Composable () -> Unit) {
     val density = LocalDensity.current.density
     val interaction = remember { MutableInteractionSource() }
-    val tapAt = { x: Double, y: Double -> if (retry != null) retry() else send(SurfaceIntent.PaneTapped(pane.id, x, y)) }
+    val tapAt = { x: Double, y: Double -> send(SurfaceIntent.PaneTapped(pane.id, x, y)) }
     val middle = { tapAt(pane.bounds.width / 2, pane.bounds.height / 2) }
-    val label = if (retry != null) stringResource(R.string.tile_stopped_retry) else title
     Box(
         Modifier.fillMaxSize().then(
             if (!enabled) Modifier
-            else Modifier.pressable(pane.id to (retry != null), interaction, { o -> tapAt((o.x / density).toDouble(), (o.y / density).toDouble()) }) {}
+            else Modifier.pressable(pane.id, interaction, { o -> tapAt((o.x / density).toDouble(), (o.y / density).toDouble()) }) {}
                 .semantics {
                     contentDescription = title
                     role = Role.Button
-                    onClick(label) { middle(); true }
+                    onClick(title) { middle(); true }
                 }
                 .keyboardPress(RoundedCornerShape(WINDOW_CORNER), middle),
         ),
-    ) {
-        CompositionLocalProvider(
-            LocalTileTap provides tapAt.takeIf { enabled },
-            LocalDensity provides tileDensity(environment.tileRoom(id), pane, state.document.theme.textScale), content = content,
-        )
-    }
+    ) { content() }
 }
 
 /** The `layoutId` of a window that is open but not shown: measured as at [rect], placed far outside. */

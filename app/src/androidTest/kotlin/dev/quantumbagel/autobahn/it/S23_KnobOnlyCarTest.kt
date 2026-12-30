@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.link.message.KeyCode
@@ -36,7 +35,7 @@ class S23_KnobOnlyCarTest {
     fun connect() {
         scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        // The car starts with the phone's layout: the three tiles, without the one that is opened here.
+        // The car starts with the phone's layout: three windows, without the app that is opened here.
         Device.reset()
         Device.forgetCarLayouts()
         val bench = Device.developer.bench
@@ -58,19 +57,18 @@ class S23_KnobOnlyCarTest {
     @Test
     fun aWindowIsOpenedAndTheDashboardIsReachedByKeysAlone() {
         val phone = Device.home.document!!.layout
-        val trip = Device.string(R.string.tile_trip)
 
         turn(1)
         Device.await("the first key shows where the focus is") { focused() != null }
 
-        // Apps on the edge, and there a tile that has no window yet.
+        // Apps on the edge, and there one that has no window yet.
         turnTo(APPS)
         press()
         Device.await("the apps") { appsShown() }
-        turnTo(trip, most = ALL_APPS)
+        turnTo(Device.CLOCK_LABEL, most = ALL_APPS)
         press()
-        Device.await("Trip in a window") {
-            Device.onCar.document!!.layout.shownPanes.any { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.TRIP }
+        Device.await("Clock in a window") {
+            Device.onCar.document!!.layout.shownPanes.any { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
         }
         Device.await("the apps have gone") { !appsShown() }
         Device.await("the focus is somewhere again") { focused() != null }

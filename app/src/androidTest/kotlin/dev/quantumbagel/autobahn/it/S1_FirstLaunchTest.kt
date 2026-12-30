@@ -13,7 +13,7 @@ import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.isBare
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.it.Device.observe
@@ -126,7 +126,7 @@ class S1_FirstLaunchTest {
     }
 
     @Test
-    fun t1_firstLaunchChoiceThenHomeWithItsEdgeAndTilesAndARealCounterTap() {
+    fun t1_firstLaunchChoiceThenHomeWithItsEdgeAndWindowsAndARealCounterTap() {
         val ctx = Device.instrumentation.targetContext
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) {
             val granted = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -165,40 +165,40 @@ class S1_FirstLaunchTest {
         assertNull(Device.node(Device.string(R.string.edge_last), within = edge))
         assertNull(Device.node(Device.string(R.string.edge_talk), within = edge))
 
-        // A person's first launch opens with nothing but the way to the apps. This suite's starts with tiles to press
-        // (`testLayoutDefault`), so the empty one is put there first.
-        Device.container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.builtIn(emptySet()).layout, announce = false))
+        // A person's first launch opens with nothing but the way to the apps. This suite's starts with windows to press
+        // (`testLayout`), so the empty one is put there first.
+        Device.container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.empty().layout, announce = false))
         Device.await("nothing is open") { Device.home.document!!.layout.isBare }
         Device.screenshot("s1-home-first", activity)
         Device.tapNode(Device.string(R.string.desk_empty))
         Device.awaitStill(Device.string(R.string.sets_new))
         Device.closeApps()
 
-        // The developer test layout (clock, counter, vehicle) for the rest: each tile drawn in its solved pane.
+        // The developer test layout for the rest: each window drawn in its solved pane.
         Device.developer.useTestLayout()
         Device.await("test layout applied") {
-            Device.home.document?.layout?.panes?.any { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.COUNTER } == true
+            Device.home.document?.layout?.panes?.any { (it.content as? PaneContent.Tile)?.tileId == TestTiles.COUNTER } == true
         }
         val doc = Device.home.document!!
         val tiles = doc.layout.panes.map { (it.content as? PaneContent.Tile)?.tileId }
         observe(name, "panes", doc.layout.panes.map { "${it.id.value}=${it.content}" })
-        assertTrue(tiles.containsAll(listOf(BuiltInTiles.CLOCK, BuiltInTiles.COUNTER, BuiltInTiles.VEHICLE)))
-        val vehicle = Device.paneRect(
+        assertTrue(tiles.containsAll(listOf(TestTiles.FIRST, TestTiles.COUNTER, TestTiles.LAST)))
+        val last = Device.paneRect(
             activity,
-            Device.paneOf(doc.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.VEHICLE }.content)
+            Device.paneOf(doc.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == TestTiles.LAST }.content)
         )
-        Device.awaitNode(Device.string(R.string.vehicle_no_car), within = vehicle)
+        Device.awaitNode(Device.string(R.string.test_tile_last), within = last)
         val counterPane =
-            doc.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == BuiltInTiles.COUNTER }.id
+            doc.layout.panes.first { (it.content as? PaneContent.Tile)?.tileId == TestTiles.COUNTER }.id
         val counterRect = Device.paneRect(activity, counterPane)
         Device.awaitNode("0", within = counterRect)
         Device.screenshot("s1-home", activity)
 
-        // A real tap on the counter increments it, and the tile shows it.
+        // A real tap on the counter increments it, and the window shows it.
         Device.tapPane(activity, counterPane)
-        Device.await("counter == 1") { Device.container.counters.count(counterPane) == 1L }
+        Device.await("counter == 1") { Device.developer.testTiles.count(counterPane) == 1L }
         Device.awaitNode("1", within = counterRect)
-        observe(name, "counter after one tap", Device.container.counters.count(counterPane))
+        observe(name, "counter after one tap", Device.developer.testTiles.count(counterPane))
         scenario.close()
     }
 

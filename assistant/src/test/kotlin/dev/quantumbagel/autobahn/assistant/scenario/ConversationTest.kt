@@ -34,11 +34,11 @@ import org.junit.Test
 import java.time.DayOfWeek
 
 /**
- * Conversation: a direct answer, a places query filtered to a weekday, "which closes later", and "put that one beside
- * my trip". Repeated with a tap changing the selection, and with another city and day.
+ * Conversation: a direct answer, a places query filtered to a weekday, "which closes later", and "take me to that one".
+ * Repeated with a tap changing the selection, and with another city and day. A place has no window to be put in.
  */
 class ConversationTest {
-    /** A trip pane given twice the room of the clock, so a new pane beside the trip fits. */
+    /** A trip pane given twice the room of the clock, so a new pane beside the trip would fit. */
     private fun tripAndClock(): ScreenDocument = ScreenDocument(
         revision = 1,
         layout = ScreenLayout(
@@ -57,21 +57,12 @@ class ConversationTest {
         call("places_search", "query" to "botanical gardens", "near" to city, "open_on" to day, "limit" to 2),
     )
 
-    private val placeThatOne = step(call("layout_place", "content" to "that one", "beside" to "my trip"))
+    private val goToThatOne = step(call("navigate", "destination" to "that one"))
 
-    private fun placesPaneContent(r: AssistantRig): PaneContent.Tile =
-        r.editor.live.layout.panes.map { it.content }.filterIsInstance<PaneContent.Tile>()
-            .single { it.tileId == "places" }
-
-    private fun assertBesideTrip(r: AssistantRig) {
-        val wide = r.editor.live.layout.wide as LayoutNode.Split
-        val order = wide.children.map { (it as LayoutNode.Leaf).pane }
-        val places = r.editor.live.layout.panes.single { (it.content as? PaneContent.Tile)?.tileId == "places" }.id
-        assertEquals(order.indexOf(PaneId("p1")) + 1, order.indexOf(places))
-    }
+    private fun wentTo(r: AssistantRig): String? = r.navigation.requests.single().first.placeId
 
     @Test
-    fun directAnswerThenWeekdayFilteredPlacesThenWhichClosesLaterThenPlaceThatOneBesideTheTrip() = runTest {
+    fun directAnswerThenWeekdayFilteredPlacesThenWhichClosesLaterThenTheWayToThatOne() = runTest {
         val provider = ScriptedProvider(
             listOf(
                 say("Shorter days stop chlorophyll, and red pigments called anthocyanins show through."),
@@ -79,8 +70,10 @@ class ConversationTest {
                 ScriptedProvider.react { v -> listOf(Move.Say("I found ${(v.lastOutput("places_search")!!["items"] as JsonArray).size} gardens open on Saturday.")) },
                 step(call("places_compare", "by" to "closes_latest")),
                 say("That one closes later."),
-                placeThatOne,
-                say("Placed it beside your trip."),
+                step(call("layout_place", "content" to "that one", "beside" to "my trip")),
+                say("A place has no window."),
+                goToThatOne,
+                say("On the way."),
             ),
         )
         val r = conversationRig(provider)
@@ -111,20 +104,25 @@ class ConversationTest {
         assertEquals(JsonPrimitive("place:cmh-orchid"), compare.facts["winner_id"])
         assertEquals(Selection.Item(search.resultId, "place:cmh-orchid"), r.session.selection.selected)
 
-        val placed = r.session.submit(UserInput.Speech("Put that one beside my trip."))
-        assertEquals(TurnStatus.COMPLETED, placed.status)
-        assertEquals(ResultStatus.OK, placed.exec("layout_place").result.status)
-        assertEquals(mapOf("place_id" to "place:cmh-orchid"), placesPaneContent(r).config)
-        assertBesideTrip(r)
+        val before = r.editor.live
+        val placed = r.session.submit(UserInput.Speech("Put that one beside my trip.")).exec("layout_place").result
+        assertEquals(ResultStatus.REJECTED, placed.status)
+        assertEquals("That can't be shown in a window.", placed.message)
+        assertEquals(before, r.editor.live)
+
+        val gone = r.session.submit(UserInput.Speech("Then take me to that one."))
+        assertEquals(TurnStatus.COMPLETED, gone.status)
+        assertEquals(ResultStatus.OK, gone.exec("navigate").result.status)
+        assertEquals("place:cmh-orchid", wentTo(r))
     }
 
     @Test
-    fun aTapChangesTheSelectionSoTheOtherGardenIsPlaced() = runTest {
+    fun aTapChangesTheSelectionSoTheWayGoesToTheOtherGarden() = runTest {
         val provider = ScriptedProvider(
             listOf(
                 search("Columbus, OH", "saturday"), say("Two gardens."),
                 step(call("places_compare", "by" to "closes_latest")), say("Orchid Terrace closes later."),
-                placeThatOne, say("Done."),
+                goToThatOne, say("Done."),
             ),
         )
         val r = conversationRig(provider)
@@ -140,9 +138,8 @@ class ConversationTest {
             (r.session.selection as dev.quantumbagel.autobahn.assistant.select.SelectionContext).changes.last().second
         )
 
-        r.session.submit(UserInput.Speech("Put that one beside my trip"))
-        assertEquals(mapOf("place_id" to "place:cmh-riverbend"), placesPaneContent(r).config)
-        assertBesideTrip(r)
+        r.session.submit(UserInput.Speech("Take me to that one"))
+        assertEquals("place:cmh-riverbend", wentTo(r))
     }
 
     @Test
@@ -151,7 +148,7 @@ class ConversationTest {
             listOf(
                 search("Dayton", "sunday"), say("Two gardens are open Sunday."),
                 step(call("places_compare", "by" to "closes_latest")), say("Cedar Lantern closes later."),
-                step(call("layout_place", "content" to "the other one", "beside" to "trip")), say("Placed."),
+                step(call("navigate", "destination" to "the other one")), say("On the way."),
             ),
         )
         val r = conversationRig(provider, today = DayOfWeek.SUNDAY)
@@ -164,24 +161,24 @@ class ConversationTest {
         val later = r.session.submit(UserInput.Speech("Which one closes later?"))
         assertEquals(JsonPrimitive("place:day-cedar"), later.exec("places_compare").result.facts["winner_id"])
 
-        r.session.submit(UserInput.Speech("Put the other one beside the trip"))
-        assertEquals(mapOf("place_id" to "place:day-wren"), placesPaneContent(r).config)
+        r.session.submit(UserInput.Speech("Take me to the other one"))
+        assertEquals("place:day-wren", wentTo(r))
     }
 
     @Test
     fun withoutASelectionThatOneIsAmbiguousAndTheAssistantAsksInsteadOfGuessing() = runTest {
-        val provider = ScriptedProvider(listOf(search("Columbus", "saturday"), say("Two."), placeThatOne))
+        val provider = ScriptedProvider(listOf(search("Columbus", "saturday"), say("Two."), goToThatOne))
         val r = conversationRig(provider)
         r.session.submit(UserInput.Typed("gardens in Columbus open saturday"))
         val revision = r.editor.live.revision
 
-        val out = r.session.submit(UserInput.Speech("put that one beside my trip"))
+        val out = r.session.submit(UserInput.Speech("take me to that one"))
 
         assertEquals(TurnStatus.CLARIFICATION, out.status)
         val c = assertNotNull(out.clarification).let { out.clarification!! }
         assertEquals(listOf("place:cmh-riverbend", "place:cmh-orchid"), c.candidates.map { it.ref })
         assertEquals(revision, r.editor.live.revision)
-        assertFalse(r.editor.live.layout.panes.any { (it.content as? PaneContent.Tile)?.tileId == "places" })
+        assertTrue(r.navigation.requests.isEmpty())
     }
 
     @Test
@@ -194,7 +191,7 @@ class ConversationTest {
                 say("Orchid."),
                 step(call("places_search", "query" to "park", "near" to "Cleveland", "open_on" to "saturday")),
                 say("Parks."),
-                placeThatOne,
+                goToThatOne,
             ),
         )
         val r = conversationRig(provider)
@@ -202,7 +199,7 @@ class ConversationTest {
         r.session.submit(UserInput.Typed("which closes later"))
         r.session.submit(UserInput.Typed("and parks in Cleveland?"))
 
-        val out = r.session.submit(UserInput.Typed("put that one beside my trip"))
+        val out = r.session.submit(UserInput.Typed("take me to that one"))
 
         assertEquals(TurnStatus.CLARIFICATION, out.status)
         assertTrue(out.clarification!!.stale)

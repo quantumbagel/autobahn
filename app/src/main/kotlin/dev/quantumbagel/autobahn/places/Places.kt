@@ -5,15 +5,6 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
-import dev.quantumbagel.autobahn.core.screen.DpSize
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.core.tile.TapEffect
-import dev.quantumbagel.autobahn.core.tile.TileDefinition
-import dev.quantumbagel.autobahn.core.tile.TileTap
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.policy.CapabilityPolicy
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
-import dev.quantumbagel.autobahn.vehicle.policy.userMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -83,8 +74,7 @@ sealed interface NavOutcome {
 }
 
 /**
- * Why the list on screen may not be what the person last did, said where they act (the destination sheet and the
- * tile's footer). Null when the last load and the last change both reached storage.
+ * Why the list on screen may not be what the person last did, said where they act (the destination sheet). Null when the last load and the last change both reached storage.
  */
 sealed interface PlacesProblem {
     /** The stored list could not be read; it was kept as [keptAs] (never deleted) and the list started empty. */
@@ -106,7 +96,7 @@ sealed interface PlaceConflict {
     data object Full : PlaceConflict
 }
 
-/** Everything the tile and the destination sheet show. Null [available] until the first look. */
+/** Everything the destination sheet shows. Null [available] until the first look. */
 data class PlacesState(
     val places: List<Place> = emptyList(),
     val last: NavOutcome? = null,
@@ -142,7 +132,7 @@ class InMemoryPlaces(private var stored: List<Place> = emptyList()) : PlacesPers
 
 /**
  * Places: what was entered and kept, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
- * intents the assistant uses). Nothing is read until [load], which the tile calls when it is first drawn. The list is
+ * intents the assistant uses). Nothing is read until [load], which the first use calls. The list is
  * private to this phone; only the places the person kept are part of a backup ([kept]).
  *
  * One writer: every read and change of the list runs on one serial view of [io], in the order asked, so no change is
@@ -491,146 +481,5 @@ class FilePlaces(
     } catch (e: RuntimeException) {
         // A preferences entry of another type, or a platform refusal: unreadable, not absent.
         throw UnreadableStoreException("the earlier places entry could not be read (${e.message})")
-    }
-}
-
-/** What the Places tile shows, and where its controls are (shared by the renderer and the `:core` tap handler). */
-sealed interface PlacesTileState {
-    data object Loading : PlacesTileState
-
-    /**
-     * [typing] is null when a destination may be typed now, else `:vehicle`'s sentence. [available] false: no app on
-     * this phone opens map locations.
-     */
-    data class Ready(
-        val places: List<Place>,
-        val typing: String?,
-        val available: Boolean,
-        val last: NavOutcome?,
-        val problem: PlacesProblem? = null,
-        /** The running route's next turn, where a map app says it in words Autobahn knows. */
-        val turn: NextTurn? = null,
-        val instead: Place? = null,
-    ) : PlacesTileState {
-        /** The band under the header is in use: for the turn, or the question that takes its place. */
-        val band: Boolean get() = turn != null || instead != null
-
-        /**
-         * There is a line under the places: what is wrong with the list, what became of the last route or, without any
-         * places, where a route opens. Otherwise its room is another place's.
-         */
-        val says: Boolean
-            get() = problem != null || last is NavOutcome.Opened || last is NavOutcome.Failed || places.isEmpty()
-    }
-}
-
-sealed interface PlacesTarget {
-    data object Enter : PlacesTarget
-
-    data class Row(val index: Int) : PlacesTarget
-
-    /** The two answers to "Go there instead?", side by side in the band. */
-    data object KeepRoute : PlacesTarget
-    data object ReplaceRoute : PlacesTarget
-}
-
-object PlacesTileModel {
-    val TEXT: Capability = Capability.TEXT_ENTRY
-
-    /** The "Where to?" row at the top: a full car-size target with room around it. */
-    const val HEADER_DP: Double = 88.0
-
-    /** One place: a full car-size target. */
-    const val ROW_DP: Double = 76.0
-
-    /** One line saying what happened last, while there is something to say ([PlacesTileState.Ready.says]). */
-    const val FOOTER_DP: Double = 44.0
-
-    /** The next turn, or whether to give up the route. It fits under the header in the smallest window. */
-    const val BAND_DP: Double = 108.0
-
-    /** The question's one line above its two answers. */
-    const val QUESTION_DP: Double = 32.0
-
-    fun from(
-        state: PlacesState?, decision: DrivingDecision, restrictions: Boolean = true, turn: NextTurn? = null,
-    ): PlacesTileState {
-        val s = state?.takeIf { it.available != null } ?: return PlacesTileState.Loading
-        val typing = if (!restrictions || CapabilityPolicy.permits(decision, TEXT)) null else decision.userMessage(TEXT)
-        return PlacesTileState.Ready(s.places, typing, s.available == true, s.last, s.problem, turn, s.instead)
-    }
-
-    /** How many place rows a pane [heightDp] tall shows under the header, above the footer where that [says] something. */
-    fun rows(heightDp: Double, band: Boolean = false, says: Boolean = false): Int =
-        ((heightDp - top(band) - (if (says) FOOTER_DP else 0.0)) / ROW_DP).toInt().coerceAtLeast(0)
-
-    /** Where the rows start. */
-    fun top(band: Boolean): Double = if (band) HEADER_DP + BAND_DP else HEADER_DP
-
-    fun targetAt(
-        xDp: Double, yDp: Double, widthDp: Double, heightDp: Double, state: PlacesTileState.Ready,
-    ): PlacesTarget? {
-        if (heightDp <= 0 || yDp < 0) return null
-        if (yDp < HEADER_DP) return PlacesTarget.Enter
-        if (yDp < top(state.band)) return when {
-            state.instead == null || yDp < HEADER_DP + QUESTION_DP -> null
-            xDp < widthDp / 2 -> PlacesTarget.KeepRoute
-            else -> PlacesTarget.ReplaceRoute
-        }
-        val index = ((yDp - top(state.band)) / ROW_DP).toInt()
-        return if (index < minOf(state.places.size, rows(heightDp, state.band, state.says))) PlacesTarget.Row(index) else null
-    }
-}
-
-/**
- * `:core`'s Places tile with taps: the header opens destination entry on the phone (only when the interaction policy permits text
- * entry), a row starts navigation to that place. Re-checked at the tap from [decision].
- */
-class PlacesTileDefinition(
-    private val service: () -> PlacesService,
-    private val decision: () -> DrivingDecision,
-    private val openEntry: () -> Unit,
-    private val restrictions: () -> Boolean = { true },
-    /** Whether the tap being handled is on the car display. */
-    private val onCar: () -> Boolean = { false },
-    private val turn: () -> NextTurn? = { null },
-) : TileDefinition {
-    override val id: String get() = BuiltInTiles.PLACES
-    override val title: String get() = "Navigation"
-    override val minSize: DpSize get() = DpSize(280.0, 200.0)
-    override val distracting: Boolean get() = true
-    override val defaultConfig: Map<String, String> get() = emptyMap()
-
-    override fun onTap(tap: TileTap): TapEffect {
-        val places = service()
-        val state = PlacesTileModel.from(places.state.value, decision(), restrictions(), turn()) as? PlacesTileState.Ready
-            ?: return TapEffect.None
-        if (!state.available) places.look()
-        return when (val t = PlacesTileModel.targetAt(tap.xDp, tap.yDp, tap.widthDp, tap.heightDp, state)) {
-            null -> TapEffect.None
-            PlacesTarget.KeepRoute -> {
-                places.keepRoute()
-                TapEffect.Changed("places keep route")
-            }
-
-            PlacesTarget.ReplaceRoute -> {
-                places.replaceRoute(onCar())
-                TapEffect.Changed("places go")
-            }
-
-            PlacesTarget.Enter -> if (state.typing == null) {
-                openEntry()
-                TapEffect.Changed("places entry")
-            } else {
-                TapEffect.None
-            }
-
-            is PlacesTarget.Row -> if (state.available) {
-                places.go(state.places[t.index], onCar())
-                TapEffect.Changed("places go")
-            } else {
-                TapEffect.None
-            }
-        }
     }
 }

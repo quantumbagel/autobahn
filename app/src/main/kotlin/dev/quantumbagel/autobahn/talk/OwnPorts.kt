@@ -16,7 +16,7 @@ import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.PlacesService
 
-/** The Navigation tile's own list and "Go", for the assistant: the map window of the display that asked, and the recents. */
+/** The kept places and "Go", for the assistant: the map window of the display that asked, and the recents. */
 internal class KeptPlaces(private val places: PlacesService, private val onCar: () -> Boolean) : SavedPlacesPort {
     override suspend fun list(): List<SavedPlace> = places.kept().map { SavedPlace(it.label, it.alsoCalled) }
 

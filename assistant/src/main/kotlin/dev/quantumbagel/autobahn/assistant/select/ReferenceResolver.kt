@@ -300,10 +300,12 @@ class ReferenceResolver(
         val looksLikeItem =
             n in SELECTION_WORDS || n in OTHER_WORDS || ordinal(n) != null || selection.findItem(raw.trim()) != null
         if (looksLikeItem) {
+            // Asking which one is meant would be for nothing.
+            if (selection.activeSet?.items?.all { it.placeAs == null } == true) return NOT_FOR_A_WINDOW
             return when (val r = item(n, raw)) {
                 is Resolution.Ok -> {
                     val item = (r.value as Resolved.Item).item
-                    val placed = item.placeAs ?: return Resolution.Invalid("That can't be shown in a window.")
+                    val placed = item.placeAs ?: return NOT_FOR_A_WINDOW
                     Resolution.Ok(Resolved.Content(placed, v?.paneWhere { it.content == placed }?.id, item))
                 }
 
@@ -315,7 +317,7 @@ class ReferenceResolver(
         return when {
             tileMatch.size == 1 && appMatch.isEmpty() -> tile(tileMatch.single().id, v)
             appMatch.size == 1 && tileMatch.isEmpty() -> appContent(appMatch.single().packageName, v)
-            tileMatch.isEmpty() && appMatch.isEmpty() -> Resolution.Invalid("There is no tile or installed app called \"$n\".")
+            tileMatch.isEmpty() && appMatch.isEmpty() -> Resolution.Invalid("There is no installed app called \"$n\".")
             else -> Resolution.NeedsClarification(
                 "Which do you mean?",
                 tileMatch.map {
@@ -409,6 +411,7 @@ class ReferenceResolver(
 
     companion object {
         private const val LAST = -1
+        private val NOT_FOR_A_WINDOW = Resolution.Invalid("That can't be shown in a window.")
         private val PANE_ID_SHAPE = Regex("p[0-9]+|[a-z]")
 
         fun bestMode(app: InstalledApp): HostingMode =

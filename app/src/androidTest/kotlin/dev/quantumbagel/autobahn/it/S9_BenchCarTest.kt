@@ -10,10 +10,7 @@ import dev.quantumbagel.autobahn.carlink.CarKeysFor
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
-import dev.quantumbagel.autobahn.examples.tirepressure.TirePressureExample
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
-import dev.quantumbagel.autobahn.headunit.SensorTimeline
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.home.EditIntent
 
@@ -39,8 +36,8 @@ import org.junit.runner.RunWith
 
 /**
  * Scenario 9, on `:car`'s in-process bench (simulated head unit, in-memory link) with the real dashboard: the per-car
- * default screen at connect, parked and while the simulated car drives; the sensor channel closing; the Trip and tire
- * pressure example tiles. A simulated receiver on an emulator, not a car.
+ * default screen at connect, parked and while the simulated car drives; and the sensor channel closing.
+ * A simulated receiver on an emulator, not a car.
  */
 @RunWith(AndroidJUnit4::class)
 class S9_BenchCarTest {
@@ -100,17 +97,16 @@ class S9_BenchCarTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
         forgetBenchCar()
-        c.onIntent(EditIntent.SaveAs("Bench tiles"))
-        // Places is a distracting tile: switching to a screen with it needs verified Park.
-        c.onIntent(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Tile(BuiltInTiles.PLACES)))
-        c.onIntent(EditIntent.SaveAs("Bench places"))
+        c.onIntent(EditIntent.SaveAs("Bench start"))
+        c.onIntent(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty))
+        c.onIntent(EditIntent.SaveAs("Bench driving"))
         c.onIntent(EditIntent.Reset)
         c.onIntent(EditIntent.SaveAs("Phone"))
         Device.await("three screens") {
             Device.home.namedScreens.containsAll(
                 listOf(
-                    "Bench tiles",
-                    "Bench places",
+                    "Bench start",
+                    "Bench driving",
                     "Phone"
                 )
             )
@@ -123,15 +119,15 @@ class S9_BenchCarTest {
         val key = CarKeysFor.preferences(status.identity, status.profile!!)
         observe(name, "bench car preference key", key)
         stopBench()
-        Device.container.carPreferences.setDefaultScreen(key, "Bench tiles")
+        Device.container.carPreferences.setDefaultScreen(key, "Bench start")
         Device.await("phone screen") { Device.home.document!!.activeScreen == "Phone" }
 
-        // Connect: a screen of glanceable tiles is a display choice, restored at once.
+        // Connect: which screen the car shows is a display choice, restored at once.
         connect()
         Device.await(
             "the car's default screen at connect",
             10_000
-        ) { Device.onCar.document?.activeScreen == "Bench tiles" }
+        ) { Device.onCar.document?.activeScreen == "Bench start" }
         assertEquals("the phone keeps its own", "Phone", Device.home.document!!.activeScreen)
         observe(
             name,
@@ -140,8 +136,8 @@ class S9_BenchCarTest {
         )
         stopBench()
 
-        // A default screen that needs Park, connecting while the simulated car drives.
-        Device.container.carPreferences.setDefaultScreen(key, "Bench places")
+        // Another default screen, connecting while the simulated car drives.
+        Device.container.carPreferences.setDefaultScreen(key, "Bench driving")
         Device.await("phone screen again") { Device.home.document!!.activeScreen == "Phone" }
         val sim = connect()
         val feed = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -152,7 +148,7 @@ class S9_BenchCarTest {
         }
         Device.await("driving", 10_000) { monitor.decision.value is DrivingDecision.Driving }
         Device.await("the car's screen is restored without waiting for Park", 10_000) {
-            Device.onCar.document?.activeScreen == "Bench places"
+            Device.onCar.document?.activeScreen == "Bench driving"
         }
         assertTrue(monitor.decision.value is DrivingDecision.Driving)
         assertEquals("Phone", Device.home.document!!.activeScreen)
@@ -215,10 +211,7 @@ class S9_BenchCarTest {
         observe(name, "close to restricted, ms", SystemClock.elapsedRealtime() - closedAt)
         assertEquals(SensorLossReason.CHANNEL_CLOSED, monitor.recheck().gear.sensorsLost)
         Device.await("Home restricted") { Device.home.drive.restricted }
-        // The vehicle tile says so.
-        Device.awaitNode(Device.string(R.string.vehicle_sensors_lost))
         val lostText = Device.string(R.string.car_data_lost, SensorLossReason.CHANNEL_CLOSED.sentence)
-        Device.awaitNode(Device.string(R.string.vehicle_reconnect))
         // The windows can still be changed, and liveness alone does not bring Park back.
         Device.changeWindows("without car data")
         SystemClock.sleep(3_000)
@@ -227,49 +220,6 @@ class S9_BenchCarTest {
         openCarPage(activity)
         Device.scrollTo(activity, lostText)
         observe(name, "car page texts", Device.texts().filter { it.contains("sensor") || it.contains("Park") })
-        scenario.close()
-    }
-
-    @Test
-    fun t3_theTripAndTirePressureTilesOnTheBench() {
-        val scenario = Device.launch()
-        val activity = Device.activity(scenario)
-        Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        c.onIntent(EditIntent.Reset)
-        forgetBenchCar()
-        c.onIntent(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Tile(BuiltInTiles.TRIP)))
-        c.onIntent(EditIntent.ChooseContent(PaneId("p2"), PaneContent.Tile(TirePressureExample.TILE_ID)))
-        Device.await("both tiles placed") {
-            val l = Device.home.document!!.layout
-            l.content(PaneId("p1")) == PaneContent.Tile(BuiltInTiles.TRIP) && l.content(PaneId("p2")) == PaneContent.Tile(
-                TirePressureExample.TILE_ID
-            )
-        }
-        SystemClock.sleep(1_000)
-        observe(name, "trip / tire tile texts, no car", Device.texts())
-        observe(
-            name,
-            "panes",
-            Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" } + " sheet=${Device.home.sheet}")
-        // No car yet: the trip tile says that once, and shows no empty readings.
-        Device.awaitNode(Device.string(R.string.vehicle_no_car))
-        Device.forgetCarLayouts()
-        val sim = connect()
-        val replay = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        replay.launch { sim.replay(SensorTimeline.SHORT_DRIVE) }
-        Device.await("driving from the car's speed", 10_000) { monitor.decision.value is DrivingDecision.Driving }
-        val trip = Device.paneRect(activity, PaneId("p1"))
-        val tire = Device.paneRect(activity, PaneId("p2"))
-        Device.awaitNode(Device.string(R.string.trip_distance), within = trip)
-        Device.awaitNode(Device.string(R.string.example_tire_title), within = tire)
-        Device.awaitNode(Device.string(R.string.example_tire_unknown), within = tire)
-        observe(name, "trip / tire tile texts", Device.texts())
-        // Both are on the car's own solved layout too.
-        val car = Device.container.car.state.value.profile!!
-        val onCar = Device.container.solver.solve(Device.onCar.document!!, car).panes.map { it.content }
-        assertTrue(onCar.contains(PaneContent.Tile(BuiltInTiles.TRIP)))
-        assertTrue(onCar.contains(PaneContent.Tile(TirePressureExample.TILE_ID)))
-        replay.cancel()
         scenario.close()
     }
 }

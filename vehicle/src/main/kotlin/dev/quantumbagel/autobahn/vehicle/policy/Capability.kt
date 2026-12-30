@@ -8,7 +8,7 @@ package dev.quantumbagel.autobahn.vehicle.policy
  *   capabilities may be added.
  */
 enum class Capability(val wire: String) {
-    /** Tiles that can be read at a glance: clock, speed, now playing. */
+    /** What is only looked at, and the layout edits that bring no app. */
     GLANCEABLE_TILES("glanceable_tiles"),
 
     /** Play, pause, next, previous, volume. */
@@ -23,16 +23,13 @@ enum class Capability(val wire: String) {
     /** Anything that raises the keyboard or takes typed or dictated free text. */
     TEXT_ENTRY("text_entry"),
 
-    /** Tiles that demand attention: video, long lists, images, feeds. */
-    DISTRACTING_TILES("distracting_tiles"),
-
     /** Proposing, approving, editing or deleting automations. */
     AUTOMATION_EDITING("automation_editing"),
 }
 
 /**
  * Which capabilities a decision permits: all of them, in every driving state (decided 2026-12-23). The decision
- * itself is still worked out, for the vehicle tile and for automations that trigger on parking or driving.
+ * itself is still worked out, for automations that trigger on parking or driving.
  */
 object CapabilityPolicy {
     @Suppress("UNUSED_PARAMETER")

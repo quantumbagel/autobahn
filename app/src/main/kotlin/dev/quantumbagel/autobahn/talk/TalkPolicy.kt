@@ -30,7 +30,7 @@ object TalkPolicy {
 }
 
 /**
- * The assistant's wait for an edit's panes. Autobahn's own tiles and empty panes are drawn by this process in the
+ * The assistant's wait for an edit's panes. Autobahn's own windows and empty panes are drawn by this process in the
  * same frame as the layout and cannot fail to appear, so they are reported at once; so is an app pane that does not
  * run the app ([OutcomeReports.drawnHere]: a shortcut placeholder, Autobahn's own drawing of the app's icon and name,
  * which no host will ever report), so nothing waits 15 s for it. Its honest kind stays on the pane (`presentation`),

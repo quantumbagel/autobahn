@@ -79,10 +79,13 @@ enum class Presentation(val isIndependentApp: Boolean, val words: String) {
 sealed interface PaneContent {
     val presentation: Presentation
 
-    /** Autobahn's own content, drawn by the tile registered under [tileId], with a small string-keyed [config]. */
+    /**
+     * Autobahn's own content, drawn by the tile registered under [tileId]. Until 2026-12-29 people could open some; a stored
+     * one is left out when it is read ([withoutTiles]).
+     */
     @Serializable
     @SerialName("tile")
-    data class Tile(val tileId: String, val config: Map<String, String> = emptyMap()) : PaneContent {
+    data class Tile(val tileId: String) : PaneContent {
         override val presentation: Presentation get() = Presentation.OWN_CONTENT
     }
 

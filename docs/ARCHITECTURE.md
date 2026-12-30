@@ -43,7 +43,7 @@ graph TD
   - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
   - `drive/` turns `:vehicle`'s decision into `:core`'s driving check.
   - `profiles/` exports and imports backups.
-  - `extensions/` holds `Extensions.ALL`, which is folded into the tile, renderer, signal and tool registries (see
+  - `extensions/` holds `Extensions.ALL`, which is folded into the signal and tool registries (see
     [EXTENDING.md](EXTENDING.md)).
 - `:probe` and `:labs` have no project dependencies; `:labs` talks to `:probe` over IPC at run time. They're experiment
   tools and don't ship in the product APK.
@@ -57,7 +57,7 @@ Each feature lives in one module, and the others go through that module's API.
 
 | Feature | Owner | Others use it through |
 | --- | --- | --- |
-| Screen document, layout solver, fit validation, per-app quirks, tiles, pane runtime, stores, import | `:core` | `ScreenEditor`, `HeadlessDashboard`, `TileRegistry` |
+| Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores, import | `:core` | `ScreenEditor`, `HeadlessDashboard` |
 | Signals and freshness, the Park rule, per-car gear delivery, capabilities, expressions, automations | `:vehicle` | `DrivingMonitor.capabilityAnswer`, `SignalRegistry` |
 | Car-link wire protocol, identity validation, session, diagnosis codes, startup timeline | `:link` | `CarSession`, `LinkController`, `IdentityImporter` |
 | The simulated receiver and the throwaway test identities | `:headunit-sim` | `SimulatedHeadUnit`, the TCP runner |
@@ -164,7 +164,7 @@ app input, typing, assistant tools and opening a car's own layout never wait for
 
 The decision is used for:
 
-- **Display** (`:app`): the vehicle tile, the Car display page and Home's status text.
+- **Display** (`:app`): the Car display page and Home's status text.
 - **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and stored actions approved as
   `VERIFIED_PARK_ONLY`, which the engine rechecks right before acting. `automation_propose` no longer creates those.
 - **Gear hold** (`:vehicle`): when an old Park report still counts. See

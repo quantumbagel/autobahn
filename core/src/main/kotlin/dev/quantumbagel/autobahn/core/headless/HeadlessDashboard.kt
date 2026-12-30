@@ -15,7 +15,6 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.tile.TapEffect
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
-import dev.quantumbagel.autobahn.core.tile.TileTap
 
 /** What a tap did. */
 sealed interface TapResult {
@@ -84,13 +83,7 @@ class HeadlessDashboard(
             is HitTarget.Pane -> {
                 val content = hit.content
                 if (content is PaneContent.Tile) {
-                    val size = solved.pane(hit.id)?.boundsDp
-                    val tap = TileTap(
-                        hit.id, content.config, hit.xDp, hit.yDp,
-                        widthDp = size?.width ?: 0.0, heightDp = size?.height ?: 0.0,
-                    )
-                    val effect = registry[content.tileId]?.onTap(tap) ?: TapEffect.None
-                    TapResult.Tile(hit.id, content.tileId, effect)
+                    TapResult.Tile(hit.id, content.tileId, registry[content.tileId]?.onTap(hit.id) ?: TapEffect.None)
                 } else {
                     TapResult.OtherPane(hit.id, content)
                 }

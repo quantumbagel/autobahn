@@ -28,6 +28,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Editing, saving and restoring layouts | Yes | [Yes][e24] | | | |
 | Backup and import | Yes | [Yes][e24] | | | |
 | Keeping a layout and its automations after a restart | Yes | | | | |
+| Opening layouts with widgets from an earlier version | Yes | Headfake API 37 and simulated wide car. Local stills only. | | | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] | | |
 | Lines: drag, throw, catch, press for sizes | Frame-clock test | Clock, Files, Messaging, Calendar and our stand-ins, headfake API 37, tablet, wide and compact, 1×. Local recordings only. | Calculator and Amazon Music, local recordings only | | |
 | Sets: new, last, along the edge, reorder, drag an app in | Yes, without the drawing | As above, also phone and simulated car. Local recordings only. | | | |

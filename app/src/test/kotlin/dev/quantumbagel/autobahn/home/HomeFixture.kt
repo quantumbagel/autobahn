@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.home
 
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
@@ -9,6 +8,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.importer.InstalledApps
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.CounterState
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.prefs.InMemoryAppPrefs
@@ -35,7 +35,7 @@ class HomeFixture(
     scope: TestScope,
     val openStore: () -> OpenedStore = {
         OpenedStore(
-            InMemoryScreenStore(DefaultScreens.builtIn(), Clock { 1_000L }),
+            InMemoryScreenStore(TestTiles.screen(), Clock { 1_000L }),
             null
         )
     },
@@ -58,7 +58,7 @@ class HomeFixture(
         }
     }
     val counters = CounterState()
-    val registry: TileRegistry = TileRegistry.builtIn(counters)
+    val registry: TileRegistry = TestTiles.registry(counters)
     val vehicleClock = ManualClock(0)
     val localMonitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), vehicleClock), vehicleClock)
     val simulated = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -84,6 +84,7 @@ class HomeFixture(
         clock = Clock { 1_000L },
         capability = capability,
         initialProfile = profile,
+        defaults = TestTiles::screen,
         optionalServices = optional,
         newRequestId = { "r${++ids}" },
         simulated = simulated,

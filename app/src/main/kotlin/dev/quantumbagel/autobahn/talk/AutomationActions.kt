@@ -14,13 +14,13 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 
 /** What automations use of the app besides the layout, each the same owner a person's own tap goes to. */
 interface AutomationPorts {
-    /** The steering wheel's playback keys: the session the music tile shows, and play with none resumes the last player. */
+    /** The steering wheel's playback keys: the session the edge shows, and play with none resumes the last player. */
     suspend fun music(key: MediaKey): MediaKeyResult
 
     /** Whether media access is on; null when that is not known yet. */
     fun musicAllowed(): Boolean?
 
-    /** The Navigation tile's own Go on [display], else on the car's while there is one. A running route is not replaced. */
+    /** "Where to?"'s own Go on [display], else on the car's while there is one. A running route is not replaced. */
     suspend fun navigate(place: String, display: TalkSurfaceKind?): NavOutcome?
 
     /** Whether an app here can start a route; null when that is not known yet. */

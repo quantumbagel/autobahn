@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- After a crash: the safe start and tiles that were stopped. -->
+<!-- After a crash: the safe start. -->
 <resources>
     <string name="safe_start_title">Safe start</string>
     <string name="safe_start_body">Autobahn closed twice in a row while starting. Your background, app windows, extensions, automations and the assistant are off for now. Your saved layouts and settings are safe, but changes to this layout won\'t be kept.</string>
@@ -12,8 +12,5 @@
     <string name="safe_start_not_stored">Couldn\'t start normally. Free some storage on your phone and try again.</string>
 
     <string name="privacy_stored_health_title">Problems</string>
-    <string name="privacy_stored_health">For each failure, the time, the kind of error, the tile involved and where it happened in Autobahn\'s own code. Never what was on screen, and nothing is sent.</string>
-
-    <string name="tile_stopped_body">It closed Autobahn last time. Tap to try again.</string>
-    <string name="tile_stopped_retry">Try again</string>
+    <string name="privacy_stored_health">For each failure, the time, the kind of error and where it happened in Autobahn\'s own code. Never what was on screen, and nothing is sent.</string>
 </resources>

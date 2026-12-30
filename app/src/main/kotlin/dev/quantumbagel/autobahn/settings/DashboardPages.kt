@@ -157,7 +157,7 @@ private fun unitLabel(choice: UnitChoice): Int = when (choice) {
     UnitChoice.UK -> R.string.units_uk
 }
 
-/** One choice for every speed, distance and temperature: tiles, automations and the assistant. */
+/** One choice for every speed, distance and temperature: automations and the assistant. */
 @Composable
 private fun UnitSettings(display: DisplayPreferences) {
     val chosen by display.units.collectAsState()

@@ -457,10 +457,7 @@ class BenchmarkRunner(
                 if (text == w.drop(3).joinToString(" ")) null else fail(text)
             }
 
-            "config" -> {
-                val c = paneOf(w[1])?.content as? PaneContent.Tile
-                if (c?.config?.get(w[2]) == w[3]) null else fail(c?.config)
-            }
+            "went-to" -> r.navigation.requests.lastOrNull()?.first?.placeId.let { if (it == w[1]) null else fail(it) }
 
             "mode" -> {
                 val mode = (paneOf(w[1])?.content as? PaneContent.App)?.mode?.name?.lowercase()

@@ -8,7 +8,7 @@ private const val KM_PER_MI: Double = 1.609344
 
 /**
  * What a number measures. Each dimension is kept in one unit (km/h, km, min, percent, °C), so `2 mi + 3 km` is a sum of
- * two distances, and a value is converted to the phone's units (or a tile's own) only when it is shown.
+ * two distances, and a value is converted to the phone's units only when it is shown.
  *
  * @param words the dimension in a sentence: "'+' needs two values of one kind: a distance and a speed".
  * @param baseKey the name of the base unit in a face's numbers (`km`), or null for a plain number.
@@ -161,7 +161,7 @@ sealed interface ExprValue {
 
     data class Gear(val position: GearPosition, override val provenance: Provenance = Provenance.NONE) : ExprValue
 
-    /** No value, and why, in a few words a tile can show under `—` ("No fuel reading", "Divided by zero"). */
+    /** No value, and why, in a few words ("No fuel reading", "Divided by zero"). */
     data class Unknown(val reason: String, override val provenance: Provenance = Provenance.NONE) : ExprValue
 
     val known: Boolean get() = this !is Unknown

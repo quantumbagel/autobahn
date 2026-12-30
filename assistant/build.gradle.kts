@@ -37,6 +37,9 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
 
+    // Windows that need no app, for the rig.
+    testFixturesImplementation(testFixtures(project(":core")))
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

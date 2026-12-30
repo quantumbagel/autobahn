@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.profiles
 
+import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
+import dev.quantumbagel.autobahn.core.screen.withoutTiles
 import dev.quantumbagel.autobahn.places.PlacesService
 import dev.quantumbagel.autobahn.vehicle.automation.RuleValidator
 import kotlinx.serialization.SerializationException
@@ -84,7 +86,8 @@ object ProfileCodec {
 
     /**
      * Names as this build may use them: screen names through `:core`'s rules (an invalid one is dropped, a
-     * duplicate keeps the first), a wallpaper only by a valid name, car keys and the voice's name bounded and
+     * duplicate keeps the first), layouts without the widgets of earlier versions (a saved one that had nothing else is
+     * dropped, and Home then opens empty), a wallpaper only by a valid name, car keys and the voice's name bounded and
      * printable, at most [ScreenLimits.MAX_NAMED_SCREENS] screens and [MAX_CARS] cars. Automations are bounded in number
      * here and judged by `:vehicle`'s own rules when they are added; places and apps by the rules of their own lists.
      */
@@ -92,7 +95,8 @@ object ProfileCodec {
         val seen = HashSet<String>()
         val screens = p.screens.mapNotNull { s ->
             val name = ScreenNames.normalize(s.name) ?: return@mapNotNull null
-            if (!seen.add(name.lowercase())) null else ProfileNamedScreen(name, s.layout)
+            val layout = s.layout.withoutTiles() ?: return@mapNotNull null
+            if (!seen.add(name.lowercase())) null else ProfileNamedScreen(name, layout)
         }.take(ScreenLimits.MAX_NAMED_SCREENS)
         val theme = p.live.theme.copy(wallpaper = p.live.theme.wallpaper?.takeIf { ScreenLimits.WALLPAPER.matches(it) })
         val cars = p.cars.mapNotNull { c ->
@@ -111,7 +115,10 @@ object ProfileCodec {
                 .distinctBy { it.label.lowercase() }.take(PlacesService.MAX_SAVED),
             apps = p.apps.filter { ScreenLimits.PACKAGE_NAME.matches(it.packageName) }
                 .distinctBy { it.packageName }.take(MAX_APPS),
-            live = p.live.copy(theme = theme, activeScreen = p.live.activeScreen?.let(ScreenNames::normalize)),
+            live = p.live.copy(
+                layout = p.live.layout.withoutTiles() ?: DefaultScreens.empty().layout,
+                theme = theme, activeScreen = p.live.activeScreen?.let(ScreenNames::normalize),
+            ),
             screens = screens,
             cars = cars,
             assistant = p.assistant?.let { a ->

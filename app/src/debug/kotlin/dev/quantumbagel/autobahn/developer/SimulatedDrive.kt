@@ -20,13 +20,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Plays a synthetic `:vehicle` timeline in real time into the app's **live** driving monitor with `:vehicle`'s
- * [TimelinePlayer] (no second monitor): its `link up` starts a simulated session, its samples reach the vehicle tile
+ * [TimelinePlayer] (no second monitor): its `link up` starts a simulated session, its samples reach the car data
  * and the driving policy exactly as a car's would, and its `link released` ends it. Stopping early releases the
  * simulated session, and only that one. It refuses to start while a car session holds the monitor. Debug builds only.
  * Approved automations are not carried out while it runs unless the developer allows it (`AssistantHost`'s
  * `automationsLive`); the Developer page shows a dry run of them on this timeline instead.
  *
- * @param simulated set while the drive runs, so Home and the vehicle tile say "simulated".
+ * @param simulated set while the drive runs, so Home says "simulated".
  */
 class SimulatedDrive(
     private val monitor: DrivingMonitor,

@@ -1,29 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.places
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,53 +21,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.core.geometry.RectDp
-import dev.quantumbagel.autobahn.drive.VehicleFrame
-import dev.quantumbagel.autobahn.render.tileControl
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.tiles.TileContext
-import dev.quantumbagel.autobahn.tiles.TileRenderer
-import dev.quantumbagel.autobahn.tiles.TILE_PADDING
-import dev.quantumbagel.autobahn.tiles.TileEmpty
 import dev.quantumbagel.autobahn.ui.Body
-import dev.quantumbagel.autobahn.ui.DashSurface
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.ListRow
-import dev.quantumbagel.autobahn.ui.LocalDashSurface
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -96,230 +65,6 @@ class SharedPreferencesLegacyPlaces(open: () -> SharedPreferences) : LegacyPlace
     companion object {
         const val FILE: String = "autobahn-places"
         private const val KEY = "places"
-    }
-}
-
-/**
- * The navigation tile: "Where to?" along the top opens destination entry on the phone (or says to park), then the
- * saved and recent places as large rows that start a route, and a line when there is something to say about the last one. The header and the rows
- * sit exactly where [PlacesTileModel.targetAt] looks for them. A route opens in a window that shows a map on the display that
- * was tapped, else in the person's navigation app on the phone; the line says which.
- */
-class PlacesTileRenderer(
-    private val service: PlacesService,
-    private val frames: StateFlow<VehicleFrame>,
-    private val restrictions: StateFlow<Boolean>,
-    private val turn: StateFlow<NextTurn?>,
-) : TileRenderer {
-    override val title: Int get() = R.string.tile_places
-
-    @Composable
-    override fun Content(context: TileContext) {
-        LaunchedEffect(Unit) { service.load() }
-        val data by service.state.collectAsState()
-        val frame by frames.collectAsStateWithLifecycle()
-        val enabled by restrictions.collectAsStateWithLifecycle()
-        val turn by turn.collectAsState()
-        val state = remember(data, frame.view.decision, enabled, turn) {
-            PlacesTileModel.from(data, frame.view.decision, enabled, turn)
-        }
-        val palette = LocalPalette.current
-        val muted = palette.onSurfaceMuted.toColor()
-        val ready = state as? PlacesTileState.Ready ?: return
-        if (!ready.available) {
-            val car = LocalDashSurface.current == DashSurface.CAR
-            TileEmpty(
-                R.drawable.ic_navigation, stringResource(R.string.places_no_app_title),
-                detail = stringResource(if (car) R.string.places_no_app_detail_car else R.string.places_no_app_detail),
-            )
-            return
-        }
-        Column(Modifier.fillMaxSize()) {
-            // "Where to?": drawn as the field it stands for, inside the header's target.
-            Box(
-                Modifier.fillMaxWidth().height(PlacesTileModel.HEADER_DP.dp)
-                    .tileControl(RectDp(0.0, 0.0, context.widthDp.toDouble(), PlacesTileModel.HEADER_DP))
-                    .semantics(mergeDescendants = true) { role = Role.Button }
-                    .padding(start = Dash.space3, end = Dash.space3, top = Dash.space3),
-            ) {
-                Row(
-                    Modifier.fillMaxSize().clip(Dash.control).background(palette.surfaceRaised.toColor())
-                        .padding(horizontal = Dash.space4),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_navigation), contentDescription = null,
-                        tint = (if (ready.typing == null) palette.onSurface else palette.onSurfaceMuted).toColor(),
-                        modifier = Modifier.size(28.dp),
-                    )
-                    Spacer(Modifier.width(Dash.space3))
-                    Text(
-                        stringResource(if (ready.typing == null) R.string.places_enter else R.string.places_enter_parked),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Normal,
-                        color = (if (ready.typing == null) palette.onSurface else palette.onSurfaceMuted).toColor(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            val top = PlacesTileModel.top(ready.band)
-            val footerFits = context.heightDp >= top + PlacesTileModel.FOOTER_DP
-            val failed = (ready.last as? NavOutcome.Failed)?.let { stringResource(R.string.places_failed, it.place) }
-            if (ready.band) Box(
-                Modifier.fillMaxWidth().height(PlacesTileModel.BAND_DP.dp).padding(horizontal = Dash.space3),
-            ) {
-                val instead = ready.instead
-                if (instead != null) Instead(instead, context) else ready.turn?.let { Turn(it, failed.takeUnless { footerFits }) }
-            }
-            val rows = PlacesTileModel.rows(context.heightDp.toDouble(), ready.band, ready.says)
-            Column(Modifier.weight(1f).fillMaxWidth()) {
-                if (ready.places.isEmpty() && !ready.band) {
-                    Box(Modifier.fillMaxSize().padding(TILE_PADDING), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(R.string.places_none), style = MaterialTheme.typography.bodyLarge,
-                            color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    ready.places.take(rows).forEachIndexed { index, place ->
-                        val y = top + index * PlacesTileModel.ROW_DP
-                        Row(
-                            Modifier.fillMaxWidth().height(PlacesTileModel.ROW_DP.dp)
-                                .tileControl(RectDp(0.0, y, context.widthDp.toDouble(), PlacesTileModel.ROW_DP))
-                                .semantics(mergeDescendants = true) { role = Role.Button }
-                                .padding(horizontal = Dash.space3 + Dash.space4),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painterResource(placeIcon(place)), contentDescription = null,
-                                tint = (if (place.saved) palette.onSurface else palette.onSurfaceMuted).toColor(),
-                                modifier = Modifier.size(28.dp),
-                            )
-                            Spacer(Modifier.width(Dash.space3))
-                            Text(
-                                place.label, style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Normal,
-                                color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-            // In the smallest window the band takes this line's room, and says itself that a route failed.
-            val says = footer(ready, failed)
-            if (footerFits && says != null) Box(
-                Modifier.fillMaxWidth().height(PlacesTileModel.FOOTER_DP.dp)
-                    .padding(horizontal = Dash.space3 + Dash.space4),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                val wrong = ready.problem != null || failed != null
-                Text(
-                    text = says,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (wrong) palette.onSurface.toColor() else muted,
-                    maxLines = if (LocalDensity.current.fontScale <= 1f) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-
-    /** How far, what to do, and when the person arrives, or in place of that what [failed]. */
-    @Composable
-    private fun Turn(turn: NextTurn, failed: String?) {
-        val palette = LocalPalette.current
-        Row(
-            Modifier.fillMaxSize().semantics(mergeDescendants = true) {}.padding(horizontal = Dash.space4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dash.space4),
-        ) {
-            Text(
-                turn.distance, style = MaterialTheme.typography.headlineMedium, color = palette.onSurface.toColor(),
-                maxLines = 1,
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    turn.turn ?: turn.road.orEmpty(), style = MaterialTheme.typography.titleLarge,
-                    // The band keeps its height, which at a large text size holds one line of this and one below.
-                    color = palette.onSurface.toColor(), overflow = TextOverflow.Ellipsis,
-                    maxLines = if (failed == null) 3 - labelLines() else 1,
-                )
-                val more = listOfNotNull(
-                    turn.road.takeIf { turn.turn != null }, turn.eta?.let { stringResource(R.string.turn_arrival, it) } ?: turn.left,
-                )
-                if (failed != null) Text(
-                    failed, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyLarge, color = palette.onSurface.toColor(),
-                    maxLines = 3 - labelLines(), overflow = TextOverflow.Ellipsis,
-                ) else if (more.isNotEmpty()) Text(
-                    more.joinToString("  ·  "), style = MaterialTheme.typography.bodyLarge,
-                    color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-
-    /** A route is running: whether to give it up for [place]. The answers are where [PlacesTileModel] looks for them. */
-    @Composable
-    private fun Instead(place: Place, context: TileContext) {
-        val palette = LocalPalette.current
-        val half = context.widthDp / 2.0
-        val top = PlacesTileModel.HEADER_DP + PlacesTileModel.QUESTION_DP
-        val height = PlacesTileModel.BAND_DP - PlacesTileModel.QUESTION_DP
-        val style = MaterialTheme.typography.titleMedium.copy(lineHeight = TextUnit.Unspecified)
-        // 16 dp where the text size leaves room for that in the question's one line.
-        val least = with(LocalDensity.current) { maxOf(12.sp.toDp(), 16.dp).toSp() }
-            .takeIf { it.value < style.fontSize.value } ?: 12.sp
-        Column(Modifier.fillMaxSize()) {
-            Text(
-                stringResource(R.string.route_replace, place.label),
-                Modifier.height(PlacesTileModel.QUESTION_DP.dp).padding(horizontal = Dash.space4)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                style = style, color = palette.onSurface.toColor(),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(least, style.fontSize),
-            )
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                Answer(R.string.route_keep, palette.surfaceRaised, palette.onSurface, RectDp(0.0, top, half, height))
-                Answer(R.string.route_go, palette.accent, palette.onAccent, RectDp(half, top, half, height))
-            }
-        }
-    }
-
-    @Composable
-    private fun RowScope.Answer(text: Int, ground: Int, ink: Int, target: RectDp) {
-        Box(
-            Modifier.weight(1f).fillMaxHeight().tileControl(target).semantics { role = Role.Button }
-                .padding(vertical = Dash.space1).clip(Dash.control).background(ground.toColor()),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                stringResource(text), style = MaterialTheme.typography.titleLarge, color = ink.toColor(),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-
-    /** Null when the places above say it all. Where a route opens is explained until there is one to show it. */
-    @Composable
-    private fun footer(state: PlacesTileState.Ready, failed: String?): String? {
-        state.problem?.let { return problemText(it) }
-        return when (val last = state.last) {
-            // One that waits is asked about above the list.
-            null, is NavOutcome.Waiting ->
-                if (state.places.isEmpty()) stringResource(R.string.places_opens_own_app) else null
-            is NavOutcome.Opened -> stringResource(
-                when {
-                    last.inWindow -> if (last.placeOnly) R.string.places_window_place else R.string.places_window_route
-                    last.placeOnly -> R.string.places_opened_place_only
-                    else -> R.string.places_opened
-                },
-                last.app, last.place,
-            )
-
-            is NavOutcome.Failed -> failed
-        }
     }
 }
 

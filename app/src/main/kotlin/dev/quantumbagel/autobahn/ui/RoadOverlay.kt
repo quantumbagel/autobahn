@@ -40,7 +40,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
-import dev.quantumbagel.autobahn.places.placesTileShown
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.theme.Dash
@@ -51,7 +50,8 @@ import kotlinx.coroutines.delay
 
 /**
  * What the road brings, over whatever the display shows: a ringing phone on the car display (on the phone Android shows
- * it), and whether another place may end the running route, where no Navigation tile asks that. The next turn is on the edge. Compose it last, with [LocalRailEdge] around it.
+ * it), and whether another place may end the running route. The next turn is on the edge. Compose it last, with
+ * [LocalRailEdge] around it.
  *
  * One at a time, and a call first. Over the notifications they come along the top, so Exit stays in sight.
  */
@@ -59,18 +59,16 @@ import kotlinx.coroutines.delay
 internal fun RoadOverlay(container: AppContainer) {
     val onCar = LocalDashSurface.current == DashSurface.CAR
     val ringing by phoneCalls.ringing.collectAsState()
-    val ui by container.controller.stateOn(onCar).collectAsState()
     val places by container.places.state.collectAsState()
     val running by routeAhead.running.collectAsState()
-    val waiting = places?.instead
+    val instead = places?.instead
     // With no route left to give up there is nothing to ask. A map app can take its notification away for a moment.
-    LaunchedEffect(waiting, running) {
-        if (waiting == null || running != null) return@LaunchedEffect
+    LaunchedEffect(instead, running) {
+        if (instead == null || running != null) return@LaunchedEffect
         delay(ROUTE_OVER_MS)
         container.places.keepRoute()
     }
     val call = ringing.takeIf { onCar }
-    val instead = waiting?.takeIf { !placesTileShown(ui) }
     if (call == null && instead == null) return
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
         val at = Modifier.align(Alignment.TopCenter)
@@ -100,7 +98,7 @@ private fun RoadPanel(title: String, modifier: Modifier, content: @Composable Co
     }
 }
 
-/** A route is running and another place was chosen: by an automation, a shared address, or a tile that is hidden now. */
+/** A route is running and another place was chosen: by Talk, an automation or a shared address. */
 @Composable
 private fun RouteQuestion(place: String, go: () -> Unit, keep: () -> Unit, modifier: Modifier) {
     val question = stringResource(R.string.route_replace, place)

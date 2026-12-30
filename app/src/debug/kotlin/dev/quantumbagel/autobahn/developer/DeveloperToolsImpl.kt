@@ -25,9 +25,8 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.DeveloperTools
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.formatDp
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.settings.profileLabel
@@ -41,7 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Simulated head unit (bench), simulated drive and display-profile forcing, for testing without a car. */
-class DeveloperToolsImpl(private val container: AppContainer, context: Context) : DeveloperTools {
+class DeveloperToolsImpl(private val container: AppContainer, context: Context, val testTiles: TestTiles) : DeveloperTools {
     private val forced = MutableStateFlow<DisplayProfile?>(null)
 
     /** Off by default: simulated drives dry-run automations and carry out nothing. */
@@ -53,14 +52,14 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context) 
      * The acceptance suite runs inside this process (`am instrument`), which puts its runner on the class path; a
      * person's debug install has no such class. So the tests get the layout with the counter and people do not.
      */
-    override val testLayoutDefault: Boolean by lazy {
+    override val testLayout: ScreenDocument? by lazy {
         try {
             Class.forName("androidx.test.platform.app.InstrumentationRegistry")
-            true
+            TestTiles.screen()
         } catch (e: ClassNotFoundException) {
-            false
+            null
         } catch (e: LinkageError) {
-            false
+            null
         }
     }
 
@@ -88,14 +87,10 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context) 
     }
 
     /**
-     * Puts the test layout (the clock, the counter and the vehicle tile) on Home, as one edit through the pipeline: it
-     * is refused while driving like any edit, and Undo brings the previous layout back. The counter is in no default
-     * layout any more; this is where developers get it.
+     * Puts the test layout ([TestTiles]) on Home, as one edit through the pipeline: it is refused while driving like any
+     * edit, and Undo brings the previous layout back.
      */
-    fun useTestLayout() {
-        val tiles = setOf(BuiltInTiles.CLOCK, BuiltInTiles.COUNTER, BuiltInTiles.VEHICLE)
-        container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.builtIn(tiles).layout))
-    }
+    fun useTestLayout() = container.controller.onIntent(EditIntent.UseLayout(TestTiles.screen().layout))
 
     @Composable
     override fun SettingsPage() {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,35 +27,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.quantumbagel.autobahn.core.geometry.RectDp
-import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // The keyboard's and accessibility services' way to what a finger does on the dashboard. A finger needs none of this.
-
-/** Taps the window a tile is drawn in at a point of it (dp). Null while the window takes no input. */
-internal val LocalTileTap = compositionLocalOf<((Double, Double) -> Unit)?> { null }
-
-/** Where [tileControl] taps a control: the middle of its target. */
-internal fun RectDp.tapPoint(): Pair<Double, Double> = x + width / 2 to y + height / 2
-
-/**
- * Makes one control of a tile a button for accessibility services and the keyboard. [target] is where it is hit-tested,
- * in the window's dp. Pressing it taps the middle of that through the window, exactly as a finger there: the tile's own
- * handler decides what it does and asks the driving policy again. The finger itself is still the window's.
- */
-@Composable
-internal fun Modifier.tileControl(target: RectDp, enabled: Boolean = true): Modifier {
-    val tap = LocalTileTap.current?.takeIf { enabled } ?: return this
-    val press = { target.tapPoint().let { (x, y) -> tap(x, y) } }
-    return semantics { onClick { press(); true } }.keyboardPress(Dash.control, press)
-}
 
 /** Focus comes with the keyboard only, as for Android's own buttons: a touch must not leave anything lit. */
 @Composable

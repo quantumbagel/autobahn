@@ -9,7 +9,7 @@ import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,7 +62,7 @@ class NoAllowAllGateInMainTest {
         val clock = FakeClock()
         val editor = ScreenEditor(
             InMemoryScreenStore(rowDoc(tile("clock"), tile("trip")), clock),
-            TileRegistry.builtIn(), clock, { DisplayProfiles.WIDE_CAR }, ParkGate { DriveState.OFF_TRIP },
+            TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR }, ParkGate { DriveState.OFF_TRIP },
         )
         val app = editor.submit(
             EditRequest("r1", EditSource.TOUCH, editor.live.revision,

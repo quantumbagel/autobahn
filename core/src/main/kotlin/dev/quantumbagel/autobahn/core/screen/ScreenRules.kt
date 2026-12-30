@@ -24,10 +24,6 @@ object ScreenLimits {
     const val MAX_RESTING: Int = 12
     const val MAX_NAME_LENGTH: Int = 32
 
-    const val MAX_CONFIG_ENTRIES: Int = 16
-    const val MAX_CONFIG_KEY: Int = 32
-    const val MAX_CONFIG_VALUE: Int = 256
-
     const val MIN_TEXT_SCALE: Double = 1.0
     const val MAX_TEXT_SCALE: Double = 1.5
     const val MIN_ICON_SCALE: Double = 0.75
@@ -234,19 +230,8 @@ object ScreenRules {
 
     private fun MutableList<ScreenProblem>.contentProblems(pane: Pane) {
         when (val c = pane.content) {
-            is PaneContent.Tile -> {
-                if (!ScreenLimits.TILE_ID.matches(c.tileId)) add(
-                    ScreenProblem(
-                        ProblemCode.VALUE,
-                        "${c.tileId} isn't a valid tile.",
-                        pane.id
-                    )
-                )
-                if (c.config.size > ScreenLimits.MAX_CONFIG_ENTRIES ||
-                    c.config.any { (k, v) -> k.isEmpty() || k.length > ScreenLimits.MAX_CONFIG_KEY || v.length > ScreenLimits.MAX_CONFIG_VALUE }
-                ) {
-                    add(ScreenProblem(ProblemCode.VALUE, "A tile's settings are too large.", pane.id))
-                }
+            is PaneContent.Tile -> if (!ScreenLimits.TILE_ID.matches(c.tileId)) {
+                add(ScreenProblem(ProblemCode.VALUE, "${c.tileId} isn't a valid tile.", pane.id))
             }
 
             is PaneContent.App -> if (!ScreenLimits.PACKAGE_NAME.matches(c.packageName)) {

@@ -26,7 +26,7 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
 | `profiles/`                                       | Layout sharing, backups and restore                                           |
-| `tiles/`, `extensions/`, `examples/tirepressure/` | Tile renderers, extension registration and a worked example                   |
+| `extensions/`                                     | Where a feature adds vehicle signals and assistant tools                      |
 
 [res/](src/main/res/) holds icons, strings, themes and Android XML configuration. [src/debug/](src/debug/) adds
 Developer tools. [src/test/](src/test/) contains local tests and reusable fixtures; [src/testDebug/](src/testDebug/)
@@ -51,7 +51,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 | --- | --- |
 | `DeskSurface` | Puts it together: which windows are composed, and what a press, a pull or a drop sends to the editor |
 | `Desk`, `Glide` | Where each window is drawn now, the line in the hand, and the spring that moves everything |
-| `DeskWindow` | One window: an app or one of our tiles, its corners, and its last picture until the app has drawn itself again |
+| `DeskWindow` | One window: an app, its corners, and its last picture until the app has drawn itself again |
 | `DeskLines`, `DeskSizes` | A line as a control, and the drawings a press on it brings out |
 | `DeskEdge` | The six places, and Undo |
 | `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each display remembers of its sets and `Pictures`. Shared with `HomeController` |
@@ -65,6 +65,10 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
   `:windows` keeps their task for an hour with its display off, or until memory is short.
 - **Functions inside the composable are handed on as lambdas, not as references.** Compose takes two references to the same local function
   for equal, so the old one, with the document it saw, would stay.
+
+- **Every window is an app.** `OwnTile` is for the few Autobahn draws itself: the notice of a safe start, and three in debug builds
+  (`TestTiles`) that the device tests press. Nothing offers them. A widget in a layout from an earlier version is dropped when the
+  layout is [read](../core/README.md#storage), in a backup or a shared layout too.
 
 ## What the edge says (`ui/DeskHost.kt`)
 

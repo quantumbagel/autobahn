@@ -6,7 +6,7 @@ import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.DividerRef
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -46,7 +46,7 @@ class TwoDisplaysHomeTest {
     private val maps = PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")
 
     private fun TestScope.home(openStore: (() -> OpenedStore)? = null): HomeFixture {
-        val store = { OpenedStore(InMemoryScreenStore(DefaultScreens.builtIn(), Clock { 1_000L }), null) }
+        val store = { OpenedStore(InMemoryScreenStore(TestTiles.screen(), Clock { 1_000L }), null) }
         val f = HomeFixture(
             this, openStore ?: store, installed = setOf(music.packageName, maps.packageName), appWindowsOn = true,
         )
@@ -119,7 +119,7 @@ class TwoDisplaysHomeTest {
         assertTrue(f.controller.editor!!.liveProblems(listOf(small)).isNotEmpty())
         f.connectCar(small)
         runCurrent()
-        assertEquals(DefaultScreens.builtIn().layout, f.onCar.document!!.layout)
+        assertEquals(TestTiles.screen().layout, f.onCar.document!!.layout)
         assertEquals(phone, f.state.document)
     }
 
@@ -296,7 +296,7 @@ class TwoDisplaysHomeTest {
             override fun open(car: String, first: () -> ScreenDocument): ScreenStore = throw IOException("disk full")
             override fun forget(car: String) = Unit
         }
-        val f = home { OpenedStore(InMemoryScreenStore(DefaultScreens.builtIn(), Clock { 0L }), null, broken) }
+        val f = home { OpenedStore(InMemoryScreenStore(TestTiles.screen(), Clock { 0L }), null, broken) }
         f.connectCar()
         runCurrent()
         assertEquals(NoticeKind.STORE_UNAVAILABLE, f.onCar.notice!!.kind)
@@ -320,10 +320,10 @@ class TwoDisplaysHomeTest {
                 }
             }
         }
-        val f = home { OpenedStore(InMemoryScreenStore(DefaultScreens.builtIn(), Clock { 0L }), null, stores) }
+        val f = home { OpenedStore(InMemoryScreenStore(TestTiles.screen(), Clock { 0L }), null, stores) }
         f.connectCar(key = "odd")
         runCurrent()
-        assertEquals(DefaultScreens.builtIn().layout, f.onCar.document!!.layout)
+        assertEquals(TestTiles.screen().layout, f.onCar.document!!.layout)
         assertEquals(NoticeKind.STORE_UNAVAILABLE, f.onCar.notice!!.kind)
         f.disconnectCar()
 

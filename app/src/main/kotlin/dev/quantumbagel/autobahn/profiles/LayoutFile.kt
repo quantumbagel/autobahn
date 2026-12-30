@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ScreenRules
+import dev.quantumbagel.autobahn.core.screen.withoutTiles
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -52,6 +53,7 @@ object LayoutFileCodec {
 
     private const val NOT_A_LAYOUT = "This isn't a shared layout."
     private const val DAMAGED = "This layout is damaged, so it can't be added."
+    private const val ONLY_WIDGETS = "This layout has only widgets from an earlier version, and Autobahn has none anymore."
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -91,7 +93,8 @@ object LayoutFileCodec {
         val name = ScreenNames.normalize(file.name) ?: return Parsed.Invalid(DAMAGED)
         val layout = plain(file.layout)
         if (ScreenRules.check(ScreenDocument(layout = layout)).isNotEmpty()) return Parsed.Invalid(DAMAGED)
-        return Parsed.Ok(LayoutFile(name = name, layout = layout, kinds = file.kinds))
+        val apps = layout.withoutTiles() ?: return Parsed.Invalid(ONLY_WIDGETS)
+        return Parsed.Ok(LayoutFile(name = name, layout = apps, kinds = file.kinds))
     }
 
     /** A kind a newer build added would refuse the whole file; its app is then simply one without a kind. */

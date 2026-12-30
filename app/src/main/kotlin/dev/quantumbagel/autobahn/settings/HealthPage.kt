@@ -92,12 +92,6 @@ internal fun HealthPage(container: AppContainer, onOpen: (SettingsPage) -> Unit)
     }
 
     SettingsGroup {
-        facts?.stoppedTiles.orEmpty().forEach { id ->
-            SettingRow(
-                stringResource(R.string.tile_failed, stringResource(container.tiles[id].title)),
-                icon = R.drawable.ic_warning, detail = stringResource(R.string.tile_failed_retry), warning = true, end = {},
-            ) { container.recovery.tiles.retry(id) }
-        }
         // A safe start writes no backups, and its page is closed.
         if (!container.safeStart) {
             val backup by container.automaticBackup.state.collectAsState()
@@ -160,7 +154,7 @@ private fun Problems(container: AppContainer, facts: HealthFacts, onCleared: () 
         SettingsGroup {
             (if (all) events else events.take(SHORT)).forEach {
                 val title = when (it) {
-                    is HealthEvent.Failed -> problemTitle(it.record, container)
+                    is HealthEvent.Failed -> stringResource(if (it.record.ended) R.string.health_closed else R.string.health_went_on)
                     is HealthEvent.Closed -> stringResource(exitWords(it.exit.kind))
                 }
                 GroupRow(title, detail = moment(context, it.atMillis))
@@ -204,12 +198,11 @@ internal fun rememberHealthFacts(container: AppContainer, looks: Int = 0): Healt
             container.recovery.log.read() to (if (ExitReasons.available) ExitReasons.recent(context, EXITS) else null)
         }
     }
-    val stopped by container.recovery.tiles.stopped.collectAsState()
     val mode by container.windows.mode.collectAsState()
     val car by container.car.state.collectAsState()
     val load by container.carLoad.collectAsState()
     return kept?.let { (failures, exits) ->
-        HealthFacts(container.safeStart, stopped, failures, exits, mode, car.phase, load)
+        HealthFacts(container.safeStart, failures, exits, mode, car.phase, load)
     }
 }
 
@@ -218,17 +211,6 @@ private fun carWords(phase: CarLinkPhase): Int = when (phase) {
     CarLinkPhase.NONE -> R.string.health_car_none
     CarLinkPhase.CONNECTED -> R.string.health_car_connected
     CarLinkPhase.LOST -> R.string.health_car_lost
-}
-
-@Composable
-private fun problemTitle(r: CrashRecord, container: AppContainer): String {
-    val tile = r.tile?.let { stringResource(container.tiles[it].title) }
-    return when {
-        tile != null && r.ended -> stringResource(R.string.health_tile_closed, tile)
-        tile != null -> stringResource(R.string.health_tile_failed, tile)
-        r.ended -> stringResource(R.string.health_closed)
-        else -> stringResource(R.string.health_went_on)
-    }
 }
 
 @StringRes

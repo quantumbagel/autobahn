@@ -8,8 +8,7 @@ import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.vehicle.policy.GearHoldCode
 
 /**
- * One [CarDataLine] in plain words (the Car page and the vehicle tile). `:vehicle`'s full sentences stay on the Car
- * page under Connection details.
+ * One [CarDataLine] in plain words, for the Car page. `:vehicle`'s full sentences stay there under Connection details.
  */
 @Composable
 fun carDataText(line: CarDataLine): String = when (line) {

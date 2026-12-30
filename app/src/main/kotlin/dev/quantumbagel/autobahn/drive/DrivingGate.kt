@@ -13,7 +13,6 @@ import dev.quantumbagel.autobahn.vehicle.policy.capabilityAnswer
 fun capabilityFor(query: DrivingQuery): Capability = when {
     query.kind == EditKind.DETAILED -> Capability.DETAILED_LAYOUT_EDITING
     query.newAppPackages.isNotEmpty() -> Capability.ARBITRARY_APP_INTERACTION
-    query.newDistractingTiles.isNotEmpty() -> Capability.DISTRACTING_TILES
     else -> Capability.GLANCEABLE_TILES
 }
 

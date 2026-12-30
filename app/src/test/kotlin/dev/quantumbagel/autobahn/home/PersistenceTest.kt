@@ -3,11 +3,11 @@
 
 package dev.quantumbagel.autobahn.home
 
-import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,7 +27,7 @@ class PersistenceTest {
 
     private val clock = Clock { 5_000L }
 
-    private fun open(dir: Path): () -> OpenedStore = { Storage.open(dir, clock, { DefaultScreens.builtIn() }) }
+    private fun open(dir: Path): () -> OpenedStore = { Storage.open(dir, clock, TestTiles.registry(), TestTiles::screen) }
 
     @Test
     fun aSavedChangeIsRestoredByANewProcess() = runTest {
@@ -82,7 +82,7 @@ class PersistenceTest {
         f.controller.start()
         runCurrent()
         assertTrue(f.state.ready)
-        assertEquals(DefaultScreens.builtIn().layout, f.state.document!!.layout)
+        assertEquals(TestTiles.screen().layout, f.state.document!!.layout)
         assertEquals(NoticeKind.STORE_UNAVAILABLE, f.state.storeNotice!!.kind)
     }
 }

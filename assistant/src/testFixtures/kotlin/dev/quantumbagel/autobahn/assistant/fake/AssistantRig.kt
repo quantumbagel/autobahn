@@ -43,6 +43,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.store.ScreenStore
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
@@ -133,7 +134,7 @@ class AssistantRig(
     val signals: SignalRegistry = SignalRegistry.standard()
     val signalStore = SignalStore(signals, vehicleClock)
     val monitor = DrivingMonitor(signalStore, vehicleClock)
-    val tiles: TileRegistry = TileRegistry.builtIn()
+    val tiles: TileRegistry = TestTiles.registry()
     val apps = FakeAppCatalog(FixtureCorpus.apps(corpus.apps))
     val paneRuntime = PaneRuntime(clock)
     val paneHost = SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, paneRuntime) { pkg ->
@@ -141,7 +142,7 @@ class AssistantRig(
     }
     private val first = initialScreen(apps)
     val screenStore: ScreenStore =
-        storeDir?.let { FileScreenStore.open(it, clock) { first } } ?: InMemoryScreenStore(first, clock)
+        storeDir?.let { FileScreenStore.open(it, clock, tiles) { first } } ?: InMemoryScreenStore(first, clock)
 
     /** Hosting modes the device supports per app; an app not installed is left to fail visibly when shown. */
     private val capability = CapabilityCheck { content ->
@@ -160,7 +161,9 @@ class AssistantRig(
         val answer = monitor.capabilityAnswer(Capability.DETAILED_LAYOUT_EDITING)
         if (answer.allowed) DrivingVerdict.Allowed else DrivingVerdict.Restricted(answer.message)
     }
-    val editor = ScreenEditor(screenStore, tiles, clock, { profile }, driving, capability)
+    val editor = ScreenEditor(
+        screenStore, tiles, clock, { profile }, driving, capability, defaults = { Screens.row(listOf("tile:clock", "tile:media")) },
+    )
     val dashboard = DashboardHost(
         editor, tiles, { profile }, paneRuntime, paneHost,
         appLabel = { pkg -> apps.installed().firstOrNull { it.packageName == pkg }?.label },

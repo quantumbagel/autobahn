@@ -218,7 +218,7 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   Calculator as My abacus** makes a one-step shortcut.
 - **Names.** Manage them with **List workflows** and **Forget workflow Workbench**. Names can be up to 40 characters.
   They can't be reserved commands or contain “with”, “as”, “and” or “then”. A new name that differs from an existing one
-  only by articles, punctuation or spacing is rejected. You can't use the exact name of an app, tile or saved screen as
+  only by articles, punctuation or spacing is rejected. You can't use the exact name of an app or saved screen as
   a new spoken alias. A partial name never runs anything.
 - **Supported steps:** place, replace, swap, resize, close, fullscreen, restore and switch saved screens, plus at most
   one text entry or in-app search.

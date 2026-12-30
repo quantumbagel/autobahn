@@ -10,7 +10,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.openPanes
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,8 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Arranging windows by touch, on the layout this suite starts with (clock, counter, vehicle): a line changes nothing until the
- * finger is lifted and is then saved as one change, and a built-in tile is closed or left in another set and comes back.
+ * Arranging windows by touch, on the layout this suite starts with (three windows): a line changes nothing until the
+ * finger is lifted and is then saved as one change, and a window is closed or left in another set and comes back.
  * Run it parked, on an onboarded device with the companion running. The layout that was there before is put back by Undo.
  */
 @RunWith(AndroidJUnit4::class)
@@ -72,14 +72,14 @@ class S21_ArrangeWindowsTest {
         Device.await("one Undo takes it all back") { document.layout == before.layout }
     }
 
-    /** A real tap on the counter tile where it is drawn now; the count it then shows. */
+    /** A real tap on the counter where it is drawn now; the count it then shows. */
     private fun tapCounter(pane: PaneId): Long {
-        val now = Device.container.counters.count(pane)
+        val now = Device.developer.testTiles.count(pane)
         val next = now + 1
         // The state is there a frame before the picture: tap only what is drawn.
         Device.awaitNode("$now", within = Device.paneRect(activity, pane))
         Device.tapPane(activity, pane)
-        Device.await("the counter at $next") { Device.container.counters.count(pane) == next }
+        Device.await("the counter at $next") { Device.developer.testTiles.count(pane) == next }
         Device.awaitNode("$next", within = Device.paneRect(activity, pane))
         return next
     }
@@ -132,25 +132,25 @@ class S21_ArrangeWindowsTest {
     }
 
     @Test
-    fun undoBringsBackAClosedTileWithItsCount() {
-        val counter = pane(BuiltInTiles.COUNTER)
+    fun undoBringsBackAClosedWindowWithItsCount() {
+        val counter = pane(TestTiles.COUNTER)
         val count = tapCounter(counter)
         val before = document
         Device.openApps()
         Device.tapNode(Device.string(R.string.sets_open))
-        val close = Device.awaitStill(Device.string(R.string.sets_app_close, Device.string(R.string.tile_counter)))
+        val close = Device.awaitStill(Device.string(R.string.sets_app_close, Device.string(R.string.test_tile_counter)))
         Device.tap(close.exactCenterX(), close.exactCenterY())
         Device.await("closed") { document.openPanes.none { it.id == counter } }
         assertNull("a closed window has no place on screen", Device.solved().pane(counter))
         undoOnce(before)
         Device.closeApps()
         Device.awaitNode("$count", within = Device.paneRect(activity, counter))
-        assertEquals("the restored tile takes taps", count + 1, tapCounter(counter))
+        assertEquals("the restored window takes taps", count + 1, tapCounter(counter))
     }
 
     @Test
-    fun aTileInAnotherSetIsReachedFromAppsInItsPlaceWithItsCount() {
-        val counter = pane(BuiltInTiles.COUNTER)
+    fun aWindowInAnotherSetIsReachedFromAppsInItsPlaceWithItsCount() {
+        val counter = pane(TestTiles.COUNTER)
         val count = tapCounter(counter)
         val place = Device.paneRect(activity, counter)
         val before = document
@@ -158,19 +158,19 @@ class S21_ArrangeWindowsTest {
         Device.openApps()
         Device.tapNode(Device.string(R.string.sets_new))
         Device.awaitNode(Device.string(R.string.sets_pick))
-        val trip = Device.findApp(Device.string(R.string.tile_trip))
-        Device.tap(trip.exactCenterX(), trip.exactCenterY())
-        Device.await("Trip in a set of its own") {
-            (document.layout.panes.singleOrNull()?.content as? PaneContent.Tile)?.tileId == BuiltInTiles.TRIP
+        val clock = Device.findApp(Device.CLOCK_LABEL)
+        Device.tap(clock.exactCenterX(), clock.exactCenterY())
+        Device.await("Clock in a set of its own") {
+            (document.layout.panes.singleOrNull()?.content as? PaneContent.App)?.packageName == Device.CLOCK_APP
         }
         Device.awaitDashboard()
         assertNull("the counter is not on screen", Device.solved().pane(counter))
 
-        Device.openFromApps(before.layout.content(counter)!!, Device.string(R.string.tile_counter))
+        Device.openFromApps(before.layout.content(counter)!!, Device.string(R.string.test_tile_counter))
         Device.await("the set with the counter") { document.layout == before.layout }
         assertEquals("back in its own place", place, Device.paneRect(activity, counter))
         Device.awaitNode("$count", within = place)
-        assertEquals("the tile takes taps", count + 1, tapCounter(counter))
+        assertEquals("the window takes taps", count + 1, tapCounter(counter))
     }
 
     private companion object {

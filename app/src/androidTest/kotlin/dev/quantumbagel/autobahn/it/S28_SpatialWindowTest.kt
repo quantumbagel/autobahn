@@ -13,7 +13,7 @@ import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlin.math.abs
@@ -44,7 +44,7 @@ class S28_SpatialWindowTest {
             val layout = ScreenLayout(
                 listOf(
                     Pane(id, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe")),
-                    Pane(second, PaneContent.Tile(BuiltInTiles.VEHICLE)),
+                    Pane(second, PaneContent.Tile(TestTiles.LAST)),
                 ),
                 wide = LayoutNode.Split(Axis.ROW, listOf(LayoutNode.Leaf(id), LayoutNode.Leaf(second))),
             )

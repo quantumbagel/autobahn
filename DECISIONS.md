@@ -56,8 +56,11 @@ arbitrary apps this way, so the companion is a prerequisite.
 - A new installation opens nothing. No starter layout.
 - Control Center is gone. The time opens notifications and Exit. Day or night, connection and credentials are in Settings on the phone, and
   the edge only shows a sign when the connection has a problem.
-- Clock, Media and Counter are no longer windows: the edge says what they said. Our other tiles are apps like any other. No widgets in the
-  first version, and no small video window yet.
+- **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does
+  the rest. Navigation, Trip, Vehicle, Tire pressure, Clock, Media and Counter are gone with nothing in their place, for a simpler product
+  and less code to keep working. Extensions can add signals and assistant tools, not windows. A widget in a layout, backup or shared layout
+  from an earlier version is dropped when it is read, since nothing could repair it, and the other windows take its room. No small video
+  window yet.
 - Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
   unless an opening layout is configured. Keep missing apps in saved layouts and offer a repair; don't silently change the layout.
@@ -264,3 +267,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-26 | Replaced former names in recorded evidence, once. See [evidence](docs/evidence/README.md).                                               |
 | 2026-12-29 | Replaced "No silent start" of the companion. It may start again on its own after the user has turned it on, only with the setup page in front.                                                                            |
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |
+| 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |

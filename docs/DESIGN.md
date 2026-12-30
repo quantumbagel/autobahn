@@ -55,8 +55,7 @@ its place without breaking a word.
 **Text size** (Settings, Appearance) multiplies Android's own font size, up to 200 % for both together (`TextScaling`). It
 applies to everything on Home and in the car picture (our own windows, sets and apps, notifications, Talk, notices)
 and to the previews in settings. Settings pages follow Android's size alone. Above 130 %, a name goes under its icon or
-takes a second line, and a name in a fixed square is as large as still fits whole. A tile's text grows only as far as its
-window has room (`TextScaling.inWindow`). Don't drop or cut off a label to make text larger.
+takes a second line, and a name in a fixed square is as large as still fits whole. Don't drop or cut off a label to make text larger.
 
 Colours are a `Palette` (`ThemeResolver`): `background` (the field), `surface`, `surfaceRaised`, `onSurface`,
 `onSurfaceMuted`, `outline` (hairlines), `control` (the edge of a field or of a switch that is off), `rail`, `onRail`,
@@ -95,10 +94,6 @@ style. Don't use emoji or text glyphs as icons.
 
 Both surfaces share the dashboard renderer. They differ in target sizes, text size, where a sheet sits and which actions are
 offered.
-
-**A small window drops the least useful thing first.** The media tile keeps its playback buttons longest, then the title and
-artist, then the cover and the progress. The breakpoints are in `tiles/AdaptiveLayout.kt`. This only applies to our own
-tiles; an app in a window lays itself out.
 
 ## Windows and lines
 
@@ -197,8 +192,7 @@ App windows has its own required page and stays reachable from Settings → Apps
 ## When something fails
 
 Losing the App windows helper brings back its [setup page](#app-windows-first). No other failure may block input or the edge.
-Background work carries on with its next step, and Home says once that something failed. A tile that closed Autobahn becomes a
-window naming the failed tile with one tap to try it again. The other windows stay as they are.
+Background work carries on with its next step, and Home says once that something failed.
 
 After two failed starts in a row, Home opens in **Safe start**: a window that says what
 happened, that your saved layouts and settings are safe, and how to go back. It leaves out app windows,

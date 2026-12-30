@@ -235,7 +235,7 @@ class S27_LiveWindowTasksTest {
                     if (!turn(session,"swap", "Swap those two windows. Then make Calculator wider by one step, without closing either window.") {
                         interactive(PROBE, CALC) && bounds(CALC).x < bounds(PROBE).x && bounds(CALC).width > bounds(PROBE).width
                     }) failures += "swap"
-                    if (!turn(session,"third", "Put the installed Clock app, not the clock tile, below Calculator. Leave the probe where it is. Replace the text in the probe's editable field with Lunar 73, without submitting it.", "Lunar 73") {
+                    if (!turn(session,"third", "Put the installed Clock app below Calculator. Leave the probe where it is. Replace the text in the probe's editable field with Lunar 73, without submitting it.", "Lunar 73") {
                         interactive(PROBE, CALC, CLOCK) && bounds(CLOCK).y > bounds(CALC).y && bounds(PROBE).x > bounds(CALC).x && typed("Lunar 73")
                     }) failures += "third"
                     if (!turn(session,"focus", "Close just the Clock app window, then show the probe full screen. Keep Calculator open behind it.") {

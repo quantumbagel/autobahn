@@ -76,7 +76,6 @@ val Capability.label: String
         Capability.DETAILED_LAYOUT_EDITING -> "Editing your layout"
         Capability.ARBITRARY_APP_INTERACTION -> "Using apps"
         Capability.TEXT_ENTRY -> "Typing"
-        Capability.DISTRACTING_TILES -> "This content"
         Capability.AUTOMATION_EDITING -> "Changing automations"
     }
 
@@ -91,12 +90,11 @@ val Capability.availability: String
         Capability.DETAILED_LAYOUT_EDITING -> "Edit your layout any time."
         Capability.ARBITRARY_APP_INTERACTION -> "Use apps any time."
         Capability.TEXT_ENTRY -> "Type any time."
-        Capability.DISTRACTING_TILES -> "This always shows."
         Capability.AUTOMATION_EDITING -> "Change automations any time."
     }
 
 /**
- * The status of this decision as a short phrase, for tiles and pages: "Driving", "Parked", "Can't confirm Park",
+ * The status of this decision as a short phrase, for pages: "Driving", "Parked", "Can't confirm Park",
  * "No car connected", with at most one short reason after it ("Can't confirm Park. Speed is zero."). Unknown never
  * reads as parked or as moving. Branch on the [DecisionCode], not on this text.
  */
@@ -139,7 +137,6 @@ private val Capability.allowedNow: String
         Capability.DETAILED_LAYOUT_EDITING -> "You can edit your layout."
         Capability.ARBITRARY_APP_INTERACTION -> "You can use apps."
         Capability.TEXT_ENTRY -> "You can type."
-        Capability.DISTRACTING_TILES -> "You can see this."
         Capability.AUTOMATION_EDITING -> "You can change automations."
         Capability.GLANCEABLE_TILES, Capability.MEDIA_TRANSPORT -> availability
     }

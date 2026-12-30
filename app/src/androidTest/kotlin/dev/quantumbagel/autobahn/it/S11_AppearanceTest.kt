@@ -25,7 +25,7 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
+import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.theme.AccentChoice
@@ -128,14 +128,14 @@ class S11_AppearanceTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
         Device.await("default") { Device.home.document!!.activeScreen == null }
-        val counter = Device.paneOf(PaneContent.Tile(BuiltInTiles.COUNTER))
+        val counter = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
         val results = mutableListOf<String>()
         for (mode in listOf(ThemeMode.DAY, ThemeMode.NIGHT, ThemeMode.HIGH_CONTRAST)) {
             val theme = Device.home.document!!.theme.copy(mode = mode)
             c.onIntent(EditIntent.SetTheme(theme))
             Device.await("theme $mode") { Device.home.document!!.theme == theme }
             SystemClock.sleep(800)
-            val count = Device.container.counters.count(counter).toString()
+            val count = Device.developer.testTiles.count(counter).toString()
             val number = Device.awaitNode(count, within = Device.paneRect(activity, counter))
             val apps = Device.awaitNode(Device.string(R.string.edge_apps))
             val shot = screenshot()
@@ -157,7 +157,7 @@ class S11_AppearanceTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         Device.reset()
         // With a second set the last one has its place on the edge as well.
-        c.onIntent(EditIntent.NewSet(PaneContent.Tile(BuiltInTiles.TRIP)))
+        c.onIntent(EditIntent.NewSet(PaneContent.Tile(TestTiles.LAST)))
         // The document's own text size at its maximum; the system font scale, given below, is honoured up to 1.3.
         c.onIntent(EditIntent.SetTheme(Device.home.document!!.theme.copy(textScale = 1.5)))
         try {

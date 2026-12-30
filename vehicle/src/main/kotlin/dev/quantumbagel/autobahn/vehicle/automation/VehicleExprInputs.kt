@@ -15,7 +15,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
  * `is_parked`. Anything not fresh and known is unknown *with the reason in words* (`speed is too old, last seen 4.2 s
  * ago`), never a number.
  *
- * Expressions are for conditions and tiles, not safety gates: when a signal has several sources this reads the best
+ * Expressions are for conditions, not safety gates: when a signal has several sources this reads the best
  * one (usable, then trusted, then newest). What may run in Park is decided by the driving policy alone.
  */
 class VehicleExprInputs(private val view: VehicleView) : ExprInputs {

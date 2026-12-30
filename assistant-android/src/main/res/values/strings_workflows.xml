@@ -28,7 +28,7 @@
     <string name="assistant_workflow_close">Hide steps</string>
     <string name="assistant_workflow_opened">Expanded</string>
     <string name="assistant_workflow_closed">Collapsed</string>
-    <string name="assistant_workflow_references">“app:” comes before an app’s Android name, “tile:” before an Autobahn tile.</string>
+    <string name="assistant_workflow_references">“app:” comes before an app’s Android name.</string>
 
     <string name="assistant_workflow_name">Name</string>
     <string name="assistant_workflow_name_hint">Up to 40 letters, digits and spaces. It can’t start with a command, like “Open”.</string>

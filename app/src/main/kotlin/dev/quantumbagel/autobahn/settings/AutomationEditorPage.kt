@@ -59,7 +59,7 @@ import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.tiles.signalLabel
+import dev.quantumbagel.autobahn.drive.signalLabel
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.PrimaryButton
@@ -88,7 +88,7 @@ internal class EditorOptions(
     /** Null until they were read, as [places] is. */
     val apps: List<LaunchableApp>?,
     val layouts: List<String>,
-    /** The places kept in the Navigation tile. */
+    /** The places kept in Autobahn. */
     val places: List<String>? = emptyList(),
     /** The person uses a car display besides the phone, so an action can be for either. */
     val usesCar: Boolean = false,

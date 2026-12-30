@@ -314,7 +314,7 @@ control](#assisted-control-shipped-opt-in-off-by-default).
 
 **`PlayerPort`, `SavedPlacesPort`.** This module has no implementation; the app passes its own (`AssistantDeps.player`,
 `savedPlaces`). Autobahn passes the same objects a tap uses: the player its playback keys press (`CarMediaKeys`) and the
-Navigation tile's saved places (`PlacesService`).
+saved places (`PlacesService`).
 
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,

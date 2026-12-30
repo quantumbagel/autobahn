@@ -2,16 +2,31 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Where a place or a route went, and which map app takes it. -->
 <resources>
-    <!-- %1$s: the map app, in a window on this display. %2$s: the place. -->
-    <string name="places_window_route">Sent %2$s to the %1$s window.</string>
-    <string name="places_window_place">Showing %2$s in the %1$s window.</string>
+    <!-- "Where to?" -->
+    <string name="places_no_app">No navigation app found. Install one to start routes here.</string>
+    <string name="places_no_app_title">No navigation app</string>
+    <string name="places_no_app_detail">Install one to start routes here.</string>
+    <string name="places_no_app_detail_car">Install one on your phone to start routes here.</string>
+    <string name="places_opened">Opened %2$s in %1$s on your phone.</string>
+    <string name="places_opened_place_only">Showing %2$s in %1$s on your phone.</string>
+    <string name="places_failed">Couldn\'t start a route to %1$s.</string>
+    <string name="places_entry_title">Where to?</string>
+    <string name="places_entry_label">Place or address</string>
+    <string name="places_go">Go</string>
+    <string name="places_save">Save</string>
+    <string name="places_unsave">Unsave</string>
+    <string name="places_remove">Remove</string>
+    <string name="places_private">Your navigation app receives the destination. Backups include saved places.</string>
+    <string name="places_kept_aside">Couldn\'t read your places. A copy was kept.</string>
+    <string name="places_unreadable">Couldn\'t read your places. Changes won\'t be saved.</string>
+    <string name="places_not_saved">Couldn\'t save that change.</string>
+
     <string name="places_map_app">Routes open in</string>
     <string name="places_map_app_any">Android’s default app</string>
     <string name="places_map_app_any_detail">Android may ask each time.</string>
     <string name="places_map_app_detail">A map window on the same display comes first.</string>
 
     <!-- The next turn of a route a map app is running. %1$s: the distance to it, %2$s: what to do or the road. -->
-    <string name="turn_arrival">Arrive %1$s</string>
     <string name="turn_setting">Show the next turn</string>
     <string name="turn_setting_detail">From your map app’s notification, even while your phone is locked.</string>
 

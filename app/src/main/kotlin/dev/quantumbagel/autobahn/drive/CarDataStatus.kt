@@ -67,9 +67,6 @@ object CarDataPresenter {
         }
     }
 
-    /** The one line worth a small tile's space: a problem, never the routine "last data N s ago". */
-    fun headline(g: GearExplanation): CarDataLine? = lines(g).firstOrNull { it !is CarDataLine.LastData }
-
     private val HOLD_ENDED = setOf(
         GearHoldCode.NOT_HELD_MOVEMENT_LOST,
         GearHoldCode.NOT_HELD_MOVEMENT_DATA_STALE,

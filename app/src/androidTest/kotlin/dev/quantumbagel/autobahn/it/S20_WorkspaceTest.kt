@@ -24,7 +24,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Opt-in test on the emulator's tile layout with the companion running. Never posts to the system shade. */
+/** Opt-in test on the emulator's test layout with the companion running. Never posts to the system shade. */
 @RunWith(AndroidJUnit4::class)
 class S20_WorkspaceTest {
     @Test

@@ -21,7 +21,6 @@ import dev.quantumbagel.autobahn.core.screen.depth
 import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.withPaneBeside
 import dev.quantumbagel.autobahn.core.screen.without
-import dev.quantumbagel.autobahn.core.tile.BuiltInTiles
 
 /**
  * Makes room for windows on the displays an edit must fit: where a new one goes in each arrangement, and how far the
@@ -251,8 +250,6 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
         /** What may be put in an empty window, the most demanding first, down to nothing. */
         val ANY_CONTENT: List<PaneContent> = listOf(
             PaneContent.App("any.app", HostingMode.EMBEDDED),
-            PaneContent.Tile(BuiltInTiles.MEDIA),
-            PaneContent.Tile(BuiltInTiles.CLOCK),
             PaneContent.Empty,
         )
     }

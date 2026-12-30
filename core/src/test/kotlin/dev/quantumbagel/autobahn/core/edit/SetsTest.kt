@@ -17,7 +17,7 @@ import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,7 +39,7 @@ class SetsTest {
 
     private fun editor() = ScreenEditor(
         store = FileScreenStore.open(folder.root.toPath(), clock) { rowDoc(PaneContent.Empty) },
-        registry = TileRegistry.builtIn(), clock = clock, activeProfile = { profile },
+        registry = TestTiles.registry(), clock = clock, activeProfile = { profile },
         driving = DrivingCheck.UNRESTRICTED, capability = CapabilityCheck.ANY,
     )
 

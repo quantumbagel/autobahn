@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 enum class WorkflowOp { PLACE, REPLACE, SWAP, RESIZE, CLOSE, FULLSCREEN, RESTORE, SCREEN, TYPE, SEARCH }
 
 /**
- * target and other are app:<package> or tile:<id> (SCREEN instead takes a saved layout name; RESTORE takes none).
+ * target and other are app:<package>, or tile:<id> in one from before 2026-12-29 (SCREEN instead takes a saved layout name; RESTORE takes none).
  * PLACE optionally takes a neighbour and a side in option. REPLACE and SWAP require other. RESIZE takes bigger/smaller.
  * TYPE names only the app; replay must find a single editable field and take new text from the current request.
  * SEARCH additionally submits in a verified search field and may first open the app's search (option = open).

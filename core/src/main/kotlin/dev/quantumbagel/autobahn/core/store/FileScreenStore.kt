@@ -7,6 +7,8 @@ import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenCodec
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.withoutTiles
+import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -96,23 +98,24 @@ class FileScreenStore private constructor(
 
         /**
          * Opens (creating if needed) the store in [directory]. Never throws for bad content; I/O errors creating the
-         * directory or writing the first file do throw, as there is then no store to return.
+         * directory or writing the first file do throw, as there is then no store to return. What is stored opens without the
+         * tiles that [tiles] doesn't have, and a saved layout that held nothing else is gone.
          */
-        fun open(directory: Path, clock: Clock, default: () -> ScreenDocument): FileScreenStore {
+        fun open(directory: Path, clock: Clock, tiles: TileRegistry = TileRegistry.EMPTY, default: () -> ScreenDocument): FileScreenStore {
             Files.createDirectories(directory)
             val main = directory.resolve(MAIN)
             if (Files.exists(main)) {
-                when (val parsed = readState(main)) {
+                when (val parsed = readState(main, tiles)) {
                     is Parsed.Ok -> return FileScreenStore(directory, parsed.value, LoadReport.Loaded)
                     is Parsed.Invalid -> {
                         val kept = directory.resolve(CORRUPT_PREFIX + clock.nowMillis())
                         Files.move(main, kept, StandardCopyOption.REPLACE_EXISTING)
-                        return recover(directory, clock, default, parsed.reason, kept)
+                        return recover(directory, clock, tiles, default, parsed.reason, kept)
                     }
                 }
             }
             if (Files.exists(directory.resolve(BACKUP))) {
-                return recover(directory, clock, default, "Your saved layouts were missing", null)
+                return recover(directory, clock, tiles, default, "Your saved layouts were missing", null)
             }
             val initial = StoreRules.initial(default(), clock)
             write(directory, initial)
@@ -122,19 +125,20 @@ class FileScreenStore private constructor(
         private fun recover(
             directory: Path,
             clock: Clock,
+            tiles: TileRegistry,
             default: () -> ScreenDocument,
             problem: String,
             kept: Path?
         ): FileScreenStore {
             val backup = directory.resolve(BACKUP)
-            val fromBackup = if (Files.exists(backup)) readState(backup).valueOrNull() else null
+            val fromBackup = if (Files.exists(backup)) readState(backup, tiles).valueOrNull() else null
             val state = fromBackup ?: StoreRules.initial(default(), clock)
             write(directory, state)
             val from = if (fromBackup != null) "your last backup" else "the default layout"
             return FileScreenStore(directory, state, LoadReport.Recovered(problem, from, kept))
         }
 
-        private fun readState(path: Path): Parsed<StoreState> {
+        private fun readState(path: Path, tiles: TileRegistry): Parsed<StoreState> {
             val text = try {
                 String(Files.readAllBytes(path), Charsets.UTF_8)
             } catch (e: IOException) {
@@ -150,7 +154,7 @@ class FileScreenStore private constructor(
             }
             if (file.history.isEmpty()) return Parsed.Invalid(DAMAGED)
             val history = file.history.map { entry ->
-                when (val doc = ScreenCodec.decodeElement(entry.document)) {
+                when (val doc = ScreenCodec.decodeElement(entry.document, tiles)) {
                     is Parsed.Invalid -> return Parsed.Invalid(if (newerDocument(entry.document)) NEWER else DAMAGED)
                     is Parsed.Ok -> HistoryEntry(
                         doc.value,
@@ -166,9 +170,18 @@ class FileScreenStore private constructor(
             if (history.zipWithNext().any { (a, b) -> b.revision <= a.revision }) {
                 return Parsed.Invalid(DAMAGED)
             }
-            return Parsed.Ok(
-                StoreState(history, file.named.map { NamedScreen(it.name, it.layout) }, maxOf(0L, file.revisionFloor)),
-            )
+            val named = file.named.mapNotNull { screen -> screen.layout.withoutTiles(tiles)?.let { NamedScreen(screen.name, it) } }
+            return Parsed.Ok(StoreState(withRealSteps(history), named, maxOf(0L, file.revisionFloor)))
+        }
+
+        /** Undo passes over a step that changes nothing: what it did was about a tile that is gone. */
+        private fun withRealSteps(history: List<HistoryEntry>): List<HistoryEntry> = history.map { entry ->
+            var step = entry
+            while (step.undoSteps > 0) {
+                val target = history.lastOrNull { it.revision == step.undoTarget }?.takeIf { it.document.sameContentAs(entry.document) } ?: break
+                step = step.copy(undoTarget = target.undoTarget, undoSteps = minOf(step.undoSteps - 1, target.undoSteps))
+            }
+            step
         }
 
         private fun write(directory: Path, state: StoreState, backup: Boolean = true) {

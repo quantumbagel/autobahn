@@ -19,7 +19,7 @@ import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.store.LoadReport
 import dev.quantumbagel.autobahn.core.tile
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,8 +42,8 @@ class PersonalizationFlowTest {
     private var n = 0
 
     private fun editor(dir: String): ScreenEditor = ScreenEditor(
-        store = FileScreenStore.open(folder.root.toPath().resolve(dir), clock) { start },
-        registry = TileRegistry.builtIn(),
+        store = FileScreenStore.open(folder.root.toPath().resolve(dir), clock, TestTiles.registry()) { start },
+        registry = TestTiles.registry(),
         clock = clock,
         activeProfile = { profile },
         driving = ParkGate { drive },

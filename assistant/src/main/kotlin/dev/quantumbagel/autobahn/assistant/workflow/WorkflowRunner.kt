@@ -108,7 +108,10 @@ internal class WorkflowRunner(
         if (screens.any { savedScreen(editor.namedScreens, it.target) == null }) return "A layout it uses isn't saved anymore."
         val references = others.flatMap { listOf(it.target, it.other) }.filter { it.isNotEmpty() }.distinct()
         val installed = if (references.any { it.startsWith(APP) }) apps?.installed().orEmpty() else emptyList()
-        if (references.any { !exists(it, installed) }) return "An app or tile it uses isn't on this phone."
+        if (references.any { it.startsWith(TILE) && dashboard.tiles[it.removePrefix(TILE)] == null }) {
+            return "It uses a widget, and Autobahn has none anymore."
+        }
+        if (references.any { it.startsWith(APP) && !exists(it.removePrefix(APP), installed) }) return "An app it uses isn't on this phone."
 
         val app = typing.firstOrNull()?.target?.removePrefix(APP) ?: return null
         return when {
@@ -124,11 +127,8 @@ internal class WorkflowRunner(
     }
 
     /** The resolver ignores case in package names, so the only match has to be the exact one. */
-    private fun exists(reference: String, installed: List<InstalledApp>): Boolean {
-        if (!reference.startsWith(APP)) return dashboard.tiles[reference.removePrefix(TILE)] != null
-        val app = reference.removePrefix(APP)
-        return installed.filter { it.packageName.equals(app, ignoreCase = true) }.singleOrNull()?.packageName == app
-    }
+    private fun exists(app: String, installed: List<InstalledApp>): Boolean =
+        installed.filter { it.packageName.equals(app, ignoreCase = true) }.singleOrNull()?.packageName == app
 
     // ------------------------------------------------------------------ the steps
 

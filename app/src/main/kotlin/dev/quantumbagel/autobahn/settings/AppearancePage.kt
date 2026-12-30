@@ -174,7 +174,7 @@ private fun AppearancePreview(
             val scale = profile.pictureScale(maxWidth, height)
             // Keep the scroll position without drawing the picture in two places.
             if (expanded) Spacer(Modifier.height((profile.heightDp * scale).toFloat().dp))
-            else DeskPicture(doc, profile, palette, container.environment, scale, time?.time)
+            else DeskPicture(doc, profile, palette, container.environment, scale, time)
         }
     }
     if (expanded) {
@@ -200,7 +200,7 @@ private fun AppearancePreview(
                         onClick = { expanded = false })
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    DeskPicture(doc, profile, palette, container.environment, profile.pictureScale(maxWidth, maxHeight), time?.time)
+                    DeskPicture(doc, profile, palette, container.environment, profile.pictureScale(maxWidth, maxHeight), time)
                 }
             }
         }

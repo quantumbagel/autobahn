@@ -98,8 +98,7 @@ An adapter for `:core`'s `DrivingCheck` looks like this:
 ```kotlin
 fun drivingCheck(monitor: () -> DrivingMonitor) = DrivingCheck { q ->
     val capability = if (q.kind == EditKind.DETAILED) Capability.DETAILED_LAYOUT_EDITING
-        else if (q.newAppPackages.isNotEmpty()) Capability.ARBITRARY_APP_INTERACTION
-        else if (q.newDistractingTiles.isNotEmpty()) Capability.DISTRACTING_TILES else Capability.GLANCEABLE_TILES
+        else if (q.newAppPackages.isNotEmpty()) Capability.ARBITRARY_APP_INTERACTION else Capability.GLANCEABLE_TILES
     monitor().capabilityAnswer(capability).let { if (it.allowed) DrivingVerdict.Allowed else DrivingVerdict.Restricted(it.message) }
 }
 ```
@@ -382,7 +381,7 @@ W is the car's movement-data limit: **10 s by default**, 3 s to 10 min per car, 
 
 The published decision flow can lag by up to 0.5 s more while a car link is up, because `CarCoordinator` refreshes the monitor
 every 0.5 s for as long as a link exists. The automation engine's 0.25 s step runs only in a car session with an active rule,
-and the vehicle tile's 1 s frame only while a tile is drawn in a session, so neither sets this bound.
+and the 1 s frame of `:app`'s `VehicleFeed` only while something shows it in a session, so neither sets this bound.
 
 | # | Risk | Concrete sample sequence | Wrong `VerifiedPark` lasts | Bounded by |
 | --- | --- | --- | --- | --- |

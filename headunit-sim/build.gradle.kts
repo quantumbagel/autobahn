@@ -27,6 +27,8 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
 
     testImplementation(project(":core"))
+    // Windows to press that need no app.
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

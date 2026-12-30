@@ -41,7 +41,6 @@ import dev.quantumbagel.autobahn.core.screen.withPaneBeside
 import dev.quantumbagel.autobahn.core.screen.withSet
 import dev.quantumbagel.autobahn.core.screen.without
 import dev.quantumbagel.autobahn.core.screen.withoutSet
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
 
 /**
  * A change to the set of saved names that is not a layout edit. It is stored in its own transaction against the saved
@@ -92,7 +91,6 @@ internal sealed interface Plan {
  * or fit here, and nothing is written. Save, Undo and Restore need history and are planned by [ScreenEditor].
  */
 internal class EditPlanner(
-    private val registry: TileRegistry,
     private val solver: LayoutSolver,
     private val fit: FitValidator,
 ) {
@@ -117,14 +115,13 @@ internal class EditPlanner(
         val shape = profile.shape
         return when (op) {
             is EditOp.ReplaceContent -> ifShown(live, op.pane) {
-                val plain = live.replacing(op.pane, normalize(op.content))
+                val plain = live.replacing(op.pane, op.content)
                 val sized = if (fits(plain)) null else room.reflowed(plain, displays)?.takeIf(fits)
                 Plan.Ready(sized ?: plain, EditKind.DETAILED)
             }
 
             is EditOp.Arrange -> {
-                val new = op.new.mapValues { normalize(it.value) }
-                live.arranged(op.set ?: live.sets.current, op.root, new, op.ground, shape)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+                live.arranged(op.set ?: live.sets.current, op.root, op.new, op.ground, shape)?.let { Plan.Ready(it, EditKind.SIMPLE) }
                     ?: Plan.Refused("That set isn't there anymore.")
             }
 
@@ -135,7 +132,7 @@ internal class EditPlanner(
             }
 
             is EditOp.NewSet -> {
-                val pane = Pane(live.paneIdFor(op.content), normalize(op.content))
+                val pane = Pane(live.paneIdFor(op.content), op.content)
                 val own = live.allSets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == pane.id }
                 when {
                     own == null -> Plan.Ready(live.withSet(ScreenLayout.single(pane), pane.id, op.shown), EditKind.SIMPLE)
@@ -269,7 +266,7 @@ internal class EditPlanner(
             is EditOp.SetTheme -> Plan.Ready(live.copy(theme = op.theme), EditKind.SIMPLE)
             is EditOp.ReplaceScreen -> Plan.Ready(
                 live.copy(
-                    layout = op.layout.copy(panes = op.layout.panes.map { it.copy(content = normalize(it.content)) }),
+                    layout = op.layout,
                     rail = op.rail ?: live.rail,
                     theme = op.theme ?: live.theme,
                     activeScreen = null,
@@ -394,14 +391,6 @@ internal class EditPlanner(
 
     private fun unknownName(name: String): String = "No layout called ${name.trim()}."
 
-    /** Tile content with the tile's defaults filled in, so equal tiles compare equal. */
-    fun normalize(content: PaneContent): PaneContent = when (content) {
-        is PaneContent.Tile -> registry[content.tileId]?.let { content.copy(config = it.defaultConfig + content.config) }
-            ?: content
-
-        else -> content
-    }
-
     private inline fun ifPane(live: ScreenDocument, pane: PaneId, then: () -> Plan): Plan =
         if (live.layout.content(pane) == null) Plan.Refused("That window isn't in this layout.") else then()
 
@@ -474,7 +463,7 @@ internal class EditPlanner(
         val id = known ?: op.newPane ?: live.freshId()
         if (layout.content(id) != null) return Plan.Refused("There's already a window with that id.")
         // Every arrangement the document has gets the pane, so each keeps every pane.
-        val pane = Pane(id, normalize(op.content))
+        val pane = Pane(id, op.content)
         val next = layout.copy(panes = layout.panes + pane).mapArrangements { it.withPaneBeside(op.beside, id, op.side) }
         val asked = withPairing(live.copy(layout = next, fullscreen = null).rested(), profile, id)
         val most = displays.minOfOrNull { it.maxWindows } ?: profile.maxWindows

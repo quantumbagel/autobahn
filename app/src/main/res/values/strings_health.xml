@@ -13,8 +13,6 @@
     <string name="health_nothing_recorded">No problems or app closures recorded.</string>
     <string name="health_closed">A problem closed Autobahn</string>
     <string name="health_went_on">A problem occurred, but Autobahn kept running</string>
-    <string name="health_tile_closed">%1$s failed and closed Autobahn</string>
-    <string name="health_tile_failed">%1$s failed and was stopped</string>
     <string name="health_clear">Clear problems</string>
     <string name="health_clear_title">Clear recorded problems?</string>
     <string name="health_clear_body">The report will no longer include them. Android keeps its own record of why Autobahn closed, so some may still be listed.</string>

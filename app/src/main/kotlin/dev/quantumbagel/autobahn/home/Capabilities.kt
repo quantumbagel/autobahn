@@ -29,7 +29,7 @@ interface CapabilityMessages {
 }
 
 /**
- * What this build can show. Own tiles and empty panes always; an installed app as a rail shortcut; an installed app
+ * What this build can show. Own windows and empty panes always; an installed app as a rail shortcut; an installed app
  * running in its pane ([HostingMode.EMBEDDED]) only while App windows mode is on ([appWindowsOn]), otherwise refused
  * with a sentence saying how to turn it on. Split screen, mirroring and widgets are not built, and say so. The edit
  * pipeline asks this at its capability stage, so every source (touch, assistant, automation) gets the same answer.

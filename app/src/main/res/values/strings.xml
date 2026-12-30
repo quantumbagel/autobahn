@@ -87,7 +87,7 @@
     <string name="capability_not_installed">%1$s isn\'t installed.</string>
     <string name="capability_app_panes_later">%1$s can\'t run in a window yet.</string>
     <string name="capability_needs_app_windows">Turn on App windows to run %1$s here.</string>
-    <string name="capability_widgets_later">Widgets aren\'t supported yet.</string>
+    <string name="capability_widgets_later">Widgets aren\'t supported.</string>
     <!-- Autobahn's edge -->
     <string name="edge_now">Notifications</string>
     <string name="edge_turn">Next turn</string>
