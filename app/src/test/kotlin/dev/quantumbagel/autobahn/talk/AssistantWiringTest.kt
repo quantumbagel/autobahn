@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.android.AssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
@@ -300,6 +301,13 @@ class AssistantWiringTest {
         assertTrue(testScheduler.currentTime - from <= 1_000)
         assertTrue(rig.home.onCar.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == music.packageName })
         assertTrue("the model was not asked", rig.endpoint.requests.isEmpty())
+
+        // Where the car's windows go on behind the lock, that is true of the car alone.
+        rig.home.carGoesOn = true
+        assertNull(rig.phoneLock.away())
+        rig.host.openTalk(TalkSurfaceKind.PHONE)
+        rig.step()
+        assertEquals(PhoneAway.LOCKED, rig.phoneLock.away())
     }
 
     @Test

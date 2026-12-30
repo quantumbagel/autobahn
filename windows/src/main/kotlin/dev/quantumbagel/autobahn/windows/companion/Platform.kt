@@ -28,13 +28,17 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
+import android.view.Display
 import android.view.InputEvent
 import android.view.Surface
 import androidx.annotation.RequiresApi
@@ -70,7 +74,7 @@ internal data class InstalledApp(
  * Built and observed on Android 17 (API 37) only. Each lookup that fails records which [Capability] it costs and
  * why, so the app can say exactly what is not supported yet on a given version instead of failing later.
  */
-internal class Platform private constructor(val context: Context) {
+internal class Platform private constructor(val context: Context) : PaneTouchscreen.Devices {
     val sdk = Build.VERSION.SDK_INT
     val missing = LinkedHashMap<Capability, String>()
     val notes = ArrayList<String>()
@@ -174,6 +178,34 @@ internal class Platform private constructor(val context: Context) {
      */
     val displayFlags: Int
 
+    /** [displayFlags] for a display whose apps go on behind the phone's lock, or null where Android has no such display. */
+    private val whileLockedFlags: Int?
+    private val displayService: Any? = try {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, Context.DISPLAY_SERVICE) as? IBinder
+        Class.forName("android.hardware.display.IDisplayManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+    } catch (_: Exception) {
+        null
+    }
+    private val requestPower: Method? = displayService?.let { findByName(it, "requestDisplayPower", 2) }
+    private val keyguardLocked: Method? = windowManager?.let { findByName(it, "isKeyguardLocked", 0) }
+    private val power: PowerManager? = context.getSystemService(PowerManager::class.java)
+    private val inputService: Any? = try {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, Context.INPUT_SERVICE) as? IBinder
+        Class.forName("android.hardware.input.IInputManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+    } catch (_: Exception) {
+        null
+    }
+
+    // By the port alone from Android 16 on; before that the call had no such ending.
+    private val tieInput: Method? = inputService?.let {
+        findByName(it, "addUniqueIdAssociationByPort", 2) ?: findByName(it, "addUniqueIdAssociation", 2)
+    }
+    private val untieInput: Method? = inputService?.let {
+        findByName(it, "removeUniqueIdAssociationByPort", 1) ?: findByName(it, "removeUniqueIdAssociation", 1)
+    }
+
     init {
         var flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
         val trusted = hiddenFlag("VIRTUAL_DISPLAY_FLAG_TRUSTED")
@@ -184,6 +216,8 @@ internal class Platform private constructor(val context: Context) {
             if (value == null) notes += "$name not found; displays are made without it" else flags = flags or value
         }
         displayFlags = flags
+        whileLockedFlags = WHILE_LOCKED_FLAGS.map(::hiddenFlag).reduce { a, b -> if (a == null || b == null) null else a or b }?.or(flags)
+        whyNotWhileLocked()?.let { missing[Capability.WHILE_LOCKED] = it }
         if (startActivity == null) missing.putIfAbsent(Capability.LAUNCH, "no activity start call found")
         if (injectEvent == null || setDisplayId == null) {
             missing.putIfAbsent(Capability.TOUCH, "no input injection call found")
@@ -195,9 +229,140 @@ internal class Platform private constructor(val context: Context) {
 
     // ---------------------------------------------------------------------------------------------- displays
 
-    fun createDisplay(name: String, width: Int, height: Int, dpi: Int, surface: Surface): VirtualDisplay =
+    fun createDisplay(name: String, width: Int, height: Int, dpi: Int, surface: Surface?): VirtualDisplay =
         displays.createVirtualDisplay(name, width, height, dpi, surface, displayFlags)
             ?: throw IllegalStateException("createVirtualDisplay returned null")
+
+    /**
+     * The same, for apps that go on behind the phone's lock. Null when Android didn't make it one of those. Android 17 turns
+     * it off with the phone's screen, and puts a black layer over it that stays until the phone wakes. One made while the
+     * phone sleeps goes off too, a moment later, but without that layer, and stays on once it is turned on again ([keepOn]).
+     */
+    fun createWhileLocked(name: String, width: Int, height: Int, dpi: Int, surface: Surface?): VirtualDisplay? {
+        val display = displays.createVirtualDisplay(name, width, height, dpi, surface, whileLockedFlags ?: return null) ?: return null
+        // Android drops the flag without a word where its rules for such displays aren't met.
+        if (display.display.flags and FLAG_ALWAYS_UNLOCKED == 0) {
+            display.release()
+            return null
+        }
+        if (!isAwake()) stayOn(display)
+        return display
+    }
+
+    /**
+     * Turns the new [display] on until it stays so: Android turns it off once more some 30 to 60 ms after it was made. An app that
+     * comes before that is stopped for five seconds. Its state doesn't tell, since a display without a surface always says off.
+     */
+    private fun stayOn(display: VirtualDisplay) {
+        val begun = SystemClock.uptimeMillis()
+        var changedAt = begun
+        while (true) {
+            val changed = turnOn(display)
+            val now = SystemClock.uptimeMillis()
+            if (changed) changedAt = now
+            if (now - changedAt >= STAYS_MS || now - begun > STAYS_WAIT_MS) return
+            SystemClock.sleep(STAYS_LOOK_MS)
+        }
+    }
+
+    /** Whether that changed anything: false when it was on already. */
+    private fun turnOn(display: VirtualDisplay): Boolean {
+        val call = requestPower ?: return false
+        // Android 15 took a boolean here.
+        val on: Any = if (call.parameterTypes[1] == Boolean::class.javaPrimitiveType) true else Display.STATE_ON
+        return unwrap { call.invoke(displayService, display.display.displayId, on) } as? Boolean == true
+    }
+
+    /**
+     * Waits until [display], whose surface was taken away, draws nowhere any more. That happens a moment later, and a display that is
+     * given the same surface before stays black for good. The compositor lists what it draws; it is only read. (Trying the
+     * surface with a producer of one's own instead changes its buffer queue, and once hung the compositor, and with it Android,
+     * for a minute.) False after [UNDRAWN_WAIT_MS], or when the list can't be read.
+     */
+    fun awaitUndrawn(display: VirtualDisplay): Boolean {
+        val name = "\"${uniqueId(display)}\""
+        val until = SystemClock.uptimeMillis() + UNDRAWN_WAIT_MS
+        while (SystemClock.uptimeMillis() < until) {
+            val drawn = try {
+                dumpOf("SurfaceFlinger", "--display-id")
+            } catch (_: Exception) {
+                return false
+            }
+            if (name !in drawn) return true
+            SystemClock.sleep(5)
+        }
+        return false
+    }
+
+    /** The phone's screen is on, or about to be. */
+    fun isAwake(): Boolean = power?.isInteractive != false
+
+    override fun open(): PaneTouchscreen.Device {
+        val fd = Os.open(UHID, OsConstants.O_RDWR, 0)
+        return object : PaneTouchscreen.Device {
+            override fun write(message: ByteArray) {
+                Os.write(fd, message, 0, message.size)
+            }
+
+            override fun close() = Os.close(fd)
+        }
+    }
+
+    override fun tie(port: String, displayUniqueId: String?) {
+        if (displayUniqueId == null) untieInput?.let { unwrap { it.invoke(inputService, port) } }
+        else unwrap { checkNotNull(tieInput).invoke(inputService, port, displayUniqueId) }
+    }
+
+    /** What Android's input calls [display]. */
+    fun uniqueId(display: VirtualDisplay): String = Display::class.java.getMethod("getUniqueId").invoke(display.display) as String
+
+    /** Tried once with a display nobody sees. */
+    private fun whyNotWhileLocked(): String? = when {
+        whileLockedFlags == null -> "no display that stays unlocked on API $sdk"
+        requestPower == null -> "IDisplayManager.requestDisplayPower (Android 15+): not found on API $sdk"
+        keyguardLocked == null -> "IWindowManager.isKeyguardLocked: not found on API $sdk"
+        tieInput == null || untieInput == null -> "IInputManager.addUniqueIdAssociation: not found on API $sdk"
+        else -> try {
+            val display = createWhileLocked("autobahn-trial", TRIAL_PX, TRIAL_PX, TRIAL_DPI, null)
+            display?.release()
+            if (display != null) open().close()
+            if (display == null) "Android made no display that stays unlocked" else null
+        } catch (e: Exception) {
+            "no display that stays unlocked and takes touches: $e"
+        }
+    }
+
+    /**
+     * Turns [display] on again when it went off with the phone's screen, whose power Android 17 gives every virtual display that
+     * others can see. Only ever called for a display of the companion's own; the phone's stays as it is.
+     */
+    fun keepOn(display: VirtualDisplay) {
+        if (display.display.state == Display.STATE_OFF) turnOn(display)
+    }
+
+    /** Whether the lock screen is up. A phone that can't say counts as locked. KeyguardManager doesn't work in an app_process. */
+    fun isLocked(): Boolean = try {
+        keyguardLocked?.let { call -> unwrap { call.invoke(windowManager) } as? Boolean } ?: true
+    } catch (_: Exception) {
+        true
+    }
+
+    /** `dumpsys trust` and `dumpsys display`, read as this (shell) process for [LockRule]; null when they can't be. */
+    fun dumpsysTrust(): String? = dumpOrNull("trust")
+    fun dumpsysDisplay(): String? = dumpOrNull(Context.DISPLAY_SERVICE)
+
+    private fun dumpOrNull(service: String): String? = try {
+        dumpOf(service)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Tells [changed] of every display that changes, its power above all. */
+    fun watchDisplays(changed: () -> Unit) = displays.registerDisplayListener(object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = changed()
+        override fun onDisplayChanged(displayId: Int) = changed()
+    }, Handler(Looper.getMainLooper()))
 
     /**
      * The keyboard opens on the pane's display, inside the pane, instead of on the phone screen. Right after the
@@ -464,13 +629,13 @@ internal class Platform private constructor(val context: Context) {
     }
 
     /** What [service] prints when it is asked to dump itself, waiting no longer than [DUMPSYS_TIMEOUT_MS] for all of it. */
-    private fun dumpOf(service: String): String {
+    private fun dumpOf(service: String, vararg args: String): String {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
             .invoke(null, service) as? IBinder ?: throw IllegalStateException("no \"$service\" service")
         val deadline = SystemClock.uptimeMillis() + DUMPSYS_TIMEOUT_MS
         val (from, to) = ParcelFileDescriptor.createPipe()
         from.use {
-            to.use { binder.dumpAsync(it.fileDescriptor, emptyArray()) }
+            to.use { binder.dumpAsync(it.fileDescriptor, args) }
             val wait = arrayOf(StructPollfd().apply {
                 fd = from.fileDescriptor
                 events = OsConstants.POLLIN.toShort()
@@ -681,8 +846,8 @@ internal class Platform private constructor(val context: Context) {
         /**
          * SUPPORTS_TOUCH: apps see a touchscreen. DESTROY_CONTENT_ON_REMOVAL: closing a pane (or the companion dying)
          * ends what ran on it instead of moving it to the phone screen. TOUCH_FEEDBACK_DISABLED: no touch ripple
-         * outside the app. OWN_FOCUS: the pane keeps its own focused window. Deliberately not used: ALWAYS_UNLOCKED
-         * (panes would show over the lock screen) and OWN_DISPLAY_GROUP (panes would stay on with the screen off).
+         * outside the app. OWN_FOCUS: the pane keeps its own focused window. [WHILE_LOCKED_FLAGS] are left out: with them an
+         * app goes on behind the phone's lock, which only the car's windows may, and only when asked ([LockRule]).
          */
         private val OPTIONAL_FLAGS = listOf(
             "VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH",
@@ -690,6 +855,19 @@ internal class Platform private constructor(val context: Context) {
             "VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED",
             "VIRTUAL_DISPLAY_FLAG_OWN_FOCUS",
         )
+
+        /** Android takes the first only together with the second. */
+        private val WHILE_LOCKED_FLAGS = listOf("VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED", "VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP")
+
+        /** `Display.FLAG_ALWAYS_UNLOCKED`, hidden. */
+        private const val FLAG_ALWAYS_UNLOCKED = 1 shl 9
+        private const val UHID = "/dev/uhid"
+        private const val UNDRAWN_WAIT_MS = 500L
+        private const val STAYS_MS = 80L
+        private const val STAYS_LOOK_MS = 20L
+        private const val STAYS_WAIT_MS = 500L
+        private const val TRIAL_PX = 64
+        private const val TRIAL_DPI = 160
 
         fun create(): Platform = Platform(shellContext())
 

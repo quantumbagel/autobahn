@@ -159,8 +159,8 @@ class AssistantHost(
     private val ringing: () -> Boolean = { false },
     /** Whatever else of the app's listens or speaks gives way to Talk; returns once its microphone is closed. */
     private val freeMicrophone: suspend () -> Unit = {},
-    /** The phone's lock at this moment. */
-    private val phoneLock: () -> PhoneLock = { PhoneLock.OPEN },
+    /** The phone's lock at this moment, as the windows of that display feel it. */
+    private val phoneLock: (TalkSurfaceKind) -> PhoneLock = { PhoneLock.OPEN },
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -338,7 +338,7 @@ class AssistantHost(
             player = player,
             ringing = ringing,
             phoneLock = {
-                when (phoneLock()) {
+                when (phoneLock(asked)) {
                     PhoneLock.OPEN -> null
                     PhoneLock.LOCKED -> PhoneAway.LOCKED
                     PhoneLock.ASLEEP -> PhoneAway.ASLEEP

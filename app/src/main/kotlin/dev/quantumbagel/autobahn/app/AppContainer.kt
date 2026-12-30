@@ -25,6 +25,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
+import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
@@ -45,8 +46,10 @@ import dev.quantumbagel.autobahn.car.identity.IdentityVault
 import dev.quantumbagel.autobahn.car.input.CarKeyListener
 import dev.quantumbagel.autobahn.car.input.MediaKey
 import dev.quantumbagel.autobahn.car.input.TalkEvent
+import dev.quantumbagel.autobahn.car.output.CarScreen
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.car.service.CarAudioFormats
+import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarCoordinator
 import dev.quantumbagel.autobahn.carlink.CarKeyIntents
 import dev.quantumbagel.autobahn.carlink.CarLinkBridge
@@ -116,6 +119,7 @@ import dev.quantumbagel.autobahn.mounted.OpenOnPower
 import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControllers
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
+import dev.quantumbagel.autobahn.panes.CarWhileLocked
 import dev.quantumbagel.autobahn.panes.KeptApps
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
 import dev.quantumbagel.autobahn.panes.PhoneLock
@@ -365,7 +369,7 @@ class AppContainer(
                 },
             ),
             // The window is tried by the service, which knows the display that asked.
-            IntentNavigation(AndroidIntentLauncher(context), { MapHost(guiding = ::guidingApp) }) {
+            IntentNavigation(AndroidIntentLauncher(context), { MapHost(guiding = ::guidingApp, phoneAway = phoneLock::hidesApps) }) {
                 if (car.state.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL
             },
             scope,
@@ -392,8 +396,8 @@ class AppContainer(
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
             shown = { onCar ->
-                combine(controller.stateOn(onCar), phoneLock.state) { ui, lock ->
-                    // Apps in windows neither draw nor start anything while the phone is locked.
+                combine(controller.stateOn(onCar), phoneLock.on(onCar)) { ui, lock ->
+                    // Apps in windows neither draw nor start anything while the phone is locked, unless the car's may go on.
                     if (lock == PhoneLock.OPEN) shownWindows(ui, onCar) else ShownWindows()
                 }
             },
@@ -403,8 +407,18 @@ class AppContainer(
             restore = { pkg, onCar ->
                 sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
             },
+            instead = { onCar, maps ->
+                if (!onCar || !phoneLock.hidesApps() || phoneLock.hidesApps(onCar = true)) null
+                else maps.firstOrNull { it.packageName == guidingApp() } ?: usualMap(maps)
+            },
             main = Dispatchers.Main.immediate,
         )
+    }
+
+    /** The map app Android would give a route to; else one that guides. */
+    private fun usualMap(maps: List<MapApp>): MapApp? {
+        val usual = AndroidIntentLauncher(context).handlerLabel(ViewIntent("google.navigation:q=0,0"))
+        return maps.firstOrNull { it.label == usual } ?: maps.firstOrNull { it.guides } ?: maps.firstOrNull()
     }
 
     /** The car display shows a map in a window, which a place shared on the phone can go to. */
@@ -416,8 +430,8 @@ class AppContainer(
     /** App windows mode (`:windows`). Getting it starts nothing: the mode stays Off until a companion connects. */
     val windows: WindowHost get() = WindowHost.get(context)
 
-    /** The phone's lock, which stops apps in windows on every display. Followed from [installAppWindows] on. */
-    val phoneLock: PhoneLockWatch = PhoneLockWatch.of(context)
+    /** The phone's lock, which stops apps in windows, on the car display too unless they may go on. Followed from [installAppWindows] on. */
+    val phoneLock: PhoneLockWatch = PhoneLockWatch.of(context, windows.whileLocked)
 
     /** The phone's own screen shows Autobahn, or would if it were on. */
     val inSight = MutableStateFlow(false)
@@ -483,7 +497,8 @@ class AppContainer(
             WindowsAppPanes(
                 appPaneControls,
                 helper = { windowTurnOn },
-                lock = phoneLock.state,
+                lock = phoneLock::on,
+                whileLocked = windows.whileLocked,
                 hasWindow = { number, generation ->
                     controller.apps.value[number] == generation && !carLoad.value.fewerApps
                 },
@@ -622,9 +637,15 @@ class AppContainer(
         scope.launchKept { keptApps.watch() }
         phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))
         scope.launchKept { phoneLock.repairWindows(controller::onIntent) }
+        scope.launchKept {
+            CarWhileLocked(
+                allowed = prefs.answer.map { it?.carWhileLocked == true }, car = carSources.flatMapLatest { it.state },
+                overWireless = { WirelessProjection.state.value.active },
+            ) { windows.allowWhileLocked(if (it) CarScreen.DISPLAY_NAME else null) }.follow()
+        }
         // How apps looked last goes with them and with the lock, also while no desk is drawn.
         for (display in AppDisplay.entries) controller.deskMemory(display).pictures.let { pictures ->
-            scope.launchKept { phoneLock.state.collectKept { pictures.locked = it != PhoneLock.OPEN } }
+            scope.launchKept { phoneLock.on(display == AppDisplay.CAR).collectKept { pictures.locked = it != PhoneLock.OPEN } }
             scope.launchKept {
                 controller.stateOn(display == AppDisplay.CAR).map { ui ->
                     ui.document?.openPanes.orEmpty().filter { ui.appPanes[it.id]?.protected != true }.associate { it.id to it.content.key }
@@ -921,7 +942,7 @@ class AppContainer(
             player = KeysPlayer { mediaKeys },
             ringing = { phoneCalls.ringing.value != null },
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
-            phoneLock = phoneLock::now,
+            phoneLock = { phoneLock.now(onCar = it == TalkSurfaceKind.CAR) },
         )
     }
 
@@ -1000,6 +1021,7 @@ class AppContainer(
                 routeWindows.open(to, preview, onCar = a.display == TalkSurfaceKind.CAR)?.response()
             },
             routeRunning = { routeAhead.running.value != null },
+            phoneAway = phoneLock::hidesApps,
         )
         controller.talkHook = object : HomeController.TalkHook {
             override fun talk(onCar: Boolean) = a.openTalk(talkSurface(onCar))

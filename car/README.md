@@ -509,7 +509,8 @@ change another app's default: there is no public API for it, and that choice bel
 
 - Keeping the car display drawing if a phone pauses app virtual displays with its own screen: the flags that give a
   display its own power group or keep it unlocked (`OWN_DISPLAY_GROUP`, `ALWAYS_UNLOCKED`) need `ADD_TRUSTED_DISPLAY` /
-  `ADD_ALWAYS_UNLOCKED_DISPLAY`.
+  `ADD_ALWAYS_UNLOCKED_DISPLAY`. The [companion](../windows/README.md#while-the-phone-is-locked) can do that for the apps in the car's
+  windows, not for this display. On the emulator it went on drawing behind a PIN, with the phone's screen on and off.
 - Seeing or changing which app is the default USB handler: no public API. The pre-flight lists the apps that may take
   the car and sends the user to Settings > Apps > (app) > Open by default > Clear default preferences.
 - Knowing that Android delivered the accessory to nobody: needs receiver-side observation.

@@ -41,8 +41,10 @@ arbitrary apps this way, so the companion is a prerequisite.
 - The companion runs as the shell user, serves only the verified Autobahn caller and acts only on its own panes. Check the
   target, pane generation and input permission at the time of each operation. Never grant permissions or expose a general
   shell. See the [trust model](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off), and
-  questions [4](#4-locked-phones), [5](#5-target-policy), [6](#6-public-displays) and [9](#9-shizuku-exposure) for what's
-  still undecided.
+  questions [5](#5-target-policy), [6](#6-public-displays) and [9](#9-shizuku-exposure) for what's still undecided.
+- **Apps in the car behind the phone's lock, 2026-12-30.** Off until the person says yes. Then apps in the car's windows go on
+  while the phone is locked, for as long as the car stays, from the first time the phone is open after it connected. The
+  [reasons](#4-locked-phones) are with the question it settles.
 
 ## Dashboard
 
@@ -71,7 +73,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
   unless an opening layout is configured. Keep missing apps in saved layouts and offer a repair; don't silently change the layout.
 - **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is
-  locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked, and pictures of apps are dropped.
+  locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked, also where [apps go on](#4-locked-phones).
+  Pictures of apps are dropped where the apps stop.
 - Talk acts on the display where it was opened. Make automation targets explicit. Keep phone and car input separate even
   when they share a renderer. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
 
@@ -116,7 +119,7 @@ Reconsider JNI only if **all** of the following hold:
 - A production receiver needs a projection certificate and private key it accepts, separate from any AI credentials.
   Never extract, share, bundle or commit one. A locally generated self-signed identity is only for receivers that
   accept it. The Keystore-backed vault does not require authentication on every use so USB can start while locked after
-  first unlock. Locked apps stay locked. See [release blockers](STATUS.md#release-blockers).
+  first unlock. That start alone unlocks no app: see [locked phones](#4-locked-phones). See [release blockers](STATUS.md#release-blockers).
 
 ## Driving state
 
@@ -223,8 +226,21 @@ shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residua
 
 ### 4. Locked phones
 
-**Open.** Keep hosted apps stopped while locked? `ALWAYS_UNLOCKED` plus `OWN_DISPLAY_GROUP` allowed use on the simulated
-receiver, but would give anyone at the car screen access to the apps.
+**Settled 2026-12-30.** In a car the phone is usually locked, and "take me home" could only answer "Unlock your phone". Apps in the
+car's windows may go on behind the lock, with a switch and a plain warning that anyone at the car's screen can use them.
+
+- **Asked once**, in the first car setup or on the car's page, and changed there. No answer means no. It isn't part of a backup.
+- **It begins only while the phone is open**, then holds through later locks until the car is gone. No head unit is authenticated
+  and a cable starts a session behind the lock, so without this a stolen, locked phone and a home-made receiver would be enough to
+  use every app on it. The cost is one unlock per connection. A wireless drop that is brought back needs none, since that is the
+  paired car again; every session over a cable does.
+- **The companion decides**, not Autobahn: only for windows Autobahn marks as the car's, only while its car display exists, and not
+  while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy lock, too many wrong tries).
+- **The phone stays locked.** Notifications, replies and system screens such as Settings and permission questions still wait for it.
+- **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would
+  outlast Autobahn. We use the display flags, a display that is replaced when the phone's screen goes off, and a virtual
+  touchscreen; nothing of these stays. See [how it works](windows/README.md#while-the-phone-is-locked).
+- Needs calls that Android has since version 15; only 17 has been tried. Where Android refuses, apps stop behind the lock as before.
 
 ### 5. Target policy
 
@@ -294,6 +310,7 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-29 | Replaced "No silent start" of the companion. It may start again on its own after the user has turned it on, only with the setup page in front.                                                                            |
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |
 | 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |
+| 2026-12-30 | Apps in the car's windows may go on while the phone is locked, if allowed. Before, every app stopped with the lock, on the car display too (question 4). |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

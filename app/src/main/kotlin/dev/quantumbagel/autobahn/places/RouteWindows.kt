@@ -58,8 +58,13 @@ internal class RouteWindows(
     private val guiding: () -> String?,
     /** `WindowHost.openLink`: the index of the link the window's app took, or null. */
     private val open: suspend (number: Int, generation: Int, links: List<String>) -> Int?,
-    /** Brings a minimized window back. */
+    /** Brings a minimized window back, or opens the app in one. */
     private val restore: (packageName: String, onCar: Boolean) -> Unit,
+    /**
+     * The map app to open in a window [onCar] when none is there; null: the phone's own screen can take the place. Behind
+     * the phone's lock it can't, and nobody would see it.
+     */
+    private val instead: (onCar: Boolean, apps: List<MapApp>) -> MapApp? = { _, _ -> null },
     private val main: CoroutineContext,
 ) {
     /** Whether [open] would find a window with a map there now. */
@@ -71,14 +76,17 @@ internal class RouteWindows(
     /** Null when no window took it. */
     suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean): WindowRoute? {
         val apps = mapApps().associateBy { it.packageName }
+        // Asks Android too, so not on the main thread.
+        val otherwise = instead(onCar, apps.values.toList())?.packageName
         return withContext(main) {
             val now = shown(onCar)
-            val chosen = choose(now.first(), apps) ?: return@withContext null
-            if (chosen.minimized) restore(chosen.packageName, onCar)
+            val there = choose(now.first(), apps)
+            val chosen = there?.packageName ?: otherwise ?: return@withContext null
+            if (there == null || there.minimized) restore(chosen, onCar)
             // Just added, restored or settling after a resize: a moment later it can take the place.
             val window = withTimeoutOrNull(READY_MS) {
-                now.first { s -> s.windows.any { it.packageName == chosen.packageName && it.ready } }
-            }?.windows?.first { it.packageName == chosen.packageName && it.ready } ?: return@withContext null
+                now.first { s -> s.windows.any { it.packageName == chosen && it.ready } }
+            }?.windows?.first { it.packageName == chosen && it.ready } ?: return@withContext null
             val links = MapLinks.of(window.packageName, destination, preview)
             val taken = open(window.number, window.generation, links.map { it.uri }) ?: return@withContext null
             WindowRoute(apps.getValue(window.packageName).label, links[taken].route)

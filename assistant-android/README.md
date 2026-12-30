@@ -268,7 +268,9 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 - The host's map window on the display that asked comes first (`MapHost.window`; the app opens it through `:windows`)
   and is reported as `SHOWN_IN_PANE`. Otherwise the phone opens a route link, if the map app that is guiding already
   (`MapHost.guiding`), or without one Android's default, takes it, or else a link that shows the place (`PLACE_ONLY`).
-- Behind the phone's lock `:assistant` doesn't ask this port at all (`AssistantDeps.phoneLock`).
+- Behind the phone's lock `:assistant` doesn't ask this port (`AssistantDeps.phoneLock`), unless it is asked from the car and apps go on
+  there. The place then goes to a window or nowhere: while the phone's own screen is locked or off (`MapHost.phoneAway`), nothing is opened
+  on it, for an automation or a shared place either.
 - Every app can get `google.navigation:` and `geo:`. Waze (`waze:`), OsmAnd (`osmand.api:`) and Organic Maps (`om:`)
   also have links of their own, written from their public documentation. Organic Maps' route link needs a starting
   point, so only its place and search links are used.

@@ -15,13 +15,14 @@ interface IWindowsCompanion {
 
     /**
      * Creates the pane's virtual display, rendering into [surface] (width x height px at densityDpi), and starts
-     * [packageName]'s launcher activity on it, or [className] of that package when it is not null.
+     * [packageName]'s launcher activity on it, or [className] of that package when it is not null. [onCar]: the surface
+     * is part of the car's picture, so allowWhileLocked is about this pane (protocol 7).
      */
     int openPane(int paneId, int generation, in Surface surface, int width, int height, int densityDpi,
-            String packageName, String className);
+            String packageName, String className, boolean onCar);
 
     /** Points the pane's display at a new surface, or at none (null: the pane is suspended, its app keeps its task). */
-    int setSurface(int paneId, int generation, in Surface surface, int width, int height, int densityDpi);
+    int setSurface(int paneId, int generation, in Surface surface, int width, int height, int densityDpi, boolean onCar);
 
     /** New size and density of the pane's display. */
     int resize(int paneId, int generation, int width, int height, int densityDpi);
@@ -68,4 +69,11 @@ interface IWindowsCompanion {
      * for, on the pane's display. ERR_UNSUPPORTED: that app does not take this kind of link (protocol 6).
      */
     int openLink(int paneId, int generation, String link);
+
+    /**
+     * The person lets the apps in the car's windows go on while the phone is locked, and a car is connected: its picture
+     * is Autobahn's own display [carDisplay]. Null takes that back, and no input gets into those apps any more when this
+     * returns. The companion decides (LockRule) and answers with onWhileLocked. It never unlocks the phone (protocol 7).
+     */
+    int allowWhileLocked(String carDisplay);
 }

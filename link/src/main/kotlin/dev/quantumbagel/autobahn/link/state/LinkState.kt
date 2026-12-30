@@ -98,6 +98,16 @@ sealed interface LinkState {
 
     val isLive: Boolean get() = this !is Idle && this !is Ended
 
+    /** Which reconnect after a drop this is about, 0 for none. */
+    val reconnect: Int
+        get() = when (this) {
+            is Reconnecting -> attempt
+            is Opening -> attempt
+            is Connecting -> attempt
+            is Streaming -> attempt
+            else -> 0
+        }
+
     /** A dropped connection is being brought back: waiting for the next attempt, or in the middle of one. */
     val isReconnecting: Boolean
         get() = when (this) {

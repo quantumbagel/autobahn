@@ -62,6 +62,7 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import dev.quantumbagel.autobahn.windows.pane.rememberAppPaneController
+import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -117,7 +118,9 @@ class WindowsAppPanes(
     private val controllers: AppPaneControllers,
     /** App windows' state and Turn on, as a window offers them. */
     private val helper: () -> WindowTurnOn,
-    private val lock: StateFlow<PhoneLock>,
+    /** The phone's lock as the windows on the car or on the phone feel it. */
+    private val lock: (onCar: Boolean) -> StateFlow<PhoneLock>,
+    private val whileLocked: StateFlow<WhileLocked>,
     /** Whether the layout still has a window for the running app with this `:windows` id and generation. */
     private val hasWindow: (number: Int, generation: Int) -> Boolean,
     private val onEvent: (PaneEvent) -> Unit,
@@ -160,8 +163,11 @@ class WindowsAppPanes(
             val turnOn = helper()
             val mode by turnOn.mode.collectAsState()
             val step by turnOn.step.collectAsState()
-            val locked by lock.collectAsState()
-            val cover = WindowCovers.of(render, WindowSituation(mode, step, locked, frame?.workspace?.car != true))
+            val car = frame?.workspace?.car == true
+            val phone by lock(false).collectAsState()
+            val here by lock(car).collectAsState()
+            val goesOn by whileLocked.collectAsState()
+            val cover = WindowCovers.of(render, WindowSituation(mode, step, here, !car, phone, goesOn == WhileLocked.UNLOCK_FIRST))
             val press: (CoverAction) -> Unit = { button ->
                 when (button) {
                     CoverAction.TURN_ON -> turnOn.turnOn()
@@ -184,7 +190,7 @@ class WindowsAppPanes(
             }
             val words = cover?.words()
             // On the phone a keyboard types into the app itself once a finger chose it. The knob goes into it with a press.
-            val byKnob = frame?.workspace?.car == true
+            val byKnob = car
             val keys = remember { HostedKeys() }
             val driven = if (!byKnob) Modifier else Modifier.hostedKeys(
                 keys,
@@ -225,6 +231,7 @@ class WindowsAppPanes(
                     onCoverSecondAction = { cover?.secondAction?.let(press) },
                     // Settings, the companion page or no car display: the app goes on. A closed window closes it.
                     keepWhenReleased = { hasWindow(render.number, render.generation) },
+                    onCar = car,
                     onEvent = onEvent,
                     onNotice = { n ->
                         onNotice(n)
@@ -246,7 +253,8 @@ class WindowsAppPanes(
                         .widthIn(max = 560.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    render.covered?.let { reason ->
+                    // Behind the phone's lock Back reaches nothing, and the cover says what to do.
+                    render.covered?.takeIf { cover == null || phone == PhoneLock.OPEN }?.let { reason ->
                         CoveredBanner(reason) { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.BACK)) }
                     }
                     hint?.takeUnless { it.repeats(render.covered) }?.let { HintLine(it) }

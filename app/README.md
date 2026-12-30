@@ -40,6 +40,16 @@ Home and the dashboard stay behind setup until [App windows is on](../DECISIONS.
 `AutobahnApp` remembers where you were going, and `CarDashboard` shows instructions instead of composing the workspace.
 Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is available before a rule opens an app.
 
+## The phone's lock (`panes/`)
+
+`PhoneLockWatch` follows the lock and says how the windows of each display feel it: `on(onCar)`. They differ while the apps in the car's
+windows [may go on](../windows/README.md#while-the-phone-is-locked). `CarWhileLocked` asks `:windows` for that when the person allowed it
+(`AppPrefs.carWhileLocked`) and a car is there, and asks anew with every session over a cable (`CarStay`). Window covers, routes, set
+pictures and the assistant all go by `PhoneLockWatch`. Notifications don't: they look at the phone itself.
+
+While the phone can't show anything, `RouteWindows` opens a map in the car's windows if none is there, and `IntentNavigation` opens nothing on
+the phone.
+
 For crash recovery, see [safe start](../docs/DESIGN.md#when-something-fails). For first launch, Turn off and reconnection,
 see the [device tests](../tools/check.sh).
 
@@ -57,7 +67,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 | `DeskPlans`, `DeskMemory` | From the document to `:core`'s `Arranger` and back, and what each display remembers of its sets and `Pictures`. Shared with `HomeController` |
 | `Strip`, `SetHands`, `SetView`, `AppRun` | The strip of sets and how far away it is, every gesture on it, and the set view, which is kept composed out of sight while it is closed |
 | `Carry`, `Pull` | An app in the hand, and one that is pulled out of the edge |
-| `Pictures` | How apps looked last, on one display. In memory only, and empty while the phone is locked. `AppContainer` drops them with the app, with the lock, and 5 s after another app covers Autobahn |
+| `Pictures` | How apps looked last, on one display. In memory only, and empty while the phone's lock stops the apps there. `AppContainer` drops them with the app, with the lock, and 5 s after another app covers Autobahn |
 
 - **Apps are laid out once.** While windows move, `DeskWindow` only draws them elsewhere and crops the app's surface to match. When the
   document changes, each app that gets another size is first covered by a picture of itself (`AppPaneController.prepareResize`).

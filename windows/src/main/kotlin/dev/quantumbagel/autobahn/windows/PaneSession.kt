@@ -18,8 +18,8 @@ import dev.quantumbagel.autobahn.windows.pane.TouchReport
 import dev.quantumbagel.autobahn.windows.pane.WireGeneration
 import dev.quantumbagel.autobahn.windows.wire.Wire
 
-/** A surface a pane view offers, with its size and the density for the app's display. */
-internal class PaneSurface(val surface: Surface, val width: Int, val height: Int, val dpi: Int)
+/** A surface a pane view offers, with its size and the density for the app's display. [onCar]: it is part of the car's picture. */
+internal class PaneSurface(val surface: Surface, val width: Int, val height: Int, val dpi: Int, val onCar: Boolean)
 
 /**
  * The view that shows a [PaneSession] (or waits to show it again). [WindowHost] and the session call it on the main
@@ -41,7 +41,10 @@ internal interface PaneOwner {
     /** The owner's valid surface, or null. */
     fun currentSurface(): PaneSurface?
 
-    /** The phone is locked, or was a moment ago: an app that ran before keeps its window, but what is seen in it isn't the app. */
+    /**
+     * The phone is locked, or was a moment ago: an app that ran before keeps its window, but what is seen in it isn't the
+     * app. False for a window in the car whose app goes on meanwhile ([WindowHost.whileLocked]).
+     */
     val isLocked: Boolean
 
     /** The surface did not appear: make the view create it again. */
@@ -153,16 +156,16 @@ internal class PaneSession(
         if (!opened) {
             opened = true
             if (requestedAt < 0) requestedAt = SystemClock.uptimeMillis()
-            host.open(this, s.surface, s.width, s.height, s.dpi)
+            host.open(this, s)
             refresh()
         } else {
-            host.setSurface(this, s.surface, s.width, s.height, s.dpi, wait = false)
+            host.setSurface(this, s, wait = false)
         }
     }
 
     fun suspend(wait: Boolean) {
         if (!opened || isFinished) return
-        host.setSurface(this, null, 0, 0, 0, wait)
+        host.setSurface(this, null, wait)
         // The companion says so too, but later, and a view that takes the pane over meanwhile would take its app for drawn.
         emit(machine.suspended())
     }

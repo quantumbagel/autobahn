@@ -16,4 +16,7 @@ oneway interface IWindowsHostEvents {
      * call is executed and its events arrive. The app reports App windows as on only after this (protocol 2).
      */
     void onCompanionReady();
+
+    /** What became of allowWhileLocked, each time that changes: the name of a WhileLocked (protocol 7). */
+    void onWhileLocked(String state);
 }

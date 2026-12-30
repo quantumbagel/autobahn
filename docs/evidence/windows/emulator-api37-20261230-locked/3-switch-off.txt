@@ -1,0 +1,14 @@
+== 11. the switch is turned off while the car is connected
+12:03:48.890 I/AutobahnWindows(19450): apps in the car's windows while the phone is locked: OFF
+12:03:48.985 I/AutobahnWindows(19450): pane 2/4: now on display 261, which stops behind the phone's lock
+12:03:49.123 I/AutobahnWindows(19450): pane 3/6: now on display 262, which stops behind the phone's lock
+deviceLocked=1 mWakefulness=Asleep 
+12:03:51.193 display 262 paused pid 19540 count 4 restored false cfg 2 task 172 embeddable
+12:03:51.193 display 262 paused pid 19540 count 4 restored false cfg 2 task 172 embeddable
+== 12. and on again
+no 'Use apps while your phone is locked'
+health: 
+
+real	0m18.923s
+user	0m0.190s
+sys	0m0.182s

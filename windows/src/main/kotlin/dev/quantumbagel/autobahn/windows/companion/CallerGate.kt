@@ -70,6 +70,8 @@ object RequestRules {
         else -> null
     }
 
+    fun checkDisplayName(name: String): String? = if (DISPLAY_NAME.matches(name)) null else "display name"
+
     /** Only a link to a place or a route: this is no way to open anything else as the shell user. */
     fun checkLink(link: String?): String? = when {
         link.isNullOrEmpty() || link.length > MAX_LINK -> "link length"
@@ -105,4 +107,5 @@ object RequestRules {
     private val TOUCH_ACTIONS = setOf(0, 1, 2, 3, 5, 6)
     private val MAP_SCHEMES = setOf("geo", "google.navigation", "waze", "om", "osmand.api")
     private const val MAX_LINK = 2_000
+    private val DISPLAY_NAME = Regex("[a-z][a-z0-9-]{0,39}")
 }

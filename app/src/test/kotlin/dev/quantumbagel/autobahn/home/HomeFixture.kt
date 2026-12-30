@@ -68,6 +68,9 @@ class HomeFixture(
     /** The phone's lock keeps apps in windows from running. */
     var phoneLocked = false
 
+    /** Those in the car's windows go on behind it. */
+    var carGoesOn = false
+
     val interactions = InteractionPolicy({ localMonitor })
     private var ids = 0
 
@@ -90,7 +93,7 @@ class HomeFixture(
         simulated = simulated,
         interactions = interactions,
         appControl = appControl,
-        appPanes = dev.quantumbagel.autobahn.panes.AppPaneTracker(Clock { 1_000L }) { phoneLocked },
+        appPanes = dev.quantumbagel.autobahn.panes.AppPaneTracker(Clock { 1_000L }) { onCar -> phoneLocked && !(onCar && carGoesOn) },
     )
 
     val state: HomeUiState get() = controller.state.value

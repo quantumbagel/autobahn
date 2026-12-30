@@ -28,6 +28,10 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Talk in the car was reworked, because it could end without your words. You can pause for a second in the middle of a request. If your phone's
   own recognizer lacks your language, its speech service takes over. Needs Android 13. Not yet tried in a car.
 - Talk never listens without an end. If it took too long, it says so, and nothing is done.
+- **Use apps in the car while your phone is locked,** if you allow it. Autobahn asks once, when you set up your car, and there is a switch
+  in Settings, Car display. Your phone stays locked. Unlock it once each time you connect; after that maps, music and your other apps
+  go on in the car, also with the phone's screen off. Anyone in the car can use them, too. Needs Android 15 or later.
+- "Take me home" opens a map in the car by itself then, if none is open. No route starts unseen on a locked phone any more.
 - With the phone locked, the assistant answers at once and says what to do: it places the window and tells you to unlock your phone to see the
   app. It starts no route and uses no app until then, and says that too.
 - The assistant's token counts in Settings include what Gemini uses to think.

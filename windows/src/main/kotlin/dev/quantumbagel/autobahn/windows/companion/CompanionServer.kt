@@ -9,6 +9,7 @@ import android.os.Parcel
 import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
+import android.view.Display
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -17,8 +18,10 @@ import android.view.Surface
 import dev.quantumbagel.autobahn.windows.lane.SerialLane
 import dev.quantumbagel.autobahn.windows.pane.DeclineReason
 import dev.quantumbagel.autobahn.windows.pane.GestureRules
+import dev.quantumbagel.autobahn.windows.wire.Capability
 import dev.quantumbagel.autobahn.windows.wire.IWindowsCompanion
 import dev.quantumbagel.autobahn.windows.wire.IWindowsHostEvents
+import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import dev.quantumbagel.autobahn.windows.wire.Wire
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -99,9 +102,43 @@ internal class CompanionServer(
     @Volatile
     private var stopping = false
 
+    /** The car's display as Autobahn named it while apps in the car's windows are to go on behind the phone's lock. */
+    @Volatile
+    private var carDisplay: String? = null
+
+    /** What [lockRule] last said (monitor thread; [allowWhileLocked] also ends it at once). */
+    @Volatile
+    private var whileLocked = WhileLocked.OFF
+    private val lockRule = LockRule(supported = Capability.WHILE_LOCKED in platform.capabilities)
+
+    /** It was taken back since the last look, also if it was asked for again by now: [lockRule] begins anew. */
+    private val takenBack = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The lock screen is up, as of the last poll in which that mattered. */
+    @Volatile
+    private var phoneLocked = false
+    private var nextLockLook = 0L
+
     private inner class Pane(val id: Int, val generation: Int) {
         var display: VirtualDisplay? = null
+
+        @Volatile
         var displayId = -1
+
+        /** Its surface is part of the car's picture. */
+        @Volatile
+        var onCar = false
+
+        /** Its display is one that goes on behind the phone's lock ([Platform.createWhileLocked]). */
+        @Volatile
+        var unlocked = false
+
+        /** That display was made while the phone slept, and it still sleeps (monitor thread). */
+        var madeAsleep = false
+
+        /** For the touches on it meanwhile. */
+        @Volatile
+        var touchscreen: PaneTouchscreen? = null
 
         @Volatile
         var surface: Surface? = null
@@ -144,6 +181,14 @@ internal class CompanionServer(
         var relayoutCheckAt = -1L
         var relayoutRestoreAt = -1L
 
+        /** It can't go on behind the lock: its app didn't move, or its keyboard could open on the phone. Not tried again. */
+        @Volatile
+        var staysBehind = false
+
+        /** Since when its display draws nowhere, because the phone's screen is going off (monitor thread). Null: it draws. */
+        @Volatile
+        var stillSince: Long? = null
+
         val input = PaneInput(
             paneId = id,
             generation = generation,
@@ -151,7 +196,10 @@ internal class CompanionServer(
             port = MotionPort(this),
             now = SystemClock::uptimeMillis,
             displayId = { displayId },
-            unavailable = { if (surface == null) "the pane is suspended (no surface)" else null },
+            unavailable = {
+                if (surface == null) "the pane is suspended (no surface)"
+                else if (stillSince != null) "the phone's screen is going off" else heldByLock(this)
+            },
             settling = { readiness.settlingReason },
             refusal = { inputRefusal(this, fresh = true) },
             declined = { reason, why -> inputDeclined(this, reason, why) },
@@ -163,9 +211,14 @@ internal class CompanionServer(
 
     /** Builds the MotionEvent for one [TouchIn], clamped into the pane's display. */
     private inner class MotionPort(private val pane: Pane) : InputPort {
+        /** This gesture goes through the pane's own touchscreen. */
+        private var asleep = false
+
         override fun inject(displayId: Int, event: TouchIn, confirm: Boolean): Boolean {
             val w = pane.width
             val h = pane.height
+            if (event.masked == TouchIn.DOWN) asleep = pane.touchscreen != null && !platform.isAwake()
+            if (asleep) return pane.touchscreen?.send(event, w, h) == true
             val ids = event.ids
             val values = event.coords
             val props = Array(ids.size) { i ->
@@ -284,6 +337,7 @@ internal class CompanionServer(
         // A new process of the app is admitted only once its own handshake is done.
         gate.clear()
         events = null
+        endWhileLocked()
         releaseAll(notify = false)
     }
 
@@ -312,6 +366,7 @@ internal class CompanionServer(
         densityDpi: Int,
         packageName: String?,
         className: String?,
+        onCar: Boolean,
     ): Int {
         val bad = RequestRules.checkPane(paneId, generation)
             ?: RequestRules.checkSize(width, height, densityDpi)
@@ -352,8 +407,11 @@ internal class CompanionServer(
                 return error(paneId, generation, Wire.ERR_LIMIT, "at most ${Wire.MAX_PANES} panes")
             }
             pane = Pane(paneId, generation)
+            pane.onCar = onCar
             val display = try {
-                platform.createDisplay("autobahn-pane-$paneId", width, height, densityDpi, surface!!)
+                val unlocked = if (goesOn(pane)) platform.createWhileLocked(nameOf(pane), width, height, densityDpi, surface) else null
+                unlocked?.let { nowUnlocked(pane, it) }
+                unlocked ?: platform.createDisplay(nameOf(pane), width, height, densityDpi, surface)
             } catch (e: Exception) {
                 pane.input.close()
                 surface!!.release()
@@ -369,10 +427,14 @@ internal class CompanionServer(
             panes[paneId] = pane
             inputs[paneId] = pane.input
         }
-        log("pane $paneId/$generation: display ${pane.displayId} ${width}x$height @ $densityDpi dpi")
+        log("pane $paneId/$generation: display ${pane.displayId} ${width}x$height @ $densityDpi dpi${if (pane.unlocked) ", goes on behind the lock" else ""}")
         send(pane, Wire.EV_ATTACHED) { putInt(Wire.KEY_DISPLAY_ID, pane.displayId) }
         val keyboardInPane = platform.keepKeyboardOnDisplay(pane.displayId, log)
         log("pane $paneId/$generation: keyboard on display ${pane.displayId}: $keyboardInPane")
+        if (!keyboardInPane && pane.unlocked) {
+            pane.staysBehind = true
+            wake.release()
+        }
         return launch(pane, component)
     }
 
@@ -473,7 +535,8 @@ internal class CompanionServer(
         surface: Surface?,
         width: Int,
         height: Int,
-        densityDpi: Int
+        densityDpi: Int,
+        onCar: Boolean,
     ): Int {
         if (surface != null) {
             RequestRules.checkSize(width, height, densityDpi)?.let {
@@ -496,7 +559,10 @@ internal class CompanionServer(
                 display.surface = surface
                 if (pane.surface !== surface) pane.surface?.release()
                 pane.surface = surface
+                // Without a surface nothing is seen of it, so it keeps the display it has for when it comes back.
+                if (surface != null) pane.onCar = onCar
             }
+            if (goesOn(pane) != pane.unlocked) wake.release()
             resize
         } ?: run {
             if (synchronized(lock) { pane.display } == null) surface?.release()
@@ -564,6 +630,7 @@ internal class CompanionServer(
 
     private fun focusOnLane(pane: Pane): Int {
         val displayId = pane.displayId
+        heldByLock(pane)?.let { return error(pane.id, pane.generation, Wire.ERR_FAILED, "focus refused: $it") }
         inputRefusal(pane, fresh = true)?.let {
             return refused(pane.id, pane.generation, TargetRefusal.DENIED_SURFACE, "focus refused: $it", "focus")
         }
@@ -583,8 +650,9 @@ internal class CompanionServer(
 
     override fun back(paneId: Int, generation: Int): Int {
         // Not refused over a denied surface: Back only leaves, and it is how the user gets out of one.
-        val displayId =
-            synchronized(lock) { current(paneId, generation)?.displayId } ?: return status(paneId, generation)
+        val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
+        heldByLock(pane)?.let { return error(paneId, generation, Wire.ERR_FAILED, "back refused: $it") }
+        val displayId = pane.displayId
         val now = SystemClock.uptimeMillis()
         return try {
             for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
@@ -610,8 +678,11 @@ internal class CompanionServer(
             return error(paneId, generation, Wire.ERR_BAD_REQUEST, "key refused: $it")
         }
         // A release is always let through: the press it ends got in before the surface changed.
-        if (action == KeyEvent.ACTION_DOWN) inputRefusal(pane, fresh = true)?.let {
-            return refused(paneId, generation, TargetRefusal.DENIED_SURFACE, "key refused: $it", "key")
+        if (action == KeyEvent.ACTION_DOWN) {
+            heldByLock(pane)?.let { return error(paneId, generation, Wire.ERR_FAILED, "key refused: $it") }
+            inputRefusal(pane, fresh = true)?.let {
+                return refused(paneId, generation, TargetRefusal.DENIED_SURFACE, "key refused: $it", "key")
+            }
         }
         return try {
             val event = KeyEvent(
@@ -802,6 +873,7 @@ internal class CompanionServer(
         if (bad != null) return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $bad")
         val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
         val packageName = pane.packageName ?: return Wire.ERR_NO_PANE
+        heldByLock(pane)?.let { return error(paneId, generation, Wire.ERR_FAILED, "link refused: $it") }
         val result = try {
             val takers = platform.linkActivities(packageName, link!!)
             if (takers.isEmpty()) return Wire.ERR_UNSUPPORTED
@@ -831,6 +903,16 @@ internal class CompanionServer(
     private fun tellPicture(pane: Pane, packageName: String?, secure: Boolean) = send(pane, Wire.EV_PICTURE) {
         putBoolean(Wire.KEY_PROTECTED, secure)
         putString(Wire.KEY_PACKAGE, packageName)
+    }
+
+    override fun allowWhileLocked(carDisplay: String?): Int {
+        carDisplay?.let(RequestRules::checkDisplayName)?.let {
+            log("bad request: $it")
+            return Wire.ERR_BAD_REQUEST
+        }
+        if (carDisplay == null) endWhileLocked() else synchronized(lock) { this.carDisplay = carDisplay }
+        wake.release()
+        return Wire.OK
     }
 
     override fun exit() {
@@ -872,8 +954,13 @@ internal class CompanionServer(
 
 // ------------------------------------------------------------------------------------------------ monitoring
 
-    /** Given when a pane begins to settle, so that the monitor does not sleep on. */
+    /** Given when a pane begins to settle or the phone's lock matters anew, so that the monitor does not sleep on. */
     private val wake = Semaphore(0)
+
+    init {
+        // A display that went off with the phone's screen comes back on before its app has been stopped for long.
+        platform.watchDisplays { if (whileLocked == WhileLocked.ON) wake.release() }
+    }
 
     /** Sleeps until the next [poll] is due: sooner while a pane waits for its window to be ready, soonest after a resize. */
     fun awaitPoll() {
@@ -887,11 +974,199 @@ internal class CompanionServer(
         if (wake.tryAcquire(ms, TimeUnit.MILLISECONDS)) wake.drainPermits()
     }
 
+    // ------------------------------------------------------------------------------------------------ the phone's lock
+
+    private fun nameOf(pane: Pane) = "autobahn-pane-${pane.id}"
+
+    /**
+     * Whether [pane]'s app may go on behind the phone's lock. A screen of the system's on top of it, such as Settings or a
+     * question for a permission, is for the person at the phone: locked, the pane waits behind the lock with it.
+     */
+    private fun goesOn(pane: Pane): Boolean =
+        pane.onCar && whileLocked == WhileLocked.ON && !pane.staysBehind && !(phoneLocked && policy.isDenied(pane.topPackage))
+
+    /** Why nothing gets into [pane]'s app although its display would let it: it was allowed to go on until just now. */
+    private fun heldByLock(pane: Pane): String? =
+        if (pane.unlocked && whileLocked != WhileLocked.ON && platform.isLocked()) "the phone is locked" else null
+
+    private fun endWhileLocked() {
+        synchronized(lock) {
+            carDisplay = null
+            whileLocked = WhileLocked.OFF
+            takenBack.set(true)
+        }
+    }
+
+    /** Asks [lockRule] again: once a second while it matters, and at once when the phone locks or opens (monitor thread). */
+    private fun lookAtLock(now: Long) {
+        val (name, anew) = synchronized(lock) { carDisplay to takenBack.getAndSet(false) }
+        if (anew) lockRule.end(now)
+        val locked = name != null && platform.isLocked()
+        val changed = locked != phoneLocked
+        phoneLocked = locked
+        if (name != null && !changed && !anew && now < nextLockLook) return
+        nextLockLook = now + LOCK_LOOK_MS
+        val next = if (name == null) lockRule.end(now)
+        else lockRule.decide(
+            LockRule.hasDisplay(platform.dumpsysDisplay(), app.packageName, app.uid, name), LockRule.facts(platform.dumpsysTrust()), now,
+        )
+        synchronized(lock) {
+            // Taken back while this looked: that stands.
+            if (takenBack.get() || carDisplay != name || whileLocked == next && told == next) return
+            whileLocked = next
+            told = next
+        }
+        log("apps in the car's windows while the phone is locked: $next")
+        try {
+            events?.onWhileLocked(next.name)
+        } catch (_: RemoteException) {
+            // The app is gone; its death handler ends this.
+        }
+    }
+
+    private var told = WhileLocked.OFF
+
+    /**
+     * [pane] goes on while the phone sleeps. Its display goes off with the phone's screen and is replaced then. What it draws
+     * last is a black layer of Android's, so it is taken from its surface before that: the app's picture stands still meanwhile.
+     */
+    private fun keepOn(pane: Pane, now: Long) {
+        val awake = platform.isAwake()
+        val off = synchronized(lock) {
+            val display = pane.display ?: return
+            val off = display.display.state == Display.STATE_OFF
+            if (awake || pane.madeAsleep) {
+                if (awake) pane.madeAsleep = false else if (off) platform.keepOn(display)
+                if (pane.stillSince != null) display.surface = pane.surface
+                pane.stillSince = null
+                return
+            }
+            if (pane.stillSince == null) {
+                pane.stillSince = now
+                display.surface = null
+            }
+            off
+        }
+        if (off || now - (pane.stillSince ?: now) > STILL_MS) rehost(pane, unlocked = true)
+    }
+
+    /** [display] is [pane]'s now and goes on behind the lock. Made while the phone sleeps it needs a touchscreen of its own. */
+    private fun nowUnlocked(pane: Pane, display: VirtualDisplay) {
+        pane.unlocked = true
+        pane.madeAsleep = !platform.isAwake()
+        endTouchscreen(pane)
+        if (!pane.madeAsleep) return
+        try {
+            pane.touchscreen = PaneTouchscreen("${nameOf(pane)}-${++touchscreens}", platform).apply { start(platform.uniqueId(display)) }
+        } catch (e: Exception) {
+            log("pane ${pane.id}: no touches while the phone sleeps: $e")
+        }
+    }
+
+    private fun endTouchscreen(pane: Pane) {
+        try {
+            pane.touchscreen?.close()
+        } catch (e: Exception) {
+            log("pane ${pane.id}: its touchscreen: $e")
+        }
+        pane.touchscreen = null
+    }
+
+    private var touchscreens = 0
+
+    /**
+     * Gives [pane] a display of the other kind, since a display stays what it was made as, and moves what runs on it there:
+     * the app goes on in its task and is not started again. Where that fails, a pane that was to go on stays as it was, and
+     * one that no longer may ends with what couldn't be moved. Monitor thread.
+     */
+    private fun rehost(pane: Pane, unlocked: Boolean) {
+        pane.input.cancelGesture("the pane changes its display")
+        val next = try {
+            if (unlocked) platform.createWhileLocked(nameOf(pane), pane.width, pane.height, pane.dpi, null)
+            else platform.createDisplay(nameOf(pane), pane.width, pane.height, pane.dpi, null)
+        } catch (e: Exception) {
+            log("pane ${pane.id}/${pane.generation}: no other display: $e")
+            null
+        }
+        val nextId = next?.display?.displayId ?: -1
+        // An app that goes on without the keyboard policy could open the keyboard on the phone's own locked screen.
+        if (next == null || !platform.keepKeyboardOnDisplay(nextId, log) && unlocked) {
+            next?.release()
+            if (unlocked) pane.staysBehind = true else synchronized(lock) { if (panes[pane.id] === pane) closeLocked(pane) }
+            return
+        }
+        pane.readiness.resized("the pane changed its display")
+        // On the lane, so that no new surface, size or touch comes in between. One of both takes [next]: the swap when it
+        // begins, or this when the lane never got to it.
+        val taken = java.util.concurrent.atomic.AtomicBoolean(false)
+        val done = pane.input.onLane(GestureRules.LANE_CALL_MS) { !taken.getAndSet(true) && swap(pane, next, unlocked) }
+        if (done == true || done == null && taken.getAndSet(true)) return
+        log("pane ${pane.id}/${pane.generation}: ${if (done == null) "busy, so it" else "its app"} stays on display ${pane.displayId}")
+        next.release()
+        // Nothing may go on that isn't allowed to: what can't be moved ends.
+        if (!unlocked) synchronized(lock) { if (panes[pane.id] === pane) closeLocked(pane) }
+    }
+
+    /** Moves [pane] with its tasks to [next]. False when it wasn't, with everything as before. On its lane. */
+    private fun swap(pane: Pane, next: VirtualDisplay, unlocked: Boolean): Boolean {
+        val old = synchronized(lock) { pane.display.takeIf { panes[pane.id] === pane } } ?: return false
+        val oldId = pane.displayId
+        val nextId = next.display.displayId
+        old.surface = null
+        if (!platform.awaitUndrawn(old)) log("pane ${pane.id}/${pane.generation}: display $oldId may still draw")
+        synchronized(lock) {
+            if (panes[pane.id] !== pane) return false
+            // From the bottom up, as each one moved lands on top.
+            val moved = safeTasks(oldId).asReversed().map { it.taskId to moved(it.taskId, nextId) }
+            if (unlocked && moved.any { !it.second }) {
+                moved.filter { it.second }.forEach { moved(it.first, oldId) }
+                pane.staysBehind = true
+                if (!platform.isLocked()) old.surface = pane.surface
+                return false
+            }
+            next.resize(pane.width, pane.height, pane.dpi)
+            next.surface = pane.surface
+            pane.display = next
+            pane.displayId = nextId
+            if (unlocked) nowUnlocked(pane, next) else {
+                pane.unlocked = false
+                endTouchscreen(pane)
+            }
+            pane.stillSince = null
+            pane.lastTop = null
+            pane.relayoutFrom = oldId
+            pane.relayoutPackage = pane.packageName
+            pane.relayoutCheckAt = SystemClock.uptimeMillis() + RELAYOUT_CHECK_MS
+        }
+        // With it goes what couldn't be moved.
+        old.release()
+        log("pane ${pane.id}/${pane.generation}: now on display $nextId, which ${if (unlocked) "goes on" else "stops"} behind the phone's lock")
+        send(pane, Wire.EV_ATTACHED) { putInt(Wire.KEY_DISPLAY_ID, nextId) }
+        return true
+    }
+
+    private fun moved(taskId: Int, displayId: Int): Boolean = try {
+        platform.moveTask(taskId, displayId)
+        true
+    } catch (e: Exception) {
+        log("task $taskId could not move to display $displayId: $e")
+        false
+    }
+
     /** Reports the top activity of each pane's display when it changes. Called by the monitor thread. */
     fun poll() {
-        val list = synchronized(lock) { panes.values.filter { it.display != null }.toList() }
-        val intended = synchronized(lock) { panes.values.mapNotNull { it.packageName }.toSet() }
         val now = SystemClock.uptimeMillis()
+        lookAtLock(now)
+        val list = synchronized(lock) { panes.values.filter { it.display != null }.toList() }
+        // Behind the lock nothing is seen of any of them any more before the first one is moved, which takes its time.
+        if (list.any { it.unlocked && !goesOn(it) } && platform.isLocked()) synchronized(lock) {
+            for (pane in list) if (pane.unlocked && !goesOn(pane)) pane.display?.surface = null
+        }
+        for (pane in list) {
+            val goesOn = goesOn(pane)
+            if (goesOn != pane.unlocked) rehost(pane, goesOn) else if (goesOn && pane.surface != null) keepOn(pane, now)
+        }
+        val intended = synchronized(lock) { panes.values.mapNotNull { it.packageName }.toSet() }
         if (++polls % TRIM_EVERY_POLLS == 0) trimTasks()
         for (pane in list) {
             relayoutIfNeeded(pane, now)
@@ -1089,6 +1364,7 @@ internal class CompanionServer(
         if (panes[pane.id] === pane) panes.remove(pane.id)
         inputs.remove(pane.id, pane.input)
         pane.input.close()
+        endTouchscreen(pane)
         val display = pane.display ?: return
         val tasks = if (removeTasks) safeTasks(pane.displayId).map { it.taskId } else emptyList()
         PaneRelease.release("pane ${pane.id}", tasks, platform::removeTask, { display.release() }, log)
@@ -1157,6 +1433,10 @@ internal class CompanionServer(
         const val POLL_MS = 250L
         const val POLL_FAST_MS = 100L
         const val POLL_SETTLING_MS = 16L
+        const val LOCK_LOOK_MS = 1_000L
+
+        /** The phone's screen is off by then, whatever is said of the display. */
+        const val STILL_MS = 1_500L
         const val TRIM_EVERY_POLLS = 20
         const val LEDGERS = 32
     }

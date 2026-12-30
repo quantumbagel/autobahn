@@ -77,8 +77,8 @@ data class PaneReport(
  */
 class AppPaneTracker(
     clock: Clock,
-    /** The phone's lock or its dark screen keeps apps in windows from running at this moment ([PhoneLockWatch]). */
-    private val appsHidden: () -> Boolean = { false },
+    /** The phone's lock or its dark screen keeps apps in windows on the car or on the phone from running at this moment ([PhoneLockWatch]). */
+    private val appsHidden: (onCar: Boolean) -> Boolean = { false },
 ) {
     val runtime: PaneRuntime = PaneRuntime(clock)
     private val numbers = LinkedHashMap<PaneId, Int>()
@@ -119,6 +119,9 @@ class AppPaneTracker(
     private fun key(pane: PaneId, on: AppDisplay): PaneId? = keys[AppWindow(on, pane)]
 
     private fun slot(pane: PaneId, on: AppDisplay): AppPaneSlot? = key(pane, on)?.let(current::get)
+
+    /** The app under [key] has a window in the car's layout. While there is a car, that is where it runs. */
+    private fun onCar(key: PaneId): Boolean = keys.any { (window, k) -> window.on == AppDisplay.CAR && k == key }
 
     /** The windows of the phone's layout whose app is in the car's too. */
     val shared: Set<PaneId>
@@ -292,9 +295,10 @@ class AppPaneTracker(
      * The phone is open again: a window of each app to try again because of it. Until [settled] only those that failed; an
      * app that was out of sight comes back by itself, and is started again only if it has not by then.
      */
-    fun toRepair(settled: Boolean): List<AppWindow> = interrupted
+    fun toRepair(settled: Boolean, onCarOnly: Boolean = false): List<AppWindow> = interrupted
         .filter { (key, gen) ->
-            runtime.status(key)?.generation?.value == gen && (settled || current[key]?.state == PaneState.FAILED)
+            runtime.status(key)?.generation?.value == gen && (settled || current[key]?.state == PaneState.FAILED) &&
+                    (!onCarOnly || onCar(key))
         }
         .keys.mapNotNull { key -> keys.entries.filter { it.value == key }.minByOrNull { it.key.on }?.key }
 
@@ -335,7 +339,7 @@ class AppPaneTracker(
                 is HostState.Failed -> {
                     failures[pane to gen.value] = s.failure
                     runtime.failed(pane, gen, s.reason)
-                    if (runtime.status(pane)?.generation == gen && appsHidden()) interrupted[pane] = gen.value
+                    if (runtime.status(pane)?.generation == gen && appsHidden(onCar(pane))) interrupted[pane] = gen.value
                 }
                 // The host let go of the pane (it left the composition: Settings opened, or the car picture took
                 // the app over). Still on screen: a new attempt, which the next host that draws it binds.
@@ -349,7 +353,7 @@ class AppPaneTracker(
             // notification banner opens Settings in the pane) keeps its generation: Back returns to it, and the pane
             // becomes interactive again by itself.
             is PaneEvent.AppLeft -> when (event.reason) {
-                AppLeftReason.CLOSED -> if (runtime.status(pane)?.generation == gen && appsHidden()) {
+                AppLeftReason.CLOSED -> if (runtime.status(pane)?.generation == gen && appsHidden(onCar(pane))) {
                     // Behind the lock every app is out of sight. Starting it again now could not work either, and
                     // three such leaves would stop it for good.
                     interrupted[pane] = gen.value

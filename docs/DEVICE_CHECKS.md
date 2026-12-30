@@ -17,6 +17,15 @@ Android version, device, steps and times, but never credentials or identifiers.
    (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
    and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
 3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on.
+   Then with **Use apps while your phone is locked** on, and Clock's stopwatch and a map in the car's windows:
+   - Screen off, then on at the lock screen: both go on, and take a tap, a drag and two fingers. How long do they stand still, and is
+     anything black? Does the phone show only its lock screen, stay dark while you touch the car, and get warm?
+   - Unlock once with a fingerprint only, lock, wait past the screen timeout. Repeat with Smart Lock on.
+   - In a text field: does the keyboard open in the window, never on the phone?
+   - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. Each: does it end within about a second?
+   - Unplug while locked and dark, plug in again without unlocking: every window says "Unlock your phone".
+   - An app that asks for a permission, one that opens Settings, one with a lock of its own.
+   - `adb shell dumpsys SurfaceFlinger --display-id` and `adb shell dumpsys input` afterwards: no display and no "Autobahn window" is left.
 4. Kill the process mid-session: notification gone, microphone not reopened, next attach starts cleanly.
 5. Notifications: the prompt appears only on the Car screen page (turn on, or Connect via USB); deny it: the page
    says notifications are off and offers to turn them on, "Connect via USB" still starts the service, **Stop car
@@ -57,7 +66,8 @@ Steps:
    again).
 4. Reply audio and microphone, including Talk during a reply; Stop releases both.
 5. Stop from notification and app; unplug during startup and during the USB prompt; 10 replugs.
-6. PIN-locked phone in a pocket, screen off, during projection.
+6. PIN-locked phone in a pocket, screen off, during projection, with apps in the car [allowed while locked](#phone) and not. Start the drive
+   with the phone locked, too: does everybody find out that it has to be unlocked once?
 7. Reboot, unlock, plug in.
 8. Ten reconnects per phone, car and transport, one of them after a reboot.
 9. Timing, once the steps above pass: 30 cold (fresh process) and 30 warm sessions per configuration. Measure from the

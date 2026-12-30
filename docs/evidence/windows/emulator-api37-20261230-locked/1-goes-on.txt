@@ -1,0 +1,31 @@
+== 12. the switch is turned on again
+12:07:47.142 I/AutobahnWindows(22593): apps in the car's windows while the phone is locked: ON
+car display 281
+Android/sdk_phone64_x86_64/emu64x:17/CE2A.260420.051.A3/16571990:userdebug/test-keys
+== 1. phone open
+deviceLocked=0 mWakefulness=Awake 
+2% of the windows black
+12:07:58.039 display 287 resumed pid 23838 count 2 restored false cfg 0 task 188 embeddable
+== 2. power key: share of the windows that is black, by time
+0ms:2% 87ms:2% 174ms:2% 262ms:2% 347ms:2% 524ms:2% 748ms:2% 946ms:2% 1130ms:2% 1414ms:2% 1601ms:2% 1755ms:2% 1880ms:2% 1997ms:2% 2144ms:2% 2292ms:2%
+== 3. dark
+deviceLocked=1 mWakefulness=Asleep 
+2% of the windows black
+12:08:04.657 display 289 resumed pid 23838 count 5 restored false cfg 0 task 188 embeddable
+== 4. lock screen lit
+deviceLocked=1 mWakefulness=Awake 
+2% of the windows black
+12:08:07.208 display 289 resumed pid 23838 count 6 restored false cfg 0 task 188 embeddable
+== 5. dark again, the session ends
+desk:stopped"
+deviceLocked=1 mWakefulness=Asleep 
+12:08:10.408 display 291 destroyed pid 23838 count 6 restored false cfg 0 task 188 embeddable
+12:08:00.030 I/AutobahnWindows(22593): pane 2/36: now on display 288, which goes on behind the phone's lock
+12:08:00.337 I/AutobahnWindows(22593): pane 3/38: now on display 289, which goes on behind the phone's lock
+12:08:08.374 I/AutobahnWindows(22593): pane 2/36: now on display 290, which goes on behind the phone's lock
+12:08:08.656 I/AutobahnWindows(22593): pane 3/38: now on display 291, which goes on behind the phone's lock
+12:08:10.361 I/AutobahnWindows(22593): apps in the car's windows while the phone is locked: OFF
+12:08:10.383 I/AutobahnWindows(22593): pane 2/36: display 290 released
+12:08:10.406 I/AutobahnWindows(22593): pane 3/38: display 291 released
+autobahn displays left: 0, touchscreens left: 0
+health: 

@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.windows.PaneSurface
 import dev.quantumbagel.autobahn.windows.PaneTarget
 import dev.quantumbagel.autobahn.windows.R
 import dev.quantumbagel.autobahn.windows.WindowHost
+import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -86,6 +87,9 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     /** Handovers, ignored misuse and automatic retries that concern this view ([PaneNotice]). */
     var onNotice: ((PaneNotice) -> Unit)? = null
+
+    /** This view is part of the car's picture, so [WindowHost.allowWhileLocked] is about its app too. Set before [bind]. */
+    var onCar: Boolean = false
 
     private val gate = InteractionGate()
 
@@ -356,10 +360,10 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             val sf = surface ?: return null
             if (!sf.isValid || surfaceWidth <= 0 || surfaceHeight <= 0) return null
             openedDpi = dpi()
-            return PaneSurface(sf, surfaceWidth, surfaceHeight, openedDpi)
+            return PaneSurface(sf, surfaceWidth, surfaceHeight, openedDpi, onCar)
         }
 
-        override val isLocked: Boolean get() = underLock()
+        override val isLocked: Boolean get() = underLock() && !(onCar && host.whileLocked.value == WhileLocked.ON)
 
         override fun renewSurface() {
             if (session == null) return

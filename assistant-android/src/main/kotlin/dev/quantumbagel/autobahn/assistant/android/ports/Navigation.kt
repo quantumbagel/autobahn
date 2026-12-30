@@ -124,6 +124,8 @@ class MapHost(
     val window: suspend (destination: NavDestination, preview: Boolean) -> NavigationResponse? = { _, _ -> null },
     /** A map app is running a route now, as far as the app may know. */
     val routeRunning: () -> Boolean = { false },
+    /** The phone's own screen is locked or off: what opens there would run unseen, and Android doesn't even say whether it did. */
+    val phoneAway: () -> Boolean = { false },
 ) {
     companion object {
         /** Set once by the app, before the assistant starts. */
@@ -138,7 +140,8 @@ class MapHost(
  *
  * What really happens: where the [host] has a window with a map app on the display that asked, the place goes to that app
  * in that window ([NavigationShown.SHOWN_IN_PANE]). Otherwise the navigation app opens **as its own task on the phone's
- * screen** ([NavigationShown.OPENED_ON_PHONE]); in car-screen mode that is not in the car picture. A link that shows the
+ * screen** ([NavigationShown.OPENED_ON_PHONE]); in car-screen mode that is not in the car picture. Nothing is opened there
+ * while that screen is locked or off ([MapHost.phoneAway]). A link that shows the
  * place and asks for no route is [NavigationShown.PLACE_ONLY]. Autobahn cannot see whether guidance started, so the
  * result is never reported as observed. [displayMode] is kept for callers; the result is the same in both modes. Android
  * may also hold back an activity start while Autobahn is not in the foreground on the phone (background activity launch
@@ -158,6 +161,7 @@ class IntentNavigation(
     override suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse {
         val host = host()
         host.window(destination, preview)?.let { return it }
+        if (host.phoneAway()) return NavigationResponse.Unavailable("no map could open in a window, and your phone is locked or its screen is off")
         val apps = launcher.mapApps()
         // With no route running Android's own default takes it, or its chooser asks.
         val app = host.guiding()?.takeIf { guiding -> apps.any { it.packageName == guiding } }

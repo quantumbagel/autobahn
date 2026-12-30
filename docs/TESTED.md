@@ -2,7 +2,7 @@
 
 # What has been tested, and where
 
-This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-29.
+This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-30.
 
 ## Devices
 
@@ -39,6 +39,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Touching two app windows at once | Which finger is whose | | Clock, Calculator and Amazon Music, with injected touches | | |
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
+| Apps in the car while the phone is locked | The rule for when, touches, covers and routes | [Probe, Clock, Files][elock], real PIN, simulated car | | | |
 | Car picture | Yes | [Yes][e24], simulated car | [1080p at 30 and 60 fps][tpace], simulated car | | |
 | Car touch, keys, knob, microphone and sensors | Yes, except the knob | [Yes][e24], simulated car | | | |
 | Reconnecting after a drop | Yes | | | | |
@@ -75,8 +76,11 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   Android's home, a saved layout, sleep, a PIN lock and a simulated car. The black windows of up to a second are gone, but for one frame in
   one of ten films of waking. The emulator draws in software, so its times say nothing about a real device. Recordings are kept locally.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
-- **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
-  hasn't been tried.
+- **Locking.** On the emulator the car display went on drawing behind a PIN, with the phone's screen on and off. With the switch on, the
+  apps in its windows did too and took taps, without being started again, while the phone showed only its lock screen or nothing. They
+  stopped with the session, the switch, Lockdown and a companion that was new since the last unlock ([record][elock]). That is one
+  emulator with Android 17. On Android 15 and 16 it may behave differently, before 15 it isn't offered, and no phone or car has been tried.
+  The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app, and `gemini-3.8-live` voice. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
   `gemini-helium` and `claude-sonnet-5-6` come from their makers' documentation and haven't been tried.
@@ -91,6 +95,7 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [e26]: evidence/assistant-emulator-2026-12-26.md
 [e19b]: evidence/app/emulator-api37-20261219-b/README.md
 [ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
+[elock]: evidence/windows/emulator-api37-20261230-locked/README.md
 [twin]: evidence/windows/tab-s11-api37-20261220/README.md
 [tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md
 [tai]: evidence/assistant-tablet-2026-12-25.md

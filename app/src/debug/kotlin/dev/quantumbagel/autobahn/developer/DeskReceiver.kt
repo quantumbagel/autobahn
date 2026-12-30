@@ -30,8 +30,9 @@ class DeskReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 val lock = context.getSystemService(KeyguardManager::class.java)
+                // One that runs goes on when the phone locks, as a car's does.
                 val result =
-                    if (intent.getStringExtra("op") != "stop" && (lock.isDeviceLocked || lock.isKeyguardLocked)) {
+                    if (intent.getStringExtra("op") == "start" && (lock.isDeviceLocked || lock.isKeyguardLocked)) {
                         "error:locked"
                     } else withTimeout(3_000) { command(app, intent) }
                 reply.resultData = "desk:$result"
@@ -98,6 +99,11 @@ class DeskReceiver : BroadcastReceiver() {
             "turn" -> sim.turn(value?.toIntOrNull()?.takeIf { it in -24..24 } ?: return "error:turn")
             "press" -> sim.key(KeyCode.DPAD_CENTER)
             "hold" -> sim.key(KeyCode.DPAD_CENTER, holdMillis = 900)
+            // A finger on the car's screen at x,y of the picture. adb's own taps are dropped while the phone sleeps.
+            "tap" -> {
+                val (x, y) = value?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 } ?: return "error:tap"
+                session.profile.visible.let { sim.tapFrame(it.x + x, it.y + y) }
+            }
             else -> return "error:operation"
         }
         val decision = when (app.deviceMonitor.decision.value) {

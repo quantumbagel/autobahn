@@ -12,7 +12,6 @@ import android.os.SystemClock
 import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
-import android.view.Surface
 import dev.quantumbagel.autobahn.windows.lane.SerialLane
 import dev.quantumbagel.autobahn.windows.pane.AppPaneView
 import dev.quantumbagel.autobahn.windows.pane.DeclineReason
@@ -29,6 +28,7 @@ import dev.quantumbagel.autobahn.windows.pane.WireGeneration
 import dev.quantumbagel.autobahn.windows.wire.Capability
 import dev.quantumbagel.autobahn.windows.wire.IWindowsCompanion
 import dev.quantumbagel.autobahn.windows.wire.IWindowsHostEvents
+import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import dev.quantumbagel.autobahn.windows.wire.Wire
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -203,6 +203,37 @@ class WindowHost private constructor(private val appContext: Context) {
         disconnect(ModeState.Off, "App windows were turned off")
     }
 
+    private val lockState = MutableStateFlow(WhileLocked.OFF)
+
+    /** Whether the apps in the car's windows go on while the phone is locked: what the companion made of [allowWhileLocked]. */
+    val whileLocked: StateFlow<WhileLocked> = lockState.asStateFlow()
+
+    @Volatile
+    private var carDisplay: String? = null
+
+    /**
+     * The person lets the apps in the car's windows go on while the phone is locked, and a car is connected whose picture
+     * is this app's own display named [carDisplay]; null ends that. It holds for panes shown with `onCar`, from the first
+     * time the phone is open after this call. The companion decides and [whileLocked] says so. Any thread.
+     */
+    fun allowWhileLocked(carDisplay: String?) {
+        this.carDisplay = carDisplay
+        if (carDisplay == null) lockState.value = WhileLocked.OFF
+        tellCarDisplay(carDisplay)
+    }
+
+    /** Each call is told by itself: null in between two cars is what makes the second one wait for the phone to be opened. */
+    private fun tellCarDisplay(name: String?) = worker.execute {
+        try {
+            companion?.allowWhileLocked(name)
+        } catch (e: RemoteException) {
+            Log.w(TAG, "allow while locked: $e")
+        } catch (e: RuntimeException) {
+            // Its gate isn't open yet: told again once it is.
+            Log.w(TAG, "allow while locked: $e")
+        }
+    }
+
     /** Asks the companion for its live counts. Blocks; not on the main thread. Null when not connected. */
     fun liveCounts(): LiveCounts? {
         val c = companion ?: return null
@@ -330,6 +361,7 @@ class WindowHost private constructor(private val appContext: Context) {
             pendingOn?.also { pendingOn = null }
         } ?: return
         state.value = on
+        carDisplay?.let(::tellCarDisplay)
         Log.i(TAG, "companion ${on.companionVersion} connected (pid $companionPid, $how): ${on.capabilities}")
     }
 
@@ -379,6 +411,7 @@ class WindowHost private constructor(private val appContext: Context) {
         companion = null
         pendingOn = null
         companionPid = -1
+        lockState.value = WhileLocked.OFF
         state.value = next
         main.post { for (s in sessions.values.toList()) s.companionGone(paneReason) }
     }
@@ -404,6 +437,12 @@ class WindowHost private constructor(private val appContext: Context) {
         override fun onCompanionReady() {
             val c = companion ?: return
             companionReady(c, "ready")
+        }
+
+        override fun onWhileLocked(state: String?) {
+            val said = WhileLocked.entries.firstOrNull { it.name == state } ?: WhileLocked.OFF
+            // A late word about what was taken back meanwhile.
+            lockState.value = if (carDisplay == null) WhileLocked.OFF else said
         }
 
         override fun onCompanionExiting(reason: String?) {
@@ -682,19 +721,19 @@ class WindowHost private constructor(private val appContext: Context) {
 
     internal fun isOn(): Boolean = state.value is ModeState.On && companion != null
 
-    internal fun open(session: PaneSession, surface: Surface, width: Int, height: Int, dpi: Int) {
+    internal fun open(session: PaneSession, s: PaneSurface) {
         launches.incrementAndGet()
         call(session, "open") { c, wire ->
             c.openPane(
-                session.paneId, wire, surface, width, height, dpi,
-                session.target.packageName, session.target.className
+                session.paneId, wire, s.surface, s.width, s.height, s.dpi,
+                session.target.packageName, session.target.className, s.onCar,
             )
         }
     }
 
-    internal fun setSurface(session: PaneSession, surface: Surface?, width: Int, height: Int, dpi: Int, wait: Boolean) {
-        val done = call(session, if (surface == null) "suspend" else "resume") { c, wire ->
-            c.setSurface(session.paneId, wire, surface, width, height, dpi)
+    internal fun setSurface(session: PaneSession, s: PaneSurface?, wait: Boolean) {
+        val done = call(session, if (s == null) "suspend" else "resume") { c, wire ->
+            c.setSurface(session.paneId, wire, s?.surface, s?.width ?: 0, s?.height ?: 0, s?.dpi ?: 0, s?.onCar == true)
         }
         if (wait) {
             try {

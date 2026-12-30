@@ -54,9 +54,9 @@ sealed interface AppPaneIntent : HomeIntent {
 
     /**
      * The phone was unlocked: windows that failed because of the lock are tried again, and once [settled] also those
-     * whose app has not come back into sight.
+     * whose app has not come back into sight. [onCarOnly]: it is still locked, but the car's windows go on.
      */
-    data class PhoneOpened(val settled: Boolean) : AppPaneIntent
+    data class PhoneOpened(val settled: Boolean, val onCarOnly: Boolean = false) : AppPaneIntent
 
     /** An app was chosen on the car display while the phone's lock keeps apps from running in windows. */
     data object PhoneLocked : AppPaneIntent

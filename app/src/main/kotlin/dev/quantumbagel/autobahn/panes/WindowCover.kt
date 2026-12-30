@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.ui.LocalDashSurface
 import dev.quantumbagel.autobahn.ui.paneFailureText
 import dev.quantumbagel.autobahn.ui.targetSize
 import dev.quantumbagel.autobahn.windows.ModeState
+import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneCover
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneLook
@@ -46,8 +47,13 @@ data class WindowCover(
 data class WindowSituation(
     val mode: ModeState,
     val step: HelperStep = HelperStep.NONE,
+    /** What keeps apps from running in this display's windows. */
     val lock: PhoneLock = PhoneLock.OPEN,
     val onPhone: Boolean = true,
+    /** The phone's own lock, behind which the car's windows may go on. */
+    val phone: PhoneLock = lock,
+    /** They will, from the next time the phone is unlocked on. */
+    val afterUnlock: Boolean = false,
 )
 
 /**
@@ -59,10 +65,17 @@ object WindowCovers {
         // Off screen a running app is drawn as off, too: only the mode says that it really is.
         render.show == AppPaneShow.OFF && now.mode !is ModeState.On -> off(render, now)
 
-        // The car display goes on while the phone is locked, but the apps in its windows do not. When it is unlocked
-        // they are tried again without being asked, so there is no button.
+        // The car display goes on while the phone is locked, but the apps in its windows do not unless that was allowed. When it
+        // is unlocked they are tried again without being asked, so there is no button.
         render.show == AppPaneShow.LIVE && !now.onPhone && now.lock != PhoneLock.OPEN -> WindowCover(
             if (now.lock == PhoneLock.LOCKED) R.string.window_phone_locked else R.string.window_phone_asleep,
+            detail = R.string.window_phone_locked_then.takeIf { now.afterUnlock },
+        )
+
+        // What the app shows or asks there is only for the person at the phone, and its own screen can't be seen now either.
+        render.show == AppPaneShow.LIVE && !now.onPhone && now.phone != PhoneLock.OPEN && onlyOnPhone(render) -> WindowCover(
+            if (now.phone == PhoneLock.LOCKED) R.string.window_phone_locked else R.string.window_phone_asleep,
+            detail = if (render.protected || render.failure == PaneFailure.PROTECTED) R.string.window_protected else R.string.window_asks_locked,
         )
 
         render.show == AppPaneShow.LIVE && (render.protected || render.failure == PaneFailure.PROTECTED) -> WindowCover(
@@ -89,6 +102,9 @@ object WindowCovers {
 
         else -> null
     }
+
+    private fun onlyOnPhone(render: AppPaneRender): Boolean = render.covered == AppLeftReason.DENIED_SURFACE ||
+            render.protected || render.failure == PaneFailure.PROTECTED || render.failure == PaneFailure.ASKS_FIRST
 
     private fun off(render: AppPaneRender, now: WindowSituation): WindowCover {
         val instead = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CLOSE

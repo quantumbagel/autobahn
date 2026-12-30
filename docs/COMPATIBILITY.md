@@ -51,7 +51,9 @@ Other results:
 - **Sound.** The probe's tone was routed to the phone's own speaker, not through Autobahn (emulator). No other app's sound has
   been tried in a window.
 - **Locked phone.** The probe stopped drawing and taking input while the phone was locked, on the phone and on a stand-in for
-  the car display ([emulator](evidence/windows/emulator-api37-20261219-hardening/README.md)). Other apps haven't been tried.
+  the car display ([emulator](evidence/windows/emulator-api37-20261219-hardening/README.md)). With
+  [the switch for it](PRIVACY_AND_SECURITY.md#apps-in-the-car-while-your-phone-is-locked) on, the probe, Clock and Files stayed live in the
+  simulated car, with the phone's screen on and off ([emulator](evidence/windows/emulator-api37-20261230-locked/README.md)).
 - **Secure apps.** Not tried. An app can mark a window secure, as banking apps do, and the companion lacks the permission to
   capture those, so we expect them to be black. Autobahn reads the mark and says "This app can't be shown in a window", with
   **Open on phone**.

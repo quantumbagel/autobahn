@@ -39,6 +39,15 @@
     <string name="car_mode_off_detail">Autobahn won’t connect when you plug in your phone.</string>
     <string name="car_mode_turn_on">Use on my car display</string>
 
+    <!-- Apps in the car's windows while the phone is locked: asked once, then a switch -->
+    <string name="car_locked_question">Use apps in the car while your phone is locked?</string>
+    <string name="car_locked_setting">Use apps while your phone is locked</string>
+    <string name="car_locked_means">Maps, music and all your other apps stay usable on your car display. Anyone else in the car can use them too, including your messages and accounts.</string>
+    <string name="car_locked_once">Your phone itself stays locked. Unlock it once each time you connect to your car.</string>
+    <string name="car_locked_allow">Allow</string>
+    <string name="car_locked_deny">Don\'t allow</string>
+    <string name="car_locked_unsupported">While your phone is locked, apps stop on your car display. This phone\'s Android can\'t change that.</string>
+
     <!-- Manual wireless setup -->
     <string name="car_source_wireless">Wireless</string>
     <string name="car_wireless_try">Connect wirelessly</string>

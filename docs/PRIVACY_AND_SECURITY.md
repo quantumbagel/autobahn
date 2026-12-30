@@ -111,8 +111,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
 - **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in
   memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and alert type; after you
   unlock, Autobahn then looks up the listed notifications by key and restores the content of those still in Android's shade. Either way
-  the phone shows nothing, actions are gone, and nothing can be opened or answered until you unlock. The pictures of apps in the set view
-  are dropped as well.
+  the phone shows nothing, actions are gone, and nothing can be opened or answered until you unlock, also where
+  [apps stay usable](#apps-in-the-car-while-your-phone-is-locked). The pictures of apps in the set view are dropped where the apps stop.
 - **Opening one.** A tap checks interaction policy, access and lock state again. The action can wait up to 30 seconds
   for handoff and runs only once. Autobahn sends the posting app's content intent to its confirmed pane or the phone. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so
   nothing can be opened there. **There is no fallback:** if the intent is missing, canceled or refused, the open fails
@@ -456,11 +456,9 @@ What you are trusting:
   displays](../DECISIONS.md#6-public-displays).
 - **It ends itself when Autobahn is updated, reinstalled or removed** (checked every second), so an old companion does
   not stay resident.
-- **The lock screen.** With the display flags in the code, an app in a pane stopped drawing and taking input while the
-  phone was locked, on the phone and on the car stand-in, and a pane opened while locked never became usable (emulator
-  observation, [evidence](evidence/windows/emulator-api37-20261219-hardening/README.md)). So nobody at the car screen
-  could use your apps without unlocking the phone. Two further display flags would make them usable there. They are not
-  in the code; whether to add them is [still open](../DECISIONS.md#4-locked-phones).
+- **The lock screen.** An app in a pane stops drawing and taking input while the phone is locked, on the phone and on the car
+  display ([observed on the emulator](evidence/windows/emulator-api37-20261219-hardening/README.md)). You can change that for
+  the car display alone: see [below](#apps-in-the-car-while-your-phone-is-locked).
 - **What it can show.** Other apps you chose, inside Autobahn's panes, on the phone and on the car screen. An app can
   show anything there that it shows normally. Apps that mark a window secure (`FLAG_SECURE`) are expected to show black;
   not yet tested. Autobahn never works around that. To tell you so instead of showing a black window, it looks at 32 by
@@ -487,6 +485,52 @@ remove any other app you do not trust with it.
 With App windows off, the phone shows its setup until you turn it on again, and a car display tells you to finish there.
 Stop still ends a car session. A safe start after repeated crashes opens without App windows. An automation that opens
 an app fails and places no shortcut.
+
+## Apps in the car while your phone is locked
+
+Autobahn asks once whether apps on the car display may stay usable while your phone is locked. Until you say yes they stop with the
+lock. The switch is in Settings, Car display. It isn't part of a backup.
+
+**What a yes means.** Anyone at the car's screen can open and use any app there: maps and music, but also messages, email, photos and
+accounts that are signed in. Only an app that asks for a PIN, a fingerprint or its own password keeps that protection. Android tells apps
+that the phone is locked, as it is. Keys that Android gives out only on an unlocked phone stay unavailable.
+
+**What it doesn't change.** Autobahn never unlocks the phone, dismisses its lock or makes it weaker. The phone's own screen shows its lock
+screen or nothing. Notification texts, replies and calls follow their own settings, and opening or
+answering one still waits for the phone. A route goes to a map in the car or nowhere, never unseen to the phone's own locked screen.
+
+**What was closed,** thinking of somebody who wants to abuse it:
+
+- **A stolen, locked phone and a home-made receiver.** [No head unit is authenticated](#the-car-link-an-unauthenticated-peer), and a
+  cable starts a session behind the lock. So apps stay usable only from the first time you unlock the phone after it connected. Every
+  session over a cable starts from that again, so does unplugging and plugging in. A wireless connection that drops and is brought
+  back within a minute doesn't, because Bluetooth pairing shows that it is the same car.
+- **A session left open.** It ends with the car display. The companion looks for that display itself every second and doesn't rely on
+  being told. It also ends if Autobahn's process does.
+- **You want it really locked.** Lockdown in Android's power menu, a remote or administrator's lock, too many wrong tries and a restart end
+  it within about a second, until you unlock the phone. So does any such reason a later Android adds.
+- **An app that opens Settings, a permission question or an installer.** That window goes back behind the lock, and says so. It may be seen
+  for up to a quarter of a second; input into it is refused from the first moment.
+- **Another person's user on the phone.** Only the phone's main user counts, and only while it is the one in use.
+- **A keyboard on the locked phone.** An app only stays usable if its keyboard is sure to open in its own window.
+- **A changed Autobahn.** The companion decides all of this. Autobahn can only ask, name its display and say which windows are the car's.
+
+**What is still possible:**
+
+- **Whoever sits in your car can use your apps** once you have unlocked the phone after connecting: a passenger, a valet, or somebody who takes
+  the running car with the phone in it. Turn the switch off, press Stop, use Lockdown or take the phone with you.
+- Somebody who takes the phone out of its wireless range or off its cable gets nothing more. While it stays connected to your car, that car's
+  display goes on.
+- The phone's keyboard shows in the car's windows what it always shows, such as suggestions and a copied text.
+- An app you installed could show itself on a window's display for a moment, as it can with the phone open
+  ([public displays](../DECISIONS.md#6-public-displays)).
+- A compromised Autobahn could ask without your yes, and mark a window that isn't the car's as one. It would still need a car display and
+  a phone that you unlocked in the meantime.
+- While the phone's screen is off, touches go through a virtual touchscreen that the companion makes for each window. It belongs to that
+  window's display only, and goes with it.
+
+This was tried on one emulator with a PIN and a simulated car. [What was seen](TESTED.md#results-worth-knowing) says nothing yet about a
+retail phone or a real car.
 
 ## The car link: an unauthenticated peer
 

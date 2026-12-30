@@ -514,7 +514,7 @@ class HomeController(
                 if (intent.on && appPanes.modeTurnedOn()) publishApps()
             }
 
-            is AppPaneIntent.PhoneOpened -> appPanes.toRepair(intent.settled).forEach { (display, pane) ->
+            is AppPaneIntent.PhoneOpened -> appPanes.toRepair(intent.settled, intent.onCarOnly).forEach { (display, pane) ->
                 val layout = editorOf(display) ?: return@forEach
                 if (appPanes.hasFailed(pane, display)) retryApp(layout, pane)
                 else if (appPanes.again(pane, display)) publishApps()

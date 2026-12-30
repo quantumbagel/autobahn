@@ -25,7 +25,8 @@ The package boundaries follow the two processes:
 - `pane/` hosts the app view, tracks its lifecycle and decides when it can accept input. `lane/` serializes work.
 - [src/main/aidl/](src/main/aidl/) defines the Binder interfaces between host and companion. `wire/` holds shared
   protocol definitions.
-- `companion/` contains `CompanionMain`, the server, caller and target checks, and the platform calls for displays and input.
+- `companion/` contains `CompanionMain`, the server, caller and target checks, the rule for the phone's lock (`LockRule`), and the
+  platform calls for displays and input.
 
 [Local tests](src/test/) check caller, target and secure-window rules. [Device tests](src/androidTest/) exercise
 connection, lifecycle, input and compatibility. The required companion state varies by test; see
@@ -202,6 +203,7 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `key` | one edge of a key that moves or presses focus: Tab, the directions, their centre, Enter, with or without Shift (protocol 6) | as `touch` |
 | `openLink` | a place or a route to the map app the pane was opened for, on the pane's display (protocol 6) | `IActivityTaskManager` start on the display, as `openPane` |
 | `moveTask` | top task of one pane onto another pane's display | `IActivityTaskManager.moveRootTaskToDisplay` (`MANAGE_ACTIVITY_TASKS`) |
+| `allowWhileLocked` | lets the apps in the car's windows go on behind the phone's lock, or takes that back (protocol 7); see [below](#while-the-phone-is-locked) | `VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED` (`ADD_ALWAYS_UNLOCKED_DISPLAY`); `IDisplayManager.requestDisplayPower` (`MANAGE_DISPLAYS`); `/dev/uhid`; `IInputManager.addUniqueIdAssociationByPort` (`ASSOCIATE_INPUT_DEVICE_TO_DISPLAY`); `dumpsys trust`, `display`, `SurfaceFlinger` (`DUMP`) |
 | `closePane` | removes the pane's tasks, then its display | `IActivityTaskManager.removeTask`; display flag `DESTROY_CONTENT_ON_REMOVAL` |
 | `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
 | `exit` | releases everything and ends the process | none |
@@ -227,17 +229,17 @@ its display counts as at rest once its frame has stayed the same for 100 ms (`Pa
 `getRunningAppProcesses`.
 
 **Display flags:** `PUBLIC | OWN_CONTENT_ONLY | TRUSTED | SUPPORTS_TOUCH | DESTROY_CONTENT_ON_REMOVAL |
-TOUCH_FEEDBACK_DISABLED | OWN_FOCUS`. `ALWAYS_UNLOCKED` and `OWN_DISPLAY_GROUP` are left out on purpose, so panes don't show
-over the lock screen and follow the phone screen's power state
-([comparison](../docs/evidence/windows/emulator-api37-20261219-hardening/README.md)).
+TOUCH_FEEDBACK_DISABLED | OWN_FOCUS`. Panes made with these stop behind the lock screen and with the phone's screen
+([comparison](../docs/evidence/windows/emulator-api37-20261219-hardening/README.md)). `ALWAYS_UNLOCKED` and `OWN_DISPLAY_GROUP` are
+added only for a pane in the car's picture, while [that is allowed](#while-the-phone-is-locked).
 
 `PUBLIC` is there for the keyboard. Without it, an unrelated app can't see the pane display or launch onto it, but the
 input method's window can't go on a private display either: a text field gets focus and the keyboard never shows. So the
 flag stays, and the companion evicts foreign tasks instead (above).
 
 **Events** (`IWindowsHostEvents.aidl`, one-way) carry pane id and generation: attached, launched, top, resized, suspended,
-resumed, task moved, error, closed, first touch, input declined (protocol 3), picture (protocol 4); plus "companion exiting"
-and "companion ready". "Top" also says whether the app's window takes touches yet and why not. The app drops events of any
+resumed, task moved, error, closed, first touch, input declined (protocol 3), picture (protocol 4); plus "companion exiting",
+"companion ready" and what became of `allowWhileLocked` (protocol 7). "Attached" comes again when a pane changes its display. "Top" also says whether the app's window takes touches yet and why not. The app drops events of any
 generation other than the pane's current attempt. On the wire, the app's generation `g` is sent as `2g` (first attempt) and
 `2g + 1` (its one automatic retry), so a retry is newer to the companion and `g + 1` is newer than both. The app's API only
 ever shows `g`.
@@ -247,7 +249,7 @@ input to the app in a pane, behind the same interaction gate as a touch. `PaneKe
 or press what has it: nothing that types, and none of Android's own keys. A denied surface on top refuses a press, but its
 release always goes through. An app that draws its own controls without Android focus can't be operated with the knob.
 
-**Handshake (protocol 2, now 6: companion 1.7.0).** The app answers the companion's hello, but reports the mode as `On` only
+**Handshake (protocol 2, now 7: companion 1.8.0).** The app answers the companion's hello, but reports the mode as `On` only
 after `onCompanionReady`. The companion sends that once it has the app's event channel and admits its calls (in that order).
 If no ready arrives, the app retries `info` (answered only once the companion admits it) for up to 10 s, then shows
 `Lost(HandshakeFailed)`. When the app's process ends, the companion closes its gate again, so a new process has to complete
@@ -564,10 +566,42 @@ The pane takes no new touches from the moment `prepareResize` is called until th
 before the resize moves Android's focus to the app, and the next one, on the cover, moves it back in the middle of the size
 change. Android 17 then waited 2 s for that change to time out (seen on a Galaxy Tab S11).
 
-**While the phone is locked**, apps in panes neither draw nor take touches. That follows from the display flags above, and
-this module doesn't change it. Autobahn (`panes/PhoneLock.kt` in `:app`) shows "Unlock your phone" in the car display's
-windows meanwhile, and doesn't count an app that only went out of sight as closed. When you unlock the phone, it retries
-the panes that failed meanwhile, and after 3 s those whose app hasn't come back.
+### While the phone is locked
+
+Apps in panes neither draw nor take touches then. That follows from the display flags above. Autobahn (`panes/PhoneLock.kt` in
+`:app`) shows "Unlock your phone" in the car display's windows meanwhile, and doesn't count an app that only went out of sight as
+closed. When you unlock the phone, it retries the panes that failed meanwhile, and after 3 s those whose app hasn't come back.
+
+**In the car they may go on.** `WindowHost.allowWhileLocked(name)` says that the person allows it and that a car shows this app's
+own display called `name`. Null takes it back, at once. It is about panes composed with `AppPane(onCar = true)`. The companion decides
+(`LockRule`), and `WindowHost.whileLocked` says how:
+
+| `WhileLocked` | When |
+| --- | --- |
+| `OFF` | Not asked for, or taken back |
+| `UNSUPPORTED` | Capability `WHILE_LOCKED` is missing: Android before 15, or one that made no such display in a trial when the companion started |
+| `NO_CAR` | `dumpsys display` has no virtual display of that name, of this package and uid |
+| `UNLOCK_FIRST` | The phone wasn't open since the call, or the display was gone for more than a minute; Android asks for more than a lock does (`dumpsys trust`, `strongAuthRequired`); another user is in front; or none of that can be read |
+| `ON` | Otherwise |
+
+It looks once a second, and at once when the phone locks or opens. The [reasons](../DECISIONS.md#4-locked-phones) and
+[what it protects against](../docs/PRIVACY_AND_SECURITY.md#apps-in-the-car-while-your-phone-is-locked) are elsewhere. How it works:
+
+- **Two kinds of display.** A display stays what it was made as, so the companion makes one of the other kind, moves the pane's tasks there
+  (`moveRootTaskToDisplay`), gives it the pane's surface and releases the old one. The app keeps its task and its state. That
+  happens when a pane comes to the car or leaves it, when the answer changes, and when a denied surface is on top of a locked phone's pane.
+- **The surface goes over only once the old display draws nowhere** (`Platform.awaitUndrawn`, from the compositor's list). Handed over
+  earlier, the pane now and then stayed black for good. Never test a surface with a producer of your own: that hung the compositor, and
+  with it Android, for a minute.
+- **The phone's screen goes off.** Android 17 has every virtual display that others can see share the phone's power, whatever
+  `OWN_DISPLAY_GROUP` says, and lays a black layer over each. So the pane's picture stands still, and once its display is off it gets a
+  new one. A display made while the phone sleeps has no such layer and stays on after `requestDisplayPower`. On the emulator two windows were
+  ready 0.1 and 0.3 s after that.
+- **Touches while the screen is off.** Android drops injected touches for a sleeping display, but not those of an input device that belongs to
+  one that is on. `PaneTouchscreen` is such a device, a multi-touch HID one through `/dev/uhid`, tied to the pane's display. It doesn't wake the
+  phone. Whether a window took a touch can't be seen, so the counts take it as delivered. Keys are injected as always.
+- **The keyboard** must be sure to open in the pane. Without the local keyboard policy the pane stays behind the lock.
+- What can't be moved to an ordinary display when it has to be is closed.
 
 The interface calls the companion "the helper"; code and logs keep the name. App icons and names come from the package manager,
 read off the main thread because it hits the disk, and cached for the last 32 packages (`IdentityCache`; an app that isn't

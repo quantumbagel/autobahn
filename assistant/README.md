@@ -204,8 +204,9 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
 - **Permissions.** `AppPermissions(store: GrantStore = InMemoryGrantStore())` writes grants through and reads them back
   when it is built. An unreadable store grants nothing, and a grant that can't be saved isn't made. A revoke always
   takes effect and notifies first; then any storage error reaches the caller.
-- **The phone's lock.** Behind the lock, or with the screen off, no app shows, on either display.
-  `DashboardHost.lock` (`PhoneLockPort`) says so, and is asked at each call. A window is still placed, and the reply says at once to unlock
+- **The phone's lock.** Behind the lock, or with the screen off, no app shows, except on a display whose apps go on meanwhile.
+  `DashboardHost.lock` (`PhoneLockPort`) says so for the display the person asks from, and is asked at each call. While it answers null,
+  apps can be opened and used there. A window is still placed, and the reply says at once to unlock
   the phone to see the app. `navigate` starts nothing: a map in a window takes no route then, and what Android does with one sent to
   the phone's hidden screen can't be known. `app_action` does nothing, keeps its run and doesn't ask to allow the app. The result's
   facts carry `phone` (`locked` or `asleep`).

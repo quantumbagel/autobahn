@@ -8,12 +8,12 @@ package dev.quantumbagel.autobahn.windows.wire
 object Wire {
     /**
      * Bumped whenever the AIDL interfaces or a key below change meaning. 6 has both what two development builds each
-     * called 5: keys into an app, and places and routes for a map app.
+     * called 5: keys into an app, and places and routes for a map app. 7: apps in the car's windows behind the phone's lock.
      */
-    const val PROTOCOL = 6
+    const val PROTOCOL = 7
 
     /** Shown to the owner ("companion 1.0.0"). */
-    const val COMPANION_VERSION = "1.7.0"
+    const val COMPANION_VERSION = "1.8.0"
 
     /**
      * The companion's process name (`app_process --nice-name`, and its main thread's name), what `pkill` matches.
@@ -203,6 +203,22 @@ object Wire {
     }
 }
 
+/** Whether the apps in the car's windows go on while the phone is locked. Names travel in `onWhileLocked` (protocol 7). */
+enum class WhileLocked {
+    /** Autobahn didn't ask for it, or took it back. */
+    OFF,
+    ON,
+
+    /** This phone's Android can't do it. */
+    UNSUPPORTED,
+
+    /** Autobahn has no car display. */
+    NO_CAR,
+
+    /** The phone has to be unlocked first: it wasn't yet since the car connected, or Android asks for more than a lock does. */
+    UNLOCK_FIRST,
+}
+
 /** What a companion can do on this device. Names travel in the hello as strings. */
 enum class Capability(val essential: Boolean) {
     /** A trusted virtual display that renders into the app's surface. */
@@ -231,6 +247,9 @@ enum class Capability(val essential: Boolean) {
 
     /** Removing a pane's task when it closes. */
     REMOVE_TASK(false),
+
+    /** An app's display that goes on while the phone is locked and its screen is off. */
+    WHILE_LOCKED(false),
     ;
 
     companion object {

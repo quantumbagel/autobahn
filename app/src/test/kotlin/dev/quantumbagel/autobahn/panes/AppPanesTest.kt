@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.panes
 
+import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.HostingMode
@@ -28,6 +29,7 @@ import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
+import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -503,6 +505,70 @@ class AppPanesTest {
         assertEquals(dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED, n.recovery!!.failure)
         assertEquals("the companion did not make the pane's display within 5 s", n.detail)
         assertEquals(clock, n.recovery!!.pane)
+    }
+
+    /** What is out of sight behind the lock comes back with it. What goes on there can also really end there. */
+    @Test
+    fun behindTheLockOnlyTheWindowsThatStopAreWaitedFor() = runTest {
+        val f = home()
+        f.send(EditIntent.ChooseContent(clock, music))
+        runCurrent()
+        f.connectCar()
+        runCurrent()
+        fun leaves() {
+            val s = f.slot()
+            f.event(HostState.Interactive(3, "com.example.music/.Main"), s)
+            f.send(AppPaneIntent.Event(PaneEvent.AppLeft(s.number, s.generation, null, AppLeftReason.CLOSED)))
+            runCurrent()
+        }
+        f.phoneLocked = true
+        val first = f.slot().generation
+        leaves()
+        assertEquals("nothing is started behind the lock", first, f.slot().generation)
+        f.carGoesOn = true
+        f.send(AppPaneIntent.PhoneOpened(settled = true, onCarOnly = true))
+        runCurrent()
+        assertTrue("the car's windows go on now", f.slot().generation > first)
+        val second = f.slot().generation
+        leaves()
+        assertTrue("an app that ended there is opened again", f.slot().generation > second)
+
+        // The phone's own windows stop as ever, and wait for the phone.
+        f.disconnectCar()
+        runCurrent()
+        val third = f.slot().generation
+        leaves()
+        f.send(AppPaneIntent.PhoneOpened(settled = true, onCarOnly = true))
+        runCurrent()
+        assertEquals(third, f.slot().generation)
+    }
+
+    @Test
+    fun aWindowOnTheCarSaysWhatTheLockHoldsBackThere() {
+        val render = AppPanePresenter.render(
+            clock, music.packageName, "Music", AppPaneContext(mapOf(clock to fakeSlot()), modeOn = true, liveHere = true), true,
+        )
+        val on = dev.quantumbagel.autobahn.windows.ModeState.On("1", emptySet())
+        fun says(r: AppPaneRender, goesOn: Boolean, afterUnlock: Boolean = false) = WindowCovers.of(
+            r, WindowSituation(
+                on, lock = if (goesOn) PhoneLock.OPEN else PhoneLock.LOCKED, onPhone = false, phone = PhoneLock.LOCKED, afterUnlock = afterUnlock,
+            ),
+        )
+        assertEquals(R.string.window_phone_locked, says(render, goesOn = false)!!.message)
+        assertNull(says(render, goesOn = false)!!.detail)
+        assertEquals(R.string.window_phone_locked_then, says(render, goesOn = false, afterUnlock = true)!!.detail)
+        assertNull("the app itself", says(render, goesOn = true))
+
+        // Settings or a question for a permission, and an app that forbids being shown, are for the phone. It is locked,
+        // so nothing is offered to be opened there.
+        for (r in listOf(
+            render.copy(covered = AppLeftReason.DENIED_SURFACE), render.copy(protected = true),
+            render.copy(failure = PaneFailure.ASKS_FIRST), render.copy(failure = PaneFailure.PROTECTED),
+        )) with(says(r, goesOn = true)!!) {
+            assertEquals(R.string.window_phone_locked, message)
+            assertNull(action)
+        }
+        assertNull("another screen of an app is no secret", says(render.copy(covered = AppLeftReason.COVERED), goesOn = true))
     }
 }
 

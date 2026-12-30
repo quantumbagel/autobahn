@@ -20,11 +20,18 @@ interface AppPrefs {
 
     /** App windows was turned on, and not turned off since: its helper may be started again when Autobahn is opened. */
     var keepAppWindowsOn: Boolean
+
+    /**
+     * Apps in the car's windows may go on while the phone is locked, usable by anyone at the car's screen. Null until the
+     * person was asked, which counts as no.
+     */
+    var carWhileLocked: Boolean?
 }
 
 class InMemoryAppPrefs(
     override var startChoice: StartChoice? = null,
     override var keepAppWindowsOn: Boolean = false,
+    override var carWhileLocked: Boolean? = null,
 ) : AppPrefs
 
 /** [AppPrefs] in a private [SharedPreferences] file, opened by [open] on first use. Reads the disk: not on Main. */
@@ -41,10 +48,15 @@ class SharedPreferencesAppPrefs(open: () -> SharedPreferences) : AppPrefs {
         get() = prefs.getBoolean(KEY_APP_WINDOWS, false)
         set(value) = prefs.edit { putBoolean(KEY_APP_WINDOWS, value) }
 
+    override var carWhileLocked: Boolean?
+        get() = if (prefs.contains(KEY_CAR_WHILE_LOCKED)) prefs.getBoolean(KEY_CAR_WHILE_LOCKED, false) else null
+        set(value) = prefs.edit { if (value == null) remove(KEY_CAR_WHILE_LOCKED) else putBoolean(KEY_CAR_WHILE_LOCKED, value) }
+
     companion object {
         const val FILE: String = "autobahn-prefs"
         private const val KEY_START = "start_choice"
         private const val KEY_APP_WINDOWS = "keep_app_windows_on"
+        private const val KEY_CAR_WHILE_LOCKED = "car_while_locked"
     }
 }
 
@@ -58,7 +70,7 @@ class SharedPreferencesAppPrefs(open: () -> SharedPreferences) : AppPrefs {
  */
 class PreloadedAppPrefs(open: () -> AppPrefs) : AppPrefs {
     /** What is stored: [choice] null means the first-launch question was never answered. */
-    data class Answer(val choice: StartChoice?, val keepAppWindowsOn: Boolean = false)
+    data class Answer(val choice: StartChoice?, val keepAppWindowsOn: Boolean = false, val carWhileLocked: Boolean? = null)
 
     private val stored by lazy(open)
     private val known = MutableStateFlow<Answer?>(null)
@@ -70,7 +82,7 @@ class PreloadedAppPrefs(open: () -> AppPrefs) : AppPrefs {
     @Synchronized
     fun preload() {
         if (known.value != null) return
-        known.value = Answer(stored.startChoice, stored.keepAppWindowsOn)
+        known.value = Answer(stored.startChoice, stored.keepAppWindowsOn, stored.carWhileLocked)
     }
 
     /** The stored answer; reads it here if [preload] has not run yet (so call off the main thread until it has). */
@@ -97,6 +109,19 @@ class PreloadedAppPrefs(open: () -> AppPrefs) : AppPrefs {
                 preload()
                 known.value = known.value?.copy(keepAppWindowsOn = value)
                 stored.keepAppWindowsOn = value
+            }
+        }
+
+    override var carWhileLocked: Boolean?
+        get() {
+            preload()
+            return known.value?.carWhileLocked
+        }
+        set(value) {
+            synchronized(this) {
+                preload()
+                known.value = known.value?.copy(carWhileLocked = value)
+                stored.carWhileLocked = value
             }
         }
 }

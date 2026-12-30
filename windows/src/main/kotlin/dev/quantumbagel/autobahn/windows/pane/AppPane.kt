@@ -95,6 +95,9 @@ fun rememberAppPaneController(): AppPaneController = remember { AppPaneControlle
  * [keepWhenReleased] is asked when this leaves the composition: true keeps the app running out of sight for a while,
  * for the next call with the same [paneId] and [generation]; false, the default, closes it.
  *
+ * [onCar]: this is drawn in the car's picture, whose apps may go on while the phone is locked
+ * ([dev.quantumbagel.autobahn.windows.WindowHost.allowWhileLocked]). It stays what it was first.
+ *
  * [cover] is what the host says over the pane instead of showing its app, with up to two buttons ([onCoverAction],
  * [onCoverSecondAction]); [look] is how that and the pane's own words are drawn.
  */
@@ -116,6 +119,7 @@ fun AppPane(
     onCoverAction: () -> Unit = {},
     onCoverSecondAction: () -> Unit = {},
     keepWhenReleased: () -> Boolean = { false },
+    onCar: Boolean = false,
     interactionAllowedProvider: (() -> Boolean)? = null,
 ) {
     val latestProvider by rememberUpdatedState(interactionAllowedProvider)
@@ -130,6 +134,7 @@ fun AppPane(
     AndroidView(
         factory = { context ->
             AppPaneView(context).apply {
+                this.onCar = onCar
                 this.onEvent = { latestEvent(it) }
                 this.onOpenGuide = { latestGuide() }
                 this.onNotice = { latestNotice(it) }

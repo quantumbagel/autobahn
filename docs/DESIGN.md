@@ -255,7 +255,7 @@ A **set** is windows that stand together. Sets keep themselves: leaving one is a
 - **An app is one app**, whichever sets it is in. A set only remembers where it stands. Closing an app closes it in all sets. Closing a set
   closes no app.
 - **Pictures of sets** are what their apps looked like last. They're in memory only, an app that protects its screen has none, and there are
-  none while the phone is locked. The phone's go 5 s after another app covers Autobahn, too: from there it can't tell when the phone is
+  none where the phone's lock stops the apps. The phone's go 5 s after another app covers Autobahn, too: from there it can't tell when the phone is
   locked. Windows show their app's icon then until the app is back.
 - **What goes on out of sight:** the apps of the last set, what the edge brings back, and whatever guides or plays. The others sleep like any
   app in the background and wake behind their last picture.

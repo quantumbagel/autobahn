@@ -66,6 +66,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -416,11 +417,13 @@ class TalkRig(
         carAudio = { if (car.value.projecting && !car.value.simulated) seam else null },
         micPermission = { null },
         dataDir = { dir },
-        create = { s, deps -> phone.gemini?.runtime(platform, s, deps) ?: AssistantRuntime(platform, s, deps) },
+        create = { s, deps -> phoneLock = deps.phoneLock; phone.gemini?.runtime(platform, s, deps) ?: AssistantRuntime(platform, s, deps) },
         tickMs = tickMs,
         surroundings = { Surroundings(localTime) },
         freeMicrophone = { freeMicrophone() },
-        phoneLock = { if (home.phoneLocked) PhoneLock.LOCKED else PhoneLock.OPEN },
+        phoneLock = {
+            if (home.phoneLocked && !(it == TalkSurfaceKind.CAR && home.carGoesOn)) PhoneLock.LOCKED else PhoneLock.OPEN
+        },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },
@@ -429,6 +432,10 @@ class TalkRig(
 
     /** The phone has no network. */
     var offline = false
+
+    /** What the assistant is told of the phone's lock. */
+    var phoneLock: PhoneLockPort = PhoneLockPort { null }
+        private set
 
     /** What else of the app's may have the microphone gives it up. */
     var freeMicrophone: suspend () -> Unit = {}

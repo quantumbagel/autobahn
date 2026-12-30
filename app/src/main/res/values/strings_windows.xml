@@ -11,6 +11,8 @@
 
     <!-- On the car display while the phone's lock or its dark screen keeps apps in windows from running. -->
     <string name="window_phone_locked">Unlock your phone</string>
+    <string name="window_phone_locked_then">After that, your apps go on here when it locks again.</string>
+    <string name="window_asks_locked">This app opened a screen you can only use on your phone.</string>
     <string name="window_phone_asleep">Turn on your phone\'s screen</string>
 
     <!-- On the car display after Turn on, when only the phone can go on: one sentence. -->
