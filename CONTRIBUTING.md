@@ -85,7 +85,7 @@ so.
 
 - Record project decisions **only in [DECISIONS.md](DECISIONS.md)**, with the reason, the date if known and what changed.
   Unsettled ones go under [open questions](DECISIONS.md#open-questions). Keep their numbers when you resolve them.
-- What has been tested, and where, goes **only in [docs/TESTED.md](docs/TESTED.md)**. Module READMEs explain how the code works
+- What has been tested, and where, goes **only in [docs/TESTED.md](docs/TESTED.md)**. [STATUS.md](STATUS.md) sums it up for people who want to use Autobahn: update it from there, and never make it better than it is. Module READMEs explain how the code works
   and link to decisions instead of repeating them. Run `python3 tools/check-docs.py` after changing links.
 - When you remove superseded code, remove its unused resources too. Keep experiments and fixtures out of production source
   sets.
@@ -120,7 +120,7 @@ the same commit, and to the in-app notices if it ships in the APK. If you're uns
 
 Put the raw output under `docs/evidence/<topic>/<device>-<api>-<yyyymmdd>/` with a short `README.md`: the device, the exact
 commands, the results and anything adb changed on the device. Keep raw output as the device wrote it. Never record credentials
-or device identifiers. Then update the tables in [docs/TESTED.md](docs/TESTED.md), and say "simulated car" when it wasn't a real
+or device identifiers. Then update the tables in [docs/TESTED.md](docs/TESTED.md) and [STATUS.md](STATUS.md), and say "simulated car" when it wasn't a real
 one.
 
 ## Branches and pull requests

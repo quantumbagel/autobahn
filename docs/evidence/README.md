@@ -9,7 +9,9 @@ sums up the results.
 - [app/](app/README.md): Home, workspace and combined app, car and window suites.
 - [car-link/](car-link/README.md): simulated receiver sessions, timing and reconnects.
 - [windows/](windows/README.md): feasibility experiments, companion behavior and app compatibility.
-- Assistant runs are standalone notes for the [tablet](assistant-tablet-2026-12-25.md) and
+- Assistant, all on the tablet on 2026-12-30: [speech for a car's microphone](assistant/tab-s11-api37-20261230/README.md), [requests by voice](assistant/tab-s11-api37-20261230-voice/README.md),
+  [steps inside apps](assistant/tab-s11-api37-20261230-steps/README.md) and [places](assistant/tab-s11-api37-20261230-places/README.md).
+- Older assistant runs are standalone notes for the [tablet](assistant-tablet-2026-12-25.md), partly about voice modes that are gone, and the
   [emulator](assistant-emulator-2026-12-26.md).
 
 For a new run, follow the [recording instructions](../../CONTRIBUTING.md#recording-a-test-on-a-device). Keep the

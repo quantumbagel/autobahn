@@ -36,12 +36,12 @@ per requested text. Keep in mind:
 with two new texts. That took 0 task requests, 17 local calls and 2 confirmed writes. Teaching them took the 22 requests
 above.
 
-## Fewer tools at once
+## All tools, or some of them
 
-Since 2026-12-30 a request declares the tools that most requests need, plus the
-[groups](../assistant/README.md#which-tools-a-request-declares) the conversation is about. Before, it declared all 36. Later that day 18 tools
-for windows, layouts and look became 11, although sets and the window buttons were added. That leaves 26 tools, 13 of them
-in every request.
+**Today a request declares every tool that can be used, while there are at most 50** ([the rule](../assistant/README.md#which-tools-a-request-declares)). A service caches most of that. Only with more than 50 does it declare a part, by groups.
+
+Declaring by groups was tried first, on 2026-12-30, with lists of words that brought a group. The tables below are from that trial. They show what groups would save with many more tools. The lists of words are gone:
+in 21 live tasks in other words than the tools use, declaring everything did the same tasks right, and a missing word cost a whole request.
 
 Measured that day: the requests of the same 45 live tasks in every wording, with scripted moves, counted with OpenAI's `o200k` tokenizer. Other
 models count differently. No model was asked, so this shows size and not whether a model chooses better.
@@ -81,10 +81,7 @@ That took about 90 tokens in every request, and went with the choice.
 
 It levels off there, because a group leaves once there would be more than 30 tools.
 
-- In the plain and the reworded tasks the person's words brought every tool that was needed. `LiveBenchmarkTest.theWordsOfATaskBringTheToolsItTakes`
-  keeps it so.
-- A group that no word brings costs one request more, about 3,500 tokens, once in a conversation. That is what people pay whose language isn't in
-  the word lists.
+- A group that has to be asked for costs one request more, about 3,500 tokens, once in a conversation.
 - A group that comes changes the tool list, so a service that caches the start of a request reads that request again in full. After that the list
   stays the same.
 - `base_revision` isn't declared any more. Only what the phone understood by itself names the revision it was meant for.

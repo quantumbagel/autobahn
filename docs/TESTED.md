@@ -2,7 +2,7 @@
 
 # What has been tested, and where
 
-This is the only page that tracks test results. Other docs describe how Autobahn is meant to work. Last updated 2026-12-30.
+This is the only page that tracks test results. [STATUS.md](../STATUS.md) sums them up for people who want to use Autobahn, and other docs describe how it is meant to work. Last updated 2026-12-30.
 
 ## Devices
 
@@ -49,8 +49,9 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Park detection and automations | Yes, whole simulated drives | [Yes][e24], simulated drive | | | |
 | Assistant tasks | Yes, scripted model | [Yes][e24], scripted model | [Five window tasks][tai], live Gemini, typed | | |
 | Assistant by voice | The microphone and its answers, with stand-ins | | [Synthesized speech in a simulated car][tvoice], real recognizer, `claude-sonnet-5-6` and apps | | |
-| Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; [one media app][tsteps] in one go and by touch, 3 of 3 in the last round; [a video app][tsteps] 1 of 3; not games | | |
-| Route questions, stops and ending a route by voice | Yes, with stand-ins for the map apps | | | | |
+| Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; [one media app][tsteps] in one go and by touch, 7 of the last 8; [a video app][tsteps] 1 of 3, changed since; a page in Chrome 4 of 4; not games | | |
+| Starting and ending a route by voice | Yes, with stand-ins for the map apps | | [Google Maps][tplaces], in a window on the simulated car, 2 of 2; [starting one][tvoice] 4 of 4 with the map open, and not without it before a fix | | |
+| Route questions, stops and avoiding tolls by voice | Yes, with stand-ins for the map apps | | | | |
 | Saving, correcting and forgetting places by voice | Yes | | | | |
 | Weather and US warnings | Yes, with canned answers | | | | |
 | Finding places without a key | Yes, with a made-up map | | [By voice][tplaces], real map services, made-up position | | |
@@ -70,28 +71,32 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   game's own buttons can't be pressed. Of eleven other requests ten worked; the eleventh, a route with no map open in the car, went to the phone and is fixed. Two
   replies claimed something about the phone's display that wasn't so, also fixed. The first sound of an answer came 4 s after the last word in the middle, later when an app had to be operated. This tablet's recognizer doesn't hear a lone "no".
   No person's voice, no car, no road noise and no locked phone (the tablet's PIN) were tried.
-- **The assistant's settings pages, Timers and lists, and Talk with its cards** were looked at on the emulator (2026-12-30), upright and on its side, on a simulated wide and compact car,
+- **The assistant's screens** were looked at on the emulator (2026-12-30): the settings pages, Timers and lists, and Talk with most of its cards, upright and on its side, on a simulated wide and compact car,
   by day and at night, with normal and the largest letters, and gone through with the knob. The AI service, search, recognizer and voice were stand-ins, so it says nothing about how anything
-  sounds or how well it hears. Not looked at yet: a ringing call, a message that can't be opened in the car, the note about a voice service that is gone, and what was changed last (Talk on a phone
-  on its side, with the text field as a button, the first line of Talk in the car while it asks, the setup with no service chosen, a timer's card that gets more time). The pages Ready for the car, Apps, Privacy and When to ask were rebuilt after that and haven't been looked at at all. Neither have the examples on Talk's empty page, the page What can I say? and the setup in three steps. No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
-  [Steps](DEVICE_CHECKS.md#assistant-and-voice).
+  sounds or how well it hears. **Much was rebuilt after that and nobody has seen it on any screen:** the setup in three steps, Ready for the car, Apps, Privacy, When to ask, the examples in Talk and the page What can I say?, Talk on a phone
+  on its side, and cards that follow a timer or a reminder. A ringing call was never looked at either. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
+- **Private data on the phone.** No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
+- **What people can say** (2026-12-30). Of the 60 sentences on the page What can I say?, 15 are understood by the phone itself, and did what they say when they were run once on a computer with stand-ins. The other 45 need a model. As a list they haven't been
+  tried with a live one, though the live benchmark and the voice runs below had many like them.
+- **Games and other apps that draw their own buttons** (2026-12-30). Live models were shown pictures of a game that test code draws, with stand-ins for everything else: three requests in three wordings each. `claude-sonnet-5-6` did 9 of 9,
+  `gpt-6-luna` 8 of 9 and `claude-haiku-5-5` 7 of 9, the last one before some fixes. No picture of a real app has been taken or sent, and nobody knows yet whether a tap lands where the picture shows it on a tablet or a car display.
 - **Messages, calls and contacts** (2026-12-30) have only run in automated tests with made-up people. No message was read from a real notification, no text sent, no call placed, answered or ended, also not with
-  the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
+  the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#messages-and-calls).
 - **The car display opens nothing on the phone** (2026-12-30). On the emulator, windows of an app that forbids being shown, that asks for a permission first and that isn't installed said so on a simulated
-  car, each with a button the knob reaches. Not in a car. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
+  car, each with a button the knob reaches. A message that can't be opened there wasn't looked at. Not in a car. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
   [had returned no words][tai]. No person's voice, no car and no other device has been tried.
 - **How long an answer takes** (2026-12-30), on the tablet in a simulated car, with the device's own synthetic voice and `claude-sonnet-5-6`. From the last word to the first sound of the answer, the median of
   7 to 14 plain questions went from 2.6 s to 1.6 s when the first request was sent before the words were final, and to 1.4 s when the recognizer's session no longer had to end. With one
   tool call: 4.1, 2.6 and 2.5 s, one or two tries each. Of 28 early requests 27 were used; one was thrown away, after "What is the capital of Canada" went on with "and of Mexico". Only
-  whole questions in a quiet room: no person's voice, no real hesitation, no road noise. The phone's own microphone hasn't been tried at all, nor has anybody looked at
+  whole questions in a quiet room: no road noise. The device's own microphone and a person's voice, with real hesitation, were tried in two short sittings on the same tablet (30 December 2026, builds `c1f5ce10` and `7804fddb`, about 27 requests): the words were right but for a few names ("Moonfit", "bra pass"), and what failed was what came after them, most of it changed since. A phone's microphone hasn't been tried at all, nor has anybody looked at
   "Got it, still listening".
 - **Replies by sentence, the sound of work, words while you speak, name hints and announcements** (2026-12-30) have only been tested on the JVM
-  with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#assistant-and-voice) with the words so far hasn't been looked at. The car
+  with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#speech-and-sound) with the words so far hasn't been looked at. The car
   recognizer's check was repeated on the tablet after it was asked for words so far: every word right, as fast as before. In a simulated car there, the sound of work
   cut the longest silence before an answer from up to 19 s to 3.7 s at most ([record][tvoice]).
-- **Gemini Live and duplex Talk** were removed on 2026-12-30. The [tablet results][tai] about them are about code that is gone. That their settings and
+- **Voice services that are gone.** The [tablet results][tai] about Gemini Live and duplex Talk are about code that was removed on 2026-12-30. That their settings and
   keys go away has only been tested on the JVM with stand-ins, not with a real Keystore.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts. An update of Autobahn left it on but not connected in five of eight installs on the tablet. With App windows on, Autobahn reconnected it by itself in four of the last five installs, all that needed it, about 10 s after the install; Android's list and the permissions stayed the same (2026-12-30). With App windows off it only says so, which was tested on the JVM.

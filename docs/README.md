@@ -16,7 +16,7 @@ links to each module's README. This directory covers work that spans modules.
 
 ## Verify or release a build
 
-- [Device checks](DEVICE_CHECKS.md) describes what to try. [TESTED.md](TESTED.md) records what actually ran and where.
+- [Device checks](DEVICE_CHECKS.md) begins with an hour with a tablet and an hour with a car. [TESTED.md](TESTED.md) records what actually ran and where, and [STATUS.md](../STATUS.md) sums it up.
 - [evidence/](evidence/README.md) holds the individual run notes and raw observations behind those summaries.
 - [Release](RELEASE.md) covers preparing, checking and signing a release.
 

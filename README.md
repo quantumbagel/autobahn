@@ -2,45 +2,26 @@
 
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
-Autobahn is an open-source Android desktop for cars. You can open maps next to music, resize the windows and save your
-setup. One narrow edge keeps the time, the next turn, what's playing and your apps within reach. The same APK runs on your
-phone or tablet and supports projection to a car display.
+Autobahn is an open-source Android desktop for cars. Your apps run side by side in windows, such as a map next to your music, on your phone or tablet and on your car's display. One narrow edge keeps the time, the next
+turn, what's playing and your apps within reach. If you like, an assistant helps by voice.
 
 > [!WARNING]
-> Autobahn is in pre-alpha. Expect things to change or break. Projection has been tested with a simulated car, not a
-> real one. See [what has been tested](docs/TESTED.md) for details.
+> Autobahn is in pre-alpha. Expect things to change or break. It has run on one tablet, with a simulated car. **No phone and no real car has been tried.** [STATUS.md](STATUS.md) says what works and what nobody has seen yet.
 
-## Prerequisites
+**New here?** [What you need](#what-you-need) · [Install it](#build-and-test) · [Try it](#try-it) · [The assistant](#the-assistant-optional) · [In a car](#in-a-car) · [Work on the code](#modules)
 
-- JDK 17 or newer.
-- Android SDK platform 37 (`android-37.0`) and build-tools `37.0.0`. Point `ANDROID_HOME` or `sdk.dir` in
-  `local.properties` to your SDK.
-- Python 3 for the scripts in `tools/`, and `adb` to install the APK.
+## What you need
 
-The first build needs network access. Once Gradle has cached the dependencies, you can build with `--offline`.
+- **An Android 12 phone or tablet, or later.** Only Android 17 has been tried. The APK also installs on Android 10 and 11, but you can't get past App windows setup there.
+- **[Shizuku](https://shizuku.rikka.app) or a computer with `adb`,** for [App windows](#app-windows-required). Without it Autobahn can't show other apps.
+- **A computer to build it.** There's no download yet.
+- For the assistant, a key from an AI provider. For a car, a certificate it accepts, which Autobahn doesn't include.
 
-You'll need **Android 12 or later** to use App windows, the feature that lets Autobahn show your installed apps. The
-APK also installs on Android 10 (API 29) and 11, but you can't get past App windows setup on those versions.
-
-## Build and test
-
-```sh
-./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-./gradlew :core:test             # one JVM module
-./gradlew :app:testDebugUnitTest # one Android module's unit tests, no device needed
-tools/check.sh                   # everything: tests, lint, builds, release contents, secret scan
-tools/check.sh --offline         # the same, from the local Gradle cache
-```
-
-`tools/check.sh` doesn't run instrumented tests. Some of those tests replace layouts or credentials. Read the
-[device test instructions](tools/check.sh) before running them on a device you rely on.
-
-Release builds are unsigned. See [the release guide](docs/RELEASE.md) for signing instructions.
+You don't need an account, a car or a key to try the rest.
 
 ## Try it
 
-You don't need a car, an account or a key. [Turn on App windows](#app-windows-required) first, then choose **This device**.
+[Turn on App windows](#app-windows-required) first, then choose **This device**.
 
 - **Open apps.** Tap the grid at the end of the edge, then an app. It opens beside what's there. Tap the grid again to go back.
 - **Arrange.** Drag the line between two windows, or throw it. Push a window into the edge to put it away, and pull the line at the edge to
@@ -61,7 +42,7 @@ App windows runs your other installed apps inside Autobahn. It uses a companion 
 `adb shell` user. Read [what that means](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off)
 before you start.
 
-You can't skip setup. Start the companion on your device with [Shizuku](https://shizuku.rikka.app), or choose
+You can't skip setup. Start the companion on your device with Shizuku, or choose
 **Use a computer instead** to see the exact command. Once the companion connects, Autobahn takes you to the first
 setup question or straight to Home.
 
@@ -70,19 +51,66 @@ update. After a reboot, start Shizuku first. If you tap **Turn off** or use a co
 [start it yourself](windows/README.md#turning-it-on). A connected car display will ask you to finish setup
 on the phone.
 
-### Assistant (optional)
+## The assistant (optional)
 
-The assistant is off by default. To turn it on, pick a provider and enter your own key in Settings → Assistant.
-Your provider may charge for requests.
-See [assistant-android/README.md](assistant-android/README.md) for setup, voice and limits.
+Press Talk and say what you want, in your own words. For example:
 
-### In a car
+- "Put Music next to Maps." "Open a series and play season 2, episode 2."
+- "Play some jazz." "Find a gas station near me." "Take me home." "How long until we arrive?"
+- "Read my messages." "Reply that I'm ten minutes late." "Call Sam."
+- "Set a timer for ten minutes." "Remind me to buy milk when I park." "What's next today?"
+- "Will it rain tonight?" "Who won the game last night?" "Open Music whenever I park."
+
+**What can I say?** in Talk has all of it, with what isn't set up yet. It asks before it sends, calls, buys or deletes something, and **When to ask** lets you change that. In this early version it doesn't ask about buttons inside apps that it doesn't know.
+Not all of this has been tried for real. [STATUS.md](STATUS.md#what-the-assistant-does) says which parts.
+
+**What it needs.** It's off until you set it up in Settings → Assistant: choose an AI provider (Claude, OpenAI, Gemini, OpenRouter or a server of your own), and enter a key from their website. The setup shows how to get one and what each one costs.
+Android asks for each thing it uses, such as the microphone or your calendar. **Ready for the car** has them in one place, so nothing asks for your phone while you drive.
+
+**What goes where**
+
+- **Your provider** gets your words as text, what you had the assistant remember, the names of your open apps, and what it finds for you, such as messages or places. If it uses an app for you, it also gets what that app shows, as text or as a
+  picture. You can keep [each kind of private data](docs/PRIVACY_AND_SECURITY.md#private-data-by-kind) on your phone, and turn off the screen of each app. The coordinates of where you are never go there.
+- **The sound of your voice** goes to Android's speech recognition. It stays on your phone if that can do it there. Otherwise the speech service on your phone may use its own servers. Autobahn sends no sound to the internet.
+- **Search, map and weather services** get what you look for, or roughly where you are, only when you ask for something that needs it.
+- **Kept on your phone:** your key, encrypted. Conversations aren't kept, unless you turn on **Record what happens**.
+
+[Privacy and security](docs/PRIVACY_AND_SECURITY.md) has all of it, and [assistant-android/README.md](assistant-android/README.md) has setup, voice and limits.
+
+## In a car
 
 Projection requires a certificate and key that your car accepts. Autobahn doesn't include them. You can generate a
 pair on the phone, but a production car may reject it.
 
-With the car parked and your phone unlocked, follow the [USB instructions](docs/DEVICE_CHECKS.md#car-over-usb) or the
-[wireless instructions](docs/DEVICE_CHECKS.md#car-over-wireless). Wireless projection never starts automatically.
+With the car parked and your phone unlocked, follow [an hour with a car](docs/DEVICE_CHECKS.md#an-hour-with-a-car). There are more details for [USB](docs/DEVICE_CHECKS.md#car-over-usb) and
+[wireless](docs/DEVICE_CHECKS.md#car-over-wireless). Wireless projection never starts automatically.
+
+## Prerequisites
+
+To build Autobahn:
+
+- JDK 17 or newer.
+- Android SDK platform 37 (`android-37.0`) and build-tools `37.0.0`. Point `ANDROID_HOME` or `sdk.dir` in
+  `local.properties` to your SDK.
+- Python 3 for the scripts in `tools/`, and `adb` to install the APK.
+
+The first build needs network access. Once Gradle has cached the dependencies, you can build with `--offline`.
+
+## Build and test
+
+```sh
+./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :core:test             # one JVM module
+./gradlew :app:testDebugUnitTest # one Android module's unit tests, no device needed
+tools/check.sh                   # everything: tests, lint, builds, release contents, secret scan
+tools/check.sh --offline         # the same, from the local Gradle cache
+```
+
+`tools/check.sh` doesn't run instrumented tests. Some of those tests replace layouts or credentials. Read the
+[device test instructions](tools/check.sh) before running them on a device you rely on.
+
+Release builds are unsigned. See [the release guide](docs/RELEASE.md) for signing instructions.
 
 ## Developer tools
 
@@ -153,8 +181,8 @@ Outside the modules:
 ## Documents
 
 - [DECISIONS.md](DECISIONS.md): what we decided and why, plus [open questions](DECISIONS.md#open-questions)
-- [What's been tested](docs/TESTED.md) so far and what [checks you should run on a real device](docs/DEVICE_CHECKS.md).
-- [STATUS.md](STATUS.md): release blockers, known defects and acceptance tests
+- [STATUS.md](STATUS.md): what works, how we know, what nobody has seen yet, release blockers and known defects
+- [What's been tested](docs/TESTED.md), with numbers and records, and [checks to run on a real device](docs/DEVICE_CHECKS.md)
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits, versions and evidence
 - [AGENTS.md](AGENTS.md): guidance for coding agents on preserving coverage and avoiding redundant tests

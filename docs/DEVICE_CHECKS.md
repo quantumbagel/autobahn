@@ -2,14 +2,149 @@
 
 # Checks to run on real devices
 
-Steps for the things automated tests can't cover. Put the results in [TESTED.md](TESTED.md). For each run, record the build,
-Android version, device, steps and times, but never credentials or identifiers.
+What automated tests can't show. Start with one of the two walks. They go through everything that nobody has seen yet, in one order. The rest of the page has more for each topic.
 
-- [Phone](#phone) · [Car over USB](#car-over-usb) · [Car over wireless](#car-over-wireless) · [Gear reports](#gear-reports)
-- [Home and app windows](#home-and-app-windows) · [Automations](#automations) · [Assistant and voice](#assistant-and-voice)
-- [Android without App windows](#android-without-app-windows)
+**Walks:** [an hour with a tablet](#an-hour-with-a-tablet) · [an hour with a car](#an-hour-with-a-car)
+
+**More, by topic:** [Phone](#phone) · [Car over USB](#car-over-usb) · [Car over wireless](#car-over-wireless) · [Gear reports](#gear-reports) · [Home and app windows](#home-and-app-windows) ·
+[Automations](#automations) · [Assistant and voice](#assistant-and-voice) · [Android without App windows](#android-without-app-windows)
+
+**Write down** for each step: worked, didn't, or looked wrong, and what you saw. Once at the top: the build, the Android version and the device. Never credentials, names, numbers or what a message said. Put the
+results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minutes are a plan and not measured.
+
+## An hour with a tablet
+
+**Before you start** (not in the hour)
+
+- A tablet with Android 13 or later, a debug build, and [App windows](../README.md#app-windows-required) turned on. On a tablet with your own things on it, export a backup first (Settings → Backup & restore).
+- A key from an AI provider with a spending limit. Requests cost money.
+- A video app, a media app with a series, a browser, and a game that draws its own buttons. The assistant really operates them, so choose requests that can't send, buy or delete anything.
+- For steps 1 and 2 the assistant must not be set up yet. If it is, remove its key under Settings → Assistant → Provider and key and turn it off, or skip to step 3.
+
+### 1. Setting up the assistant (10 minutes)
+
+1. Press Talk on the edge. It says that the assistant isn't set up. Press **Set it up**.
+2. No provider is chosen. Choose each of the five once: does one line say what it costs and what happens to your data, and does step 2 say how to get a key there? Could somebody follow it who has never heard of a key?
+3. Set up yours. After the test comes **Ask your first question**: Talk opens with a few examples and doesn't listen.
+4. Press an example. Then **Start over**: are the examples back, and do they fit what is on the screen?
+5. Press **What can I say?**. Is it too long? Press a dimmed sentence: the page for it opens. Go back and press another one: Home opens, Talk is out, the words are in the text field, and nothing listens.
+6. Say "What can you do?". The page opens. Is the answer still spoken to its end?
+
+### 2. The settings (10 minutes)
+
+1. Settings → Assistant → **Privacy** → **Record what happens**: turn it on for the rest of the hour. The main page says so.
+2. **Ready for the car.** What's missing comes first. On the card for music, your route and messages, uncheck messages, allow the rest and come back: only music and the route are on. What is allowed is one line at the end.
+3. **Apps.** Turn on **Use apps for you** while Android doesn't allow it yet: a row leads to Ready for the car. Settings → Setup says that not everything is allowed yet, and leads there too.
+4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again.
+5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now.
+6. Set the largest letters in Android and look at the setup, these four pages and Talk once more. Is anything cut off?
+
+### 3. Speaking to it (10 minutes)
+
+The tablet's own microphone and a person's voice have only been tried in two short sittings, in a quiet room, with builds from earlier the same day.
+
+1. Ask ten things as you would, three of them with a pause of a second in the middle. Is anything cut off, or said or done before you are through? Does "Got it, still listening" flicker while you speak?
+2. Say a long sentence and watch Talk: your words appear, slanted. Does that disturb?
+3. "Close everything". Answer the question with "no", then ask again and say "yes", then "undo that". Did it hear a lone "no"?
+4. Ask for something that takes a while. A soft note repeats while you wait and stops as the answer starts.
+5. Press Talk and say nothing. It closes after about 8 seconds.
+
+### 4. Apps and games (15 minutes)
+
+1. Ask for an episode of a series: "open … and play season 2, episode 2". The first time right after an install counts most.
+2. The video app, three times: "play … on …". It worked once in three tries before it was changed. Does it take the right video, and never press the microphone?
+3. In the browser, scroll down until the address bar is gone and ask for another site.
+4. The game: ask for one of its pages by name. Does the tap land on the button? Again with the game on the simulated car display. It must ask before anything that costs money.
+5. With two apps on the screen, ask for a third. Does it get a window that can be used?
+6. Put the media app in a set of its own, go to another set, end the app in Android's App info, and ask for something in it. Does it start again?
+
+### 5. Timers and reminders (5 minutes)
+
+1. "Set a timer for one minute." When it rings, press **2 more minutes** in its window. The card in Talk counts down again. Press **Stop** there: the card says so.
+2. "Remind me in one minute to stretch." Press **In 10 minutes** in its window: the card has the new time.
+3. A timer for two minutes, then the screen off. Does it ring on time, with a voice that says which one?
+
+### 6. Looking things up (5 minutes)
+
+1. Ask something, then "read me that page", best one from Wikipedia. It begins with the text, without its title again and without notices. **Show all** has the rest.
+2. Ask for the result of a game last night. Is the card right, and does it name its site? No line such as "2 web results." stands below.
+3. "Will it rain today?" and "find a gas station near me". Android asks for your position once. Compare with another app.
+
+### 7. The simulated car (5 minutes)
+
+Settings → Health → Developer tools → **Simulated head unit**, **Connect compact**, and once **Connect without touch**, which has a knob.
+
+1. Open Talk on the car display. The examples fit whole and nothing scrolls. With the knob, no press lands on something you can't see, and what is lit can be read.
+2. Ask for something that needs a yes. The first line says all of "Needs your answer", and the answers are in sight, also with the largest letters.
+3. Open an app that isn't installed any more, and a message whose app can't show in a window. Each says why, in letters you can read from the driver's seat.
+4. Let a timer ring there. Its panel stands beside Talk and doesn't cover its buttons.
+
+**At the end:** `python3 tools/assistant_log.py pull` and `show` list every request and why it went as it did. Then turn the recording off, delete it, and put back your layouts, settings and permissions.
+
+## An hour with a car
+
+**Before you start,** at home
+
+- An Android phone or tablet with a debug build and App windows on, and everything under **Ready for the car** allowed. For step 6 a phone with a SIM and a second phone of your own.
+- A certificate and key the car accepts. **Without them step 1 ends with L05 or L06.** That is a result too: note the code and stop.
+- Somebody to come along. **Stay parked, except in step 5. There the passenger does everything and writes it down.**
+- Turn on **Record what happens**, and make a saved layout with a map and music.
+
+### 1. Plugging in (10 minutes)
+
+1. Open Settings → Car display and note what its checks say. Plug in. Which app opens, and what do you have to press? Choose Autobahn, **Always**.
+2. Is there a picture? If not, note the code and go to [Car over USB](#car-over-usb).
+3. The phone asks whether this car may be used while the phone is locked. Did you find that question? Say yes.
+
+### 2. Picture, touch and keys (5 minutes)
+
+1. The car's row in the list of cars → **Picture and touch** → **Check the four corners**. Is the white frame whole?
+2. Tap in an app, drag a line between two windows, go to another set. Then the same with the car's knob and keys, if it has them. Did you miss Back or Last set?
+3. Can you read everything from the driver's seat, by day and at night?
+
+### 3. Talk in the car (10 minutes)
+
+1. Press Talk on the display, then the voice key on the wheel. Say "what time is it". Does it hear you through the car's microphone, and does the answer come from the car's speakers?
+2. "What can I say?" It answers in two sentences and shows three examples. Press one: the answer is spoken.
+3. Say "take me to", wait a second, and add a place. It is one request.
+4. "Close everything", and answer "no" when you hear the sound. Then "exit": is the way back that it names right?
+5. Turn on the radio, then music on the phone. Both get quieter while it speaks, and come back.
+6. "Louder". Is it louder in the car?
+
+### 4. The phone in a pocket (10 minutes)
+
+1. Lock the phone and turn its screen off. Ask three things. Nothing may appear on the phone.
+2. Unplug, wait, plug in with the phone still locked. Does the car work at once?
+3. Choose **Lockdown** in the phone's power menu (Android's lock screen settings have a switch that shows it). The car display closes within a second or so and stays closed until you unlock.
+4. Open something that can't be shown in the car. It says why, and the phone stays dark.
+
+### 5. A drive (15 minutes, the passenger)
+
+1. Before you go: "remind me to look at the tires when I park", and "open music whenever I park".
+2. "Take me to …". The map opens on the car display. "How long until we arrive?", "what's my next turn?", "avoid tolls", "find coffee on the way", "add a stop there".
+3. At speed, ask five things, one with a pause. Note what was cut off or misheard.
+4. "How much fuel is left?" Compare with the dashboard.
+5. Stop at a light. Neither the reminder nor the automation may come yet.
+6. "Stop navigation."
+
+### 6. Messages and calls (5 minutes, parked)
+
+1. From the second phone, send a message. "Read my messages". "Reply that I'm ten minutes late", change the text by voice, say yes. Did exactly that text arrive?
+2. Call the phone. Press Talk while it rings and say "answer", then "hang up". Did it hear you? What does the ringing call look like on the display?
+3. "Call …" the second phone. Whose speakers and microphone does the call use?
+
+### 7. Parking (5 minutes)
+
+1. Park. The reminder comes once, and Music opens once.
+2. Set a timer for one minute, with the phone locked. It is heard in the car and not on the phone.
+3. Pull out the cable. On the phone ask "why did the car disconnect?" and, from some steps away, "where did I park?"
+
+**At the end:** pull and delete the recording as above. If the car showed a picture, a [log of its gear reports](#gear-reports) helps most.
 
 ## Phone
+
+**Talk on a phone** hasn't been looked at since it changed. Hold the phone on its side: with an answer there, the text field is a button beside the microphone. Press it: the keyboard opens and what you type can be seen. Look at the
+buttons around the microphone in the largest letters. Then call the phone with Talk open, and look at the panel of the ringing call.
 
 1. Debug build, bench wide, compact and real-shaped: picture stats, counter taps, Back/Home/Talk (real-shaped: Talk
    opens once per press with no release), 10 connect/stop cycles, resource counters back at 0.
@@ -28,6 +163,7 @@ Android version, device, steps and times, but never credentials or identifiers.
      connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key does nothing.
      (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
    - Restart the phone: nothing before the first unlock, then as before.
+   - Sixty sessions in an allowed car that end behind the lock, and windows opened behind the lock. The emulator didn't get to these with the last build.
    - Lockdown in a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the
      companion: does it stay closed until the phone is unlocked?
    - Lockdown, unlock, screen off at once: do the windows in the car stay alive, or go black?
@@ -51,7 +187,7 @@ Android version, device, steps and times, but never credentials or identifiers.
 
 ## Car over USB
 
-Turn on App windows first. These are the points where a USB connection is most likely to fail, in order.
+[The hour with a car](#an-hour-with-a-car) comes first. This is for when the connection fails, and for a proper series of measurements. These are the points where a USB connection is most likely to fail, in order.
 
 1. **Which app Android hands the car to.** On a stock phone Google's Android Auto declares the same accessory; if it is
    the default ("Always") Autobahn never gets the car (L01; the pre-flight names it before the drive).
@@ -173,25 +309,27 @@ screenshots or text.
    scenarios are in [STATUS.md](../STATUS.md#acceptance-tests).
 7. **Nothing opens on the phone from the car display,** wide and compact, by touch and with the knob. Try an app that forbids being shown, one that asks for a permission first, one that
    isn't installed, and a notification whose app can't show in a window. Each says why and has something to press, Back works, the notification is still in the list, and the phone's
-   screen stays as it was. Then answer a call: does the calling app come up on the phone?
+   screen stays as it was. Look at the message that can't be opened: nobody has. Then answer a call: does the calling app come up on the phone?
 
 ## Automations
 
 Use rules you can throw away.
 
-1. Approve a rule that runs when you park. Drive, stop at a light, lose the signal, park and stay parked. It should run once.
+1. Turn on a rule that runs when you park. Drive, stop at a light, lose the signal, park and stay parked. It should run once.
 2. End the app just before and just after a rule runs, reboot during a cooldown, fill the storage, take away a permission and
    unplug while connecting. No rule may run twice or open something in the wrong window, and the Automations page should say
    what happened.
-3. Ask for one by voice that does three things, on the phone and in the car. Change its time by voice: the question shows the whole new rule, and a No leaves it as it was. On the phone it
-   opens in the editor as that rule, not as a copy.
+3. Ask for one by voice that does three things, on the phone and in the car. It is on at once and the answer says what it does. Change its time by voice, then say "undo that": the old time is back.
+   Import one from a backup: that one waits for your approval.
 4. Make one for one time. It runs, then says Paused. End the app while it runs: it must not run again.
 
 ## Assistant and voice
 
-Use a debug build unless a step says otherwise, and a provider you have set up yourself.
+Use a debug build unless a step says otherwise, and a provider you have set up yourself, with a spending limit.
 
-Start with the check that needs no car and no key. The device's speech engine makes a sentence, and its recognizers get that the
+### Speech and sound
+
+**Without a car, a key or anybody speaking.** The device's speech engine makes a sentence, and its recognizers get that the
 way they get a car's microphone. Nothing is played or recorded. Use an Android 13+ device with English speech recognition and an English voice, unlocked.
 Build `:assistant-android:assembleDebugAndroidTest`, then:
 
@@ -204,184 +342,141 @@ Expect `OK (5 tests)`; the one for `service` may be skipped. Add `-e words "No."
 doesn't](evidence/assistant/tab-s11-api37-20261230-voice/README.md)). For each, keep `outcome`, `right`, `wordMs`, `quietMs`, `closedMs` (about 1500, and 7000 for `silence`), `stretchMs` and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
-Settings, Assistant, **Privacy**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
-there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
-second one" goes there.
+Then the whole chain, still without a car or anyone speaking: [requests by voice](../tools/README.md#requests-by-voice). It operates the real apps on the device.
 
-**Ready for the car**, with a copy installed from a file and no permission given: the page has a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one card for music,
-your route and messages. What is allowed moves into one line at the end. On the card of three, uncheck messages: only the other two are on afterwards. Allow the microphone. Refuse it twice on another try: the row
-says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
-return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
+**In a car,** on Android 13 or later:
 
-**Messages, calls and contacts.** None of this has run on a device yet. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the four rows on
-**Ready for the car**. For a copy installed from a file, note what Android shows for text messages before and after **Allow restricted settings**. Then, on the phone and on a car display, with the phone open and
-with it locked in a pocket:
+1. **Its microphone.** Press Talk and say nothing: "Didn't hear anything." after about 8 seconds. Dictate a reply to a message: it uses the same path. Repeat at 100 km/h, spoken by a passenger.
+   - The phone's microphone must not be used: `adb shell dumpsys audio` lists no `MIC` source for Autobahn during the Talk, and the last access in `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
+     doesn't change.
+   - Repeat with the on-device recognizer off (Android's settings, system, languages, on-device recognition), to see whether the installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone, note that
+     for each recognizer.
+   - On Android 12, Talk in the car says "Your car's microphone needs Android 13 or later." In a car without a microphone it says "Couldn't use your car's microphone."
+2. **Its speakers.** The voice is the one chosen in Settings. A reply over 4000 characters (ask for a long story) plays to the end, without a gap or a click between two sentences. While it speaks,
+   `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one `reply-*.wav`; after it, none.
+3. **While somebody calls** or music plays: Talk stops for a call, and the last word of a reply isn't cut off by the radio coming back.
+4. **Without the microphone permission,** never asked before: Talk in the car says once where to allow it, and nothing appears on the phone.
+
+**On the phone and in a car:**
+
+5. **After a question.** Answer when you hear the sound. Does it hear the end of its own question? Then talk to somebody else (it asks once more and stops), press Talk just as it opens, and have a phone call come in while it asks.
+6. **While it works.** After 1.5 s a soft note repeats every 2 s. In an app it says "This takes a moment." once, then nothing for 30 s. Stop silences it at once. The music gets quieter once, not with every note. With **Talk sounds** off there is none.
+7. **"Go on".** Press Talk in the second sentence of a long reply, then say "go on". It continues where it was cut off.
+8. **Names and languages.** Ask for an app with an unusual name five times, once with it already open. Choose another language under **Language you speak** and ask in it.
+9. **No language model on the phone** (Android 12+): the first Talk still hears you, and then says that the installed service recognizes speech.
+10. **Background phone microphone.** With the phone locked and Talk pressed on a simulated car: does recognition hear anything, or fail with a permission error?
+11. **False starts.** Get agreement from everyone whose voice will be picked up. Cover quiet, road noise, a change in noise, pauses inside names and a passenger talking. Record false starts and cut-off words.
+12. **Said unasked.** Settings, Developer, **Say something unasked**, **However late**. Within 5 seconds, one try each: do nothing, start music, press Talk and speak, have a message read, call the phone. It must never
+    talk into Talk or the call. Press Talk while it speaks: it stops for good.
+
+### Messages and calls
+
+None of this has run on a device yet. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the rows on **Ready for the car**. For a copy installed from a file, note what Android
+shows for text messages before and after **Allow restricted settings**. Then on the phone and in a car, with the phone open and with it locked in a pocket:
 
 1. Have messages from two apps waiting, **then** start Autobahn: they are listed without a banner. "Read my messages", "next", "all of it", "stop". Do pictures and voice messages have a word? Which apps offer a reply, and which don't?
-2. "Reply that I'm ten minutes late", change the text by voice, say yes. Does exactly that text arrive? Again, while a new message comes in during the question, and after the notification was swiped away.
+2. Reply, change the text by voice, say yes. Again, while a new message comes in during the question, and after the notification was swiped away.
 3. "Text … that I'm outside": one part, three parts, airplane mode, two SIMs. The words have to match what happened. The message has to stand in the messages app.
 4. "Call …" with the phone open, asleep and locked: does `placeCall` start it, and does it use the car's hands-free? Then "hang up", by voice and by the card.
-5. While it rings, press Talk or the wheel's voice key and say "answer", then "decline" on another try. Does the microphone hear anything, on the phone and through the car? If not, note what Talk shows. Also with a WhatsApp or
-   Signal call, and during a call for "hang up".
+5. While it rings, press Talk or the wheel's voice key and say "answer", then "decline" on another try. If the microphone hears nothing, note what Talk shows. Also with a WhatsApp or Signal call, and during a call for "hang up".
 6. "Call back who I missed", for a contact and for an unknown number: is the right one named?
 7. "Call 911" **with airplane mode on and no intent to press the button:** the dialer opens with the number and nothing is dialed. Locked, or from the car, it only says so.
 8. In "When to ask", turn off the question for messages and calls: it says who and what, waits five seconds, and Cancel, the knob, and Talk with "stop" each end it.
 9. In a chat inside WhatsApp, Signal and Telegram, on a phone and on a tablet that shows list and chat side by side: "write … here and send it". The question has to name that chat and the whole text.
 
-**After a question,** on the phone with its speaker loud, and in the car: ask by voice for something that needs a yes, and answer when you hear the sound. Does it hear the end of its own
-question? How long is it from the last word to the sound? Then say nothing (it closes after about 8 s, silent), talk to somebody else (it asks once more and stops), press Talk just as it opens, and
-have a phone call come in while it asks. With the phone locked in the car it works the same.
+### Screens and settings
 
-Then the whole chain, still without a car or anyone speaking: [requests by voice](../tools/README.md#requests-by-voice). It operates the real apps on the device.
+1. **Ready for the car,** with a copy installed from a file and no permission given: a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one for music,
+   your route and messages. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
+2. **Privacy.** The service's name is right, also for a server of your own. With a Google address the note about the free tier is there, and in the setup too. Turn **Places and route** off and ask for a café: the card shows, the
+   answer is read out, and "take me to the second one" goes there.
+3. **Every card on the phone,** and each assistant page on a phone on its side.
+4. **A device that used Gemini Live** before it was removed: Settings, Assistant says once that the voice service is gone and its key was deleted, and
+   `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` lists no `vault-gemini_live_key.bin`.
 
-1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
-   microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
-   - Say "take me to", wait a second, and add a place. Expect one request with both parts.
-   - Press Talk and say nothing. Expect "Didn't hear anything." after about 8 seconds.
-   - Repeat the first two at 100 km/h, spoken by a passenger. Record when it cut off and when it went on listening.
-   - Dictate a reply to a message in the car. It uses the same path.
-   - Check that the phone microphone wasn't used: `adb shell dumpsys audio` (recording configurations: no `MIC` source
-     session for Autobahn's uid during the Talk) and `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
-     (last access time must not change for a car Talk).
-   - Repeat with the on-device recognizer off (Settings, system, languages, on-device recognition) to see whether the
-     installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone microphone, record that per
-     recognizer.
-   - On Android 12, Talk on the car says "Your car's microphone needs Android 13 or later."
-2. **Car reply audio.** With the same setup, ask anything. Expect the reply through the car's speakers, in the
-   voice chosen in Settings.
-   - While it speaks, `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one
-     `reply-*.wav`; after it, none.
-   - A reply over 4000 characters (ask for a long story) must play to the end.
-   - Ask for five sentences about anything. The first must start well before all of them could be made. Listen for a gap or a click between two.
-   - With the radio on and music playing on the phone, both are lowered while it speaks and come back after it. The last
-     word isn't cut off. The music pauses while Talk listens in the car.
-   - Call the phone while Talk listens: Talk stops.
-3. **On-device recognizer without the language.** Use an Android 12+ phone with an on-device recognizer and the
-   phone's language model not downloaded. The first Talk on the phone must still hear you, and the Talk screen must then
-   say speech is recognized by the installed service. The first Talk in the car must do the same, with your first words.
-4. **Microphone permission asked on the car first.** Fresh install, `RECORD_AUDIO` never asked, Autobahn not in
-   front on the phone. Talk on the car surface must say to allow the microphone on the phone, not "denied".
-5. **Background phone microphone.** Use the bench, with the phone locked, and Talk from the car surface. Record whether
-   recognition hears anything or fails with a permission error. In a car without a microphone, Talk must say "Couldn't
-   use your car's microphone."
-6. **Cleartext only to loopback in debug.** In a debug build, an endpoint
-   `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (for example by a test app or `adb reverse
-   tcp:<port> tcp:<port>` to a mock server on the computer) must pass Test connection, and the settings page must refuse
-   `http://10.0.2.2/...`. A release build refuses any `http://` address with "This version of Autobahn refuses plain
-   http addresses."
-7. **Launcher apps.** Ask "which apps do I have" and compare with Home's app picker. The lists must match (minus
-   Autobahn).
-8. **Assisted control filter on connect.** Opt in, grant control for an app, then turn the service on in
-   Android's settings. Start a run on that app opened full screen and touch it by hand. The run must stop (manual
-   takeover), and the Talk screen must show the run while it lasts. Repeat with the app in a window, then open a browser in a window by voice: it
-   writes into its own address bar as it starts, and that must not stop the run.
-   Then try an app made for televisions (its buttons offer no click): ask for a search in it. The right button must react, the text must arrive and be
-   searched for, and a tap must land in the middle of what was named, also after the window was resized.
-9. **With a configured provider.** Use your own key and never put it in a test. Try:
-   - a plain question (text and spoken reply), with streaming on and off
-   - a layout edit by voice
-   - a wrong key (401: the AUTH sentence is shown and said)
-   - a model without tool support (Test connection says it did not accept tools)
-   - Stop during a streamed reply (the reply stops at once)
-   - airplane mode during a turn (NETWORK, said briefly)
-   - Test tool calling, with streaming on and off
-10. **Search follow-ups.** With places on: "Find two gardens in Test City open Saturday", "Which closes later?", tap the
-    other result, "What are that one's hours on Sunday?", "Take me to that one". The follow-ups should use the
-    list without another search, unknown hours must not win a comparison, and the route goes to the place that was meant.
-11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
-    on a short display and with large text, check that the recording controls and the whole confirmation are reachable
-    by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
-    Then install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
-    service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the
-    list must stay as they were. With App windows off, "Ready for the car" says to turn it off and on again.
-12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: the phone's installed speech service may
-    use its own servers. In the car, cover quiet, road noise, a change in noise, pauses inside names and a passenger talking.
-    Record false starts and cut-off words.
-13. **What Talk sounds like.** On the phone, then with a car or head unit. Repeat 1 and 2 with music playing.
-    1. Ask something that takes a few seconds, such as a search. After 1.5 s a soft note repeats every 2 s, and ends as the reply starts. The
-       music gets quieter once, not with every note.
-    2. Have it do something in an app. It says "This takes a moment." once, then nothing for 30 s. Stop must silence it at once.
-    3. Say "play" and a song's name. The note must be gone when the music starts.
-    4. Press Talk in the second sentence of a long reply, then say "go on". It should continue where it was cut off.
-    5. Turn **Talk sounds** off and repeat step 1. Expect silence.
-14. **Words and names.** Speak a long sentence and watch Talk's page: it comes out with your words, slanted, and goes back in when you are done.
-    Does that disturb? Ask to open an app with an unusual name five times, once with it already open. Then choose another language
-    under **Language you speak** and ask in it, on the phone and in the car.
-    Then with **Record what happens** (Settings, Assistant, Privacy) on, ask ten things as you would, some with a pause of a second in the middle, on the phone's own microphone and in the car. Nothing may be cut off, and nothing may
-    be said or done before you are through. "Got it, still listening" comes about half a second after your last word: does it flicker while you speak? `tools/assistant_log.py show` counts how often the
-    early request was used.
-15. **Said unasked.** In a debug build, Settings, Developer, **Say something unasked**. Press **However late**, and within 5 seconds, one try each:
-    do nothing, start music, press Talk and speak, have a message read, call the phone. It must never talk into Talk or the call, and comes after them.
-    Press Talk while it speaks: it stops for good. Repeat the first two with a car or head unit.
-16. **Calendar.** Use a test account with two calendars, a weekly event, an all-day event, a declined invitation, one with a guest and one somebody else set up. Nothing here has been
-    tried on a device.
-    1. Compare "what do I have this week" with the calendar app. The declined one is missing, and the all-day event is on its own day. Change the phone's time zone and compare again.
-    2. Add an event, move it, undo another one. Check each in the calendar app, and on the web after it has synced.
-    3. Move and delete one time of the weekly event. Only that one may change, also after it has synced.
-    4. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
-    5. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
-17. **Volume and the rest of the phone.** On Android 16 and 17, each on the phone, in a real car with music over Bluetooth, and with the phone locked:
-    1. "Louder", "volume to half", "mute", "unmute". Is it louder in the car? Does the car follow the phone's volume or keep its own? What is said must match what is heard.
-    2. Ask something with the phone muted: Autobahn's voice in the car should be as loud as before.
-    3. Do Not Disturb on and off, also when the phone's own switch or a schedule turned it on. The flashlight, with the phone locked. "Brighter" on the phone, then move Android's own slider: that one must win.
-18. **Autobahn by voice.** In the car: "only calls for this drive", then have a message, an alarm and a call come in. Disconnect: messages come up again. Pull the cable and ask "why did the
-    car disconnect?" on the phone. Say "exit" on a cable and without one: is the way back that it names right? Does its last word come through?
-19. **The route.** On a phone with Show the next turn on, with Google Maps, then Waze, OsmAnd and Organic Maps. Write down each app's notification in words of your own: its three lines and its buttons' labels, also in another language.
-    1. Start a route by asking Talk. "What's my next turn?", "When do we arrive?" and "How far is it?" match the map.
-    2. "Add a stop at" and a place you found. The reply names the stop and the destination. Google Maps guides to the stop first, without a press. Then "avoid tolls".
-    3. Start a route by hand in the map app, then ask for a stop. It must ask where the route ends, and the route must go on meanwhile.
-    4. "Stop navigation": the route ends within 4 seconds, or Autobahn says that it couldn't.
-       "Take me to my next meeting and get gas on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
-    5. "Use Waze for routes", start one, uninstall Waze, start another one.
-    6. With the places service off and a route running, "find a gas station": does the map app keep guiding? Autobahn says that it may not, because nobody knows.
-    7. In a car or with a head unit, with no map open and the phone unlocked: "take me home" opens the map on the car display, and the phone's screen stays as it was. Again with the phone locked and apps allowed while locked.
-20. **Position.** Android 14 and later, each step once with approximate and once with precise location.
-    1. Fresh install, no permission. On the phone ask "what's the weather?": Android asks in place. In the car without permission: it is said once, and nothing appears on the phone.
-    2. Allow it, plug in the car with the phone unlocked, lock it, ask for the weather. Then plug in with the phone locked from the start. `adb shell dumpsys activity services dev.quantumbagel.autobahn` shows the
-       service's types: `location` must be among them in the first case. Write down the second. The car session must start in both.
-    3. Turn location off in Android, and take the permission away during a session: the session goes on.
-    4. Set up wireless on Android 13 or later: Android asks for nearby devices and never for location.
-21. **Parking.** Turn on **Remember where I parked** and allow precise location. Drive, stop at a light, park, unplug. Ask from some distance: the time and distance are right, and **Show the way** opens a walking
-    route. Park in a garage without reception. Drive off again and unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
-22. **Weather.** Ask for here, a town, home and a trip of more than 30 km, in the car and on the phone. Compare with another source. Press the source line on the phone's card. Look for a place with an official warning and ask there.
-    **Places.** Without a places service of your own: a gas station, a pharmacy that is open, coffee on the way of a running route, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app.
-    Then in another language, and without a network.
-23. **Live cost and time.** Set a spending limit first, then see
-    [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live). Only on a phone where Gemini Live was in use before the update: open Settings, Assistant.
-    It must say once that the voice service is gone and its key was deleted, Talk must work, and
-    `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` must list no `vault-gemini_live_key.bin`.
+### Inside apps
 
-20. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. Only Tavily has
-    been tried live, and not on a device. Set a spending limit first.
-    1. Ask for last night's result of a team, a game that is on now, one next week, and the news about your town. Compare each card with the
-       site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.
-    2. "Sum up the second one", "read it to me", and a link you say yourself. Try a newspaper, a page that needs scripts and one behind a paywall.
-    3. **Open** on a card on the phone, with the browser already in a window, in another set and not open at all. Does the page come up in that
-       window, in the same browser task, and does it stay? Try Chrome and one other browser.
-    4. In the car with the phone locked and away: all of 1 and 2 by voice, then by touch and by the knob alone. A press on a result reads it, and
-       **Show all** has the whole text. There is no **Open**.
-24. **Record what happens.** Turn it on and use the assistant for ten minutes on the phone and in the car, with an app it operates. Touch that app while it works. Then
-    `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did itself counts as one. Say a made-up password and open a page to pay on:
-    neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the middle of a turn: the file ends there and can be read.
+1. **A touch of yours stops it.** Start a run on an app opened full screen and touch it. Repeat with the app in a window. A browser writes into its own address bar as it starts: that must not stop the run.
+2. **Apps made for televisions,** whose buttons offer no click: a tap lands in the middle of what was named, also after the window was resized.
+3. **The accessibility service.** Install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
+   service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the list must stay as they were. With App windows off, Ready for the car says to turn it off and on again.
+4. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real service. On a short display and with large text, the recording controls and the whole confirmation must be in reach
+   of touch and knob. Stop during a pending edit: the dashboard and the saved names are as before.
+5. **"Which apps do I have?"** gives the same list as Home's app picker, minus Autobahn.
+
+### Route, places, weather and parking
+
+1. **Map apps.** With Show the next turn on, try Google Maps, then Waze, OsmAnd and Organic Maps. Write down each app's notification in words of your own: its three lines and its buttons' labels, also in another language.
+   - "What's my next turn?", "When do we arrive?" and "How far is it?" match the map.
+   - "Add a stop at" and a place you found: the reply names the stop and the destination, and Google Maps guides to the stop first, without a press.
+   - Start a route by hand in the map app, then ask for a stop. It must ask where the route ends, and the route must go on meanwhile.
+   - "Stop navigation" ends it within 4 seconds, or Autobahn says that it couldn't.
+   - "Take me to my next meeting and get gas on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
+   - "Use Waze for routes", start one, uninstall Waze, start another one.
+   - With the places service off and a route running, "find a gas station": does the map app keep guiding?
+2. **Your position,** on Android 14 and later, once with approximate and once with precise location.
+   - Fresh install, no permission: on the phone Android asks in place. In the car it is said once, and nothing appears on the phone.
+   - Allow it, plug in with the phone unlocked, lock it, ask for the weather. Then plug in with the phone locked from the start. `adb shell dumpsys activity services dev.quantumbagel.autobahn` shows the
+     service's types: `location` must be among them in the first case. Write down the second. The car session must start in both.
+   - Turn location off in Android, and take the permission away during a session: the session goes on.
+   - Set up wireless on Android 13 or later: Android asks for nearby devices and never for location.
+3. **Places** without a service of your own: a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
+   without a network. "Which one closes later?" uses the list without another search, and unknown hours don't win.
+4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there.
+5. **Parking.** Allow precise location and turn on **Remember where I parked**. Drive, stop at a light, park, unplug: the time and distance are right, and **Show the way** opens a walking route. Park in a garage without reception.
+   Unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
+
+### The web
+
+Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result.
+
+1. A team's last result, a game that is on now, one next week, and the news about your town. Compare each card with the site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.
+2. "Sum up the second one", "read it to me", and a link you say yourself. Try a newspaper, a page that needs scripts and one behind a paywall.
+3. **Open** on a card on the phone, with the browser already in a window, in another set and not open at all. Does the page come up in that window, in the same browser task, and does it stay? Try Chrome and one other browser.
+4. In the car: all of 1 and 2 by voice, then by touch and by the knob alone. A press on a result reads it, and **Show all** has the whole text. There is no **Open**.
+
+### Calendar
+
+Nothing here has been tried on a device. Use a test account with two calendars, a weekly event, an all-day event, a declined invitation, one with a guest and one somebody else set up.
+
+1. Compare "what do I have this week" with the calendar app. The declined one is missing, and the all-day event is on its own day. Change the phone's time zone and compare again.
+2. Add an event, move it, undo another one. Check each in the calendar app, and on the web after it has synced.
+3. Move and delete one time of the weekly event. Only that one may change, also after it has synced.
+4. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
+5. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
 
 ### Timers, reminders and lists
 
-None of this has been heard or seen on a device yet. The parts Android decides are the ones to try.
-
-1. **Phone, screen off, Autobahn swept away.** Set "timer for two minutes". It rings within a second or two with the phone's alarm tone, a voice says
+1. **Screen off, Autobahn swept away.** A timer for two minutes rings within a second or two with the phone's alarm tone, a voice says
    which one, and the notification has Stop and 2 more minutes. Leave it: it stops after two minutes and leaves a notification. On
    Android 17 look in `adb logcat` for `AudioHardening`: no line may name Autobahn.
-2. **The same after an hour asleep** (`adb shell dumpsys deviceidle force-idle`), and with the phone on silent.
+2. **After an hour asleep** (`adb shell dumpsys deviceidle force-idle`), and with the phone on silent.
 3. **Restart the phone** with a timer and a timed reminder waiting. Unlock it once. What passed meanwhile is told as late, the rest comes on
    time. Then change the time zone and the clock: a timer keeps its length, "at five" stays at five.
-4. **Car, phone locked in a pocket.** A timer and "remind me when I park" are heard from the car's speakers and nothing from the phone. The panel
-   on the car display answers to touch and to the knob, and the first turn of the knob only lights a button. Pressing Talk ends the ringing.
-   "Stop", "done" and "later" work by voice.
+4. **In the car** the panel answers to touch and to the knob, and the first turn of the knob only lights a button. Pressing Talk ends the ringing. "Stop", "done" and "later" work by voice.
 5. **During a call and with music:** nothing rings into the call, and it comes right after. Music goes quieter and comes back.
 6. **"Wake me at seven"** with Google's, Samsung's and another clock app: is the alarm there, and does the reply say that it is? With an earlier
    alarm set, it should say that it can't see.
 7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Timers and lists offers it.
 8. **An alarm tone from a removed file or card,** and no offline voice installed: the other of the two is still heard.
+
+### The phone and Autobahn
+
+1. **Volume,** on Android 16 and 17, on the phone, in a car with music over Bluetooth, and with the phone locked: "volume to half", "mute", "unmute". Does the car follow the phone's volume or keep its own? What is said must match what is
+   heard. With the phone muted, Autobahn's voice in the car is as loud as before.
+2. **Do Not Disturb** on and off, also when the phone's own switch or a schedule turned it on. The flashlight, with the phone locked. "Brighter" on the phone, then move Android's own slider: that one must win.
+3. **"Only calls for this drive",** then have a message, an alarm and a call come in. Disconnect: messages come up again.
+4. **"Exit"** on a cable and without one. Does its last word come through?
+
+### Provider, cost and recordings
+
+1. **With your own key:** streaming on and off, a wrong key (the sentence for it is shown and said), a model without tool support, Stop during a streamed reply, airplane mode during a turn, **Test tool calling**.
+2. **Cleartext only to loopback.** In a debug build, `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (or with `adb reverse tcp:<port> tcp:<port>`) passes the test, and `http://10.0.2.2/...` is refused.
+   A release build refuses any `http://` address with "This version of Autobahn refuses plain http addresses."
+3. **Cost and time:** see [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
+4. **Record what happens** for ten minutes, with an app it operates. Touch that app while it works. Then `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did
+   itself counts as one. Say a made-up password and open a page to pay on: neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the
+   middle of a turn: the file ends there and can be read.
 
 ## Android without App windows
 
