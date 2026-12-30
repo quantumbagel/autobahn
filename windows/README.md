@@ -201,7 +201,7 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `key` | one edge of a key that moves or presses focus: Tab, the directions, their centre, Enter, with or without Shift (protocol 6) | as `touch` |
 | `openLink` | a place or a route to the map app the pane was opened for, on the pane's display (protocol 6) | `IActivityTaskManager` start on the display, as `openPane` |
 | `moveTask` | top task of one pane onto another pane's display | `IActivityTaskManager.moveRootTaskToDisplay` (`MANAGE_ACTIVITY_TASKS`) |
-| `allowWhileLocked` | lets the apps in the car's windows go on behind the phone's lock, or takes that back (protocol 7); see [below](#while-the-phone-is-locked) | `VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED` (`ADD_ALWAYS_UNLOCKED_DISPLAY`); `IDisplayManager.requestDisplayPower` (`MANAGE_DISPLAYS`); `/dev/uhid`; `IInputManager.addUniqueIdAssociationByPort` (`ASSOCIATE_INPUT_DEVICE_TO_DISPLAY`); `dumpsys trust`, `display`, `SurfaceFlinger` (`DUMP`) |
+| `carConnected` | tells of a connected car, or that it is gone, with what the person lets it do behind the phone's lock (`CarMay`, protocol 8); see [below](#while-the-phone-is-locked) | `VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED` (`ADD_ALWAYS_UNLOCKED_DISPLAY`); `IDisplayManager.requestDisplayPower` (`MANAGE_DISPLAYS`); `/dev/uhid`; `IInputManager.addUniqueIdAssociationByPort` (`ASSOCIATE_INPUT_DEVICE_TO_DISPLAY`); `dumpsys trust`, `display`, `SurfaceFlinger` (`DUMP`) |
 | `reconnectAccessibility` | connects Autobahn's own accessibility service again, which Android left half connected after an update (protocol 8): takes its entry out of the list and puts it back, once at most (`ServiceRepair`) | `settings put secure enabled_accessibility_services` (`WRITE_SECURE_SETTINGS`); `dumpsys accessibility` |
 | `closePane` | removes the pane's tasks, then its display | `IActivityTaskManager.removeTask`; display flag `DESTROY_CONTENT_ON_REMOVAL` |
 | `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
@@ -241,7 +241,7 @@ flag stays, and the companion evicts foreign tasks instead (above).
 
 **Events** (`IWindowsHostEvents.aidl`, one-way) carry pane id and generation: attached, launched, top, resized, suspended,
 resumed, task moved, error, closed, first touch, input declined (protocol 3), picture (protocol 4); plus "companion exiting",
-"companion ready" and what became of `allowWhileLocked` (protocol 7). "Attached" comes again when a pane changes its display. "Top" also says whether the app's window takes touches yet and why not. The app drops events of any
+"companion ready" and what the companion made of `carConnected` (`WhileLocked` and `LockBar`, with the number of the call; protocol 8). "Attached" comes again when a pane changes its display. "Top" also says whether the app's window takes touches yet and why not. The app drops events of any
 generation other than the pane's current attempt. On the wire, the app's generation `g` is sent as `2g` (first attempt) and
 `2g + 1` (its one automatic retry), so a retry is newer to the companion and `g + 1` is newer than both. The app's API only
 ever shows `g`.
@@ -575,36 +575,51 @@ Apps in panes neither draw nor take touches then. That follows from the display 
 `:app`) shows "Unlock your phone" in the car display's windows meanwhile, and doesn't count an app that only went out of sight as
 closed. When you unlock the phone, it retries the panes that failed meanwhile, and after 3 s those whose app hasn't come back.
 
-**In the car they may go on.** `WindowHost.allowWhileLocked(name)` says that the person allows it and that a car shows this app's
-own display called `name`. Null takes it back, at once. It is about panes composed with `AppPane(onCar = true)`. The companion decides
-(`LockRule`), and `WindowHost.whileLocked` says how:
+**In the car they may go on.** `WindowHost.carConnected(display, may)` tells of every connected car: the name of this app's own display that is its picture, and what
+the person lets it do (`CarMay`: stop with the lock, go on once the phone was unlocked, or go on). Null says that it is gone, and ends it at once. It is about panes
+composed with `AppPane(onCar = true)`. The companion decides (`LockRule`) and answers every call by its number. `WindowHost.lockWord` has the answer about the latest one, or null
+until it comes. Besides what becomes of the apps, it says what keeps the phone closed beyond its lock (`LockBar`): Lockdown and the like, another user, or an
+Android that doesn't say. Autobahn closes the whole car with the first two, also one whose apps were to stop anyway.
 
 | `WhileLocked` | When |
 | --- | --- |
-| `OFF` | Not asked for, or taken back |
+| `OFF` | No car, or one whose apps stop with the lock |
 | `UNSUPPORTED` | Capability `WHILE_LOCKED` is missing: Android before 15, or one that made no such display in a trial when the companion started |
 | `NO_CAR` | `dumpsys display` has no virtual display of that name, of this package and uid |
-| `UNLOCK_FIRST` | The phone wasn't open since the call, or the display was gone for more than a minute; Android asks for more than a lock does (`dumpsys trust`, `strongAuthRequired`); another user is in front; or none of that can be read |
+| `UNLOCK_FIRST` | There is a `LockBar` (`dumpsys trust`, `strongAuthRequired`), or was since the phone was last open. If the car needs an unlock first, also: the phone wasn't open since the call, or the display was gone for more than a minute. One missing answer of Android's is bridged for 3 s |
 | `ON` | Otherwise |
 
-It looks once a second, and at once when the phone locks or opens. The [reasons](../DECISIONS.md#4-locked-phones) and
+It looks once a second, and at once when the phone locks or opens or the car display appears. The [reasons](../DECISIONS.md#4-locked-phones) and
 [what it protects against](../docs/PRIVACY_AND_SECURITY.md#apps-in-the-car-while-your-phone-is-locked) are elsewhere. How it works:
 
 - **Two kinds of display.** A display stays what it was made as, so the companion makes one of the other kind, moves the pane's tasks there
   (`moveRootTaskToDisplay`), gives it the pane's surface and releases the old one. The app keeps its task and its state. That
-  happens when a pane comes to the car or leaves it, when the answer changes, and when a denied surface is on top of a locked phone's pane.
+  happens when a pane comes to the car or leaves it, and when the answer changes.
 - **The surface goes over only once the old display draws nowhere** (`Platform.awaitUndrawn`, from the compositor's list). Handed over
   earlier, the pane now and then stayed black for good. Never test a surface with a producer of your own: that hung the compositor, and
   with it Android, for a minute.
 - **The phone's screen goes off.** Android 17 has every virtual display that others can see share the phone's power, whatever
   `OWN_DISPLAY_GROUP` says, and lays a black layer over each. So the pane's picture stands still, and once its display is off it gets a
-  new one. A display made while the phone sleeps has no such layer and stays on after `requestDisplayPower`. On the emulator two windows were
+  new one. A display made while the phone sleeps stays on after `requestDisplayPower`, and has no such layer if it gets its surface only after
+  Android switched it off once (`Platform.stayOn`). Earlier, both windows stayed black until the phone woke, five times in five on one path. The
+  companion looks for the layer for 3 s more and replaces a display that has it. On the emulator two windows were
   ready 0.1 and 0.3 s after that.
 - **Touches while the screen is off.** Android drops injected touches for a sleeping display, but not those of an input device that belongs to
   one that is on. `PaneTouchscreen` is such a device, a multi-touch HID one through `/dev/uhid`, tied to the pane's display. It doesn't wake the
   phone. Whether a window took a touch can't be seen, so the counts take it as delivered. Keys are injected as always.
 - **The keyboard** must be sure to open in the pane. Without the local keyboard policy the pane stays behind the lock.
+- **No ordinary display is made behind the lock** (`CompanionServer.hold`). Android puts its lock screen on such a display. A pane that may not go on any more keeps the
+  display it has, without its surface, and takes no input. It gets an ordinary display once the phone is open, or is closed after 3 s if the car may not be used any
+  more. `openPane` refuses a pane behind the lock that isn't to go on.
 - What can't be moved to an ordinary display when it has to be is closed.
+- **Displays go one at a time** (`DisplayPace`), and only once nothing has happened to any display for 0.15 s and none was made for a second. Our own changes to displays then wait
+  a moment. Android 17's SystemUI misses that a display went away if another comes, goes or changes in the same few milliseconds, and never forgets it then. When the phone
+  locks it makes a lock screen for every display it knows. One for a display that is gone lands on the phone's own screen, over the real one, and takes every touch:
+  two clocks, and no swipe opens the PIN screen. **Restarting the phone cures that**; screen off and on doesn't. It happened when panes changed their display, never in a
+  build where they didn't. It can still happen, when SystemUI is busy enough: 1 in 405 displays on the emulator. So Autobahn has apps go on behind the lock only if the person turns
+  that on. SystemUI also crashed over displays that were gone after 6 to 20 ms.
+  [How it was found and measured](../docs/evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened).
+  After 10 s without stillness a display goes anyway, and if the companion is killed all of them go at once.
 
 The interface calls the companion "the helper"; code and logs keep the name. App icons and names come from the package manager,
 read off the main thread because it hits the disk, and cached for the last 32 packages (`IdentityCache`; an app that isn't

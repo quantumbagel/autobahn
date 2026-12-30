@@ -74,6 +74,8 @@ internal class BannerAccess(private val context: Context) {
             unlocked = !guard.isKeyguardLocked && !guard.isDeviceLocked &&
                     context.getSystemService(PowerManager::class.java)?.isInteractive == true,
             carSession = homeBanners.carSession,
+            // The phone's own screen shows none of it meanwhile: it is dark, or shows its lock.
+            carGoesOn = homeBanners.carGoesOn && preferences.getBoolean(ON_CAR_LOCKED, true),
         )
     }
 

@@ -100,6 +100,10 @@ internal object TouchDiagnostics {
         return null
     }
 
+    /** Whether Android's own black layer lies on [displayId], which it draws over a display whose power goes off. */
+    fun isBlack(inputDump: String, displayId: Int): Boolean =
+        windowLines(inputDump.lines()).any { it.displayId == displayId && it.name.startsWith("ColorFade") }
+
     /** `[l,t][r,b]` of an [Input.appWindow] text, or null. */
     fun frameOf(appWindow: String?): String? = appWindow?.let { FRAME.find(it)?.value }
 

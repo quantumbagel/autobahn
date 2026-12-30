@@ -408,6 +408,9 @@ cleared when the next attempt starts, so it always describes the car of the late
 identity means the car said nothing. `:link` fills an identity part the top level leaves out from the head-unit info
 block (field 17, never its vehicle id), so a unit that fills only that block is identified too.
 
+`ProjectionState.carMarks` has what else tells a car from another: the fingerprint of the certificate it proved to hold the key of, the Bluetooth
+address it states and, over wireless, the paired device. `:app` uses them to [know a car again](../docs/PRIVACY_AND_SECURITY.md#apps-in-the-car-while-your-phone-is-locked).
+
 `carKey()` builds a stable key for per-car settings from the non-null make, model, year and head-unit make and model
 (trimmed, lower-cased, white space collapsed, delimiters and control characters removed, each part cut at 64
 characters): `car:make=acme;model=roadster;year=2026`, or null when none is present. Software build and version and the

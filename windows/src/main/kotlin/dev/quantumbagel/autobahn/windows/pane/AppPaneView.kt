@@ -88,7 +88,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** Handovers, ignored misuse and automatic retries that concern this view ([PaneNotice]). */
     var onNotice: ((PaneNotice) -> Unit)? = null
 
-    /** This view is part of the car's picture, so [WindowHost.allowWhileLocked] is about its app too. Set before [bind]. */
+    /** This view is part of the car's picture, so [WindowHost.carConnected] is about its app too. Set before [bind]. */
     var onCar: Boolean = false
 
     private val gate = InteractionGate()

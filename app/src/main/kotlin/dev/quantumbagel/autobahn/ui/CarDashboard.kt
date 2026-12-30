@@ -63,6 +63,8 @@ import kotlinx.coroutines.delay
  * [OnDisplay] intent, so it is hit-tested and planned on the car's profile. What appears over the windows (a page, a
  * question, a notice) is sized for the car ([DashSurface.CAR]) and stays beside the edge. Anything that
  * needs typing or the phone's settings says to use the phone. Composed by `:car` inside its presentation.
+ *
+ * Until this car may be used it isn't there ([CarLocked]), and with it no car display for the rest of the app.
  */
 @Composable
 fun CarDashboard(container: AppContainer) {
@@ -71,6 +73,8 @@ fun CarDashboard(container: AppContainer) {
         Box(Modifier.fillMaxSize().background(Color.Black))
         return
     }
+    val now by container.carWhileLocked.state.collectAsState()
+    if (now.open != true) return CarLocked(now)
     val name = stringResource(R.string.profile_car_screen)
     // The car said where its driver sits before it asked for a picture.
     val profile = remember(format, name) {

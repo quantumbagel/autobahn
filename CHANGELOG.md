@@ -110,9 +110,13 @@ Nothing has been released yet. The first version will be 0.1.0.
   them. Only a recognizer on your phone gets that list.
 - Choose the language you speak in Settings, Assistant, Voice, if it isn't your phone's.
 - Interrupt a reply, and the assistant knows how far you heard it. "Go on" goes on from there.
-- **Use apps in the car while your phone is locked,** if you allow it. Autobahn asks once, when you set up your car, and there is a switch
-  in Settings, Car display. Your phone stays locked. Unlock it once each time you connect; after that maps, music and your other apps
-  go on in the car, also with the phone's screen off. Anyone in the car can use them, too. Needs Android 15 or later.
+- **Allow a car while your phone is locked,** as with CarPlay. Autobahn asks once for each car. After a yes, the dashboard, the assistant, messages and calls work there as soon
+  as you connect, without unlocking. Anyone in the car can use them, too. A new car shows nothing until you unlock your phone once. Each car has its switch in
+  Settings, Car display, and one to unlock your phone each time you connect.
+- **Apps stay open there only if you turn that on,** with one more switch on the same page (Android 15 or later). It's off at first because it can jam Android's lock screen: you see two
+  clocks and can't swipe up to enter your PIN. That became rare in our tests, but we couldn't rule it out. If it happens, restart your phone.
+- Android's own interface no longer crashes now and then when a car is unplugged while the phone is locked, and windows in the car no longer
+  stay black when the phone goes dark soon after you unlocked it.
 - "Take me home" opens a map in the car by itself then, if none is open. No route starts unseen on a locked phone any more.
 - With the phone locked, the assistant answers at once and says what to do: it places the window and tells you to unlock your phone to see the
   app. It starts no route and uses no app until then, and says that too.

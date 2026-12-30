@@ -230,8 +230,22 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     // ---------------------------------------------------------------------------------------------- displays
 
     fun createDisplay(name: String, width: Int, height: Int, dpi: Int, surface: Surface?): VirtualDisplay =
-        displays.createVirtualDisplay(name, width, height, dpi, surface, displayFlags)
-            ?: throw IllegalStateException("createVirtualDisplay returned null")
+        make(name, width, height, dpi, surface, displayFlags) ?: throw IllegalStateException("createVirtualDisplay returned null")
+
+    private fun make(name: String, width: Int, height: Int, dpi: Int, surface: Surface?, flags: Int): VirtualDisplay? =
+        PACE.change(new = true) { displays.createVirtualDisplay(name, width, height, dpi, surface, flags) }
+
+    /** Changes a display that is there, such as its size or surface: never in the moment in which another goes. */
+    fun change(change: () -> Unit) = PACE.change { change() }
+
+    /** Ends [display]. It shows nothing any more at once, and is gone when [DisplayPace] allows it. */
+    fun release(display: VirtualDisplay) {
+        display.surface = null
+        PACE.end(display::release)
+    }
+
+    /** Waits until each of them is gone, for a moment at most. */
+    fun awaitReleased() = PACE.awaitAllGone(ALL_GONE_MS)
 
     /**
      * The same, for apps that go on behind the phone's lock. Null when Android didn't make it one of those. Android 17 turns
@@ -239,10 +253,10 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
      * phone sleeps goes off too, a moment later, but without that layer, and stays on once it is turned on again ([keepOn]).
      */
     fun createWhileLocked(name: String, width: Int, height: Int, dpi: Int, surface: Surface?): VirtualDisplay? {
-        val display = displays.createVirtualDisplay(name, width, height, dpi, surface, whileLockedFlags ?: return null) ?: return null
+        val display = make(name, width, height, dpi, surface, whileLockedFlags ?: return null) ?: return null
         // Android drops the flag without a word where its rules for such displays aren't met.
         if (display.display.flags and FLAG_ALWAYS_UNLOCKED == 0) {
-            display.release()
+            release(display)
             return null
         }
         if (!isAwake()) stayOn(display)
@@ -250,17 +264,23 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     }
 
     /**
-     * Turns the new [display] on until it stays so: Android turns it off once more some 30 to 60 ms after it was made. An app that
-     * comes before that is stopped for five seconds. Its state doesn't tell, since a display without a surface always says off.
+     * Turns the new [display] on until it stays so: Android turns it off once more, mostly 30 to 60 ms after it was made, and later when it is
+     * busy. An app that comes before that is stopped for five seconds, and a surface that does gets Android's black layer for as long as the phone
+     * sleeps: it takes a picture of the display for that, which fails without a surface. So this waits for that one time ([turnedOff]).
+     * Its state doesn't tell, since a display without a surface always says off.
      */
     private fun stayOn(display: VirtualDisplay) {
         val begun = SystemClock.uptimeMillis()
         var changedAt = begun
+        var turnedOff = -1
         while (true) {
             val changed = turnOn(display)
             val now = SystemClock.uptimeMillis()
-            if (changed) changedAt = now
-            if (now - changedAt >= STAYS_MS || now - begun > STAYS_WAIT_MS) return
+            if (changed) {
+                changedAt = now
+                turnedOff++
+            }
+            if (now - changedAt >= STAYS_MS && turnedOff > 0 || now - begun > STAYS_WAIT_MS || isAwake()) return
             SystemClock.sleep(STAYS_LOOK_MS)
         }
     }
@@ -324,7 +344,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         tieInput == null || untieInput == null -> "IInputManager.addUniqueIdAssociation: not found on API $sdk"
         else -> try {
             val display = createWhileLocked("autobahn-trial", TRIAL_PX, TRIAL_PX, TRIAL_DPI, null)
-            display?.release()
+            display?.let(::release)
             if (display != null) open().close()
             if (display == null) "Android made no display that stays unlocked" else null
         } catch (e: Exception) {
@@ -346,6 +366,9 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     } catch (_: Exception) {
         true
     }
+
+    /** The same for what must not be refused on a phone that can't say. */
+    fun surelyLocked(): Boolean = keyguardLocked != null && isLocked()
 
     /** `dumpsys trust` and `dumpsys display`, read as this (shell) process for [LockRule]; null when they can't be. */
     fun dumpsysTrust(): String? = dumpOrNull("trust")
@@ -381,11 +404,15 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         }
     }
 
-    /** Tells [changed] of every display that changes, its power above all. */
+    /** Tells [changed] of every display that comes, goes or changes, its power above all. */
     fun watchDisplays(changed: () -> Unit) = displays.registerDisplayListener(object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) = Unit
-        override fun onDisplayRemoved(displayId: Int) = changed()
-        override fun onDisplayChanged(displayId: Int) = changed()
+        override fun onDisplayAdded(displayId: Int) = heard()
+        override fun onDisplayRemoved(displayId: Int) = heard()
+        override fun onDisplayChanged(displayId: Int) = heard()
+        private fun heard() {
+            PACE.stirred()
+            changed()
+        }
     }, Handler(Looper.getMainLooper()))
 
     /**
@@ -889,9 +916,15 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         private const val UNDRAWN_WAIT_MS = 500L
         private const val STAYS_MS = 80L
         private const val STAYS_LOOK_MS = 20L
-        private const val STAYS_WAIT_MS = 500L
+        private const val STAYS_WAIT_MS = 1_000L
         private const val TRIAL_PX = 64
         private const val ENABLED_SERVICES = "enabled_accessibility_services"
+
+        /** Here, because the trial at the start needs it before the instance is complete. */
+        private val PACE = DisplayPace(SystemClock::uptimeMillis, Thread::sleep) { ms, then ->
+            WATCHDOG.schedule(then, ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        private const val ALL_GONE_MS = 5_000L
         private const val TRIAL_DPI = 160
 
         fun create(): Platform = Platform(shellContext())

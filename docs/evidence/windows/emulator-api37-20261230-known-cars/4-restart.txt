@@ -1,0 +1,14 @@
+== 1. before the first unlock
+strongAuthRequired=0x1
+the car's start answered: ''
+Autobahn does not run
+== 2. unlocked once, the companion started, locked and dark
+autobahn-appwin: running until the phone
+deviceLocked=1 mWakefulness=Asleep 
+== 3. the car, behind the lock
+desk:starting
+car picture after 2 looks
+deviceLocked=1 mWakefulness=Asleep 
+15:00:18.916 display 7 resumed pid 2390 count 3 restored false cfg 0 task 114 embeddable
+15:00:13.317 I/AutobahnWindows( 2294): apps in the car's windows while the phone is locked: ON
+desk:stopped

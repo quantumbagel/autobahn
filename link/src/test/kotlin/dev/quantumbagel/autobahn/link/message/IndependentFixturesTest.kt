@@ -59,6 +59,7 @@ class IndependentFixturesTest {
         assertEquals(AudioConfig(16_000, 16, 1), sdr.microphone!!.mediaSource!!.audioConfig)
         assertEquals(listOf(1, 3, 5, 7, 8, 10, 13, 15, 17), sdr.sensors!!.sensorSource!!.sensorTypes)
         assertTrue("unused services keep their fields", sdr.services.first { it.id == 41 }.otherFields.size > 0)
+        assertEquals("02:00:00:00:00:01", sdr.bluetoothAddress)
 
         val idn = sdr.identity
         assertEquals("Testmark", idn.make)

@@ -9,7 +9,8 @@ object Wire {
     /**
      * Bumped whenever the AIDL interfaces or a key below change meaning. 6 has both what two development builds each
      * called 5: keys into an app, and places and routes for a map app. 7: apps in the car's windows behind the phone's lock.
-     * 8: the accessibility service is connected again after an update.
+     * 8: every connected car is told, with what the person lets it do, and answered by its number; the accessibility service is
+     * connected again after an update.
      */
     const val PROTOCOL = 8
 
@@ -204,9 +205,19 @@ object Wire {
     }
 }
 
+/** What the person lets the connected car do while the phone is locked. Names travel in `carConnected` (protocol 8). */
+enum class CarMay {
+    /** Its apps stop with the lock. */
+    STOP_WITH_THE_LOCK,
+
+    /** They go on, from the first time the phone is open after the car connected. */
+    GO_ON_ONCE_UNLOCKED,
+    GO_ON,
+}
+
 /** Whether the apps in the car's windows go on while the phone is locked. Names travel in `onWhileLocked` (protocol 7). */
 enum class WhileLocked {
-    /** Autobahn didn't ask for it, or took it back. */
+    /** They are not to, or no car is connected. */
     OFF,
     ON,
 
@@ -216,8 +227,22 @@ enum class WhileLocked {
     /** Autobahn has no car display. */
     NO_CAR,
 
-    /** The phone has to be unlocked first: it wasn't yet since the car connected, or Android asks for more than a lock does. */
+    /** The phone has to be unlocked first: it wasn't yet since the car connected, or [LockBar] says why. */
     UNLOCK_FIRST,
+}
+
+/** What else than its lock keeps the phone closed, whatever the car may do. Names travel in `onWhileLocked` (protocol 8). */
+enum class LockBar {
+    NONE,
+
+    /** Android wants the credential for a reason of its own (Lockdown, a restart, a remote lock, ...), and the phone wasn't opened since. */
+    MORE_THAN_A_LOCK,
+
+    /** Another person's user is in front. */
+    OTHER_USER,
+
+    /** This Android doesn't say. */
+    UNREADABLE,
 }
 
 /** What a companion can do on this device. Names travel in the hello as strings. */

@@ -110,6 +110,10 @@ internal class BannerSlot(
             if (!value) hushed.clear()
         }
 
+    /** The person allowed that car while the phone is locked, and its apps go on: alerts can be opened and answered there too. */
+    @Volatile
+    var carGoesOn = false
+
     /** Conversations and notifications that show no banner until the car is gone. */
     private val hushed = HashSet<String>()
 

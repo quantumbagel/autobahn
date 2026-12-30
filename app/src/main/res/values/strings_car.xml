@@ -39,14 +39,35 @@
     <string name="car_mode_off_detail">Autobahn won’t connect when you plug in your phone.</string>
     <string name="car_mode_turn_on">Use on my car display</string>
 
-    <!-- Apps in the car's windows while the phone is locked: asked once, then a switch -->
-    <string name="car_locked_question">Use apps in the car while your phone is locked?</string>
-    <string name="car_locked_setting">Use apps while your phone is locked</string>
-    <string name="car_locked_means">Maps, music and all your other apps stay usable on your car display. Anyone else in the car can use them too, including your messages and accounts.</string>
-    <string name="car_locked_once">Your phone itself stays locked. Unlock it once each time you connect to your car.</string>
+    <!-- Whether a car may be used while the phone is locked: asked once per car, then a switch on its row -->
+    <string name="car_locked_question">Allow this car while your phone is locked?</string>
+    <string name="car_locked_means">Apps, the assistant, messages and calls then work in the car without unlocking your phone. Anyone in the car can use them.</string>
+    <!-- The same on a phone whose Android stops apps with the lock: 12 to 14 -->
+    <string name="car_locked_means_without_apps">The assistant, messages and calls then work in the car without unlocking your phone. Apps still stop while it\'s locked. Anyone in the car can use them.</string>
+    <string name="car_locked_after_no">Not allowed. Unlock your phone once each time you connect, and this car works.</string>
+    <!-- In the car setup -->
+    <string name="car_locked_first">When a car connects for the first time, unlock your phone once. Autobahn then asks if that car can be used while your phone is locked.</string>
     <string name="car_locked_allow">Allow</string>
     <string name="car_locked_deny">Don\'t allow</string>
-    <string name="car_locked_unsupported">While your phone is locked, apps stop on your car display. This phone\'s Android can\'t change that.</string>
+    <!-- The notification with that question, while Autobahn isn't in front -->
+    <string name="car_locked_question_open">Tap to answer.</string>
+    <string name="car_locked_setting">Allow this car while your phone is locked</string>
+    <string name="car_locked_detail">Anyone in the car can then use your apps, messages and calls.</string>
+    <string name="car_locked_detail_without_apps">Anyone in the car can then use your messages and calls. Apps still stop while it\'s locked.</string>
+    <string name="car_locked_detail_off">Unlock your phone once each time you connect. Apps stop while it\'s locked.</string>
+    <string name="car_locked_each">Unlock your phone each time you connect</string>
+    <!-- One switch for all allowed cars. It names what can go wrong, because it is off for that. -->
+    <string name="car_locked_apps">Keep apps open in the car while your phone is locked</string>
+    <string name="car_locked_apps_detail">In cars you allowed. It\'s off at first because it can jam Android\'s lock screen: you see two clocks and can\'t swipe up to enter your PIN until you restart your phone. That\'s rare.</string>
+    <string name="car_locked_unproven">This car has no certificate to know it by, so this stays on.</string>
+    <string name="car_locked_nameless">This car says nothing to know it by. Unlock your phone each time you connect.</string>
+    <!-- Two cars with the same name. %1$s: date and time -->
+    <string name="car_locked_last_used">Last connected %1$s</string>
+    <!-- The car display while it can't be used yet, under "Unlock your phone" -->
+    <string name="car_locked_then_asks">Autobahn then asks on your phone if this car can be used while it\'s locked.</string>
+    <string name="car_locked_each_connection">This car needs that once each time you connect.</string>
+    <string name="car_locked_not_allowed">This car isn\'t allowed while your phone is locked.</string>
+    <string name="car_locked_android">Android wants your PIN before this car can be used.</string>
 
     <!-- Manual wireless setup -->
     <string name="car_source_wireless">Wireless</string>

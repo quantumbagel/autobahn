@@ -53,8 +53,6 @@ data class WindowSituation(
     val onPhone: Boolean = true,
     /** The phone's own lock, behind which the car's windows may go on. */
     val phone: PhoneLock = lock,
-    /** They will, from the next time the phone is unlocked on. */
-    val afterUnlock: Boolean = false,
 )
 
 /**
@@ -71,7 +69,6 @@ object WindowCovers {
         // is unlocked they are tried again without being asked, so there is no button.
         render.show == AppPaneShow.LIVE && !now.onPhone && now.lock != PhoneLock.OPEN -> WindowCover(
             if (now.lock == PhoneLock.LOCKED) R.string.window_phone_locked else R.string.window_phone_asleep,
-            detail = R.string.window_phone_locked_then.takeIf { now.afterUnlock },
         )
 
         // What the app shows or asks there is only for the person at the phone, and its own screen can't be seen now either.

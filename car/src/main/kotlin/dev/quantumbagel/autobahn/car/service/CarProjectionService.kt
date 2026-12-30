@@ -77,6 +77,10 @@ class CarProjectionService : Service() {
 
     /** The wireless car whose picture is not up yet; remembered as a known car once it is. */
     private var unproven: PairedCar? = null
+
+    /** Whom the wireless connection was set up with; null over a cable. */
+    @Volatile
+    private var pairedWith: String? = null
     private var setupStartedAt = 0L
     private val wake by lazy { WakeHold(this) }
 
@@ -231,6 +235,7 @@ class CarProjectionService : Service() {
         ) { timeout -> wirelessAttempt(app, car, timeout) }
         wireless = connection
         unproven = car
+        pairedWith = car.address
         setupStartedAt = System.currentTimeMillis()
         wake.acquire(SETUP)
         setup = scope.launch {
@@ -275,6 +280,7 @@ class CarProjectionService : Service() {
         if (host == null) recordSetup(connection, failure, problem)
         wireless = null
         unproven = null
+        pairedWith = null
         setup?.cancel()
         setup = null
         connection.close()
@@ -351,6 +357,7 @@ class CarProjectionService : Service() {
             lifecycle = SurfaceLifecycle { CarProjection.publishSurface(it) },
             history = ConnectionHistory.of(this),
             setup = { wireless?.facts },
+            paired = { pairedWith },
         )
         host = h
         CarProjection.attach(h)

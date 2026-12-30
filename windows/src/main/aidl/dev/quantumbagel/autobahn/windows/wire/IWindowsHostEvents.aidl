@@ -17,6 +17,9 @@ oneway interface IWindowsHostEvents {
      */
     void onCompanionReady();
 
-    /** What became of allowWhileLocked, each time that changes: the name of a WhileLocked (protocol 7). */
-    void onWhileLocked(String state);
+    /**
+     * What the companion made of carConnected number [call], and again each time that changes: the name of a WhileLocked, and of the
+     * LockBar that keeps the phone closed beyond its lock (protocol 8).
+     */
+    void onWhileLocked(String state, String bar, int call);
 }

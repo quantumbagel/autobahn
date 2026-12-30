@@ -29,6 +29,8 @@ import dev.quantumbagel.autobahn.windows.pane.WireGeneration
 import dev.quantumbagel.autobahn.windows.wire.Capability
 import dev.quantumbagel.autobahn.windows.wire.IWindowsCompanion
 import dev.quantumbagel.autobahn.windows.wire.IWindowsHostEvents
+import dev.quantumbagel.autobahn.windows.wire.CarMay
+import dev.quantumbagel.autobahn.windows.wire.LockBar
 import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import dev.quantumbagel.autobahn.windows.wire.Wire
 import kotlinx.coroutines.channels.BufferOverflow
@@ -219,34 +221,54 @@ class WindowHost private constructor(private val appContext: Context) {
         false
     }
 
+    /** The companion's word about the connected car: whether its windows' apps go on, and what keeps the phone closed beyond its lock. */
+    data class LockWord(val state: WhileLocked, val bar: LockBar)
+
+    private val word = MutableStateFlow<LockWord?>(null)
+
+    /** The latest one about the car of the last [carConnected]. Null: no companion, no car, or it hasn't answered yet. */
+    val lockWord: StateFlow<LockWord?> = word.asStateFlow()
+
     private val lockState = MutableStateFlow(WhileLocked.OFF)
 
-    /** Whether the apps in the car's windows go on while the phone is locked: what the companion made of [allowWhileLocked]. */
+    /** Whether the apps in the car's windows go on while the phone is locked: [LockWord.state] while there is one. */
     val whileLocked: StateFlow<WhileLocked> = lockState.asStateFlow()
 
+    /** A connected car: its display by name, what the person lets it do, and the number of this word to the companion. */
+    private data class Car(val display: String, val may: CarMay, val call: Int)
+
     @Volatile
-    private var carDisplay: String? = null
+    private var car: Car? = null
+    private val calls = java.util.concurrent.atomic.AtomicInteger()
 
     /**
-     * The person lets the apps in the car's windows go on while the phone is locked, and a car is connected whose picture
-     * is this app's own display named [carDisplay]; null ends that. It holds for panes shown with `onCar`, from the first
-     * time the phone is open after this call. The companion decides and [whileLocked] says so. Any thread.
+     * A car is connected whose picture is this app's own display named [display], and [may] is what the person lets it do while the
+     * phone is locked. Null: no car is, any more. It holds for panes shown with `onCar`. The companion decides, and [lockWord] says so. Any thread.
      */
-    fun allowWhileLocked(carDisplay: String?) {
-        this.carDisplay = carDisplay
-        if (carDisplay == null) lockState.value = WhileLocked.OFF
-        tellCarDisplay(carDisplay)
+    fun carConnected(display: String?, may: CarMay = CarMay.STOP_WITH_THE_LOCK) {
+        val next = display?.let { Car(it, may, calls.incrementAndGet()) }
+        synchronized(word) {
+            // The same car, of which the person changed their mind, stays as it is until the companion answers.
+            if (next == null || car == null) say(null)
+            car = next
+        }
+        tell(next)
     }
 
-    /** Each call is told by itself: null in between two cars is what makes the second one wait for the phone to be opened. */
-    private fun tellCarDisplay(name: String?) = worker.execute {
+    private fun say(next: LockWord?) {
+        word.value = next
+        lockState.value = next?.state ?: WhileLocked.OFF
+    }
+
+    /** Each call is told by itself: null in between two cars is what makes the second one start from nothing. */
+    private fun tell(car: Car?) = worker.execute {
         try {
-            companion?.allowWhileLocked(name)
+            companion?.carConnected(car?.display, car?.may?.name, car?.call ?: 0)
         } catch (e: RemoteException) {
-            Log.w(TAG, "allow while locked: $e")
+            Log.w(TAG, "car connected: $e")
         } catch (e: RuntimeException) {
             // Its gate isn't open yet: told again once it is.
-            Log.w(TAG, "allow while locked: $e")
+            Log.w(TAG, "car connected: $e")
         }
     }
 
@@ -377,7 +399,7 @@ class WindowHost private constructor(private val appContext: Context) {
             pendingOn?.also { pendingOn = null }
         } ?: return
         state.value = on
-        carDisplay?.let(::tellCarDisplay)
+        car?.let(::tell)
         Log.i(TAG, "companion ${on.companionVersion} connected (pid $companionPid, $how): ${on.capabilities}")
     }
 
@@ -427,7 +449,7 @@ class WindowHost private constructor(private val appContext: Context) {
         companion = null
         pendingOn = null
         companionPid = -1
-        lockState.value = WhileLocked.OFF
+        synchronized(word) { say(null) }
         state.value = next
         main.post { for (s in sessions.values.toList()) s.companionGone(paneReason) }
     }
@@ -455,10 +477,13 @@ class WindowHost private constructor(private val appContext: Context) {
             companionReady(c, "ready")
         }
 
-        override fun onWhileLocked(state: String?) {
-            val said = WhileLocked.entries.firstOrNull { it.name == state } ?: WhileLocked.OFF
-            // A late word about what was taken back meanwhile.
-            lockState.value = if (carDisplay == null) WhileLocked.OFF else said
+        override fun onWhileLocked(state: String?, bar: String?, call: Int) {
+            val said = LockWord(
+                WhileLocked.entries.firstOrNull { it.name == state } ?: WhileLocked.OFF,
+                LockBar.entries.firstOrNull { it.name == bar } ?: LockBar.UNREADABLE,
+            )
+            // A late one is about a car that is gone, or about what it may do no more.
+            synchronized(word) { if (car?.call == call) say(said) }
         }
 
         override fun onCompanionExiting(reason: String?) {

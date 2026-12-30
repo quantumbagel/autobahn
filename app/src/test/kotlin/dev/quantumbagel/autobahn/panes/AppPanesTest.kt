@@ -549,14 +549,10 @@ class AppPanesTest {
             clock, music.packageName, "Music", AppPaneContext(mapOf(clock to fakeSlot()), modeOn = true, liveHere = true), true,
         )
         val on = dev.quantumbagel.autobahn.windows.ModeState.On("1", emptySet())
-        fun says(r: AppPaneRender, goesOn: Boolean, afterUnlock: Boolean = false) = WindowCovers.of(
-            r, WindowSituation(
-                on, lock = if (goesOn) PhoneLock.OPEN else PhoneLock.LOCKED, onPhone = false, phone = PhoneLock.LOCKED, afterUnlock = afterUnlock,
-            ),
+        fun says(r: AppPaneRender, goesOn: Boolean) = WindowCovers.of(
+            r, WindowSituation(on, lock = if (goesOn) PhoneLock.OPEN else PhoneLock.LOCKED, onPhone = false, phone = PhoneLock.LOCKED),
         )
         assertEquals(R.string.window_phone_locked, says(render, goesOn = false)!!.message)
-        assertNull(says(render, goesOn = false)!!.detail)
-        assertEquals(R.string.window_phone_locked_then, says(render, goesOn = false, afterUnlock = true)!!.detail)
         assertNull("the app itself", says(render, goesOn = true))
 
         // Settings or a question for a permission, and an app that forbids being shown, are for the phone. It is locked,

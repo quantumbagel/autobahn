@@ -132,7 +132,8 @@ Link up, down and "released" move the monitor's link state. Each session gets an
 process restarts.
 
 The head unit is not authenticated (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the
-cable or the wireless device you chose.
+cable or the wireless device you chose. `:car` hands on what tells a car from another (`CarMarks`), and `:app` decides by it which car
+may be used while the phone is locked (`CarsWhileLocked`).
 
 Wireless replaces steps 1 and 2 with Bluetooth and Wi-Fi setup
 ([car/README.md](../car/README.md#startup-sequence-and-timeline-marks)).

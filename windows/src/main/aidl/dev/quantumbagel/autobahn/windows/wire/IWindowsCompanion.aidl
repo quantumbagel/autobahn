@@ -16,7 +16,7 @@ interface IWindowsCompanion {
     /**
      * Creates the pane's virtual display, rendering into [surface] (width x height px at densityDpi), and starts
      * [packageName]'s launcher activity on it, or [className] of that package when it is not null. [onCar]: the surface
-     * is part of the car's picture, so allowWhileLocked is about this pane (protocol 7).
+     * is part of the car's picture, so carConnected is about this pane (protocol 7).
      */
     int openPane(int paneId, int generation, in Surface surface, int width, int height, int densityDpi,
             String packageName, String className, boolean onCar);
@@ -71,11 +71,11 @@ interface IWindowsCompanion {
     int openLink(int paneId, int generation, String link);
 
     /**
-     * The person lets the apps in the car's windows go on while the phone is locked, and a car is connected: its picture
-     * is Autobahn's own display [carDisplay]. Null takes that back, and no input gets into those apps any more when this
-     * returns. The companion decides (LockRule) and answers with onWhileLocked. It never unlocks the phone (protocol 7).
+     * A car is connected: its picture is Autobahn's own display [carDisplay], and [may] (a CarMay) is what the person lets it do while
+     * the phone is locked. Null: none is any more, and no input gets into the apps of its windows behind the lock when this returns. The
+     * companion decides (LockRule) and answers with onWhileLocked and [call], every time (protocol 8). It never unlocks the phone.
      */
-    int allowWhileLocked(String carDisplay);
+    int carConnected(String carDisplay, String may, int call);
 
     /**
      * Connects this app's own accessibility service [service] ("package/class") again, which Android left half connected after an

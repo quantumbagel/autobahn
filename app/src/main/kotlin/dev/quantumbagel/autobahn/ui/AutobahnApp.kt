@@ -191,6 +191,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
             else Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = if (railAtBottom) LayoutSolver.RAIL_BAR_DP.dp else 0.dp)
             SnackbarHost(snackbar, noticeAt)
         }
+        AskAboutCar(container)
     }
 
     val settingsTwoPane = settingsTwoPane()

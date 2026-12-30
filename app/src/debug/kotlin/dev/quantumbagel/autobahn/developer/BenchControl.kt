@@ -139,6 +139,9 @@ class BenchControl(
         return true
     }
 
+    /** The next simulated car has another certificate. */
+    internal fun newHeadUnit() = bench().newHeadUnit()
+
     internal fun startDesk(session: DeskSession): Boolean {
         if (desk != null || bench?.host?.state?.value?.link?.isLive == true) return false
         if (!connect(session.profile)) return false

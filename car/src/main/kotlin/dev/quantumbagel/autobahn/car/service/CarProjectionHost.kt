@@ -129,6 +129,8 @@ data class ProjectionState(
      * part may be missing; an empty identity means the car said nothing. Identifying: never log it at info level.
      */
     val carIdentity: HeadUnitIdentity? = null,
+    /** What tells it from another car, set and cleared with [carIdentity]. */
+    val carMarks: CarMarks? = null,
     /**
      * Where the latest session's car picture is, in order (starting, showing, releasing, **released**): see
      * [SurfacePhase]. `surface.isReleased` for generation [generation] is the positive "nothing of ours is on the car"
@@ -188,6 +190,8 @@ class CarProjectionHost(
     private val history: ConnectionHistory? = null,
     /** The wireless setup behind the running attempt, for its record. */
     setup: () -> SetupFacts? = { null },
+    /** The address of the paired device a wireless session was set up with. */
+    private val paired: () -> String? = { null },
 ) {
     private val hostJob = SupervisorJob(parent.coroutineContext[Job])
     private val scope =
@@ -479,7 +483,8 @@ class CarProjectionHost(
             is CarEvent.ServicesDiscovered -> {
                 signals.onEvent(e)
                 services = e.services
-                _state.update { it.discovered(e.services) }
+                val certificate = link.session.value?.peerFingerprint
+                _state.update { it.discovered(e.services, certificate, paired()) }
             }
 
             is CarEvent.VideoReady -> {

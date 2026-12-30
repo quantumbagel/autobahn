@@ -17,13 +17,24 @@ Android version, device, steps and times, but never credentials or identifiers.
    (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
    and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
 3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on.
-   Then with **Use apps while your phone is locked** on, and Clock's stopwatch and a map in the car's windows:
+   Then with the simulated car allowed while your phone is locked, **Keep apps open in the car while your phone is locked** turned on (it is off at first), and Clock's
+   stopwatch and a map in the car's windows:
    - Screen off, then on at the lock screen: both go on, and take a tap, a drag and two fingers. How long do they stand still, and is
      anything black? Does the phone show only its lock screen, stay dark while you touch the car, and get warm?
    - Unlock once with a fingerprint only, lock, wait past the screen timeout. Repeat with Smart Lock on.
    - In a text field: does the keyboard open in the window, never on the phone?
    - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. Each: does it end within about a second?
-   - Unplug while locked and dark, plug in again without unlocking: every window says "Unlock your phone".
+   - Unplug while locked and dark, plug in again without unlocking: everything works at once. With **Unlock your phone each time you
+     connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key does nothing.
+     (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
+   - Restart the phone: nothing before the first unlock, then as before.
+   - Lockdown in a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the
+     companion: does it stay closed until the phone is unlocked?
+   - Lockdown, unlock, screen off at once: do the windows in the car stay alive, or go black?
+   - After an hour of this, and after a long drive: does a swipe on the phone's lock screen still open the PIN screen, with one clock? On the emulator an earlier build got
+     [stuck there](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) until a restart. With no car connected and no window open,
+     `adb shell dumpsys activity service com.android.systemui/.SystemUIService | grep 'PerDisplayRepository(displayId='` must name display 0 only. Any other number was left
+     behind, and the next lock may get stuck. A maker's own SystemUI may not print this.
    - An app that asks for a permission, one that opens Settings, one with a lock of its own.
    - `adb shell dumpsys SurfaceFlinger --display-id` and `adb shell dumpsys input` afterwards: no display and no "Autobahn window" is left.
 4. Kill the process mid-session: notification gone, microphone not reopened, next attach starts cleanly.
@@ -66,8 +77,10 @@ Steps:
    again).
 4. Reply audio and microphone, including Talk during a reply; Stop releases both.
 5. Stop from notification and app; unplug during startup and during the USB prompt; 10 replugs.
-6. PIN-locked phone in a pocket, screen off, during projection, with apps in the car [allowed while locked](#phone) and not. Start the drive
-   with the phone locked, too: does everybody find out that it has to be unlocked once?
+6. PIN-locked phone in a pocket, screen off, during projection, with the car [allowed while locked](#phone) and not. The first connection:
+   does everybody find the question on the phone? Then start drives with the phone locked: does the car work at once, every time? If it asks again,
+   something it is known by changes. Which one? Compare two drives, before and after an update of the car, over a cable and over wireless.
+   With a second car of the same kind: is its certificate the same, and is it asked about as a new car?
 7. Reboot, unlock, plug in.
 8. Ten reconnects per phone, car and transport, one of them after a reboot.
 9. Timing, once the steps above pass: 30 cold (fresh process) and 30 warm sessions per configuration. Measure from the

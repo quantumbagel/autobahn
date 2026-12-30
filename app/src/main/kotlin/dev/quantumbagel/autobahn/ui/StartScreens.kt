@@ -316,7 +316,7 @@ private fun CarStep(
                 Body(stringResource(R.string.car_setup_ready), Modifier.padding(start = Dash.space3))
             }
         }
-        WhileLocked(container)
+        FirstCarWhileLocked(container)
         if (assistantOn) AssistantForCar(container, onAssistant)
     }
 }

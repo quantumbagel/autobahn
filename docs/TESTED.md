@@ -40,6 +40,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
 | Apps in the car while the phone is locked | The rule for when, touches, covers and routes | [Probe, Clock, Files][elock], real PIN, simulated car | | | |
+| A car allowed while the phone is locked | What a car is known by, the question, the companion's rule | [Known, unknown, changed certificate, restart][ecars], real PIN, simulated car | | | |
 | Car picture | Yes | [Yes][e24], simulated car | [1080p at 30 and 60 fps][tpace], simulated car | | |
 | Car touch, keys, knob, microphone and sensors | Yes, except the knob | [Yes][e24], simulated car | | | |
 | Reconnecting after a drop | Yes | | | | |
@@ -104,11 +105,14 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   Android's home, a saved layout, sleep, a PIN lock and a simulated car. The black windows of up to a second are gone, but for one frame in
   one of ten films of waking. The emulator draws in software, so its times say nothing about a real device. Recordings are kept locally.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
-- **Locking.** On the emulator the car display went on drawing behind a PIN, with the phone's screen on and off. With the switch on, the
-  apps in its windows did too and took taps, without being started again, while the phone showed only its lock screen or nothing. They
-  stopped with the session, the switch, Lockdown and a companion that was new since the last unlock ([record][elock]). That is one
-  emulator with Android 17. On Android 15 and 16 it may behave differently, before 15 it isn't offered, and no phone or car has been tried.
-  The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
+- **Locking.** On the emulator an allowed car worked within a second of being plugged in behind a PIN, with the phone's screen off: its app ran and took taps, and
+  a message could be opened. The same car with another certificate showed only "Unlock your phone", also when a message came or Talk's key was
+  pressed, and asked once the phone was unlocked. Lockdown ended it in about a second, and it stayed so after plugging in again. After a restart
+  nothing ran until the first unlock ([record][ecars]). That is one emulator with Android 17 and a simulated car. On Android 15 and 16 it may behave
+  differently, and before 15 apps stop with the lock. **No real car's certificate, names or Bluetooth address have been looked at**, so nobody
+  knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate. Apps go on behind the lock only with a switch that is off by default: with it, the phone's lock screen
+  [got stuck](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) in earlier builds, until a restart. The cause is known and became rare,
+  but isn't ruled out. Not explained: one of about 130 simulated sessions showed no picture. The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
@@ -128,6 +132,7 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [e26]: evidence/assistant-emulator-2026-12-26.md
 [e19b]: evidence/app/emulator-api37-20261219-b/README.md
 [ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
+[ecars]: evidence/windows/emulator-api37-20261230-known-cars/README.md
 [elock]: evidence/windows/emulator-api37-20261230-locked/README.md
 [twin]: evidence/windows/tab-s11-api37-20261220/README.md
 [tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md

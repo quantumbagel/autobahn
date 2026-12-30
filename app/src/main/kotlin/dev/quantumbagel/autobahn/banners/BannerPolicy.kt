@@ -62,10 +62,13 @@ internal object BannerPolicy {
     private const val SKIP_FLAGS = Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or
             Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_NO_CLEAR or Notification.FLAG_LOCAL_ONLY
 
-    /** [started]: the person unlocked the phone at least once since it was switched on. */
-    fun reach(enabled: Boolean, granted: Boolean, started: Boolean, unlocked: Boolean, carSession: Boolean) = when {
+    /**
+     * [started]: the person unlocked the phone at least once since it was switched on. [carGoesOn]: they allowed the car while the
+     * phone is locked.
+     */
+    fun reach(enabled: Boolean, granted: Boolean, started: Boolean, unlocked: Boolean, carSession: Boolean, carGoesOn: Boolean = false) = when {
         !enabled || !granted || !started -> BannerReach.NONE
-        unlocked -> BannerReach.OPEN
+        unlocked || carSession && carGoesOn -> BannerReach.OPEN
         carSession -> BannerReach.LOCKED
         else -> BannerReach.NONE
     }

@@ -33,7 +33,10 @@ interface SecureChannel {
 
     fun decrypt(record: ByteArray): ByteArray
 
-    /** SHA-256 fingerprint of the peer's leaf certificate, once established, if it sent one. */
+    /**
+     * SHA-256 fingerprint of the peer's leaf certificate, once established, if it sent one. The handshake proved that the
+     * peer holds that certificate's private key: a copy of the certificate alone fails it. Who else holds the key, nobody knows.
+     */
     val peerFingerprint: String?
 
     fun close()
@@ -58,8 +61,8 @@ fun interface PeerCertificatePolicy {
     companion object {
         /**
          * The phone's policy, following our notes: ask for the head unit's certificate as a phone does, accept
-         * whatever it sends, and record its fingerprint for diagnostics. The head unit is simply the car the cable goes
-         * to; it is not authenticated.
+         * whatever it sends, and keep its fingerprint, by which `:app` tells a car it knows from a new one. No authority
+         * vouches for it: the head unit is simply what the cable goes to.
          */
         val ACCEPT_ANY: PeerCertificatePolicy = PeerCertificatePolicy { }
     }

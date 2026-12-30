@@ -33,9 +33,9 @@ class DeskReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 val lock = context.getSystemService(KeyguardManager::class.java)
-                // One that runs goes on when the phone locks, as a car's does.
+                // One that runs goes on when the phone locks, as a car's does. "locked" plugs in behind the lock, as a cable can.
                 val result =
-                    if (intent.getStringExtra("op") == "start" && (lock.isDeviceLocked || lock.isKeyguardLocked)) {
+                    if (intent.getStringExtra("op") == "start" && !intent.getBooleanExtra("locked", false) && (lock.isDeviceLocked || lock.isKeyguardLocked)) {
                         "error:locked"
                     } else withTimeout(3_000) { command(app, intent) }
                 reply.resultData = "desk:$result"
@@ -81,6 +81,8 @@ class DeskReceiver : BroadcastReceiver() {
                 60 -> VideoFrameRate.FPS_60
                 else -> return "error:fps"
             }
+            // The same names with another certificate: another car.
+            if (intent.getBooleanExtra("other", false)) bench.newHeadUnit()
             val session = DeskSession(id, profile.copy(frameRate = rate))
             if (!bench.startDesk(session)) return "error:bench-active"
             session.keepAlive(app, bench)

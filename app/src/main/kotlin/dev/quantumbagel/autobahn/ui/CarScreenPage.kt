@@ -236,7 +236,6 @@ fun CarScreenContent(container: AppContainer, ui: HomeUiState, palette: Palette,
     val appWindows by container.windows.mode.collectAsState()
     val windowsOn = appWindows is ModeState.On
     if (!windowsOn) AppWindowsRow(appWindows, onOpenAppWindows)
-    if (carOn || connecting) WhileLocked(container)
 
     val showCar = describesThisCar(wireless.active, phase, status.phase)
     ConnectionDetails(container, source.label, wirelessStatus, projection, status, gear, usb?.lines) {
@@ -246,43 +245,6 @@ fun CarScreenContent(container: AppContainer, ui: HomeUiState, palette: Palette,
     Body(stringResource(R.string.car_setup_untested), muted = true)
 
     if (showCar) YourCars(container, status, projection, ui.namedScreens, gear, overWireless = wireless.active)
-}
-
-/**
- * Whether apps in the car's windows go on while the phone is locked. Asked once, in the first setup or here, with what a yes
- * means in front of the buttons; after that it is a switch that says the same.
- */
-@Composable
-internal fun WhileLocked(container: AppContainer) {
-    val answer by container.prefs.answer.collectAsState()
-    val mode by container.windows.mode.collectAsState()
-    if ((mode as? ModeState.On)?.let { Capability.WHILE_LOCKED !in it.capabilities } == true) {
-        return Body(stringResource(R.string.car_locked_unsupported), muted = true)
-    }
-    val means = stringResource(R.string.car_locked_means)
-    val once = stringResource(R.string.car_locked_once)
-    val allowed = answer?.carWhileLocked
-    if (allowed != null) return SettingsGroup {
-        SwitchRow(stringResource(R.string.car_locked_setting), allowed, detail = "$means $once") { container.prefs.carWhileLocked = it }
-    }
-    val palette = LocalPalette.current
-    Column(
-        Modifier.fillMaxWidth().clip(Dash.control).background(palette.surfaceRaised.toColor()).padding(Dash.space4),
-        verticalArrangement = Arrangement.spacedBy(Dash.space3),
-    ) {
-        Text(
-            stringResource(R.string.car_locked_question), style = MaterialTheme.typography.titleMedium,
-            color = palette.onSurface.toColor(), modifier = Modifier.semantics { heading() },
-        )
-        Body(means)
-        Body(once)
-        Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-            // Neither stands out: it is the person's choice, and no is a good answer.
-            for ((label, yes) in listOf(R.string.car_locked_deny to false, R.string.car_locked_allow to true)) SecondaryButton(
-                stringResource(label), onClick = { container.prefs.carWhileLocked = yes }, modifier = Modifier.weight(1f), onCard = true,
-            )
-        }
-    }
 }
 
 /** Whether a certificate that can be used now is stored; null while that is still being read. */
@@ -604,6 +566,7 @@ private fun YourCars(
         )
         if (shown) Folded {
             if (CarKeysFor.of(projection.carIdentity) == null) Body(stringResource(R.string.picture_unnamed), muted = true)
+            CarLockSwitches(container, here, connected = status.phase != CarLinkPhase.NONE)
             settings()
         }
     }
@@ -630,12 +593,14 @@ private fun YourCars(
                     }
                 }
             }
+            CarLockSwitches(container, row.key, connected = row.key == here && status.phase != CarLinkPhase.NONE)
             if (row.key == here) settings()
         }
     }
     if (cut) {
         SecondaryButton(stringResource(R.string.history_all, list.size), { all = true }, Modifier.fillMaxWidth())
     }
+    AppsWhileLocked(container)
 }
 
 /** What `:car` says while the picture is up and no touch has come back; null otherwise. */

@@ -9,17 +9,32 @@ import dev.quantumbagel.autobahn.link.message.CodecType
 import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
 import dev.quantumbagel.autobahn.link.session.VideoFormat
 
+/** What tells this car from another, besides its names. Every part may be missing, and all of it says whose car this is: never log it. */
+data class CarMarks(
+    /**
+     * SHA-256 of the head unit's certificate. In this session's handshake it proved that it holds the certificate's private key.
+     * The maker may have put the same key into many cars.
+     */
+    val certificate: String?,
+    /** The Bluetooth address the head unit says it has. Nothing proves it. */
+    val bluetooth: String?,
+    /** Wireless: the address of the paired Bluetooth device this session was set up with, over a link that needs the key from pairing. */
+    val paired: String?,
+) {
+    override fun toString(): String = "CarMarks(redacted)"
+}
+
 /** The state once service discovery has completed: who the car says it is, and the audio and picture formats it stated. */
-internal fun ProjectionState.discovered(services: ServiceDiscoveryResponse): ProjectionState =
+internal fun ProjectionState.discovered(services: ServiceDiscoveryResponse, certificate: String?, paired: String?): ProjectionState =
     copy(
-        carIdentity = services.identity, audioFormats = CarAudioFormats.of(services), pictureOffer = CarPictureOffer.of(services),
+        carIdentity = services.identity, carMarks = CarMarks(certificate, services.bluetoothAddress, paired), audioFormats = CarAudioFormats.of(services), pictureOffer = CarPictureOffer.of(services),
         driverOnRight = services.driverOnRight,
     )
 
 /** A new attempt begins: what the previous car said is no longer about this one. */
 internal fun ProjectionState.forgettingTheLastCar(): ProjectionState =
     copy(
-        carIdentity = null, audioFormats = null, pictureOffer = null, video = VideoStats(), output = null,
+        carIdentity = null, carMarks = null, audioFormats = null, pictureOffer = null, video = VideoStats(), output = null,
         loadChanges = emptyList(), driverOnRight = false,
     )
 

@@ -19,6 +19,7 @@ subfolders for individual test groups; its README explains how they fit together
 - [Handover and deadlines](emulator-api37-20261219-fixes/README.md)
 - [Caller, lock-screen and interaction checks](emulator-api37-20261219-hardening/README.md)
 - [Apps in the simulated car behind a PIN](emulator-api37-20261230-locked/README.md)
+- [Cars allowed while the phone is locked](emulator-api37-20261230-known-cars/README.md)
 - [Tablet app compatibility](tab-s11-api37-20261220/README.md)
 
 See [Compatibility](../../COMPATIBILITY.md) for interpretation and [TESTED.md](../../TESTED.md) for coverage.

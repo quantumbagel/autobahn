@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.app
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.util.Log
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
@@ -64,7 +66,9 @@ import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.car.service.CarAudioFormats
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarCoordinator
+import dev.quantumbagel.autobahn.carlink.CarDefaultScreens
 import dev.quantumbagel.autobahn.carlink.CarKeyIntents
+import dev.quantumbagel.autobahn.carlink.CarLabel
 import dev.quantumbagel.autobahn.carlink.CarLinkBridge
 import dev.quantumbagel.autobahn.carlink.CarLinkListener
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
@@ -72,7 +76,9 @@ import dev.quantumbagel.autobahn.carlink.CarMediaKeys
 import dev.quantumbagel.autobahn.carlink.CarPictures
 import dev.quantumbagel.autobahn.carlink.CarPreferences
 import dev.quantumbagel.autobahn.carlink.CarSource
+import dev.quantumbagel.autobahn.carlink.CarsWhileLocked
 import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
+import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.carlink.SessionIds
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
@@ -136,6 +142,7 @@ import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControllers
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.CarWhileLocked
+import dev.quantumbagel.autobahn.panes.HelperSays
 import dev.quantumbagel.autobahn.panes.KeptApps
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
 import dev.quantumbagel.autobahn.panes.PhoneLock
@@ -220,6 +227,7 @@ import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.WindowHost
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
+import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -233,6 +241,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -559,6 +568,23 @@ class AppContainer(
     /** The phone's lock, which stops apps in windows, on the car display too unless they may go on. Followed from [installAppWindows] on. */
     val phoneLock: PhoneLockWatch = PhoneLockWatch.of(context, windows.whileLocked)
 
+    /** Which cars may be used while the phone is locked. Read by [installAppWindows], off the main thread. */
+    val carsWhileLocked: CarsWhileLocked = CarsWhileLocked(
+        CarsWhileLocked.Preferences { context.getSharedPreferences(CarsWhileLocked.FILE, Context.MODE_PRIVATE) },
+        failed = { Log.w("Autobahn", "which cars may be used while the phone is locked: ${it.javaClass.simpleName}") },
+    )
+
+    /** The connected car, and whether it may be used now. Followed from [installAppWindows] on. */
+    val carWhileLocked: CarWhileLocked by lazy {
+        val guard = context.getSystemService(KeyguardManager::class.java)
+        CarWhileLocked(
+            carsWhileLocked, carSources.flatMapLatest { it.state }, overWireless = { WirelessProjection.state.value.active },
+            phoneOpen = { guard?.isDeviceLocked == false },
+            helper = combine(windows.mode, windows.lockWord) { mode, word -> HelperSays(mode is ModeState.On, word) },
+            apps = prefs.answer.map { it?.appsWhileLocked == true }.distinctUntilChanged(),
+        ) { may -> if (may == null) windows.carConnected(null) else windows.carConnected(CarScreen.DISPLAY_NAME, may) }
+    }
+
     /** The phone's own screen shows Autobahn, or would if it were on. */
     val inSight = MutableStateFlow(false)
 
@@ -629,7 +655,6 @@ class AppContainer(
                 appPaneControls,
                 helper = { windowTurnOn },
                 lock = phoneLock::on,
-                whileLocked = windows.whileLocked,
                 hasWindow = { number, generation ->
                     controller.apps.value[number] == generation && !carLoad.value.fewerApps
                 },
@@ -772,11 +797,31 @@ class AppContainer(
         scope.launchKept { keptApps.watch() }
         phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))
         scope.launchKept { phoneLock.repairWindows(controller::onIntent) }
+        // Each by itself: an old answer that can't be moved must not leave every car waiting for the new ones.
+        scope.launchKept(Dispatchers.IO) { carsWhileLocked.load() }
+        scope.launchKept(Dispatchers.IO) {
+            if (!safeStart) prefs.earlierCarAnswer?.let { answer ->
+                carsWhileLocked.carryOver(answer, carPreferences.all().keys.filter { CarDefaultScreens.label(it) is CarLabel.Named }.toSet())
+                prefs.earlierCarAnswer = null
+            }
+        }
+        scope.launchKept { carWhileLocked.follow() }
+        // For a car that shows nothing: whether it may, and how far its picture is. No word about which car it is.
         scope.launchKept {
-            CarWhileLocked(
-                allowed = prefs.answer.map { it?.carWhileLocked == true }, car = carSources.flatMapLatest { it.state },
-                overWireless = { WirelessProjection.state.value.active },
-            ) { windows.allowWhileLocked(if (it) CarScreen.DISPLAY_NAME else null) }.follow()
+            combine(carWhileLocked.state, carSources.flatMapLatest { it.state }.map { it.phase to it.surface.phase }.distinctUntilChanged()) { now, (link, picture) ->
+                "car ${now.stay}: ${now.leave}, open ${now.open}${if (now.barred) ", barred" else ""}, link $link, picture $picture"
+            }.distinctUntilChanged().collectKept { Log.i("Autobahn", it) }
+        }
+        // Taken back in the middle of a session, such as by Lockdown: what was being said there ends too.
+        scope.launchKept {
+            carWhileLocked.state.map { it.open == true }.distinctUntilChanged().drop(1).collectKept { open ->
+                if (!open) withAssistant { if (openOn.value == TalkSurfaceKind.CAR) closeTalk() }
+            }
+        }
+        // The question is on the phone, for whoever has it in their hand.
+        scope.launchKept {
+            combine(carWhileLocked.state, phoneLock.state, inSight) { now, lock, here -> now.leave == Leave.ASK && now.open == true && lock == PhoneLock.OPEN && !here }
+                .distinctUntilChanged().collectKept { if (it) phone.offerCarQuestion() else phone.forgetCarQuestion() }
         }
         // How apps looked last goes with them and with the lock, also while no desk is drawn.
         for (display in AppDisplay.entries) controller.deskMemory(display).pictures.let { pictures ->
@@ -1199,6 +1244,7 @@ class AppContainer(
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
         }
+        scope.launchKept { windows.whileLocked.collectKept { homeBanners.carGoesOn = it == WhileLocked.ON } }
         // The phone rings: nothing of Autobahn's speaks or listens over it. Once a call, or a name that shows a moment later would
         // close the Talk that somebody has opened to say "answer".
         scope.launchKept {

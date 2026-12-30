@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.secure.IdentityImporter
 import dev.quantumbagel.autobahn.link.secure.IdentityResult
+import dev.quantumbagel.autobahn.link.secure.ProjectionIdentity
 import dev.quantumbagel.autobahn.link.session.SessionConfig
 import dev.quantumbagel.autobahn.link.state.AccessoryPort
 import dev.quantumbagel.autobahn.link.testing.TestingOnly
@@ -107,6 +108,28 @@ class CarBench(
     enum class Mode { IN_MEMORY, TCP }
 
     var mode: Mode = Mode.IN_MEMORY
+
+    /**
+     * The simulated head unit's certificate and key, made here and good for nothing else. Kept, so that it is the same car each
+     * time, also after a restart, until [newHeadUnit].
+     */
+    private val headUnitFile = context.noBackupFilesDir.resolve("bench-head-unit.pem")
+
+    /** The next [connect] is to a car of the same names with another certificate. */
+    fun newHeadUnit() {
+        headUnitFile.delete()
+    }
+
+    @OptIn(TestingOnly::class)
+    private fun headUnit(): ProjectionIdentity {
+        fun read() = runCatching { headUnitFile.readBytes() }.getOrNull()?.let { (IdentityImporter().fromPem(it, it) as? IdentityResult.Ok)?.identity }
+        return read() ?: run {
+            val made = ThrowawayIdentity.generate(commonName = "Autobahn simulated head unit (not a car)")
+            headUnitFile.writeBytes(made.certificatePem() + made.privateKeyPem())
+            checkNotNull(read())
+        }
+    }
+
     var tcpPort: Int = 5277
 
     @Volatile
@@ -129,7 +152,7 @@ class CarBench(
     private suspend fun open(): LinkTransport? = when (mode) {
         Mode.IN_MEMORY -> {
             val link = MemoryLink.pair()
-            val s = SimulatedHeadUnit(link.headUnit, profile, faults)
+            val s = SimulatedHeadUnit(link.headUnit, profile, faults, identity = withContext(Dispatchers.IO) { headUnit() })
             memoryLink = link
             sim = s
             simJob = s.start(simScope)

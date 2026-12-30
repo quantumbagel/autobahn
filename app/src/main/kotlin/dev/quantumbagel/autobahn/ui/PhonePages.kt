@@ -60,6 +60,15 @@ internal class AndroidPhone(private val context: Context, private val homeApp: H
         ID, launch(), context.getString(R.string.power_open_title), context.getString(R.string.power_open_text), OFFER_MS,
     )
 
+    /** A car is connected of which the person hasn't said whether it may be used while the phone is locked: Autobahn asks. */
+    fun offerCarQuestion() = leave(
+        ID_CAR, launch(), context.getString(R.string.car_locked_question), context.getString(R.string.car_locked_question_open),
+    )
+
+    fun forgetCarQuestion() {
+        notifications?.cancel(ID_CAR)
+    }
+
     /** An automation's notice while no display shows the dashboard. False: notifications are off. */
     fun tell(text: String): Boolean = leave(ID_NOTICE, launch(), context.getString(R.string.automation_notice_title), text)
 
@@ -93,6 +102,7 @@ internal class AndroidPhone(private val context: Context, private val homeApp: H
         const val CHANNEL = "phone-steps"
         const val ID = 4201
         const val ID_NOTICE = 4203
+        const val ID_CAR = 4204
 
         /** That long after charging started nobody waits for Autobahn any more. */
         const val OFFER_MS = 10 * 60_000L

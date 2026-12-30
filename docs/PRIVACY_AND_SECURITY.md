@@ -130,8 +130,8 @@ off, but the Android grant stays until you revoke it in Android's settings.
 - **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in
   memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and alert type; after you
   unlock, Autobahn then looks up the listed notifications by key and restores the content of those still in Android's shade. Either way
-  the phone shows nothing, actions are gone, and nothing can be opened or answered until you unlock, also where
-  [apps stay usable](#apps-in-the-car-while-your-phone-is-locked). The pictures of apps in the set view are dropped where the apps stop.
+  the phone shows nothing. Actions are gone, and nothing can be opened or answered until you unlock, unless you
+  [allowed this car](#apps-in-the-car-while-your-phone-is-locked) while your phone is locked. The pictures of apps in the set view are dropped where the apps stop.
 - **Opening one.** A tap checks interaction policy, access and lock state again. The action can wait up to 30 seconds
   for handoff and runs only once. Autobahn sends the posting app's content intent to its confirmed pane or the phone. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so
   nothing can be opened there. **There is no fallback:** if the intent is missing, canceled or refused, the open fails
@@ -206,6 +206,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 | Per car: its current layout, pins and Undo history, under the same key | `screens/cars/<digest>/`, private files | The key is stored inside that directory; its name is a digest of it. |
 | Per car: the default screen it opens with | Private preferences | A screen name. |
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Private preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it. Never exported, logged or shared. |
+| Your answer for each car, whether it may be used while your phone is locked (at most 24) | Private preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared. |
 | Per car: picture size, position and touch correction, under the same key or, for a car that says nothing, its screen | Private preferences `autobahn-car-pictures` | **Reset picture and touch** on the Car display page removes it. Never exported, logged or shared. |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask. |
 | Per car: how it reports its gear (your setting, and what Autobahn learned), and how long Park is kept without speed or driving-status data (10 s unless you change it) | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change. |
@@ -625,44 +626,64 @@ an app fails and places no shortcut.
 
 ## Apps in the car while your phone is locked
 
-Autobahn asks once whether apps on the car display may stay usable while your phone is locked. Until you say yes they stop with the
-lock. The switch is in Settings, Car display. It isn't part of a backup.
+As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone:
+**Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. It isn't part of a backup.
 
-**What a yes means.** Anyone at the car's screen can open and use any app there: maps and music, but also messages, email, photos and
-accounts that are signed in. Only an app that asks for a PIN, a fingerprint or its own password keeps that protection. Android tells apps
-that the phone is locked, as it is. Keys that Android gives out only on an unlocked phone stay unavailable.
+**What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them.
+Apps in windows still stop with the lock, unless you turn on **Keep apps open in the car while your phone is locked**. It's off at first, because it can jam Android's lock
+screen until you restart the phone. With it, anyone in an allowed car can open and use any app: maps and music, but also email, photos and accounts that are signed in. Only an app that asks for a PIN, a fingerprint
+or its own password keeps that protection. Android tells apps that the phone is locked, as it is. Keys that Android gives out only on an unlocked phone
+stay unavailable. **Unlock your phone each time you connect** makes one car stricter.
+
+**What a no means.** The car display shows only "Unlock your phone" until you do that once after connecting. After that the dashboard, the assistant
+and calls work, and apps stop whenever the phone locks.
 
 **What it doesn't change.** Autobahn never unlocks the phone, dismisses its lock or makes it weaker. The phone's own screen shows its lock
-screen or nothing. Notification texts, replies and calls follow their own settings, and opening or
-answering one still waits for the phone. A route goes to a map in the car or nowhere, never unseen to the phone's own locked screen.
+screen or nothing. A route goes to a map in the car or nowhere, never unseen to the phone's own locked screen.
+
+**How a car is known again.** All of this has to match, or it is a new car and you are asked again:
+
+| What | How sure it is |
+| --- | --- |
+| The head unit's certificate | In every handshake the head unit proves that it holds the certificate's private key. A copy of the certificate alone fails. Nobody vouches for the certificate, and the maker may have put the same one into many cars. Autobahn can't see that |
+| Make, model, year, head unit maker and model | Only what the car says. Anybody can say the same |
+| The Bluetooth address the car states | Only what the car says, but it differs between two cars of a kind |
+| Over wireless, the paired Bluetooth device | Proven: the connection needs the key from pairing |
+
+Autobahn stores one number computed from these, not the certificate or the addresses. A car that shows no certificate can be allowed, but needs an
+unlock each time it connects.
 
 **What was closed,** thinking of somebody who wants to abuse it:
 
-- **A stolen, locked phone and a home-made receiver.** [No head unit is authenticated](#the-car-link-an-unauthenticated-peer), and a
-  cable starts a session behind the lock. So apps stay usable only from the first time you unlock the phone after it connected. Every
-  session over a cable starts from that again, so does unplugging and plugging in. A wireless connection that drops and is brought
-  back within a minute doesn't, because Bluetooth pairing shows that it is the same car.
+- **A stolen, locked phone and a home-made receiver.** A cable starts a session behind the lock, but a receiver you never allowed shows and
+  says nothing until your phone is unlocked: no dashboard, no messages, no assistant.
 - **A session left open.** It ends with the car display. The companion looks for that display itself every second and doesn't rely on
   being told. It also ends if Autobahn's process does.
 - **You want it really locked.** Lockdown in Android's power menu, a remote or administrator's lock, too many wrong tries and a restart end
-  it within about a second, until you unlock the phone. So does any such reason a later Android adds.
+  it within about a second, in every car, whatever you answered for it: the dashboard, the assistant and messages, too. It stays so until you unlock the phone, also if
+  the car is unplugged and plugged in again. So does any such reason a later Android adds.
 - **An app that opens Settings, a permission question or an installer.** That window goes back behind the lock, and says so. It may be seen
   for up to a quarter of a second; input into it is refused from the first moment.
-- **Another person's user on the phone.** Only the phone's main user counts, and only while it is the one in use.
+- **Another person's user on the phone.** Only the phone's main user counts, and the car closes while another one is in use.
 - **A keyboard on the locked phone.** An app only stays usable if its keyboard is sure to open in its own window.
-- **A changed Autobahn.** The companion decides all of this. Autobahn can only ask, name its display and say which windows are the car's.
+- **A changed Autobahn.** The companion decides whether apps go on. Autobahn can only ask, name its display, and say which windows are the car's and
+  that you trust it.
 
 **What is still possible:**
 
-- **Whoever sits in your car can use your apps** once you have unlocked the phone after connecting: a passenger, a valet, or somebody who takes
-  the running car with the phone in it. Turn the switch off, press Stop, use Lockdown or take the phone with you.
-- Somebody who takes the phone out of its wireless range or off its cable gets nothing more. While it stays connected to your car, that car's
-  display goes on.
+- **Whoever has both your phone and a car you allowed can use your apps,** without your PIN: a passenger, a valet, or somebody who takes the car with
+  the phone in it. Turn the switch off, press Stop, use Lockdown or take the phone with you.
+- **Over a cable, somebody could imitate your car.** They need the private key from its head unit, or from another one if the maker gave many the same,
+  and have to state your car's names and Bluetooth address. With the head unit itself, taken out of the car, they need nothing else. We don't know how many
+  makers share keys: no real car was examined. Receivers built from published software may use a key that is public; don't allow such a one, or have it
+  ask for an unlock each time.
+- **Over wireless** they would also need your car's Bluetooth pairing.
+- **Without Autobahn's helper, Lockdown isn't noticed.** No app runs in the car then, but in an allowed car the dashboard, the assistant and messages stay usable. If
+  the helper ends after it reported Lockdown, the car stays closed until you unlock the phone, unless Autobahn itself was started again.
 - The phone's keyboard shows in the car's windows what it always shows, such as suggestions and a copied text.
 - An app you installed could show itself on a window's display for a moment, as it can with the phone open
   ([public displays](../DECISIONS.md#6-public-displays)).
-- A compromised Autobahn could ask without your yes, and mark a window that isn't the car's as one. It would still need a car display and
-  a phone that you unlocked in the meantime.
+- A compromised Autobahn could claim that you trust a car, and mark a window that isn't the car's as one. It would still need a car display.
 - While the phone's screen is off, touches go through a virtual touchscreen that the companion makes for each window. It belongs to that
   window's display only, and goes with it.
 
@@ -672,8 +693,8 @@ retail phone or a real car.
 ## The car link: an unauthenticated peer
 
 **The head unit is not authenticated to the phone.** Autobahn presents your projection identity to the car but accepts
-whatever certificate the head unit sends (`PeerCertificatePolicy.ACCEPT_ANY`, recording only its fingerprint for
-diagnostics). Bluetooth pairing and WPA2 do not authenticate the projection peer. Trust vehicle readings, touches, keys
+whatever certificate the head unit sends (`PeerCertificatePolicy.ACCEPT_ANY`). It uses the certificate's fingerprint only to
+[know a car again](#apps-in-the-car-while-your-phone-is-locked). Bluetooth pairing and WPA2 do not authenticate the projection peer. Trust vehicle readings, touches, keys
 and the car's name only as far as you trust the connected USB accessory or selected wireless device and its endpoint.
 
 The link treats everything from that peer as untrusted and limits it:

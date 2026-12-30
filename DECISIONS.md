@@ -45,9 +45,9 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **The one setting the companion writes, 2026-12-30.** It may reconnect Autobahn's own accessibility service after an update, by taking its entry
   out of Android's list and putting it back. Only an entry that is there, only when Android is stuck with it, once. Autobahn can't do it itself:
   Android takes the permission away from an app that disables its own service. It restores what the person chose and grants nothing.
-- **Apps in the car behind the phone's lock, 2026-12-30.** Off until the person says yes. Then apps in the car's windows go on
-  while the phone is locked, for as long as the car stays, from the first time the phone is open after it connected. The
-  [reasons](#4-locked-phones) are with the question it settles.
+- **Apps in the car behind the phone's lock, 2026-12-30.** As with CarPlay: Autobahn asks once for each car whether it may be used while
+  the phone is locked. With a yes that car works from then on right after it connects. The [reasons](#4-locked-phones) are with the question
+  it settles.
 
 ## Dashboard
 
@@ -76,7 +76,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
   unless an opening layout is configured. Keep missing apps in saved layouts and offer a repair; don't silently change the layout.
 - **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is
-  locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked, also where [apps go on](#4-locked-phones).
+  locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked, unless the car
+  [is allowed](#4-locked-phones) while it is locked.
   Pictures of apps are dropped where the apps stop.
 - Talk acts on the display where it was opened. Make automation targets explicit. Keep phone and car input separate even
   when they share a renderer. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
@@ -315,17 +316,31 @@ shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residua
 
 ### 4. Locked phones
 
-**Settled 2026-12-30.** In a car the phone is usually locked, and "take me home" could only answer "Unlock your phone". Apps in the
-car's windows may go on behind the lock, with a switch and a plain warning that anyone at the car's screen can use them.
+**Settled 2026-12-30.** In a car the phone is usually locked, and "take me home" could only answer "Unlock your phone". A first version had
+one switch for all cars and needed one unlock at every connection. The same day the owner asked for "a setting JUST LIKE CARPLAY".
 
-- **Asked once**, in the first car setup or on the car's page, and changed there. No answer means no. It isn't part of a backup.
-- **It begins only while the phone is open**, then holds through later locks until the car is gone. No head unit is authenticated
-  and a cable starts a session behind the lock, so without this a stolen, locked phone and a home-made receiver would be enough to
-  use every app on it. The cost is one unlock per connection. A wireless drop that is brought back needs none, since that is the
-  paired car again; every session over a cable does.
-- **The companion decides**, not Autobahn: only for windows Autobahn marks as the car's, only while its car display exists, and not
-  while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy lock, too many wrong tries).
-- **The phone stays locked.** Notifications, replies and system screens such as Settings and permission questions still wait for it.
+- **Each car has its own answer.** A new car needs the phone unlocked once. Then the phone asks "Allow this car while your phone is locked?".
+  With a yes, the dashboard, the assistant, messages and calls work there right after it connects, without unlocking. With a no, or without an answer, the phone has to
+  be unlocked once per connection. The first car is asked about like any other: the setup only explains it, because the first car could be a rental.
+- **Until a new car was seen with the phone unlocked, it shows and says nothing** but "Unlock your phone". That is what protects a stolen phone
+  from a receiver somebody brought along. The same holds for a car that isn't allowed, once per connection.
+- **A car is known only if everything matches:** the certificate whose key its head unit proves to hold, its make, model, year and head unit,
+  the Bluetooth address it states and, over wireless, the paired Bluetooth device. If any of it changes it is a new car, with the plain
+  question. Software versions don't count, because an update would make it a stranger. The vehicle id that some cars send stays unread.
+  A car without a certificate can only be allowed with an unlock at each connection, since names alone can be repeated by anybody.
+- **Stricter, per car:** "Unlock your phone each time you connect", off by default. That is the first version's rule.
+- **The companion still decides**, and closes by default: only for windows Autobahn marks as the car's, only while its car display exists, and not
+  while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy lock, too many wrong tries). Then every car is
+  closed as a whole, also one that was allowed or already in use, until the phone is really unlocked: Autobahn remembers it when the companion ends or the car is
+  plugged in again. Autobahn tells the companion of every car, with what the person lets it do.
+- **Behind the lock no ordinary display is made.** Android puts its lock screen on such a display. A window that may not go on loses its picture and its touches at
+  once, on the display it has, and is closed or waits for the phone.
+- **Apps go on behind the lock only with a switch of their own, off by default.** It is the one thing that makes windows change their display, and Android 17's SystemUI can keep such a
+  display in mind for good and then lay a lock screen over the phone's own, which no swipe opens until a restart. Displays now go one at a time, while nothing else
+  changes on any display. That made it about 15 times rarer on the emulator, not impossible (1 in 405 displays). A phone must never get stuck behind its lock because
+  of us, so the switch says what can happen. *To turn it on by default, windows would have to keep two displays each and change between them, so that none goes away during a drive.*
+- **From the one switch:** a yes or no stays with the cars Autobahn had seen, a yes with the unlock at each connection it had then. Apps are off there too. New cars are asked about.
+- **The phone stays locked.** System screens such as Settings and permission questions still wait for it.
 - **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would
   outlast Autobahn. We use the display flags, a display that is replaced when the phone's screen goes off, and a virtual
   touchscreen; nothing of these stays. See [how it works](windows/README.md#while-the-phone-is-locked).
@@ -400,6 +415,7 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-29 | Replaced the rail, Apps grid, Overview, edit mode, handles and temporary windows by the edge, sets and lines. This also settled the former question 14: the launcher that hid search and placement while driving is gone. |
 | 2026-12-29 | Removed the built-in widgets. Before, Navigation, Trip and Vehicle were in Apps like any app, and extensions could add more.           |
 | 2026-12-30 | Apps in the car's windows may go on while the phone is locked, if allowed. Before, every app stopped with the lock, on the car display too (question 4). |
+| 2026-12-30 | Replaced one switch for all cars, with an unlock at each connection, by an answer for each car (question 4). |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | Replaced "it asks about everything until the person chooses, and always while the phone is locked". It asks only about what does harm, locked or not. See [Assistant](#assistant). |

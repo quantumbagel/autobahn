@@ -62,7 +62,6 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import dev.quantumbagel.autobahn.windows.pane.rememberAppPaneController
-import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -120,7 +119,6 @@ class WindowsAppPanes(
     private val helper: () -> WindowTurnOn,
     /** The phone's lock as the windows on the car or on the phone feel it. */
     private val lock: (onCar: Boolean) -> StateFlow<PhoneLock>,
-    private val whileLocked: StateFlow<WhileLocked>,
     /** Whether the layout still has a window for the running app with this `:windows` id and generation. */
     private val hasWindow: (number: Int, generation: Int) -> Boolean,
     private val onEvent: (PaneEvent) -> Unit,
@@ -166,8 +164,7 @@ class WindowsAppPanes(
             val car = frame?.workspace?.car == true
             val phone by lock(false).collectAsState()
             val here by lock(car).collectAsState()
-            val goesOn by whileLocked.collectAsState()
-            val cover = WindowCovers.of(render, WindowSituation(mode, starting, here, !car, phone, goesOn == WhileLocked.UNLOCK_FIRST))
+            val cover = WindowCovers.of(render, WindowSituation(mode, starting, here, !car, phone))
             val press: (CoverAction) -> Unit = { button ->
                 when (button) {
                     CoverAction.TURN_ON -> turnOn.turnOn()

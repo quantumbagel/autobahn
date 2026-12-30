@@ -49,10 +49,18 @@ Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is a
 
 ## The phone's lock (`panes/`)
 
+`CarWhileLocked` follows the connected car. It knows it by a `CarMark`, looks up the person's answer in `CarsWhileLocked` (in `carlink/`) and says whether
+the car may be used now: `CarNow.open`. Every session over a cable is a new stay (`CarStay`), and so is another car over wireless. Until it is
+open the car display shows only `CarLocked`. `CarDashboard` isn't composed then, so no car display exists for the rest of the app: no
+Talk, no messages, no sound. The one answer there was for all cars before is tied to a car only while the phone is unlocked.
+
+It tells `:windows`' companion of every car and goes by its word. A trusted car shows nothing until the companion has answered, for 3 s at most. Its apps go on only with `AppPrefs.appsWhileLocked`, off by default; without it the companion is told to stop them, as in every other car. What Android wants beyond a lock
+closes every car, and is remembered until the phone is unlocked (`barred`), whatever becomes of the companion or the cable. A car that is open stays open when the companion starts
+or ends.
+
 `PhoneLockWatch` follows the lock and says how the windows of each display feel it: `on(onCar)`. They differ while the apps in the car's
-windows [may go on](../windows/README.md#while-the-phone-is-locked). `CarWhileLocked` asks `:windows` for that when the person allowed it
-(`AppPrefs.carWhileLocked`) and a car is there, and asks anew with every session over a cable (`CarStay`). Window covers, routes, set
-pictures and the assistant all go by `PhoneLockWatch`. Notifications don't: they look at the phone itself.
+windows [may go on](../windows/README.md#while-the-phone-is-locked). Window covers, routes, set
+pictures and the assistant all go by `PhoneLockWatch`. Alerts can be opened and answered in the car while its apps go on.
 
 A route for the car opens a map in the car's windows if none is there (`RouteWindows`): the phone may be in a pocket. While the phone can't show
 anything, `IntentNavigation` opens nothing on it.

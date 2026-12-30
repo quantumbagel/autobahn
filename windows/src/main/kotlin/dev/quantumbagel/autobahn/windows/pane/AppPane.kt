@@ -96,7 +96,7 @@ fun rememberAppPaneController(): AppPaneController = remember { AppPaneControlle
  * for the next call with the same [paneId] and [generation]; false, the default, closes it.
  *
  * [onCar]: this is drawn in the car's picture, whose apps may go on while the phone is locked
- * ([dev.quantumbagel.autobahn.windows.WindowHost.allowWhileLocked]). It stays what it was first.
+ * ([dev.quantumbagel.autobahn.windows.WindowHost.carConnected]). It stays what it was first.
  *
  * [cover] is what the host says over the pane instead of showing its app, with up to two buttons ([onCoverAction],
  * [onCoverSecondAction]); [look] is how that and the pane's own words are drawn.

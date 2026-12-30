@@ -35,6 +35,7 @@ import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.geometry.RectPx
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
@@ -54,6 +55,7 @@ import dev.quantumbagel.autobahn.render.key
 import dev.quantumbagel.autobahn.windows.EnableGuide
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.wire.Wire
+import kotlinx.coroutines.launch
 import org.junit.Assert.fail
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -127,6 +129,13 @@ object Device {
         return ref.get()
     }
 
+    /** The simulated car is a new one to a fresh app, whose question would lie over what a test presses. */
+    private val answerForNewCars by lazy {
+        container.scope.launch {
+            container.carWhileLocked.state.collect { now -> now.mark?.takeIf { now.leave == Leave.ASK && now.open == true }?.let { container.carsWhileLocked.answer(it, false) } }
+        }
+    }
+
     /**
      * Starts Autobahn's activity, fails at once when the device is locked, and keeps the screen on for as long as the
      * activity lives (a window flag of the activity under test; no setting is changed), so a retail screen timeout cannot
@@ -137,6 +146,7 @@ object Device {
      */
     fun launch(appWindows: Boolean = true): ActivityScenario<MainActivity> {
         wake()
+        answerForNewCars
         if (appWindows) awaitAppWindows()
         val s = ActivityScenario.launch(MainActivity::class.java)
         s.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

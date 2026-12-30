@@ -33,4 +33,25 @@ class OnlyCallsTest {
         post("again", Notification.CATEGORY_MESSAGE)
         assertEquals("com.example.again", slot.visible.value?.packageName)
     }
+
+    /** "No more banners from this chat" is for this drive, whatever the phone's lock does in it. */
+    @Test
+    fun aHushedChatIsSilentUntilTheCarIsGoneAndNoLonger() = runTest {
+        val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
+        slot.attach(restricted = false)
+        fun chat(text: String) {
+            testScheduler.advanceTimeBy(3_600_000)
+            slot.post("chat", "com.example.chat", previews = true, category = Notification.CATEGORY_MESSAGE) { text }
+        }
+        slot.carSession = true
+        slot.carGoesOn = true
+        chat("one")
+        slot.hush("chat")
+        slot.carGoesOn = false
+        chat("two, after Lockdown")
+        assertNull(slot.visible.value)
+        slot.carSession = false
+        chat("three, the next day")
+        assertEquals("com.example.chat", slot.visible.value?.packageName)
+    }
 }

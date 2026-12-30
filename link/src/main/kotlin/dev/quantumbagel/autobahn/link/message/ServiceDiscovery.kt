@@ -178,7 +178,7 @@ data class SensorSourceService(val sensorTypes: List<Int>) {
 }
 
 /**
- * One entry of the service list. Its [id] is also the channel number. Services this code does not use (Bluetooth,
+ * One entry of the service list. Its [id] is also the channel number. Services this code does not use (Bluetooth but for its address,
  * navigation status, vendor …) keep their fields in [otherFields], re-encoded verbatim.
  */
 data class ServiceDescriptor(
@@ -213,6 +213,16 @@ data class ServiceDescriptor(
         }
     }
 }
+
+/**
+ * The Bluetooth address the head unit says its hands-free side has (field 6, its field 1), in capitals; null when it gives
+ * none or something else. Only a claim: nothing in the session proves it.
+ */
+private val ServiceDescriptor.bluetoothAddress: String?
+    get() = runCatching { Fields(otherFields.toByteArray()).message(6) { Fields(it).string(1) } }.getOrNull()
+        ?.trim()?.uppercase()?.takeIf(BLUETOOTH_ADDRESS::matches)
+
+private val BLUETOOTH_ADDRESS = Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")
 
 /** The numbers of the fields this code does not read, for a diagnosis. */
 val ServiceDescriptor.otherFieldNumbers: List<Int>
@@ -315,6 +325,9 @@ data class ServiceDiscoveryResponse(
         driverPosition = driverPosition,
         skippedServices = skippedServices,
     )
+
+    /** What the head unit says its own Bluetooth address is. It tells one car from another of the same kind: never log it. */
+    val bluetoothAddress: String? get() = services.firstNotNullOfOrNull { it.bluetoothAddress }
 
     /** Only a head unit that says so has its driver on the right. */
     val driverOnRight: Boolean get() = driverPosition == DRIVER_RIGHT
