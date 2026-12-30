@@ -255,8 +255,10 @@ without `QUERY_ALL_PACKAGES`.
   never inferred, and the search's `playback_change` is `unverified`.
 - If an active app gives no results but says it plays by name (`ACTION_PLAY_FROM_SEARCH`), the answer is
   `MediaSearchResponse.ByName` with the user's own words. They can be played but weren't found, so the result says so
-  and isn't verified. Playing them calls `playFromSearch`; playback then reads `UNKNOWN` for five seconds, so that
-  result isn't verified either.
+  and isn't verified. Playing them calls `playFromSearch`. Playback then reads `UNKNOWN` until the app names another song than before,
+  for five seconds at most. If it names the one that was asked for, playing it is verified.
+- `PlaybackState` carries the title and artist from the app's metadata, since a player's ids are often not its library's. An entry that is
+  only a folder isn't played by name.
 
 An app can refuse Autobahn or not support search. App-by-app details are in
 [docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md).

@@ -153,8 +153,7 @@ wants play layout
 user Play Chlorine in Tunes.
 other I want to hear Chlorine, use Tunes.
 misheard Play chlorine in toons.
-model media_search {"app":"Tunes","query":"Chlorine"}
-model media_control {"app":"Tunes","action":"play","item":"the first one"}
+model media_control {"app":"Tunes","action":"play","item":"Chlorine"}
 model say Playing Chlorine.
 expect playing com.example.tunes tunes:track:chlorine
 end
@@ -380,7 +379,7 @@ wants rule
 user Pause the automation Morning music.
 other Don't run the Morning music automation for now, but keep it.
 misheard Pause the automation mourning music.
-model automation_pause {"rule":"Morning music","paused":true}
+model automation_change {"rule":"Morning music","change":"pause"}
 model say Morning music is paused.
 expect rule-state morning paused
 end

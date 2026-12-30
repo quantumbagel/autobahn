@@ -19,6 +19,10 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
 - Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
+- "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
+  It says that a song plays only when the app shows it, and tells you if the app plays something else.
+- The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.
+- Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.
 - "Pause" with an app's name reaches more players, and the assistant says so if the music plays on.
 - "Remember that as…" works after Talk has closed by itself.
 - Talk in the car was reworked, because it could end without your words. You can pause for a second in the middle of a request. If your phone's

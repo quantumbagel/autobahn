@@ -30,6 +30,9 @@ enum class Counter {
     PROVIDER_FAILURES,
     MALFORMED_TOOL_CALLS,
     TOOL_LOOP_BOUND_REACHED,
+
+    /** The model had to ask for a group of tools that the person's words had not brought. Each costs a request. */
+    TOOL_GROUPS_ASKED_FOR,
     APP_ACTION_STEPS,
     APP_ACTION_HANDOVERS,
 

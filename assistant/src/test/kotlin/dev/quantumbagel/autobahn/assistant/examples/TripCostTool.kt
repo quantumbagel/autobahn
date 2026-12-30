@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -20,12 +21,13 @@ import java.util.Locale
 /**
  * An example of adding a tool: one class, registered with `ToolRegistry.with(TripCostTool { monitor })` where the app
  * builds its registry. The session, the prompt builder, the gate and the disclosure filter are not edited; they read
- * the tool's name, description, parameters, capability, sensitivity and declared fields.
+ * the tool's name, group, description, parameters, capability, sensitivity and declared fields.
  *
  * It estimates fuel cost for a distance from a price the person gives and, when known, the car's trip distance.
  */
 class TripCostTool(private val monitor: () -> DrivingMonitor) : Tool {
     override val name = "trip_cost"
+    override val group = ToolGroup("trip", "what a drive costs", "cost*", "price*", "kost*")
     override val description =
         "Estimate the fuel cost of a distance from a price per litre and a consumption in litres per 100 km."
     override val params = listOf(

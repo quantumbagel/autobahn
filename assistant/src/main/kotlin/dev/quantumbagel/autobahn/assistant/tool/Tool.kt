@@ -22,10 +22,10 @@ enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"),
  */
 enum class RefKind(val accepts: String) {
     NONE(""),
-    ITEM("an item id, 'that one', 'it', 'the other one', or an ordinal such as 'the second one'"),
-    PANE("a pane id, 'focused', 'that one', 'the other side', 'left'/'right'/'top'/'bottom', 'app:<package>' or an app name"),
-    CONTENT("'app:<package>', an app name, or an item reference such as 'that one'"),
-    APP("a package, an app name, 'app:<package>', or a reference to an app pane or app item"),
+    ITEM("an item id, 'that one', 'the other one' or 'the second one'"),
+    PANE("a pane id, an app's name, 'focused', 'that one', 'the other side', 'left', 'right', 'top' or 'bottom'"),
+    CONTENT("an app's name, 'app:<package>' or 'that one'"),
+    APP("an app's name, its package or 'that one'"),
     SIZE_STEP("'smaller' or 'bigger'"),
 }
 
@@ -36,6 +36,11 @@ data class Param(
     val required: Boolean = true,
     val allowed: List<String> = emptyList(),
     val ref: RefKind = RefKind.NONE,
+    /**
+     * With [ref]: a name will do as well, of something that nothing here has found yet. Words that point at nothing then reach the
+     * tool as they are ([ToolArgs.string]), instead of a question which one was meant.
+     */
+    val orName: Boolean = false,
 )
 
 /** What a tool needs from the device. Open-ended, so a new tool can name a new capability without editing a list. */
@@ -300,14 +305,29 @@ interface ChangeAware {
 }
 
 /**
- * One assistant capability. Register it in a [ToolRegistry]; the declaration the provider sees, the prompt's tool
- * list, reference resolution and the gate are all derived from these properties, so adding a tool edits neither the
- * session nor the prompt builder.
+ * One assistant capability. Register it in a [ToolRegistry]; the declaration the provider sees, when it sees it, reference
+ * resolution and the gate are all derived from these properties, so adding a tool edits neither the session nor the prompt
+ * builder.
  */
 interface Tool {
     /** `[a-z][a-z0-9_]*`, unique in a registry. */
     val name: String
+
+    /**
+     * What it does and when to use it, for the model. It is sent with every request that declares the tool, so leave out what the
+     * parameters, the results or the instructions say as well.
+     */
     val description: String
+
+    /** What it is wanted together with. One that says nothing is part of every request, and costs every request its room. */
+    val group: ToolGroup get() = ToolGroup.CORE
+
+    /**
+     * Names the person gave to what it works on, such as their saved layouts. Saying one brings the tool's [group], in any
+     * language. They are compared on the phone and go nowhere.
+     */
+    val named: List<String> get() = emptyList()
+
     val params: List<Param>
     val capability: ToolCapability
     val sensitivity: Sensitivity
@@ -365,7 +385,7 @@ interface Tool {
      */
     val forgotten: String? get() = null
 
-    /** Optional extra sentence for the prompt about how to use this tool. */
+    /** An optional sentence more about how to use it, after [description]. */
     val guidance: String? get() = null
 
     /**
@@ -381,6 +401,11 @@ interface Tool {
      */
     val latestOnly: Boolean get() = false
 
+    /**
+     * A tool that isn't available isn't declared. The model gets [Availability.Unavailable.reason] instead, among its instructions,
+     * to tell the person in their language. So it is a sentence of your own, without words from outside, and says where the
+     * person can turn it on. Asked before every request, so it must be quick.
+     */
     fun availability(): Availability = Availability.Available
 
     fun assess(args: ToolArgs, ctx: ToolContext): Assessment = Assessment()

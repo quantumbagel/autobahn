@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
+import dev.quantumbagel.autobahn.assistant.port.MediaKind
 import dev.quantumbagel.autobahn.assistant.port.MediaSearchResponse
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
@@ -38,6 +39,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
+import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
@@ -72,9 +74,9 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
     override val plain = PlainWords("I looked at the apps on the phone.", "looking at the apps")
     override val outsideText = OutsideText.NAMES
     override val description =
-        "List installed apps and what Autobahn can really do with each here (can_do): run_in_pane is the real app running, shortcut_only is not; browse_media and operate_ui are named where they work. allowed names what the person already allowed. A long list is cut short: give a query to find an app that isn't in it."
+        "Find installed apps and what works with each here (can_do): run_in_pane is the real app in a window, shortcut_only is not; browse_media and operate_ui are named where they work. allowed names what the person already allowed. Other tools take an app by the name the person said, without this one."
     override val params =
-        listOf(Param("query", ParamType.STRING, "An app's name, or part of it. Every installed app is searched.", required = false))
+        listOf(Param("query", ParamType.STRING, "An app's name or part of it. Without it, a long list is cut short.", required = false))
     override val capability = ToolCapability.APP_CATALOG
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf("can_do", "allowed", "not_listed")
@@ -126,6 +128,79 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
 private fun playbackJson(p: PlaybackState): JsonElement =
     obj("status" to p.status.name.lowercase(), "item_id" to p.itemId?.let(::plainId))
 
+/** What the results of a search say, whichever tool made it. */
+private val SEARCH_FACTS = setOf(
+    "media_kind", "app", "playback_before", "playback_after", "playback_change", "playback_unchanged", "unsupported_reason",
+    "by_name_only", "searched_at_ms",
+)
+private val SEARCH_TEXTS = setOf("title", "artist")
+
+/** Searches the library of [app] for [tool], and says what was found and that nothing began to play. */
+private suspend fun MediaCatalogPort.searched(
+    tool: Tool, app: Resolved.App, query: String, limit: Int, ctx: ToolContext,
+): Pair<MediaSearchResponse, ToolResult> {
+    val before = playback(app.packageName)
+    val response = search(app.packageName, query, limit)
+    val after = playback(app.packageName)
+    val change = PlaybackChange.of(before, after)
+    val facts = linkedMapOf(
+        "app" to JsonPrimitive(app.packageName),
+        "playback_before" to playbackJson(before),
+        "playback_after" to playbackJson(after),
+        // Unknown on either side cannot be compared: it is neither unchanged nor changed, and says so.
+        "playback_change" to JsonPrimitive(change.name.lowercase()),
+        "playback_unchanged" to when (change) {
+            PlaybackChange.UNCHANGED -> JsonPrimitive(true)
+            PlaybackChange.CHANGED -> JsonPrimitive(false)
+            PlaybackChange.UNVERIFIED -> JsonNull
+        },
+    )
+    return response to when (response) {
+        is MediaSearchResponse.Unsupported -> ctx.result(
+            tool,
+            ResultStatus.UNSUPPORTED,
+            "That app doesn't allow media search. ${sentenceOf(response.reason)}",
+            facts = facts + ("unsupported_reason" to JsonPrimitive(response.reason)),
+        )
+
+        is MediaSearchResponse.ByName -> ctx.result(
+            tool, ResultStatus.OK,
+            "Nothing was found or checked: ${app.label} doesn't let me look. It can only be asked to play that by name, " +
+                    "and then picks what it plays. Nothing was played.",
+            items = listOf(item(response.item, app.packageName)),
+            facts = facts + mapOf(
+                "by_name_only" to JsonPrimitive(true),
+                "searched_at_ms" to JsonPrimitive(response.retrievedAtMs),
+            ),
+            verified = false,
+            unverifiedReason = "The app doesn't say what it has. Don't say that anything was found.",
+            selectable = true,
+            outsideWords = true,
+            // The item is only the person's own words, so "play it" can mean it.
+        ).copy(pickable = true)
+
+        is MediaSearchResponse.Results -> {
+            val items = response.items.map { item(it, app.packageName) }
+            val changed = when (change) {
+                PlaybackChange.UNCHANGED -> ""
+                PlaybackChange.CHANGED ->
+                    " Playback changed during the search (${before.status.name.lowercase()} to ${after.status.name.lowercase()})."
+
+                PlaybackChange.UNVERIFIED ->
+                    " Couldn't check whether playback changed during the search."
+            }
+            ctx.result(
+                tool,
+                if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
+                "Found ${items.size}. Nothing was played.$changed",
+                items = items,
+                facts = facts + ("searched_at_ms" to JsonPrimitive(response.retrievedAtMs)),
+                selectable = true,
+            )
+        }
+    }
+}
+
 /** Searches one app's media catalog and returns the observed items. Never starts playback. */
 class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     override val name = "media_search"
@@ -135,19 +210,16 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     }
     override val outsideText = OutsideText.PAGE
     override val description =
-        "Search one app's media catalog (songs, albums, artists, podcasts) without playing anything. Returns the items the catalog actually returned and the playback state observed before and after. If the app does not let Autobahn search its catalog, the result says unsupported and why, or says that nothing was checked and gives the words as one item to play by name. None of this shows anything in the app: to find something in an app that is open, use app_action instead."
+        "Look up what an app has: songs, albums, artists, podcasts. It never plays anything, and shows nothing in the app's own window. To play something by name, use media_control at once: it searches by itself."
     override val params = listOf(
         Param("app", ParamType.STRING, "The media app.", ref = RefKind.APP),
         Param("query", ParamType.STRING, "What to search for."),
-        Param("limit", ParamType.INTEGER, "How many items, 1 to 10 (default 5).", required = false),
+        Param("limit", ParamType.INTEGER, "1 to 10, default 5.", required = false),
     )
     override val capability = ToolCapability.MEDIA_CATALOG
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf(
-        "media_kind", "app", "playback_before", "playback_after", "playback_change", "playback_unchanged", "unsupported_reason",
-        "by_name_only", "searched_at_ms",
-    )
-    override val outsideFields = setOf("title", "artist")
+    override val ownFields = SEARCH_FACTS
+    override val outsideFields = SEARCH_TEXTS
     override val ownMessages = true
 
     override fun assess(args: ToolArgs, ctx: ToolContext) =
@@ -155,75 +227,13 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val app = args.app("app") ?: return ctx.result(this, ResultStatus.REJECTED, "Which app should I search?")
-        val before = media.playback(app.packageName)
-        val response = media.search(
-            app.packageName,
-            args.string("query").orEmpty(),
-            (args.long("limit") ?: 5).toInt().coerceIn(1, 10)
-        )
-        val after = media.playback(app.packageName)
-        val change = PlaybackChange.of(before, after)
-        val facts = linkedMapOf(
-            "app" to JsonPrimitive(app.packageName),
-            "playback_before" to playbackJson(before),
-            "playback_after" to playbackJson(after),
-            // Unknown on either side cannot be compared: it is neither unchanged nor changed, and says so.
-            "playback_change" to JsonPrimitive(change.name.lowercase()),
-            "playback_unchanged" to when (change) {
-                PlaybackChange.UNCHANGED -> JsonPrimitive(true)
-                PlaybackChange.CHANGED -> JsonPrimitive(false)
-                PlaybackChange.UNVERIFIED -> JsonNull
-            },
-        )
-        return when (response) {
-            is MediaSearchResponse.Unsupported -> ctx.result(
-                this,
-                ResultStatus.UNSUPPORTED,
-                "That app doesn't allow media search. ${sentenceOf(response.reason)}",
-                facts = facts + ("unsupported_reason" to JsonPrimitive(response.reason)),
-            )
-
-            is MediaSearchResponse.ByName -> ctx.result(
-                this, ResultStatus.OK,
-                "Nothing was found or checked: ${app.label} doesn't let me look. It can only be asked to play that by name, " +
-                        "and then picks what it plays. Nothing was played.",
-                items = listOf(item(response.item, app.packageName)),
-                facts = facts + mapOf(
-                    "by_name_only" to JsonPrimitive(true),
-                    "searched_at_ms" to JsonPrimitive(response.retrievedAtMs),
-                ),
-                verified = false,
-                unverifiedReason = "The app doesn't say what it has. Don't say that anything was found.",
-                selectable = true,
-                outsideWords = true,
-                // The item is only the person's own words, so "play it" can mean it.
-            ).copy(pickable = true)
-
-            is MediaSearchResponse.Results -> {
-                val items = response.items.map { item(it, app.packageName) }
-                val changed = when (change) {
-                    PlaybackChange.UNCHANGED -> ""
-                    PlaybackChange.CHANGED ->
-                        " Playback changed during the search (${before.status.name.lowercase()} to ${after.status.name.lowercase()})."
-
-                    PlaybackChange.UNVERIFIED ->
-                        " Couldn't check whether playback changed during the search."
-                }
-                ctx.result(
-                    this,
-                    if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
-                    "Found ${items.size}. Nothing was played.$changed",
-                    items = items,
-                    facts = facts + ("searched_at_ms" to JsonPrimitive(response.retrievedAtMs)),
-                    selectable = true,
-                )
-            }
-        }
+        val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 10)
+        return media.searched(this, app, args.string("query").orEmpty(), limit, ctx).second
     }
 }
 
 private fun item(it: MediaItem, packageName: String) = ResultItem(
-    id = it.id, kind = "media_${it.kind.name.lowercase()}",
+    id = it.id, kind = "$MEDIA${it.kind.name.lowercase()}",
     fields = mapOf(
         "title" to JsonPrimitive(it.title),
         "artist" to (it.artist?.let { a -> JsonPrimitive(a) } ?: JsonNull),
@@ -232,12 +242,25 @@ private fun item(it: MediaItem, packageName: String) = ResultItem(
     ),
 )
 
+/** What the kinds of items from an app's library begin with. */
+private const val MEDIA = "media_"
+
+private fun media(item: ResultItem): MediaItem? {
+    if (!item.kind.startsWith(MEDIA)) return null
+    val kind = MediaKind.entries.firstOrNull { it.name.equals(item.kind.removePrefix(MEDIA), ignoreCase = true) } ?: MediaKind.OTHER
+    return MediaItem(item.id, ReferenceResolver.label(item), (item.fields["artist"] as? JsonPrimitive)?.takeIf { it.isString }?.content, kind)
+}
+
 /**
  * Play, pause, skip and queue in one app, as separate explicit calls. Without an app they go to [player], the way the
  * wheel's playback keys and an automation's `play_music` do: the player on the edge, else the last one. Starting
  * playback the person did not ask for needs confirmation; the observed playback state before and after is reported.
+ *
+ * What to play can be something found before or just its name. A name is searched for, and played or queued if [NamedMedia] says that one
+ * thing is clearly meant. Otherwise the person gets the choices and nothing plays, as when they said not to play anything. It
+ * is reported as playing only once the app shows that this is what it plays.
  */
-class MediaControlTool(private val media: MediaCatalogPort, private val player: PlayerPort? = null) : Tool {
+class MediaControlTool(private val media: MediaCatalogPort, private val player: PlayerPort? = null) : Tool, LifecycleAware {
     override val name = "media_control"
     override val plain = PlainWords("Playback changed.", "controlling playback") { r ->
         when ((((r.facts["playback_after"] as? JsonObject)?.get("status")) as? JsonPrimitive)?.content) {
@@ -246,27 +269,55 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
             else -> null
         }.takeIf { r.status == ResultStatus.OK }
     }
-    override val outsideText = OutsideText.NAMES
+    override val outsideText = OutsideText.PAGE
     override val description =
-        "Control playback: play (optionally a media item), pause, next, previous, or queue an item. Without an app it is about whatever plays now, or for play the player that played last. Reports the playback state observed before and after."
+        "Control playback: play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
     override val params = listOf(
-        Param("app", ParamType.STRING, "The media app. Leave it out unless the person named one or an item is played.", required = false, ref = RefKind.APP),
+        Param("app", ParamType.STRING, "The media app. Only when the person named one or an item is played.", required = false, ref = RefKind.APP),
         Param("action", ParamType.STRING, "What to do.", allowed = MediaAction.entries.map { it.name.lowercase() }),
-        Param("item", ParamType.STRING, "The media item to play or queue.", required = false, ref = RefKind.ITEM),
+        Param(
+            "item", ParamType.STRING, "What to play or queue: a song, album, artist or podcast as the person called it.",
+            required = false, ref = RefKind.ITEM, orName = true,
+        ),
     )
     override val capability = ToolCapability.MEDIA_CONTROL
     override val sensitivity = Sensitivity.CONSEQUENTIAL
-    override val ownFields = setOf("app", "action", "playback_before", "playback_after", "failure")
+    override val ownFields = SEARCH_FACTS + setOf("action", "failure")
+    override val outsideFields = SEARCH_TEXTS
     override val ownMessages = true
 
     /** "Next" twice is two skips. */
     override val repeatable = true
 
+    /** What the person was given to choose from when they asked to play something, and until when a choice is an answer to that. */
+    private class Offer(val app: String, val items: Set<String>, val until: Long)
+
+    private var offer: Offer? = null
+
+    override fun onCancelled(cause: CancelCause) {
+        if (cause == CancelCause.END) offer = null
+    }
+
+    /** They asked to play, were asked which one, and now name it. */
+    private fun chosen(app: String?, item: ResultItem?, ctx: ToolContext): Boolean {
+        val open = offer?.takeIf { it.app == app && ctx.nowMs <= it.until && item?.id in it.items } ?: return false
+        if (PlayIntent.forbidden(ctx.userText)) return false
+        val place = ReferenceResolver.ordinal(ReferenceResolver.normalize(ctx.userText))
+        return ctx.said(ReferenceResolver.label(item!!)) || place != null && open.items.size > place
+    }
+
+    /** With this said, a name is only looked up. */
+    private fun onlyLooks(action: MediaAction?, args: ToolArgs, ctx: ToolContext) =
+        action == MediaAction.PLAY && args.string("item") != null && args.item("item") == null && PlayIntent.forbidden(ctx.userText)
+
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val app = args.app("app")
         val action = action(args)
-        val unasked = action == MediaAction.PLAY && !PlayIntent.asked(ctx.userText)
-        val what = args.item("item")?.let { "\"${ReferenceResolver.label(it.item)}\"" } ?: "the current item"
+        val item = args.item("item")?.item
+        val quiet = onlyLooks(action, args, ctx)
+        val chosen = chosen(app?.packageName, item, ctx)
+        val unasked = action == MediaAction.PLAY && !quiet && !chosen && !PlayIntent.asked(ctx.userText)
+        val what = (item?.let(ReferenceResolver::label) ?: args.string("item"))?.let { "\"$it\"" } ?: "the current item"
         return Assessment(
             // The person's playback keys need no app allowed: Autobahn's own media access is the leave for them.
             app = app?.packageName, needsControlGrant = app != null, driving = Capability.MEDIA_TRANSPORT,
@@ -276,6 +327,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
             ) else null,
             noConsequenceBecause = when {
                 unasked -> null
+                quiet -> "The person said not to play it, so it is only looked up."
+                chosen -> "The person asked to play, and chose this one."
                 action == MediaAction.PLAY -> "The person asked to play."
                 else -> "It doesn't start playback."
             },
@@ -317,15 +370,16 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     }
 
     /** What [look] shows once playback is as [action] wants it, or after a second: a player says a moment later that it did. */
-    private suspend fun <T> seen(action: MediaAction, look: suspend () -> T, playing: (T) -> Boolean): T {
-        val wanted = when (action) {
-            MediaAction.PLAY -> true
-            MediaAction.PAUSE -> false
-            else -> return look()
-        }
+    private suspend fun <T> seen(action: MediaAction, look: suspend () -> T, playing: (T) -> Boolean): T = when (action) {
+        MediaAction.PLAY -> once(LOOKS, look, playing)
+        MediaAction.PAUSE -> once(LOOKS, look) { !playing(it) }
+        else -> look()
+    }
+
+    private suspend fun <T> once(looks: Int, look: suspend () -> T, enough: (T) -> Boolean): T {
         var now = look()
-        var looks = 0
-        while (playing(now) != wanted && looks++ < LOOKS) {
+        var looked = 0
+        while (!enough(now) && looked++ < looks) {
             delay(LOOK_MS)
             now = look()
         }
@@ -333,25 +387,27 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     }
 
     /** What to say of a command that was sent, told by whether [app] was then seen [playing]; null: that can't be seen. */
-    private fun sent(action: MediaAction, app: String?, playing: Boolean?, facts: Map<String, JsonElement>, ctx: ToolContext): ToolResult {
+    private fun sent(
+        action: MediaAction, app: String?, playing: Boolean?, facts: Map<String, JsonElement>, ctx: ToolContext, item: String? = null,
+    ): ToolResult {
         val seen = when (action) {
             MediaAction.PLAY -> playing == true
             MediaAction.PAUSE -> playing == false
             else -> playing != null
         }
         val done = when (action) {
-            MediaAction.PLAY -> "Playing${app?.let { " in $it" }.orEmpty()}."
+            MediaAction.PLAY -> "Playing${item?.let { " \"$it\"" }.orEmpty()}${app?.let { " in $it" }.orEmpty()}."
             MediaAction.PAUSE -> "Paused."
             MediaAction.NEXT -> "On to the next one."
             MediaAction.PREVIOUS -> "Back to the one before."
-            MediaAction.QUEUE -> "Sent to the queue."
+            MediaAction.QUEUE -> "Sent ${item?.let { "\"$it\" " }.orEmpty()}to the queue."
         }
         val asked = "Asked ${app ?: "the player"} to " + when (action) {
-            MediaAction.PLAY -> "play"
+            MediaAction.PLAY -> "play${item?.let { " \"$it\"" }.orEmpty()}"
             MediaAction.PAUSE -> "pause"
             MediaAction.NEXT -> "go on to the next one"
             MediaAction.PREVIOUS -> "go back to the one before"
-            MediaAction.QUEUE -> "add it to the queue"
+            MediaAction.QUEUE -> "add ${item?.let { "\"$it\"" } ?: "it"} to the queue"
         }
         val unseen = when (playing) {
             true -> "it's still playing"
@@ -361,31 +417,86 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         return ctx.result(
             this, ResultStatus.OK, if (seen) done else "$asked, but $unseen.",
             verified = seen, unverifiedReason = if (seen) null else sentenceOf(unseen), facts = facts,
-            outsideWords = app != null && (action == MediaAction.PLAY || !seen),
+            outsideWords = item != null || app != null && (action == MediaAction.PLAY || !seen),
         )
     }
 
     private companion object {
         const val LOOKS = 5
+
+        /** Another song takes a player longer than going on with the one it has. */
+        const val LOOKS_FOR_ITEM = 15
         const val LOOK_MS = 200L
+        const val MOST_FOUND = 10
+        const val OFFER_MS = 120_000L
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val action = action(args) ?: return ctx.result(this, ResultStatus.REJECTED, "Unknown action.")
+        val takesItem = action == MediaAction.PLAY || action == MediaAction.QUEUE
+        val name = args.string("item").takeIf { takesItem }
         val app = args.app("app")
-            ?: return if (args.item("item") == null) onPlayer(action, ctx) else ctx.result(this, ResultStatus.REJECTED, "Which app?")
-        val item = args.item("item")?.item
-        if (action == MediaAction.QUEUE && item == null) return ctx.result(
+            ?: return if (name == null) onPlayer(action, ctx) else ctx.result(this, ResultStatus.REJECTED, "Which app?")
+        if (action == MediaAction.QUEUE && name == null) return ctx.result(
             this,
             ResultStatus.REJECTED,
             "Which item should be queued?"
         )
+        val found = args.item("item")?.item
+        return when {
+            name == null -> command(app, action, ctx)
+            found == null -> named(app, action, name, onlyLooks(action, args, ctx), ctx)
+            else -> command(app, action, ctx, media(found) ?: return ctx.result(this, ResultStatus.REJECTED, "That isn't something to play."))
+        }
+    }
+
+    /** Looks [name] up and plays or queues it, if that is clear. */
+    private suspend fun named(app: Resolved.App, action: MediaAction, name: String, onlyLook: Boolean, ctx: ToolContext): ToolResult {
+        suspend fun search(words: String) = media.searched(this, app, words, MOST_FOUND, ctx)
+        val first = search(name)
+        val again = NamedMedia.bare(name)?.takeIf { (first.first as? MediaSearchResponse.Results)?.items?.isEmpty() == true }
+        val (response, searched) = if (again == null) first else search(again)
+        if (onlyLook) return searched
+        val meant = when (response) {
+            is MediaSearchResponse.Unsupported -> return searched
+            is MediaSearchResponse.ByName -> response.item
+            is MediaSearchResponse.Results -> {
+                val found = NamedMedia.of(name, response.items)
+                found.one ?: return choices(app, action, name, found.among, searched, ctx)
+            }
+        }
+        if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled. Nothing was played.")
+        return command(app, action, ctx, meant)
+    }
+
+    private fun choices(
+        app: Resolved.App, action: MediaAction, name: String, among: List<MediaItem>, searched: ToolResult, ctx: ToolContext,
+    ): ToolResult {
+        if (among.isEmpty()) return ctx.result(
+            this, ResultStatus.REJECTED, "${app.label} found nothing to play for \"$name\". Nothing was played.",
+            facts = searched.facts, outsideWords = true,
+        )
+        if (action == MediaAction.PLAY && PlayIntent.asked(ctx.userText)) {
+            offer = Offer(app.packageName, among.map { it.id }.toSet(), ctx.nowMs + OFFER_MS)
+        }
+        return searched.copy(
+            status = ResultStatus.NEEDS_CLARIFICATION, message = "Which one do you mean?",
+            items = among.map { item(it, app.packageName) }, clarification = among.map { Candidate(it.id, NamedMedia.label(it)) },
+        )
+    }
+
+    private suspend fun command(app: Resolved.App, action: MediaAction, ctx: ToolContext, wanted: MediaItem? = null): ToolResult {
         val before = media.playback(app.packageName)
-        val response = media.control(app.packageName, action, item?.id)
+        val response = media.control(app.packageName, action, wanted?.id)
         fun playing(p: PlaybackState): Boolean? = if (p.status == PlaybackStatus.UNKNOWN) null else p.status == PlaybackStatus.PLAYING
-        val after = if (response != MediaControlResponse.Sent) media.playback(app.packageName)
-        // What can't be seen is neither: it can still turn out to be what was wanted.
-        else seen(action, { media.playback(app.packageName) }) { playing(it) ?: (action != MediaAction.PLAY) }
+        val look = suspend { media.playback(app.packageName) }
+        val after = when {
+            response != MediaControlResponse.Sent -> look()
+            action == MediaAction.PLAY && wanted != null ->
+                once(LOOKS_FOR_ITEM, look) { playing(it) == true && (NamedMedia.plays(it, wanted) || it.other(before)) }
+            // What can't be seen is neither: it can still turn out to be what was wanted.
+            else -> seen(action, look) { playing(it) ?: (action != MediaAction.PLAY) }
+        }
         val facts = mapOf(
             "app" to JsonPrimitive(app.packageName),
             "action" to JsonPrimitive(action.name.lowercase()),
@@ -407,8 +518,34 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
                 facts = facts + ("failure" to JsonPrimitive(response.reason))
             )
 
-            MediaControlResponse.Sent -> sent(action, app.label, playing(after), facts, ctx)
+            MediaControlResponse.Sent -> {
+                val started = action == MediaAction.PLAY && wanted != null && playing(after) == true
+                if (started && !NamedMedia.plays(after, wanted!!)) somethingElse(app, wanted, before, after, facts, ctx)
+                else sent(action, app.label, playing(after), facts, ctx, (after.title.takeIf { started } ?: wanted?.title))
+            }
         }
+    }
+
+    /** This names something, and [then] was something else. */
+    private fun PlaybackState.other(then: PlaybackState): Boolean =
+        (itemId != null || title != null) && (itemId != then.itemId || title != then.title)
+
+    /** The app plays, but it doesn't show that it is [wanted]. Never told as if it were. */
+    private fun somethingElse(
+        app: Resolved.App, wanted: MediaItem, before: PlaybackState, after: PlaybackState, facts: Map<String, JsonElement>, ctx: ToolContext,
+    ): ToolResult {
+        val asked = "Asked ${app.label} to play \"${wanted.title}\""
+        val known = after.itemId != null || after.title != null
+        if (known && !after.other(before)) {
+            val wentOn = before.status == PlaybackStatus.PLAYING
+            return ctx.result(
+                this, if (wentOn) ResultStatus.UNSUPPORTED else ResultStatus.PARTIAL,
+                "$asked, but it ${if (wentOn) "goes on with" else "started"} what it had before.", facts = facts, outsideWords = true,
+            )
+        }
+        val now = after.title?.let { "It's playing \"$it\" now, and I can't tell whether that belongs to it." }
+            ?: "It's playing, but I can't see what."
+        return ctx.result(this, ResultStatus.OK, "$asked. $now", verified = false, unverifiedReason = now, facts = facts, outsideWords = true)
     }
 
     private fun action(args: ToolArgs): MediaAction? =
@@ -447,11 +584,11 @@ class NavigateTool(
     }
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Start or preview navigation to a place result, saved place or address. For a request to show navigation in a window, place the map window on the current display first and verify it. Without a map window this may open on the phone. Check shown before reporting where it opened."
+        "Start or preview a route to a place result, a saved place or an address. Any request to start a route or get somewhere is for this tool, not for operating a map app. To show navigation in a window, place the map window on the current display first and verify it; without one it may open on the phone. Check shown before reporting where it opened."
     override val params = listOf(
         Param("destination", ParamType.STRING, "A place result.", required = false, ref = RefKind.ITEM),
-        Param("address", ParamType.STRING, "A street address, when there is no place result.", required = false),
-        Param("place", ParamType.STRING, "A place the person saved, as they call it, such as home or work, or a candidate's ref.", required = false),
+        Param("address", ParamType.STRING, "An address, when there is no place result.", required = false),
+        Param("place", ParamType.STRING, "A saved place as the person calls it, such as home or work, or a candidate's ref.", required = false),
         Param(
             "mode",
             ParamType.STRING,
@@ -635,9 +772,9 @@ class VehicleReadingTool(
     override val name = "vehicle_reading"
     override val plain = PlainWords("The car's values were read.", "reading the car's values")
     override val description =
-        "Read vehicle signals (speed, gear, fuel level, outside temperature, ...). Every reading has a value with unit, source and age, or says unknown and why. Use 'all' for every signal. Values are in the units the person chose: say them as given."
+        "Read what the car reports: speed, gear, fuel level, outside temperature and more, or that it's unknown and why. Values are in the units the person chose: say them as given."
     override val params =
-        listOf(Param("signal", ParamType.STRING, "A signal id such as speed, fuel_level, outside_temp, or all."))
+        listOf(Param("signal", ParamType.STRING, "Such as speed, fuel_level, outside_temp, or all."))
     override val capability = ToolCapability.VEHICLE_DATA
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf(

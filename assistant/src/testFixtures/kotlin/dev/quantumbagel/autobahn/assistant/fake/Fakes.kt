@@ -123,7 +123,10 @@ class FakeMediaApp(
     var playback: PlaybackState = PlaybackState(PlaybackStatus.PAUSED),
     /** With [searchable] false: it still plays what it is asked for by name, as such apps say of themselves. */
     var byName: Boolean = false,
-)
+) {
+    /** What it shows after it was told to play an item. Real ones have ids of their own, play something else, or don't listen. */
+    var told: (itemId: String) -> PlaybackState = { PlaybackState(PlaybackStatus.PLAYING, it) }
+}
 
 class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, private val latencyMs: Long = 200) :
     MediaCatalogPort {
@@ -167,7 +170,7 @@ class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, priva
         val app = byPackage[packageName] ?: return MediaControlResponse.Unsupported("no media session")
         before[packageName] = app.playback to looksBehind
         app.playback = when (action) {
-            MediaAction.PLAY -> PlaybackState(PlaybackStatus.PLAYING, itemId ?: app.playback.itemId)
+            MediaAction.PLAY -> itemId?.let(app.told) ?: PlaybackState(PlaybackStatus.PLAYING, app.playback.itemId)
             MediaAction.PAUSE -> app.playback.copy(status = PlaybackStatus.PAUSED)
             MediaAction.NEXT, MediaAction.PREVIOUS, MediaAction.QUEUE -> app.playback
         }
@@ -286,6 +289,8 @@ class FakeAppControl(
     var beforeAct: (PaneBinding, UiAction) -> Unit = { _, _ -> }
 
     fun ui(packageName: String): FakeAppUi? = byPackage[packageName]
+
+    override var off: String? = null
 
     fun replaceWindow(pane: PaneId) {
         windows[pane] = (windows[pane] ?: 0) + 1

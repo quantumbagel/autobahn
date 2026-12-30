@@ -102,12 +102,21 @@ interface AppCatalogPort {
 
 enum class MediaKind { TRACK, ALBUM, ARTIST, PLAYLIST, PODCAST, EPISODE, OTHER }
 
-data class MediaItem(val id: String, val title: String, val artist: String?, val kind: MediaKind)
+/** [playable]: false for one that the app only opens as a folder. */
+data class MediaItem(val id: String, val title: String, val artist: String?, val kind: MediaKind, val playable: Boolean = true)
 
 enum class PlaybackStatus { PLAYING, PAUSED, STOPPED, NONE, UNKNOWN }
 
-/** Playback as observed from the app's media session; [UNKNOWN] when it cannot be observed. */
-data class PlaybackState(val status: PlaybackStatus, val itemId: String? = null)
+/**
+ * Playback as observed from the app's media session; [UNKNOWN] when it cannot be observed. [title] and [artist] are what the app
+ * calls what plays: many give it another id than their library does, or none.
+ */
+data class PlaybackState(
+    val status: PlaybackStatus,
+    val itemId: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+)
 
 /**
  * What two observations of the same app's playback can honestly say. A state that could not be observed ([PlaybackStatus.UNKNOWN])
@@ -122,7 +131,7 @@ enum class PlaybackChange {
     companion object {
         fun of(before: PlaybackState, after: PlaybackState): PlaybackChange = when {
             before.status == PlaybackStatus.UNKNOWN || after.status == PlaybackStatus.UNKNOWN -> UNVERIFIED
-            before == after -> UNCHANGED
+            before.status == after.status && before.itemId == after.itemId -> UNCHANGED
             else -> CHANGED
         }
     }
@@ -326,6 +335,9 @@ sealed interface ControlAvailability {
  * says so.
  */
 interface AppControlPort {
+    /** Why no app at all can be operated now, in a sentence of Autobahn's own that says where to turn it on. Null: some may be. */
+    val off: String? get() = null
+
     fun availability(packageName: String): ControlAvailability
 
     /**

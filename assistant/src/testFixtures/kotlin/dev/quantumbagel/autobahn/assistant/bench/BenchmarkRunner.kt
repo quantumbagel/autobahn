@@ -187,7 +187,6 @@ class BenchmarkRunner(
             provider = provider?.invoke(task) ?: ScriptedProvider(script(task)),
             confirmations = ScriptedConfirmations(*answers.toTypedArray()),
             today = task.today,
-            timelines = timelines,
             savedPlaces = setup.filter { it.verb == "kept" }.map { l ->
                 SavedPlace(l.rest.substringBefore(" = "), listOfNotNull(l.rest.substringAfter(" = ", "").ifEmpty { null }))
             },

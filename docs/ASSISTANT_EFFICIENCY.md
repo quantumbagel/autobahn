@@ -36,9 +36,54 @@ per requested text. Keep in mind:
 with two new texts. That took 0 task requests, 17 local calls and 2 confirmed writes. Teaching them took the 22 requests
 above.
 
+## Fewer tools at once
+
+Since 2026-12-30 a request declares about 15 tools that most requests need, plus the
+[groups](../assistant/README.md#which-tools-a-request-declares) the conversation is about. Before, it declared all 36. Measured that day: the
+requests of all 45 live tasks in every wording, with scripted moves, counted with OpenAI's `o200k` tokenizer. Other models count
+differently. No model was asked, so this shows size and not whether a model chooses better.
+
+| Input tokens | All tools | Groups |
+| --- | ---: | ---: |
+| Tool declarations, smallest | 5,333 | 2,699 |
+| Tool declarations, largest | 5,333 | 3,358 |
+| Instructions | 620 | 446 |
+| First request, median | 6,125 | 3,318 |
+| Any request, median | 6,310 | 3,528 |
+| Whole task, median | 12,471 | 7,035 |
+
+| Task | All tools: requests, tokens | Groups: requests, tokens |
+| --- | ---: | ---: |
+| "Why do leaves turn red in autumn?" | 1, 6,111 | 1, 3,303 |
+| "Take me to work." | 2, 12,386 | 2, 6,770 |
+| "I'm off to work, give me the Commute arrangement." | 2, 12,459 | 2, 7,785 |
+| "Open PodCatch whenever I park." | 2, 12,509 | 2, 8,211 |
+| "Play Chlorine in Tunes." | 3, 19,110 | 2, 6,801 |
+| Find a garden, then go to the one that closes later | 5, 34,905 | 5, 21,853 |
+
+"Play Chlorine" also saves a request, because `media_control` takes a name and searches by itself.
+
+**With 60 tools** (made-up ones about as long as ours, in groups of four or five):
+
+| Request | All tools | Groups | Tools declared |
+| --- | ---: | ---: | ---: |
+| "Pause the music" | 10,511 | 3,387 | 16 |
+| After a second topic | 10,530 | 4,251 | 21 |
+| After five topics or more | 10,610 | 5,829 | 29 |
+
+It levels off there, because a group leaves once there would be more than 30 tools.
+
+- In the plain and the reworded tasks the person's words brought every tool that was needed. `LiveBenchmarkTest.theWordsOfATaskBringTheToolsItTakes`
+  keeps it so.
+- A group that no word brings costs one request more, about 3,500 tokens, once in a conversation. That is what people pay whose language isn't in
+  the word lists.
+- A group that comes changes the tool list, so a service that caches the start of a request reads that request again in full. After that the list
+  stays the same.
+- Six of the tools that are always there each explain `base_revision` in about 40 tokens.
+
 ## One request
 
-With the 36 standard tools:
+With the 36 standard tools, all declared, as it was then:
 
 | What | Bytes on 2026-12-26 |
 | --- | ---: |

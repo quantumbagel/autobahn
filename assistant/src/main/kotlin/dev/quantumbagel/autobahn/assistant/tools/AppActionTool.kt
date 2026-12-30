@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
+import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -113,31 +114,31 @@ class AppActionTool(
     override val outsideText = OutsideText.APP_SCREEN
     override val laterStepsNeedIt = true
     override val description =
-        "Operate an app in a pane: inspect starts a run, act uses one control and returns the updated screen, finish ends the run. Use only actions listed on the latest node. For search, click search if needed, then type into the editable field, not the button. Submit only when requested or needed for search. Verify the requested outcome before finishing; a changed screen alone is not proof."
+        "Operate an app in a window, for what no other tool does. Not for starting a route, playing, pausing or skipping, or moving windows. inspect starts a run, act uses one control and returns the updated screen, finish ends the run. Use only actions listed on the latest node. To search, click search if needed, type into the editable field, then submit that field: typing alone searches nothing. Submit elsewhere only when requested. Verify the requested outcome before finishing; a changed screen alone is not proof."
     override val params = listOf(
-        Param("op", ParamType.STRING, "inspect, act or finish.", allowed = listOf("inspect", "act", "finish")),
+        Param("op", ParamType.STRING, "The step.", allowed = listOf("inspect", "act", "finish")),
         Param(
             "app",
             ParamType.STRING,
-            "The app to operate (when starting a run).",
+            "For inspect: the app.",
             required = false,
             ref = RefKind.APP
         ),
         Param(
             "pane",
             ParamType.STRING,
-            "The pane showing it (when starting a run).",
+            "For inspect, instead of app: its pane.",
             required = false,
             ref = RefKind.PANE
         ),
-        Param("node", ParamType.STRING, "For act: the control's id from the last inspect.", required = false),
+        Param("node", ParamType.STRING, "For act: the control's id.", required = false),
         Param(
             "action",
             ParamType.STRING,
             "For act.",
             required = false,
             allowed = UiActionKind.entries.map { it.name.lowercase() }),
-        Param("text", ParamType.STRING, "For act with type: the text to enter.", required = false),
+        Param("text", ParamType.STRING, "For type.", required = false),
     )
     override val capability = ToolCapability.APP_CONTROL
     override val sensitivity = Sensitivity.CHANGE
@@ -212,6 +213,8 @@ class AppActionTool(
     override fun onUserTouch(pane: PaneId) {
         run?.let { if (it.ended == null && it.binding.pane == pane) it.ended = RunEnd.MANUAL_TAKEOVER }
     }
+
+    override fun availability(): Availability = control.off?.let(Availability::Unavailable) ?: Availability.Available
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val pkg = run?.takeIf { it.ended == null && args.string("op") != "inspect" }?.binding?.packageName
@@ -358,7 +361,9 @@ class AppActionTool(
         return observation(
             current, after, ctx,
             when {
-                typing && worked -> "Done. The field shows the text."
+                typing && worked && node?.role == InAppActions.SEARCH_FIELD ->
+                    "The field shows the text. It isn't submitted: do that to search, unless the results are on the screen already."
+                typing && worked -> "The field shows the text. It isn't submitted."
                 typing -> "I tried to type it, but didn't see exactly that text arrive in the field."
                 worked -> "Done. The app changed."
                 else -> "Done, but I saw no change."
@@ -592,7 +597,9 @@ class AppActionTool(
             RunEnd.STARTED_MOVING -> "Stopped. The car started moving."
         }
         return ctx.result(
-            this, status, "$words I saw $observed of ${r.steps.size} actions work.",
+            this, status,
+            "$words I saw $observed of ${r.steps.size} actions work." +
+                    if (r.steps.lastOrNull()?.action == UiActionKind.TYPE.name.lowercase()) " The last text was typed and not submitted." else "",
             facts = report(r) + mapOf(
                 "ended" to JsonPrimitive(why.name.lowercase()),
                 "detail" to (detail?.let { JsonPrimitive(it) } ?: JsonNull)),

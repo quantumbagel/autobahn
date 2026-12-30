@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
-import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
@@ -22,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -42,8 +42,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.code
 import dev.quantumbagel.autobahn.vehicle.automation.decisionCode
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.replay.DryRun
-import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.expr.ExprNames
 import dev.quantumbagel.autobahn.vehicle.expr.ExprUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
@@ -52,22 +50,16 @@ import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.util.Locale
 
-/** What the automation tools need from `:vehicle`: the live engine, the signal registry, the executor, timelines. */
+/** What the automation tools need from `:vehicle`: the live engine, the signal registry, the executor. */
 interface AutomationHost {
     val engine: AutomationEngine
     val signals: SignalRegistry
     val executor: ActionExecutor
-
-    /** A named synthetic timeline for dry runs, or null. */
-    fun timeline(name: String): Timeline?
-
-    val timelineNames: List<String>
 
     /** What a new rule's layout and theme actions also say: the display they are for. Part of what the person approves. */
     val actionPlace: Map<String, String> get() = emptyMap()
@@ -86,7 +78,6 @@ class SimpleAutomationHost(
     private val engineRef: () -> AutomationEngine,
     override val signals: SignalRegistry,
     override val executor: ActionExecutor,
-    private val timelines: Map<String, Timeline> = emptyMap(),
     private val place: () -> Map<String, String> = { emptyMap() },
     private val editorOpenNow: () -> Boolean = { false },
     private val showInEditor: (AutomationRule) -> Unit = {},
@@ -101,11 +92,6 @@ class SimpleAutomationHost(
     override fun openInEditor(rule: AutomationRule) = showInEditor(rule)
 
     override val engine: AutomationEngine get() = engineRef()
-
-    override fun timeline(name: String): Timeline? =
-        timelines[name] ?: timelines.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-
-    override val timelineNames: List<String> get() = timelines.keys.sorted()
 }
 
 private sealed interface RuleRef {
@@ -147,11 +133,9 @@ private fun Tool.ruleOrAsk(host: AutomationHost, args: ToolArgs, ctx: ToolContex
         )
     }
 
-private fun times(n: Int): String = if (n == 1) "once" else "$n times"
-
 private val AUTOMATION_WORDS = PlainWords("The automation is taken care of.", "the automation")
 
-private val ruleParam = Param("rule", ParamType.STRING, "The automation's id or name, or 'that one'.")
+private const val RULE = "The automation's id or name, or 'that one'."
 
 /**
  * Proposes an automation. Where the person has the automation editor in front of them ([AutomationHost.editorOpen]) the
@@ -161,19 +145,20 @@ private val ruleParam = Param("rule", ParamType.STRING, "The automation's id or 
  */
 class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool {
     override val name = "automation_propose"
+    override val group = ToolGroup.AUTOMATIONS
     override val plain = PlainWords(AUTOMATION_WORDS.done, AUTOMATION_WORDS.about) { r ->
         if (r.status != ResultStatus.OK || r.facts["state"] != JsonPrimitive("in_editor")) null
         else "The automation is on the screen, not turned on yet. The person has to turn it on there."
     }
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Propose a local automation (for example: open an app whenever I park). Autobahn shows the exact rule for approval; it runs only after the person approves it."
+        "Set up an automation, for example to open an app whenever the person parks. Autobahn shows them the exact rule, and it runs only once they approve it."
     override val params = listOf(
-        Param("name", ParamType.STRING, "A short name for the rule."),
+        Param("name", ParamType.STRING, "A short name for it."),
         Param(
             "trigger",
             ParamType.STRING,
-            "When it fires. time_of_day, gets_dark and gets_light also run without a car.",
+            "When it runs.",
             allowed = listOf(
                 "became_parked", "started_driving", "signal_crossed", "signal_on", "signal_off", "car_connected",
                 "car_disconnected", "time_of_day", "gets_dark", "gets_light",
@@ -182,7 +167,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         Param(
             "action",
             ParamType.STRING,
-            "What it does. previous_screen goes back to the layout before; navigate needs a place the person saved.",
+            "What it does.",
             allowed = listOf(
                 ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN,
                 ScreenEditorActionExecutor.PREVIOUS_SCREEN, ScreenEditorActionExecutor.FULL_SCREEN,
@@ -190,17 +175,17 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                 "play_music", "pause_music", "navigate", "show_notice",
             ),
         ),
-        Param("app", ParamType.STRING, "For open_app and full_screen: the app.", required = false, ref = RefKind.APP),
-        Param("screen", ParamType.STRING, "The saved screen to switch to.", required = false),
+        Param("app", ParamType.STRING, "For open_app and full_screen.", required = false, ref = RefKind.APP),
+        Param("screen", ParamType.STRING, "For switch_screen: the saved layout.", required = false),
         Param("theme", ParamType.STRING, "For set_theme.", required = false, allowed = ThemeMode.entries.map { it.name.lowercase() }),
-        Param("place", ParamType.STRING, "For navigate: the saved place, as the person calls it.", required = false),
+        Param("place", ParamType.STRING, "For navigate: a place the person saved, as they call it.", required = false),
         Param("text", ParamType.STRING, "For show_notice: what it says.", required = false),
-        Param("time", ParamType.STRING, "For time_of_day: 24-hour local time, such as 07:30.", required = false),
+        Param("time", ParamType.STRING, "For time_of_day, such as 07:30.", required = false),
         Param(
             "days", ParamType.STRING,
-            "For time_of_day: every_day, weekdays, weekends, or days such as mon,wed (default every_day).", required = false,
+            "For time_of_day: weekdays, weekends or days such as mon,wed. Default: every day.", required = false,
         ),
-        Param("signal", ParamType.STRING, "For signal_crossed, signal_on and signal_off: the signal id.", required = false),
+        Param("signal", ParamType.STRING, "For the signal triggers, such as fuel_level or speed.", required = false),
         Param(
             "direction",
             ParamType.STRING,
@@ -210,16 +195,16 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         ),
         Param(
             "threshold", ParamType.NUMBER,
-            "For signal_crossed: the number as the person said it, in threshold_unit.", required = false,
+            "For signal_crossed: the number the person said.", required = false,
         ),
         Param(
             "threshold_unit", ParamType.STRING,
-            "The unit of threshold. Without it the signal's own is meant: km/h, km, °C or %.", required = false,
+            "Its unit. Default: km/h, km, °C or %.", required = false,
             allowed = ExprUnit.entries.filter { it != ExprUnit.MIN }.map { it.symbol },
         ),
-        Param("condition", ParamType.STRING, "An optional condition such as 'fuel_level < 20 %'.", required = false),
-        Param("cooldown_s", ParamType.INTEGER, "Least seconds between runs (default 60).", required = false),
-        Param("once_per_trip", ParamType.BOOLEAN, "At most once per car session.", required = false),
+        Param("condition", ParamType.STRING, "What must be so as well, such as 'fuel_level < 20 %'.", required = false),
+        Param("cooldown_s", ParamType.INTEGER, "Least seconds between runs, default 60.", required = false),
+        Param("once_per_trip", ParamType.BOOLEAN, "At most once per drive.", required = false),
     )
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
@@ -393,19 +378,23 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
     }
 }
 
+/** The automations there are, or how one of them is doing and why, from the engine's own records. */
 class AutomationListTool(private val host: AutomationHost) : Tool {
     override val name = "automation_list"
+    override val group = ToolGroup.AUTOMATIONS
+    override val named get() = host.engine.rules().map { it.name }
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
-    override val description = "List the automations with their state (approved, paused, unapproved) and trigger."
-    override val params = emptyList<Param>()
+    override val description = "List the automations. With one of them, tell why it ran or why it doesn't."
+    override val params = listOf(Param("rule", ParamType.STRING, RULE, required = false))
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("state", "trigger")
+    override val ownFields = setOf("state", "trigger", "rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
     override val outsideFields = setOf("name", "actions")
     override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        if (args.string("rule") != null) return explain(args, ctx)
         val items = host.engine.rules().map { r ->
             val p = host.units.say(RulePreviewer.preview(r, host.signals, host.executor))
             ResultItem(
@@ -426,21 +415,8 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
             selectable = true
         )
     }
-}
 
-class AutomationExplainTool(private val host: AutomationHost) : Tool {
-    override val name = "automation_explain"
-    override val plain = AUTOMATION_WORDS
-    override val outsideText = OutsideText.NAMES
-    override val description =
-        "Explain why an automation ran or why it is idle right now, from the engine's own records."
-    override val params = listOf(ruleParam)
-    override val capability = ToolCapability.AUTOMATION
-    override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
-    override val ownMessages = true
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+    private fun explain(args: ToolArgs, ctx: ToolContext): ToolResult {
         val (rule, ask) = ruleOrAsk(host, args, ctx)
         if (rule == null) return ask!!
         val e = host.engine.explain(rule.id) ?: return ctx.result(
@@ -469,53 +445,29 @@ class AutomationExplainTool(private val host: AutomationHost) : Tool {
     }
 }
 
-class AutomationPauseTool(private val host: AutomationHost) : Tool {
-    override val name = "automation_pause"
+/** Pauses, resumes or deletes an automation. Only deleting asks: the other two take each other back. */
+class AutomationChangeTool(private val host: AutomationHost) : Tool {
+    override val name = "automation_change"
+    override val group = ToolGroup.AUTOMATIONS
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
-    override val description = "Pause or resume an automation."
-    override val params = listOf(ruleParam, Param("paused", ParamType.BOOLEAN, "True to pause, false to resume."))
+    override val description = "Pause, resume or delete an automation. Autobahn asks the person before it deletes."
+    override val params = listOf(
+        Param("rule", ParamType.STRING, RULE),
+        Param("change", ParamType.STRING, "What to do with it.", allowed = listOf(PAUSE, RESUME, DELETE)),
+    )
     override val capability = ToolCapability.AUTOMATION
-    override val sensitivity = Sensitivity.CHANGE
+    override val sensitivity = Sensitivity.CONSEQUENTIAL
     override val ownFields = setOf("rule_id", "paused", "saved", "failure")
     override val ownMessages = true
 
-    override fun assess(args: ToolArgs, ctx: ToolContext) = Assessment(driving = Capability.AUTOMATION_EDITING)
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val (rule, ask) = ruleOrAsk(host, args, ctx)
-        if (rule == null) return ask!!
-        val pause = args.bool("paused") ?: true
-        val change = if (pause) host.engine.pause(rule.id) else host.engine.resume(rule.id)
-        if (change is RuleChange.NotSaved) return notSaved(this, ctx, change)
-        return if (change is RuleChange.Changed) {
-            ctx.result(
-                this,
-                ResultStatus.OK,
-                "Automation ${if (pause) "paused" else "resumed"}.",
-                facts = mapOf("rule_id" to JsonPrimitive(rule.id), "paused" to JsonPrimitive(pause))
-            )
-        } else {
-            ctx.result(this, ResultStatus.REJECTED, "That didn't change anything.")
-        }
-    }
-}
-
-class AutomationDeleteTool(private val host: AutomationHost) : Tool {
-    override val name = "automation_delete"
-    override val plain = AUTOMATION_WORDS
-    override val outsideText = OutsideText.NAMES
-    override val description = "Delete an automation (asks for confirmation)."
-    override val params = listOf(ruleParam)
-    override val capability = ToolCapability.AUTOMATION
-    override val sensitivity = Sensitivity.CONSEQUENTIAL
-    override val ownFields = setOf("rule_id", "saved", "failure")
-    override val ownMessages = true
-
-    /** The rule each call's question named. Only that one is deleted, whichever one the same words mean by then. */
+    /** The rule each question about deleting named. Only that one is deleted, whichever one the same words mean by then. */
     private val confirmed = Assessed<AutomationRule>()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
+        if (args.string("change") != DELETE) {
+            return Assessment(driving = Capability.AUTOMATION_EDITING, noConsequenceBecause = "It can be paused and resumed again.")
+        }
         val rule = (findRule(host, args.string("rule"), ctx) as? RuleRef.Found)?.rule
         confirmed.put(ctx, rule)
         return Assessment(
@@ -530,7 +482,27 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
         )
     }
 
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult =
+        if (args.string("change") == DELETE) delete(args, ctx) else pause(args, ctx, args.string("change") == PAUSE)
+
+    private fun pause(args: ToolArgs, ctx: ToolContext, pause: Boolean): ToolResult {
+        val (rule, ask) = ruleOrAsk(host, args, ctx)
+        if (rule == null) return ask!!
+        val change = if (pause) host.engine.pause(rule.id) else host.engine.resume(rule.id)
+        if (change is RuleChange.NotSaved) return notSaved(this, ctx, change)
+        return if (change is RuleChange.Changed) {
+            ctx.result(
+                this,
+                ResultStatus.OK,
+                "Automation ${if (pause) "paused" else "resumed"}.",
+                facts = mapOf("rule_id" to JsonPrimitive(rule.id), "paused" to JsonPrimitive(pause))
+            )
+        } else {
+            ctx.result(this, ResultStatus.REJECTED, "That didn't change anything.")
+        }
+    }
+
+    private fun delete(args: ToolArgs, ctx: ToolContext): ToolResult {
         val asked = confirmed.take(ctx)
         val rule = if (asked != null) {
             host.engine.rules().firstOrNull { it.id == asked.id } ?: return ctx.result(this, ResultStatus.REJECTED, "It was already gone.")
@@ -558,6 +530,12 @@ class AutomationDeleteTool(private val host: AutomationHost) : Tool {
         } else {
             ctx.result(this, ResultStatus.REJECTED, "It was already gone.")
         }
+    }
+
+    private companion object {
+        const val PAUSE = "pause"
+        const val RESUME = "resume"
+        const val DELETE = "delete"
     }
 }
 
@@ -589,43 +567,4 @@ private fun storeWords(failure: StoreFailure): String = when (failure.kind) {
     StoreFailure.Kind.NOT_PERMITTED -> "Android refused access to the file"
     StoreFailure.Kind.UNREADABLE -> "the saved automations couldn't be read"
     StoreFailure.Kind.IO -> "the file couldn't be written"
-}
-
-class AutomationDryRunTool(private val host: AutomationHost) : Tool {
-    override val name = "automation_dry_run"
-    override val plain = AUTOMATION_WORDS
-    override val outsideText = OutsideText.NAMES
-    override val description =
-        "Replay a named synthetic drive against an automation and report what would have fired and why. Nothing is executed."
-    override val params = listOf(ruleParam, Param("timeline", ParamType.STRING, "The synthetic timeline's name."))
-    override val capability = ToolCapability.AUTOMATION
-    override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("rule_id", "would_run_count", "held_back_count", "entries")
-    override val ownMessages = true
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val (rule, ask) = ruleOrAsk(host, args, ctx)
-        if (rule == null) return ask!!
-        val timeline = host.timeline(args.string("timeline")!!)
-            ?: return ctx.result(
-                this,
-                ResultStatus.NEEDS_CLARIFICATION,
-                "Which drive?",
-                clarification = host.timelineNames.map { Candidate(it, it) })
-        val report = DryRun.run(rule, timeline, host.signals)
-        val entries: List<JsonElement> = report.entries.map {
-            obj("at_ms" to it.atMs, "would_run" to it.wouldRun, "hold_reason" to it.holdReason?.name?.lowercase())
-        }
-        return ctx.result(
-            this,
-            ResultStatus.OK,
-            "On that drive it would run ${times(report.wouldRunCount)} and be held back ${times(report.heldBackCount)}. Nothing really ran.",
-            facts = mapOf(
-                "rule_id" to JsonPrimitive(rule.id),
-                "would_run_count" to JsonPrimitive(report.wouldRunCount),
-                "held_back_count" to JsonPrimitive(report.heldBackCount),
-                "entries" to JsonArray(entries),
-            ),
-        )
-    }
 }

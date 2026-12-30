@@ -161,6 +161,7 @@ class AssistantSession(
     private val resolver = resolverFor(selectionContext)
     private val toolListeners = Listeners<ToolExecution>()
     private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, toolListeners::emit)
+    private val toolScope = ToolScope(registry, gate::availability)
     private val runner = dashboard?.let { WorkflowRunner(it, apps, permissions, registry, limits) }
     private val workflow = WorkflowConversation(
         workflows, dashboard, apps, runner,
@@ -552,6 +553,7 @@ class AssistantSession(
     private fun clearContext() {
         workflow.clear()
         history.clear()
+        toolScope.clear()
         selectionContext.clear()
         pendingClarification = null
         conversation++
@@ -653,6 +655,7 @@ class AssistantSession(
         }
         history += ModelMessage.User(task.input.text, task.input.mode)
         trimHistory()
+        toolScope.turn(task.input.text)
         val reply = StringBuilder()
         var round = 0
         var rounds = 0
@@ -724,8 +727,16 @@ class AssistantSession(
                         ++calls > limits.maxToolCallsPerTurn
                     }
                     if (over) return bounded(task, reply, started)
+                    val group = toolScope.answer(call)
+                    if (group != null) {
+                        metrics.count(Counter.TOOL_GROUPS_ASKED_FOR)
+                        task.openCalls.remove(call.id)
+                        history += ModelMessage.ToolOutput(call.id, call.name, group)
+                        continue
+                    }
                     val execution = tools.run(task.errand, Asker.TURN, call)
                     val tool = execution.definition
+                    toolScope.used(tool)
                     val forgotten = tool?.forgotten
                     if (forgotten != null && execution.result.status == ResultStatus.OK) {
                         // A value can be quoted anywhere in this conversation, including in the very same model
@@ -832,6 +843,7 @@ class AssistantSession(
         currentCoroutineContext().ensureActive()
         if (!isCurrent(task)) throw CancellationException("local task stopped")
         return tools.run(task.errand, by, task.errand.withIds(round, listOf(ToolCallRequest("", name, args.toString()))).single())
+            .also { toolScope.used(it.definition) }
     }
 
     /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
@@ -1034,10 +1046,11 @@ class AssistantSession(
     private class Ended(val failure: TurnFailure?)
 
     private suspend fun ask(task: Task, answerOnly: Boolean = false): Response {
+        val offered = toolScope.offered(selectionContext)
         val request = ModelRequest(
-            system = PromptBuilder.system(registry, settings, answerOnly),
+            system = PromptBuilder.system(settings, offered.off, answerOnly),
             messages = history.toList(),
-            tools = registry.declarations(),
+            tools = offered.tools,
             settings = settings,
             context = Disclosure.context(dashboard?.view(), selectionContext, permissions, now()),
             answerOnly = answerOnly,

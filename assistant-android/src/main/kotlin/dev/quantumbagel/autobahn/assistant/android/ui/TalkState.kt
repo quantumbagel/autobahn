@@ -321,7 +321,7 @@ object TalkReducer {
         val kind = when (r.tool) {
             "places_search" -> ResultKind.PLACES
             "web_search" -> ResultKind.WEB
-            "media_search" -> ResultKind.MEDIA
+            "media_search", "media_control" -> ResultKind.MEDIA
             "installed_apps" -> ResultKind.APPS
             else -> ResultKind.OTHER
         }

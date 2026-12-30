@@ -74,6 +74,18 @@ class ReferenceResolver(
 
     // ------------------------------------------------------------------ items
 
+    /**
+     * Whether [text] is about something that was found or chosen: a word such as "that one", an id, or the name of something in the
+     * present list. If not, it can only be the name of something else. "22" is a song where no list has that many.
+     */
+    fun pointsAtItem(text: String): Boolean {
+        val n = normalize(text)
+        val listed = selection.activeSet?.items.orEmpty()
+        if (n in SELECTION_WORDS || n in OTHER_WORDS || selection.findItem(text.trim()) != null) return true
+        ordinal(n)?.let { return n.none(Char::isDigit) || it in listed.indices }
+        return n.isNotEmpty() && listed.any { normalize(label(it)).contains(n) }
+    }
+
     private fun item(n: String, raw: String): Resolution {
         val active = selection.activeSet
         if (n in SELECTION_WORDS) return selectedItem(active)

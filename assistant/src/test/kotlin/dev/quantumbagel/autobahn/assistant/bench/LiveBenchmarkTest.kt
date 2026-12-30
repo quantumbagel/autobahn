@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.fake.LoopbackServer.Part
 import dev.quantumbagel.autobahn.assistant.fake.LoopbackServer.Stream
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
 import dev.quantumbagel.autobahn.assistant.provider.ModelSink
@@ -84,6 +85,29 @@ class LiveBenchmarkTest {
             val wanted = t.said.lines.filter { it.verb == "expect" }.map { it.rest.substringBefore(' ') }
             Outcome.of(seen) == if ("admits" in wanted && "says" !in wanted) Outcome.DONE else Outcome.ASKED
         }
+    }
+
+    // A group of tools that the person's words don't bring costs a request, which only a slower assistant would show.
+    @Test
+    fun theWordsOfATaskBringTheToolsItTakes() = runTest(timeout = 5.minutes) {
+        val moves = BenchmarkRunner(corpus(), TIMELINES, { 0 }, backgroundScope, {})
+        val missed = ArrayList<String>()
+        play { task ->
+            val scripted = ScriptedProvider(moves.script(task))
+            object : ModelProvider {
+                override suspend fun respond(request: ModelRequest, sink: ModelSink) = scripted.respond(request, object : ModelSink {
+                    override fun emit(event: ModelEvent) {
+                        val said = request.messages.filterIsInstance<ModelMessage.User>().last().text
+                        if (event is ModelEvent.ToolCall && request.tools.none { it.name == event.name }) missed += "${event.name}: $said"
+                        sink.emit(event)
+                    }
+                })
+            }
+        }
+        // What was heard wrong can lack the word. Then the model asks for the group.
+        val misheard = file.tasks.flatMap { t -> t.lines.filter { it.verb == Wording.MISHEARD.verb }.map { it.rest } }
+        assertEquals(emptyList<String>(), missed.filter { it.substringAfter(": ") !in misheard })
+        assertTrue(missed.toString(), missed.size <= 2)
     }
 
     @Test

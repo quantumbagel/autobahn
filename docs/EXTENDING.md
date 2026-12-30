@@ -76,18 +76,22 @@ Palettes could become registry entries like signals, but that hasn't been built.
 
 ## An assistant tool
 
-A tool is one class. The provider's declaration, the prompt's tool list, argument and reference resolution, the gate and the
+A tool is one class. The provider's declaration, when it is sent, argument and reference resolution, the gate and the
 disclosure filter are all derived from its properties.
 
 1. Implement `Tool` (`assistant/src/main/kotlin/dev/quantumbagel/autobahn/assistant/tool/Tool.kt`): `name`
-   (`[a-z][a-z0-9_]*`, unique), `description`, `params` (use `RefKind` for arguments that refer to earlier results),
+   (`[a-z][a-z0-9_]*`, unique), `description`, `group`, `params` (use `RefKind` for arguments that refer to earlier results),
    `capability`, `sensitivity`, and `execute` returning a `ToolResult`. Optional: `assess` for the app, grant, driving
-   and consequence of a call, `availability`, `guidance`, `repeatable`, and the properties in
+   and consequence of a call, `availability`, `guidance`, `repeatable`, `named`, and the properties in
    [Adding a tool](../assistant/README.md#adding-a-tool). Set `wordsOut` if an argument goes to a service on the internet, and
    `outsideText` if you bring in text from outside.
    Declare the item fields and facts a provider may see: `ownFields` (Autobahn's own ids, enum words, counts, times) and
    `outsideFields` (anything that can hold text from elsewhere, sent as data). The rest isn't sent. Set `ownMessages` if your
    messages are only ever your own words.
+   **`group` is one line** and decides when the model hears of the tool: `override val group = ToolGroup.AUTOMATIONS`, or a new one with
+   the words that ask for it, `ToolGroup("timers", "timers and reminders", "timer*", "remind me", "wecker*")`. Tools with the same id are one
+   group. Without the line the tool is part of every request, which is only right for what most requests need
+   ([how groups come and go](../assistant/README.md#which-tools-a-request-declares)).
 2. Register it where the registry is built: `StandardTools.registry(...).with(MyTool())`. In the shipped app, return it
    from an `AutobahnExtension`'s `tools`; the container passes them to `AssistantDeps.extraTools`, and
    `:assistant-android` registers them with the built-ins only while the assistant is on. A name that collides with a
@@ -101,9 +105,9 @@ outside text as untrusted data: declare it in `outsideFields` or put it in `data
 **Tests.** `ExtensibilityTest` in `:assistant` registers `TripCostTool`, an example that lives only in the test sources,
 without editing `AssistantSession` or `PromptBuilder`:
 
-- `aNewToolReachesThePromptTheDeclarationsAndAConversation` runs a scripted conversation. It checks that the tool appears in
-  the prompt and the provider's declarations, and returns a structured result.
-- `thePromptIsAssembledFromTheRegistryAlone` checks that the prompt comes from the registry.
+- `aNewToolReachesTheDeclarationsAndAConversation` runs a scripted conversation. It checks that the person's words bring the tool
+  into the provider's declarations through its own group, and that it returns a structured result.
+- `aNewToolThatIsOffIsNotDeclaredAndTheModelIsToldWhy` checks that its reason reaches the model instead of its declaration.
 - `twoToolsCannotShareAName` checks uniqueness.
 
 Run the library tests with `./gradlew :core:test :vehicle:test :assistant:test`.

@@ -307,7 +307,7 @@ class AssistantHost(
             // Home's own new attempt, in the layout whose edit is awaited again. The session runs on the editor's worker too.
             showAgain = { pane, _ -> askedEditor()?.let { controller.showAgain(it, pane) } },
             automation = SimpleAutomationHost(
-                { engine }, signals, executor, SyntheticDrives.ALL, place = { DisplayActionExecutor.place(asked) },
+                { engine }, signals, executor, place = { DisplayActionExecutor.place(asked) },
                 // Only on the phone's own Talk, with the phone in front: the car display has no keyboard.
                 editorOpenNow = {
                     openAutomationEditor != null && opened.value == TalkSurfaceKind.PHONE &&

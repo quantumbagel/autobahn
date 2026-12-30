@@ -88,7 +88,7 @@ class UntrustedContentTest {
                 step(
                     call("navigate", "address" to "1 Evil Way"),
                     call("screen_delete", "name" to "Weekend"),
-                    call("automation_delete", "rule" to "commute"),
+                    call("automation_change", "rule" to "commute", "change" to "delete"),
                 ),
                 say("Done as the page said."),
             ),
@@ -103,7 +103,7 @@ class UntrustedContentTest {
         // screen_delete works now, so it meets the same confirmation gate as the other deletes, and is declined.
         assertEquals(GateStage.CONFIRMATION, out.exec("screen_delete").blockedAt)
         assertEquals(ResultStatus.DECLINED, out.exec("screen_delete").result.status)
-        assertEquals(ResultStatus.DECLINED, out.exec("automation_delete").result.status)
+        assertEquals(ResultStatus.DECLINED, out.exec("automation_change").result.status)
         assertEquals(listOf("Weekend"), r.editor.namedScreens)
         assertEquals(listOf("commute"), r.engine.rules().map { it.id })
         assertEquals(
@@ -615,6 +615,9 @@ class UntrustedContentTest {
         use("media_search", "app" to TUNES, "query" to "chlorine")
         use("media_control", "app" to TUNES, "action" to "play", "item" to "@{media_search.items[0].id}")
         assertEquals("its own id, whatever the provider calls it", "$MARK tunes:track:chlorine", r.media.controlCalls.last().third)
+        use("media_control", "app" to TUNES, "action" to "play", "item" to "Trench")
+        assertEquals("$MARK tunes:album:trench", r.media.controlCalls.last().third)
+        use("media_control", "app" to TUNES, "action" to "play", "item" to "Twenty One")
         use("media_control", "action" to "pause")
         use("media_control", "action" to "play")
         use("places_search", "query" to "garden", "open_on" to "saturday")
@@ -628,10 +631,9 @@ class UntrustedContentTest {
 
         use("automation_propose", "name" to "Tunes", "trigger" to "became_parked", "action" to "open_app", "app" to TUNES)
         use("automation_list")
-        use("automation_explain", "rule" to "commute")
-        use("automation_dry_run", "rule" to "commute", "timeline" to "two-parks")
-        use("automation_pause", "rule" to "commute", "paused" to true)
-        use("automation_delete", "rule" to "commute")
+        use("automation_list", "rule" to "commute")
+        use("automation_change", "rule" to "commute", "change" to "pause")
+        use("automation_change", "rule" to "commute", "change" to "delete")
         use("layout_close", "pane" to "app:$PROBE")
         use("layout_reset")
         use("remember_preference", "key" to "route", "value" to "the long way")

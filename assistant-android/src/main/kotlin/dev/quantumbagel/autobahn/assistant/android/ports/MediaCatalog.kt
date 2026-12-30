@@ -91,7 +91,7 @@ object MediaKinds {
     fun toItem(item: BrowsedItem): MediaItem? {
         val id = item.mediaId?.takeIf { it.isNotBlank() } ?: return null
         val title = item.title?.takeIf { it.isNotBlank() } ?: return null
-        return MediaItem(id, title, item.subtitle?.takeIf { it.isNotBlank() }, of(item))
+        return MediaItem(id, title, item.subtitle?.takeIf { it.isNotBlank() }, of(item), item.playable)
     }
 }
 
@@ -103,9 +103,9 @@ object MediaKinds {
  *   services accept only allow-listed callers such as Android Auto), a missing service, a timeout or a service that
  *   returns no result list are each an `Unsupported` result that says which.
  * - Where that gives nothing, but the app is active and says it plays by name (`playFromSearch`), [search] returns one item
- *   that stands for the words themselves and says so. Playing it asks the app, which picks something without telling what,
- *   so for [askedBlindMs] afterwards [playback] is `UNKNOWN`: a state seen then may be the old track's, and the request is
- *   reported as not verified.
+ *   that stands for the words themselves and says so. Playing it asks the app, which picks something without telling what.
+ *   For [askedBlindMs] afterwards [playback] is therefore `UNKNOWN` until the app names something else than it did before: what is
+ *   seen then may still be the old track, and the request is reported as not verified.
  * - [playback] reads the app's session through notification access when granted, otherwise through the controller of
  *   an open browser connection, otherwise it is `UNKNOWN`. It never infers a state.
  * - [control] sends play, pause and skip to the app's active session where notification access shows one, as the person's own
@@ -127,7 +127,9 @@ class AndroidMediaCatalog(
     private val open = LinkedHashMap<String, MediaBrowserHandle>()
     private val observed = HashMap<String, Boolean>()
     private val lastItems = HashMap<String, Map<String, BrowsedItem>>()
-    private val askedAt = HashMap<String, Long>()
+
+    /** When an app was asked to play by name, and what it showed until then. */
+    private val askedAt = HashMap<String, Pair<Long, PlaybackState?>>()
 
     override fun accepted(packageName: String): Boolean? = observed[packageName]
 
@@ -163,17 +165,19 @@ class AndroidMediaCatalog(
         if (action != MediaAction.PLAY) return MediaControlResponse.Unsupported("without its library it can only play this")
         val s = sessions?.takeIf { it.accessGranted() }
             ?: return MediaControlResponse.Unsupported("asking it to play by name needs notification access, which is off")
-        askedAt[packageName] = clock.nowMillis()
+        askedAt[packageName] = clock.nowMillis() to s.playback(packageName)
         return s.playFromSearch(packageName, words)
             ?: MediaControlResponse.Unsupported("it has no active media session right now")
     }
 
     override fun playback(packageName: String): PlaybackState {
-        askedAt[packageName]?.let {
-            if (clock.nowMillis() - it in 0 until askedBlindMs) return PlaybackState(PlaybackStatus.UNKNOWN)
+        val now = sessions?.takeIf { it.accessGranted() }?.playback(packageName)
+        askedAt[packageName]?.let { (at, before) ->
+            val old = now?.title == null || now.title == before?.title && now.artist == before?.artist
+            if (old && clock.nowMillis() - at in 0 until askedBlindMs) return PlaybackState(PlaybackStatus.UNKNOWN)
             askedAt.remove(packageName)
         }
-        sessions?.takeIf { it.accessGranted() }?.playback(packageName)?.let { return it }
+        now?.let { return it }
         open[packageName]?.takeIf { it.connected }?.playback()?.let { return it }
         return PlaybackState(PlaybackStatus.UNKNOWN)
     }

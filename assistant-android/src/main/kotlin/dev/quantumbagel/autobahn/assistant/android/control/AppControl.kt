@@ -49,6 +49,8 @@ object ControlReasons {
 
 /** The default [AppControlPort]: control is unavailable, with the reason. Nothing is inspected or touched. */
 class UnavailableAppControl(private val reason: String = ControlReasons.OFF) : AppControlPort {
+    override val off: String get() = reason
+
     override fun availability(packageName: String): ControlAvailability = ControlAvailability.Unavailable(reason)
 
     override fun windowToken(pane: PaneId): String? = null
@@ -240,11 +242,15 @@ class AssistedAppControl(
     /** The text this run entered last, see [shown]. */
     private var entered: String? = null
 
-    override fun availability(packageName: String): ControlAvailability = when {
-        !optedIn() -> ControlAvailability.Unavailable(ControlReasons.OFF)
-        host() == null -> ControlAvailability.Unavailable(ControlReasons.SERVICE_NOT_ENABLED)
-        else -> ControlAvailability.Available(MECHANISM)
-    }
+    override val off: String?
+        get() = when {
+            !optedIn() -> ControlReasons.OFF
+            host() == null -> ControlReasons.SERVICE_NOT_ENABLED
+            else -> null
+        }
+
+    override fun availability(packageName: String): ControlAvailability =
+        off?.let { ControlAvailability.Unavailable(it) } ?: ControlAvailability.Available(MECHANISM)
 
     override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability {
         if (content.mode != HostingMode.EMBEDDED) return ControlAvailability.Available(MECHANISM)

@@ -71,7 +71,6 @@ fun TestScope.rig(
     provider = provider,
     confirmations = confirmations,
     today = today,
-    timelines = TIMELINES,
     extraTools = extraTools,
     preferences = preferences,
     limits = limits,

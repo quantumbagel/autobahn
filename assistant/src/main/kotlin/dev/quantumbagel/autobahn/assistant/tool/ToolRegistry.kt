@@ -3,7 +3,7 @@ package dev.quantumbagel.autobahn.assistant.tool
 
 import dev.quantumbagel.autobahn.assistant.json.obj
 import kotlinx.serialization.json.JsonObject
-import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 /** A tool as a provider sees it: name, description and a JSON-schema object for the arguments. */
 data class ToolDeclaration(val name: String, val description: String, val parameters: JsonObject)
@@ -14,7 +14,7 @@ data class ToolDeclaration(val name: String, val description: String, val parame
  * [with] where the app builds its registry.
  *
  * The set of tools is fixed, but a tool may compute its description, parameters or guidance. They are therefore read on
- * every call, and what was built from them is reused only while they are equal to what it was built from.
+ * every call, and a declaration is reused only while they are equal to what it was built from.
  */
 class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
     val all: List<Tool> get() = byName.values.toList()
@@ -24,6 +24,7 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
     fun with(tool: Tool): ToolRegistry {
         require(NAME.matches(tool.name)) { "tool name must match ${NAME.pattern}: ${tool.name}" }
         require(tool.name !in byName) { "a tool named ${tool.name} is already registered" }
+        require(tool.name != MORE_TOOLS) { "$MORE_TOOLS is how a model asks for more tools" }
         require(tool.description.isNotBlank()) { "${tool.name}: description must not be blank" }
         val names = tool.params.map { it.name }
         require(names.size == names.toSet().size) { "${tool.name}: parameter names must be unique" }
@@ -33,50 +34,15 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
 
     fun withAll(tools: List<Tool>): ToolRegistry = tools.fold(this) { r, t -> r.with(t) }
 
-    /** Snapshots are immutable and replaced whole, so a race between callers costs a rebuild, never a mixed result. */
-    @Volatile
-    private var declared: DeclaredTools? = null
+    private val declared = ConcurrentHashMap<String, DeclaredTool>()
 
-    @Volatile
-    private var listed: ListedTools? = null
-
-    /** Every tool's declaration, in registration order. The list is shared between calls and cannot be modified. */
-    fun declarations(): List<ToolDeclaration> {
-        val last = declared
-        var changed = last == null
-        val tools = byName.values.mapIndexed { i, tool ->
-            val name = tool.name
-            val description = tool.description
-            val params = tool.params
-            last?.tools?.get(i)?.takeIf { it.matches(name, description, params) }
-                ?: DeclaredTool(name, description, params).also { changed = true }
-        }
-        if (last != null && !changed) return last.declarations
-        return DeclaredTools(tools).also { declared = it }.declarations
-    }
-
-    /** The prompt's tool list: for each tool a line break, its name and its guidance. Empty without tools. */
-    internal fun promptLines(): String {
-        val parts = ArrayList<String?>(byName.size * 2)
-        for (tool in byName.values) {
-            parts.add(tool.name)
-            parts.add(tool.guidance)
-        }
-        listed?.let { if (it.parts == parts) return it.text }
-        val text = buildString {
-            for (i in parts.indices step 2) {
-                append("\n- ").append(parts[i])
-                parts[i + 1]?.let { append(": ").append(it) }
-            }
-        }.trimEnd()
-        listed = ListedTools(parts, text)
-        return text
-    }
-
-    private class ListedTools(val parts: List<String?>, val text: String)
-
-    private class DeclaredTools(val tools: List<DeclaredTool>) {
-        val declarations: List<ToolDeclaration> = Collections.unmodifiableList(tools.map { it.declaration })
+    /** The declarations of [tools], in their order. */
+    fun declarations(tools: Collection<Tool> = byName.values): List<ToolDeclaration> = tools.map { tool ->
+        val name = tool.name
+        val description = listOfNotNull(tool.description, tool.guidance).joinToString(" ")
+        val params = tool.params
+        val last = declared[name]?.takeIf { it.matches(description, params) }
+        (last ?: DeclaredTool(name, description, params).also { declared[name] = it }).declaration
     }
 
     private class DeclaredTool(name: String, description: String, params: List<Param>) {
@@ -84,23 +50,26 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
         private val params: List<Param> = params.map { it.copy(allowed = it.allowed.toList()) }
         val declaration: ToolDeclaration = declare(name, description, this.params)
 
-        fun matches(name: String, description: String, params: List<Param>): Boolean =
-            declaration.name == name && declaration.description == description && this.params == params
+        fun matches(description: String, params: List<Param>): Boolean = declaration.description == description && this.params == params
     }
 
     companion object {
         val EMPTY: ToolRegistry = ToolRegistry(emptyMap())
+
+        /** Not a tool of the registry: the session answers it itself, with the tools of a group. */
+        const val MORE_TOOLS: String = "more_tools"
         private val NAME = Regex("[a-z][a-z0-9_]{0,47}")
         private val PARAM = Regex("[a-z][a-z0-9_]{0,31}")
 
         fun of(tools: List<Tool>): ToolRegistry = EMPTY.withAll(tools)
 
-        fun declaration(tool: Tool): ToolDeclaration = declare(tool.name, tool.description, tool.params)
-
-        private fun declare(name: String, description: String, params: List<Param>): ToolDeclaration {
+        internal fun declare(name: String, description: String, params: List<Param>): ToolDeclaration {
             val properties = params.associate { p ->
-                val text =
-                    if (p.ref == RefKind.NONE) p.description else "${p.description} Accepts ${p.ref.accepts}."
+                val text = when {
+                    p.ref == RefKind.NONE -> p.description
+                    p.orName -> "${p.description} Accepts a name, or ${p.ref.accepts}."
+                    else -> "${p.description} Accepts ${p.ref.accepts}."
+                }
                 p.name to obj(
                     "type" to p.type.schema,
                     "description" to text,

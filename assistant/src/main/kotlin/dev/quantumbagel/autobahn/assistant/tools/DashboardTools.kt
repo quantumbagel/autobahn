@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -31,6 +32,7 @@ private val EDGES = mapOf("left" to Side.START, "right" to Side.END, "top" to Si
 /** Has an app come first in Apps, beside the sets, or not any more. */
 class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "rail_pin"
+    override val group = ToolGroup.LOOK
     override val plain = PlainWords("The pinned apps changed.", "changing the pinned apps")
     override val description = "Pin an app so that it comes first in Apps, or remove its pin."
     override val params = listOf(
@@ -59,6 +61,7 @@ class RailPinTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host
 /** Which side of the display Autobahn's own buttons are on. */
 class RailPositionTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "rail_position"
+    override val group = ToolGroup.LOOK
     override val plain = PlainWords("The buttons moved.", "moving the buttons")
     override val description =
         "Move Autobahn's own buttons (the strip with the time, Talk and Apps) to a side of the screen, or let them follow the display's shape."
@@ -82,6 +85,7 @@ class RailPositionTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
  */
 class ThemeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "theme_set"
+    override val group = ToolGroup.LOOK
     override val plain = PlainWords("The theme changed.", "changing the theme")
     override val description =
         "Change the theme of the display the person asks from: day (light), night (dark), high_contrast, or auto (by the light outside)."
@@ -131,6 +135,7 @@ class ThemeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, 
 /** Gives a saved layout another name. */
 class ScreenRenameTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_rename"
+    override val group = ToolGroup.LAYOUTS
     override val plain = PlainWords("The layout has its new name.", "renaming the layout")
     override val description = "Rename a saved screen."
     override val params = listOf(
@@ -158,6 +163,7 @@ class ScreenRenameTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
 /** Moves a window along a whole edge of the screen. */
 class LayoutDockTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_dock"
+    override val group = ToolGroup.WINDOWS
     override val plain = PlainWords("The window is along that edge.", "moving the window to an edge")
     override val laterStepsNeedIt = true
     override val description =
@@ -183,6 +189,7 @@ class LayoutDockTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
 /** Takes a window off the screen without closing it, or brings one that is away back to its place. */
 class LayoutMinimizeTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_minimize"
+    override val group = ToolGroup.WINDOWS
     override val plain = PlainWords("The window is minimized, or back.", "minimizing or restoring the window")
     override val laterStepsNeedIt = true
     override val description =

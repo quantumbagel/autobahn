@@ -308,6 +308,7 @@ internal class ToolRunner(
         for (p in tool.params) {
             if (p.ref == RefKind.NONE) continue
             val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
+            if (p.orName && !errand.resolver.pointsAtItem(text)) continue
             when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
                 is Resolution.Ok -> {
                     val value = r.value

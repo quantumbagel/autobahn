@@ -43,6 +43,10 @@ object PlaybackStates {
         PlaybackStateCompat.STATE_NONE -> PlaybackStatus.NONE
         else -> PlaybackStatus.UNKNOWN
     }
+
+    /** With what the app calls the thing that plays: its id is often another one than in the app's library. */
+    fun shown(state: Int?, id: String?, title: CharSequence?, artist: CharSequence?): PlaybackState =
+        PlaybackState(of(state), id, title?.toString()?.takeIf { it.isNotBlank() }, artist?.toString()?.takeIf { it.isNotBlank() })
 }
 
 /**
@@ -111,7 +115,7 @@ class AndroidMediaBrowserGateway(private val context: Context) : MediaBrowserGat
 
         override fun playback(): PlaybackState? {
             val c = controller ?: return null
-            return PlaybackState(PlaybackStates.of(c.playbackState?.state), c.metadata?.description?.mediaId)
+            return c.metadata?.description.let { PlaybackStates.shown(c.playbackState?.state, it?.mediaId, it?.title, it?.subtitle) }
         }
 
         override fun control(action: MediaAction, item: BrowsedItem?, itemId: String?): MediaControlResponse {
@@ -226,7 +230,7 @@ class MediaAccess(private val context: Context) : ActiveSessions {
 
     override fun playback(packageName: String): PlaybackState? {
         val c = controller(packageName) ?: return null
-        return PlaybackState(PlaybackStates.of(c.playbackState?.state), c.metadata?.description?.mediaId)
+        return c.metadata?.description.let { PlaybackStates.shown(c.playbackState?.state, it?.mediaId, it?.title, it?.subtitle) }
     }
 
     override fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse? {

@@ -20,12 +20,13 @@ are grouped by benchmark, corpus, provider and timeline.
 | --- | --- | --- |
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
 | `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history. |
+| `session` | `ToolScope` | [Which tools a request declares](#which-tools-a-request-declares). |
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
-| `tool` | `Tool`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
+| `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "smaller", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
-| `prompt` | `PromptBuilder`, `Disclosure` | Instructions built from the registry, and what a provider may see. |
+| `prompt` | `PromptBuilder`, `Disclosure` | The instructions, which name no tool, and what a provider may see. |
 | `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
 | `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
@@ -122,6 +123,33 @@ aloud. Only Talk opens the microphone for the answer (`Microphone.talkForAnswer`
 turn and before its reply. An app that started playing is paused if it may be controlled, and the result says so either
 way. If playback can't be observed, the result says that once and doesn't claim silence.
 
+## Which tools a request declares
+
+Models choose worse the more tools they see. So each tool names a `ToolGroup`, and `ToolScope` picks the groups for each request:
+
+- **`CORE` is always there**: about 15 tools for windows, music, routes, searches, the car and apps. A tool that names no group is in it.
+- **Another group comes** when the person's words ask for it (`ToolGroup.askedBy`), when they say a name they gave to something in it
+  (`Tool.named`, such as a saved layout), when there are results its tools go on with (`ToolGroup.results`: found places bring the
+  opening-hours tools), or when one of its tools ran, also by a command the phone handled itself.
+- **If none of that was so**, the model calls `more_tools`, which lists the missing groups in a line each. That costs one request. The
+  session answers it itself: it is no tool of the registry, isn't reported, and `TOOL_GROUPS_ASKED_FOR` counts it.
+- **A group stays**, so "and make it louder" finds its tools. Groups go at the end of the list in the order they came, which keeps what
+  a service has cached of the list before them.
+- **A group leaves** only when another one comes and there would be more than 30 tools. The list changes then anyway, so nothing cached is
+  lost for it. The one unused for longest goes, but none that this request or the one before was about. End clears them all.
+
+This decides what is declared, not what may run. Local commands, workflows, undo, scheduled calls and a model that remembers a name reach every
+tool.
+
+**Languages.** The words are English, German, French, Spanish, Italian, Portuguese and Dutch, without accents or capitals. Someone who speaks
+Polish has the core tools and `more_tools`. "Zapamiętaj, że…" takes one request more the first time, and none for the rest of the
+conversation. The names of their own layouts and automations bring the tools at once, whatever the language. A word that many languages
+share helps too: "automat*" finds "automatyzacja".
+
+**What is off.** A tool that isn't available (`Tool.availability`: no key, not set up, switched off) isn't declared. Its reason goes into the
+instructions, so the model can say in the person's language what is off and where to turn it on. If it calls the tool all the same,
+the gate gives that reason, as before.
+
 ## When to ask
 
 The user can turn questions off by kind. `gate/Asking.kt` has the choices, `AskingPort` reads them, and `Gate.confirm` alone
@@ -185,6 +213,10 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
   reached, because then it isn't asked ([Without the model](#without-the-model)).
 - **Signals no car reports.** Those in `StandardTools.registry(unreadable = ...)` are left out of `vehicle_reading`'s "all".
   Asked for by name, the answer is that Autobahn can't read them.
+- **Media.** `PlaybackState.title` and `artist` are what the app calls the thing that plays. Fill them in: a player's ids are often not those
+  of its library, and without a title nobody can say that the right song plays. `MediaItem.playable` is false for a folder.
+- **Operating apps.** `AppControlPort.off` says why no app at all can be operated now, and where to turn it on. `app_action` isn't
+  declared then.
 - **Media search.** `playback_change` is `unchanged`, `changed` or `unverified`. If the app's playback state is
   `UNKNOWN` before or after, it is **unverified**: `playback_unchanged` is null and the reply says so.
 - **Opening hours** (`PlaceHours.fromJson`) are read one weekday at a time. A day that is missing or has an unreadable
@@ -192,14 +224,19 @@ them. If a port is missing, `StandardTools.registry` leaves its tools out.
 
 ## Adding a tool
 
-Implement `Tool`: name, description, `params` with `RefKind` for references, `capability`, `sensitivity`, optional
+Implement `Tool`: name, description, `group`, `params` with `RefKind` for references, `capability`, `sensitivity`, optional
 `assess` for app/grant/driving/consequence, and `execute` returning a `ToolResult`. Declare what a provider may see, by
 name, for item fields and facts alike: `ownFields` for Autobahn's own ids, enum words, counts and times, `outsideFields` for
 anything that can hold text from elsewhere. **What you don't declare stays on the phone.** Messages are sent as data unless
 `ownMessages` is true; then mark each result that names something from outside with `outsideWords = true`. Use a new built-in
 tool in `UntrustedContentTest.outsideTextOfEveryToolReachesTheProviderAsDataOnly`, which fails until you do. Register it with
-`StandardTools.registry(...).with(MyTool())`. The declaration, prompt line, resolution, gate and disclosure all come
+`StandardTools.registry(...).with(MyTool())`. The declaration, when it is sent, resolution, gate and disclosure all come
 from the registry, so you don't touch the session or the prompt builder.
+
+**Name a group.** One line: `override val group = ToolGroup.AUTOMATIONS`, or one of your own,
+`ToolGroup("timers", "timers and reminders", "timer*", "remind me", "wecker*")`. Without it the tool is part of every request, which
+is right only for what most requests need. Keep the description short: say what the tool does and when to use it, and nothing that the
+parameters, the results or the instructions say as well.
 
 The session never looks at a tool's name. What it has to know, a tool declares. The defaults suit a new one:
 
@@ -242,6 +279,15 @@ the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed 
 `set_theme` does.
 
 ## The user's own player and places
+
+**Music by name.** `media_control` takes what to play or queue as a name ("Chlorine", "the album Trench") or as something found
+before (`Param.orName`). For a name it searches the app and decides in code (`NamedMedia`): it plays what is called exactly that, also with its
+artist, or the only thing that fits. Otherwise nothing plays and the person gets the choices. Naming one of them, or tapping it, within two minutes
+isn't asked about again. With "don't play it" a name is only looked up, whichever tool the model picks.
+
+It then waits up to three seconds and compares what the app says it plays, by id or by title. If the app goes on with what it had,
+the result is `UNSUPPORTED`, so the model's words aren't used. If something else plays, or the app doesn't say what, the reply says so and
+isn't verified.
 
 `media_control` without an app goes to `PlayerPort`, the player the user's playback keys control. No app has to be
 allowed for it. With or without an app, play and pause wait up to a second until the player shows the change. If it
@@ -368,8 +414,8 @@ message) but hasn't begun when Stop, End or a disconnect arrives, it is dropped 
 
 **Sent:**
 
-- system instructions, built from the registry with no outside text
-- the bounded history, tool declarations and reply settings
+- system instructions with no outside text, and what is off now
+- the bounded history, the declarations of [the tools for this request](#which-tools-a-request-declares) and reply settings
 - a separate context **data** message: date, time, time zone, phone language, screen panes and labels, active result
   ids and the selection
 - saved preferences, beside it in a block of their own (`ModelRequest.preferences`). It says that they are the user's wishes: they shape
@@ -608,7 +654,7 @@ Adopted:
   turns it on. Anywhere else, including the car display, the exact preview goes through the confirmation port. A rule
   with an action that can't run here (`ActionExecutor.check`) isn't offered for approval, and the answer says why.
 - **Stable codes.** Branch on codes, never on sentences.
-  - `automation_explain` reports `reasons` as `:vehicle`'s `ReasonCode.wire` (`armed`, `policy_restricted`,
+  - `automation_list` with a rule reports `reasons` as `:vehicle`'s `ReasonCode.wire` (`armed`, `policy_restricted`,
     `cooldown_active`, ...), not class names. `decision_codes` adds the driving policy's own code where a reason is
     about the policy.
   - A driving block (gate, guarded denial, started moving) carries `driving_code` (`DecisionCode.wire`) in the result's

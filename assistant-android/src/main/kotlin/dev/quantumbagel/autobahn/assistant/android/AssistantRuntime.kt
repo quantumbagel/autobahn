@@ -241,10 +241,7 @@ object BuiltInToolNames {
         "app_action",
         "automation_propose",
         "automation_list",
-        "automation_explain",
-        "automation_pause",
-        "automation_delete",
-        "automation_dry_run",
+        "automation_change",
         "remember_preference",
         "forget_preference",
     )

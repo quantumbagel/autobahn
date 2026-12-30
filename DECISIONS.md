@@ -169,6 +169,11 @@ simulation or parked.
   neither does one word that may be chance, because an assistant that asks all the time gets its questions turned off.
 - **After a refusal the model's words aren't used.** If one part of a request is refused, code says so and tells what the other parts
   found. Filtering the model's sentences instead would let some false "done" through.
+- **A request declares the tools it is about, not all of them.** Since 2026-12-30. Models choose worse from long lists, and more tools are coming.
+  Code on the phone picks the groups from the person's words; no second model is asked. A wrong guess costs one request and never a
+  refusal: the model can fetch a group, and every tool still runs when it is called. What is off is told with where to turn it on.
+- **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was
+  told to is reported as that.
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;

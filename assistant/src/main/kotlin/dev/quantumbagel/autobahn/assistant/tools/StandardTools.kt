@@ -28,6 +28,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -46,9 +47,10 @@ private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
 /** Keeps a preference for future conversations. The question says exactly what will be kept, and what that replaces. */
 class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "remember_preference"
+    override val group = ToolGroup.MEMORY
     override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
-        "Keep a preference for future conversations (only when the person asks to remember something). Autobahn asks them to confirm."
+        "Keep something for future conversations, only when the person asks to remember it. Autobahn asks them to confirm."
     override val params = listOf(
         Param("key", ParamType.STRING, "A short name, such as weekend_screen."),
         Param("value", ParamType.STRING, "What to remember."),
@@ -96,9 +98,10 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
 
 class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
     override val name = "forget_preference"
+    override val group = ToolGroup.MEMORY
     override val plain = PlainWords("That is forgotten.", "forgetting that")
     override val forgotten = "Preference forgotten."
-    override val description = "Forget a kept preference (asks for confirmation; it cannot be undone)."
+    override val description = "Forget a saved preference. Autobahn asks the person first."
     override val params = listOf(Param("key", ParamType.STRING, "The preference's name."))
     override val capability = ToolCapability.MEMORY
     override val sensitivity = Sensitivity.CONSEQUENTIAL
@@ -168,8 +171,8 @@ object StandardTools {
         ports.web?.let { tools += WebSearchTool(it) }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today)
-            tools += PlacesCompareTool(ports.today)
-            tools += PlaceHoursTool(ports.today)
+            tools += PlacesCompareTool(it, ports.today)
+            tools += PlaceHoursTool(it, ports.today)
         }
         ports.apps?.let { tools += InstalledAppsTool(it) }
         ports.media?.let {
@@ -204,8 +207,7 @@ object StandardTools {
         }
         automation?.let { a ->
             tools += listOf(
-                AutomationProposeTool(a, ports.apps), AutomationListTool(a), AutomationExplainTool(a),
-                AutomationPauseTool(a), AutomationDeleteTool(a), AutomationDryRunTool(a),
+                AutomationProposeTool(a, ports.apps), AutomationListTool(a), AutomationChangeTool(a),
             )
         }
         memory?.let { tools += listOf(RememberPreferenceTool(it), ForgetPreferenceTool(it)) }

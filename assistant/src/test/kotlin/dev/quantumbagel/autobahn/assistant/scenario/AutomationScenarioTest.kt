@@ -77,13 +77,13 @@ class AutomationScenarioTest {
     }
 
     private fun explain(rule: String): List<ScriptStep> =
-        listOf(step(call("automation_explain", "rule" to rule)), say("Here is why."))
+        listOf(step(call("automation_list", "rule" to rule)), say("Here is why."))
 
     private fun ReplaySession.executed(): Int =
         outcomes.filterIsInstance<RunOutcome.Finished>().count { it.record.status.carriedOut }
 
     private fun reasons(out: dev.quantumbagel.autobahn.assistant.session.TurnOutcome): List<String> =
-        (out.exec("automation_explain").result.facts["reasons"] as JsonArray).map { (it as JsonPrimitive).content }
+        (out.exec("automation_list").result.facts["reasons"] as JsonArray).map { (it as JsonPrimitive).content }
 
     @Test
     fun openMoonfinWheneverIParkNeedsApprovalAndFiresExactlyOnceOverDriveLightGapParkRepeatedPark() = runTest {
@@ -142,7 +142,7 @@ class AutomationScenarioTest {
         assertEquals(1, replay.executed())
         val ran = r.session.submit(UserInput.Speech("Did it run?"))
         // open_app without a mode places a shortcut pane (the app is not running in it), so the run is reduced.
-        assertEquals(JsonPrimitive("ran_reduced"), ran.exec("automation_explain").result.facts["outcome"])
+        assertEquals(JsonPrimitive("ran_reduced"), ran.exec("automation_list").result.facts["outcome"])
 
         replay.runTo("repeated")
         assertEquals(1, replay.executed())
@@ -182,7 +182,7 @@ class AutomationScenarioTest {
         replay.runTo("driving")
         val driving = r.session.submit(UserInput.Speech("Why hasn't it opened Moonfin?"))
         assertTrue(reasons(driving).containsAll(listOf("armed", "policy_restricted")))
-        val decisionCodes = (driving.exec("automation_explain").result.facts["decision_codes"] as JsonArray)
+        val decisionCodes = (driving.exec("automation_list").result.facts["decision_codes"] as JsonArray)
             .map { (it as JsonPrimitive).content }
         assertEquals("the driving policy's own stable code rides along", listOf("driving_speed"), decisionCodes)
         assertEquals(0, replay.executed())
@@ -197,8 +197,8 @@ class AutomationScenarioTest {
     fun aPauseOrDeleteThatCannotBeSavedIsNotReportedAsDone() = runTest {
         val provider = ScriptedProvider(
             listOf(
-                step(call("automation_pause", "rule" to "on-park", "paused" to true)), say("Paused."),
-                step(call("automation_delete", "rule" to "on-park")), say("Deleted."),
+                step(call("automation_change", "rule" to "on-park", "change" to "pause")), say("Paused."),
+                step(call("automation_change", "rule" to "on-park", "change" to "delete")), say("Deleted."),
             ),
         )
         val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
@@ -211,12 +211,12 @@ class AutomationScenarioTest {
             throw IOException("write failed: ENOSPC (No space left on device)")
         }
 
-        val paused = r.session.submit(UserInput.Speech("Pause it")).exec("automation_pause").result
+        val paused = r.session.submit(UserInput.Speech("Pause it")).exec("automation_change").result
         assertEquals(ResultStatus.PARTIAL, paused.status)
         assertTrue(paused.message, paused.message.contains("not saved"))
         assertTrue("paused for now", r.engine.rule("on-park")!!.paused)
 
-        val deleted = r.session.submit(UserInput.Speech("Delete it")).exec("automation_delete").result
+        val deleted = r.session.submit(UserInput.Speech("Delete it")).exec("automation_change").result
         assertEquals(ResultStatus.PARTIAL, deleted.status)
         assertTrue(deleted.message, deleted.message.contains("comes back when the app restarts"))
         assertTrue(r.engine.rules().isEmpty())
@@ -275,7 +275,7 @@ class AutomationScenarioTest {
 
     @Test
     fun aYesDeletesTheRuleItWasAboutAndNoOther() = runTest {
-        val delete = listOf(step(call("automation_delete", "rule" to "morning")), say("All right."))
+        val delete = listOf(step(call("automation_change", "rule" to "morning", "change" to "delete")), say("All right."))
         val confirmations = ScriptedConfirmations().apply { hold = true }
         val r = rig(provider = ScriptedProvider(delete + delete), confirmations = confirmations)
         fun save(id: String, name: String) =
@@ -289,7 +289,7 @@ class AutomationScenarioTest {
         r.engine.delete("a")
         save("b", "Morning map")
         confirmations.release(ConfirmationAnswer.APPROVED)
-        assertEquals(ResultStatus.REJECTED, replaced.await().exec("automation_delete").result.status)
+        assertEquals(ResultStatus.REJECTED, replaced.await().exec("automation_change").result.status)
         assertEquals(listOf("b"), r.engine.rules().map { it.id })
 
         // The word means two of them by now, but the question named one.
@@ -297,12 +297,12 @@ class AutomationScenarioTest {
         settle(1_000)
         save("c", "Morning news")
         confirmations.release(ConfirmationAnswer.APPROVED)
-        assertEquals(ResultStatus.OK, named.await().exec("automation_delete").result.status)
+        assertEquals(ResultStatus.OK, named.await().exec("automation_change").result.status)
         assertEquals(listOf("c"), r.engine.rules().map { it.id })
     }
 
     @Test
-    fun variantAnotherAppTwoParksAndADryRun() = runTest {
+    fun variantAnotherAppAndTwoParks() = runTest {
         val name = "PodCatch after parking"
         val provider = ScriptedProvider(
             listOf(
@@ -316,19 +316,11 @@ class AutomationScenarioTest {
                     )
                 ),
                 say("Approved."),
-                step(call("automation_dry_run", "rule" to name, "timeline" to "drive-light-gap-park")),
-                say("It would run once."),
-                step(call("automation_dry_run", "rule" to name, "timeline" to "connect-parked")),
-                say("It would not run."),
             ),
         )
         val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
         r.park()
         r.session.submit(UserInput.Typed("open PodCatch whenever I park"))
-        val dry = r.session.submit(UserInput.Typed("what would happen on my usual drive?"))
-        assertEquals(JsonPrimitive(1), dry.exec("automation_dry_run").result.facts["would_run_count"])
-        val none = r.session.submit(UserInput.Typed("and if I connect already parked?"))
-        assertEquals(JsonPrimitive(0), none.exec("automation_dry_run").result.facts["would_run_count"])
 
         lateinit var replay: ReplaySession
         val dash = ReplayDashboard(r) { replay }

@@ -5,10 +5,13 @@ import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
+import dev.quantumbagel.autobahn.assistant.port.MediaItem
+import dev.quantumbagel.autobahn.assistant.port.MediaKind
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
+import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.select.SelectedBy
 import dev.quantumbagel.autobahn.assistant.select.Selection
@@ -21,6 +24,7 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -256,6 +260,78 @@ class ConversationTest {
         assertFalse(deaf.verified)
         assertEquals("Asked Tunes to pause, but it's still playing.", deaf.message)
         assertTrue("the wait is bounded", testScheduler.currentTime - from <= 1_000)
+    }
+
+    @Test
+    fun aSongIsPlayedByItsNameInOneCallWhereItIsClearAndIsChosenByThePersonWhereItIsNot() = runTest {
+        fun play(name: String) = step(call("media_control", "app" to "Tunes", "action" to "play", "item" to name))
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        r.grant("com.example.tunes", Grant.CONTROL)
+        val tunes = r.media.app("com.example.tunes")!!
+        tunes.items += listOf("Adele", "Lionel Richie").map { MediaItem("hello:$it", "Hello", it, MediaKind.TRACK) } +
+                MediaItem("single", "Heathens (Live)", "Twenty One Pilots", MediaKind.TRACK)
+        suspend fun ask(words: String, vararg steps: ScriptStep) = provider.enqueue(*steps).let { r.session.submit(UserInput.Typed(words)) }
+
+        // A list of something else is no reason to ask which one of it was meant.
+        val out = ask("play Chlorine in Tunes", step(call("installed_apps")), play("Chlorine"), say("Playing Chlorine."))
+        assertEquals("Playing \"Chlorine\" in Tunes.", out.exec("media_control").result.message)
+        assertTrue(out.exec("media_control").result.verified)
+        for ((name, id) in listOf("the album Trench" to "tunes:album:trench", "heathens by twenty one pilots" to "tunes:track:heathens",
+            "lumen drift" to "tunes:artist:lumen", "glass" to "tunes:track:lumen-glass")) {
+            ask("play $name in Tunes", play(name), say("ok"))
+            assertEquals(name, id, r.media.controlCalls.last().third)
+        }
+
+        val played = r.media.controlCalls.size
+        val unclear = ask("play Hello in Tunes", play("Hello"))
+        assertEquals(TurnStatus.CLARIFICATION, unclear.status)
+        assertEquals(listOf("Hello, Adele", "Hello, Lionel Richie"), unclear.clarification!!.candidates.map { it.label })
+        assertEquals("nothing plays by a guess", played, r.media.controlCalls.size)
+        ask("Hello, Lionel Richie", play("hello:Lionel Richie"), say("ok"))
+        assertEquals("hello:Lionel Richie", r.media.controlCalls.last().third)
+        assertTrue("the choice is the answer, not a new wish to ask about", r.confirmations.asked.isEmpty())
+        ask("what a nice day", play("hello:Adele"), say("ok"))
+        assertEquals("but only a choice is", 1, r.confirmations.asked.size)
+
+        val none = ask("play Nothing Such in Tunes", play("Nothing Such"), say("ok")).exec("media_control").result
+        assertEquals(ResultStatus.REJECTED, none.status)
+        val before = r.media.controlCalls.size
+        val quiet = ask("find Chlorine in Tunes but don't play it", play("Chlorine"), say("It's there.")).exec("media_control").result
+        assertEquals("tunes:track:chlorine", quiet.items.single().id)
+        assertEquals("Found 1. Nothing was played.", quiet.message)
+        assertEquals(before, r.media.controlCalls.size)
+        assertEquals(1, r.confirmations.asked.size)
+    }
+
+    @Test
+    fun anAppThatPlaysSomethingElseIsNeverSaidToPlayWhatWasAskedFor() = runTest {
+        val r = rig(provider = ScriptedProvider(List(5) {
+            listOf(step(call("media_control", "app" to "Tunes", "action" to "play", "item" to "Chlorine")), say("Playing Chlorine."))
+        }.flatten()))
+        r.grant("com.example.tunes", Grant.CONTROL)
+        val tunes = r.media.app("com.example.tunes")!!
+        val old = PlaybackState(PlaybackStatus.PLAYING, "x1", "Morning Static")
+        suspend fun play(before: PlaybackState, told: PlaybackState): Pair<ToolResult, String> {
+            tunes.playback = before
+            tunes.told = { told }
+            val out = r.session.submit(UserInput.Typed("play Chlorine in Tunes"))
+            return out.exec("media_control").result to out.reply
+        }
+
+        val (deaf, reply) = play(old, old)
+        assertEquals(ResultStatus.UNSUPPORTED, deaf.status)
+        assertEquals("Asked Tunes to play \"Chlorine\", but it goes on with what it had before.", deaf.message)
+        assertEquals("not even in the model's words", deaf.message, reply)
+        assertEquals(ResultStatus.PARTIAL, play(old.copy(status = PlaybackStatus.PAUSED), old).first.status)
+
+        val (other, _) = play(old, PlaybackState(PlaybackStatus.PLAYING, "x2", "Jumpsuit"))
+        assertFalse(other.verified)
+        assertTrue(other.message, "It's playing \"Jumpsuit\" now" in other.message)
+        val (unnamed, _) = play(old, PlaybackState(PlaybackStatus.PLAYING))
+        assertEquals("Asked Tunes to play \"Chlorine\". It's playing, but I can't see what.", unnamed.message)
+        // Its library and its player don't have the same ids.
+        assertTrue(play(old, PlaybackState(PlaybackStatus.PLAYING, "x3", "CHLORINE", "Twenty One Pilots")).first.verified)
     }
 
     @Test

@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WINDOW_MINIMIZED
 import dev.quantumbagel.autobahn.assistant.tool.fact
@@ -531,6 +532,7 @@ class LayoutFullscreenTool(host: DashboardHost, log: LayoutRecoveryLog) : Layout
  */
 class ScreenSaveTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_save"
+    override val group = ToolGroup.LAYOUTS
     override val plain = PlainWords("The layout is saved.", "saving the layout")
     override val description = "Save the current layout as a named screen (asks before it replaces a saved one)."
     override val params = listOf(Param("name", ParamType.STRING, "The screen's name."), baseRevisionParam)
@@ -577,6 +579,8 @@ class ScreenSaveTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(h
 
 class ScreenSwitchTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "screen_switch"
+    override val group = ToolGroup.LAYOUTS
+    override val named get() = host.editor.namedScreens
     override val plain = PlainWords("The layout is switched.", "switching the layout")
     override val laterStepsNeedIt = true
     override val description = "Switch to a saved screen by name."
@@ -599,6 +603,7 @@ class ScreenSwitchTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool
  */
 class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecoveryLog = LayoutRecoveryLog()) : Tool {
     override val name = "screen_delete"
+    override val group = ToolGroup.LAYOUTS
     override val plain = PlainWords("The saved layout is deleted.", "deleting the saved layout")
     override val outsideText = OutsideText.NAMES
     override val description = "Delete a saved screen by name (asks for confirmation; it cannot be undone)."
@@ -678,6 +683,7 @@ class ScreenDeleteTool(private val host: DashboardHost? = null, log: LayoutRecov
  */
 class LayoutResetTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_reset"
+    override val group = ToolGroup.LAYOUTS
     override val plain = PlainWords("The layout is reset.", "resetting the layout")
     override val laterStepsNeedIt = true
     override val description =
@@ -704,6 +710,7 @@ class LayoutResetTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(
 /** Retry or Restore after an edit whose panes did not appear, using `:core`'s recovery actions. */
 class LayoutRecoverTool(host: DashboardHost, log: LayoutRecoveryLog) : LayoutTool(host, log) {
     override val name = "layout_recover"
+    override val group = ToolGroup.WINDOWS
     override val plain = PlainWords("The windows were tried again.", "bringing the windows back")
     override val laterStepsNeedIt = true
     override val description =

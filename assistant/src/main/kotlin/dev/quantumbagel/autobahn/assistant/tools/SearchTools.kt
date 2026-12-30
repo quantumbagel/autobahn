@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
+import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -136,10 +137,10 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
     override val outsideText = OutsideText.PAGE
     override val wordsOut = WordsOut("Search the web for", "query")
     override val description =
-        "Search the web for current information. Returns result items with title, URL, snippet and publication time, plus sources."
+        "Search the web for what is current or changes: news, events, prices, facts you aren't sure of."
     override val params = listOf(
         Param("query", ParamType.STRING, "What to search for."),
-        Param("limit", ParamType.INTEGER, "How many results, 1 to 8 (default 5).", required = false),
+        Param("limit", ParamType.INTEGER, "1 to 8, default 5.", required = false),
     )
     override val capability = ToolCapability.WEB_SEARCH
     override val sensitivity = Sensitivity.READ
@@ -192,6 +193,10 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
     }
 }
 
+private fun PlacesPort.availability(): Availability = if (available) Availability.Available else Availability.Unavailable(
+    "No places service is set up. One can be added in Assistant settings, Search.",
+)
+
 /**
  * Places with structured opening hours per weekday. "Open on a day" is computed here from the hours; a place without
  * hours for that day is reported as unknown (listed separately), never assumed open or closed.
@@ -202,18 +207,18 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
     override val outsideText = OutsideText.PAGE
     override val wordsOut = WordsOut("Search for places:", "query", "near")
     override val description =
-        "Find places (parks, gardens, shops, restaurants...) with address, optional coordinates, structured opening hours per weekday and a source link. With open_on, Autobahn keeps only places whose hours show them open that day and lists places with unknown hours separately."
+        "Find places (parks, shops, restaurants...) with their address, opening hours per weekday and source."
     override val params = listOf(
         Param("query", ParamType.STRING, "What kind of place or its name."),
         Param("near", ParamType.STRING, "A city or area.", required = false),
         Param(
             "open_on",
             ParamType.STRING,
-            "Keep only places open on this day.",
+            "Keep only places known to be open on this day. Those with unknown hours are listed apart.",
             required = false,
             allowed = PlaceHours.DAY_WORDS
         ),
-        Param("limit", ParamType.INTEGER, "How many places, 1 to 10 (default 5).", required = false),
+        Param("limit", ParamType.INTEGER, "1 to 10, default 5.", required = false),
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
@@ -224,12 +229,9 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
     override val outsideFields = setOf("name", "address", "source", "category")
     override val ownMessages = true
     override val guidance =
-        "Use only the requested search terms and named area. Cite sources. These are regular hours, not holiday guarantees. For follow-ups use place_hours or places_compare without searching again."
+        "Use only the requested search terms and named area. Cite sources. These are regular hours, not holiday guarantees. Don't search again for a follow-up about the same places."
 
-    override fun availability(): Availability =
-        if (port.available) Availability.Available else Availability.Unavailable(
-            "No places service is set up. One can be added in Assistant settings, Search.",
-        )
+    override fun availability(): Availability = port.availability()
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 10)
@@ -305,19 +307,22 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
 }
 
 /** Reuse the selected result, including split shifts, without sending another query or changing the list. */
-class PlaceHoursTool(private val today: Today) : Tool {
+class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "place_hours"
+    override val group = ToolGroup.PLACES
     override val plain = PlainWords("The opening hours were looked up.", "looking up opening hours")
     override val outsideText = OutsideText.PAGE
-    override val description = "Read one place result’s regular local hours, including breaks. Does not check holiday exceptions."
+    override val description = "Read one found place's regular opening hours, with breaks."
     override val params = listOf(
-        Param("place", ParamType.STRING, "A result reference, for example that one or the second one.", ref = RefKind.ITEM),
+        Param("place", ParamType.STRING, "The place.", ref = RefKind.ITEM),
         Param("day", ParamType.STRING, "Default: the search day, otherwise today.", required = false, allowed = PlaceHours.DAY_WORDS),
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf("place_id", "day", "hours", "searched_at_ms")
     override val ownMessages = true
+
+    override fun availability(): Availability = port.availability()
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val target = args.item("place")?.takeIf { it.item.kind == "place" && it.set.tool == "places_search" }
@@ -345,28 +350,31 @@ class PlaceHoursTool(private val today: Today) : Tool {
 }
 
 /** Compares the places of a result set by their structured hours on one day, in code. */
-class PlacesCompareTool(private val today: Today) : Tool {
+class PlacesCompareTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "places_compare"
+    override val group = ToolGroup.PLACES
     override val plain = PlainWords("The places were compared.", "comparing the places")
     override val outsideText = OutsideText.PAGE
     override val description =
-        "Compare the places of the current place results by their structured opening hours on one day (which closes latest, which opens earliest). The answer is computed by Autobahn; the winner becomes the selection."
+        "Tell which of the found places closes latest or opens earliest. That one is then \"that one\"."
     override val params = listOf(
         Param("by", ParamType.STRING, "What to compare.", allowed = listOf("closes_latest", "opens_earliest")),
         Param(
             "day",
             ParamType.STRING,
-            "Which day (default: the day the results were filtered for, else today).",
+            "Default: the search day, otherwise today.",
             required = false,
             allowed = PlaceHours.DAY_WORDS
         ),
-        Param("result_id", ParamType.STRING, "Which result set (default: the current one).", required = false),
+        Param("result_id", ParamType.STRING, "Which results, default the current ones.", required = false),
     )
     override val capability = ToolCapability.PLACES
     override val sensitivity = Sensitivity.READ
     override val ownFields =
         setOf("day", "by", "compared_result_id", "ranking", "hours_unknown_ids", "closed_ids", "winner_id")
     override val ownMessages = true
+
+    override fun availability(): Availability = port.availability()
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val requested = args.string("result_id")

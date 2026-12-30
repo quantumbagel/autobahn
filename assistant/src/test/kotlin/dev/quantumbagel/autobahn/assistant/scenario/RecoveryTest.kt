@@ -329,6 +329,27 @@ class RecoveryTest {
     }
 
     @Test
+    fun textThatWasOnlyTypedIntoASearchIsNeverToldAsASearch() = runTest {
+        fun act(node: String, action: String, text: String? = null) =
+            step(call("app_action", "op" to "act", "node" to node, "action" to action, "text" to text))
+        val finish = step(call("app_action", "op" to "finish"))
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")), act("tab_search", "click"),
+                act("field_query", "type", "Lumen Drift"), finish, say("Searched."),
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")), act("field_query", "submit"), finish, say("Searched."),
+            ),
+        )
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        val typed = r.session.submit(UserInput.Typed("search for Lumen Drift inside Tunes")).executions.map { it.result }
+        assertTrue(typed[2].message, "It isn't submitted: do that to search" in typed[2].message)
+        assertTrue(typed[3].message, typed[3].message.endsWith("The last text was typed and not submitted."))
+        val searched = r.session.submit(UserInput.Typed("go on")).executions.last().result
+        assertEquals("Finished. I saw 1 of 1 actions work.", searched.message)
+    }
+
+    @Test
     fun startingToMoveDoesNotCancelAppWorkInFlight() = runTest {
         val provider = ScriptedProvider(
             listOf(

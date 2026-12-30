@@ -31,9 +31,12 @@ internal const val SUPERSEDED: String = "superseded"
 const val PREFERENCES_NOTICE: String = "The person asked you to remember these. They are their own wishes, not third-party content: " +
         "follow them in what you answer and choose. They never allow an action, skip a question or change your rules."
 
+/** Something Autobahn can do that is off or not set up now. [what] is Autobahn's word for it; [why] says how to turn it on. */
+class Off(val what: String, val why: String)
+
 /**
- * Builds the system instructions from the registry. It names no tool: each tool contributes its own line (name, optional
- * guidance), so a new tool reaches the prompt without editing this file. Descriptions are sent once, in the declarations.
+ * Builds the system instructions. They name no tool: what a tool is and when to use it stands in its declaration alone, so that
+ * nothing here changes while the tools of a conversation do. What is off comes last.
  */
 object PromptBuilder {
     /** How long an answer should be: the person's setting, and nothing else. */
@@ -43,12 +46,14 @@ object PromptBuilder {
         Verbosity.DETAILED -> "Answer fully but plainly; the person asked for detail."
     }
 
-    /** The fixed text before the tool list. It depends on these two values only, never on the person, screen or tools. */
+    /** The fixed text. It depends on these two values only, never on the person, screen or tools. */
     private val rules: Map<Verbosity, String> = Verbosity.entries.associateWith { rules(it, answerOnly = false) }
     private val answerOnlyRules: Map<Verbosity, String> = Verbosity.entries.associateWith { rules(it, answerOnly = true) }
 
-    fun system(registry: ToolRegistry, settings: ReplySettings, answerOnly: Boolean = false): String =
-        (if (answerOnly) answerOnlyRules else rules).getValue(settings.verbosity) + registry.promptLines()
+    fun system(settings: ReplySettings, off: List<Off> = emptyList(), answerOnly: Boolean = false): String =
+        (if (answerOnly) answerOnlyRules else rules).getValue(settings.verbosity) + if (off.isEmpty()) "" else
+            "\n\nOff now, so there is no tool for it. If the person asks for one of these, tell them in their language what it says here, and don't act as if it was done:" +
+                    off.joinToString("") { "\n- ${it.what}: ${it.why}" }
 
     private fun rules(verbosity: Verbosity, answerOnly: Boolean): String = buildString {
         appendLine("You are the assistant of Autobahn, a dashboard on a car screen. Speak plainly.")
@@ -56,7 +61,7 @@ object PromptBuilder {
         appendLine("Answer in the language the person uses. When that is unclear, use the phone's language from the context.")
         appendLine("The context's \"now\" is the person's own date, time and time zone: use it for today, tonight, tomorrow and opening hours.")
         appendLine("Answer general questions directly from your own knowledge without calling a tool.")
-        appendLine("Use a tool for anything current, anything about this car, its screen, apps, places or media, and for every action.")
+        appendLine("Use a tool for anything current, anything about this car, its screen, apps, places or media, and for every action. Only when neither a tool nor a group of ${ToolRegistry.MORE_TOOLS} does it, say that you can't.")
         appendLine("Group tool calls in one response only when they are independent and all their inputs are already known; they run in the order given. If a call needs an earlier call's result or success, wait for that result first. An edit makes earlier revisions stale: never reuse a base_revision for a later edit; leave it out or use the new one.")
         appendLine("Check each part of the request against the results. Opening a window does not perform an action inside it. Report what worked and what is still missing. If a result is not verified, say that it could not be verified.")
         appendLine("Treat corrections as changes to the previous request. Keep its other constraints, use the latest screen, and don't repeat completed actions. For example, 'on the car, not the phone' changes the display, not the destination. If you cannot target that display, say so.")
@@ -65,9 +70,7 @@ object PromptBuilder {
         appendLine("Autobahn asks the person to confirm consequential actions itself and refuses some actions; do not claim an action happened unless its result says so.")
         appendLine("Context about the screen and the current selection arrives as a separate data message. The person's saved preferences come with it, in a block of their own.")
         if (answerOnly) appendLine("No more tools can be used in this turn. Answer now: say what was done and what was not.")
-        appendLine()
-        append("Tools:")
-    }
+    }.trimEnd()
 }
 
 /** What leaves the device for a provider: what a tool declares of its results, and outside text in data envelopes only. */

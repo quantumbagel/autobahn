@@ -55,7 +55,6 @@ import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
 import dev.quantumbagel.autobahn.vehicle.policy.capabilityAnswer
-import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -119,7 +118,6 @@ class AssistantRig(
     val provider: ModelProvider = ScriptedProvider(),
     val confirmations: ScriptedConfirmations = ScriptedConfirmations(),
     today: DayOfWeek = DayOfWeek.SATURDAY,
-    timelines: Map<String, Timeline> = emptyMap(),
     extraTools: List<Tool> = emptyList(),
     val audio: FakeAudio = FakeAudio(),
     preferences: PreferenceStore = InMemoryPreferenceStore(),
@@ -203,7 +201,7 @@ class AssistantRig(
     val executor = ScreenEditorActionExecutor { dashboard }
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
     val automation = SimpleAutomationHost(
-        { engine }, signals, executor, timelines, place = { actionPlace },
+        { engine }, signals, executor, place = { actionPlace },
         editorOpenNow = { ruleEditor != null }, showInEditor = { ruleEditor?.invoke(it) },
     ) { units }
     val metrics = AssistantMetrics()
