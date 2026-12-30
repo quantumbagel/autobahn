@@ -32,6 +32,10 @@ class PageWindowsTest {
         assertEquals(PageOpening.HandedOver("Surfer"), pages.open("https://paper.example.test/b"))
         assertEquals(listOf("com.example.reader https://paper.example.test/a 102", "com.example.surfer https://paper.example.test/b 301"), started)
 
+        assertEquals("the one they named", PageOpening.HandedOver("Reader"), pages.open("https://paper.example.test/b", "com.example.reader"))
+        assertEquals("com.example.reader https://paper.example.test/b 301", started.removeAt(2))
+        assertEquals(PageOpening.NotOpened("that app doesn't open web pages"), pages.open("https://paper.example.test/b", "com.example.tunes"))
+
         shown.value = ShownWindows()
         comesUp = false
         assertEquals(PageOpening.NotOpened("no browser window came up"), pages.open("https://paper.example.test/c"))

@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /** Why operating other apps is unavailable by default (docs/COMPATIBILITY.md, "Input into a hosted app"). */
 object ControlReasons {
@@ -38,11 +39,11 @@ object ControlReasons {
 
     /** Android 10 tells an accessibility service about the phone's own display only. */
     const val WINDOWS_NEED_ANDROID_11: String =
-        "using an app inside a window needs Android 11 or later. Open it on your phone instead"
+        "using an app inside a window needs Android 11 or later"
 
     /** The window runs, but Android lists nothing on its display. Not seen on a phone yet, so it is said when it happens. */
     const val WINDOW_NOT_REPORTED: String =
-        "this phone doesn't let me see apps inside windows. Open it on your phone instead"
+        "this device doesn't let me see apps inside windows"
 
     /** An app that is in both displays' layouts runs once, in the car's window. */
     const val WINDOW_ON_CAR: String =
@@ -57,7 +58,7 @@ class UnavailableAppControl(private val reason: String = ControlReasons.OFF) : A
 
     override fun windowToken(pane: PaneId): String? = null
 
-    override suspend fun inspect(binding: PaneBinding): AppScreen? = null
+    override suspend fun inspect(binding: PaneBinding, find: String?): AppScreen? = null
 
     override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome = ActOutcome.Refused(reason)
 }
@@ -81,6 +82,9 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     fun within(other: Box): Box? = Box(maxOf(left, other.left), maxOf(top, other.top), minOf(right, other.right), minOf(bottom, other.bottom))
         .takeIf { it.left < it.right && it.top < it.bottom }
 }
+
+/** A control that stands somewhere between two ends: a slider, a progress bar. [settable]: it can be put elsewhere. */
+data class Span(val min: Float, val max: Float, val now: Float, val settable: Boolean)
 
 /** One accessibility node as this module reads it (the Android side wraps `AccessibilityNodeInfo`). */
 interface A11yNode {
@@ -118,12 +122,36 @@ interface A11yNode {
     val submittable: Boolean get() = false
     val scrollable: Boolean
 
+    /** What it can still scroll to. A list says so itself, and stops saying it at its end. */
+    val scrollsOn: Boolean get() = scrollable
+    val scrollsBack: Boolean get() = scrollable
+
     /** An entry of a list, a grid or a row of tabs, as that collection itself says. */
     val item: Boolean get() = false
 
     /** What the app calls this kind of control ("Tab"), in its own language. */
     val roleDescription: String? get() = null
+
+    /** What it is on a web page, in the browser's own fixed words ("link", "button"). Null outside of one. */
+    val webRole: String? get() = null
     val checkable: Boolean get() = false
+    val checked: Boolean get() = false
+    val selected: Boolean get() = false
+
+    /** Null for what doesn't open and close. */
+    val expanded: Boolean? get() = null
+
+    /** What the app says about how it stands now ("On", "3 of 5"). */
+    val state: String? get() = null
+    val tooltip: String? get() = null
+    val heading: Boolean get() = false
+
+    /** What the app calls the part of the screen that begins here. */
+    val paneTitle: String? get() = null
+    val span: Span? get() = null
+
+    /** Something loads, and nobody can say how long. */
+    val busy: Boolean get() = false
     val enabled: Boolean
     val visible: Boolean
     val childCount: Int
@@ -205,7 +233,9 @@ enum class TouchSignal(val byFinger: Boolean = true) { CLICKED, LONG_CLICKED, SC
 data class A11yEvent(val packageName: String?, val signal: TouchSignal?, val windowId: Int? = null)
 
 data class AssistedBounds(
+    /** How many controls and texts of a screen are listed, and how many are read to choose them from. */
     val maxNodes: Int = 120,
+    val maxRead: Int = 1_500,
     val maxDepth: Int = 30,
     val maxLabel: Int = 100,
     val maxTypedText: Int = 500,
@@ -215,8 +245,10 @@ data class AssistedBounds(
     val firstChangeMs: Long = 1_200,
     val quietMs: Long = 350,
     val settleMs: Long = 4_000,
-    /** How long an app that was only just opened in a window may take to show up there. */
-    val appearMs: Long = 5_000,
+    /** How much longer when the app itself says that it is loading. */
+    val loadMs: Long = 5_000,
+    /** How long an app that was only just opened in a window may take to show up there. A big one that starts from nothing took more than 5 s. */
+    val appearMs: Long = 12_000,
 )
 
 /**
@@ -257,7 +289,10 @@ class AssistedAppControl(
     private val journal: Journal = Journal(),
     /** Why there is no [host]. */
     private val missing: () -> String = { ControlReasons.SERVICE_NOT_ENABLED },
+    private val language: () -> String = { Locale.getDefault().language },
 ) : AppControlPort {
+    override val understood: Boolean get() = InAppActions.understands(language())
+
     /**
      * A node as it was read: the window it is in, its child-index path there, and what it looked like. [empty]: a text field
      * without [content].
@@ -265,7 +300,7 @@ class AssistedAppControl(
     private class Print(val windowId: Int, val path: String, val look: List<Any?>, val empty: Boolean)
 
     /** [guarded]: a password or a payment was asked for on it. */
-    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val guarded: Boolean)
+    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val nodes: Map<String, UiNode>, val guarded: Boolean)
 
     /** Where the app of a pane is now. [hosted] is null on the phone's own display. */
     private class Place(val hosted: HostedWindow?) {
@@ -291,8 +326,14 @@ class AssistedAppControl(
     private val changes = MutableStateFlow(0L)
     private var changesBeforeAct = 0L
 
+    /** [changes] when the last [inspect] began to read. */
+    private var changesSeen = 0L
+
     /** What was read last. One run at a time, so there is one. */
     private var inspected: Seen? = null
+
+    /** Android has listed the windows on a display of ours at least once. */
+    private var reported = false
 
     /** The text this run entered last, see [shown]. */
     private var entered: String? = null
@@ -314,7 +355,8 @@ class AssistedAppControl(
         if (hosting.shownElsewhere(pane)) return ControlAvailability.Unavailable(ControlReasons.WINDOW_ON_CAR)
         // An app that is not running in its window (yet) is no matter of reach: it has no window token, which says so.
         val window = hosting.window(pane) ?: return ControlAvailability.Available(MECHANISM)
-        return if (h.windows(window.displayId) == null) ControlAvailability.Unavailable(ControlReasons.WINDOW_NOT_REPORTED, passing = true)
+        // Where a window of ours was ever seen, the device does report them, and this app just isn't up yet.
+        return if (h.windows(window.displayId) == null && !reported) ControlAvailability.Unavailable(ControlReasons.WINDOW_NOT_REPORTED, passing = true)
         else ControlAvailability.Available(MECHANISM)
     }
 
@@ -328,7 +370,7 @@ class AssistedAppControl(
     /** The app of [pane] where it runs now, or null when it is not to be seen there. */
     private fun find(h: A11yHost, pane: PaneId, app: PaneContent.App): Found? {
         val place = if (app.mode == HostingMode.EMBEDDED) Place(hosting.window(pane) ?: return null) else Place(null)
-        val windows = (h.windows(place.displayId) ?: return null).let { if (place.hosted != null && hosting.touches) it.map(::TouchableWindow) else it }
+        val windows = (h.windows(place.displayId) ?: return null).also { if (place.hosted != null) reported = true }.let { if (place.hosted != null && hosting.touches) it.map(::TouchableWindow) else it }
         val all = windows.filter { it.packageName == app.packageName && !it.system }
         if (all.isEmpty()) return null
         // The window's display is this app's alone: whatever else is in front there (Settings, say) is not to be worked.
@@ -355,22 +397,59 @@ class AssistedAppControl(
         return find(h, binding.pane, app)?.takeIf { token(it, binding.packageName) == binding.windowToken }
     }
 
-    override suspend fun inspect(binding: PaneBinding): AppScreen? {
+    /** Everything the app's windows show, each control judged with what stands around it. Null while there is nothing of it. */
+    private fun readAll(h: A11yHost, binding: PaneBinding, found: Found, titles: Titles? = null): List<Entry>? {
+        val read = ArrayList<Entry>()
+        found.own.mapNotNull { w -> w.root?.let { w to it } }.ifEmpty { return null }.forEachIndexed { i, (window, root) ->
+            Walk(i, window.id, found.menu && i == 0, h.dialer == binding.packageName, read, titles.takeIf { i == 0 }).node(root, "0", 0, Spot())
+        }
+        nameWhatIsInFields(read)
+        // A text in a button is pressed with the button.
+        val pressed = read.filter { UiActionKind.CLICK in it.node.actions }.mapTo(HashSet()) { it.node.id }
+        read.replaceAll { e ->
+            if (UiActionKind.CLICK in e.node.actions) return@replaceAll e
+            val around = generateSequence(e.node.id.substringBeforeLast('.', "")) { it.substringBeforeLast('.', "") }.takeWhile { it.isNotEmpty() }.firstOrNull { it in pressed }
+            if (around == null) e else e.with(e.node.copy(within = around))
+        }
+        return read
+    }
+
+    override suspend fun inspect(binding: PaneBinding, find: String?): AppScreen? {
         val h = usable(binding.packageName) ?: return null
         val found = current(h, binding) ?: return null
         h.followScreen(true)
-        val nodes = ArrayList<UiNode>()
-        val prints = HashMap<String, Print>()
+        changesSeen = changes.value
+        val titles = Titles()
+        val read = readAll(h, binding, found, titles) ?: return null
         val roots = found.own.mapNotNull { w -> w.root?.let { w to it } }
-        if (roots.isEmpty()) return null
-        roots.forEachIndexed { i, (window, root) ->
-            Walk(i, window.id, found.menu && i == 0, h.dialer == binding.packageName, nodes, prints).node(root, "0", 0, null, false)
-        }
+        val listed = chosen(read, find)
+        val nodes = listed.mapTo(ArrayList()) { it.node }
         if (found.windows.any { isPermissionPrompt(it) }) {
             nodes += UiNode("system-dialog", "dialog", null, emptySet(), SensitiveKind.SYSTEM_PERMISSION_DIALOG)
         }
-        inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, prints, guarded = nodes.any { it.sensitive != null })
-        return AppScreen(binding.windowToken, binding.packageName, nodes, title(roots.first().second))
+        inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, read.associate { it.node.id to it.print }, read.associate { it.node.id to it.node }, guarded = read.any { it.node.sensitive != null })
+        // Beside a field to write in it is whose page this is, and nothing else will do: the question before sending says it.
+        val header = title(roots.first().second)
+        val writes = read.any { it.node.actions.contains(UiActionKind.TYPE) && it.node.role !in InAppActions.LOOKS_UP && !it.node.behind }
+        val title = if (writes) header else titles.best() ?: header
+        return AppScreen(
+            binding.windowToken, binding.packageName, nodes, title, left = read.size - listed.size,
+            notice = found.own.size == 1 && isNotice(read.map { it.node }), loading = titles.busy,
+        )
+    }
+
+    /**
+     * A button without a name that stands in a text field empties it. A model that takes it for the one that searches types, clears and types
+     * again without end, so it is told.
+     */
+    private fun nameWhatIsInFields(read: MutableList<Entry>) {
+        val fields = read.filter { UiActionKind.TYPE in it.node.actions }.mapNotNull { it.box }
+        if (fields.isEmpty()) return
+        read.replaceAll { e ->
+            val n = e.node
+            val inside = n.label == null && n.name == null && UiActionKind.CLICK in n.actions && UiActionKind.TYPE !in n.actions && e.box?.let { b -> fields.any { it != b && it.holds(b) } } == true
+            if (inside) e.with(n.copy(name = "clear")) else e
+        }
     }
 
     /**
@@ -382,13 +461,13 @@ class AssistedAppControl(
         val lines = ArrayList<Pair<String, String>>()
         var field: String? = null
         var before = 0
-        var left = bounds.maxNodes * SEARCH_FACTOR
+        var left = bounds.maxRead
         fun walk(node: A11yNode, path: String, depth: Int) {
             if (left-- <= 0 || depth > bounds.maxDepth || !node.visible || node.scrollable || node.item ||
                 node.className?.let { LISTS.containsMatchIn(it) } == true
             ) return
             if (node.editable) {
-                if (!onlySearches(node)) {
+                if (role(node) !in InAppActions.LOOKS_UP) {
                     field = path
                     before = lines.size
                 }
@@ -405,6 +484,42 @@ class AssistedAppControl(
             val part = around.take(n).joinToString(".", postfix = ".")
             over.firstOrNull { it.first.startsWith(part) }?.second
         }
+    }
+
+    /** One control or text as it was read. The lower its [rank], the sooner it is listed. */
+    private class Entry(val node: UiNode, val print: Print, val rank: Int, val box: Box?) {
+        fun with(node: UiNode) = Entry(node, print, rank, box)
+    }
+
+    /** What the front window says it shows, best first, and whether it is still loading. */
+    private class Titles {
+        var pane: String? = null
+        var named: String? = null
+        var heading: String? = null
+        var busy = false
+        fun best(): String? = pane ?: named ?: heading
+    }
+
+    /**
+     * The part of a screen that is listed: what [find] asks for, or else as much as there is room for. A long page doesn't push
+     * out the app's own bar at its end, and of two texts and a button the button is worth more.
+     */
+    private fun chosen(read: List<Entry>, find: String?): List<Entry> {
+        val wanted = find?.lowercase()?.split(NOT_WORDS)?.filter { it.isNotEmpty() }.orEmpty()
+        fun Entry.has(): Int = listOfNotNull(node.label, node.name, node.value).joinToString(" ").lowercase().let { says -> wanted.count { it in says } }
+        // What has all of the words, or if nothing does, what has the most of them.
+        val best = if (wanted.isEmpty()) 0 else read.maxOfOrNull { it.has() }?.coerceAtLeast(1) ?: 1
+        val some = if (wanted.isEmpty()) read else read.filter { it.has() == best }
+        if (some.size <= bounds.maxNodes) return some
+        val kept = some.sortedBy { it.rank }.take(bounds.maxNodes).toSet()
+        return some.filter { it in kept }
+    }
+
+    /** The app only says something: a few words, and nothing to press but what closes them or agrees. */
+    private fun isNotice(nodes: List<UiNode>): Boolean {
+        val pressable = nodes.filter { n -> n.actions.any { it != UiActionKind.SCROLL_FORWARD && it != UiActionKind.SCROLL_BACKWARD } }
+        return nodes.size <= NOTICE_NODES && pressable.size in 1..3 && pressable.all { UiActionKind.CLICK in it.actions && UiActionKind.TYPE !in it.actions } &&
+                pressable.any { InAppActions.closes(it.label) || InAppActions.saysLittle(it.label) } && nodes.any { it.actions.isEmpty() && it.label != null }
     }
 
     override fun emptyFields(binding: PaneBinding): Set<String> =
@@ -430,10 +545,21 @@ class AssistedAppControl(
         val node = find(found, print) ?: return ActOutcome.Stale
         if (sensitivity(node, label(node)) != null) return ActOutcome.Refused("that control is off limits")
         if (!node.enabled) return ActOutcome.Refused("that control is disabled")
+        val seen = inspected?.nodes?.get(id)
+        if (action.kind == UiActionKind.CLICK && seen != null) {
+            if (!node.clickable && seen.within != null) return ActOutcome.Refused("that text is a part of a button. Press the button")
+            // What it does was judged by what stands around it, and in the same place there can be another dialog by now.
+            if (seen.consequence != null || seen.around != null || seen.dialog) {
+                val now = readAll(h, binding, found)?.firstOrNull { it.node.id == id }?.node
+                if (now == null || now.around != seen.around || now.consequence != seen.consequence || now.sensitive != seen.sensitive || now.label != seen.label) return ActOutcome.Stale
+            }
+        }
         return when (action.kind) {
             UiActionKind.CLICK -> when {
-                !node.clickable -> ActOutcome.Refused("that control cannot be clicked")
-                node.onlyByTouch -> {
+                !node.clickable && !(action.anyway && !node.editable && hosting.touches && label(node)?.let { PAYS.matches(it) } != true) ->
+                    ActOutcome.Refused("that control cannot be clicked")
+
+                !node.clickable || node.onlyByTouch -> {
                     // What it does can't be told, and a wrong guess could pay.
                     if (label(node) == null && inspected?.guarded == true) ActOutcome.Refused("I can't tell what that control does, and this screen asks for a payment or a password")
                     else press(binding, action, found, print.windowId, node)
@@ -445,7 +571,9 @@ class AssistedAppControl(
                         found.place.hosted == null || !hosting.touches -> false
                         clicked != ActOutcome.Done -> true
                         // An app that reacts to touches only takes the click and does nothing.
-                        else -> mayPressAgain(node) && withTimeoutOrNull(bounds.firstChangeMs) { changes.first { it != changesBeforeAct } } == null
+                        else -> mayPressAgain(id) && withTimeoutOrNull(bounds.firstChangeMs) { changes.first { it != changesBeforeAct } } == null &&
+                                // The person's finger ended the run while this waited.
+                                inspected != null
                     }
                     if (again && press(binding, action, found, print.windowId, node) == ActOutcome.Done) ActOutcome.Done else clicked
                 }
@@ -457,16 +585,16 @@ class AssistedAppControl(
                 if (text.length > bounds.maxTypedText) {
                     return ActOutcome.Refused("that text is too long. I can type at most ${bounds.maxTypedText} characters")
                 }
-                val field = if (node.takesText || node.focused) node else focused(binding, action, found, print, node)
+                val field = opened(binding, action, found, print, node)
                 own(binding, action) { field.perform(NodeAction.SET_TEXT, text).also { if (it) entered = text.trim() } }
             }
 
             UiActionKind.SUBMIT -> when {
-                !node.submittable -> ActOutcome.Refused("that field doesn't take Enter")
-                node.entersByKey -> {
+                !node.submittable && !(action.anyway && node.editable && !node.multiLine && hosting.touches) -> ActOutcome.Refused("that field doesn't take Enter")
+                !node.submittable || node.entersByKey -> {
                     val hosted = found.place.hosted ?: return ActOutcome.Refused("that field doesn't take Enter")
                     // The key goes to whatever has the focus, so that has to be this field.
-                    if (node.focused || focused(binding, action, found, print, node).focused) own(binding, action) { hosting.enter(hosted) }
+                    if (node.focused || opened(binding, action, found, print, node).focused) own(binding, action) { hosting.enter(hosted) }
                     else ActOutcome.Refused("that field doesn't take Enter")
                 }
 
@@ -475,6 +603,8 @@ class AssistedAppControl(
 
             UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD -> if (!node.scrollable) {
                 ActOutcome.Refused("that control does not scroll")
+            } else if (!(if (action.kind == UiActionKind.SCROLL_FORWARD) node.scrollsOn else node.scrollsBack)) {
+                ActOutcome.Refused("it doesn't scroll any further that way")
             } else {
                 val a =
                     if (action.kind == UiActionKind.SCROLL_FORWARD) NodeAction.SCROLL_FORWARD else NodeAction.SCROLL_BACKWARD
@@ -497,12 +627,19 @@ class AssistedAppControl(
         val window = found.own.firstOrNull { it.id == windowId } ?: return null
         val whole = node.box ?: return null
         val box = window.box?.let { whole.within(it) ?: return null } ?: whole
-        // Windows over it (a menu, the keyboard), and other controls that share its place. What is around it isn't in the way.
+        // Windows over it (a menu, the keyboard), and other controls that share its place and come after it, for they are drawn later. What
+        // is around it isn't in the way, and neither is a picture or a text: a page's background can reach under the bar at its edge.
         val inTheWay = found.windows.takeWhile { it.id != windowId }.mapNotNullTo(ArrayList()) { it.box }
-        var left = bounds.maxNodes * SEARCH_FACTOR
+        val own = look(node)
+        // A text that stands alone has nobody to answer for what is under it, whatever comes first in the tree.
+        val loose = !node.clickable && !node.editable
+        var reached = false
+        var left = bounds.maxRead
         fun search(at: A11yNode, depth: Int) {
             if (left-- <= 0 || depth > bounds.maxDepth || !at.visible) return
-            if (at.clickable || at.editable) at.box?.takeIf { !it.holds(whole) }?.let { inTheWay += it }
+            if (loose && (at.clickable || at.editable)) at.box?.let { inTheWay += it }
+            else if (!reached) reached = at.box == whole && look(at) == own
+            else if (at.editable || at.clickable && (!at.onlyByTouch || isPressed(at))) at.box?.takeIf { !it.holds(whole) }?.let { inTheWay += it }
             for (i in 0 until at.childCount) at.child(i)?.let { search(it, depth + 1) }
         }
         window.root?.let { search(it, 0) }
@@ -511,36 +648,42 @@ class AssistedAppControl(
             .firstOrNull { at -> inTheWay.none { at in it } }
     }
 
-    /** Text field [node] once a tap gave it the focus, or [node] as it was. */
-    private suspend fun focused(binding: PaneBinding, action: UiAction, found: Found, print: Print, node: A11yNode): A11yNode {
-        if (found.place.hosted == null || !hosting.touches) return node
-        if (press(binding, action.copy(kind = UiActionKind.CLICK), found, print.windowId, node) != ActOutcome.Done) return node
+    /**
+     * The field to type in for [node]. A browser's address bar and many search bars are only a picture of one until they are
+     * pressed: they take text then, but no Enter. Others take text only with the focus. So such a field is pressed first, and the one that
+     * opens, or has the focus then, is it.
+     */
+    private suspend fun opened(binding: PaneBinding, action: UiAction, found: Found, print: Print, node: A11yNode): A11yNode {
+        if (node.focused || node.submittable && !node.entersByKey) return node
+        val press = UiAction(UiActionKind.CLICK, action.nodeId)
+        when {
+            node.clickable && (role(node) in InAppActions.LOOKS_UP || !node.takesText) -> own(binding, press) { node.perform(NodeAction.CLICK, null) }
+            !node.takesText || action.kind == UiActionKind.SUBMIT -> if (press(binding, press, found, print.windowId, node) != ActOutcome.Done) return node
+            else -> return node
+        }
         return withTimeoutOrNull(bounds.firstChangeMs) {
             var field: A11yNode? = null
             while (field == null) {
                 delay(APPEAR_POLL_MS)
-                field = usable(binding.packageName)?.let { current(it, binding) }?.let { now -> find(now, print)?.takeIf { it.focused } ?: now.own.firstNotNullOfOrNull { w -> w.root?.let(::withFocus) } }
+                field = usable(binding.packageName)?.let { current(it, binding) }?.own?.firstNotNullOfOrNull { w -> w.root?.let(::ready) }
             }
             field
         } ?: node
     }
 
-    private fun withFocus(root: A11yNode): A11yNode? {
-        var left = bounds.maxNodes * SEARCH_FACTOR
+    /** The field in [root] that has the focus, or that looks something up and takes Enter by itself. */
+    private fun ready(root: A11yNode): A11yNode? {
+        var left = bounds.maxRead
         fun search(node: A11yNode, depth: Int): A11yNode? {
             if (left-- <= 0 || depth > bounds.maxDepth || !node.visible) return null
-            if (node.editable && node.focused) return node
+            if (node.editable && node.focused || node.submittable && !node.entersByKey && role(node) in InAppActions.LOOKS_UP) return node
             return (0 until node.childCount).firstNotNullOfOrNull { i -> node.child(i)?.let { search(it, depth + 1) } }
         }
         return search(root, 0)
     }
 
     /** Whether pressing [node] a second time can't do anything twice, for a click that nothing came of. */
-    private fun mayPressAgain(node: A11yNode): Boolean {
-        val label = label(node)
-        val role = role(node)
-        return role != "switch" && consequence(node, label, role) == null && label?.let { ONCE.containsMatchIn(it) } != true
-    }
+    private fun mayPressAgain(id: String): Boolean = inspected?.nodes?.get(id)?.let(InAppActions::mayRepeat) == true
 
     override suspend fun awaitWindow(pane: PaneId): String? {
         windowToken(pane)?.let { return it }
@@ -556,6 +699,14 @@ class AssistedAppControl(
         }
     }
 
+    override suspend fun changed(binding: PaneBinding, withinMs: Long): Boolean {
+        val since = changesSeen
+        if (withTimeoutOrNull(withinMs) { changes.first { it != since } } == null) return false
+        // Events come in bursts, and reading a screen in the middle of one is work for nothing.
+        delay(BURST_MS)
+        return true
+    }
+
     override suspend fun settle(binding: PaneBinding) {
         val epoch = epochs[binding.packageName]
         withTimeoutOrNull(bounds.settleMs) {
@@ -566,6 +717,12 @@ class AssistedAppControl(
                 // Between two screens of an app there can be a moment with no window of it at all.
                 val there = usable(binding.packageName)?.let { current(it, binding) } != null
                 if (more == null && (there || epochs[binding.packageName] != epoch)) break
+            }
+        }
+        // It is quiet, but the app shows that something is still to come: a page, the next part of a list.
+        withTimeoutOrNull(bounds.loadMs) {
+            while (epochs[binding.packageName] == epoch && usable(binding.packageName)?.let { current(it, binding) }?.own?.any { w -> w.root?.let(::loads) == true } == true) {
+                delay(LOAD_POLL_MS)
             }
         }
         lastOwn?.takeIf { it.packageName == binding.packageName }?.settling = false
@@ -652,44 +809,88 @@ class AssistedAppControl(
         return if (block()) ActOutcome.Done else ActOutcome.Refused("the app did not accept the action")
     }
 
-    /** Reads window [index] (0 is the front one) of the app into [out] and [prints]. */
+    /**
+     * What is known on the way down to a node. [opens]: the control that opens the list entry it is in. [listed]: something just
+     * above it scrolls, and [scrolls]: anything above it does. [told]: what the control around it is already called.
+     */
+    private data class Spot(
+        val opens: Any? = null, val listed: Boolean = false, val scrolls: Boolean = false, val told: String = "", val dialog: Boolean = false,
+        val above: List<A11yNode> = emptyList(), val web: Boolean = false,
+    )
+
+    /** Reads window [index] (0 is the front one) of the app into [out], and what it calls itself into [titles]. */
     private inner class Walk(
         private val index: Int,
         private val windowId: Int,
         private val menu: Boolean,
         private val calls: Boolean,
-        private val out: MutableList<UiNode>,
-        private val prints: MutableMap<String, Print>,
+        private val out: MutableList<Entry>,
+        private val titles: Titles?,
     ) {
-        /** [opens] is the control that opens the list entry this node is in; [listed]: something just above it scrolls. */
-        fun node(node: A11yNode, path: String, depth: Int, opens: Any?, listed: Boolean) {
-            if (out.size >= bounds.maxNodes || depth > bounds.maxDepth || !node.visible) return
+        private var left = bounds.maxRead * 2
+
+        fun node(node: A11yNode, path: String, depth: Int, spot: Spot) {
+            if (left-- <= 0 || out.size >= bounds.maxRead || depth > bounds.maxDepth || !node.visible) return
+            titles?.let { t ->
+                if (loading(node)) t.busy = true
+                if (t.pane == null) t.pane = node.paneTitle?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            val dialog = menu || spot.dialog || isDialog(node)
             val label = label(node)
+            val sensitive = sensitivity(node, label)
             val actions = buildSet {
                 if (node.enabled && node.clickable) add(UiActionKind.CLICK)
                 if (node.enabled && node.editable) {
                     add(UiActionKind.TYPE)
                     if (node.submittable) add(UiActionKind.SUBMIT)
                 }
-                if (node.enabled && node.scrollable) {
-                    add(UiActionKind.SCROLL_FORWARD)
-                    add(UiActionKind.SCROLL_BACKWARD)
+                if (node.enabled && node.scrollsOn) add(UiActionKind.SCROLL_FORWARD)
+                if (node.enabled && node.scrollsBack) add(UiActionKind.SCROLL_BACKWARD)
+            }
+            val own = if (node.item) opener(node, path) else spot.opens
+            val repeats = actions.isEmpty() && label != null && label.lowercase() in spot.told
+            if (!repeats && (label != null || actions.isNotEmpty() || sensitive != null)) {
+                val id = if (index == 0) path else "$index:$path"
+                val entry = own == path || (spot.listed && node.clickable && own == null && texts(node).size > 1)
+                val role = role(node, entry, menu)
+                // What is in a password or card field is nobody's to read. Its name says what it is for.
+                val says = if (sensitive != null && node.editable) names(node).firstOrNull() else shown(node, label)
+                val little = node.clickable && !node.editable && InAppActions.saysLittle(label)
+                val on = switched(node, 0)
+                val read = UiNode(
+                    id, role, says, if (sensitive == null) actions else emptySet(), sensitive,
+                    consequence = ConsequenceKind.PLACE_CALL.takeIf { calls && role == InAppActions.ROW },
+                    behind = index > 0,
+                    name = if (little) node.tooltip?.trim()?.takeIf { it.isNotEmpty() && it != label } ?: makersName(node) else null,
+                    around = if (node.clickable && !node.editable && (dialog || little)) around(node, spot.above, dialog) else null,
+                    dialog = dialog && node.clickable,
+                    on = on, chosen = node.selected || (role == InAppActions.OPTION && on == true),
+                    open = node.expanded, value = value(node, on), byKey = node.entersByKey, web = spot.web,
+                )
+                val judged = read.copy(consequence = InAppActions.consequenceOf(read).takeIf { node.clickable && !node.editable })
+                out += Entry(judged, Print(windowId, path, look(node), empty = node.editable && content(node) == null), rank(judged, node, spot.scrolls), node.box.takeIf { node.editable || node.clickable && judged.label == null })
+                if (actions.isEmpty() && label != null) titles?.let { t ->
+                    if (t.heading == null && node.heading) t.heading = label
+                    if (t.named == null && !spot.scrolls && node.viewId?.let { TITLE_ID.containsMatchIn(it) } == true) t.named = label
                 }
             }
-            val sensitive = sensitivity(node, label)
-            val own = if (node.item) opener(node, path) else opens
-            if (label != null || actions.isNotEmpty() || sensitive != null) {
-                val id = if (index == 0) path else "$index:$path"
-                val entry = own == path || (listed && node.clickable && own == null && texts(node).size > 1)
-                val role = role(node, entry, menu)
-                val does = if (calls && role == InAppActions.ROW) ConsequenceKind.PLACE_CALL else consequence(node, label, role)
-                out += UiNode(id, role, shown(node, label), actions, sensitive, does, behind = index > 0)
-                prints[id] = Print(windowId, path, look(node), empty = node.editable && content(node) == null)
-            }
+            val told = if (node.clickable && label != null) label.lowercase() else spot.told
+            val below = Spot(
+                own, listed = node.scrollable || (spot.listed && !node.clickable), scrolls = spot.scrolls || node.scrollable, told, dialog,
+                above = (spot.above + node).takeLast(ABOVE), web = spot.web || node.webRole != null || node.className?.endsWith("WebView") == true,
+            )
             for (i in 0 until node.childCount) {
-                if (out.size >= bounds.maxNodes) return
-                node.child(i)?.let { node(it, "$path.$i", depth + 1, own, node.scrollable || (listed && !node.clickable)) }
+                if (out.size >= bounds.maxRead) return
+                node.child(i)?.let { node(it, "$path.$i", depth + 1, below) }
             }
+        }
+
+        private fun rank(n: UiNode, node: A11yNode, scrolls: Boolean): Int = when {
+            n.behind -> 4
+            node.editable || n.sensitive != null || n.dialog || n.role == InAppActions.TAB -> 0
+            n.actions.isNotEmpty() -> if (scrolls) 1 else 0
+            node.heading -> 1
+            else -> 2
         }
 
         /**
@@ -717,7 +918,7 @@ class AssistedAppControl(
         val root = found.own.firstOrNull { it.id == print.windowId }?.root ?: return null
         nodeAt(root, print.path)?.takeIf { look(it) == print.look }?.let { return it }
         val same = ArrayList<A11yNode>()
-        var left = bounds.maxNodes * SEARCH_FACTOR
+        var left = bounds.maxRead * 2
         fun search(node: A11yNode, depth: Int) {
             if (same.size > 1 || left-- <= 0 || depth > bounds.maxDepth || !node.visible) return
             if (label(node) != null && look(node) == print.look) same += node
@@ -734,6 +935,50 @@ class AssistedAppControl(
         var node = root
         for (i in parts.drop(1)) node = node.child(i) ?: return null
         return node
+    }
+
+    /**
+     * The texts beside [node] that aren't controls: those of the nearest thing around it that has any, or in a [dialog] all of it.
+     */
+    private fun around(node: A11yNode, above: List<A11yNode>, dialog: Boolean): String? {
+        val near = above.asReversed()
+        for ((i, at) in near.withIndex()) {
+            val found = LinkedHashSet<String>()
+            var left = AROUND_NODES
+            fun search(n: A11yNode, depth: Int) {
+                for (c in 0 until n.childCount) {
+                    if (left-- <= 0 || found.size >= AROUND_TEXTS) return
+                    val child = n.child(c)?.takeIf { it.visible && !it.editable && !it.clickable } ?: continue
+                    (child.text ?: child.contentDescription)?.trim()?.takeIf { it.isNotEmpty() }?.let { found += it }
+                    if (depth < bounds.maxDepth) search(child, depth + 1)
+                }
+            }
+            search(at, 0)
+            // In a dialog the button is often in a row of its own, two steps away from what it is about.
+            val enough = if (dialog) i == near.lastIndex || isDialog(at) else found.isNotEmpty()
+            if (enough && found.isNotEmpty()) return found.joinToString(" ").take(AROUND_CHARS)
+        }
+        return null
+    }
+
+    /** What its maker calls [node] in the code, without the words for what kind of thing it is: "btn_send" is "send". */
+    private fun makersName(node: A11yNode): String? = idWords(node)?.replace(CAMEL, " ")?.lowercase()?.split(NOT_WORDS)
+        ?.filter { it.isNotEmpty() && it !in KIND_WORDS && !it.all(Char::isDigit) }?.joinToString(" ")?.takeIf { it.length > 1 }
+
+    /** Whether it is on, for something that can be: itself, or the switch that pressing it moves. */
+    private fun switched(node: A11yNode, depth: Int): Boolean? = when {
+        node.checkable -> node.checked
+        depth > 0 && node.clickable || depth >= 3 || !node.clickable && depth == 0 -> null
+        else -> (0 until node.childCount).firstNotNullOfOrNull { i -> node.child(i)?.let { switched(it, depth + 1) } }
+    }
+
+    private fun value(node: A11yNode, on: Boolean?): String? {
+        val span = node.span
+        return when {
+            !node.state.isNullOrBlank() && on == null -> node.state!!.trim().take(bounds.maxLabel)
+            span != null && span.max > span.min -> "${((span.now - span.min) / (span.max - span.min) * 100).toInt()} %"
+            else -> null
+        }
     }
 
     /** What the node says of itself, or for something that can be pressed, what the texts in it say. */
@@ -798,6 +1043,7 @@ class AssistedAppControl(
             "com.android.packageinstaller",
         )
         private const val APPEAR_POLL_MS = 150L
+        private const val BURST_MS = 40L
 
         /** Lists too short to scroll say so by their class only. */
         private val LISTS = Regex("(Recycler|List|Grid|Scroll)View|ViewPager")
@@ -809,8 +1055,42 @@ class AssistedAppControl(
         /** No path: a list entry with several controls, none of which opens it. */
         private const val NOTHING = "-"
 
-        /** Looking for a node that moved reads at most this many times the nodes an inspection lists. */
-        private const val SEARCH_FACTOR = 4
+        private const val LOAD_POLL_MS = 250L
+
+        /** How far up, and how much of it, the text beside a control is looked for. */
+        private const val ABOVE = 6
+        private const val AROUND_NODES = 80
+        private const val AROUND_TEXTS = 10
+        private const val AROUND_CHARS = 400
+
+        /** A message of the app's has no more than this. */
+        private const val NOTICE_NODES = 8
+        private val NOT_WORDS = Regex("[^\\p{L}\\p{N}]+")
+        private val TITLE_ID = Regex("/(toolbar_|action_bar_|page_|screen_|header_|main_)?title$", RegexOption.IGNORE_CASE)
+        private val LOADS_ID = Regex("load|toolbar_progress|page_progress", RegexOption.IGNORE_CASE)
+
+        /** What a control's name in the code says about its kind and place, and not about what it does. */
+        private val KIND_WORDS = setOf(
+            "btn", "button", "image", "img", "icon", "ic", "iv", "ib", "view", "layout", "container", "wrapper", "root", "item", "fab", "bar", "row", "cell", "tile",
+            "frame", "holder", "group", "text", "txt", "tv", "touch", "target", "area", "left", "right", "top", "bottom", "start", "end", "primary", "secondary",
+            "main", "content", "toolbar", "id", "the", "ripple", "click", "clickable", "action",
+        )
+
+        private fun isDialog(node: A11yNode): Boolean =
+            node.webRole in WEB_DIALOGS || node.className?.substringAfterLast('.')?.endsWith("Dialog") == true
+        private val WEB_DIALOGS = setOf("dialog", "alertDialog")
+
+        /** Something is still on its way, by what the app shows for it. */
+        private fun loading(node: A11yNode): Boolean = node.busy ||
+                node.span?.let { it.now < it.max } == true && node.viewId?.let { LOADS_ID.containsMatchIn(it) } == true
+
+        /** The same anywhere in the first part of a screen. */
+        private fun loads(root: A11yNode): Boolean {
+            var left = 300
+            fun search(node: A11yNode, depth: Int): Boolean = left-- > 0 && depth <= 30 && node.visible &&
+                    (loading(node) || (0 until node.childCount).any { i -> node.child(i)?.let { search(it, depth + 1) } == true })
+            return search(root, 0)
+        }
 
         /** What a field that takes card or account details calls itself, in its hint, its description or its id. */
         private val PAYMENT_FIELD = Regex(
@@ -873,14 +1153,32 @@ class AssistedAppControl(
         private fun searches(node: A11yNode): Boolean =
             (names(node) + listOfNotNull(node.className)).any { SEARCH.containsMatchIn(it) }
 
+        /** A browser's address bar. What it takes is an address or a search, whatever its hint says besides. */
+        private fun isAddress(node: A11yNode): Boolean =
+            node.viewId?.let { ADDRESS_ID.containsMatchIn(it) } == true || names(node).any { ADDRESS_HINT.containsMatchIn(it) }
+        private val ADDRESS_ID = Regex("/(url_bar|location_bar(_edit_text)?|address_?bar|url_?field|omnibox(_?text)?|mozac_browser_toolbar_url_view|mozac_browser_toolbar_edit_url_view|url)$", RegexOption.IGNORE_CASE)
+        private val ADDRESS_HINT = Regex(
+            "(search|such\\w*|recherch\\w*|busca\\w*|cerca|zoek\\w*|pesquis\\w*).{1,30}\\b(url|web ?address|address|webadresse|adresse|dirección|indirizzo|endereço|adres)\\b|^(url|web ?address|webadresse)$",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** A field for writing to somebody, by its input type or by what it says. */
+        private fun writes(node: A11yNode): Boolean =
+            node.inputType and CLASS_MASK == CLASS_TEXT && node.inputType and VARIATION_MASK in TEXT_MESSAGES ||
+                    names(node).any { WRITES.containsMatchIn(it) }
+        private val WRITES = Regex(
+            "(?<!\\p{L})(message|reply|comment|chat|text message|say something|nachricht|antwort(en)?|kommentar|message|répon(se|dre)|commentaire|mensaje|respuesta|responder|comentario|" +
+                    "messaggio|rispost?a|rispondi|commento|mensagem|resposta|comentário|bericht|antwoord|reactie)(?!\\p{L})",
+            RegexOption.IGNORE_CASE,
+        )
+
         /**
          * A text field that does nothing but look things up. Enter in one is not asked about, so a single sign of another
          * use ("Search or send a message", the id of a message field, a message's input type) makes it an ordinary field.
          */
         private fun onlySearches(node: A11yNode): Boolean {
             val message = node.inputType and CLASS_MASK == CLASS_TEXT && node.inputType and VARIATION_MASK in TEXT_MESSAGES
-            return searches(node) && !message &&
-                    names(node).none { ALSO.containsMatchIn(it) || InAppActions.consequenceOfLabel(it) != null }
+            return searches(node) && !message && names(node).none { ALSO.containsMatchIn(it) }
         }
 
         private val CAMEL = Regex("(?<=\\p{Ll})(?=\\p{Lu})")
@@ -902,29 +1200,28 @@ class AssistedAppControl(
         private val TEXT_MESSAGES = setOf(0x30, 0x40, 0x50)
 
         /**
-         * What a clickable control's words say it does (`:assistant`'s shared vocabulary: pay, send, call, delete,
-         * navigate, confirm...). Playback and anything unclassified are decided by `app_action` itself, which knows the
-         * person's words and confirms whatever it cannot classify as benign.
-         */
-        fun consequence(node: A11yNode, label: String? = null, role: String? = null): ConsequenceKind? {
-            // What a text field says is what was typed into it, not what pressing it does.
-            if (!node.clickable || node.editable) return null
-            val said = listOfNotNull(node.text, node.contentDescription).joinToString(" ").ifBlank { label }
-            return InAppActions.consequenceOfLabel(said, role)
-        }
-
-        /**
          * What kind of control it is, from the platform's data about it. [entry]: it opens an entry of a list. [menu]: it
          * is in a menu or a dialog over the app, whose entries do things instead of opening them.
          */
         fun role(node: A11yNode, entry: Boolean = false, menu: Boolean = false): String = when {
-            node.editable -> if (onlySearches(node)) InAppActions.SEARCH_FIELD else "text_field"
-            node.scrollable -> "list"
-            node.clickable && toggles(node, 0) -> "switch"
+            node.editable -> when {
+                isAddress(node) -> InAppActions.ADDRESS_FIELD
+                onlySearches(node) -> InAppActions.SEARCH_FIELD
+                writes(node) -> InAppActions.MESSAGE_FIELD
+                else -> "text_field"
+            }
+            node.span?.settable == true -> InAppActions.SLIDER
+            node.webRole == "link" || node.clickable && node.roleDescription?.trim()?.lowercase() in LINK_NAMES -> InAppActions.LINK
+            node.scrollable && !node.clickable -> "list"
+            node.clickable && (node.webRole == "radioButton" || isOption(node)) -> InAppActions.OPTION
+            node.clickable && toggles(node, 0) -> InAppActions.SWITCH
             node.clickable && isTab(node) -> InAppActions.TAB
             node.clickable && searches(node) -> InAppActions.SEARCH
             node.clickable && entry -> if (menu) InAppActions.MENU_ITEM else InAppActions.ROW
             node.clickable -> "button"
+            node.scrollable -> "list"
+            node.heading -> "heading"
+            node.webRole != null -> "text"
             else -> node.className?.substringAfterLast('.')?.lowercase() ?: "view"
         }
 
@@ -935,16 +1232,16 @@ class AssistedAppControl(
         /** People press this kind of thing, whether or not it says that it can be clicked. */
         internal fun isPressed(node: A11yNode): Boolean = isTab(node) || node.className?.let { PRESSED_CLASS.containsMatchIn(it) } == true
 
-        internal fun looksUp(node: A11yNode): Boolean = onlySearches(node)
+        internal fun looksUp(node: A11yNode): Boolean = isAddress(node) || onlySearches(node)
 
         private val PRESSED_CLASS = Regex("(Button|CheckBox|Switch|Chip|Spinner|CheckedTextView|MenuItem(View)?)$")
-
-        /** What would count twice if it were pressed twice. */
-        private val ONCE = Regex("\\b(add|next|previous|skip|play|pause|like|vote|up|down|more|less|hinzufügen|weiter|ajouter|suivant|añadir|siguiente)\\b|[+\u2212-]", RegexOption.IGNORE_CASE)
 
         private fun isTab(node: A11yNode): Boolean =
             node.roleDescription?.trim()?.lowercase() in TAB_NAMES || node.className?.let { TAB_CLASS.containsMatchIn(it) } == true
 
+        private fun isOption(node: A11yNode): Boolean = node.className?.let { OPTION_CLASS.containsMatchIn(it) } == true
+        private val OPTION_CLASS = Regex("RadioButton$|\\.Chip$")
+        private val LINK_NAMES = setOf("link", "lien", "enlace", "collegamento", "koppeling")
         private val TAB_CLASS = Regex("(ActionBar\\$|\\.)Tab(View)?$|TabLayout|NavigationBarItemView|BottomNavigationItemView")
         private val TAB_NAMES = setOf("tab", "onglet", "pestaña", "scheda", "guia", "aba", "tabblad", "registerkarte")
     }

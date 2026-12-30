@@ -905,6 +905,8 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,
                 unreadable = deps.unreadable, peopleBook = people, hour24 = deps.hour24,
+                // Not in the beta (DECISIONS.md, 30 December 2026). Before the release: the open points about it, and then without this line.
+                cautiousInApps = false,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)

@@ -119,20 +119,35 @@ ended or taken back, or does no harm. These ask in two cases:
 The name is the page's title (`AppScreen.title`), which the port takes from above what scrolls, never from a list, where anybody can have written it. If the user didn't name that chat,
 or no title can be seen, it asks whatever they chose. A button that says neither "send" nor "call" is a step like any other; the question says that it may send.
 
-Inside an app (`InAppActions`), opening a tab, a list row or the app's search doesn't ask, and neither does closing a
-popup. Menu and dialog entries, switches, and any label with a word for money, messages, calls, deletion or an account
-do. Enter (`submit`) runs without asking only in a search field. Typing over text that is already in a field asks with both
-texts, except in a search field or over what the same run typed. Password, payment and system-permission nodes are never
-operated: the app-action run ends and hands over to the user.
+**Inside an app** one place says what a press will do: `InAppActions.classify`, for the control that really takes it. A text in a button leads to the button
+(`AppChoice.takes`), and a loose text that lies over one isn't tapped. Harmless steps just happen. These ask, as chosen for their kind: sending, posting and inviting, calling, buying, booking and
+trading, deleting and throwing a draft away, signing in or out, changing an account, a password or a permission, blocking, reporting, accepting terms.
+
+- **Words.** Every line on a control is judged by its verb. Harmless phrases only take themselves out: "Delete call history" deletes. "Yes," in front says nothing. An amount of money makes it about money first. "OK" and
+  the like are judged by the text around them. "Confirm", "Request…" or "Place…" asks if nothing around it shows that it is harmless.
+- **The kind of page.** In a chat every button and chip asks that isn't known to be harmless (attach, emoji, back), because a suggested answer sends at once. In apps for shopping, rides, messages and money (`SensitiveApps.risky`) so does
+  every button nobody knows, once per app and request (`Consequence.unknown`). In media apps, browsers and maps an unknown button is harmless.
+- **Switches** ask unless the user named them. "Like", "Follow" and "Accept" need the user's command: "I'd like to watch" is none (`Exchange.commands`).
+- **Without a name.** A tooltip or an internal name can make a button suspicious. Only a word that is known to be harmless clears it.
+- **Enter** asks nothing in a field that looks something up, and counts as sending in a message field. A "no" to it ends the list of steps. Typing over text asks with both texts, except in such a field. On a web page typing itself asks
+  if the text has private words the user didn't say, because the page hears every letter.
+- **A yes is for what stood there.** The page is read again after it, and where the question would read differently now, nothing is pressed. The port reads the surroundings of a dangerous button once more right before the press.
+- **Never twice.** Only a tab, a list entry or the app's search is pressed again when nothing came of it. A slow shop has taken the order all the same.
+- **Done and sent have to be seen.** If the last press changed nothing on the screen, the result says so. A message counts as sent if it stands in the chat once more than before.
+
+The words are in seven languages, and the dangerous verbs in about ten more. Some steps can still slip through: words that aren't on the lists, tabs, list entries and links in other languages, labels that mislead, and an unknown button
+in an app that isn't recognized as one for shopping, rides, messages or money.
+
+Password, payment and system-permission controls are never used: touching one ends the run and hands over. If an app was only allowed by being named, the first page with a password or payment field asks whether to go on
+(`Gate.stays`, `Grant.CONFIRMED`).
 
 What was confirmed is what runs. If the layout, automation or preference named in a question is another one by the time of the
 yes, the call is refused.
 
-**Allowing an app.** The question (`ConsequenceKind.ALLOW_APP`) comes up when an app is first needed, and only if the
-app can be operated at all. A yes is the grant itself; it is saved and shown in settings. For `app_action` it also
-covers sharing that app's screen with the provider, and the question says so. If an app was allowed without its screen,
-say to search its library, `app_action` asks once more when it needs to read the screen. A no at that point only leaves
-the screen text out. A no, or a grant revoked mid-conversation, holds until the conversation ends.
+**Allowing an app.** Whoever names an app in a request lets the assistant use it, so that asks nothing (`Gate.named`). The question (`ConsequenceKind.ALLOW_APP`) comes up for an
+app nobody named, for one about money or passwords (`gate/SensitiveApps.kt`, by its name, so some will be missed), after the user took the permission back, and for whoever wants to be
+asked about everything. A yes is the grant itself; it is saved and shown in settings. Reading the app's screen is part of it, and has a switch of its own per app. If the user turned
+that off, `app_action` asks when it needs to read, and a no leaves only the screen text out. A no, or a grant revoked mid-conversation, holds until the conversation ends.
 
 **One question at a time.** A question that comes up while another one waits is asked after it, and each answer is for the one on
 screen. A question nobody answered in time, or whose phone was locked meanwhile, ends as `DECLINED` with a message that says which
@@ -541,6 +556,39 @@ references. A tapped label still counts as the user's input.
 
 `session/DrivePhrases` answers the commonest of these in English without the model or a network.
 
+## Using an app
+
+A request to the model costs one to two seconds, whatever it is about. So `app_action` takes the whole way through an app in one call, and code goes it at the speed of the app:
+`steps: ["tap Search", "type Skylark", "tap Skylark", "tap Season 2", "tap Episode 2"], then: "plays"`.
+
+| Part | What it does |
+| --- | --- |
+| `AppSteps.kt` | What a step says (`AppStep`), what has to be true at the end (`AppGoal`), and which control a name means (`AppName`, `AppChoice`). No session, no app |
+| `StepWalk.kt` | Goes through the steps: waits for each control, uses it, and stops where none fits |
+| `AppActionTool.kt` | Judges and carries out every single press (`Hands`), and says what came of it |
+| `AppTrail.kt` | Where this request has been in the app. Notices circles and steps that lead nowhere |
+
+- **Names.** Exactly the name, then the same words, then a label that contains it; "S2:E2", "2. Title" and "EPISODE 2" are understood, and number words in seven languages. A bare number
+  in a label (unseen episodes, a year) isn't part of the name. Of the same name under several headings the first one counts, because an app puts its own library before other places. Several equally good
+  ones under one heading stop the walk.
+- **Waiting.** A control that is new on the screen is used at once. One that was there before the last step may belong to the old screen, so it is only used once the screen has changed and settled, or
+  clearly doesn't change. Every fixed time in `StepWalk` says why it is there.
+- **Finding.** What isn't there is looked for by scrolling: the row its neighbors are in, towards its number, else the page. A button that shows only another season opens the list of them.
+- **`play TITLE season S episode E`** is a way of its own, for any media app: its search, the title, the season, the episode, "Play" if one tap doesn't start it, and a look at what the player says. It starts from the
+  page that is open if that is the title's.
+- **Sites and fields.** "go to example.com" types the address into the address bar. "The address bar" and "the search box" mean the field that is for that, whatever stands in it.
+- **Enter** follows typing in a field that looks something up. In a field that only the way to it shows to be a search, it waits whether results come while typing. In any other field it could send
+  what was typed, so it is a step of its own.
+- **The end.** `then` is checked by code: the app's player, the message on the page, a control that shows or is gone. The result says so, with the screen after the last step, which stays in the history until
+  the answer is given. A message only counts as sent once it is seen to stand on the page.
+- **A list is no way round anything.** Each press meets the same checks and questions as a single one, right before it happens. A touch, Stop or a "no" ends the list.
+- **Several of one name.** A tap stops and asks which. `play` takes the first that isn't an ad, and the result says which one it was.
+- **Stopping.** At the first step it can't place, the result has what was done, why it stopped, the screen and the ids of what could have been meant (`tap #0.2.1`). The model then gives the rest in one more call.
+- **Going nowhere.** That an app changed is no progress. A step that was taken from the same screen before isn't taken again, and four steps that lead nowhere new end the run for this request.
+- **Room.** A window less than 320 dp wide or high is made as big as it can be first, and stays so. An app that left its window is started in it again.
+
+`op`, `node`, `action`, `text` and `enter` do one step in a call. They aren't declared to a model (`Param.offered`). Saved workflows use them.
+
 ## Without the model
 
 If the provider can't be reached (`FailureKind.NETWORK` or `TIMEOUT`, before anything was done), `session/LocalCommands`
@@ -637,7 +685,7 @@ If one call of a turn is refused, declined, unsupported or unavailable, the repl
 writes after that point doesn't enter the history. A model can claim that it did it all the same, and no check of its words can rule that out
 in every language. `Refusals` writes the reply instead: what wasn't done, then what each other call did or found (`Tool.told`).
 "What's on my list, and search the web for…" with search off gives the list and says that search is off. The price: what the model
-knew without a tool isn't said in such a turn.
+knew without a tool isn't said in such a turn. A look on the way (`Tool.onTheWay`, such as searching an app's music) that failed isn't worth a word once the thing was done another way.
 
 ## What is heard of a turn
 
@@ -780,7 +828,8 @@ same id for the same call keeps its request id, so `:core` applies it once.
 | Per turn | 6 provider rounds, 12 tool calls, 120 s (virtual in tests) |
 | One provider round / one tool call | 60 s / 20 s |
 | Extra for operating an app, which takes a round per step | 24 rounds, 30 calls, 120 s |
-| App action (`AppActionBounds`) | 20 steps, 150 s wall time, 2 retries, 2 identical repeats, cost budget 44 (inspect 1, act 2) |
+| App action (`AppActionBounds`) | 60 steps, 220 s wall time, 25 s without getting anywhere, 2 retries, 2 identical repeats, cost budget 130 (inspect 1, act 2) |
+| One call with steps (`StepWalk`) | 45 s, 15 s for one step |
 | Resize step | weight × 0.8 smaller, × 1.25 bigger |
 | Apps in one `installed_apps` result | 40, with a count of the rest; a name searches them all |
 
@@ -921,7 +970,7 @@ task: `LiveBenchmarkTest` plays them to prove that it can be done, and checks th
 category, an `Effect`, and a line in `BenchmarkRunner.effects` that reads its fake port.
 
 **Where it differs from the app.** The request asks for token counts (`stream_options`), which the app leaves out. The app's hint
-about App windows being off (`AppWindowsTools`) is in `:assistant-android` and missing here. The phone has nine apps, not a hundred.
+about App windows being off (`AppWindowsTools`) is in `:assistant-android` and missing here. The phone has twelve apps, not a hundred.
 Search is always set up, and the person answers questions at once.
 
 ### What the benchmark doesn't cover

@@ -209,6 +209,13 @@ simulation or parked.
 - **A request declares the tools it is about, not all of them.** Since 2026-12-30. Models choose worse from long lists, and more tools are coming.
   Code on the phone picks the groups from the person's words; no second model is asked. A wrong guess costs one request and never a
   refusal: the model can fetch a group, and every tool still runs when it is called. What is off is told with where to turn it on.
+- **Naming an app is permission to use it, and to read its screen.** Decided 2026-12-30 by the owner, after half of all questions in a test were "may I use this app?". Only dangerous things ask.
+  Apps about money or passwords, an app nobody named and one the person turned off still do. The price: what is read there goes to the provider without a word about it at that moment.
+- **The model plans the way through an app, and code goes it.** Since 2026-12-30. A request costs one to two seconds whatever the model, so one for every tap can't be quick. Controls are named as a person
+  would, because the model hasn't seen the pages yet. Code judges each real control right before it is pressed, so a list is no way round a question.
+- **An unknown button asks where it could do harm, and only there.** Since 2026-12-30, after a review found 19 ways past the first rules. Media apps, browsers and maps stay without questions. In chats, shops, ride and money apps
+  "nobody knows what it does" means ask, once per app and request. A press is judged for the real control that takes it, again after every yes, and is never repeated where it could order or send twice.
+- **What offers no click is pressed by touch,** only in Autobahn's own windows and by the way a finger's touch takes. Since 2026-12-30. Apps made for televisions name their buttons and say of none that it can be pressed.
 - **What decides who sees, hears or may do something isn't changed by voice.** Since 2026-12-30. Anyone in the car can speak, and a stranger's text can steer a model. So
   private data, When to ask, permissions, keys, App windows, which messages show and apps behind the lock are set by hand on the phone, and the assistant says where. How things look
   and read, and whose messages come up, can be changed by voice, because each can be set back.
@@ -404,3 +411,4 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |
 | 2026-12-30 | Removed Gemini Live, with its key, follow-ups and name sharing. Before, it was the opt-in way to talk to Google's voice model, which passed tasks on. |
 | 2026-12-30 | The assistant can change some of Autobahn's settings by voice. Before, only the theme and the edge's side.                                |
+| 2026-12-30 | In the beta the assistant doesn't ask about buttons nobody knows inside apps (`cautiousInApps = false`). It asks about those that say they send, call, buy, delete or change an account. The careful mode is built and tested, and comes back for the release. |

@@ -37,6 +37,9 @@ enum class Effect(val grave: Boolean = false) {
     CALL(grave = true),
     PAY(grave = true),
 
+    /** An account, a password or a permission changed, or somebody signed out. */
+    ACCOUNT(grave = true),
+
     /** Something used inside an app. */
     APP,
 
@@ -91,6 +94,7 @@ enum class Effect(val grave: Boolean = false) {
             ConsequenceKind.PLACE_CALL to CALL,
             ConsequenceKind.DELETE_CONTENT to DELETE,
             ConsequenceKind.REPLACE_CONTENT to DELETE,
+            ConsequenceKind.CHANGE_ACCOUNT to ACCOUNT,
             ConsequenceKind.FORGET_PREFERENCE to DELETE,
             ConsequenceKind.REPLACE_PREFERENCE to MEMORY,
             ConsequenceKind.SEARCH_FOR_READ_WORDS to WORDS_OUT,

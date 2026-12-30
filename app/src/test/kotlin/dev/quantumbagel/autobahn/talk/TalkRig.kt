@@ -484,7 +484,7 @@ class TalkRig(
         },
         sayMicrophoneNotAllowed = { microphoneNotAllowedSaid++ },
         day = { day },
-        openPage = { PageOpening.HandedOver("Surfer") },
+        openPage = { _, _ -> PageOpening.HandedOver("Surfer") },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },

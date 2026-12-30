@@ -58,6 +58,7 @@ class DeskReceiver : BroadcastReceiver() {
             bench.stop()
             return "stopped"
         }
+        if (op == "tree") return "tree-${tools.voice.tree(value?.toIntOrNull() ?: return "error:display")}"
         // The word goes also when the session has ended meanwhile.
         if (op == "forget") {
             tools.voice.forgetWord()

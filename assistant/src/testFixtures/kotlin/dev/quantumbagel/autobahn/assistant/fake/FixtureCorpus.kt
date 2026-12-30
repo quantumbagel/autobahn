@@ -115,6 +115,7 @@ object FixtureCorpus {
         val screens = LinkedHashMap<String, List<UiNode>>()
         val transitions = HashMap<String, String>()
         val refuse = HashSet<String>()
+        val plays = HashMap<String, String>()
         o.objOrNull("screens")?.forEach { (screen, nodes) ->
             screens[screen] = (nodes as JsonArray).map { n ->
                 val no = n as JsonObject
@@ -122,6 +123,7 @@ object FixtureCorpus {
                 no.objOrNull("to")?.forEach { (action, target) ->
                     transitions["$screen/$id/$action"] = (target as JsonPrimitive).content
                 }
+                no.str("plays")?.let { plays["$screen/$id"] = it }
                 no.arrOrEmpty("refuse").forEach { r -> refuse += "$screen/$id/${(r as JsonPrimitive).content}" }
                 UiNode(
                     id = id, role = no.str("role") ?: "button", label = no.str("label"),
@@ -144,6 +146,7 @@ object FixtureCorpus {
             transitions = transitions,
             start = o.str("start") ?: screens.keys.first(),
             refuse = refuse,
+            plays = plays,
         )
     }
 }

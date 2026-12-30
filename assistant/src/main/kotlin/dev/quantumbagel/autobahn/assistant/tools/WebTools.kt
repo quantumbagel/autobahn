@@ -65,13 +65,33 @@ internal object PersonLinks {
     private class Address(val url: String, val key: String)
 
     /**
-     * [link] as an address, if it is, whole, one of the person's [words]. One with something added to it is not: that is how
-     * private words would get out.
+     * [link] as an address, if it is, whole, one of the person's [words], or the site they named: "NASA's website". One with something
+     * added to it is not: that is how private words would get out.
      */
     fun said(link: String, words: String): String? {
         val asked = address(link) ?: return null
-        return asked.url.takeIf { words.split(Regex("\\s+")).any { address(it)?.key == asked.key } }
+        return asked.url.takeIf { words.split(Regex("\\s+")).any { address(it)?.key == asked.key } || named(asked.key, words) }
     }
+
+    /**
+     * Whether [site] is nothing but a name put together from [words] and its ending: "nasa.gov", "cityzoo.co.uk". So no part of the
+     * address can hold anything the person didn't say. What comes before the name (but www), and any path, port or question, could.
+     */
+    private fun named(site: String, words: String): Boolean {
+        val labels = site.split('.')
+        val ending = labels.drop(1)
+        if (ending.isEmpty() || ending.size > 2 || ending.any { l -> l.length < 2 || !l.all { it in 'a'..'z' } }) return false
+        if (ending.size == 2 && (ending[0] !in SECOND || ending[1].length != 2)) return false
+        val said = PersonWords.of(words).flatMap { listOf(it, it.removeSuffix("'s"), it.replace("'", ""), if (it.length > 3) it.removeSuffix("s") else it) }.toSet()
+        val name = labels[0].replace("-", "")
+        // Every place in the name that words said by the person lead up to.
+        val reached = BooleanArray(name.length + 1).also { it[0] = true }
+        for (i in 1..name.length) reached[i] = said.any { it.isNotEmpty() && it.length <= i && reached[i - it.length] && name.startsWith(it, i - it.length) }
+        return name.isNotEmpty() && reached[name.length]
+    }
+
+    /** What stands before a country's ending: "co.uk". */
+    private val SECOND = setOf("co", "com", "org", "net", "gov", "gob", "gouv", "ac", "edu", "or", "ne", "go")
 
     private fun address(text: String): Address? {
         val t = text.trim().trimEnd(*AROUND).trimStart(*AROUND)
@@ -142,7 +162,10 @@ internal fun PageOpener?.button(id: String, instead: CardAction? = read(id)): Ca
     if (this == null || off() != null) instead else action("Open", "web_open", id)
 
 private val PAGE = Param("page", ParamType.STRING, "Which result.", required = false, ref = RefKind.PAGE)
-private val LINK = Param("link", ParamType.STRING, "Instead of page: a web address the person said, exactly.", required = false)
+private val LINK = Param(
+    "link", ParamType.STRING, "Instead of page: a web address the person said, exactly, or that of a site they named: https://www.nasa.gov for NASA's website.",
+    required = false,
+)
 
 private sealed interface Wanted {
     data class Page(val id: String, val url: String, val item: ResultItem?) : Wanted
@@ -159,7 +182,7 @@ private fun wanted(args: ToolArgs, ctx: ToolContext): Wanted {
             ?: Wanted.None("That isn't a web page.")
 
         link != null -> PersonLinks.said(link, ctx.userText)?.let { Wanted.Page("web-" + sha(it), it, null) }
-            ?: Wanted.None("Only a page that was found, or a link the person gave in this request, can be opened. Nothing was opened.")
+            ?: Wanted.None("Only a page that was found, a link the person gave in this request, or the plain address of a site they named in it, can be opened. Nothing was opened.")
 
         else -> Wanted.None("Which page? Search first, or ask the person for a link.")
     }
@@ -424,20 +447,20 @@ internal class WebReadTool(private val port: WebPagePort, private val sources: W
     }
 }
 
-/** Shows a page in a browser window. */
-internal class WebOpenTool(private val opener: PageOpener, private val lock: PhoneLockPort) : Tool {
+/** Shows a page in a browser window. Where that can't be done and [byTyping] is true, [AppActionTool] types the address into the browser. */
+internal class WebOpenTool(private val opener: PageOpener, private val lock: PhoneLockPort, private val byTyping: () -> Boolean = { false }) : Tool {
     override val name = "web_open"
     override val group = ToolGroup.WEB
     override val plain = PlainWords("The page was handed to the browser.", "opening a web page")
     override val outsideText = OutsideText.NAMES
-    override val description = "Show a page that was found, or a link the person gave, in a browser window. Only when they ask to see it."
-    override val params = listOf(PAGE, LINK)
+    override val description = "Show a page that was found, a link the person gave or a site they named, in a browser window, which it opens too. Only when they ask to see it."
+    override val params = listOf(PAGE, LINK, Param("app", ParamType.STRING, "The browser, if they named one.", required = false, ref = RefKind.APP))
     override val capability = ToolCapability.WEB_PAGES
     override val sensitivity = Sensitivity.CHANGE
     override val repeatable = true
     override val ownMessages = true
 
-    override fun availability(): Availability = opener.off()?.let(Availability::Unavailable) ?: Availability.Available
+    override fun availability(): Availability = opener.off()?.let { Availability.Unavailable(it, otherwise = byTyping()) } ?: Availability.Available
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val page = when (val w = wanted(args, ctx)) {
@@ -445,7 +468,7 @@ internal class WebOpenTool(private val opener: PageOpener, private val lock: Pho
             is Wanted.Page -> w
         }
         lock.away()?.let { return ctx.result(this, ResultStatus.UNAVAILABLE, "Nothing was opened. ${it.todo}, then ask again.", facts = it.fact()) }
-        return when (val r = opener.open(page.url)) {
+        return when (val r = opener.open(page.url, args.app("app")?.packageName)) {
             is PageOpening.HandedOver -> ctx.result(
                 this, ResultStatus.OK, "The page went to ${r.browser}, in its window.", verified = false,
                 unverifiedReason = "Autobahn can't see whether it loaded.", outsideWords = true,

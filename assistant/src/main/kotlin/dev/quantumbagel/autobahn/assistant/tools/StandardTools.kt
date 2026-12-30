@@ -217,6 +217,8 @@ object StandardTools {
         /** What the person calls their contacts, and whom they write to here. */
         peopleBook: PeopleBook = PeopleBook(),
         hour24: () -> Boolean = { true },
+        /** See [AppActionTool]. */
+        cautiousInApps: Boolean = true,
     ): ToolRegistry {
         val lock = dashboard?.lock ?: PhoneLockPort { null }
         val read = { Units(units(), Locale.ROOT, hour24()) }
@@ -225,7 +227,9 @@ object StandardTools {
         val pages = WebSources()
         ports.web?.let { tools += WebSearchTool(it, WebAnswers(pages, ports.opener), ports.language) }
         ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
-        ports.opener?.let { tools += WebOpenTool(it, dashboard?.lock ?: PhoneLockPort { null }) }
+        ports.opener?.let { opener ->
+            tools += WebOpenTool(opener, dashboard?.lock ?: PhoneLockPort { null }) { dashboard != null && ports.control?.let { it.off == null } == true }
+        }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock, ports.route, read)
             tools += PlacesCompareTool(it, ports.today)
@@ -259,7 +263,7 @@ object StandardTools {
                 AutobahnTool(host, log, ports.autobahn),
                 UndoTool(host, log, ports.media, ports.player) { tools.filterIsInstance<TakesBack>().associateBy { (it as Tool).name } },
             )
-            ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics) }
+            ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics, { app -> ports.media?.playback(app) }, cautiousInApps) }
         }
         ports.calendar?.let { tools += listOf(CalendarReadTool(it), CalendarChangeTool(it)) }
         ports.phone?.let { tools += PhoneTool(it) }

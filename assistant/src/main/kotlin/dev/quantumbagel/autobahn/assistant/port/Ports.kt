@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -385,15 +386,44 @@ data class UiNode(
     val consequence: ConsequenceKind? = null,
     /** In one of the app's windows behind its front one (a page under a dialog, or under a list of suggestions). */
     val behind: Boolean = false,
+    /** What the app's maker calls it, where it shows no words: its tooltip, or its name in the code ("send", "like"). */
+    val name: String? = null,
+    /** The text of the dialog it is in, or right beside it. Only for a control that says too little by itself. */
+    val around: String? = null,
+    /** It is in a dialog, a menu or a sheet over the app. */
+    val dialog: Boolean = false,
+    /** On or off, for what can be either. */
+    val on: Boolean? = null,
+    /** The one that is chosen now, of tabs, chips or rows. */
+    val chosen: Boolean = false,
+    /** Open or closed, for what opens in place. */
+    val open: Boolean? = null,
+    /** The control that this is a part of, and that takes a press on it. Null for what is pressed itself, or stands alone. */
+    val within: String? = null,
+    /** On a web page, which hears of every letter that is typed. */
+    val web: Boolean = false,
+    /** The field offers no Enter of its own, only the keyboard's. */
+    val byKey: Boolean = false,
+    /** How it stands, in the app's words or as a number: "3 of 5", "40 %". */
+    val value: String? = null,
 )
 
 /**
+ * What an app shows.
+ *
  * @param title what the page in front calls itself, above everything that scrolls: in a chat, whose it is. The app's own text, null
  *   where no such line can be told.
+ * @param left how many more controls and texts are on it than [nodes] has.
+ * @param notice the app only tells something and waits for it to be closed.
+ * @param loading it was still loading.
  */
-data class AppScreen(val windowToken: String, val packageName: String, val nodes: List<UiNode>, val title: String? = null)
+data class AppScreen(
+    val windowToken: String, val packageName: String, val nodes: List<UiNode>, val title: String? = null, val left: Int = 0,
+    val notice: Boolean = false, val loading: Boolean = false,
+)
 
-data class UiAction(val kind: UiActionKind, val nodeId: String? = null, val text: String? = null)
+/** [anyway]: also where the control offers nothing of the kind. In a window a place can be tapped, and a field gets Enter from the keyboard. */
+data class UiAction(val kind: UiActionKind, val nodeId: String? = null, val text: String? = null, val anyway: Boolean = false)
 
 sealed interface ActOutcome {
     data object Done : ActOutcome
@@ -446,12 +476,22 @@ interface AppControlPort {
     /** [windowToken], waiting a bounded moment for an app that is only just appearing. */
     suspend fun awaitWindow(pane: PaneId): String? = windowToken(pane)
 
-    suspend fun inspect(binding: PaneBinding): AppScreen?
+    /** [find]: only what has one of these words, wherever it is on a long screen. */
+    suspend fun inspect(binding: PaneBinding, find: String? = null): AppScreen?
+
+    /** Whether the words an app shows here are in a language [InAppActions][dev.quantumbagel.autobahn.assistant.tools.InAppActions] can judge. */
+    val understood: Boolean get() = true
 
     /** IDs known to show only placeholders, not text of their own, in the last inspection of this binding. */
     fun emptyFields(binding: PaneBinding): Set<String> = emptySet()
 
     suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome
+
+    /** Waits until something changed in the app since the last [inspect], for at most [withinMs]. False when nothing did, as far as can be told. */
+    suspend fun changed(binding: PaneBinding, withinMs: Long): Boolean {
+        delay(withinMs)
+        return false
+    }
 
     /** After [act]: returns once the app's screen stopped changing, or after a bounded time. */
     suspend fun settle(binding: PaneBinding) = Unit

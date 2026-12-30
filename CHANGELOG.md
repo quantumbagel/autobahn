@@ -50,6 +50,14 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **Calls by voice.** "Call Mom." "Answer." "Hang up." "Call back who I missed." If two people have the name, Autobahn asks which one. Tell it once who Mom is. It doesn't call emergency numbers: it says so at once, and
   opens your dialer if you can see your phone.
 - Turned off the question before sending or calling? Then Autobahn tells you who and what first, and gives you a few seconds to tap Cancel, or to press Talk and say "stop".
+- **Apps by voice are much quicker.** "Open Reelhouse and play season 2, episode 2 of Skylark" is one go now: the assistant plans the whole way, and Autobahn goes it as fast as the app
+  shows its pages. It starts from the page that is open, makes a window that is too small bigger, checks what really plays, and says so in one sentence.
+- It doesn't go in circles in an app any more. If it gets no further, it stops soon and says how far it got.
+- Using an app you name needs no question any more. Apps that hold money or passwords still ask the first time. Reading an app's screen is part of using it; **App permissions** has a switch for each app.
+- Inside an app only what matters asks: sending, calling, buying, deleting, and changes to an account. In chats, shops, ride and money apps it also asks about buttons it doesn't know. It never presses anything twice that could order or send,
+  and calls a message sent only once it sees it in the chat.
+- "Open NASA's website in Chrome" opens it, in the browser you name.
+- The assistant no longer talks about parking when no car is connected.
 - The assistant can now press buttons in apps made for televisions and in others that don't say that a button can be pressed, and search in them.
   It no longer stops with "you touched the app" when a browser changes its own address bar.
 - When the assistant sends something inside an app, the question now shows whose chat it is and the text. If it can't see whose chat it is, it always asks.

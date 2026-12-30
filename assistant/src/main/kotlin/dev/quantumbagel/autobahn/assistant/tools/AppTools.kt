@@ -228,6 +228,12 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     }
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.NOW_PLAYING)
+    override val onTheWay = true
+
+    /** Why an app's library stays closed is for the model, and nothing to hear in a car. */
+    override fun told(result: ToolResult): String =
+        if (result.status == ResultStatus.UNSUPPORTED) "I can't search that app's music from here." else result.message
+
     override val description =
         "Look up what an app has: songs, albums, artists, podcasts. It never plays anything, and shows nothing in the app's own window. To play something by name, use media_control at once: it searches by itself."
     override val params = listOf(
@@ -304,6 +310,11 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     }
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.NOW_PLAYING)
+
+    /** As with a search: why an app takes no songs by name is for the model. */
+    override fun told(result: ToolResult): String =
+        if (result.status == ResultStatus.UNSUPPORTED && "unsupported_reason" in result.facts) "I can't play something by name in that app from here." else result.message
+
     override val description =
         "What plays now, and control of it: now only tells what it is, play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
     override val params = listOf(

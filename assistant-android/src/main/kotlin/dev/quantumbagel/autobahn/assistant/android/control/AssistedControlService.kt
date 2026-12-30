@@ -120,8 +120,33 @@ class AssistedControlService : AccessibilityService() {
             get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                     AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER in n.actionList
         override val scrollable: Boolean get() = n.isScrollable
+        override val scrollsOn: Boolean get() = scrollable && AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD in n.actionList
+        override val scrollsBack: Boolean get() = scrollable && AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in n.actionList
         override val item: Boolean get() = n.collectionItemInfo != null
         override val checkable: Boolean get() = n.isCheckable
+
+        @Suppress("DEPRECATION")
+        override val checked: Boolean get() = n.isChecked
+        override val selected: Boolean get() = n.isSelected
+        override val expanded: Boolean?
+            get() = when {
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE in n.actionList -> true
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND in n.actionList -> false
+                else -> null
+            }
+        override val state: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) n.stateDescription?.toString() else null
+        override val tooltip: String? get() = n.tooltipText?.toString()
+        override val heading: Boolean get() = n.isHeading
+        override val paneTitle: String? get() = n.paneTitle?.toString()
+        override val span: Span?
+            get() = n.rangeInfo?.let {
+                Span(it.min, it.max, it.current, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS in n.actionList)
+            }
+        override val busy: Boolean get() = n.className?.endsWith("ProgressBar") == true && n.rangeInfo == null
+
+        // Chromium's own, the same in every browser made from it and in every WebView.
+        override val webRole: String?
+            get() = n.extras?.getCharSequence("AccessibilityNodeInfo.chromeRole")?.toString()?.takeIf { it.isNotEmpty() }
 
         // Where AndroidX keeps it; the platform has had no getter of its own for most of its life.
         override val roleDescription: String?

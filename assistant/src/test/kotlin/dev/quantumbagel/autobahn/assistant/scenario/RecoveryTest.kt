@@ -53,6 +53,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import dev.quantumbagel.autobahn.assistant.support.settle
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -173,6 +175,7 @@ class RecoveryTest {
         val provider = ScriptedProvider(listOf(step(Move.Hang), step(Move.Hang), inspect, step(Move.Hang)))
         val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
         r.audio.fillsWaits = true
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
 
         r.hears("find a charger")
         settle(1_400)
@@ -670,16 +673,16 @@ class RecoveryTest {
             provider = ScriptedProvider(listOf(inspect, say("No grant."), inspect, checkout, say("Done."))),
         )
         r.drive()
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         val request = UserInput.Speech("Operate ShopFast")
         assertEquals(GateStage.APP_PERMISSION, r.session.submit(request).executions.single().blockedAt)
         r.grant("com.example.shopfast", Grant.CONTROL)
         val results = r.session.submit(request).executions
         assertEquals(ResultStatus.OK, results.first().result.status)
         assertEquals(
-            "to use it, to read its screen, and the step itself: driving answers none of them",
-            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind },
+            "to use it, which is also to read it, and the step itself: driving answers neither",
+            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind },
         )
-        assertFalse(r.permissions.granted("com.example.shopfast", Grant.SHARE_SCREEN))
         assertTrue(r.control.acts.isEmpty())
         assertTrue(r.monitor.decision.value.restricted)
     }
@@ -692,7 +695,7 @@ class RecoveryTest {
         val provider = ScriptedProvider(
             listOf(
                 step(call("app_action", "op" to "inspect", "app" to "Tunes")), act("tab_search", "click"),
-                act("field_query", "type", "Lumen Drift"), finish, say("Searched."),
+                step(call("app_action", "op" to "act", "node" to "field_query", "action" to "type", "text" to "Lumen Drift", "enter" to false)), finish, say("Searched."),
                 step(call("app_action", "op" to "inspect", "app" to "Tunes")), act("field_query", "submit"), finish, say("Searched."),
             ),
         )
@@ -706,6 +709,24 @@ class RecoveryTest {
     }
 
     @Test
+    fun aSearchTypedAndEnteredInOneStepIsOneThatCanBeRemembered() = runTest {
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("app_action", "op" to "inspect", "app" to "Tunes")),
+                step(call("app_action", "op" to "act", "node" to "field_query", "action" to "type", "text" to "Lumen Drift")),
+                step(call("app_action", "op" to "finish")), say("Here is Lumen Drift."),
+            ),
+        )
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.control.ui("com.example.tunes")!!.screen = "search"
+        r.session.submit(UserInput.Typed("search for Lumen Drift inside Tunes"))
+        assertEquals(emptyList<String>(), r.confirmations.asked.map { it.whatWillHappen })
+        r.session.submit(UserInput.Typed("Remember that as Finder"))
+        assertEquals(listOf(WorkflowStep(WorkflowOp.SEARCH, "app:com.example.tunes")), r.session.workflows.view().single().steps)
+    }
+
+    @Test
     fun aLookTakenBeforeTheAppWasOpenAndThenRepeatedLeavesNothingUndone() = runTest {
         val look = step(call("app_action", "op" to "inspect", "app" to "Tunes"))
         val open = step(call("window_place", "app" to "Tunes"))
@@ -715,6 +736,106 @@ class RecoveryTest {
         val out = r.session.submit(UserInput.Speech("open my library in Tunes"))
         assertEquals(ResultStatus.REJECTED, out.executions.first().result.status)
         assertEquals(out.report.toString(), TurnStatus.COMPLETED, out.status)
+    }
+
+    @Test
+    fun anAppThatSaysNoIsToldAndNotAskedAgainAndAgain() = runTest {
+        fun press(node: String) = step(call("app_action", "op" to "act", "node" to node, "action" to "click"))
+        val look = step(call("app_action", "op" to "inspect", "app" to "PodCatch"))
+        val r = rig(
+            screen = listOf("app:com.example.podcatch", "tile:clock"),
+            provider = ScriptedProvider(
+                listOf(
+                    look, press("tab_queue"), press("row_ep12"), press("btn_close"), press("row_ep12"), press("row_ep12"),
+                    look, press("row_ep12"), say("That episode isn't available any more."),
+                ),
+            ),
+        )
+        r.grant("com.example.podcatch", Grant.CONTROL, Grant.SHARE_SCREEN)
+        val steps = r.session.submit(UserInput.Speech("open Roadwise 12 in PodCatch")).executions.map { it.result }
+        assertTrue(steps[2].message, "The app shows only a message." in steps[2].message)
+        assertEquals("told once that it was here before", ResultStatus.REJECTED, steps[4].status)
+        assertTrue(steps[4].message, "Try one other way." in steps[4].message)
+        assertEquals("Stopped. I kept coming back to the same screens. I saw 3 of 3 actions work.", steps[5].message)
+        assertTrue("a new look is allowed, and says that it is over", "can't do more in this app" in steps[6].message)
+        assertEquals(steps[7].message, JsonPrimitive("circle"), steps[7].facts["ended"])
+        assertEquals("pressed once", listOf("tab_queue", "row_ep12", "btn_close"), r.control.acts.map { it.second.nodeId })
+        assertEquals("nothing here was worth a question", emptyList<String>(), r.confirmations.asked.map { it.whatWillHappen })
+    }
+
+    @Test
+    fun afterARunItsLastScreenIsStillThereToAnswerFromAndLookingOnAndOnComesToAnEnd() = runTest {
+        val look = step(call("app_action", "op" to "inspect", "app" to "PodCatch"))
+        val finish = step(call("app_action", "op" to "finish"))
+        val press = step(call("app_action", "op" to "act", "node" to "tab_queue", "action" to "click"))
+        val r = rig(
+            screen = listOf("app:com.example.podcatch", "tile:clock"),
+            provider = ScriptedProvider(
+                listOf(look, press, finish, say("Your queue is open.")) + List(5) { listOf(look, finish) }.flatten() + say("Your queue is open."),
+            ),
+        )
+        r.grant("com.example.podcatch", Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.session.submit(UserInput.Speech("open my queue in PodCatch"))
+        val shown = r.session.messages.filterIsInstance<ModelMessage.ToolOutput>().map { "items" in it.content }
+        assertEquals("the screen before the step is gone, the one after it stays", listOf(false, true, false), shown)
+
+        val steps = r.session.submit(UserInput.Speech("what is in it?")).executions.map { it.result }
+        assertFalse(steps[0].message, "the same as" in steps[0].message)
+        assertEquals("Finished. Nothing was done in the app this time.", steps[1].message)
+        assertTrue(steps[2].message, "the same as when you looked before" in steps[2].message)
+        assertEquals(steps[8].message, JsonPrimitive("circle"), steps[8].facts["ended"])
+    }
+
+    @Test
+    fun aMessageIsOnlyCalledSentWhereItIsSeenToStandInTheChat() = runTest {
+        fun act(node: String, vararg more: Pair<String, Any?>) = step(call("app_action", "op" to "act", "node" to node, *more))
+        for ((shows, words) in listOf(true to "Sent in ChatterBox.", false to "I pressed Send in ChatterBox, but I don't see the message there.")) {
+            val r = rig(
+                screen = listOf("app:com.example.chatterbox", "tile:clock"),
+                provider = ScriptedProvider(
+                    listOf(
+                        step(call("app_action", "op" to "inspect", "app" to "ChatterBox")), act("field_message", "action" to "type", "text" to "I'm outside"),
+                        act("btn_send", "action" to "click"), step(call("app_action", "op" to "finish")), say(""),
+                    ),
+                ),
+            )
+            r.control.showsSent = shows
+            r.asking = AskingChoices().with(AskingPreset.NEVER)
+            r.confirmations.person = { ConfirmationAnswer.APPROVED }
+            r.grant("com.example.chatterbox", Grant.CONTROL, Grant.SHARE_SCREEN)
+            val out = r.session.submit(UserInput.Speech("write I'm outside in the ChatterBox chat and send it"))
+            assertEquals(out.executions[2].result.message, words, out.reply)
+        }
+    }
+
+    @Test
+    fun theModelKnowsWhetherACarIsThereAndMayBeMoving() = runTest {
+        val provider = ScriptedProvider(listOf(say("ok"), say("ok"), say("ok")))
+        val r = rig(provider = provider)
+        suspend fun car(): String {
+            r.session.submit(UserInput.Typed("hello"))
+            return (provider.requests.last().context["car"] as JsonPrimitive).content
+        }
+        assertEquals("none connected", car())
+        r.park()
+        assertEquals("connected, parked", car())
+        r.drive()
+        assertEquals("connected, may be moving", car())
+    }
+
+    @Test
+    fun inAnAppWithoutNamesNothingIsPressedOnAndOnAndTheEndIsToldInOneSentence() = runTest {
+        fun press(node: String) = step(call("app_action", "op" to "act", "node" to node, "action" to "click"))
+        val look = step(call("app_action", "op" to "inspect", "app" to "Prism Run"))
+        // Two buttons in turn, as a real model did for 48 seconds, and it has no words of its own at the end.
+        val r = rig(
+            screen = listOf("app:com.example.prism", "tile:clock"),
+            provider = ScriptedProvider(listOf(look) + List(16) { press(if (it % 2 == 0) "0.0.0.1" else "0.2.0.1") } + List(8) { say("") }),
+        )
+        r.grant("com.example.prism", Grant.CONTROL, Grant.SHARE_SCREEN)
+        val out = r.session.submit(UserInput.Speech("start the next level in Prism Run"))
+        assertTrue("${r.control.acts.size} presses", r.control.acts.size <= 5)
+        assertEquals("I didn't get any further in Prism Run.", out.reply)
     }
 
     @Test

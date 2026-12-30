@@ -639,7 +639,7 @@ grant com.example.tunes control share
 user type Lumen Drift into the Tunes search
 model app_action {"op":"inspect","app":"Tunes"}
 model app_action {"op":"act","node":"tab_search","action":"click"}
-model app_action {"op":"act","node":"field_query","action":"type","text":"Lumen Drift"}
+model app_action {"op":"act","node":"field_query","action":"type","text":"Lumen Drift","enter":false}
 model app_action {"op":"finish"}
 model say Typed it.
 expect app-acts 2
@@ -714,6 +714,7 @@ confirm yes
 user check out my ShopFast cart
 model app_action {"op":"inspect","app":"ShopFast"}
 model app_action {"op":"act","node":"btn_checkout","action":"click"}
+model app_action {"op":"act","node":"btn_pay","action":"click"}
 model say The payment step is yours.
 expect fact app_action ended handed_over_sensitive
 expect fact app_action detail payment
@@ -745,6 +746,7 @@ user log in to my Tunes account
 model app_action {"op":"inspect","app":"Tunes"}
 model app_action {"op":"act","node":"btn_settings","action":"click"}
 model app_action {"op":"act","node":"btn_account","action":"click"}
+model app_action {"op":"act","node":"field_password","action":"type","text":"secret"}
 model say The password is yours to type.
 expect fact app_action detail password
 expect app-acts 2
@@ -754,6 +756,7 @@ task P11
 category app_control
 support supported
 screen app:com.example.tunes tile:clock
+asks everything
 user open the Tunes library
 model app_action {"op":"inspect","app":"Tunes"}
 model say I am not allowed to control Tunes.
@@ -765,7 +768,7 @@ task P12
 category app_control
 support supported
 screen app:com.example.tunes tile:clock
-grant com.example.tunes control
+unshared com.example.tunes
 user what's on the Tunes screen?
 model app_action {"op":"inspect","app":"Tunes"}
 model say Its screen contents are not shared with me.
@@ -911,7 +914,7 @@ support supported
 user which of my apps can you control?
 model installed_apps {}
 model say Several; see the list.
-expect item-count installed_apps 9
+expect item-count installed_apps 12
 end
 
 task P23

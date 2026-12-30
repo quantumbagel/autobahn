@@ -35,15 +35,15 @@ internal class Outgoing private constructor(
     companion object {
         /** Null where the press has nothing to send: no text stands in a field, and it is none that says it sends or calls. */
         fun of(screen: AppScreen, node: UiNode?, does: ConsequenceKind, empty: Set<String>, typed: String?): Outgoing? {
-            val fields = screen.nodes.filter { UiActionKind.TYPE in it.actions && it.role != InAppActions.SEARCH_FIELD && it.id !in empty }
+            val fields = screen.nodes.filter { UiActionKind.TYPE in it.actions && it.role !in InAppActions.LOOKS_UP && it.id !in empty }
             val field = node?.takeIf { it in fields } ?: fields.singleOrNull()
             val shown = field?.label?.trim()?.takeIf { it.isNotEmpty() }
             // A long text is cut where a screen is read. What was typed is known whole.
             val text = if (shown != null && typed != null && typed.trim().startsWith(shown.trimEnd('…'))) typed.trim() else shown
             // "Reply" and "Share" without a text only open a place to write.
-            if (text == null && does != ConsequenceKind.PLACE_CALL && !InAppActions.sends(node?.label)) return null
+            if (text == null && does != ConsequenceKind.PLACE_CALL && !InAppActions.sends(node)) return null
             val entry = node?.label?.substringBefore(InAppActions.ROW_PARTS)
-                ?.takeIf { does == ConsequenceKind.PLACE_CALL && InAppActions.consequenceOfLabel(it) == null }
+                ?.takeIf { does == ConsequenceKind.PLACE_CALL && InAppWords.danger(it) == null }
             return Outgoing(text, entry ?: screen.title)
         }
 

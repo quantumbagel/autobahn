@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.fake
 
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
@@ -169,6 +171,7 @@ class AssistantRig(
     private val defaultScreen: List<String> = listOf("tile:clock", "tile:media"),
     /** The person's date, time and language, as the app tells the model; null: it isn't told. */
     hereAndNow: () -> HereAndNow? = { null },
+    cautiousInApps: Boolean = true,
     /** The files of the timers, reminders and lists. A second rig on the same ones is the app after a restart. */
     val dayFiles: MemoryFiles = MemoryFiles(),
 ) {
@@ -278,6 +281,9 @@ class AssistantRig(
         embedded = { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED },
     ) { pane ->
         (editor.live.layout.content(pane) as? PaneContent.App)?.packageName
+    }.also { c ->
+        c.clock = clock
+        c.onPlay = { app, title -> media.app(app)?.playback = PlaybackState(PlaybackStatus.PLAYING, title = title) }
     }
     val calendar = FakeCalendar()
     val phone = FakePhoneControls()
@@ -308,7 +314,7 @@ class AssistantRig(
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
-        peopleBook = peopleBook,
+        peopleBook = peopleBook, cautiousInApps = cautiousInApps,
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
@@ -326,7 +332,9 @@ class AssistantRig(
         }
     }
 
-    fun grant(packageName: String, vararg grants: Grant) = grants.forEach { permissions.grant(packageName, it) }
+    /** As the switches in settings do it. */
+    fun grant(packageName: String, vararg grants: Grant) =
+        (grants.toList() + listOf(Grant.CONFIRMED).filter { Grant.CONTROL in grants }).forEach { permissions.grant(packageName, it) }
 
     private fun sample(id: SignalId, value: SignalValue) =
         monitor.onSample(SignalSample(id, value, SignalSource.headUnit(), now()))

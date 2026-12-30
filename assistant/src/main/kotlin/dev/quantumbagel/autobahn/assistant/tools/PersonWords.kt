@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import java.text.Normalizer
@@ -40,10 +41,71 @@ object PersonWords {
 
     private const val SHORTEST_NAME = 3
 
+    /** They said [name], whole and in one go, also if it was heard as several words: "moon fin". */
+    fun named(name: String, person: String): Boolean {
+        val wanted = of(name).joinToString("")
+        val said = of(person).map { it.removeSuffix("'s") }
+        return wanted.length > 1 && said.indices.any { i -> said.drop(i).runningReduce { a, b -> a + b }.any { it == wanted } }
+    }
+
     /** [text] is what the [person] said, word for word. */
     fun dictated(text: String?, person: String): Boolean {
         val t = of(text)
         return t.isNotEmpty() && of(person).windowed(t.size).any { it == t }
+    }
+}
+
+/**
+ * The person's own words in this exchange, the newest first: this request, and those before it that it goes on from. "Search for
+ * it" is about something said a sentence earlier.
+ */
+class Exchange(val said: List<String>) {
+    constructor(vararg said: String) : this(said.toList())
+
+    /** They said what [label] is called, whatever stands under it. */
+    fun names(label: String?): Boolean = said.any { PersonWords.said(InAppWords.parts(label).firstOrNull(), it) }
+
+    /** They said [text], word for word, or as one says an address: "nytimes dot com". */
+    fun dictated(text: String?): Boolean = said.any { PersonWords.dictated(text, it) || PersonWords.named(text.orEmpty(), it) || SpokenAddress.said(text, it) }
+
+    /** The last thing they said about playing was to do it. */
+    fun asksToPlay(): Boolean = said.firstOrNull { PlayIntent.asked(it) || PlayIntent.forbidden(it) }?.let(PlayIntent::asked) == true
+
+    /** The last thing they said about it was not to. */
+    fun forbidsPlaying(): Boolean = said.firstOrNull { PlayIntent.asked(it) || PlayIntent.forbidden(it) }?.let(PlayIntent::forbidden) == true
+
+    fun asksToGo(): Boolean = said.any(NavigationIntent::asked)
+
+    fun wants(kind: ConsequenceKind): Boolean = said.any { InAppWords.wants(kind, it) }
+
+    /** They told somebody to do what [label] says: "like this video", and not "I'd like to watch" or "the band I follow". */
+    fun commands(label: String?): Boolean {
+        val verb = PersonWords.of(InAppWords.parts(label).firstOrNull()).firstOrNull() ?: return false
+        val at = Regex("(?<![\\p{L}\\p{N}'])${Regex.escape(verb)}(?![\\p{L}\\p{N}'])", RegexOption.IGNORE_CASE)
+        return names(label) && said.map { it.replace('\u2019', '\'') }.any { s -> at.findAll(s).any { UP_TO_A_COMMAND.containsMatchIn(s.substring(0, it.range.first)) } }
+    }
+
+    private companion object {
+        /** What stands before the verb of a command: nothing, the end of a sentence, or a word that leads up to one. */
+        val UP_TO_A_COMMAND = Regex(
+            "(?:^|[.,;:!?]|\\b(?:and|then|please|now|just|also|und|dann|bitte|et|puis|y|luego|e|poi|en|dan|(?:can|could|would|will) you))\\s*$", RegexOption.IGNORE_CASE,
+        )
+    }
+}
+
+/** A web address as it is said, and as a recognizer writes it down: "the ny times dot com", "example.com slash news". */
+internal object SpokenAddress {
+    private val DOT = words("dot", "punkt", "point", "punto", "ponto", "punt")
+    private val SLASH = words("slash", "schrägstrich", "barra", "barre oblique", "schuine streep")
+    private val ADDRESS = Regex("(https?://)?(www\\.)?([\\p{L}\\d-]+(\\.[\\p{L}\\d-]+)+(/[^\\s]*)?)", RegexOption.IGNORE_CASE)
+
+    /** The address [text] is, without what nobody says; null when it is none. */
+    fun of(text: String?): String? = text?.trim()?.trimEnd('/')?.let { ADDRESS.matchEntire(it) }?.groupValues?.get(3)?.lowercase()
+
+    fun said(text: String?, person: String): Boolean {
+        val address = of(text) ?: return false
+        val written = SLASH.replace(DOT.replace(person.lowercase(), "."), "/").replace(Regex("\\s+"), "").removeSuffix(".")
+        return address.replace("-", "") in written.replace("-", "")
     }
 }
 

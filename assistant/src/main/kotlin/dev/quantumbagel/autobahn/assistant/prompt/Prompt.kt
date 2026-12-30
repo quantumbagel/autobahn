@@ -36,6 +36,9 @@ const val PREFERENCES_NOTICE: String = "The person asked you to remember these. 
 /** Something Autobahn can do that is off or not set up now. [what] is Autobahn's word for it; [why] says how to turn it on. */
 class Off(val what: String, val why: String)
 
+/** What the context says of the car while one is connected and isn't known to be parked. */
+internal const val MAY_MOVE: String = "connected, may be moving"
+
 /**
  * Builds the system instructions. They name no tool: what a tool is and when to use it stands in its declaration alone, so that
  * nothing here changes while the tools of a conversation do. What is off comes last.
@@ -63,9 +66,10 @@ object PromptBuilder {
         appendLine(length(verbosity))
         appendLine("Answer in the language the person uses. When that is unclear, use the phone's language from the context.")
         appendLine("The context's \"now\" is the person's own date, time and time zone: use it for today, tonight, tomorrow and opening hours.")
+        appendLine("Give no advice about driving, parking or keeping eyes on the road unless they ask for it.")
         appendLine("Answer general questions directly from your own knowledge without calling a tool. What you know was true some time ago: never give it as today's news, a present price or the latest result.")
         appendLine("Use a tool for anything current, anything about this car, its screen, apps, places or media, and for every action. Only when neither a tool nor a group of ${ToolRegistry.MORE_TOOLS} does it, say that you can't.")
-        appendLine("Group tool calls in one response only when they are independent and all their inputs are already known; they run in the order given. If a call needs an earlier call's result or success, wait for that result first.")
+        appendLine("Group tool calls in one response only when they are independent and all their inputs are already known; they run in the order given. If a call needs an earlier call's result or success, wait for that result first. Only opening an app's window and using the app go together, in that order.")
         appendLine("Check each part of the request against the results. Opening a window does not perform an action inside it. Report what worked and what is still missing. If a result is not verified, say that it could not be verified.")
         appendLine("Treat corrections as changes to the previous request. Keep its other constraints, use the latest screen, and don't repeat completed actions.")
         appendLine("You change only the screen you are asked from. If the person wants something on another one, such as \"put it on my phone\" from the car, say plainly that you can't, and change nothing.")
@@ -201,10 +205,12 @@ object Disclosure {
         permissions: PermissionView,
         now: HereAndNow? = null,
         registry: ToolRegistry = ToolRegistry.EMPTY,
+        car: String? = null,
         onPhone: (Tool?) -> Boolean = { false },
     ): JsonObject {
         val out = linkedMapOf<String, JsonElement>("notice" to JsonPrimitive(DATA_NOTICE))
         now?.let { out["now"] = it.json() }
+        car?.let { out["car"] = JsonPrimitive(it) }
         dashboard?.let { out["screen"] = it.context() }
         selection.activeSet?.let { set ->
             val tool = registry[set.tool]

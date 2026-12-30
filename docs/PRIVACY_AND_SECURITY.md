@@ -311,7 +311,7 @@ and to whom.
 | Contacts, calls, text messages | Their rows on Ready for the car | Finding who you name, calls, text messages | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier. |
 | Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | Telling, adding, moving and deleting events, and going to one | Nothing by itself. What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app. |
 | Do Not Disturb | Autobahn in Android's **Do Not Disturb access** list | Turning it on and off by voice | Nothing. |
-| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows. In a window it can also tap, for apps whose buttons offer no click | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |
+| Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows. In a window it can also tap, for apps whose buttons offer no click | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request. |
 
 #### Private data, by kind
 
@@ -359,10 +359,13 @@ The weather services and the open map services also learn which app asks: `User-
 Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2, squares of the map for an hour), never in a file, so the same question isn't sent twice.
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
-provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
-phone. If you say no, it does not ask again in that conversation.
+provider**, both off until the app is allowed. **Naming an app in a request allows it**, without a question: both switches turn on and stay
+on, so what the assistant reads on that app's screen goes to your AI service, now and in later requests. For an app you didn't name, and for apps about money or
+passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. That's why it also asks when an app you only named shows a page with a password or
+payment field, before anything from that page goes out. If you say no, it does not ask again in that
+conversation. An app you turned off is asked about again, also when you name it. To be asked about every app, choose **Everything** under **When to ask**.
 
-**When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, changes your calendar, closes the car display, or uses an app for the first time. What does no harm just happens, and it
+**When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, changes your calendar, closes the car display, or uses an app for the first time that you didn't name. What does no harm just happens, and it
 says what it did: routes, music, new or changed automations, the volume and other settings, something new to remember, closing windows and steps inside apps. In Settings → Assistant → **When to ask** you can have it ask about
 everything or about nothing, or choose for each kind of action. That leaves out the question and nothing else: the assistant still checks the result.
 
@@ -383,8 +386,9 @@ everything or about nothing, or choose for each kind of action. That leaves out 
 - **New apps without a question:** the assistant may then use any app your request needs. **Control this app** and **Share its
   screen with your provider** are both turned on for it and stay on, so what it reads on that app's screen goes to your
   provider. An app you turn off again is asked about the next time.
-- **Steps inside apps** aren't asked about by default. Autobahn can't always tell what a button does. One without a name, or in a language it
-  doesn't know, could send or delete something.
+- **Steps inside apps** aren't asked about by default, except the ones that matter: sending, calling, buying, deleting, and changes to an account. Autobahn goes by the words on a
+  button and around it. In a chat it asks about every button it doesn't know to be harmless, and in apps for shopping, rides, messages and money about unknown buttons once per request. It can't always tell: a misleading
+  button, or one in another language in any other app, could still send or delete something.
 
 #### Messages, calls and contacts with the assistant
 

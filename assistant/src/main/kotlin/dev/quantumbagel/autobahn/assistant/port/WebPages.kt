@@ -42,5 +42,6 @@ interface PageOpener {
     /** Why that can't be done from this display, in a sentence of Autobahn's own; null when it can. Asked before every request. */
     fun off(): String?
 
-    suspend fun open(url: String): PageOpening
+    /** [app]: the browser the person named. */
+    suspend fun open(url: String, app: String? = null): PageOpening
 }

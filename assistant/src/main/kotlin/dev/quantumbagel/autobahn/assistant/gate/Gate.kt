@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.assistant.tools.PersonWords
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -40,6 +41,9 @@ enum class Grant {
 
     /** Send the app's screen contents to the model provider. */
     SHARE_SCREEN,
+
+    /** They said so themselves, in a question or in settings, and didn't just name the app in a request. Without it a password or payment page asks. */
+    CONFIRMED,
 }
 
 /**
@@ -113,7 +117,10 @@ class AppPermissions(private val store: GrantStore = InMemoryGrantStore()) : Per
     }
 
     fun revoke(packageName: String, grant: Grant) {
-        val changed = synchronized(lock) { grants[packageName]?.remove(grant) == true }
+        val changed = synchronized(lock) {
+            if (grant == Grant.CONTROL) grants[packageName]?.remove(Grant.CONFIRMED)
+            grants[packageName]?.remove(grant) == true
+        }
         if (!changed) return
         val saveFailure = try {
             synchronized(lock) { store.save(packageName, grants[packageName].orEmpty().toSet()) }
@@ -289,18 +296,27 @@ class Gate(
 
     private fun refusal(reason: String) = blocked(GateStage.APP_PERMISSION, ResultStatus.NOT_PERMITTED, reason)
 
-    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long): GateVerdict.Blocked? {
+    /** Whoever names an app in the request lets it be used, unless they'd rather be asked, or took it back, or it is about money or keys. */
+    private fun named(app: String, said: String?): Boolean {
+        val name = appName(app)
+        val choices = runCatching { asking.choices() }.getOrNull() ?: return false
+        return said != null && !choices.everything && ConsequenceKind.ALLOW_APP !in choices.byKind && !SensitiveApps.matches(app, name) && PersonWords.named(name, said)
+    }
+
+    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long, said: String?): GateVerdict.Blocked? {
         if (synchronized(refused) { app in refused }) {
             return refusal("You haven't allowed that app. You can in Assistant settings, App permissions.")
         }
         val name = appName(app)
-        val words = if (readsScreen) {
-            "Let the assistant use $name? It taps and types there, and what it reads on $name's screen goes to your AI provider."
+        val unread = permissions.withdrawn(app, Grant.SHARE_SCREEN)
+        val words = if (readsScreen || !unread) {
+            "Let the assistant use $name? It searches, taps and types there, and what it reads on $name's screen goes to your AI provider."
         } else {
             "Let the assistant search and control $name?"
         }
-        val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && permissions.withdrawn(app, Grant.SHARE_SCREEN)
-        val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
+        val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && unread
+        val byName = !withdrawn && named(app, said)
+        val answer = if (byName) ConfirmationAnswer.APPROVED else ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
         if (answer.end != End.APPROVED) {
             if (answer.end != End.DECLINED) return refusal(notDone(answer))
             synchronized(refused) { refused += app }
@@ -308,23 +324,41 @@ class Gate(
         }
         return try {
             permissions.grant(app, Grant.CONTROL)
-            if (readsScreen) permissions.grant(app, Grant.SHARE_SCREEN)
+            if (readsScreen || !unread) permissions.grant(app, Grant.SHARE_SCREEN)
+            if (!byName) permissions.grant(app, Grant.CONFIRMED)
             null
         } catch (e: Exception) {
             refusal("That permission couldn't be saved. Nothing was done.")
         }
     }
 
-    /** The app may be used, and a call works from its screen, which may not be shared. */
+    /**
+     * [app] shows a page with a password or a payment. Whoever only named it hasn't been told that it is read, and any word can be an app's
+     * name, so it asks once. The fields themselves are never read or used, whatever the answer.
+     */
+    suspend fun stays(toolName: String, app: String, task: Long): Boolean {
+        if (permissions.granted(app, Grant.CONFIRMED)) return true
+        val name = appName(app)
+        val words = "$name shows a page with a password or a payment. Let the assistant go on there? What it reads on that page goes to your AI provider. It never uses those fields."
+        if (ask(toolName, Consequence(ConsequenceKind.ALLOW_APP, words, always = true), task).end != End.APPROVED) return false
+        runCatching { permissions.grant(app, Grant.CONFIRMED) }
+        return true
+    }
+
+    /**
+     * The app may be used, and a call works from its screen. Reading it is part of that, unless the person turned it off for this
+     * app: then they are asked whether to turn it on again.
+     */
     private suspend fun shareScreen(tool: Tool, app: String, task: Long) {
         if (permissions.shareGranted(app) || synchronized(refused) { app in unshared }) return
-        val name = appName(app)
-        val words = "Let the assistant read $name's screen? What it reads there goes to your AI provider."
-        val withdrawn = permissions.withdrawn(app, Grant.SHARE_SCREEN)
-        val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
-        if (answer.end != End.APPROVED) {
-            if (answer.end == End.DECLINED) synchronized(refused) { unshared += app }
-            return
+        if (permissions.withdrawn(app, Grant.SHARE_SCREEN)) {
+            val name = appName(app)
+            val words = "Let the assistant read $name's screen? What it reads there goes to your AI provider."
+            val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = true), task)
+            if (answer.end != End.APPROVED) {
+                if (answer.end == End.DECLINED) synchronized(refused) { unshared += app }
+                return
+            }
         }
         try {
             permissions.grant(app, Grant.SHARE_SCREEN)
@@ -333,8 +367,11 @@ class Gate(
         }
     }
 
-    /** [task] tells one request from another, see [Asking.ONCE_PER_TASK]. */
-    suspend fun check(tool: Tool, assessment: Assessment, task: Long, by: Asker): GateVerdict {
+    /**
+     * [task] tells one request from another, see [Asking.ONCE_PER_TASK]. [said]: the person's words in it, null where nobody has just
+     * asked.
+     */
+    suspend fun check(tool: Tool, assessment: Assessment, task: Long, by: Asker, said: String? = null): GateVerdict {
         unavailable(tool)?.let { return it }
         // A mistake in the tool, found before anybody is asked anything: without the words there is no fair question.
         if (tool.sensitivity == Sensitivity.CONSEQUENTIAL && assessment.consequence == null &&
@@ -348,7 +385,7 @@ class Gate(
         // Local replay never asks to regain a revoked grant or to share anything with a model.
         notAllowed(assessment)?.let { app ->
             if (by == Asker.WORKFLOW) return refusal("This workflow needs permission to control the app. Nothing was done there.")
-            allow(tool, app, assessment.readsScreen, task)?.let { return it }
+            allow(tool, app, assessment.readsScreen, task, said)?.let { return it }
         }
         if (by != Asker.WORKFLOW) {
             assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
@@ -394,6 +431,8 @@ class Gate(
         val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)
+        val onceIsEnough = wanted.unknown && !choices.everything && choices.byKind[wanted.kind] != Asking.EVERY_TIME
+        if (onceIsEnough && !wanted.always && wanted.kind in answered) return ConfirmationAnswer.APPROVED
         if (!anyway && !open(wanted.kind)) {
             if ((wanted.also + wanted.kind).none { it in FOR_GOOD }) {
                 metrics.journal.note(Noted.ANSWERED, task) {
@@ -408,7 +447,7 @@ class Gate(
                 pendingConfirmations--
             }
         }
-        val once = wanted.app != null && !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK
+        val once = wanted.app != null && (onceIsEnough || !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK)
         val consequence = if (!once) wanted else wanted.copy(
             whatWillHappen = wanted.whatWillHappen +
                     " A yes also covers more steps like this in ${appName(wanted.app!!)} until this task is done.",

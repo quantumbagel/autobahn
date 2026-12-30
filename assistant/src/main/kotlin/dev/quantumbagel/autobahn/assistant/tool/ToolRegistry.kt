@@ -64,7 +64,8 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
         fun of(tools: List<Tool>): ToolRegistry = EMPTY.withAll(tools)
 
         internal fun declare(name: String, description: String, params: List<Param>): ToolDeclaration {
-            val properties = params.associate { p ->
+            val offered = params.filter { it.offered }
+            val properties = offered.associate { p ->
                 val text = when {
                     p.ref == RefKind.NONE -> p.description
                     p.orName -> "${p.description} Accepts a name, or ${p.ref.accepts}."
@@ -74,12 +75,13 @@ class ToolRegistry private constructor(private val byName: Map<String, Tool>) {
                     "type" to p.type.schema,
                     "description" to text,
                     "enum" to p.allowed.takeIf { it.isNotEmpty() },
+                    "items" to mapOf("type" to "string").takeIf { p.type == ParamType.STRINGS },
                 ).let { o -> JsonObject(o.filterValues { it !is kotlinx.serialization.json.JsonNull }) }
             }
             val schema = obj(
                 "type" to "object",
                 "properties" to properties,
-                "required" to params.filter { it.required }.map { it.name },
+                "required" to offered.filter { it.required }.map { it.name },
                 "additionalProperties" to false,
             )
             return ToolDeclaration(name, description, schema)

@@ -26,9 +26,11 @@
     <string name="assistant_asking_searches">Searching for words you didn’t say</string>
     <string name="assistant_asking_searches_detail">When a search repeats something private that it read in an app or remembers about you, and you didn’t ask it to look that up.</string>
     <string name="assistant_asking_new_apps">Using an app for the first time</string>
-    <string name="assistant_asking_new_apps_detail">If off, it can use any app it needs, and what it reads on that app’s screen goes to your provider. The app then stays allowed. If you turn one off in App permissions, it asks about that one again.</string>
+    <string name="assistant_asking_new_apps_detail">An app you name in a request is allowed by that and stays allowed, unless it’s about money or passwords. If off, it can use any app it needs. What it reads on an app’s screen goes to your provider. If you turn one off in App permissions, it asks about that one again.</string>
     <string name="assistant_asking_app_deletions">Deleting inside apps</string>
     <string name="assistant_asking_app_deletions_detail">Also typing over text that’s already there.</string>
+    <string name="assistant_asking_app_accounts">Accounts and permissions inside apps</string>
+    <string name="assistant_asking_app_accounts_detail">Signing in or out, passwords, accepting terms, blocking, reporting and leaving a group.</string>
     <string name="assistant_asking_saved_layouts">Deleting or replacing a saved layout</string>
     <string name="assistant_asking_lost">This can’t be undone.</string>
     <string name="assistant_asking_layout_reset">Closing everything and starting over</string>

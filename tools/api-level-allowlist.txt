@@ -83,6 +83,7 @@ dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Host#
 # false first when SDK_INT < R (API 30).
 dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Node#getSubmittable -> android.view.accessibility.AccessibilityNodeInfo$AccessibilityAction.ACTION_IME_ENTER  # AssistedControlService.kt Node.submittable: SDK_INT >= R &&
 dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Node#submit -> android.view.accessibility.AccessibilityNodeInfo$AccessibilityAction.ACTION_IME_ENTER  # AssistedControlService.kt Node.submit: returns when SDK_INT < R
+dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Node#getState -> android.view.accessibility.AccessibilityNodeInfo.getStateDescription()Ljava/lang/CharSequence;  # AssistedControlService.kt Node.state: inside if (SDK_INT >= R), else null
 
 # Routes.kt routeExit: no button of a map app is looked at before Android 12.
 dev.quantumbagel.autobahn.places.RoutesKt#routeExit -> android.app.Notification$Action.isAuthenticationRequired()Z  # routeExit returns before SDK 31

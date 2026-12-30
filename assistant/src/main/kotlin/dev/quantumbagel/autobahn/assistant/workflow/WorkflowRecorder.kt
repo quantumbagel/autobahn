@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tools.AppStep
 import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -113,7 +114,7 @@ internal class WorkflowRecorder {
         if (tool == "app_action") return when (args.string("op")) {
             "inspect" -> inspect(args, screen)
             "act" -> act(args)
-            else -> null
+            else -> steps(args, screen)
         }
         // From looking at the app until what is done in it is a step, nothing else may change.
         if (midway) return null
@@ -217,6 +218,25 @@ internal class WorkflowRecorder {
         }
     }
 
+    /** A list of steps in one call. Of those only a search is one that can be kept: the app's, opened first if need be, with the text and Enter. */
+    private fun steps(args: ToolArgs, screen: ScreenView): Check? {
+        val steps = args.strings("steps").map { AppStep.of(it) ?: return null }
+        if (steps.isEmpty()) return { _, _ -> true }
+        val typing = steps.last() as? AppStep.Type
+        if (appUse != AppUse.NONE || typing == null || typing.into != null || steps.size > 2 || steps.size == 2 && steps[0] !is AppStep.Tap) return null
+        return { result, after ->
+            val app = JsonObject(result.facts).str("app")
+            val acts = (result.facts["steps"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("action") }
+            val searched = result.status == ResultStatus.OK && after?.isStill(screen) == true && app != null && acts == listOf("click").takeLast(steps.size - 1) + listOf("type", "submit")
+            if (searched) {
+                recorded += WorkflowStep(WorkflowOp.SEARCH, "app:$app", option = if (steps.size == 2) "open" else "")
+                left = screen
+                appUse = AppUse.FINISHED
+            }
+            searched
+        }
+    }
+
     private fun act(args: ToolArgs): Check? {
         val by = run ?: return null
         val app = args.app("app")?.packageName
@@ -225,7 +245,7 @@ internal class WorkflowRecorder {
         val node = args.string("node") ?: return null
         return when (args.string("action")?.lowercase()) {
             "click" -> openSearch(by, node)
-            "type" -> type(by, node)
+            "type" -> if (args.bool("enter") != false && searchField()?.id == node) typeAndEnter(by, node) else type(by, node)
             "submit" -> submit(by, node)
             else -> null
         }
@@ -248,6 +268,19 @@ internal class WorkflowRecorder {
             if (alone) recorded += WorkflowStep(WorkflowOp.TYPE, "app:${by.app}")
             typed = Typed(node, alone, search, recorded.size)
             appUse = AppUse.TYPED
+        }
+    }
+
+    /** Both halves of a search in one call. In a field that takes no Enter only the first one happened, and that counts as typing. */
+    private fun typeAndEnter(by: Run, node: String): Check? {
+        val typed = type(by, node) ?: return null
+        val option = if (appUse == AppUse.OPENED) "open" else ""
+        val searched = then(by, Act("type", node), Act("submit", node)) {
+            recorded += WorkflowStep(WorkflowOp.SEARCH, "app:${by.app}", option = option)
+            appUse = AppUse.SUBMITTED
+        }
+        return { result, after ->
+            if ((result.facts["steps"] as? JsonArray)?.size == trace.size + 1) typed(result, after) else searched(result, after)
         }
     }
 
@@ -278,8 +311,8 @@ internal class WorkflowRecorder {
     }
 
     /** The next action of the run, on a screen that stays as it was when the app was first looked at. */
-    private fun then(by: Run, act: Act, done: () -> Unit): Check = { result, after ->
-        trace += act
+    private fun then(by: Run, vararg acts: Act, done: () -> Unit): Check = { result, after ->
+        trace += acts
         val still = left?.let { after?.isStill(it) } == true
         (still && follows(result, by)).also { if (it) done() }
     }

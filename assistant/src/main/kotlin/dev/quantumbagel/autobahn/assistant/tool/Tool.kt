@@ -8,14 +8,21 @@ import dev.quantumbagel.autobahn.assistant.json.str
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
+import dev.quantumbagel.autobahn.assistant.tools.Exchange
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"), NUMBER("number"), BOOLEAN("boolean") }
+enum class ParamType(val schema: String) {
+    STRING("string"), INTEGER("integer"), NUMBER("number"), BOOLEAN("boolean"),
+
+    /** Several texts in their order ([ToolArgs.strings]). */
+    STRINGS("array"),
+}
 
 /**
  * Which symbolic references an argument accepts. The session resolves them in code before the tool runs, so a tool
@@ -55,6 +62,8 @@ data class Param(
      * tool as they are ([ToolArgs.string]), instead of a question which one was meant.
      */
     val orName: Boolean = false,
+    /** False: understood, but not offered to a model. Saved workflows call a tool with it. */
+    val offered: Boolean = true,
 )
 
 /** What a tool needs from the device. Open-ended, so a new tool can name a new capability without editing a list. */
@@ -84,7 +93,8 @@ value class ToolCapability(val id: String) {
 sealed interface Availability {
     data object Available : Availability
 
-    data class Unavailable(val reason: String) : Availability
+    /** [otherwise]: another tool does it now, so the model isn't told that it can't be done. */
+    data class Unavailable(val reason: String, val otherwise: Boolean = false) : Availability
 }
 
 /**
@@ -134,10 +144,13 @@ enum class ConsequenceKind {
     /** Typing over text that is already in an app's field, which loses it. */
     REPLACE_CONTENT,
 
+    /** Signing out, or changing an account, a password or a permission inside an app; blocking, reporting, leaving. */
+    CHANGE_ACCOUNT,
+
     /** Confirming, submitting, allowing or saving something inside an app. */
     SUBMIT_IN_APP,
 
-    /** A step inside an app that code could not classify as benign navigation: asked, never assumed harmless. */
+    /** A step inside an app that code can't judge, because it doesn't have the words of that language. */
     UNCLASSIFIED_APP_ACTION,
 
     ADD_EVENT,
@@ -265,6 +278,11 @@ data class Consequence(
     /** Asked whatever the person chose: what would be sent, or to whom, isn't in their own words, or those forbid it. */
     val always: Boolean = false,
     /**
+     * Nobody can tell what it does. One yes is enough for more of the same kind in this app until the request is done, unless the person wants
+     * to be asked every time.
+     */
+    val unknown: Boolean = false,
+    /**
      * What a yes would send, and to whom, so that [whatWillHappen] needs neither. Only in [Assessment.consequence], from where the
      * text the person saw gets into the call.
      */
@@ -312,6 +330,13 @@ class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> 
 
     fun string(name: String): String? = raw.str(name)?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** Of a [ParamType.STRINGS]; a single text counts as a list of its lines. */
+    fun strings(name: String): List<String> = when (val v = raw[name]) {
+        is JsonArray -> v.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        is JsonPrimitive -> if (v.isString) v.content.lines() else emptyList()
+        else -> emptyList()
+    }.map { it.trim() }.filter { it.isNotEmpty() }
+
     fun long(name: String): Long? = raw.long(name)
 
     fun double(name: String): Double? = raw.double(name)
@@ -355,6 +380,18 @@ interface ToolContext {
      * no such check can be true then. Never sent anywhere by tools.
      */
     val userText: String
+
+    /** [userText] with the requests before it that it goes on from, the newest first. */
+    val exchange: Exchange get() = Exchange(listOf(userText))
+
+    /**
+     * Whether [words] may go where [doing] says ("Search Chrome for"). Asks when some of them are from something private that the
+     * model read, and not from the person.
+     */
+    suspend fun mayCarry(doing: String, words: String): Boolean = true
+
+    /** Whether the assistant may go on in [app] while it shows a page with a password or a payment. Asks where the person only named the app. */
+    suspend fun mayStay(app: String): Boolean = true
 
     /**
      * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did: a command the phone
@@ -507,11 +544,20 @@ interface Tool {
      */
     val repeatable: Boolean get() = false
 
+    /** How long one call may take, where it is meant to take longer than the others; null for the usual time. */
+    val mostMs: Long? get() = null
+
     /**
      * True for a tool that shows a state (an app's screen, the layout): once it is called again, the model keeps only
      * the outcome of its earlier results in this conversation, not the items they listed.
      */
     val latestOnly: Boolean get() = false
+
+    /** It only looks for the way to do something. That it couldn't isn't worth a word once that was done some other way. */
+    val onTheWay: Boolean get() = false
+
+    /** Whether [result] shows that state anew, so that of a [latestOnly] tool the earlier ones can go. */
+    fun showsAnew(result: ToolResult): Boolean = true
 
     /**
      * A tool that isn't available isn't declared. The model gets [Availability.Unavailable.reason] instead, among its instructions,

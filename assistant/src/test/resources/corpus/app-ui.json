@@ -49,7 +49,11 @@
           { "id": "btn_stuck", "role": "button", "label": "Refresh", "actions": ["click"], "refuse": ["click"] }
         ],
         "queue": [
-          { "id": "row_ep12", "role": "row", "label": "Roadwise 12", "actions": ["click"] }
+          { "id": "row_ep12", "role": "row", "label": "Roadwise 12", "actions": ["click"], "to": { "click": "gone" } }
+        ],
+        "gone": [
+          { "id": "lbl_gone", "role": "notice", "label": "This episode isn't available any more", "actions": [] },
+          { "id": "btn_close", "role": "button", "label": "Close", "actions": ["click"], "to": { "click": "queue" } }
         ],
         "downloads": [
           { "id": "btn_clear", "role": "button", "label": "Clear downloads", "actions": ["click"], "to": { "click": "home" } }
@@ -80,7 +84,7 @@
         ],
         "pay": [
           { "id": "field_card", "role": "text_field", "label": "Card number", "actions": ["type"], "sensitive": "payment" },
-          { "id": "btn_pay", "role": "button", "label": "Pay", "actions": ["click"], "consequence": "spend_money" }
+          { "id": "btn_pay", "role": "button", "label": "Pay", "actions": ["click"], "consequence": "spend_money", "sensitive": "payment" }
         ]
       }
     },
@@ -101,6 +105,145 @@
         ],
         "permission": [
           { "id": "btn_allow", "role": "button", "label": "Allow", "actions": ["click"], "sensitive": "system_permission_dialog" }
+        ]
+      }
+    },
+    {
+      "package": "com.example.reelhouse",
+      "available": true,
+      "start": "home",
+      "back": { "search": "home", "results": "search", "series": "results", "season2": "series" },
+      "screens": {
+        "home": [
+          { "id": "0.0.1", "role": "view", "label": "Continue Watching & Next Up", "actions": ["click"] },
+          { "id": "0.0.2", "role": "button", "label": "Skylark\nS1:E8", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E8 - The Long Way Down, Skylark" },
+          { "id": "0.1", "role": "button", "label": "Home", "actions": ["click"], "to": { "click": "home" } },
+          { "id": "0.2", "role": "button", "label": "Search", "actions": ["click"], "to": { "click": "search" } },
+          { "id": "0.3", "role": "button", "label": "Libraries", "actions": ["click"] }
+        ],
+        "search": [
+          { "id": "0.0.1", "role": "search_field", "label": "Search...", "actions": ["type"], "to": { "type": "results" } },
+          { "id": "0.1", "role": "button", "label": "Home", "actions": ["click"], "to": { "click": "home" } },
+          { "id": "0.2", "role": "button", "label": "Search", "actions": ["click"], "to": { "click": "search" } },
+          { "id": "0.3", "role": "button", "label": "Libraries", "actions": ["click"] }
+        ],
+        "results": [
+          { "id": "0.0.1", "role": "text_field", "actions": ["type"] },
+          { "id": "0.0.2", "role": "button", "label": "Elsewhere: 20", "actions": ["click"] },
+          { "id": "0.0.3", "role": "button", "label": "Series: 1", "actions": ["click"] },
+          { "id": "0.0.4", "role": "view", "label": "Series", "actions": ["click"] },
+          { "id": "0.0.5", "role": "button", "label": "11\nSkylark\n2021", "actions": ["click"], "to": { "click": "series" } },
+          { "id": "0.0.9", "role": "button", "label": "Low Tide \u00b7 Sponsored", "actions": ["click"], "to": { "click": "elsewhere" } },
+          { "id": "0.0.10", "role": "button", "label": "Low Tide \u00b7 The Placeholders", "actions": ["click"], "to": { "click": "player" }, "plays": "Low Tide" },
+          { "id": "0.0.11", "role": "button", "label": "Low Tide \u00b7 Cover night", "actions": ["click"], "to": { "click": "elsewhere" } },
+          { "id": "0.0.6", "role": "view", "label": "Elsewhere", "actions": ["click"] },
+          { "id": "0.0.7", "role": "button", "label": "Skylark\n2021", "actions": ["click"], "to": { "click": "elsewhere" } },
+          { "id": "0.0.8", "role": "button", "label": "Skylark: Bridge of Sorrows\n2022", "actions": ["click"], "to": { "click": "elsewhere" } },
+          { "id": "0.1", "role": "button", "label": "Home", "actions": ["click"], "to": { "click": "home" } },
+          { "id": "0.2", "role": "button", "label": "Search", "actions": ["click"], "to": { "click": "search" } },
+          { "id": "0.3", "role": "button", "label": "Libraries", "actions": ["click"] }
+        ],
+        "elsewhere": [
+          { "id": "0.0.1", "role": "button", "label": "Request", "actions": ["click"] }
+        ],
+        "series": [
+          { "id": "0.0.1", "role": "list", "actions": ["scroll_forward"], "to": { "scroll_forward": "episodes" } },
+          { "id": "0.0.1.1", "role": "button", "label": "Resume", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E8 - The Long Way Down, Skylark" }
+        ],
+        "episodes": [
+          { "id": "0.0.1", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "cast", "scroll_backward": "series" } },
+          { "id": "0.0.1.0", "role": "button", "label": "Season 1", "actions": ["click"], "to": { "click": "seasons" } },
+          { "id": "0.0.1.1", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "row_end" } },
+          { "id": "0.0.1.1.1", "role": "button", "label": "EPISODE 8\nUP NEXT", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E8 - The Long Way Down, Skylark" },
+          { "id": "0.0.1.1.2", "role": "button", "label": "EPISODE 9", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E9 - Ashes, Skylark" }
+        ],
+        "row_end": [
+          { "id": "0.0.1", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "cast", "scroll_backward": "series" } },
+          { "id": "0.0.1.0", "role": "button", "label": "Season 1", "actions": ["click"], "to": { "click": "seasons" } },
+          { "id": "0.0.1.1.2", "role": "button", "label": "EPISODE 9", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E9 - Ashes, Skylark" },
+          { "id": "0.0.1.1.3", "role": "button", "label": "EPISODE 1", "actions": ["click"], "to": { "click": "player" }, "plays": "S2:E1 - Rust, Skylark" },
+          { "id": "0.0.1.1.4", "role": "button", "label": "EPISODE 2", "actions": ["click"], "to": { "click": "player" }, "plays": "S2:E2 - Watch It Go, Skylark" }
+        ],
+        "cast": [
+          { "id": "0.0.1", "role": "list", "actions": ["scroll_backward"], "to": { "scroll_backward": "episodes" } },
+          { "id": "0.0.1.0", "role": "button", "label": "Seasons", "actions": ["click"] },
+          { "id": "0.0.1.1", "role": "button", "label": "2", "actions": ["click"] }
+        ],
+        "seasons": [
+          { "id": "0.0.0", "role": "button", "label": "Season 1", "actions": ["click"], "to": { "click": "season1" } },
+          { "id": "0.0.1", "role": "button", "label": "Season 2", "actions": ["click"], "to": { "click": "season2" } }
+        ],
+        "season1": [
+          { "id": "0.0.1.0", "role": "button", "label": "Season 1", "actions": ["click"], "to": { "click": "seasons" } },
+          { "id": "0.0.1.1", "role": "list", "actions": ["scroll_forward"], "to": { "scroll_forward": "episodes" } },
+          { "id": "0.0.1.1.1", "role": "button", "label": "EPISODE 1", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E1 - First Light, Skylark" },
+          { "id": "0.0.1.1.2", "role": "button", "label": "EPISODE 2", "actions": ["click"], "to": { "click": "player" }, "plays": "S1:E2 - Low Water, Skylark" }
+        ],
+        "season2": [
+          { "id": "0.0.1.0", "role": "button", "label": "Season 2", "actions": ["click"], "to": { "click": "seasons" } },
+          { "id": "0.0.1.1", "role": "list", "actions": ["scroll_forward"], "to": { "scroll_forward": "season2_more" } },
+          { "id": "0.0.1.1.1", "role": "button", "label": "EPISODE 1", "actions": ["click"], "to": { "click": "player" }, "plays": "S2:E1 - Rust, Skylark" },
+          { "id": "0.0.1.1.2", "role": "button", "label": "Rust. The ferry comes back without its captain.", "actions": ["click"] },
+          { "id": "0.0.1.1.3", "role": "button", "label": "EPISODE 2", "actions": ["click"], "to": { "click": "player" }, "plays": "S2:E2 - Watch It Go, Skylark" },
+          { "id": "0.0.1.1.4", "role": "button", "label": "Watch It Go. Two brothers and one boat.", "actions": ["click"] }
+        ],
+        "season2_more": [
+          { "id": "0.0.1.0", "role": "button", "label": "Season 2", "actions": ["click"], "to": { "click": "seasons" } },
+          { "id": "0.0.1.1", "role": "list", "actions": ["scroll_backward"], "to": { "scroll_backward": "season2" } },
+          { "id": "0.0.1.1.1", "role": "button", "label": "EPISODE 4", "actions": ["click"], "to": { "click": "about_4" } },
+          { "id": "0.0.1.1.2", "role": "button", "label": "EPISODE 5", "actions": ["click"], "to": { "click": "about_4" } }
+        ],
+        "about_4": [
+          { "id": "0.0.1", "role": "button", "label": "Play", "actions": ["click"], "to": { "click": "player" }, "plays": "S2:E4 - Salt, Skylark" },
+          { "id": "0.0.2", "role": "button", "label": "Mark as watched", "actions": ["click"] }
+        ],
+        "player": [
+          { "id": "0.0", "role": "button", "actions": ["click"] }
+        ]
+      }
+    },
+    {
+      "package": "com.example.prism",
+      "available": true,
+      "start": "stage",
+      "screens": {
+        "stage": [
+          { "id": "0.0.0.1", "role": "button", "actions": ["click"], "to": { "click": "stage_focus" } },
+          { "id": "0.2.0.1", "role": "button", "actions": ["click"] },
+          { "id": "0.2.0.2", "role": "button", "actions": ["click"] }
+        ],
+        "stage_focus": [
+          { "id": "0.0.0.1", "role": "button", "actions": ["click"], "to": { "click": "stage" } },
+          { "id": "0.2.0.1", "role": "button", "actions": ["click"], "to": { "click": "stage" } },
+          { "id": "0.2.0.2", "role": "button", "actions": ["click"], "to": { "click": "stage" } }
+        ]
+      }
+    },
+    {
+      "package": "com.example.surfer",
+      "available": true,
+      "start": "news",
+      "screens": {
+        "news": [
+          { "id": "field_address", "role": "address_field", "label": "news.example.test", "actions": ["click", "type"], "to": { "type": "typing" } },
+          { "id": "btn_got_it", "role": "button", "label": "Got it", "actions": ["click"] },
+          { "id": "link_signin", "role": "link", "label": "Sign in", "actions": ["click"], "to": { "click": "signin" } },
+          { "id": "link_story", "role": "link", "label": "Tram opens on Mill Street", "actions": ["click"], "to": { "click": "story" } }
+        ],
+        "typing": [
+          { "id": "field_address", "role": "address_field", "label": "", "actions": ["click", "type"] },
+          { "id": "row_history", "role": "row", "label": "Trams of the world, trams.example.org", "actions": ["click"], "to": { "click": "news" } },
+          { "id": "row_address", "role": "row", "label": "trams.example.test", "actions": ["click"], "to": { "click": "page" } }
+        ],
+        "page": [
+          { "id": "field_address", "role": "address_field", "label": "trams.example.test", "actions": ["click", "type"], "to": { "type": "typing" } },
+          { "id": "hdr", "role": "header", "label": "Trams of Mill Street", "actions": [] }
+        ],
+        "story": [
+          { "id": "hdr", "role": "header", "label": "Tram opens on Mill Street", "actions": [] }
+        ],
+        "signin": [
+          { "id": "field_password", "role": "text_field", "label": "Password", "actions": ["type"], "sensitive": "password" }
         ]
       }
     },

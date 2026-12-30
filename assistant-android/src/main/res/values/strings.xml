@@ -174,7 +174,7 @@
     <string name="assistant_verbosity_detailed">Detailed</string>
 
     <!-- Settings: app permissions -->
-    <string name="assistant_apps_intro">Both permissions are off by default. Allow them here or when asked.</string>
+    <string name="assistant_apps_intro">Naming an app in a request allows it. You can also allow it here. An app you turn off is asked about again.</string>
     <string name="assistant_apps_control">Control this app</string>
     <string name="assistant_apps_control_detail">Control lets the assistant search and play media. Assisted control also lets it use the app’s screen.</string>
     <string name="assistant_apps_share">Share its screen with your provider</string>

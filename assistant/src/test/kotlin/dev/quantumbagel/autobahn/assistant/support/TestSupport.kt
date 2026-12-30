@@ -62,6 +62,7 @@ fun TestScope.rig(
     initial: ((FakeAppCatalog) -> ScreenDocument)? = null,
     savedPlaces: List<SavedPlace> = emptyList(),
     corpus: RigCorpus = corpus(),
+    cautiousInApps: Boolean = true,
 ): AssistantRig = AssistantRig(
     now = { 1_000_000L + testScheduler.currentTime },
     scope = backgroundScope,
@@ -76,6 +77,7 @@ fun TestScope.rig(
     limits = limits,
     appActionBounds = bounds,
     savedPlaces = savedPlaces,
+    cautiousInApps = cautiousInApps,
 )
 
 fun call(name: String, vararg args: Pair<String, Any?>): Move.Call = Move.Call(name, obj(*args))

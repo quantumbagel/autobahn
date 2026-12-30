@@ -1149,7 +1149,7 @@ class AppContainer(
                     PhoneControls.need(context) + driveNeeds,
             version = appVersion(context),
             journal = journal,
-            openPage = { pageWindows.open(it) },
+            openPage = { url, app -> pageWindows.open(url, app) },
         )
     }
 

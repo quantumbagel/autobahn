@@ -88,7 +88,7 @@ internal class ToolScope(
         return Offered(
             registry.declarations(declared).zip(declared) { it, tool -> if (onPhone.keeps(tool)) OnPhone.declared(it) else it } +
                     listOfNotNull(more(missing)),
-            state.mapNotNull { (tool, now) -> (now as? Availability.Unavailable)?.let { Off(tool.plain.about, it.reason) } }.distinctBy { it.why },
+            state.mapNotNull { (tool, now) -> (now as? Availability.Unavailable)?.takeIf { !it.otherwise }?.let { Off(tool.plain.about, it.reason) } }.distinctBy { it.why },
         )
     }
 

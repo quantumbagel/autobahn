@@ -126,4 +126,14 @@ class WebTextTest {
         )) assertNull(link, PersonLinks.said(link, "sum up paper.example.test/tram, please"))
         assertNull(PersonLinks.said("https://paper.example.test/tram", ""))
     }
+
+    @Test
+    fun aSiteThePersonNamedIsItsPlainAddressAndNothingMore() {
+        val words = "Open NASA's website in Chrome, and the city zoo"
+        for (link in listOf("https://www.nasa.gov", "https://nasa.gov/", "https://cityzoo.co.uk", "https://www.city-zoo.org")) assertEquals(link.trimEnd('/'), PersonLinks.said(link, words))
+        for (link in listOf(
+            "https://nasa4471.gov", "https://4471.nasa.gov", "https://nasa.gov/4471", "https://nasa.gov?c=4471", "https://nasa.gov:4471", "https://x:4471@nasa.gov",
+            "https://nasa.4471.gov", "https://nasa.gov.evil.test", "https://nasa.evil.uk", "https://garage.gov",
+        )) assertNull(link, PersonLinks.said(link, words))
+    }
 }

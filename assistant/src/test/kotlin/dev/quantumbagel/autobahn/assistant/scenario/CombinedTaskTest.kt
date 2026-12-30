@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,7 +186,8 @@ class CombinedTaskTest {
         assertEquals(ResultStatus.UNSUPPORTED, search.status)
         assertTrue(search.items.isEmpty())
         assertTrue(search.message.contains("allow-listed callers"))
-        assertTrue(out.reply.contains(search.message))
+        assertTrue(out.reply, "I can't search that app's music from here." in out.reply)
+        assertFalse("why its library is closed is for the model only", "allow-listed" in out.reply)
         assertTrue(out.reply.contains(out.exec("window_place").result.message))
         assertTrue(out.report.any { it.startsWith("media_search: unsupported") })
         assertTrue(out.report.any { it.startsWith("window_place: ok") })
@@ -233,6 +235,7 @@ class CombinedTaskTest {
             provider = script("Tunes", "app:com.example.tunes", "Lumen Drift")
         )
         r.park()
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
 
         val out = r.session.submit(UserInput.Typed("clock next to tunes, search Lumen Drift"))
 

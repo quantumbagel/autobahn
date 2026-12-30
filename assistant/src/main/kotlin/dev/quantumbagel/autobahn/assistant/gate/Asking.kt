@@ -33,6 +33,7 @@ enum class AskingTopic(vararg kinds: ConsequenceKind, val harmless: Boolean = fa
     /** What code knows to send, call, delete or pay has a kind of its own. */
     APP_STEPS(ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION, harmless = true),
     APP_DELETIONS(ConsequenceKind.DELETE_CONTENT, ConsequenceKind.REPLACE_CONTENT),
+    APP_ACCOUNTS(ConsequenceKind.CHANGE_ACCOUNT),
     SAVED_LAYOUTS(ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.REPLACE_NAMED_SCREEN),
     LAYOUT_RESET(ConsequenceKind.RESET_LAYOUT, harmless = true),
 

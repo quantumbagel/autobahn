@@ -136,7 +136,7 @@ class FakePageOpener : PageOpener {
 
     override fun off(): String? = why
 
-    override suspend fun open(url: String): PageOpening {
+    override suspend fun open(url: String, app: String?): PageOpening {
         opened += url
         return PageOpening.HandedOver("Surfer")
     }
@@ -209,7 +209,7 @@ class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {
 /** One app's media catalog. [searchable] false models an app whose browser service rejects third-party callers. */
 class FakeMediaApp(
     val packageName: String,
-    val searchable: Boolean,
+    var searchable: Boolean,
     val unsupportedReason: String = "its media library does not accept Autobahn as a browsing client",
     var items: List<MediaItem> = emptyList(),
     var playback: PlaybackState = PlaybackState(PlaybackStatus.PAUSED),
@@ -470,6 +470,8 @@ class FakeAppUi(
     val transitions: Map<String, String>,
     start: String,
     val refuse: Set<String> = emptySet(),
+    /** By screen and control: what the app's player shows once it was pressed. */
+    val plays: Map<String, String> = emptyMap(),
 ) {
     var screen: String = start
 }
@@ -485,6 +487,40 @@ class FakeAppControl(
 
     /** What each act that was carried out does by the control it used; null where that is nothing in particular. */
     val done = ArrayList<ConsequenceKind?>()
+
+    /** How long an app takes to show what a press leads to. 0: it is there at once, and nothing waits. */
+    var slowMs = 0L
+    var clock: Clock = Clock { 0 }
+    var onPlay: (packageName: String, title: String) -> Unit = { _, _ -> }
+    private var coming: Pair<Long, () -> Unit>? = null
+
+    /** What was on its way is there, if its time has come. */
+    private fun arrive() {
+        val (at, change) = coming ?: return
+        if (clock.nowMillis() < at) return
+        coming = null
+        change()
+    }
+
+    private fun later(change: () -> Unit) {
+        if (slowMs == 0L) return change()
+        coming?.second?.invoke()
+        coming = clock.nowMillis() + slowMs to change
+    }
+
+    override suspend fun changed(binding: PaneBinding, withinMs: Long): Boolean {
+        val at = coming?.first ?: return delay(withinMs).let { false }
+        delay(minOf(withinMs, maxOf(0, at - clock.nowMillis())))
+        arrive()
+        return coming == null
+    }
+
+    /** So many touches the app takes no notice of, as one that has only just started. */
+    var deaf = 0
+
+    /** An app that doesn't show what was sent through it: false. */
+    var showsSent = true
+    private var typed: String? = null
 
     /** Runs the tool said are over. */
     val released = ArrayList<PaneBinding>()
@@ -543,11 +579,12 @@ class FakeAppControl(
         return "win-${pane.value}-${windows[pane] ?: 0}"
     }
 
-    override suspend fun inspect(binding: PaneBinding): AppScreen? {
+    override suspend fun inspect(binding: PaneBinding, find: String?): AppScreen? {
+        arrive()
         if (windowToken(binding.pane) != binding.windowToken) return null
         val ui = byPackage[binding.packageName] ?: return null
         val nodes = ui.screens[ui.screen].orEmpty()
-        return AppScreen(binding.windowToken, binding.packageName, nodes, title = nodes.firstOrNull { it.role == "title" }?.label)
+        return AppScreen(binding.windowToken, binding.packageName, nodes, title = nodes.firstOrNull { it.role == "title" }?.label, notice = nodes.any { it.role == "notice" })
     }
 
     override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome {
@@ -559,20 +596,41 @@ class FakeAppControl(
         acts += binding to action
         if (windowToken(binding.pane) != binding.windowToken) return ActOutcome.Gone
         val ui = byPackage[binding.packageName] ?: return ActOutcome.Gone
+        if (deaf > 0) {
+            deaf--
+            return ActOutcome.Done
+        }
         val does = ui.screens[ui.screen].orEmpty().firstOrNull { it.id == action.nodeId }?.consequence
         val key = "${ui.screen}/${action.nodeId ?: "-"}/${action.kind.name.lowercase()}"
         if (key in ui.refuse) return ActOutcome.Refused("the control did not respond")
         val to = ui.transitions[key] ?: ui.transitions["${ui.screen}/-/${action.kind.name.lowercase()}"]
-        if (to != null) ui.screen = to
-        else if (action.kind == UiActionKind.TYPE) {
-            // Typing is observed as the field's new text.
+        val plays = ui.plays["${ui.screen}/${action.nodeId}"].takeIf { action.kind == UiActionKind.CLICK }
+        // Typing is observed as the field's new text, at once.
+        if (action.kind == UiActionKind.TYPE) {
+            typed = action.text
             write(binding.packageName, action.nodeId!!, action.text.orEmpty())
+        }
+        if (to != null || plays != null) later {
+            to?.let { ui.screen = it }
+            if (action.kind == UiActionKind.TYPE) write(binding.packageName, action.nodeId!!, action.text.orEmpty())
+            plays?.let { onPlay(binding.packageName, it) }
+        }
+        // A message that was sent stands in the chat.
+        if (does == ConsequenceKind.SEND_MESSAGE && showsSent) typed?.let {
+            (ui.screens as MutableMap)[ui.screen] = ui.screens.getValue(ui.screen) + UiNode("lbl_new", "text", it, emptySet())
         }
         done += does
         return ActOutcome.Done
     }
 
-    override suspend fun settle(binding: PaneBinding) = onSettle(binding)
+    /** As the real one: until the change came and nothing followed for a while, or until none can be expected any more. */
+    override suspend fun settle(binding: PaneBinding) {
+        if (slowMs > 0) {
+            delay(coming?.let { maxOf(0, it.first - clock.nowMillis()) + 350 } ?: 1_200)
+            arrive()
+        }
+        onSettle(binding)
+    }
 
     override fun release(binding: PaneBinding) {
         released += binding

@@ -29,6 +29,7 @@ import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.prompt.PromptBuilder
 import dev.quantumbagel.autobahn.assistant.prompt.SUPERSEDED
+import dev.quantumbagel.autobahn.assistant.prompt.MAY_MOVE
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
@@ -72,6 +73,7 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.LinkState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.selects.select
@@ -99,6 +101,9 @@ interface LifecycleAware {
 
     /** The person touched [pane] by hand: any automated work bound to it must stop (manual takeover). */
     fun onUserTouch(pane: PaneId) = Unit
+
+    /** A request was answered. What was begun for it is over. */
+    fun onTurnOver() = Unit
 }
 
 /**
@@ -260,7 +265,19 @@ class AssistantSession(
         replyTextListeners.emit(text)
     }
 
+    /** What the person said in this conversation, the newest first, and when the last of it was dealt with. */
+    private val said = ArrayDeque<String>()
+    private var saidAtMs = 0L
+
+    /** Requests that follow closely on each other are one exchange. After a while without one, the next begins anew. */
+    private fun saidBefore(): List<String> {
+        if (clock.nowMillis() - saidAtMs > EXCHANGE_MS) said.clear()
+        return said.toList()
+    }
+
     private fun turnFinished(outcome: TurnOutcome) {
+        lifecycleTools().forEach { it.onTurnOver() }
+        saidAtMs = clock.nowMillis()
         onTurn(outcome)
         turnListeners.emit(outcome)
     }
@@ -301,7 +318,7 @@ class AssistantSession(
         val stopped = CompletableDeferred<CancelCause>()
         var cancelCause: CancelCause? = null
         val errand = Errand(
-            turnId, requestPrefix(conversation, turnId), input.text, selectionContext, resolver, clock,
+            turnId, requestPrefix(conversation, turnId), input.text, saidBefore(), selectionContext, resolver, clock,
             quiet = if (media != null && PlayIntent.forbidden(input.text)) PlaybackWatch(media, permissions, player) else null,
         ) { isCurrent(this) }
         val executions: List<ToolExecution> get() = errand.executions
@@ -424,6 +441,9 @@ class AssistantSession(
                 "leaves_question" to leaving.takeIf { it }, "after_cut_short" to afterCutShort.takeIf { it }, "text" to input.text,
             )
         }
+        saidAtMs = began
+        said.addFirst(input.text)
+        while (said.size > EXCHANGE_MOST) said.removeLast()
         val before = history.lastOrNull()
         val outcome = try {
             runTask(task, ::runTurn)
@@ -495,8 +515,13 @@ class AssistantSession(
 
     private fun doneBefore(outcome: TurnOutcome): String? = outcome.executions
         .filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }
-        .map { if (it.onPhone) OnPhone.told(listOf(it)) else it.result.message }
-        .distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+        .mapNotNull(::toldBy).distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+
+    private fun toldBy(e: ToolExecution): String? =
+        (if (e.onPhone) OnPhone.told(listOf(e)) else e.definition?.told(e.result) ?: e.result.message).ifBlank { null }
+
+    /** What came of the turn last, where the model has no words for it. */
+    private fun howFar(task: Task): String? = task.executions.telling().mapNotNull(::toldBy).lastOrNull()
 
     /** What is said now may be the answer to something the assistant asked. */
     private fun answersQuestion() = pendingClarification != null || gate.pendingConfirmations > 0 ||
@@ -555,7 +580,7 @@ class AssistantSession(
         val selection = SelectionContext()
         val work = CoroutineScope(taskScope.coroutineContext + unasked).async(start = CoroutineStart.LAZY) {
             val job = coroutineContext.job
-            val errand = Errand(id, requestPrefix(conversation, id), "", selection, resolverFor(selection), clock) { job.isActive }
+            val errand = Errand(id, requestPrefix(conversation, id), "", emptyList(), selection, resolverFor(selection), clock) { job.isActive }
             tools.run(errand, Asker.SCHEDULED, errand.withIds(0, listOf(ToolCallRequest("", tool, args.toString()))).single())
         }
         return try {
@@ -692,6 +717,7 @@ class AssistantSession(
         if (history.isNotEmpty()) journal.note(Noted.FORGOTTEN)
         workflow.clear()
         history.clear()
+        said.clear()
         toolScope.clear()
         selectionContext.clear()
         pendingClarification = null
@@ -868,7 +894,8 @@ class AssistantSession(
                 if (response.calls.isEmpty()) {
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
                     // What the model wrote before it knew that it doesn't get something can be about that.
-                    return done(task, if (kept) OnPhone.reply(task.executions, response.text) else reply.toString(), started, answered = true)
+                    val words = if (kept) OnPhone.reply(task.executions, response.text) else reply.toString()
+                    return done(task, words.ifBlank { howFar(task).orEmpty() }, started, answered = true)
                 }
                 val ran = ArrayList<ToolExecution>()
                 var completes = false
@@ -913,7 +940,7 @@ class AssistantSession(
                     task.left = false
                     val disclosed = if (execution.onPhone) OnPhone.result(execution) else Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
-                    if (tool?.latestOnly == true) supersede(call.name)
+                    if (tool?.latestOnly == true && tool.showsAnew(execution.result)) supersede(call.name)
                     history += ModelMessage.ToolOutput(call.id, call.name, disclosed)
                     if (execution.result.status == ResultStatus.NEEDS_CLARIFICATION) {
                         closeOpenCalls(task, "not run: waiting for the person to clarify")
@@ -1267,7 +1294,10 @@ class AssistantSession(
         closeOpenCalls(task, "not run: the tool-call bound for one turn was reached")
         val last = ask(task, answerOnly = true)
         if (last.failure != null || last.text.isBlank()) {
-            return finish(task, TurnStatus.BOUNDED, OnPhone.reply(task.executions, reply.toString()), started)
+            // Without words of the model's, how far it got is still to be told, in the ear and on the screen.
+            val far = howFar(task) ?: FailureWords.BOUNDED
+            task.lastWords = far
+            return finish(task, TurnStatus.BOUNDED, far, started)
         }
         val words = groundedReply(task, OnPhone.reply(task.executions, last.text))
         task.lastWords = words
@@ -1416,13 +1446,19 @@ class AssistantSession(
 
     private class Ended(val failure: TurnFailure?)
 
+    private fun car(): String = when {
+        monitor.linkState is LinkState.NoCar -> "none connected"
+        monitor.decision.value.restricted -> MAY_MOVE
+        else -> "connected, parked"
+    }
+
     /** Everything a request says, whenever it is sent: the same is kept from the provider in each. */
     private fun request(offered: ToolScope.Offered, messages: List<ModelMessage>, answerOnly: Boolean = false) = ModelRequest(
         system = PromptBuilder.system(settings, offered.off, answerOnly),
         messages = messages,
         tools = offered.tools,
         settings = settings,
-        context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, onPhone::keeps),
+        context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, car(), onPhone::keeps),
         answerOnly = answerOnly,
         preferences = Disclosure.preferences(memory.view()),
     )
@@ -1535,6 +1571,8 @@ class AssistantSession(
             """\b(?:open|visit|load|go to|navigate to|take me to|browse to)\s+(?:https?://|(?:[\p{L}\d-]+\.)+[\p{L}]{2,}\b)""",
             RegexOption.IGNORE_CASE,
         )
+        private const val EXCHANGE_MS = 3 * 60_000L
+        private const val EXCHANGE_MOST = 6
         private const val YES_OR_NO = "Yes or no?"
 
         /** For the model's next turn, after a "never mind". */

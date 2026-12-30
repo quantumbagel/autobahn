@@ -266,7 +266,7 @@ internal class WorkflowRunner(
             if (fieldIn(again) != into) return untouched("The text field changed.")
             lost(app)?.let { return it }
 
-            val typed = act(into.id, "type", "text" to text)
+            val typed = act(into.id, "type", "text" to text, "enter" to false)
             val done = typed.reports(run, app, window, listOf("type" to into.id)) && typed.mayShow(text, into.id)
             return if (done) null else refused(typed, Stop(MAYBE_TYPED))
         }
@@ -302,7 +302,7 @@ internal class WorkflowRunner(
             if (again.searchField() != into) return untouched(FIELD_CHANGED, had)
             lost(app, had)?.let { return it }
 
-            val typed = act(into.id, "type", "text" to text)
+            val typed = act(into.id, "type", "text" to text, "enter" to false)
             acts += "type" to into.id
             if (!asExpected(typed)) return refused(typed, Stop(MAYBE_TYPED), had)
             // Its text is another one now, so only what makes it the field to submit is compared.

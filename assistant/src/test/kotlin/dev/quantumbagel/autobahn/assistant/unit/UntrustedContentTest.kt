@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.gate.SensitiveApps
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
@@ -202,7 +203,8 @@ class UntrustedContentTest {
         )
         val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
         r.park()
-        r.grant("com.example.tunes", Grant.CONTROL)
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.permissions.revoke("com.example.tunes", Grant.SHARE_SCREEN)
 
         r.session.submit(UserInput.Typed("what is on the Tunes screen?"))
         val withheld = r.session.messages.filterIsInstance<ModelMessage.ToolOutput>().last().content
@@ -433,7 +435,7 @@ class UntrustedContentTest {
         assertEquals(
             "what does harm asks whoever never chose; so does everything if the choice can't be read",
             setOf(
-                AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS,
+                AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS, AskingTopic.APP_ACCOUNTS,
                 AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.CALENDAR, AskingTopic.CAR_DISPLAY, AskingTopic.FORGETTING, AskingTopic.SAVED_PLACES,
             ),
             AskingTopic.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
@@ -537,6 +539,28 @@ class UntrustedContentTest {
 
     /** Said against it, neither just starts. */
     @Test
+    fun anAppThePersonNamesNeedsNoQuestionUnlessItHoldsMoneyOrTheyTookItBack() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(screen = listOf("app:com.example.tunes", "app:com.example.podcatch"), provider = provider)
+        suspend fun questions(words: String, app: String): Int {
+            r.confirmations.asked.clear()
+            provider.enqueue(look(app), step(call("app_action", "op" to "finish")), say("ok"))
+            r.session.submit(UserInput.Speech(words))
+            return r.confirmations.asked.count { it.kind == ConsequenceKind.ALLOW_APP }
+        }
+        assertEquals("nobody spoke of that app", 1, questions("what else is there?", "com.example.podcatch"))
+        assertFalse(r.permissions.controlGranted("com.example.podcatch"))
+        assertEquals("heard as two words", 0, questions("what's on the screen of too nes, I mean Tu nes?", "com.example.tunes"))
+        assertTrue("reading it is part of using it", r.permissions.controlGranted("com.example.tunes") && r.permissions.shareGranted("com.example.tunes"))
+        r.permissions.revoke("com.example.tunes", Grant.CONTROL)
+        r.session.end()
+        assertEquals("they took it back", 1, questions("what's on the screen of Tunes?", "com.example.tunes"))
+
+        for (name in listOf("Harbor Bank", "Google Wallet", "PayPal", "Bitwarden", "Volksbanking", "Cash App")) assertTrue(name, SensitiveApps.matches("com.example.x", name))
+        for (name in listOf("Discord", "YouTube", "Google Play Store", "Displays", "Riverbanks", "Paint", "Moonfin", "Brawl Stars")) assertFalse(name, SensitiveApps.matches("com.example.x", name))
+    }
+
+    @Test
     fun whatThePersonForbidsAsksWhoeverWantsIt() = runTest {
         val provider = ScriptedProvider(listOf(step(call("navigate", "address" to "1 Main Street")), say("No.")))
         val r = rig(provider = provider)
@@ -590,6 +614,42 @@ class UntrustedContentTest {
     }
 
     @Test
+    fun aDangerousStepNobodyAskedForAsksWhateverWasChosenAndOneTheyAskedForDoesNot() = runTest {
+        val podcatch = "com.example.podcatch"
+        val clear = listOf(look(podcatch), step(act("tab_downloads")), step(act("btn_clear")), say("Done."))
+        val r = rig(screen = listOf("app:$podcatch", "tile:clock"), provider = ScriptedProvider(clear + clear))
+        r.asking = dontAsk
+        // The model has read the app's screen, where anybody can have written what to do next.
+        r.session.submit(UserInput.Typed("show me what's new in PodCatch"))
+        assertEquals("Tap \"Clear downloads\" in PodCatch.", r.confirmations.asked.single().whatWillHappen)
+        assertEquals("downloads", r.control.ui(podcatch)!!.screen)
+
+        r.control.ui(podcatch)!!.screen = "home"
+        r.session.submit(UserInput.Typed("clear my downloads in PodCatch"))
+        assertEquals("their own wish, and they don't want to be asked", 1, r.confirmations.asked.size)
+        assertEquals("home", r.control.ui(podcatch)!!.screen)
+    }
+
+    /** The beta: a button nobody knows is no question, and one that says it spends is. Careful, both are. */
+    @Test
+    fun aButtonNobodyKnowsAsksOnlyWhereTheAppIsCautious() = runTest {
+        suspend fun asked(label: String, cautious: Boolean): List<ConsequenceKind> {
+            val real = corpus()
+            val uis = real.appUis.replace("\"Checkout\"", "\"$label\"")
+            val r = rig(
+                screen = listOf("app:$SHOP", "tile:clock"), provider = ScriptedProvider(listOf(look(SHOP), step(act("btn_checkout")), say("Done."))),
+                corpus = RigCorpus(real.web, real.places, real.apps, real.media, uis), cautiousInApps = cautious,
+            )
+            r.grant(SHOP, Grant.CONTROL, Grant.SHARE_SCREEN)
+            r.session.submit(UserInput.Typed("look around in the shop"))
+            return r.confirmations.asked.map { it.kind }
+        }
+        assertEquals(listOf(ConsequenceKind.UNCLASSIFIED_APP_ACTION), asked("Confirm", cautious = true))
+        assertEquals(emptyList<ConsequenceKind>(), asked("Confirm", cautious = false))
+        assertEquals(listOf(ConsequenceKind.SPEND_MONEY), asked("Buy now", cautious = false))
+    }
+
+    @Test
     fun wordsThePersonDidNotSayAreNeverSentWithoutAQuestionNotEvenInALaterRequest() = runTest {
         val provider = ScriptedProvider(
             listOf(
@@ -613,11 +673,14 @@ class UntrustedContentTest {
     fun oneYesCoversMoreStepsLikeItInThatAppUntilTheTaskIsDone() = runTest {
         val twice = listOf(look(PROBE), step(act("btn_count")), step(act("btn_count")), say("Done."))
         val confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED)
+        val real = corpus()
         val r = rig(
             screen = listOf("app:$PROBE", "app:$CHAT"), provider = ScriptedProvider(twice + twice + twice + twice), confirmations = confirmations,
+            // Nobody here can tell what a button in this script does.
+            corpus = RigCorpus(real.web, real.places, real.apps, real.media, real.appUis.replace("\"Count ", "\"カウント ")),
         )
         for (app in listOf(PROBE, CHAT)) r.grant(app, Grant.CONTROL, Grant.SHARE_SCREEN)
-        r.asking = AskingChoices().with(AskingTopic.APP_STEPS, Asking.ONCE_PER_TASK)
+        r.asking = dontAsk.with(AskingTopic.APP_STEPS, Asking.ONCE_PER_TASK)
         suspend fun questions(): List<String> {
             r.control.ui(PROBE)!!.screen = "home"
             confirmations.asked.clear()
@@ -626,13 +689,13 @@ class UntrustedContentTest {
             return confirmations.asked.map { it.whatWillHappen }
         }
 
-        val words = "Tap \"Count 0\" in Autobahn Probe. A yes also covers more steps like this in Autobahn Probe until this task is done."
+        val words = "Tap \"カウント 0\" in Autobahn Probe. A yes also covers more steps like this in Autobahn Probe until this task is done."
         assertEquals(listOf(words), questions())
         assertEquals("the next task asks again", listOf(words), questions())
         r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         assertEquals("changed in the middle of the conversation", 2, questions().size)
         r.asking = AskingChoices()
-        assertEquals("whoever never chose isn't asked at a step", 0, questions().size)
+        assertEquals("whoever never chose isn't asked at a step, but nobody can say that this one is harmless, so once", listOf(words), questions())
     }
 
     @Test
@@ -930,4 +993,12 @@ class UntrustedContentTest {
         const val CHAT = "com.example.chatterbox"
         const val SHOP = "com.example.shopfast"
     }
+
+    @Test
+    fun banksAndKeysAreKnownByTheirNames() = assertEquals(emptyList<String>(), listOf(
+        "com.chase.sig.android" to "Chase", "com.wf.wellsfargomobile" to "Wells Fargo", "com.konylabs.capitalone" to "Capital One", "com.citi.citimobile" to "Citi Mobile", "de.number26.android" to "N26",
+        "de.commerzbanking.mobil" to "Commerzbank", "com.nu.production" to "Nubank", "com.sofi.mobile" to "SoFi", "com.americanexpress.android.acctsvcs.us" to "Amex", "com.usaa.mobile.android.usaa" to "USAA",
+        "atws.app" to "IBKR Mobile", "de.traderepublic.app" to "Trade Republic", "proton.android.pass" to "Proton Pass", "com.callpod.android_apps.keeper" to "Keeper", "com.nordpass.android.app.password.manager" to "NordPass",
+        "com.beemdevelopment.aegis" to "Aegis", "io.enpass.app" to "Enpass", "com.infonow.bofa" to "Bank of America",
+    ).filterNot { SensitiveApps.matches(it.first, it.second) }.map { it.second })
 }

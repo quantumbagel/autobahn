@@ -33,6 +33,12 @@
       ]
     },
     {
+      "package": "com.example.reelhouse",
+      "searchable": true,
+      "playback": "stopped",
+      "items": []
+    },
+    {
       "package": "com.example.podcatch",
       "searchable": true,
       "playback": "paused",

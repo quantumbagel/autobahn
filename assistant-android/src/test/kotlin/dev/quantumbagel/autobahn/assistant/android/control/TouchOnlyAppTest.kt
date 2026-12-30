@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.EmbeddedPanes
 import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
+import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
@@ -17,6 +18,8 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +59,7 @@ class TouchOnlyAppTest {
     }
 
     private var windows: List<W> = emptyList()
+    private var listed = true
     private var entered = 0
     private val taps = ArrayList<Pair<Float, Float>>()
     private var takenOver = 0
@@ -84,7 +88,7 @@ class TouchOnlyAppTest {
             host = {
                 object : A11yHost {
                     override val seesOtherDisplays = true
-                    override fun windows(displayId: Int) = windows
+                    override fun windows(displayId: Int) = windows.takeIf { listed }
                     override fun displayOf(windowId: Int) = 7
                     override fun globalBack() = false
                     override fun restrictEventsTo(packages: Set<String>) = Unit
@@ -109,7 +113,7 @@ class TouchOnlyAppTest {
     @Test
     fun aSearchInAnAppThatOnlyKnowsTouchesIsOpenedTypedAndEntered() = runTest {
         val field = N("android.widget.EditText", box = Box(100, 0, 700, 60), focusable = true, editable = true, hint = "Search")
-        val result = N(text = "Arcane", box = Box(100, 100, 300, 400), focusable = true)
+        val result = N(text = "Skylark", box = Box(100, 100, 300, 400), focusable = true)
         windows = screen(button("Home", Box(0, 0, 80, 80)), button("Search", Box(0, 100, 80, 180)) { windows = screen(field, result) }, button("Broken", Box(0, 200, 80, 280), enabled = false))
         val first = look()
         assertEquals(setOf(UiActionKind.CLICK), first.the("Search").actions)
@@ -120,12 +124,12 @@ class TouchOnlyAppTest {
 
         val into = look().nodes.single { it.role == "search_field" }
         assertEquals(setOf(UiActionKind.TYPE, UiActionKind.SUBMIT), into.actions)
-        assertEquals(ActOutcome.Done, control.act(binding, UiAction(UiActionKind.TYPE, into.id, "Arcane")))
-        assertEquals("it took the text once it had the focus", "Arcane", field.typed)
+        assertEquals(ActOutcome.Done, control.act(binding, UiAction(UiActionKind.TYPE, into.id, "Skylark")))
+        assertEquals("it took the text once it had the focus", "Skylark", field.typed)
         assertEquals(ActOutcome.Done, control.act(binding, UiAction(UiActionKind.SUBMIT, look().nodes.single { it.role == "search_field" }.id)))
         assertEquals(1, entered)
         // As on a television: it can have the focus, and nothing says that it can be clicked.
-        val series = look().nodes.single { it.label == "Arcane" }
+        val series = look().nodes.single { it.label == "Skylark" }
         assertEquals(setOf(UiActionKind.CLICK), series.actions)
         assertEquals(ActOutcome.Done, click(series))
         assertEquals(200f to 250f, taps.last())
@@ -145,14 +149,29 @@ class TouchOnlyAppTest {
     }
 
     @Test
-    fun aClickNothingComesOfIsTriedByTouchUnlessItCouldCountTwice() = runTest {
-        fun clickable(says: String, takes: Boolean = true) = N("android.widget.Button", says, Box(0, 0, 100, 100), clickable = true, takes = takes)
-        for ((node, tapped) in listOf(clickable("Library") to 1, clickable("Next") to 0, clickable("Send") to 0, clickable("Next", takes = false) to 1)) {
+    fun aClickNothingComesOfIsTriedByTouchOnlyWhereItLeadsSomewhereSoNothingIsDoneTwice() = runTest {
+        fun clickable(says: String, takes: Boolean = true, kind: String = "android.widget.Button") = N(kind, says, Box(0, 0, 100, 100), clickable = true, takes = takes)
+        for ((node, tapped) in listOf(
+            clickable("Library", kind = "com.example.TabView") to 1, clickable("Library") to 0, clickable("Next") to 0, clickable("Send") to 0,
+            clickable("Next", takes = false) to 1,
+        )) {
             windows = screen(node)
             taps.clear()
             assertEquals(ActOutcome.Done, click(look().the(node.text)))
             assertEquals(node.text, tapped, taps.size)
         }
+    }
+
+    @Test
+    fun theSecondPressDoesNotComeOnceThePersonTookOver() = runTest {
+        windows = screen(N("com.example.TabView", "Library", Box(0, 0, 100, 100), clickable = true))
+        val tab = look().the("Library")
+        val pressing = async { click(tab) }
+        advanceTimeBy(600)
+        // What a run does when it ends, whoever ended it.
+        control.release(binding)
+        pressing.await()
+        assertEquals(emptyList<Pair<Float, Float>>(), taps)
     }
 
     @Test
@@ -168,6 +187,18 @@ class TouchOnlyAppTest {
     }
 
     @Test
+    fun anAppThatIsNotUpYetIsNoFaultOfTheDeviceOnceAWindowWasSeen() = runTest {
+        fun reach() = control.reach(pane, PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App"))
+        listed = false
+        assertTrue("nothing was ever listed here", reach() is ControlAvailability.Unavailable)
+        listed = true
+        windows = screen(button("Search", Box(0, 0, 80, 80)))
+        look()
+        listed = false
+        assertTrue(reach() is ControlAvailability.Available)
+    }
+
+    @Test
     fun whereNoTouchCanBeSentNothingIsOffered() = runTest {
         hosting = Hosting(touches = false)
         windows = screen(button("Search", Box(0, 0, 80, 80)))
@@ -176,4 +207,65 @@ class TouchOnlyAppTest {
         assertTrue(click(button) is ActOutcome.Refused)
         assertEquals(emptyList<Pair<Float, Float>>(), taps)
     }
+
+    private fun clickable(says: String?, vararg inside: N, box: Box = Box(0, 0, 400, 200), does: (() -> Unit)? = null) =
+        N("android.widget.Button", says, box, clickable = true, does = does, children = inside.toList())
+
+    /** Slow server: the click arrived, the app shows nothing for longer than 1.2 s. The dialog says what "Confirm" does, its label alone doesn't. */
+    @Test
+    fun aConfirmThatWasTakenIsNotPressedASecondTimeHoweverSlowTheAppIs() = runTest {
+        var paid = 0
+        windows = screen(N("android.app.Dialog", box = Box(0, 0, 800, 600), children = listOf(N("android.widget.TextView", "Send \$50 to Sam?"), clickable("Confirm") { paid++ })))
+        val confirm = look().the("Confirm")
+        assertTrue("it is asked about", confirm.consequence != null)
+        click(confirm)
+        assertEquals(1, paid)
+    }
+
+    @Test
+    fun norAnythingElseWhoseWordsDoNotSayWhereItLeads() = runTest {
+        val twice = ArrayList<String?>()
+        for (says in listOf("\u9001\u4fe1", "Choose UberX", "Submit", null)) {
+            var sent = 0
+            windows = screen(clickable(says) { sent++ })
+            click(look().nodes.single { UiActionKind.CLICK in it.actions })
+            if (sent > 1) twice += says
+        }
+        assertEquals(emptyList<String?>(), twice)
+    }
+
+    /** Nobody judged the button: the step was judged by the text in it. */
+    @Test
+    fun aTextInAButtonIsNoWayRoundTheButton() = runTest {
+        var bought = 0
+        val inside = N("android.widget.TextView", "Arrives tomorrow", Box(0, 100, 400, 200))
+        windows = screen(clickable("Buy now", inside) { bought++ })
+        val text = look().nodes.single { it.label == "Arrives tomorrow" }
+        assertEquals("nothing says what a press on it does", null, text.consequence)
+        control.act(binding, UiAction(UiActionKind.CLICK, text.id, null, true))
+        assertEquals("taps $taps", 0, taps.size)
+    }
+
+    /** The yes was for one dialog; the next one in the same window has a button that looks the same. */
+    @Test
+    fun aYesForOneOkIsNoneForTheNextInTheSamePlace() = runTest {
+        fun dialog(says: String) = N("android.app.Dialog", box = Box(0, 0, 800, 600), children = listOf(N("android.widget.TextView", says), clickable("OK")))
+        windows = screen(dialog("Delete this draft?"))
+        val ok = look().the("OK")
+        windows = screen(dialog("Delete your account for good?"))
+        assertEquals(ActOutcome.Stale, click(ok))
+    }
+
+    /** A caption over a button, beside it in the tree: nothing says that they belong together, and the finger would hit the button. */
+    @Test
+    fun aLooseTextThatLiesOverAButtonIsNotTappedEither() = runTest {
+        windows = screen(clickable("Buy now"), N("android.widget.TextView", "Arrives tomorrow", Box(0, 100, 400, 200)), N("android.widget.TextView", "About this", Box(0, 300, 400, 360)))
+        fun text(says: String) = UiAction(UiActionKind.CLICK, runCatching { nodes.single { it.label == says }.id }.getOrThrow(), null, true)
+        nodes = look().nodes
+        assertTrue(control.act(binding, text("Arrives tomorrow")) is ActOutcome.Refused)
+        assertEquals("one that stands alone can be", ActOutcome.Done, control.act(binding, text("About this")))
+        assertEquals(listOf(200f to 330f), taps)
+    }
+
+    private var nodes: List<UiNode> = emptyList()
 }

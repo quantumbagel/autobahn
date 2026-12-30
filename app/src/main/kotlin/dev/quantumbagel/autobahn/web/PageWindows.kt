@@ -41,13 +41,15 @@ internal class PageWindows(
     private val main: CoroutineContext,
     private val io: CoroutineContext,
 ) {
-    suspend fun open(url: String): PageOpening {
+    /** [app]: the browser the person named, else one that is on the screen, else their usual one. */
+    suspend fun open(url: String, app: String? = null): PageOpening {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return PageOpening.NotOpened("that isn't a web address")
         val installed = withContext(io) { browsers() }
         val usual = installed.firstOrNull() ?: return PageOpening.NotOpened("there is no browser on this phone")
+        val named = app?.let { a -> installed.firstOrNull { it.packageName == a } ?: return PageOpening.NotOpened("that app doesn't open web pages") }
         return withContext(main) {
             val now = shown.first().windows
-            val chosen = installed.firstOrNull { b -> now.any { it.packageName == b.packageName && !it.minimized } } ?: usual
+            val chosen = named ?: installed.firstOrNull { b -> now.any { it.packageName == b.packageName && !it.minimized } } ?: usual
             restore(chosen)
             val window = withTimeoutOrNull(READY_MS) {
                 shown.first { s -> s.windows.any { it.packageName == chosen.packageName && it.ready } }
@@ -89,12 +91,12 @@ internal class PageWindows(
 internal class PhonePageOpener(
     private val onCar: () -> Boolean,
     private val inFront: () -> Boolean,
-    private val open: suspend (String) -> PageOpening,
+    private val open: suspend (String, String?) -> PageOpening,
 ) : PageOpener {
     override fun off(): String? = if (onCar()) NOT_IN_THE_CAR else null
 
-    override suspend fun open(url: String): PageOpening =
-        if (inFront()) open.invoke(url) else PageOpening.NotOpened("Autobahn has to be in front on the phone for that")
+    override suspend fun open(url: String, app: String?): PageOpening =
+        if (inFront()) open.invoke(url, app) else PageOpening.NotOpened("Autobahn has to be in front on the phone for that")
 
     companion object {
         const val NOT_IN_THE_CAR = "A web page can't be opened on the car display. Its text can be read out, summed up or shown here instead."

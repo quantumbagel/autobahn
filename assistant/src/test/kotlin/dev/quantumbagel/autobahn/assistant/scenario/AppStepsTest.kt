@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.assistant.scenario
+
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.port.AppScreen
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.assistant.port.UiActionKind
+import dev.quantumbagel.autobahn.assistant.port.UiNode
+import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
+import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
+import dev.quantumbagel.autobahn.assistant.provider.ModelSink
+import dev.quantumbagel.autobahn.assistant.provider.Move
+import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
+import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.support.call
+import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
+import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.support.rig
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tools.AppChoice
+import dev.quantumbagel.autobahn.assistant.tools.AppName
+import dev.quantumbagel.autobahn.assistant.tools.InAppActions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Several steps in an app in one call: found by name, taken as soon as they can be, judged one by one, and stopped where nothing fits.
+ * The pretend media app has the structure of a real one, with everything that led the assistant astray there.
+ */
+class AppStepsTest {
+    private val requests = ScriptedProvider()
+
+    /** What the service took on the tablet, whatever the model. */
+    private val slow = object : ModelProvider {
+        override suspend fun respond(request: ModelRequest, sink: ModelSink) {
+            delay(1_300)
+            requests.respond(request, sink)
+        }
+    }
+
+    private fun TestScope.apps(vararg open: String, grant: Boolean = true): AssistantRig =
+        rig(screen = open.map { "app:com.example.$it" } + "tile:clock", provider = slow).also { r ->
+            r.control.slowMs = 700
+            if (grant) for (app in open) r.grant("com.example.$app", Grant.CONTROL, Grant.SHARE_SCREEN)
+        }
+
+    private fun use(app: String, vararg steps: String, then: String? = null) = step(call("app_action", "app" to app, "steps" to steps.toList(), "then" to then))
+    private suspend fun AssistantRig.ask(words: String, vararg answers: ScriptStep): TurnOutcome {
+        requests.enqueue(*answers)
+        return session.submit(UserInput.Speech(words))
+    }
+
+    private val TurnOutcome.last: ToolResult get() = executions.last().result
+    private fun ToolResult.fact(name: String) = (facts[name] as? JsonPrimitive)?.content
+    private val AssistantRig.pressed get() = control.acts.map { it.second.nodeId }
+
+    @Test
+    fun anEpisodeTakesTwoRequestsAndLessThanTenSecondsInsteadOfOneRequestATap() = runTest {
+        val words = "open Reelhouse, search for Skylark and then open season 2 episode 2"
+        fun act(node: String, action: String = "click", text: String? = null) = step(call("app_action", "op" to "act", "node" to node, "action" to action, "text" to text))
+        val single = apps("reelhouse")
+        var began = currentTime
+        val before = single.ask(
+            words, step(call("app_action", "op" to "inspect", "app" to "Reelhouse")), act("0.2"), act("0.0.1", "type", "Skylark"), act("0.0.5"), act("0.0.1", "scroll_forward"),
+            act("0.0.1.0"), act("0.0.1"), act("0.0.1.1.3"),
+            step(call("app_action", "op" to "finish")), say("It plays."),
+        )
+        val tapByTap = requests.requests.size to currentTime - began
+        assertEquals(before.last.message, "S2:E2 - Watch It Go, Skylark", single.media.playback("com.example.reelhouse").title)
+
+        val r = apps("reelhouse")
+        began = currentTime
+        val out = r.ask(words, use("Reelhouse", "play Skylark season 2 episode 2", then = "plays"), say("Season 2, episode 2 is playing."))
+        val atOnce = requests.requests.size - tapByTap.first to currentTime - began
+        assertEquals(out.last.message, "S2:E2 - Watch It Go, Skylark", r.media.playback("com.example.reelhouse").title)
+        assertEquals("true", out.last.fact("then_holds"))
+        assertEquals(
+            "its search, the one in its own library, down to the seasons, their list, season 2 and episode 2",
+            listOf("0.2", "0.0.1", "0.0.5", "0.0.1", "0.0.1.0", "0.0.1", "0.0.1.1.3"), r.pressed,
+        )
+        println("requests and ms, tap by tap $tapByTap, in one call $atOnce")
+        assertEquals(10 to 2, tapByTap.first to atOnce.first)
+        assertTrue("$atOnce", atOnce.second < 10_000 && atOnce.second * 2 < tapByTap.second)
+    }
+
+    /** On a tablet the answer to "play it on YouTube" began with why the app's library had refused, while the video was playing. */
+    @Test
+    fun aLibraryThatRefusesIsNotWorthAWordOnceItPlaysInTheAppsWindow() = runTest {
+        val r = apps("reelhouse")
+        r.media.app("com.example.reelhouse")!!.searchable = false
+        val byName = step(call("media_control", "app" to "Reelhouse", "action" to "play", "item" to "Skylark season 2 episode 2"))
+        val out = r.ask("play Skylark season 2 episode 2 in Reelhouse", byName, use("Reelhouse", "play Skylark season 2 episode 2", then = "plays"), say("Season 2, episode 2 is playing."))
+        assertEquals(ResultStatus.UNSUPPORTED, out.executions.first().result.status)
+        assertEquals("Season 2, episode 2 is playing.", out.reply)
+        assertEquals("I can't play something by name in that app from here.", r.ask("play Skylark in Reelhouse", byName, say("It plays.")).reply)
+    }
+
+    @Test
+    fun whatStandsThereFromBeforeIsNotTakenForWhatComes() = runTest {
+        val r = apps("reelhouse")
+        // The row of episodes on the page of the series runs into season 2 already, and its episode 2 is there before season 1 opens.
+        val out = r.ask("open episode 2 of season 1 of Skylark in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark", "tap Season 1", "tap Episode 2"), say("ok"))
+        assertEquals(out.last.message, "S1:E2 - Low Water, Skylark", r.media.playback("com.example.reelhouse").title)
+        assertEquals(ResultStatus.OK, out.last.status)
+    }
+
+    @Test
+    fun aPressThatAnAppJustStartedDidNotNoticeIsDoneOnceMoreButNothingThatCountsTwice() = runTest {
+        val r = apps("reelhouse", "chatterbox")
+        r.control.deaf = 1
+        r.ask("play Skylark season 2 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 2 episode 2", then = "plays Skylark season 2 episode 2"), say("ok"))
+        assertEquals("S2:E2 - Watch It Go, Skylark", r.media.playback("com.example.reelhouse").title)
+        assertEquals("its search twice, and never again after the title was typed", listOf("0.2", "0.2", "0.0.1", "0.0.5"), r.pressed.take(4))
+
+        r.control.acts.clear()
+        r.confirmations.person = { ConfirmationAnswer.APPROVED }
+        r.control.beforeAct = { _, action -> if (action.nodeId == "btn_send") r.control.deaf = 1 }
+        r.ask("write hello in ChatterBox and send it", use("ChatterBox", "type hello", "tap Send", then = "sent"), say("ok"))
+        assertEquals("a message isn't sent twice", 1, r.pressed.count { it == "btn_send" })
+    }
+
+    @Test
+    fun ofSeveralWithThatNameTheFirstThatNobodyPaidForPlaysAndIsNamedButATapStillAsksWhich() = runTest {
+        val r = apps("reelhouse")
+        val played = r.ask("play Low Tide in Reelhouse", use("Reelhouse", "play Low Tide", then = "plays"), say("ok"))
+        assertEquals("Low Tide", r.media.playback("com.example.reelhouse").title)
+        assertEquals("Low Tide \u00b7 The Placeholders", (played.last.dataFacts["picked"] as JsonPrimitive).content)
+
+        r.control.ui("com.example.reelhouse")!!.screen = "results"
+        val tapped = r.ask("open Low Tide in Reelhouse", use("Reelhouse", "tap Low Tide"), say("ok"))
+        assertEquals("several", tapped.last.fact("stopped"))
+        assertEquals(3, (tapped.last.facts["candidates"] as JsonArray).size)
+    }
+
+    @Test
+    fun aRowIsScrolledTowardsTheNumberAndAPageOfItsOwnIsStarted() = runTest {
+        val r = apps("reelhouse")
+        val out = r.ask("play Skylark season 2 episode 4 in Reelhouse", use("Reelhouse", "play Skylark season 2 episode 4", then = "plays"), say("ok"))
+        assertEquals(out.last.message, "S2:E4 - Salt, Skylark", r.media.playback("com.example.reelhouse").title)
+        // It goes on from where the app is: the page of the series, or the player that lies over it.
+        r.control.ui("com.example.reelhouse")!!.screen = "episodes"
+        r.control.acts.clear()
+        r.ask("now episode 1 of season 1 of Skylark", use("Reelhouse", "tap Season 1", "tap Episode 1", then = "plays"), say("ok"))
+        assertEquals("S1:E1 - First Light, Skylark", r.media.playback("com.example.reelhouse").title)
+        assertEquals(listOf("0.0.1.0", "0.0.0", "0.0.1.1.1"), r.pressed)
+    }
+
+    @Test
+    fun whereNothingFitsItStopsAndTheRestComesInOneMoreCall() = runTest {
+        val r = apps("reelhouse")
+        val out = r.ask(
+            "play Skylark season 3 in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark", "tap Season 3", "tap Episode 1"),
+            use("Reelhouse", "tap Season 2", "tap Episode 1"), say("There is no season 3, so season 2 plays."),
+        )
+        val (first, second) = out.executions.map { it.result }
+        assertEquals("3" to "not_there", first.fact("done") to first.fact("stopped"))
+        assertEquals("tap Season 3", (first.dataFacts["not_done"] as JsonPrimitive).content)
+        assertTrue("the screen as it is comes with it", first.items.any { "Season 2" in it.fields.toString() })
+        assertEquals(second.message, "2", second.fact("done"))
+        assertEquals("every step of this request, also of the call before", 5, (second.dataFacts["so_far"] as JsonArray).size)
+        assertEquals("S2:E1 - Rust, Skylark", r.media.playback("com.example.reelhouse").title)
+    }
+
+    @Test
+    fun eachStepOfAListAsksAndHandsOverLikeASingleOne() = runTest {
+        val r = apps("chatterbox", "shopfast")
+        r.confirmations.person = { ConfirmationAnswer.DECLINED }
+        val sent = r.ask("write hello in ChatterBox", use("ChatterBox", "type hello", "tap Send"), say("ok"))
+        assertEquals(sent.last.message + sent.last.facts, listOf(ConsequenceKind.SEND_MESSAGE), r.confirmations.asked.map { it.kind })
+        assertEquals("Not confirmed, so that step wasn't done.", sent.last.message)
+        assertEquals("1", sent.last.fact("done"))
+        assertFalse("btn_send" in r.pressed)
+
+        val pay = r.ask("buy what is in my cart in ShopFast", use("ShopFast", "tap Checkout", "tap Pay"), say("ok"))
+        assertEquals("not confirmed, so it never came to the payment", ResultStatus.DECLINED, pay.last.status)
+        r.confirmations.person = { ConfirmationAnswer.APPROVED }
+        val atPay = r.ask("buy what is in my cart in ShopFast", use("ShopFast", "tap Checkout", "tap Pay"), say("ok"))
+        assertEquals("handed_over_sensitive", atPay.last.fact("ended"))
+        assertFalse("btn_pay" in r.pressed)
+    }
+
+    @Test
+    fun anAppThatWasOnlyNamedAsksBeforeItsPasswordOrPaymentPageIsRead() = runTest {
+        for ((yes, ends) in listOf(false to "handed_over_sensitive", true to null)) {
+            val r = apps("shopfast", grant = false)
+            r.confirmations.person = { if (it.kind == ConsequenceKind.ALLOW_APP) ConfirmationAnswer(if (yes) ConfirmationAnswer.APPROVED.end else ConfirmationAnswer.DECLINED.end) else ConfirmationAnswer.APPROVED }
+            val out = r.ask("go to the checkout in ShopFast", use("ShopFast", "tap Checkout"), say("ok")).last
+            assertEquals("naming it was enough to use it", 1, r.confirmations.asked.count { it.kind == ConsequenceKind.ALLOW_APP })
+            assertTrue("payment" in r.confirmations.asked.last().whatWillHappen)
+            assertEquals(ends, out.fact("ended"))
+            assertEquals("nothing of that page without a yes", yes, out.items.any { it.id == "field_card" })
+        }
+    }
+
+    @Test
+    fun aTouchOrAStopEndsAListAtOnce() = runTest {
+        val r = apps("reelhouse")
+        r.control.beforeAct = { binding, action -> if (action.nodeId == "0.0.5") r.session.manualTakeover(binding.pane) }
+        val out = r.ask("open Skylark in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark", "tap Season 2", "tap Episode 2"), say("ok"))
+        assertEquals("manual_takeover", out.last.fact("ended"))
+        assertEquals("nothing after the touch", "0.0.5", r.pressed.last())
+        assertEquals(PlaybackStatus.STOPPED, r.media.playback("com.example.reelhouse").status)
+    }
+
+    /** The text in a button is taken for the target before the button itself, and judged by its own words. */
+    @Test
+    fun aTextInAButtonLeadsToTheButton() {
+        val nodes = listOf(UiNode("0.1", "button", "Remove Skylark", setOf(UiActionKind.CLICK)), UiNode("0.1.0", "textview", "Skylark", emptySet()))
+        val one = AppChoice.of(AppScreen("w", "p", nodes, null), AppName("Skylark")) { true } as AppChoice.One
+        assertEquals("0.1", one.node.id)
+    }
+
+    private fun TestScope.chat(screens: Map<String, List<UiNode>>): AssistantRig =
+        rig(screen = listOf("app:com.example.chatterbox", "tile:clock"), provider = requests).also { r ->
+            r.grant("com.example.chatterbox", Grant.CONTROL, Grant.SHARE_SCREEN)
+            r.control.slowMs = 700
+            val ui = r.control.ui("com.example.chatterbox")!!
+            ui.screens.clear()
+            ui.screens.putAll(screens)
+            ui.screen = screens.keys.first()
+        }
+
+    
+    private fun thread(who: String, vararg more: UiNode) = listOf(
+        UiNode("t", "title", who, emptySet()), UiNode("field", "message_field", "Message", setOf(UiActionKind.TYPE)),
+        UiNode("send", "button", "Send", setOf(UiActionKind.CLICK), consequence = InAppActions.consequenceOf(UiNode("n", "button", "Send", setOf(UiActionKind.CLICK)))),
+    ) + more
+
+    @Test
+    fun aYesIsForTheChatThatWasAskedAboutAndForNoOther() = runTest {
+        val r = chat(mapOf("sam" to thread("Sam"), "boss" to thread("Boss")))
+        r.confirmations.person = { r.control.ui("com.example.chatterbox")!!.screen = "boss"; ConfirmationAnswer.APPROVED }
+        val out = r.ask("write hello to Sam in ChatterBox", use("ChatterBox", "type hello", "tap Send"), say("ok")).last
+        assertEquals(out.message + r.confirmations.asked.map { it.whatWillHappen }, false, r.control.acts.any { it.second.nodeId == "send" })
+    }
+
+    @Test
+    fun theSameWordsFromBeforeAreNotTheMessageThatWasSent() = runTest {
+        val r = chat(mapOf("sam" to thread("Sam", UiNode("old", "text", "hello", emptySet()))))
+        r.control.showsSent = false
+        r.confirmations.person = { ConfirmationAnswer.APPROVED }
+        val out = r.ask("write hello to Sam in ChatterBox", use("ChatterBox", "type hello", "tap Send"), say("ok")).last
+        assertEquals(out.message, "false", (out.facts["sent"] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun aPressThatChangedNothingIsNotCalledDone() = runTest {
+        val r = chat(mapOf("list" to listOf(UiNode("add", "button", "Add to playlist", setOf(UiActionKind.CLICK)), UiNode("x", "text", "Skylark", emptySet()))))
+        val out = r.ask("add Skylark to my playlist in ChatterBox", use("ChatterBox", "tap Add to playlist"), say("ok")).last
+        assertEquals("false", out.facts["steps"].toString().substringAfter("observed\":").substringBefore("}"))
+        assertFalse(out.status.toString() + ": " + out.message, "was done" in out.message)
+    }
+
+    @Test
+    fun aNoToEnterEndsTheList() = runTest {
+        val library = UiNode("lib", "button", "Library", setOf(UiActionKind.CLICK))
+        val r = chat(mapOf("home" to listOf(UiNode("s", "button", "Search", setOf(UiActionKind.CLICK)), UiNode("f", "text_field", "Find", setOf(UiActionKind.TYPE, UiActionKind.SUBMIT)), library)))
+        r.confirmations.person = { ConfirmationAnswer.DECLINED }
+        val out = r.ask("find Skylark in ChatterBox", use("ChatterBox", "tap Search", "type Skylark", "tap Library"), say("ok")).last
+        assertEquals("asked", 1, r.confirmations.asked.size)
+        assertEquals(out.status.toString() + ": " + out.message, false, r.control.acts.any { it.second.nodeId == "lib" })
+    }
+}

@@ -6,6 +6,8 @@ import android.os.SystemClock
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.SpokenSentence
+import dev.quantumbagel.autobahn.assistant.android.control.A11yNode
+import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
@@ -101,6 +103,35 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
             app.assistant.runtime.onSettingsIntent(SettingsIntent.RemoveCredential(field))
         }
         folder.deleteRecursively()
+    }
+
+    /**
+     * Everything the accessibility service reads on [displayId], for looking at what an app says about itself. It is written to
+     * this app's cache like the rest, so it is for apps on a test device.
+     */
+    fun tree(displayId: Int): Int {
+        var nodes = 0
+        fun read(n: A11yNode, depth: Int): JsonObject {
+            nodes++
+            val all = listOf(
+                "class" to n.className, "text" to n.text, "says" to n.contentDescription, "hint" to n.hint, "id" to n.viewId, "role" to n.roleDescription,
+                "web" to n.webRole, "state" to n.state, "tooltip" to n.tooltip, "pane" to n.paneTitle, "expanded" to n.expanded, "span" to n.span?.toString(),
+                "box" to n.box?.toString(), "input" to n.inputType.takeIf { it != 0 },
+            ).filter { it.second != null }
+            val flags = listOfNotNull(
+                "click".takeIf { n.clickable }, "edit".takeIf { n.editable }, "enter".takeIf { n.submittable }, "on".takeIf { n.scrollsOn }, "back".takeIf { n.scrollsBack },
+                "item".takeIf { n.item }, "checkable".takeIf { n.checkable }, "checked".takeIf { n.checked }, "selected".takeIf { n.selected }, "heading".takeIf { n.heading },
+                "busy".takeIf { n.busy }, "disabled".takeIf { !n.enabled }, "hidden".takeIf { !n.visible }, "password".takeIf { n.isPassword },
+            )
+            val children = if (depth > 70 || nodes > 4_000) emptyList() else (0 until n.childCount).mapNotNull { n.child(it)?.let { c -> read(c, depth + 1) } }
+            return obj(*(all + ("flags" to flags) + ("children" to children)).toTypedArray())
+        }
+        val windows = AssistedControlHub.host?.windows(displayId).orEmpty().map { w ->
+            obj("app" to w.packageName, "system" to w.system, "focused" to w.focused, "root" to w.root?.let { read(it, 0) })
+        }
+        folder.mkdirs()
+        File(folder, "tree.json").writeText(obj("windows" to windows).toString())
+        return nodes
     }
 
     /** Presses Talk on [surface] and says [sentence] once the microphone is open; blank says nothing at all. */

@@ -41,6 +41,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.WordsOut
+import dev.quantumbagel.autobahn.assistant.tools.Exchange
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRecorder
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -69,6 +72,8 @@ internal class Errand(
     private val requestPrefix: String,
     /** What the person said for it. Empty when nobody said anything. */
     val words: String,
+    /** What they said just before, in requests this one goes on from. The newest first. */
+    val before: List<String> = emptyList(),
     val selection: SelectionContext,
     val resolver: ReferenceResolver,
     private val clock: Clock,
@@ -330,10 +335,14 @@ internal class ToolRunner(
                 if (p.required) return "Missing '${p.name}'."
                 continue
             }
+            if (p.type == ParamType.STRINGS) {
+                if (v is JsonArray && v.all { (it as? JsonPrimitive)?.isString == true } || (v as? JsonPrimitive)?.isString == true) continue
+                return "'${p.name}' must be a list of texts."
+            }
             val prim =
                 v as? JsonPrimitive ?: return "'${p.name}' must be a ${p.type.schema}."
             val ok = when (p.type) {
-                ParamType.STRING -> true
+                ParamType.STRING, ParamType.STRINGS -> true
                 ParamType.INTEGER -> prim.content.toLongOrNull() != null
                 ParamType.NUMBER -> prim.content.toDoubleOrNull() != null
                 ParamType.BOOLEAN -> prim.content.lowercase() in setOf("true", "false")
@@ -385,7 +394,7 @@ internal class ToolRunner(
         val leaving = out?.of(args).orEmpty()
         val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
         // Any check may ask the person something: to allow an app, or to confirm.
-        val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by) }
+        val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by, call.userText.ifEmpty { null }) }
         journal.note(Noted.GATE, errand.id, errand.request, call.callId) {
             val no = verdict as? GateVerdict.Blocked
             mapOf(
@@ -445,7 +454,7 @@ internal class ToolRunner(
         }
 
         val result = try {
-            errand.withinWorkingTime(limits.toolTimeoutMs) { run() }
+            errand.withinWorkingTime(tool.mostMs ?: limits.toolTimeoutMs) { run() }
                 ?: call.plain(ResultStatus.ERROR, "That took too long. Nothing more will be done.")
         } catch (e: CancellationException) {
             throw e
@@ -500,6 +509,15 @@ internal class ToolRunner(
         override val requestId: String = errand.requestId(request.id)
         override val nowMs: Long get() = clock.nowMillis()
         override val userText: String get() = if (by == Asker.SCHEDULED) "" else errand.words
+        override val exchange: Exchange get() = if (by == Asker.SCHEDULED) Exchange() else Exchange(listOf(errand.words) + errand.before)
+
+        override suspend fun mayCarry(doing: String, words: String): Boolean {
+            val question = given?.question(WordsOut(doing), words, errand.agreed) ?: return true
+            return confirm(question).also { if (it) errand.agreed += Provenance.telling(words) }
+        }
+
+        override suspend fun mayStay(app: String): Boolean = errand.answering { gate.stays(request.name, app, errand.id) }
+
         override val chosenIn: Long? get() = if (by == Asker.TURN) errand.id else null
         override val read: Set<OutsideText> get() = given?.strangers.orEmpty()
         override val selection: SelectionView get() = errand.selection

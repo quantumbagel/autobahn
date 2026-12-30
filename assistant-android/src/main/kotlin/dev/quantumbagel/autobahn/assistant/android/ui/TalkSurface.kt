@@ -271,7 +271,7 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.SAVE_PLACE -> R.string.assistant_confirm_save
     ConsequenceKind.END_ROUTE -> R.string.assistant_confirm_end_route
     // A navigation request may be a route or only a map; money and in-app steps are said in the sentence.
-    ConsequenceKind.START_NAVIGATION, ConsequenceKind.SPEND_MONEY, ConsequenceKind.SUBMIT_IN_APP,
+    ConsequenceKind.START_NAVIGATION, ConsequenceKind.SPEND_MONEY, ConsequenceKind.CHANGE_ACCOUNT, ConsequenceKind.SUBMIT_IN_APP,
     ConsequenceKind.UNCLASSIFIED_APP_ACTION -> R.string.assistant_confirm_yes
 }
 

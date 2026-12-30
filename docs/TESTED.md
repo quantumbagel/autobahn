@@ -48,7 +48,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Park detection and automations | Yes, whole simulated drives | [Yes][e24], simulated drive | | | |
 | Assistant tasks | Yes, scripted model | [Yes][e24], scripted model | [Five window tasks][tai], live Gemini, typed | | |
 | Assistant by voice | The microphone and its answers, with stand-ins | | [Synthesized speech in a simulated car][tvoice], real recognizer, `claude-sonnet-5-6` and apps | | |
-| Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; not games, and not pressing by touch | | |
+| Operating apps through the assistant | Yes, with stand-ins | | [Amazon Music and Chrome][tvoice]; [one media app][tsteps] in one go and by touch, 4 of 5; not games | | |
 | Route questions, stops and ending a route by voice | Yes, with stand-ins for the map apps | | | | |
 | Saving, correcting and forgetting places by voice | Yes | | | | |
 | Weather and US warnings | Yes, with canned answers | | | | |
@@ -132,3 +132,4 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [tcs]: evidence/assistant/tab-s11-api37-20261230/README.md
 [tvoice]: evidence/assistant/tab-s11-api37-20261230-voice/README.md
 [tplaces]: evidence/assistant/tab-s11-api37-20261230-places/README.md
+[tsteps]: evidence/assistant/tab-s11-api37-20261230-steps/README.md

@@ -100,6 +100,10 @@ class JournalTest {
                 "access" to mapOf("microphone" to "ready", "texting" to "ask", "apps" to "switch"),
             )
         }
+        // It may use Tunes, and the person turned off that it reads its screen, some conversations ago.
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.permissions.revoke("com.example.tunes", Grant.SHARE_SCREEN)
+        r.session.end()
         val written = ArrayList<String>()
         r.metrics.journal.to { e ->
             val entry = Entry(e.what, STARTED + e.upMs, e.upMs, e.conversation.replaceBefore("-", "scenario"), e.turn, e.request, e.call, e.fields)
@@ -107,7 +111,6 @@ class JournalTest {
             written += lines.line(entry)
         }
         for (app in listOf("chatterbox", "podcatch", "shopfast")) r.grant("com.example.$app", Grant.CONTROL, Grant.SHARE_SCREEN)
-        r.grant("com.example.tunes", Grant.CONTROL)
         r.session.localFirst = true
 
         r.hears("send test", "send test in Chatterbox")

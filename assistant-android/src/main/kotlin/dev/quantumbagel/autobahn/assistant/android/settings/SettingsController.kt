@@ -457,6 +457,11 @@ class SettingsController(
             is SettingsIntent.SetVoice -> change { it.copy(provider = it.provider.copy(voice = intent.voice)) }
             is SettingsIntent.SetVerbosity -> change { it.copy(provider = it.provider.copy(verbosity = intent.verbosity)) }
             is SettingsIntent.SetGrant -> {
+                // Reading an app's screen is part of using it. Whoever turned that off for the app keeps it off.
+                if (intent.on && intent.grant == Grant.CONTROL && !store.grantStore.withdrawn(intent.packageName, Grant.SHARE_SCREEN)) {
+                    store.setGrant(intent.packageName, Grant.SHARE_SCREEN, true, permissions())
+                }
+                if (intent.grant == Grant.CONTROL) store.setGrant(intent.packageName, Grant.CONFIRMED, intent.on, permissions())
                 store.setGrant(intent.packageName, intent.grant, intent.on, permissions())
                 refreshApps()
                 refresh()

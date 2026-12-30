@@ -534,7 +534,8 @@ into that window, never the phone's. A run's token names the display, the window
 an app that was started again, moved or covered by a system screen ends the run.
 
 A device may not report those displays to an accessibility service. There, and on Android 10, `app_action` returns
-`UNSUPPORTED` with that reason (`ControlReasons.WINDOW_NOT_REPORTED`, `WINDOWS_NEED_ANDROID_11`).
+`UNSUPPORTED` with that reason (`ControlReasons.WINDOW_NOT_REPORTED`, `WINDOWS_NEED_ANDROID_11`). Once an app was seen in any window, the device does report them. An app that isn't
+to be seen then hasn't come up yet: it gets up to 12 s, and the model is told to try once more.
 
 **On, but not connected.** Android stops an app twice while it updates it, and its accessibility manager binds the service again in between. The second
 stop can end that binding, and Android then waits for the service for good: it is on in the settings, and nothing is connected. On the tablet that

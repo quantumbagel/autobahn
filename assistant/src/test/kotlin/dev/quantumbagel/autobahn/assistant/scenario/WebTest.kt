@@ -207,6 +207,7 @@ class WebTest {
     fun whereNoPageCanBeOpenedThereIsNoButtonAndTheModelKnowsWhy() = runTest {
         val r = web()
         r.opener.why = "Web pages can't be opened on the car display."
+        r.control.off = "Using apps is off."
         r.publish("https://a.example.test/", "Tram", "Opens.", null, (1..40).joinToString("\n") { "Stop $it is at number $it of the long Mill Street." })
         val (found, page) = r.ask("the tram?", search("tram"), read("the first one"))
         // All of it is there by touch and by the knob, too: a result is read where it is pressed, and then all of it is shown.
@@ -223,6 +224,10 @@ class WebTest {
         val request = model.requests.last()
         assertFalse("web_open" in request.tools.map { it.name })
         assertTrue(r.opener.why!! in request.system)
+        r.control.off = null
+        model.enqueue(say("ok"))
+        r.session.submit(UserInput.Typed("open example dot org in Surfer"))
+        assertFalse("the address can be typed in the browser, so nobody is told that it can't be opened", r.opener.why!! in model.requests.last().system)
         r.opener.why = null
         model.enqueue(say("ok"))
         assertEquals(TurnStatus.COMPLETED, r.session.submit(UserInput.Typed("thanks")).status)

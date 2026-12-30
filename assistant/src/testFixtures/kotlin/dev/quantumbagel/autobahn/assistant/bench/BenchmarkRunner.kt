@@ -399,6 +399,12 @@ class BenchmarkRunner(
                 *words.drop(1).map { if (it == "share") Grant.SHARE_SCREEN else Grant.CONTROL }.toTypedArray()
             )
 
+            // The person lets the assistant use an app and has turned off that it reads its screen.
+            "unshared" -> {
+                r.grant(line.rest, Grant.CONTROL, Grant.SHARE_SCREEN)
+                r.permissions.revoke(line.rest, Grant.SHARE_SCREEN)
+            }
+
             "uninstall" -> r.apps.uninstall(line.rest)
             "profile" -> r.profile = if (line.rest == "compact") DisplayProfiles.COMPACT else DisplayProfiles.WIDE_CAR
             "saved" -> {
@@ -491,6 +497,7 @@ class BenchmarkRunner(
                 r.own.comesBack = "To get it back, unplug the cable and plug it in again."
                 r.phone.around = PhoneSurroundings(onCar = true, soundLeavesPhone = true)
                 r.own.status = OwnStatus(true, "Your car is connected with a cable.")
+                r.opener.why = "A web page can't be opened on the car display."
             }
 
             "lost" -> r.own.status = OwnStatus(false, "No car is connected.", line.rest)

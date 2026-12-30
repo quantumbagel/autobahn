@@ -201,7 +201,7 @@ class AssistantHost(
     /** The person's timers, reminders and lists. */
     private val day: (() -> Day)? = null,
     /** Shows a web page in a browser window on the phone; null where there is no such window. */
-    private val openPage: (suspend (String) -> PageOpening)? = null,
+    private val openPage: (suspend (String, String?) -> PageOpening)? = null,
     /** Hears what happens while the person records it. */
     private val journal: Journal = Journal(),
 ) {
