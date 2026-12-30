@@ -44,7 +44,7 @@ object PlainResults {
             ResultStatus.EMPTY -> detail ?: "There was nothing to do for ${w.about}."
             ResultStatus.PARTIAL -> "Only part of ${w.about} worked.$more"
             ResultStatus.DUPLICATE -> "That was already done."
-            ResultStatus.DECLINED -> "The person said no to ${w.about}, so it was not done."
+            ResultStatus.DECLINED -> "The person did not agree to ${w.about}, so it was not done."
             ResultStatus.NOT_PERMITTED -> "The person has not allowed that app, so nothing was done there."
             ResultStatus.UNSUPPORTED -> "It isn't possible here: ${w.about}. The reason is on the screen."
             ResultStatus.UNAVAILABLE -> "It isn't available now: ${w.about}."

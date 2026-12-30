@@ -218,7 +218,7 @@ internal fun BoxScope.HomeNotificationBanner(
     BackHandler(enabled = answering && fromOptions) { stepBack() }
     EdgePage(
         slide, centerOpen, if (shownDetail == null) stringResource(R.string.home_banner_center) else detailTitle(shownDetail, answering),
-        still, closeCenter, back = if (shownDetail == null) null else ::stepBack, asks = centerOpen && answering, tag = "page_now",
+        still, closeCenter, back = if (shownDetail == null) null else ::stepBack, asks = (centerOpen && answering).takeIf { it }, tag = "page_now",
     ) {
         told?.let { ToldLine(it) { told = null } }
         // BannerActions scrolls by itself, here as in BannerPanel.

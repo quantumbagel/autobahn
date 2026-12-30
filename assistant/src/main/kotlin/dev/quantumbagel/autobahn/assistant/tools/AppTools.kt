@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
@@ -42,6 +43,7 @@ import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -117,11 +119,19 @@ class InstalledAppsTool(private val catalog: AppCatalogPort) : Tool {
             if (more == 0) "${items.size} installed apps."
             else "The first ${items.size} of ${found.size} installed apps, and $more more. Part of a name finds the others.",
             items = items, facts = if (more == 0) emptyMap() else mapOf("not_listed" to JsonPrimitive(more)), selectable = true,
+            card = Card("Apps", Card.Rows(apps.zip(items) { app, item -> Row(app.label, abilities(item).ifEmpty { null }, item.id) })),
         )
     }
 
+    private fun abilities(item: ResultItem): String =
+        (item.fields["can_do"] as JsonArray).mapNotNull { ABILITIES[(it as JsonPrimitive).content] }.joinToString(" \u00b7 ")
+
     private companion object {
         const val MOST = 40
+        val ABILITIES = mapOf(
+            "run_in_pane" to "Opens in a window", "mirror_only" to "Shows the phone's screen", "shortcut_only" to "Opens on its own",
+            "browse_media" to "Can be searched", "operate_ui" to "Can be used for you",
+        )
     }
 }
 
@@ -168,6 +178,7 @@ private suspend fun MediaCatalogPort.searched(
             "Nothing was found or checked: ${app.label} doesn't let me look. It can only be asked to play that by name, " +
                     "and then picks what it plays. Nothing was played.",
             items = listOf(item(response.item, app.packageName)),
+            card = card(listOf(response.item), app.label, response.retrievedAtMs, change),
             facts = facts + mapOf(
                 "by_name_only" to JsonPrimitive(true),
                 "searched_at_ms" to JsonPrimitive(response.retrievedAtMs),
@@ -196,6 +207,7 @@ private suspend fun MediaCatalogPort.searched(
                 items = items,
                 facts = facts + ("searched_at_ms" to JsonPrimitive(response.retrievedAtMs)),
                 selectable = true,
+                card = card(response.items, app.label, response.retrievedAtMs, change),
             )
         }
     }
@@ -231,6 +243,20 @@ class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
         return media.searched(this, app, args.string("query").orEmpty(), limit, ctx).second
     }
 }
+
+private fun MediaItem.kindWord(): String? = kind.takeIf { it != MediaKind.OTHER }?.name?.lowercase()
+
+/** What was found, and whether anything began to play meanwhile, as far as that could be seen. */
+private fun card(items: List<MediaItem>, app: String, atMs: Long, change: PlaybackChange) = Card(
+    "Media",
+    Card.Rows(items.map { Row(it.title, listOfNotNull(it.artist, it.kindWord()).joinToString(" \u00b7 ").ifEmpty { null }, it.id) }),
+    source = app, asOfMs = atMs,
+    note = when (change) {
+        PlaybackChange.UNCHANGED -> "Nothing started playing."
+        PlaybackChange.CHANGED -> "Playback changed."
+        PlaybackChange.UNVERIFIED -> "Couldn't check whether anything started playing."
+    },
+)
 
 private fun item(it: MediaItem, packageName: String) = ResultItem(
     id = it.id, kind = "$MEDIA${it.kind.name.lowercase()}",
@@ -481,7 +507,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         }
         return searched.copy(
             status = ResultStatus.NEEDS_CLARIFICATION, message = "Which one do you mean?",
-            items = among.map { item(it, app.packageName) }, clarification = among.map { Candidate(it.id, NamedMedia.label(it)) },
+            items = among.map { item(it, app.packageName) },
+            clarification = among.map { Candidate(it.id, NamedMedia.label(it), it.kindWord().takeIf { _ -> it.artist != null }) },
         )
     }
 

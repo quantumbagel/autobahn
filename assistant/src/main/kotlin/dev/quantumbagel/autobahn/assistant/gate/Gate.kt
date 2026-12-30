@@ -4,8 +4,10 @@ package dev.quantumbagel.autobahn.assistant.gate
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer.End
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
+import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
@@ -23,6 +25,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The two per-app grants. Both default to denied. */
 enum class Grant {
@@ -170,17 +174,19 @@ enum class GateStage {
 }
 
 sealed interface GateVerdict {
-    data object Pass : GateVerdict
+    /** [text]: the words of [Consequence.draft] the person said yes to. Null where there was no such question. */
+    data class Pass(val text: String? = null) : GateVerdict
 
     /**
      * [reason] is a sentence for people. For a driving block, [drivingCode] is `:vehicle`'s stable decision code
-     * (`driving_speed`): branch on that, never on the sentence.
+     * (`driving_speed`): branch on that, never on the sentence. [unanswered]: nobody said no, but nobody said yes in time either.
      */
     data class Blocked(
         val stage: GateStage,
         val status: ResultStatus,
         val reason: String,
         val drivingCode: String? = null,
+        val unanswered: Boolean = false,
     ) : GateVerdict
 }
 
@@ -215,8 +221,18 @@ class Gate(
     var pendingConfirmations: Int = 0
         private set
 
-    /** Where a spoken answer goes while a question waits. */
-    private var spoken: CompletableDeferred<ConfirmationAnswer>? = null
+    /** The question the person has before them, and where a spoken answer to it goes. */
+    private class Asked(val draft: OpenDraft?) {
+        val said = CompletableDeferred<ConfirmationAnswer>()
+    }
+
+    private var asked: Asked? = null
+
+    /** Questions come one at a time, in the order they came up. */
+    private val oneAtATime = Mutex()
+
+    /** What the question that waits now would send, if it is about a message. */
+    val draft: OpenDraft? get() = asked?.draft
 
     /** A yes that answers later steps of [kinds] in [app] too, in the same task and while [choices] are what they were. */
     private class Covered(val task: Long, val app: String, val kinds: Set<ConsequenceKind>, val choices: AskingChoices)
@@ -240,8 +256,11 @@ class Gate(
     }
 
     /** The person's spoken yes or no to the question that waits now. False when none does. */
-    fun answer(approved: Boolean): Boolean =
-        spoken?.complete(if (approved) ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED) == true
+    fun answer(approved: Boolean): Boolean = asked?.let {
+        it.said.complete(
+            if (approved) ConfirmationAnswer.APPROVED.copy(text = it.draft?.words?.value?.text) else ConfirmationAnswer.DECLINED,
+        )
+    } == true
 
     internal fun availability(tool: Tool): Availability =
         if (switches.enabled(tool.capability)) tool.availability() else {
@@ -269,7 +288,9 @@ class Gate(
             "Let the assistant search and control $name?"
         }
         val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && permissions.withdrawn(app, Grant.SHARE_SCREEN)
-        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)) {
+        val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
+        if (answer.end != End.APPROVED) {
+            if (answer.end != End.DECLINED) return refusal(notDone(answer))
             synchronized(refused) { refused += app }
             return refusal("You didn't allow that app. Nothing was done.")
         }
@@ -288,8 +309,9 @@ class Gate(
         val name = appName(app)
         val words = "Let the assistant read $name's screen? What it reads there goes to your AI provider."
         val withdrawn = permissions.withdrawn(app, Grant.SHARE_SCREEN)
-        if (!confirm(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)) {
-            synchronized(refused) { unshared += app }
+        val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
+        if (answer.end != End.APPROVED) {
+            if (answer.end == End.DECLINED) synchronized(refused) { unshared += app }
             return
         }
         try {
@@ -320,15 +342,28 @@ class Gate(
             assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
         }
         monitor.recheck()
+        var text: String? = null
         assessment.consequence?.let { consequence ->
-            if (!confirm(tool.name, consequence, task)) {
-                return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, "Not confirmed. Nothing was done.")
+            val answer = ask(tool.name, consequence, task)
+            if (answer.end != End.APPROVED) {
+                return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, notDone(answer)).copy(unanswered = answer.end != End.DECLINED)
+            }
+            text = answer.text
+            if (text?.isBlank() == true) {
+                return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, "There was nothing left to send. Nothing was done.")
             }
             // Approval cannot override a switch or grant revoked while the question was on screen.
             unavailable(tool)?.let { return it }
             notAllowed(assessment)?.let { return refusal("You stopped allowing that app. Nothing was done.") }
         }
-        return GateVerdict.Pass
+        return GateVerdict.Pass(text)
+    }
+
+    /** What came of a question nobody said yes to. Only a no is a no. */
+    private fun notDone(answer: ConfirmationAnswer): String = when (answer.end) {
+        End.TIMED_OUT -> "You didn't answer in time. Nothing was done."
+        End.LOCKED -> "Your phone was locked before you answered. Nothing was done."
+        End.APPROVED, End.DECLINED -> "Not confirmed. Nothing was done."
     }
 
     /** What the person wants to be asked about now. What can't be read, and a locked phone unless they said so, asks. */
@@ -337,17 +372,23 @@ class Gate(
         return if (chosen.whileLocked || !lock.locked()) chosen else AskingChoices()
     }
 
-    /**
-     * True without a question where the person wants none about this. Otherwise asks through the confirmation port and counts
-     * it; a spoken answer ([answer]) counts as much as a touch, and the first of the two is it. Cancellation propagates (Stop
-     * and End dismiss the sheet).
-     */
+    /** [ask], for a tool or a command that asks by itself. */
     suspend fun confirm(toolName: String, wanted: Consequence, task: Long): Boolean {
+        require(wanted.draft == null) { "a draft belongs in the assessment, or what the person changed in it would be lost" }
+        return ask(toolName, wanted, task).end == End.APPROVED
+    }
+
+    /**
+     * A yes without a question where the person wants none about this. Otherwise asks through the confirmation port and counts
+     * it; a spoken answer ([answer]) counts as much as a touch, and the first of the two is it. A question that comes up while
+     * another one waits is asked after it. Cancellation propagates (Stop and End dismiss the sheet).
+     */
+    private suspend fun ask(toolName: String, wanted: Consequence, task: Long): ConfirmationAnswer {
         val choices = choices()
         val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)
-        if (!anyway && !open(wanted.kind)) return true
+        if (!anyway && !open(wanted.kind)) return ConfirmationAnswer.APPROVED
         val once = wanted.app != null && !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK
         val consequence = if (!once) wanted else wanted.copy(
             whatWillHappen = wanted.whatWillHappen +
@@ -356,32 +397,42 @@ class Gate(
         )
         metrics.confirmationAsked(consequence.kind)
         pendingConfirmations++
-        val said = CompletableDeferred<ConfirmationAnswer>()
-        spoken = said
         val answer = try {
-            onQuestion(consequence)
-            coroutineScope {
-                val shown = async(start = CoroutineStart.UNDISPATCHED) {
-                    confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen))
-                }
-                select<ConfirmationAnswer> {
-                    shown.onAwait { it }
-                    said.onAwait { it }
-                }.also { shown.cancel() }
-            }
+            oneAtATime.withLock { put(toolName, consequence) }
         } finally {
             pendingConfirmations--
-            if (spoken === said) spoken = null
-            onQuestion(null)
         }
-        if (answer != ConfirmationAnswer.APPROVED) {
+        if (answer.end != End.APPROVED) {
             metrics.count(Counter.CONFIRMATIONS_DECLINED)
-            return false
+            return answer
         }
         if (consequence.app != null && consequence.covers.isNotEmpty()) {
             covered = covered.filter { it.task == task } + Covered(task, consequence.app, consequence.covers, choices)
         }
-        return true
+        return answer
+    }
+
+    /** Puts [consequence] before the person and returns what came of it, with the draft's words as they are at a yes. */
+    private suspend fun put(toolName: String, consequence: Consequence): ConfirmationAnswer {
+        val draft = consequence.draft?.let { OpenDraft(it.name, it.how, it.text) }
+        val question = Asked(draft)
+        asked = question
+        try {
+            onQuestion(consequence)
+            val answer = coroutineScope {
+                val shown = async(start = CoroutineStart.UNDISPATCHED) {
+                    confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen, draft))
+                }
+                select<ConfirmationAnswer> {
+                    shown.onAwait { it }
+                    question.said.onAwait { it }
+                }.also { shown.cancel() }
+            }
+            return if (draft == null) answer else answer.copy(text = answer.text ?: draft.words.value.text)
+        } finally {
+            asked = null
+            onQuestion(null)
+        }
     }
 
     private fun blocked(

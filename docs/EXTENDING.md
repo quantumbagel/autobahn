@@ -102,12 +102,33 @@ about, or says in `noConsequenceBecause` why this call has none; the gate refuse
 to `:core` as `EditRequest`s with the call's request id, so `:core` runs its own checks and never applies a call twice. Treat
 outside text as untrusted data: declare it in `outsideFields` or put it in `dataFacts`, never in instructions.
 
+**Give the result a card** if there is something to look at (`ToolResult.card`, in `tool/Card.kt`). Choose a shape, and phone and
+car draw it without knowing your tool:
+
+| Shape | For | Example |
+| --- | --- | --- |
+| `Card.Rows` | search results, a shopping list (`done`), a day's events, the ways to reach a person (each with an `action`) | the built-in searches |
+| `Card.Facts` | one large value with smaller ones: weather, an arrival, a car reading. Two large ones with labels are a score. `Fact.endsAtMs` is a timer that counts down by itself | `TimerTool` |
+| `Card.Text` | an article or an answer: the headline is the `title` | |
+
+Set `source` and `asOfMs` for what Autobahn didn't find out itself. Set `about` for a thing that changes, so a newer card replaces the
+old one. A `CardAction` is a button that calls a tool of yours: Open, Stop, Call. It goes through the gate and skips the model. Nothing in a
+card is sent to the provider, so whatever the model needs has to be in `items` or `facts` too. Without a card, `selectable` items are
+shown as a plain list.
+
+**To send a message,** put a `Draft` in the consequence and read the text from your argument, as `SendNoteTool` does. The user can
+change it before they say yes, and your argument then has their text. Return it in a field from `outsideFields`, so the
+model knows what was really sent. To ask which person was meant, return `NEEDS_CLARIFICATION` with a `Candidate.detail` for each,
+such as the number.
+
 **Tests.** `ExtensibilityTest` in `:assistant` registers `TripCostTool`, an example that lives only in the test sources,
 without editing `AssistantSession` or `PromptBuilder`:
 
 - `aNewToolReachesTheDeclarationsAndAConversation` runs a scripted conversation. It checks that the person's words bring the tool
   into the provider's declarations through its own group, and that it returns a structured result.
 - `aNewToolThatIsOffIsNotDeclaredAndTheModelIsToldWhy` checks that its reason reaches the model instead of its declaration.
+- `aMessageGoesOutExactlyAsThePersonLastSawItHoweverTheyChangedIt` and `aButtonOnACardRunsItsToolWithoutTheModelWhichReadsOfItLater`
+  use the examples in `examples/NoteTools.kt`.
 - `twoToolsCannotShareAName` checks uniqueness.
 
 Run the library tests with `./gradlew :core:test :vehicle:test :assistant:test`.

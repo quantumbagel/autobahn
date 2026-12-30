@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
+import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.talk.AssistantHost
@@ -88,7 +89,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     val context = LocalContext.current
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room()).semantics { testTagsAsResourceId = true }) {
         EdgePage(
-            slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, asks = state.confirmation != null, tag = TAG_TALK_PANEL,
+            slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, asks = state.confirmation?.id, tag = TAG_TALK_PANEL,
         ) {
             val fill = Modifier.weight(1f)
             if (car) CompactTalkSurface(state, a::onTalkIntent, fill, onClose = a::closeTalk, carMicrophone = carMicrophone)
@@ -105,14 +106,16 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
 
 /**
  * Whether Talk has something that needs eyes or an answer. What it was asked to do can be seen to happen, so a short word about that
- * doesn't count.
+ * doesn't count. That nothing happened can't be seen, so it does.
  */
 internal fun toRead(s: TalkUiState): Boolean {
     if (s.availability != TalkAvailability.READY || s.confirmation != null || s.clarification != null || s.failure != null) return true
     if (s.micProblem != null || s.notice != null || s.recordedSteps != null) return true
     val said = s.entries.drop(s.entries.indexOfLast { it is ConversationEntry.You } + 1)
-    return said.any { it is ConversationEntry.Results } ||
-            said.filterIsInstance<ConversationEntry.Reply>().any { it.text.isNotBlank() && !it.streaming && (it.report.isEmpty() || it.text.length > SHORT) }
+    return said.any { it is ConversationEntry.Shown } ||
+            said.filterIsInstance<ConversationEntry.Reply>().any {
+                it.text.isNotBlank() && !it.streaming && (it.report.isEmpty() || it.text.length > SHORT || it.status == TurnStatus.NOT_DONE)
+            }
 }
 
 private const val SHORT = 80

@@ -7,21 +7,26 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
-import dev.quantumbagel.autobahn.assistant.port.PlaybackChange
+import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
-import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.Card
+import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
-import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonArray
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Whether Talk can be used at all. */
@@ -34,28 +39,17 @@ enum class TalkAvailability {
     READY,
 }
 
-enum class ResultKind { PLACES, WEB, MEDIA, APPS, OTHER }
-
-data class ResultRow(
-    val itemId: String,
-    val title: String,
-    val detail: String?,
-    val sourceUrl: String?,
-    val selected: Boolean,
-)
-
-/** One structured result as a tappable list. [verified] false shows an explicit "could not be verified" marker. */
-data class ResultGroup(
+/**
+ * The card of one result ([Card]), with what the screen adds: the row that was chosen, and whether a press chooses one.
+ * [verified] false shows an explicit "could not be verified" marker.
+ */
+data class ShownCard(
     val resultId: String,
-    val tool: String,
-    val kind: ResultKind,
-    val retrievedAtMs: Long,
+    val card: Card,
     val verified: Boolean,
     val unverifiedReason: String?,
-    val rows: List<ResultRow>,
-    val service: String?,
-    /** Media search only: what the before/after playback observations can say; `UNVERIFIED` when either was unknown. */
-    val playback: PlaybackChange? = null,
+    val choosable: Boolean,
+    val chosen: String? = null,
 )
 
 sealed interface ConversationEntry {
@@ -76,13 +70,16 @@ sealed interface ConversationEntry {
         val failure: TurnFailure? = null,
     ) : ConversationEntry
 
-    data class Results(override val id: Long, val group: ResultGroup) : ConversationEntry
+    data class Shown(override val id: Long, val shown: ShownCard) : ConversationEntry
 }
 
 /** [tool] is what asks: a workflow is saved and forgotten under kinds that other tools use for other things. */
 data class ConfirmationUi(
-    val id: Long, val kind: ConsequenceKind, val whatWillHappen: String, val tool: String = "",
+    val id: Long, val kind: ConsequenceKind, val whatWillHappen: String, val tool: String = "", val draft: DraftUi? = null,
 )
+
+/** The message a question is about: who gets it, and all of its words as they are now. */
+data class DraftUi(val name: String, val how: String, val words: OpenDraft.Words)
 
 data class ClarificationUi(val question: String, val candidates: List<Candidate>)
 
@@ -146,8 +143,7 @@ data class TalkUiState(
     val recordedSteps: Int? = null,
 ) {
     val selection: Pair<String, String>?
-        get() = entries.asSequence().filterIsInstance<ConversationEntry.Results>()
-            .flatMap { e -> e.group.rows.filter { it.selected }.map { e.group.resultId to it.itemId } }.firstOrNull()
+        get() = entries.firstNotNullOfOrNull { e -> (e as? ConversationEntry.Shown)?.shown?.let { s -> s.chosen?.let { s.resultId to it } } }
 }
 
 sealed interface TalkIntent {
@@ -164,7 +160,8 @@ sealed interface TalkIntent {
 
     /**
      * The Talk surface was closed (its Close control, Back on the phone or the car): exactly Stop. The task is
-     * cancelled, a spoken reply stops, capture is released, the conversation stays for the next time Talk opens.
+     * cancelled, a spoken reply stops, capture is released, the conversation stays for the next time Talk opens. Only a
+     * question that waits is not answered by it: it stays too, for as long as it would have waited.
      */
     data object Close : TalkIntent
 
@@ -178,7 +175,17 @@ sealed interface TalkIntent {
 
     data class TapResult(val resultId: String, val itemId: String) : TalkIntent
 
-    data class Answer(val confirmationId: Long, val approved: Boolean) : TalkIntent
+    /** [text]: the message as it stood on the screen where this was pressed. */
+    data class Answer(val confirmationId: Long, val approved: Boolean, val text: String? = null) : TalkIntent
+
+    /** The message a question is about, typed over. */
+    data class Edit(val confirmationId: Long, val text: String) : TalkIntent
+
+    /** Change, where nothing can be typed: the next thing said is the new text, or what to change in it. */
+    data object Reword : TalkIntent
+
+    /** A button on a card. */
+    data class Press(val action: CardAction) : TalkIntent
 
     data class Pick(val candidate: Candidate) : TalkIntent
 
@@ -250,9 +257,12 @@ object TalkReducer {
             navigation = outcome.executions.lastNotNullOrNull { navigationShown(it.result) },
             failure = outcome.failure,
         )
-        val groups = outcome.executions.mapNotNull { e -> group(e.result) }
-            .map { ConversationEntry.Results(next++, it) }
-        val entries = base + reply + groups
+        val cards = outcome.executions.mapNotNull { shown(it.result) }
+        // One about the same thing is out of date, in this turn as well.
+        val kept = cards.filterIndexed { i, c -> c.card.about == null || cards.drop(i + 1).none { it.card.about == c.card.about } }
+        val current = kept.mapNotNull { it.card.about }.toSet()
+        val entries = base.filterNot { it is ConversationEntry.Shown && it.shown.card.about in current } + reply +
+                kept.map { ConversationEntry.Shown(next++, it) }
         return bounded(
             select(
                 s.copy(
@@ -272,13 +282,8 @@ object TalkReducer {
         val item = selection as? Selection.Item
         return s.copy(
             entries = s.entries.map { e ->
-                if (e !is ConversationEntry.Results) e else e.copy(
-                    group = e.group.copy(
-                        rows = e.group.rows.map { r ->
-                            r.copy(selected = item != null && item.resultId == e.group.resultId && item.itemId == r.itemId)
-                        },
-                    ),
-                )
+                if (e !is ConversationEntry.Shown) e
+                else e.copy(shown = e.shown.copy(chosen = item?.takeIf { it.resultId == e.shown.resultId }?.itemId))
             },
         )
     }
@@ -304,99 +309,85 @@ object TalkReducer {
             ?.takeIf { it != NavigationShown.UNSPECIFIED }
     }
 
-    /**
-     * A media search's `playback_change` fact. Anything missing or unreadable is `UNVERIFIED`: the UI must never say
-     * "unchanged" without two real observations.
-     */
-    fun playbackChange(r: ToolResult): PlaybackChange {
-        val wire = (r.facts["playback_change"] as? JsonPrimitive)?.content
-        return PlaybackChange.entries.firstOrNull { it.name.equals(wire, ignoreCase = true) }
-            ?: PlaybackChange.UNVERIFIED
-    }
-
     private inline fun <T, R : Any> List<T>.lastNotNullOrNull(f: (T) -> R?): R? = asReversed().firstNotNullOfOrNull(f)
 
-    fun group(r: ToolResult): ResultGroup? {
-        if (!r.selectable || r.items.isEmpty()) return null
-        val kind = when (r.tool) {
-            "places_search" -> ResultKind.PLACES
-            "web_search" -> ResultKind.WEB
-            "media_search", "media_control" -> ResultKind.MEDIA
-            "installed_apps" -> ResultKind.APPS
-            else -> ResultKind.OTHER
-        }
-        return ResultGroup(
-            r.resultId, r.tool, kind, r.retrievedAtMs, r.verified, r.unverifiedReason,
-            r.items.map { row(it, kind, r) }, (r.dataFacts["service"] as? JsonPrimitive)?.content,
-            playback = if (kind == ResultKind.MEDIA) playbackChange(r) else null,
-        )
-    }
-
-    private fun field(item: ResultItem, name: String): String? =
-        (item.fields[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-
-    private fun row(item: ResultItem, kind: ResultKind, r: ToolResult): ResultRow {
-        val detail = when (kind) {
-            ResultKind.PLACES -> listOfNotNull(
-                field(item, "address"),
-                field(item, "closes_at")?.let { c -> field(item, "opens_at")?.let { o -> "$o-$c" } ?: c },
-                field(item, "open_on_day")?.takeIf { it == "unknown" }?.let { "hours unknown" },
-            ).joinToString(" \u00b7 ").ifEmpty { null }
-
-            ResultKind.WEB -> field(item, "snippet")
-            ResultKind.MEDIA -> listOfNotNull(field(item, "artist"), field(item, "media_kind")).joinToString(" \u00b7 ")
-                .ifEmpty { null }
-
-            ResultKind.APPS -> (item.fields["can_do"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
-                ?.joinToString(", ")?.replace('_', ' ')
-
-            ResultKind.OTHER -> null
-        }
-        val source = field(item, "source") ?: field(item, "url")
-        ?: r.sources.firstOrNull { s -> s.title == ReferenceResolver.label(item) }?.url
-        return ResultRow(item.id, ReferenceResolver.label(item), detail, source, false)
-    }
+    private fun shown(r: ToolResult): ShownCard? =
+        r.shown?.let { ShownCard(r.resultId, it, r.verified, r.unverifiedReason, choosable = r.selectable) }
 }
 
 /**
- * [ConfirmationPort] as a dialog: [confirm] publishes the request through [onChange] and waits for [answer].
- * Dismissing (back, outside tap) is "No"; no answer within [timeoutMs] is a timeout, which the gate also treats as no.
- * Stop and End cancel the waiting call, which closes the dialog.
+ * [ConfirmationPort] as a question in Talk: [confirm] publishes the request through [onChange] and waits for [answer]. No answer
+ * within [timeoutMs] is a timeout, which the gate also treats as no; the time starts again when the person comes back to the
+ * question ([seen]) or changes its message. Closing Talk or losing sight of it is no answer. Stop and End cancel the waiting call,
+ * which takes the question away.
+ *
+ * @param lost where it was asked it can't be answered now: that phone is locked. A question ends when this becomes so.
  */
 class UiConfirmationPort(
     private val timeoutMs: Long = 60_000,
+    private val lost: () -> Boolean = { false },
     private val onChange: (ConfirmationUi?) -> Unit,
 ) : ConfirmationPort {
+    private class Waiting(val id: Long, val request: ConfirmationRequest) {
+        val answer = CompletableDeferred<ConfirmationAnswer>()
+        val seen = MutableStateFlow(0)
+
+        fun ui() = ConfirmationUi(
+            id, request.kind, request.whatWillHappen, request.tool, request.draft?.let { DraftUi(it.name, it.how, it.words.value) },
+        )
+    }
+
     private var ids = 0L
-    private var pending: Pair<ConfirmationUi, CompletableDeferred<ConfirmationAnswer>>? = null
+    private var pending: Waiting? = null
 
-    val showing: ConfirmationUi? get() = pending?.first
-
-    override suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer {
-        val deferred = CompletableDeferred<ConfirmationAnswer>()
-        val ui = ConfirmationUi(++ids, request.kind, request.whatWillHappen, request.tool)
-        pending?.second?.complete(ConfirmationAnswer.DECLINED)
-        pending = ui to deferred
-        onChange(ui)
+    override suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer = coroutineScope {
+        val waiting = Waiting(++ids, request)
+        pending = waiting
+        onChange(waiting.ui())
+        val limit = launch {
+            val touched = request.draft?.let { d -> combine(waiting.seen, d.words) { seen, words -> seen to words } } ?: waiting.seen
+            touched.collectLatest {
+                delay(timeoutMs)
+                waiting.answer.complete(ConfirmationAnswer.TIMED_OUT)
+            }
+        }
+        val words = request.draft?.let { d -> launch { d.words.collect { onChange(waiting.ui()) } } }
+        val lock = if (lost()) null else launch {
+            while (!lost()) delay(LOOK_MS)
+            waiting.answer.complete(ConfirmationAnswer.LOCKED)
+        }
         try {
-            return withTimeoutOrNull(timeoutMs) { deferred.await() } ?: ConfirmationAnswer.TIMED_OUT
+            waiting.answer.await()
         } finally {
-            if (pending?.first?.id == ui.id) {
+            listOfNotNull(limit, words, lock).forEach { it.cancel() }
+            if (pending === waiting) {
                 pending = null
                 onChange(null)
             }
         }
     }
 
-    /** A question that can no longer be seen (Talk closed or off screen) is answered No at once. */
-    fun declinePending() {
-        pending?.second?.complete(ConfirmationAnswer.DECLINED)
+    /** The person came back to the question that waits. */
+    fun seen() {
+        pending?.seen?.update { it + 1 }
     }
 
-    /** The person's answer. Anything but an explicit yes is a no. */
-    fun answer(id: Long, approved: Boolean) {
-        val p = pending ?: return
-        if (p.first.id != id) return
-        p.second.complete(if (approved) ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED)
+    fun typed(id: Long, text: String) {
+        pending?.takeIf { it.id == id }?.request?.draft?.typed(text)
+    }
+
+    /** The person's answer. Anything but an explicit yes is a no. [text]: the message as they saw it when they pressed. */
+    fun answer(id: Long, approved: Boolean, text: String? = null) {
+        val p = pending?.takeIf { it.id == id } ?: return
+        p.answer.complete(if (approved) ConfirmationAnswer.APPROVED.copy(text = text) else ConfirmationAnswer.DECLINED)
+    }
+
+    /** Stop and End: No to the question on the screen, whoever asks it. A turn is over by them anyway, but not what no turn does. */
+    fun decline() {
+        pending?.answer?.complete(ConfirmationAnswer.DECLINED)
+    }
+
+    private companion object {
+        const val LOOK_MS = 1_000L
     }
 }

@@ -22,7 +22,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history. |
 | `session` | `ToolScope` | [Which tools a request declares](#which-tools-a-request-declares). |
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
-| `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Assessment`, `RefKind` | The tool contract and structured results. |
+| `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Card`, `Assessment`, `RefKind` | The tool contract, structured results and what they look like. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", "on the car", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
@@ -115,6 +115,16 @@ app can be operated at all. A yes is the grant itself; it is saved and shown in 
 covers sharing that app's screen with the provider, and the question says so. If an app was allowed without its screen,
 say to search its library, `app_action` asks once more when it needs to read the screen. A no at that point only leaves
 the screen text out. A no, or a grant revoked mid-conversation, holds until the conversation ends.
+
+**One question at a time.** A question that comes up while another one waits is asked after it, and each answer is for the one on
+screen. A question nobody answered in time, or whose phone was locked meanwhile, ends as `DECLINED` with a message that says which
+of the two it was. Only a real no is remembered as one for an app that wasn't allowed.
+
+**Messages.** A `Consequence` can carry a `Draft`: a name, the number or app, and the text. The user can change the text until
+they say yes. The tool declares which argument the text came from (`Draft.param`), and the session runs the call with the text as
+it was last shown, so a tool can't send another one. By voice, `SpokenDraft` matches a yes or no, "change ten to fifteen", "add…",
+"remove…", "say…" and "change it", after which the next thing said is the whole new text. After each change it asks again. Those
+commands are matched in English; a new text can be in any language. The question names who gets it and reads the text if it is short.
 
 **Spoken answers.** `SpokenAnswer` matches the whole utterance in code as yes, no or neither. On neither, the question
 stays open and says so. The answer never becomes a message to the model. If the turn was spoken, the question is read
@@ -421,7 +431,7 @@ knew without a tool isn't said in such a turn.
 
 | Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app-action run) |
 | --- | --- | --- | --- | --- |
-| **Stop** (`stop`; the app's Close and Back are Stop) | released | cancelled at once; a queued turn never starts; the reply stops | kept | selection and clarification kept; confirmation dismissed; run ended |
+| **Stop** (`stop`; the app's Close and Back are Stop, unless a question waits: `leaveQuestion`) | released | cancelled at once; a queued turn never starts; the reply stops | kept | selection and clarification kept; confirmation dismissed; run ended |
 | **Talk closes by itself** (`rest`; what was asked is done) | released; opens only with a new Talk | nothing runs; if something does after all, as Stop | kept | as Stop, but the last request's steps and a recording are kept |
 | **End** (`end`) | released | as Stop | cleared | cleared; confirmation dismissed; run ended |
 | **Disconnect** (`onDisconnect`) | released | as Stop | kept | kept; confirmation dismissed; run ended |

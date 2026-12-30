@@ -40,6 +40,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -287,6 +288,7 @@ class ConversationTest {
         val unclear = ask("play Hello in Tunes", play("Hello"))
         assertEquals(TurnStatus.CLARIFICATION, unclear.status)
         assertEquals(listOf("Hello, Adele", "Hello, Lionel Richie"), unclear.clarification!!.candidates.map { it.label })
+        assertNull("the choices are what is shown, not a list beside them", unclear.exec("media_control").result.shown)
         assertEquals("nothing plays by a guess", played, r.media.controlCalls.size)
         ask("Hello, Lionel Richie", play("hello:Lionel Richie"), say("ok"))
         assertEquals("hello:Lionel Richie", r.media.controlCalls.last().third)

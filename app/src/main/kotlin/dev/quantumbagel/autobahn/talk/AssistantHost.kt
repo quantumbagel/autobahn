@@ -180,6 +180,10 @@ class AssistantHost(
     /** Show shortcuts without forcing the runtime to start on the UI thread. */
     val enabled: StateFlow<Boolean> = talkEnabled.asStateFlow()
 
+    /** Talk has a question that nobody answered yet, also while it is closed. As [enabled], it starts nothing. */
+    val questionWaits: StateFlow<Boolean> get() = waits
+    private val waits = MutableStateFlow(false)
+
     val automations: StateFlow<AutomationsUi> = automationsUi.asStateFlow()
 
     private val watcher = TileOutcomeWatcher { editor, id, panes -> controller.awaitAppPanes(editor, id, panes) }
@@ -265,11 +269,11 @@ class AssistantHost(
         }
     }
 
-    private fun askFrom(display: TalkSurfaceKind) {
-        if (asked == display) return
-        asked = display
-        runtime.onDisplayChanged(tapped[display])
-    }
+    /** What is asked next is about [display]. Not [always]: unless a question waits, which stays about the display it came up on. */
+    private fun askFrom(display: TalkSurfaceKind, always: Boolean = true) =
+        runtime.onDisplayChanged({ tapped[display] }) { questionWaits ->
+            (asked != display && (always || !questionWaits)).also { if (it) asked = display }
+        }
 
     // The hosting mode of an open_app action is chosen when it runs, by the edit pipeline's capability check.
     private fun executorOn(display: TalkSurfaceKind) = LiveHostingExecutor(
@@ -400,6 +404,10 @@ class AssistantHost(
             player = player,
             ringing = ringing,
             phoneLock = lockOn { asked },
+            // The phone's own screen. A question asked in the car stays there, also where apps don't show behind the lock.
+            questionLost = {
+                asked == TalkSurfaceKind.PHONE && opened.value != TalkSurfaceKind.CAR && phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
+            },
             unreadable = ReadingSupport.NEVER,
         ),
     )
@@ -430,6 +438,9 @@ class AssistantHost(
     fun start() {
         editorScope.launchKept {
             runtime.settings.collectKept { talkEnabled.value = it.settings.enabled }
+        }
+        editorScope.launchKept {
+            runtime.talk.collectKept { waits.value = it.confirmation != null }
         }
         editorScope.launchKept {
             // Link loss is a microphone safeguard, not a driving preference.
@@ -499,13 +510,19 @@ class AssistantHost(
     /** Rail Talk, the car's voice key, or the Talk sheet: opens Talk on [surface] and starts listening if it can. */
     fun openTalk(surface: TalkSurfaceKind) {
         opened.value = surface
-        askFrom(surface)
+        follow()
         runtime.onTalkIntent(TalkIntent.Talk)
+    }
+
+    /** What is asked next is about the display Talk is open on. A question that waits can be answered on either. */
+    private fun follow() {
+        opened.value?.let { askFrom(it, always = false) }
     }
 
     /**
      * The way Talk is closed: its Close control, Back on the phone, the car's Back key, the car surface going away.
-     * Close is Stop: the running turn is cancelled, a spoken reply stops, capture is released, the conversation stays.
+     * Close is Stop: the running turn is cancelled, a spoken reply stops, capture is released, the conversation stays. A
+     * question that waits stays too, and is there again when Talk is opened on either display.
      * Talk is marked closed first, so from then on nothing can open the microphone ([captureAllowed]).
      */
     fun closeTalk() {
@@ -540,7 +557,11 @@ class AssistantHost(
     /** Capture may open only while Talk is open on a surface that is on screen, so its indicator can be seen. */
     private fun captureAllowed(): Boolean = opened.value?.let { (onScreen.value[it] ?: 0) > 0 } == true
 
-    fun onTalkIntent(intent: TalkIntent) = runtime.onTalkIntent(intent)
+    fun onTalkIntent(intent: TalkIntent) {
+        // The first request after a question that was answered on the other display.
+        if (intent == TalkIntent.Talk || intent is TalkIntent.Send || intent is TalkIntent.Pick || intent is TalkIntent.Press) follow()
+        runtime.onTalkIntent(intent)
+    }
 
     /** Something else of the app's listens or speaks next: returns once Talk does neither ([AssistantRuntime.quiet]). */
     suspend fun quiet() = runtime.quiet()

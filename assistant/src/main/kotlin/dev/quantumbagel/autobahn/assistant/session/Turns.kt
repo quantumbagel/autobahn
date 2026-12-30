@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import kotlinx.serialization.json.JsonObject
@@ -20,6 +21,12 @@ sealed interface UserInput {
     }
 
     data class Typed(override val text: String) : UserInput {
+        override val mode: InputMode get() = InputMode.TYPED
+    }
+
+    /** A button of a card. [text] is what it says. */
+    data class Pressed(val action: CardAction) : UserInput {
+        override val text: String get() = action.label
         override val mode: InputMode get() = InputMode.TYPED
     }
 }
@@ -51,8 +58,8 @@ enum class TurnStatus {
 }
 
 /**
- * One tool call and what came of it. [blockedAt] is the gate stage that stopped it, if one did. [definition] is the tool
- * itself; null when there is none of that name.
+ * One tool call and what came of it. [blockedAt] is the gate stage that stopped it, if one did; [unanswered]: for want of an
+ * answer. [definition] is the tool itself; null when there is none of that name.
  */
 data class ToolExecution(
     val callId: String,
@@ -61,6 +68,7 @@ data class ToolExecution(
     val result: ToolResult,
     val blockedAt: GateStage? = null,
     val definition: Tool? = null,
+    val unanswered: Boolean = false,
 )
 
 /** Why a turn's provider request failed ([TurnStatus.PROVIDER_FAILED], [TurnStatus.TIMED_OUT]). */

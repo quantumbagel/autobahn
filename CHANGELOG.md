@@ -76,6 +76,11 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **When to ask,** in Settings, Assistant. Choose what the assistant asks you before it does it: everything, only what can't be undone, or
   nothing, and each kind of action by itself. Nothing changes until you choose. It always asks before spending money, and before it sends
   words you didn't say.
+- A question from the assistant no longer gets lost when you close Talk, turn the phone or switch apps. It waits up to a minute and is there
+  again when you open Talk, on the phone or in the car. If nobody answers, or the phone is locked or the car disconnects first, Talk says
+  that nothing was done. Two questions at once are asked one after the other.
+- Talk's results say where they come from and when that was, in the car too. Names and buttons are no longer cut off with large text.
+- With the knob, you can read long answers in Talk to the end.
 - The assistant asks before it forgets something you had it remember, and says when something new would replace it. It also asks before it
   types over text you have already written in an app.
 - If one part of what you ask is refused or turned off, the assistant still tells you the rest. "What's on my screen, and search the web

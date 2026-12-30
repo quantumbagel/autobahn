@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
+import dev.quantumbagel.autobahn.assistant.tool.Consequence
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.gate.Gate
+import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
+import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.examples.SendNoteTool
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
@@ -213,6 +219,50 @@ class RecoveryTest {
         r.session.onDisconnect()
         assertEquals(TurnStatus.DISCONNECTED, turn.await().status)
         assertEquals(1L, r.metrics.snapshot().cancelled(CancelCause.DISCONNECT))
+    }
+
+    @Test
+    fun aQuestionNobodyAnsweredSaysWhyNothingWasDone() = runTest {
+        val note = step(call("send_note", "to" to "Sam", "text" to "On my way"))
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.TIMED_OUT, ConfirmationAnswer.LOCKED)
+        val r = rig(
+            provider = ScriptedProvider(listOf(note, say("Sent!"), note, say("Sent!"), note)), confirmations = confirmations,
+            extraTools = listOf(SendNoteTool()),
+        )
+        suspend fun ask() = r.session.submit(UserInput.Typed("tell Sam I'm coming")).reply
+        assertEquals("You didn't answer in time. Nothing was done.", ask())
+        assertEquals("unlike after a no", TurnStatus.NOT_DONE, r.session.lastOutcome!!.status)
+        assertEquals("Your phone was locked before you answered. Nothing was done.", ask())
+        confirmations.hold = true
+        val cut = async { ask() }
+        settle(100)
+        r.session.onDisconnect()
+        assertEquals("You hadn't answered yet, so that wasn't done.", cut.await())
+    }
+
+    @Test
+    fun aSecondQuestionWaitsForTheFirstAndEachYesIsForItsOwn() = runTest {
+        val confirmations = ScriptedConfirmations().apply { hold = true }
+        val r = rig(confirmations = confirmations)
+        val gate = Gate(CapabilitySwitch.ALL_ON, r.permissions, r.monitor, confirmations, r.metrics)
+        suspend fun ask(words: String, task: Long) = gate.confirm("test", Consequence(ConsequenceKind.PLACE_CALL, words), task)
+        fun shown() = confirmations.asked.map { it.whatWillHappen }
+        val first = async { ask("Call Sam.", 1) }
+        val second = async { ask("Call Ada.", 2) }
+        val third = async { ask("Call Kim.", 3) }
+        runCurrent()
+        assertEquals(listOf("Call Sam."), shown())
+        assertEquals(3, gate.pendingConfirmations)
+        gate.answer(true)
+        runCurrent()
+        assertTrue(first.await())
+        assertEquals("still open", listOf("Call Sam.", "Call Ada."), shown())
+        second.cancel()
+        runCurrent()
+        assertEquals("one that was given up lets the next one come", "Call Kim.", shown().last())
+        gate.answer(false)
+        assertFalse(third.await())
+        assertEquals(0, gate.pendingConfirmations)
     }
 
     @Test

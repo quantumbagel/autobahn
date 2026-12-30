@@ -88,10 +88,6 @@
     <!-- Results -->
     <string name="assistant_results_places">Places</string>
     <string name="assistant_results_web">Web</string>
-    <string name="assistant_results_media">Media</string>
-    <string name="assistant_results_apps">Apps</string>
-    <string name="assistant_results_other">Results</string>
-    <string name="assistant_retrieved">Found at %1$s</string>
     <string name="assistant_unverified">Not verified: %1$s</string>
     <string name="assistant_unverified_plain">Not verified</string>
     <string name="assistant_source">From %1$s</string>
@@ -101,9 +97,6 @@
     <string name="assistant_nav_shown_in_pane">Navigation is open in a window.</string>
     <string name="assistant_nav_place_only">Showing the place on a map. No route started.</string>
     <string name="assistant_nav_unspecified">Sent to your navigation app.</string>
-    <string name="assistant_playback_unchanged">Nothing started playing.</string>
-    <string name="assistant_playback_changed">Playback changed.</string>
-    <string name="assistant_playback_unverified">Couldn\'t check whether anything started playing.</string>
 
     <!-- Confirmation: No, and the affirmative (a verb where the kind says exactly what happens) -->
     <string name="assistant_confirm_yes">Yes</string>

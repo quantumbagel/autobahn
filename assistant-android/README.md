@@ -300,8 +300,10 @@ and is written through `:vehicle`'s `StoreFiles.replace` (fsync before the renam
 
 **`ConfirmationPort`: `ui.UiConfirmationPort` + the confirmation in both Talk panels.** States exactly what will happen,
 with No and the affirmative answer ("Yes" or the verb, `ui.confirmVerb`) side by side. The user answers by touch on the
-phone or car, or with Talk and a spoken yes or no. Closing Talk is No. After 60 s without an answer it times out as No,
-and neither a tool's nor the turn's bound cuts that wait short. Stop, Close and Talk going off screen answer No at once.
+phone or car, or with Talk and a spoken yes or no. After 60 s without an answer it times out as No, and neither a tool's nor
+the turn's bound cuts that wait short. The 60 s start again when the user opens Talk on the question or changes its message.
+Stop and End answer No at once. Closing Talk, or Talk going off screen, answers nothing: the question is there again when Talk
+is opened on either display. If the phone it was asked on is locked meanwhile (`AssistantDeps.questionLost`), it ends as not done.
 
 ## Search and places endpoint contracts
 
@@ -519,13 +521,13 @@ the Talk intents onto them. The app owns whether Talk is open and on screen and 
 
 | Event | Capture | Active work | History | Transient context |
 | --- | --- | --- | --- | --- |
-| `TalkIntent.Close` (the app's Close control, phone Back, car Back key) | released at once | cancelled; a spoken reply stops | kept | kept; a confirmation is dismissed |
+| `TalkIntent.Close` (the app's Close control, phone Back, car Back key) | released at once | cancelled; a spoken reply stops. A turn that waits for an answer goes on waiting, in silence | kept | kept, with a waiting confirmation |
 | `TalkIntent.Rest` (Talk closes by itself: nothing is left to do, say or read) | stays closed | nothing runs; if something does after all, as Close | kept | kept, with the last request's steps and a recording |
 | `TalkIntent.Stop` | released | cancelled; a spoken reply stops | kept | kept; a confirmation is dismissed |
 | `TalkIntent.End` | released | cancelled | cleared | cleared |
 | `onDisconnect` (car link lost) | released (phone and car) | cancelled | kept | kept; a confirmation is dismissed |
 | `onReconnect` (same or new car session) | stays closed | nothing restarts | kept | kept |
-| `onTalkHidden` (rotation, recreation, background, car's own screen) | released; Talk refused while hidden | kept; the reply is spoken | kept | kept; a waiting confirmation is answered No at once |
+| `onTalkHidden` (rotation, recreation, background, car's own screen) | released; Talk refused while hidden | kept; the reply is spoken | kept | kept, with a waiting confirmation |
 | Permission lost (recognizer error, `onMicPermissionRevoked`, `SecurityException`) | released; `ERROR` with a plain message; no retry | cancelled if capture was open | kept | kept |
 | Provider removed while listening or working | released (the surface hides the indicator then) | cancelled | kept | kept |
 | `TalkIntent.Talk` while a confirmation waits | opens for a yes or no | kept: the question stays until it is answered (Stop answers No) | kept | kept |
@@ -534,8 +536,23 @@ the Talk intents onto them. The app owns whether Talk is open and on screen and 
 touch or voice. Code writes exactly what will happen, the gate asks, and only Yes runs it. An in-app step names the
 control by its label and the app by its name, even with screen sharing off, since that text stays on the phone. After a
 spoken request, the phone's voice reads the question aloud. Talk pressed while one waits listens for yes or no
-(`:assistant`'s `SpokenAnswer`). If the microphone can't open, Talk says so (`TalkNotice.CONFIRMATION_PENDING`). Stop,
-Close and Talk going off screen answer No at once, and so do 60 s without an answer.
+(`:assistant`'s `SpokenAnswer`). If the microphone can't open, Talk says so (`TalkNotice.CONFIRMATION_PENDING`). Stop answers
+No at once, and so do 60 s without an answer. A press in the first 0.4 s of a question is ignored, because it was meant for
+what stood there before.
+
+**A question about a message** (`ConfirmationUi.draft`) shows who gets it, their number or app, and the whole text, with
+**No**, **Change** and **Send**. On the phone, Change turns the text into a field. In the car, it opens the microphone for the
+new text, or for what to change in it. `TalkIntent.Answer` brings back the text that stood on the screen, and that is what is sent.
+
+**A question that outlives Talk.** The turn that asked waits with it. Nothing listens or speaks while Talk is closed, and the
+edge shows Talk as busy. If nobody comes back, the turn ends and the conversation says why nothing was done. What a question is
+about stays the display it was asked on, wherever it is answered; the next request is about the display Talk is open on.
+
+**Cards.** A result's `Card` (`:assistant`'s `tool/Card.kt`) is drawn in `ui/TalkCards.kt` by its shape, never by the tool's
+name: rows, facts (one large value, a countdown, or lines of a name and a value) or a text. The phone keeps every card in the
+conversation, and a newer one with the same `about` replaces the old one. The car shows the last one. Card text is drawn as plain
+text. A press on a card's button (`TalkIntent.Press`) runs its tool through the gate without asking the model. Buttons that
+don't fit beside each other with whole words stand below each other. For the knob, a long text has a stop every three lines.
 
 ### Sounds and other audio
 

@@ -521,7 +521,8 @@ class AppContainer(
         val dictating by spokenMessages.ear.microphone.collectAsStateWithLifecycle()
         if (dictating != null) return RailTalk.LISTENING
         val open by a.openOn.collectAsStateWithLifecycle()
-        if (open == null) return RailTalk.IDLE
+        val waits by a.questionWaits.collectAsStateWithLifecycle()
+        if (open == null) return if (waits) RailTalk.BUSY else RailTalk.IDLE
         val talk by a.runtime.talk.collectAsStateWithLifecycle()
         return when {
             talk.mic == MicState.LISTENING || talk.mic == MicState.HEARING_SPEECH -> RailTalk.LISTENING
@@ -879,7 +880,10 @@ class AppContainer(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun talkActivity() = if (safeStart) flowOf(TalkActivity.NONE) else flow {
         emitAll(assistant.openOn.flatMapLatest { open ->
-            if (open == null) flowOf(TalkActivity.NONE) else assistant.runtime.talk.map { talkActivity(it.mic) }
+            if (open == null) flowOf(TalkActivity.NONE) else assistant.runtime.talk.map {
+                // It says nothing more before somebody answers.
+                if (it.confirmation != null && it.mic == MicState.THINKING) TalkActivity.NONE else talkActivity(it.mic)
+            }
         })
     }.distinctUntilChanged()
 

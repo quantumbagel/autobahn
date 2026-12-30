@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"), NUMBER("number"), BOOLEAN("boolean") }
 
@@ -194,6 +195,13 @@ class PlainWords(
     }
 }
 
+/**
+ * The message a question is about. The person sees [name], [how] (the number or the app, which tells one Sam from another) and all
+ * of [text], and can change the text before they say yes. [param] is the argument the text came from: the call then runs with the
+ * text exactly as they last saw it there, so a tool has nothing to do for that.
+ */
+data class Draft(val name: String, val how: String, val text: String, val param: String = "text")
+
 /** Exactly what will happen, in words built by code from resolved data, shown before anything runs. */
 data class Consequence(
     val kind: ConsequenceKind,
@@ -206,6 +214,11 @@ data class Consequence(
     val covers: Set<ConsequenceKind> = emptySet(),
     /** Asked whatever the person chose, because what would be sent, or to whom, did not come from their own words. */
     val always: Boolean = false,
+    /**
+     * What a yes would send, and to whom, so that [whatWillHappen] needs neither. Only in [Assessment.consequence], from where the
+     * text the person saw gets into the call.
+     */
+    val draft: Draft? = null,
 )
 
 /**
@@ -248,6 +261,8 @@ sealed interface Resolved {
 
 /** A call's arguments: the raw JSON plus every reference argument already resolved. */
 class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> = emptyMap()) {
+    fun with(name: String, text: String) = ToolArgs(JsonObject(raw + (name to JsonPrimitive(text))), resolved)
+
     fun string(name: String): String? = raw.str(name)?.trim()?.takeIf { it.isNotEmpty() }
 
     fun long(name: String): Long? = raw.long(name)
@@ -461,7 +476,8 @@ fun ToolContext.result(
     select: String? = null,
     clarification: List<Candidate> = emptyList(),
     outsideWords: Boolean = !tool.ownMessages,
+    card: Card? = null,
 ): ToolResult = ToolResult(
     newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
-    selectable, select, clarification, outsideWords = outsideWords,
+    selectable, select, clarification, outsideWords = outsideWords, card = card,
 )

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Around a result's card. Its own words come from the tool that made it. -->
+<resources>
+    <!-- Who says so, and the time of day or the date. -->
+    <string name="assistant_card_source_time">%1$s · %2$s</string>
+    <string name="assistant_card_time">As of %1$s</string>
+    <!-- A screen reader's word for the mark on a row that has been dealt with. -->
+    <string name="assistant_row_done">Done</string>
+</resources>

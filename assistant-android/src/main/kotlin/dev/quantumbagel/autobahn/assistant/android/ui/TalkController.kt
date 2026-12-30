@@ -182,8 +182,8 @@ class TalkController(
         val ready = available() == TalkAvailability.READY
         // A queued send, choice or result tap must not replace the action or change its target mid-question.
         // Talk is no replacement: while a question waits it listens for the answer.
-        if (session.pendingConfirmations > 0 &&
-            (intent is TalkIntent.Send || intent is TalkIntent.Pick || intent is TalkIntent.TapResult)
+        if (session.pendingConfirmations > 0 && (intent is TalkIntent.Send || intent is TalkIntent.Pick ||
+                    intent is TalkIntent.TapResult || intent is TalkIntent.Press)
         ) {
             mutable.update { it.copy(notice = TalkNotice.CONFIRMATION_PENDING) }
             return
@@ -191,18 +191,23 @@ class TalkController(
         when (intent) {
             // Talk while something is being said finishes it, and that can still turn out to be nothing.
             TalkIntent.Talk -> released = session.mic?.state?.value != MicState.HEARING_SPEECH
-            TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest, TalkIntent.End, is TalkIntent.Send, is TalkIntent.Pick -> released = true
+            TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest, TalkIntent.End, is TalkIntent.Send, is TalkIntent.Pick,
+            is TalkIntent.Press -> released = true
             else -> Unit
         }
+        if ((intent == TalkIntent.Close || intent == TalkIntent.Rest) && session.leaveQuestion()) return
         when (intent) {
-            TalkIntent.Talk -> when {
-                !ready -> needsSetup()
-                !session.talk() && session.pendingConfirmations > 0 ->
-                    mutable.update { it.copy(notice = TalkNotice.CONFIRMATION_PENDING) }
+            TalkIntent.Talk, TalkIntent.Reword -> {
+                confirmations.seen()
+                when {
+                    !ready -> needsSetup()
+                    !(if (intent == TalkIntent.Talk) session.talk() else session.reword()) && session.pendingConfirmations > 0 ->
+                        mutable.update { it.copy(notice = TalkNotice.CONFIRMATION_PENDING) }
+                }
             }
 
             TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest -> {
-                confirmations.declinePending()
+                confirmations.decline()
                 if (intent == TalkIntent.Rest) session.rest() else session.stop()
                 mutable.update { TalkReducer.stopped(it) }
                 refreshRun()
@@ -215,6 +220,7 @@ class TalkController(
                 flush?.cancel()
                 flush = null
                 pendingText.clear()
+                confirmations.decline()
                 session.end()
                 mutable.update { TalkReducer.ended(it) }
                 refreshRun()
@@ -222,7 +228,12 @@ class TalkController(
 
             is TalkIntent.Send -> send(intent.text, ready)
             is TalkIntent.TapResult -> tap(intent.resultId, intent.itemId)
-            is TalkIntent.Answer -> confirmations.answer(intent.confirmationId, intent.approved)
+            is TalkIntent.Answer -> confirmations.answer(intent.confirmationId, intent.approved, intent.text)
+            is TalkIntent.Edit -> confirmations.typed(intent.confirmationId, intent.text)
+            is TalkIntent.Press -> if (!ready) needsSetup() else {
+                mutable.update { TalkReducer.youSaid(it, intent.action.label, InputMode.TYPED) }
+                session.startTurn(UserInput.Pressed(intent.action))
+            }
             is TalkIntent.Pick -> {
                 val found = session.selection.findItem(intent.candidate.ref)
                 if (found != null) tap(found.first.resultId, found.second.id)
@@ -233,10 +244,9 @@ class TalkController(
         }
     }
 
-    /** The Talk surface went off screen: a question nobody can see is answered No now, not after its 60 s. */
+    /** The Talk surface went off screen. A question stays, and is there again when somebody looks. */
     fun hidden() {
         released = true
-        confirmations.declinePending()
     }
 
     private val pendingText = ArrayList<String>()

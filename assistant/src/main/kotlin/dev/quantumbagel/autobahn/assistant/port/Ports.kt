@@ -5,6 +5,10 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.time.DayOfWeek
 
 // Every port the Android app implements. Each has a deterministic fake in `fake/` that tests and the benchmark use.
@@ -374,11 +378,49 @@ interface AppControlPort {
 
 // ---------------------------------------------------------------- confirmation
 
-data class ConfirmationRequest(val kind: ConsequenceKind, val tool: String, val whatWillHappen: String)
+data class ConfirmationRequest(
+    val kind: ConsequenceKind, val tool: String, val whatWillHappen: String, val draft: OpenDraft? = null,
+)
 
-enum class ConfirmationAnswer { APPROVED, DECLINED, TIMED_OUT }
+/** A [Draft][dev.quantumbagel.autobahn.assistant.tool.Draft] while its question waits. The person can change its words by hand and by voice. */
+class OpenDraft(val name: String, val how: String, text: String) {
+    /**
+     * @param rewording the next thing the person says is the new text, or what to change in it.
+     * @param spoken how often the text was changed by voice, for a field that is being typed in at the same time.
+     */
+    data class Words(val text: String, val rewording: Boolean = false, val spoken: Int = 0)
 
-/** Shows exactly what will happen and waits for the person. Cancellation (Stop, End) must dismiss the sheet. */
+    private val mutable = MutableStateFlow(Words(text))
+    val words: StateFlow<Words> = mutable.asStateFlow()
+
+    fun typed(text: String) = mutable.update { Words(text, spoken = it.spoken) }
+
+    fun said(text: String) = mutable.update { Words(text, spoken = it.spoken + 1) }
+
+    fun reword(on: Boolean) = mutable.update { it.copy(rewording = on) }
+}
+
+/** How a question ended. [text] comes with a yes to a draft: its words as the person saw them at that moment. */
+data class ConfirmationAnswer(val end: End, val text: String? = null) {
+    enum class End {
+        APPROVED, DECLINED, TIMED_OUT,
+
+        /** The phone it was asked on was locked before anybody answered. */
+        LOCKED,
+    }
+
+    companion object {
+        val APPROVED = ConfirmationAnswer(End.APPROVED)
+        val DECLINED = ConfirmationAnswer(End.DECLINED)
+        val TIMED_OUT = ConfirmationAnswer(End.TIMED_OUT)
+        val LOCKED = ConfirmationAnswer(End.LOCKED)
+    }
+}
+
+/**
+ * Shows exactly what will happen and waits for the person. The gate asks one question at a time. Cancellation (Stop, End) must
+ * dismiss it.
+ */
 fun interface ConfirmationPort {
     suspend fun confirm(request: ConfirmationRequest): ConfirmationAnswer
 }

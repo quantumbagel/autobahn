@@ -15,4 +15,11 @@
     <string name="assistant_confirm_cost">This may cost money.</string>
     <string name="assistant_confirm_lasts">Stays allowed until you turn it off in Assistant settings, App permissions.</string>
     <string name="assistant_confirm_shared">Your provider gets this with each request.</string>
+    <!-- A question about a message: who gets it, and its text, which can be changed before it goes. -->
+    <string name="assistant_draft_to">To %1$s</string>
+    <string name="assistant_draft_text">Message</string>
+    <string name="assistant_draft_change">Change</string>
+    <string name="assistant_draft_change_said">Change by voice</string>
+    <string name="assistant_draft_hint">Or tap the microphone to answer.</string>
+    <string name="assistant_draft_say">Say the new text, or what to change.</string>
 </resources>

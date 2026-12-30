@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,7 +49,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -64,16 +60,12 @@ import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
-import dev.quantumbagel.autobahn.assistant.port.PlaybackChange
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.voice.MicState
-import java.net.URI
-import java.text.DateFormat
-import java.util.Date
 
 // The Talk surfaces: state in, intents out, no Activity. TalkSurface for the phone; CompactTalkSurface for the car.
 // Both are the content of a panel the host places beside its rail; neither paints a background of its own.
@@ -164,8 +156,12 @@ internal fun stopLabel(s: TalkUiState): Int = when {
 }
 
 /** How a waiting question can be answered besides the two buttons, or that it cannot. */
-internal fun answerHint(s: TalkUiState): Int =
-    if (s.mic == MicState.MUTED_BY_POLICY) R.string.assistant_answer_touch else R.string.assistant_answer_hint
+internal fun answerHint(s: TalkUiState): Int = when {
+    s.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_answer_touch
+    s.confirmation?.draft == null -> R.string.assistant_answer_hint
+    s.confirmation.draft.words.rewording -> R.string.assistant_draft_say
+    else -> R.string.assistant_draft_hint
+}
 
 /** The steps to show for a workflow being recorded, or null when there is nothing to show. */
 internal fun recordingSteps(s: TalkUiState): Int? = s.recordedSteps.takeIf { s.availability == TalkAvailability.READY }
@@ -404,17 +400,6 @@ internal fun failureShown(s: TalkUiState, reply: ConversationEntry.Reply): Boole
     s.failure != null && s.notice == null && s.micProblem == null && failed(reply.status) &&
             s.entries.last { it is ConversationEntry.Reply } == reply
 
-@Composable
-private fun kindTitle(k: ResultKind): String = stringResource(
-    when (k) {
-        ResultKind.PLACES -> R.string.assistant_results_places
-        ResultKind.WEB -> R.string.assistant_results_web
-        ResultKind.MEDIA -> R.string.assistant_results_media
-        ResultKind.APPS -> R.string.assistant_results_apps
-        ResultKind.OTHER -> R.string.assistant_results_other
-    },
-)
-
 /** The words for where a navigation request ended up. Pure, so the mapping is tested on the JVM. */
 fun navigationText(shown: NavigationShown): Int = when (shown) {
     NavigationShown.OPENED_ON_PHONE -> R.string.assistant_nav_opened_on_phone
@@ -422,15 +407,6 @@ fun navigationText(shown: NavigationShown): Int = when (shown) {
     NavigationShown.PLACE_ONLY -> R.string.assistant_nav_place_only
     NavigationShown.UNSPECIFIED -> R.string.assistant_nav_unspecified
 }
-
-/** The words for a media search's playback observation; unknown is "could not check", never "unchanged". */
-fun playbackText(change: PlaybackChange): Int = when (change) {
-    PlaybackChange.UNCHANGED -> R.string.assistant_playback_unchanged
-    PlaybackChange.CHANGED -> R.string.assistant_playback_changed
-    PlaybackChange.UNVERIFIED -> R.string.assistant_playback_unverified
-}
-
-private fun host(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
 
 // --------------------------------------------------------------------------------------------- the two surfaces
 
@@ -576,11 +552,11 @@ fun TalkSurface(
                 if (state.confirmation != null) {
                     Column(
                         Modifier.verticalScroll(
-                            androidx.compose.runtime.key(state.confirmation.id) { rememberScrollState() }
+                            key(state.confirmation.id) { rememberScrollState() }
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Confirmation(state, state.confirmation, onIntent, car = false)
+                        key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = false) }
                         RecordingStatus(state, car = false)
                     }
                 } else {
@@ -600,7 +576,7 @@ fun TalkSurface(
 
 /**
  * The car's Talk panel. The state and Close; one problem sentence; what you last said and the whole reply to it; a
- * confirmation, or clarification choices, or the results, all of them (it scrolls); the round button with Start over; and
+ * confirmation, or clarification choices, or the last card, all of it (it scrolls); the round button with Start over; and
  * who hears the microphone. No text field (the car display has no keyboard), no history, no service or setup details.
  */
 @Composable
@@ -639,12 +615,12 @@ fun CompactTalkSurface(
             // phone even at Park.
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(
-                    androidx.compose.runtime.key(state.confirmation?.id) { rememberScrollState() }
-                ).padding(end = 8.dp),
+                    key(state.confirmation?.id) { rememberScrollState() }
+                ).padding(end = 8.dp, top = RING_ROOM, bottom = RING_ROOM),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) content@{
                 if (state.confirmation != null) {
-                    Confirmation(state, state.confirmation, onIntent, car = true)
+                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true) }
                     RecordingStatus(state, car = true)
                     return@content
                 }
@@ -653,16 +629,9 @@ fun CompactTalkSurface(
                 Problem(state, onIntent, null, null, car = true)
                 val latest = latestExchange(state)
                 val clarification = state.clarification
-                val results = latest.results?.takeIf { clarification == null }
                 latest.you?.let { You(it.text, car = true) }
                 latest.reply?.let { r ->
-                    if (r.text.isNotBlank()) {
-                        Text(
-                            r.text,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    if (r.text.isNotBlank()) Reading(r.text, MaterialTheme.typography.titleLarge, car = true)
                     if (carSaysStatus(state, r)) statusText(r.status, r.failure)?.let { Caption(it, car = true) }
                     // Which part of it, where the reply may claim more.
                     if (r.status == TurnStatus.PARTIAL || r.status == TurnStatus.NOT_DONE) {
@@ -674,10 +643,8 @@ fun CompactTalkSurface(
                     }
                 }
                 ControlRun(state, car = true)
-                when {
-                    clarification != null -> Choices(clarification, onIntent, car = true)
-                    results != null -> Results(results, onIntent, car = true, next = talkButton(state) == TalkButton.TALK)
-                }
+                if (clarification != null) Choices(clarification, onIntent, car = true)
+                else latest.card?.let { CardView(it, onIntent, car = true, next = talkButton(state) == TalkButton.TALK) }
             }
         }
         if (ready) Footer(state, onIntent, car = true, carMicrophone)
@@ -687,7 +654,7 @@ fun CompactTalkSurface(
 private class Exchange(
     val you: ConversationEntry.You?,
     val reply: ConversationEntry.Reply?,
-    val results: ResultGroup?,
+    val card: ShownCard?,
 )
 
 /** What the car shows: the last thing said and what came back after it. */
@@ -697,7 +664,7 @@ private fun latestExchange(s: TalkUiState): Exchange {
     return Exchange(
         s.entries.getOrNull(at) as? ConversationEntry.You,
         after.lastOrNull { it is ConversationEntry.Reply } as? ConversationEntry.Reply,
-        (after.lastOrNull { it is ConversationEntry.Results } as? ConversationEntry.Results)?.group,
+        after.asReversed().firstNotNullOfOrNull { (it as? ConversationEntry.Shown)?.shown },
     )
 }
 
@@ -894,10 +861,11 @@ private fun Footer(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Bool
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            if (canStartOver(state)) StartOver(onIntent, car, Modifier.align(Alignment.CenterStart))
-            MainButton(state, onIntent, car, Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd)) { SecondaryButton(state, onIntent, car) }
+        // Equal parts beside the round button keep it in the middle, and large words out from under it.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { if (canStartOver(state)) StartOver(onIntent, car, Modifier) }
+            MainButton(state, onIntent, car, Modifier)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SecondaryButton(state, onIntent, car) }
         }
         VoiceNotes(state, car, carMicrophone, minimized = false)
     }
@@ -1072,7 +1040,7 @@ private fun StartOver(onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Mo
 }
 
 @Composable
-private fun Caption(text: String, car: Boolean, center: Boolean = false) = Text(
+internal fun Caption(text: String, car: Boolean, center: Boolean = false) = Text(
     text,
     style = if (car) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1248,7 +1216,7 @@ private fun ProblemRow(
 }
 
 @Composable
-private fun WarningMark(car: Boolean) = Icon(
+internal fun WarningMark(car: Boolean) = Icon(
     painterResource(R.drawable.assistant_ic_warning),
     contentDescription = null,
     tint = MaterialTheme.colorScheme.error,
@@ -1276,8 +1244,8 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
             when (e) {
                 is ConversationEntry.You -> You(e.text, car = false)
                 is ConversationEntry.Reply -> Reply(e, sayStatus = !failureShown(state, e))
-                is ConversationEntry.Results ->
-                    Results(e.group, onIntent, car = false, next = talkButton(state) == TalkButton.TALK)
+                is ConversationEntry.Shown ->
+                    CardView(e.shown, onIntent, car = false, next = talkButton(state) == TalkButton.TALK)
             }
         }
         if (recording) item(key = "recording") { RecordingControls(state, onIntent, car = false) }
@@ -1304,194 +1272,6 @@ private fun Reply(e: ConversationEntry.Reply, sayStatus: Boolean) {
         e.navigation?.let { BodyText(stringResource(navigationText(it)), muted = true) }
         extraLines(e).forEach { BodyText(it, muted = true) }
     }
-}
-
-/** [next]: the person can go on now, so a chosen row says how. A press on one only chooses it. */
-@Composable
-private fun Results(g: ResultGroup, onIntent: (TalkIntent) -> Unit, car: Boolean, next: Boolean) {
-    val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!car) {
-            val time = remember(g.retrievedAtMs) {
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(g.retrievedAtMs))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    kindTitle(g.kind), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.assistant_retrieved, time),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.onSurfaceVariant
-                )
-            }
-            g.playback?.let { BodyText(stringResource(playbackText(it)), muted = it == PlaybackChange.UNCHANGED) }
-        }
-        g.service?.let { Caption(it, car) }
-        if (!g.verified) {
-            BodyText(
-                g.unverifiedReason?.takeIf { !car }?.let { stringResource(R.string.assistant_unverified, it) }
-                    ?: stringResource(R.string.assistant_unverified_plain),
-                warning = true,
-            )
-        }
-        g.rows.forEach { r -> ResultRowView(g, r, onIntent, car) }
-        if (next && g.rows.any { it.selected }) {
-            Caption(stringResource(if (car) R.string.assistant_row_chosen_car else R.string.assistant_row_chosen), car)
-        }
-    }
-}
-
-/** A plain row: the whole row is the target; the chosen one shows a check. Title and one line on the car. */
-@Composable
-private fun ResultRowView(g: ResultGroup, r: ResultRow, onIntent: (TalkIntent) -> Unit, car: Boolean) {
-    ChoiceRow(
-        title = r.title,
-        detail = r.detail,
-        extra = r.sourceUrl?.takeIf { !car }?.let { stringResource(R.string.assistant_source, host(it)) },
-        selected = r.selected,
-        car = car,
-        clickLabel = stringResource(R.string.assistant_select_item),
-    ) { onIntent(TalkIntent.TapResult(g.resultId, r.itemId)) }
-}
-
-@Composable
-private fun ChoiceRow(
-    title: String,
-    detail: String?,
-    extra: String?,
-    selected: Boolean,
-    car: Boolean,
-    clickLabel: String,
-    onClick: () -> Unit,
-) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = if (car) CAR_TARGET else PHONE_TARGET)
-            .clip(RoundedCornerShape(CONTROL_CORNER))
-            .background(c.surfaceVariant)
-            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                color = c.onSurface,
-                maxLines = if (car) labelLines() else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            detail?.let {
-                Text(
-                    it,
-                    style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                    color = c.onSurfaceVariant,
-                    maxLines = if (car) labelLines() else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            extra?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.onSurfaceVariant,
-                    maxLines = labelLines()
-                )
-            }
-        }
-        if (selected) {
-            Spacer(Modifier.width(12.dp))
-            Icon(
-                painterResource(R.drawable.assistant_ic_check),
-                contentDescription = null,
-                tint = c.primary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-/** A clarification's candidates as rows. The question is the reply just above (the turn's reply is the question). */
-@Composable
-private fun Choices(c: ClarificationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        c.candidates.forEach { cand ->
-            ChoiceRow(
-                title = cand.label, detail = null, extra = null, selected = false, car = car,
-                clickLabel = stringResource(R.string.assistant_select_item),
-            ) { onIntent(TalkIntent.Pick(cand)) }
-        }
-    }
-}
-
-/**
- * The visible side of `ConfirmationPort`: exactly what will happen, then No and the affirmative answer side by side.
- * Only a press on the affirmative or a spoken yes runs it; Stop, Close and Talk going off screen answer No.
- * That a step can cost money is said first: the question itself only names the control.
- */
-@Composable
-private fun Confirmation(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {
-    val height = if (car) 76 else 56
-    Column(
-        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (c.kind == ConsequenceKind.SPEND_MONEY) Row(verticalAlignment = Alignment.CenterVertically) {
-            WarningMark(car)
-            Spacer(Modifier.width(8.dp))
-            val cost = stringResource(R.string.assistant_confirm_cost)
-            if (car) QuestionLine(cost) else Text(
-                cost, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        // Never cut short: this is the whole of what a yes allows.
-        if (car) Column(Modifier.fillMaxWidth()) { c.whatWillHappen.lines().forEach { QuestionLine(it) } }
-        else Text(
-            c.whatWillHappen,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        confirmNote(c)?.let { Caption(stringResource(it), car) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton(
-                stringResource(R.string.assistant_confirm_no), null,
-                { onIntent(TalkIntent.Answer(c.id, approved = false)) },
-                Modifier.weight(1f), minHeight = height,
-            )
-            BigButton(
-                stringResource(confirmVerb(c)), null,
-                { onIntent(TalkIntent.Answer(c.id, approved = true)) },
-                Modifier.weight(1f), primary = true, minHeight = height,
-            )
-        }
-        // Something else was pressed or typed meanwhile: why nothing came of it.
-        val pending = state.notice == TalkNotice.CONFIRMATION_PENDING
-        Caption(stringResource(if (pending) noticeText(TalkNotice.CONFIRMATION_PENDING) else answerHint(state)), car)
-    }
-}
-
-/**
- * One line of a question on the car display. The knob scrolls only to what can take the focus: without a stop at every
- * line it would go from the top of a long workflow straight to the buttons, past steps nobody saw.
- */
-@Composable
-private fun QuestionLine(text: String) {
-    val source = remember { MutableInteractionSource() }
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = if (text.isBlank()) Modifier else Modifier
-            .fillMaxWidth()
-            .indication(source, LocalIndication.current)
-            .focusable(interactionSource = source)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
 }
 
 @Composable

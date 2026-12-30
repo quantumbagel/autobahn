@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tool
 
+import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.json.JsonElement
 import java.security.MessageDigest
@@ -97,6 +98,7 @@ data class SourceLink(val url: String, val title: String? = null)
  * @param pickable whether "that one" and "the second one" may mean its items: what was confirmed, unless a tool says that
  *   its items are only the person's own words.
  * @param clarification candidates when [status] is [ResultStatus.NEEDS_CLARIFICATION].
+ * @param card what the person sees of it, beside the reply. Never sent to a provider.
  */
 data class ToolResult(
     val resultId: String,
@@ -115,7 +117,22 @@ data class ToolResult(
     val clarification: List<Candidate> = emptyList(),
     val pickable: Boolean = verified,
     val outsideWords: Boolean = true,
-)
+    val card: Card? = null,
+) {
+    /**
+     * What there is to show: [card], else the names of what can be chosen. An empty list is nothing to look at, and where the
+     * person is asked which one, [clarification] is what they see.
+     */
+    val shown: Card?
+        get() {
+            if (clarification.isNotEmpty()) return null
+            val it = card ?: if (!selectable) null else Card("Results", Card.Rows(items.map { i -> Row(ReferenceResolver.label(i), id = i.id) }))
+            return it?.takeUnless { c -> (c.shape as? Card.Rows)?.rows?.isEmpty() == true }
+        }
+}
 
-/** One option offered when the assistant asks which thing was meant. [label] may be outside text; shown to the user. */
-data class Candidate(val ref: String, val label: String)
+/**
+ * One option offered when the assistant asks which thing was meant. [label] may be outside text; shown to the user. [detail] tells
+ * it from another of the same name (whose number, which address), on the screen only.
+ */
+data class Candidate(val ref: String, val label: String, val detail: String? = null)

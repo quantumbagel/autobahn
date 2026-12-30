@@ -135,6 +135,9 @@ internal class Errand(
     /** The questions the person is being asked for it now. While there are any, its clocks stand still. */
     private val asking = MutableStateFlow(0)
 
+    /** The person has not answered yet. */
+    val asked: Boolean get() = asking.value > 0
+
     /** Runs [block] as time the person spends answering, which no work bound counts. */
     suspend fun <T> answering(block: suspend () -> T): T {
         asking.value++
@@ -258,13 +261,14 @@ internal class ToolRunner(
         }
         val resolved = LinkedHashMap<String, Resolved>()
         unresolved(call, tool, raw, resolved)?.let { return it }
-        val args = ToolArgs(raw, resolved)
+        val chosen = ToolArgs(raw, resolved)
         val key = tool.name + AssistantJson.encodeToString(JsonElement.serializer(), canonical(raw))
         if (tool.sensitivity != Sensitivity.READ && !tool.repeatable && key in errand.done) {
             metrics.count(Counter.DUPLICATES_SUPPRESSED)
             return call.ended(ResultStatus.DUPLICATE, "That was already done, so I didn't repeat it.")
         }
-        blocked(call, tool, args)?.let { return it }
+        val (args, stopped) = asked(call, tool, chosen)
+        if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
         if (by != Asker.WORKFLOW) errand.recorder.before(tool.name, args, screenFor(tool))
         val result = execute(call, tool, args)
@@ -274,7 +278,7 @@ internal class ToolRunner(
             if (took && tool.changed(result) && call.callId !in errand.committed) changed(errand, result)
         }
         record(errand.selection, result)
-        return ToolExecution(call.callId, tool.name, raw, result, definition = tool)
+        return ToolExecution(call.callId, tool.name, args.raw, result, definition = tool)
     }
 
     /** Required parameters present, types and allowed values respected. Null when fine. */
@@ -339,20 +343,28 @@ internal class ToolRunner(
         return null
     }
 
-    /** Asks the gate, and through it the person. Returns the end of the call when it may not run. */
-    private suspend fun blocked(call: Call, tool: Tool, args: ToolArgs): ToolExecution? {
+    /**
+     * Asks the gate, and through it the person. Returns what the call runs with, a message's text as the person last saw it, and
+     * the end of the call when it may not run.
+     */
+    private suspend fun asked(call: Call, tool: Tool, args: ToolArgs): Pair<ToolArgs, ToolExecution?> {
         val errand = call.errand
         val assessment = tool.assess(args, call)
         val out = tool.wordsOut
         val leaving = out?.of(args).orEmpty()
         val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
         // Any check may ask the person something: to allow an app, or to confirm.
-        val verdict = errand.answering { gate.check(tool, assessment.asking(question), errand.id, call.by) }
-        if (verdict is GateVerdict.Blocked) {
-            return call.ended(verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage)
+        when (val verdict = errand.answering { gate.check(tool, assessment.asking(question), errand.id, call.by) }) {
+            is GateVerdict.Blocked -> return args to call.ended(
+                verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage, unanswered = verdict.unanswered,
+            )
+
+            is GateVerdict.Pass -> {
+                val final = verdict.text?.let { args.with(assessment.consequence!!.draft!!.param, it) } ?: args
+                if (question != null) errand.agreed += Provenance.telling(out?.of(final).orEmpty())
+                return final to null
+            }
         }
-        if (question != null) errand.agreed += Provenance.telling(leaving)
-        return null
     }
 
     /** With [question] too: by itself, or as part of what the call asks anyway. */
@@ -475,8 +487,10 @@ internal class ToolRunner(
             facts: Map<String, JsonElement> = emptyMap(),
             outsideWords: Boolean = false,
             blockedAt: GateStage? = null,
+            unanswered: Boolean = false,
         ) = ToolExecution(
             callId, request.name, arguments.takeIf { tool != null }, plain(status, message, candidates, stale, drivingCode, facts, outsideWords), blockedAt, tool,
+            unanswered,
         )
     }
 

@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.tool.Availability
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
@@ -20,6 +21,7 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.SourceLink
 import dev.quantumbagel.autobahn.assistant.tool.Tool
@@ -37,6 +39,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
 import java.time.DayOfWeek
 import java.util.Locale
 
@@ -130,6 +133,9 @@ object PlaceHours {
     val DAY_WORDS: List<String> = DayOfWeek.entries.map { it.name.lowercase() } + listOf("today", "tomorrow")
 }
 
+/** The site an address belongs to, as a person would name it. */
+private fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
+
 /** Current web results: title, URL, snippet and time, with sources. Page text is untrusted data. */
 class WebSearchTool(private val port: WebSearchPort) : Tool {
     override val name = "web_search"
@@ -176,6 +182,7 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
                         ) + (hit.publishedAtMs?.let { mapOf("published_at_ms" to JsonPrimitive(it)) } ?: emptyMap()),
                     )
                 }
+                val rows = r.hits.zip(items) { hit, item -> Row(hit.title, hit.snippet.ifBlank { null }, item.id, siteOf(hit.url)) }
                 ctx.result(
                     this, if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
                     "${items.size} web results.",
@@ -187,6 +194,7 @@ class WebSearchTool(private val port: WebSearchPort) : Tool {
                     dataFacts = mapOf("service" to JsonPrimitive(r.service.take(80))),
                     sources = r.hits.take(limit).map { SourceLink(it.url, it.title) },
                     selectable = true,
+                    card = Card("Web", Card.Rows(rows), source = r.service, asOfMs = r.retrievedAtMs),
                 )
             }
         }
@@ -277,7 +285,15 @@ class PlacesSearchTool(private val port: PlacesPort, private val today: Today) :
             items = items, facts = facts, dataFacts = dataFacts,
             sources = kept.map { SourceLink(it.sourceUrl) },
             selectable = true,
+            card = Card(
+                "Places", Card.Rows(kept.zip(items) { place, item -> row(place, item.id, day) }), source = r.service, asOfMs = r.retrievedAtMs,
+            ),
         )
+    }
+
+    private fun row(p: PlaceRecord, id: String, day: DayOfWeek?): Row {
+        val hours = (day?.let { p.hours?.on(it) } as? DayHours.Open)?.let { "${PlaceHours.clock(it.opensMin)}-${PlaceHours.clock(it.closesMin)}" }
+        return Row(p.name, listOfNotNull(p.address.ifBlank { null }, hours).joinToString(" \u00b7 ").ifEmpty { null }, id, siteOf(p.sourceUrl))
     }
 
     private fun item(p: PlaceRecord, day: DayOfWeek?): ResultItem {

@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.metrics.Histogram
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
+import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
@@ -56,8 +57,10 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
+import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.assistant.voice.Microphone
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -301,6 +304,12 @@ class AssistantSession(
         var pendingAnswer = false
         var workflowCommand = false
         var skipped = false
+
+        /** Talk was closed on a question of this turn and has not been opened since. */
+        var left = false
+
+        /** It was cut short while a question waited. */
+        var unanswered = false
     }
 
     private fun requestPrefix(conversation: Long, id: Long) = "$sessionTag-c$conversation-t$id"
@@ -357,7 +366,7 @@ class AssistantSession(
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
                 else -> outcome.clarification?.question ?: outcome.reply
             }
-            mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH)
+            mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left)
         }
         turnFinished(outcome)
         return outcome
@@ -494,16 +503,37 @@ class AssistantSession(
      * touch, and Stop answers No.
      */
     fun talk(): Boolean {
+        current?.left = false
         if (gate.pendingConfirmations > 0) return mic?.talkForAnswer() ?: false
         return mic?.talk() ?: false
     }
 
+    /** Change pressed on a question about a message, where nothing can be typed: listens for the new text, or what to change in it. */
+    fun reword(): Boolean {
+        val draft = gate.draft ?: return false
+        draft.reword(true)
+        val mic = mic ?: return false
+        return mic.state.value in setOf(MicState.REQUESTING, MicState.LISTENING, MicState.HEARING_SPEECH) || mic.talkForAnswer()
+    }
+
     /**
-     * What the person said to the waiting question, matched here and never by a model ([SpokenAnswer]). False when no
-     * question waits or it was neither yes nor no; then the question stays.
+     * Talk was closed while a question waits. Nothing listens or speaks any more, and the question is there again when Talk is
+     * opened next. If nobody comes back to it in time, its turn ends with it. False when none waits.
+     */
+    fun leaveQuestion(): Boolean {
+        if (gate.pendingConfirmations == 0) return false
+        current?.left = true
+        mic?.answered()
+        return true
+    }
+
+    /**
+     * What the person said to the waiting question, matched here and never by a model ([SpokenAnswer], [SpokenDraft]). False when
+     * no question waits or it was no answer; then the question stays. A changed message is asked about again.
      */
     fun answer(text: String): Boolean {
         if (gate.pendingConfirmations == 0) return false
+        gate.draft?.let { return answer(text, it) }
         val approved = SpokenAnswer.of(text)
         if (approved == null) {
             mic?.ask(ASK_AGAIN, settings.voice)
@@ -512,11 +542,34 @@ class AssistantSession(
         return gate.answer(approved)
     }
 
+    private fun answer(said: String, draft: OpenDraft): Boolean {
+        val now = draft.words.value
+        when (val meant = SpokenDraft.of(said, now.text, now.rewording)) {
+            is SpokenDraft.Answer -> if (!meant.approved || now.text.isNotBlank()) return gate.answer(meant.approved) else draft.reword(true)
+            is SpokenDraft.Text -> draft.said(meant.text)
+            SpokenDraft.Reword -> draft.reword(true)
+            SpokenDraft.Keep -> draft.reword(false)
+            null -> {
+                mic?.ask(DRAFT_AGAIN, settings.voice)
+                return false
+            }
+        }
+        mic?.ask(if (draft.words.value.rewording) NEW_TEXT else spoken(draft.name, draft.words.value.text), settings.voice)
+        return true
+    }
+
+    /** Who gets a message, and all of it if that is soon said. The rest is on the screen. */
+    private fun spoken(name: String, text: String): String =
+        (if (text.length <= SOON_SAID) "Send to $name: ${sentenceOf(text)}" else "Your message to $name is on the screen. Send it?") + " $YES_NO_OR_CHANGE"
+
     /** A question came up in the running turn (it is said aloud when the turn was spoken), or is over. */
     private fun question(consequence: Consequence?) {
         val task = current?.takeIf { it.cancelCause == null && it.origin == Origin.LOCAL } ?: return
         if (consequence == null) mic?.answered()
-        else if (task.input.mode == InputMode.SPEECH) mic?.ask("${consequence.whatWillHappen} $YES_OR_NO", settings.voice)
+        else if (task.input.mode == InputMode.SPEECH && !task.left) {
+            val words = consequence.draft?.let { spoken(it.name, it.text) } ?: "${consequence.whatWillHappen} $YES_OR_NO"
+            mic?.ask(words, settings.voice)
+        }
     }
 
     /** Stop: cancel the task, release the microphone, keep the conversation. Returns at once. */
@@ -616,6 +669,7 @@ class AssistantSession(
         val task = current ?: return
         if (task.cancelCause != null) return
         task.cancelCause = cause
+        task.unanswered = task.errand.asked
         metrics.cancelled(cause)
         generation++
         current = null
@@ -629,6 +683,7 @@ class AssistantSession(
 
     private suspend fun runTurn(task: Task): TurnOutcome {
         val started = clock.nowMillis()
+        (task.input as? UserInput.Pressed)?.let { return pressed(task, it, started) }
         // A workflow is selected by the person's complete utterance, never by a provider call. Its inputs and
         // local instructions must not become conversation history, even when a later ordinary request uses a model.
         val local = workflow.handle(
@@ -748,6 +803,11 @@ class AssistantSession(
                         val result = if (skipped > 0) TurnStatus.PARTIAL else classify(task)
                         return finish(task, result, if (skipped > 0) "$forgotten I stopped before the remaining steps." else forgotten, started)
                     }
+                    if (task.left && execution.blockedAt != null) {
+                        closeOpenCalls(task, "not run: the person closed Talk and didn't answer")
+                        return finish(task, classify(task), execution.result.message, started)
+                    }
+                    task.left = false
                     val disclosed = Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
                     if (tool?.latestOnly == true) supersede(call.name)
@@ -862,25 +922,42 @@ class AssistantSession(
         } catch (_: Exception) {
             return null // What plays could not be read, and nothing was done yet.
         }
+        return onThePhone(task) {
+            if (step != null) {
+                val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
+                finish(task, classify(task), result.message, started)
+            } else {
+                val plan = Workflow("Window arrangement", checkNotNull(steps))
+                val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
+                val status = when {
+                    result.completed -> TurnStatus.COMPLETED
+                    task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
+                    else -> TurnStatus.NOT_DONE
+                }
+                finish(task, status, result.message, started)
+            }
+        }
+    }
+
+    /** What a button of a card stands for: exactly that call, through the gate as a model's is. */
+    private suspend fun pressed(task: Task, button: UserInput.Pressed, started: Long): TurnOutcome {
+        history += ModelMessage.User(button.text, button.mode)
+        trimHistory()
+        return onThePhone(task) {
+            val result = localCall(task, Asker.LOCAL_COMMAND, button.action.tool, button.action.args).result
+            finish(task, classify(task), result.message, started)
+        }
+    }
+
+    /** [work] without the model, which reads what came of it with the next request. */
+    private suspend fun onThePhone(task: Task, work: suspend () -> TurnOutcome): TurnOutcome {
         metrics.count(Counter.LOCAL_TURNS)
         // In the history before the call, so that a turn cut short in the middle of it is not done again by the model.
         val taken = ModelMessage.Assistant(
             "(Taken on by the phone, and stopped before the outcome was known. Do not repeat it unless asked again.)",
         )
         history += taken
-        val outcome = if (step != null) {
-            val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
-            finish(task, classify(task), result.message, started)
-        } else {
-            val plan = Workflow("Window arrangement", checkNotNull(steps))
-            val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
-            val status = when {
-                result.completed -> TurnStatus.COMPLETED
-                task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
-                else -> TurnStatus.NOT_DONE
-            }
-            finish(task, status, result.message, started)
-        }
+        val outcome = work()
         val at = history.indexOfLast { it === taken }
         if (at >= 0) {
             val summary = PlainResults.of(task.executions).joinToString(" ").ifEmpty { "Nothing was done." }
@@ -980,8 +1057,10 @@ class AssistantSession(
             CancelCause.TIMEOUT -> TurnStatus.TIMED_OUT
             else -> TurnStatus.INTERRUPTED
         }
+        // Somebody who says Stop knows what they stopped.
+        val reply = if (task.unanswered && cause == CancelCause.DISCONNECT) "You hadn't answered yet, so that wasn't done." else ""
         return TurnOutcome(
-            task.turnId, task.generation, task.input.mode, status, "", report(task), task.executions.toList(),
+            task.turnId, task.generation, task.input.mode, status, reply, report(task), task.executions.toList(),
             null, cause, failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null,
             workflowNotice = if (task.workflowCommand) "Workflow stopped. Earlier changes may still be in effect." else null,
         )
@@ -989,7 +1068,7 @@ class AssistantSession(
 
     private fun classify(task: Task): TurnStatus {
         if (task.missingPage()) return TurnStatus.PARTIAL
-        val attempted = task.executions.filter { it.result.status != ResultStatus.DECLINED }
+        val attempted = task.executions.filter { it.result.status != ResultStatus.DECLINED || it.unanswered }
         if (attempted.isEmpty()) return TurnStatus.COMPLETED
         val ok = attempted.count { it.result.status.succeeded || it.result.status == ResultStatus.DUPLICATE }
         val partial = attempted.any { it.result.status == ResultStatus.PARTIAL }
@@ -1147,6 +1226,12 @@ class AssistantSession(
             RegexOption.IGNORE_CASE,
         )
         private const val YES_OR_NO = "Yes or no?"
+        private const val YES_NO_OR_CHANGE = "Yes, no or change?"
+        private const val NEW_TEXT = "What should it say?"
+        private const val DRAFT_AGAIN = "Please say yes, no or what to change."
+
+        /** About ten seconds of speech. */
+        private const val SOON_SAID = 140
 
         /** The model did not answer: no connection, or nothing came back in time. */
         private val AWAY = setOf(FailureKind.NETWORK, FailureKind.TIMEOUT)

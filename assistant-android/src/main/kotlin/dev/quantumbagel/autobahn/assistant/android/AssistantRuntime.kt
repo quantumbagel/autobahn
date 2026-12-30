@@ -202,6 +202,8 @@ class AssistantDeps(
     val player: PlayerPort? = null,
     /** The phone's lock, which hides every app in a window and holds back what would open on the phone. */
     val phoneLock: PhoneLockPort = PhoneLockPort { null },
+    /** A question that waits can't be answered where it was asked any more: that phone is locked, and it isn't open in the car. */
+    val questionLost: () -> Boolean = { false },
     /** Vehicle signals the registry knows by name, but that no car reports here. */
     val unreadable: Set<SignalId> = emptySet(),
 ) {
@@ -458,7 +460,8 @@ class AssistantRuntime internal constructor(
      */
     suspend fun quiet() = withContext(serial) {
         live?.let { l ->
-            if (l.talk.settled().mic !in TalkController.IDLE) talkIntent(TalkIntent.Stop)
+            // A question that waits makes no sound, and is not what the person stopped.
+            if (l.talk.settled().mic !in TalkController.IDLE && !l.session.leaveQuestion()) talkIntent(TalkIntent.Stop)
             talkFlow.value = l.talk.settled()
         }
         (conversation?.recording ?: recorded)?.join()
@@ -477,14 +480,15 @@ class AssistantRuntime internal constructor(
             if (l.session.pendingConfirmations > 0 && conversation == null) l.talk.onIntent(intent) else talkLive(l)
             return
         }
-        if (l.session.pendingConfirmations > 0 && (intent is TalkIntent.Send || intent is TalkIntent.Pick)) {
+        if (l.session.pendingConfirmations > 0 && (intent is TalkIntent.Send || intent is TalkIntent.Pick || intent is TalkIntent.Press)) {
             // The controller refuses queued input while a question waits. Closing Live first would cancel
             // that question and let the same input replace it instead.
             l.talk.onIntent(intent)
             return
         }
         when (intent) {
-            TalkIntent.Stop, TalkIntent.End, TalkIntent.Close, TalkIntent.Rest, is TalkIntent.Send, is TalkIntent.Pick -> conversation?.close()
+            TalkIntent.Stop, TalkIntent.End, TalkIntent.Close, TalkIntent.Rest, is TalkIntent.Send, is TalkIntent.Pick,
+            is TalkIntent.Press -> conversation?.close()
             else -> Unit
         }
         l.talk.onIntent(intent)
@@ -622,12 +626,15 @@ class AssistantRuntime internal constructor(
     fun onManualTakeover(pane: PaneId) = confined { live?.session?.manualTakeover(pane) }
 
     /**
-     * The next request comes from another display: [tapped] is the window last tapped there. A voice conversation ends with
-     * the turn, or Talk pressed on the other display would only stop the one that was open on this.
+     * The next request may come from another display. [switch] decides that in turn with the intents, so that a Stop sent just
+     * before counts: it is told whether a question waits, and returns true if it went to the other display. [tapped] is the window
+     * last tapped there. A voice conversation then ends with the turn, or Talk pressed on the other display would only stop the one
+     * that was open on this.
      */
-    fun onDisplayChanged(tapped: PaneId?) = confined {
+    fun onDisplayChanged(tapped: () -> PaneId?, switch: (questionWaits: Boolean) -> Boolean) = confined {
+        if (!switch(live?.talk?.state?.value?.confirmation != null)) return@confined
         conversation?.close()
-        live?.session?.displayChanged(tapped)
+        live?.session?.displayChanged(tapped())
     }
 
     /** An app was installed, updated or removed: the next question about apps is answered from a new list. */
@@ -813,9 +820,10 @@ class AssistantRuntime internal constructor(
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)
         lateinit var talk: TalkController
-        val confirmations = UiConfirmationPort { c ->
+        val confirmations = UiConfirmationPort(lost = deps.questionLost) { c ->
+            val new = c != null && c.id != talk.state.value.confirmation?.id
             talk.confirmationChanged(c)
-            c?.let { conversation?.question(it.kind) }
+            if (new) conversation?.question(c.kind)
         }
         val provider = chatProvider()
         val session = AssistantSession(

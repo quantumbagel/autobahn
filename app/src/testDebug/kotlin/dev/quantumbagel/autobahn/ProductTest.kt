@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
+import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -70,6 +71,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -201,6 +204,44 @@ class ProductTest {
 
         app.ask("Go back in Music on the car", "window_app" to """{"action":"back","window":"Music","display":"car"}""")
         assertEquals("back ${running.number}", app.home.appCalls.last())
+    }
+
+    @Test
+    fun aQuestionLeftOpenOnThePhoneIsAnsweredInTheCarAndStillAboutThePhone() = runTest {
+        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val host = app.talk.host
+        app.plugIn()
+        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
+        app.home.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty), SurfaceIntent.RailTapped(RailItem.Talk))
+        app.after(100)
+        val phone = app.home.state.document!!.layout
+        val car = app.home.onCar.document!!.layout
+        app.ask("Start all over", "sets" to """{"action":"close_everything"}""")
+        val question = app.talk.runtime.talk.value.confirmation!!
+        assertTrue(question.whatWillHappen, "on your phone" in question.whatWillHappen)
+
+        host.closeTalk()
+        app.after(40_000)
+        assertTrue("the edge shows that something waits", host.questionWaits.value)
+        assertFalse("nothing listens for it", app.talk.capturing)
+        app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
+        app.after(40_000)
+        assertEquals("the same question, and the time to read it", question, app.talk.runtime.talk.value.confirmation)
+        assertEquals("nothing happened yet", phone, app.home.state.document!!.layout)
+        host.onTalkIntent(TalkIntent.Answer(question.id, approved = true))
+        app.after(300)
+        assertNotEquals("the phone starts over", phone, app.home.state.document!!.layout)
+        assertEquals("the car keeps its windows", car, app.home.onCar.document!!.layout)
+
+        // The next request is the car's again.
+        app.ask("Start all over", "sets" to """{"action":"close_everything"}""")
+        assertTrue("on your car display" in app.talk.runtime.talk.value.confirmation!!.whatWillHappen)
+        app.unplug()
+        host.onCarDisconnected()
+        app.after(100)
+        assertNull(app.talk.runtime.talk.value.confirmation)
+        val told = app.talk.runtime.talk.value.entries.last() as ConversationEntry.Reply
+        assertEquals("You hadn't answered yet, so that wasn't done.", told.text)
     }
 }
 

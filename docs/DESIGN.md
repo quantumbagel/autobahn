@@ -76,6 +76,7 @@ style. Don't use emoji or text glyphs as icons.
   a check. Use it for every list; don't invent a card.
 - `PrimaryButton`: one per screen or sheet. `SecondaryButton`: everything else.
 - `IconAction`: icon only, with a content description and a full-size target.
+- Talk's cards (`ui/TalkCards.kt` in `:assistant-android`): rows, facts and texts, for every tool. A new result picks one of them.
 - `EdgePage`: a page that comes out of the edge over the window beside it, as high as the windows are.
 - `SheetFrame`: a question over the dashboard, as tall as its content. It never covers the edge.
 - `Page`, `PlainPage`, `SectionTitle`, `Body`, `StatusRow`. An empty list says so in a `Body` line.
@@ -118,7 +119,7 @@ Six places in two groups. The first three only show when they have something to 
 | Turn | Distance and street of a running route | Goes to the map, wherever it is | The map |
 | Playing | The cover with play or pause, and the title. A call instead while there is one | Play or pause. To a call | The player |
 | Last set | The apps of the set before this one | Goes there. Again comes back | |
-| Talk | A microphone | Talk | What was said |
+| Talk | A microphone, or dots while it works or a question waits | Talk | What was said |
 | Apps | A grid, or a cross while it is open | Sets and apps | |
 
 - **A short line beside a place** means it can be pulled out into a window: as far as the window will be wide it comes beside what is there,
@@ -149,6 +150,7 @@ You can reach everything on the car display without touching it. Turning moves, 
   their own controls without Android's focus can't be operated this way.
 - **Things that open by themselves** (a call, a question about the route or from Talk) can't be answered by a key that is already on its
   way: the next one only lights a control.
+- **Long text** has a stop every few lines, so that the knob scrolls through it.
 
 On the phone, a keyboard uses the same ring. Touch a hosted app to send the keyboard to it.
 
@@ -231,7 +233,8 @@ and the look are shared, but a car keeps its own day or night until you choose o
 
 - **A car opens as you left it.** A layout chosen for it (Car display) comes first, once per session. A new car starts with those of the
   phone's sets that have room on its display, and with nothing if none has.
-- **Answer where you were asked.** A page or notice belongs to the display it was opened on.
+- **Answer where you were asked.** A page or notice belongs to the display it was opened on. A question from Talk can wait and be answered
+  on the other display, but it is still about the one it was asked on.
 - **The assistant changes the display Talk was opened on**, or the one you name ("put it on the car"), and says which when there are two:
   "Spotify is open beside Maps on your car display." An
   automation keeps the display it was asked for on. If it names none, it runs on the car display.

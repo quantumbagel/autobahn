@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -16,6 +17,7 @@ import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
@@ -25,6 +27,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.Allowance
@@ -395,8 +398,15 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.string("rule") != null) return explain(args, ctx)
+        val rows = ArrayList<Row>()
         val items = host.engine.rules().map { r ->
             val p = host.units.say(RulePreviewer.preview(r, host.signals, host.executor))
+            val waits = when (p.state) {
+                ApprovalState.APPROVED -> null
+                ApprovalState.PAUSED -> "Paused"
+                ApprovalState.UNAPPROVED -> "Not approved"
+            }
+            rows += Row(r.name, listOfNotNull(waits, p.trigger).joinToString(" \u00b7 "), r.id)
             ResultItem(
                 id = r.id, kind = "automation",
                 fields = mapOf(
@@ -412,7 +422,8 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
             if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
             "${items.size} automations.",
             items = items,
-            selectable = true
+            selectable = true,
+            card = Card("Automations", Card.Rows(rows)),
         )
     }
 

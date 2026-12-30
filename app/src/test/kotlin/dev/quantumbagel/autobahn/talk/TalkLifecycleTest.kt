@@ -5,6 +5,7 @@ package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
+import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
@@ -495,6 +496,81 @@ class TalkLifecycleTest {
         assertFalse(r.runtime.session!!.busy)
         assertFalse("no capture off screen", r.capturing)
         assertEquals(1, r.phoneRecognizer.starts)
+    }
+
+    /** A question for the person came up after they said something, and was read to them. */
+    private fun TestScope.asked(on: TalkSurfaceKind = TalkSurfaceKind.PHONE): TalkRig {
+        val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
+        val r = TalkRig(this, temp.newFolder().toPath(), phone = RigPhone(packages = listOf(music))).ready()
+        if (on == TalkSurfaceKind.CAR) r.projectRealCar()
+        r.listening(on)
+        if (on == TalkSurfaceKind.CAR) r.carRecognizer.result("Remember app Music as Tunes") else r.phoneRecognizer.result("Remember app Music as Tunes")
+        r.step()
+        assertNotNull(r.runtime.talk.value.confirmation)
+        return r
+    }
+
+    @Test
+    fun aQuestionOutlastsRotationAndClosingUntilItsTimeIsOver() = runTest {
+        val leaving = mapOf<String, TalkRig.() -> Unit>(
+            "closed" to { host.closeTalk() },
+            "off screen" to { host.onSurfaceShown(TalkSurfaceKind.PHONE, false) },
+        )
+        for ((how, leave) in leaving) {
+            val r = asked()
+            assertEquals("it was read to them", 1, r.voice.spoken.size)
+            val question = r.runtime.talk.value.confirmation
+            r.leave()
+            r.step()
+            assertEquals("$how: closed is silent", how == "off screen", r.voice.speaking)
+            r.testScheduler.advanceTimeBy(50_000)
+            r.step()
+            assertEquals(how, question, r.runtime.talk.value.confirmation)
+            assertFalse(how, r.capturing)
+
+            r.host.onSurfaceShown(TalkSurfaceKind.PHONE, true)
+            r.host.openTalk(TalkSurfaceKind.PHONE)
+            r.step()
+            assertEquals("$how: Talk listens for the answer", MicState.REQUESTING, r.runtime.talk.value.mic)
+            assertEquals(how, question, r.runtime.talk.value.confirmation)
+            r.host.closeTalk()
+            r.testScheduler.advanceTimeBy(61_000)
+            r.step()
+            assertNull("$how: its time is over", r.runtime.talk.value.confirmation)
+            r.assertClosedAndIdle(how)
+            assertEquals("$how: nothing more is said into a closed Talk", 1, r.voice.spoken.size)
+            assertTrue(how, r.runtime.session!!.workflows.view().isEmpty())
+        }
+    }
+
+    @Test
+    fun lockingThePhoneEndsItsQuestionButNotOneOfTheCar() = runTest {
+        val phone = asked()
+        phone.host.closeTalk()
+        phone.home.phoneLocked = true
+        phone.testScheduler.advanceTimeBy(1_100)
+        phone.step()
+        assertNull(phone.runtime.talk.value.confirmation)
+        phone.assertClosedAndIdle("locked")
+
+        val car = asked()
+        car.projectRealCar()
+        car.host.openTalk(TalkSurfaceKind.CAR)
+        car.home.phoneLocked = true
+        car.testScheduler.advanceTimeBy(5_000)
+        car.step()
+        assertNotNull("it is on the car's display", car.runtime.talk.value.confirmation)
+
+        // Asked in the car, it is no business of the phone's lock, whether apps go on there or not, and also once Talk is closed.
+        for (goesOn in listOf(true, false)) {
+            val r = asked(TalkSurfaceKind.CAR)
+            r.home.carGoesOn = goesOn
+            r.home.phoneLocked = true
+            r.host.closeTalk()
+            r.testScheduler.advanceTimeBy(5_000)
+            r.step()
+            assertNotNull("apps go on: $goesOn", r.runtime.talk.value.confirmation)
+        }
     }
 
     // ------------------------------------------------------------------------------------------- failures

@@ -174,6 +174,7 @@ internal fun BigButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     minHeight: Int = 56,
+    padding: Dp = 16.dp,
     description: String? = null,
     enabled: Boolean = true,
 ) {
@@ -188,7 +189,7 @@ internal fun BigButton(
             disabledContainerColor = c.surfaceVariant.copy(alpha = 0.5f),
             disabledContentColor = c.onSurfaceVariant,
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = padding, vertical = 8.dp),
         modifier = modifier
             .heightIn(min = minHeight.dp)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),

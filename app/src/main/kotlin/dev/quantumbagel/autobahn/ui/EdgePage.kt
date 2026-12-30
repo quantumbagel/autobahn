@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
@@ -96,12 +97,12 @@ internal class PageSlide {
  * A page that comes out of Autobahn's edge over the windows beside it, as high as they are; along the foot of a phone, as wide. The host
  * already pads for the edge, so that stays in reach and in sight. It can be pushed back, and a press anywhere else closes it.
  *
- * [title] heads only a page that is a step further in ([back]). [asks]: what is inside changes by itself, so a key already on its way must
- * not answer it ([FocusSurface]).
+ * [title] heads only a page that is a step further in ([back]). [asks]: the question inside, which came up by itself, so a key already
+ * on its way must not answer it, nor the one after it ([FocusSurface]).
  */
 @Composable
 internal fun EdgePage(
-    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, back: (() -> Unit)? = null, asks: Boolean = false, tag: String = "page",
+    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, back: (() -> Unit)? = null, asks: Any? = null, tag: String = "page",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(slide, shown, still) { if (still) slide.at.snapTo(if (shown) 1f else 0f) else slide.at.animateTo(if (shown) 1f else 0f, SLIDE) }
@@ -110,7 +111,7 @@ internal fun EdgePage(
     val dock = LocalRailEdge.current.dock
     val focus = remember { FocusRequester() }
     if (shown) FocusSurface(focus)
-    if (asks) FocusSurface(focus, asks = true)
+    if (asks != null) key(asks) { FocusSurface(focus, asks = true) }
     val scope = rememberCoroutineScope()
     val outside = stringResource(R.string.panel_outside)
     val closeLabel = stringResource(R.string.action_close)

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.unit
 
+import dev.quantumbagel.autobahn.assistant.examples.SendNoteTool
+import dev.quantumbagel.autobahn.assistant.examples.TimerTool
 import dev.quantumbagel.autobahn.assistant.examples.TripCostTool
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
+import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.PlainResults
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
@@ -10,15 +15,20 @@ import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
+import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.Availability
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -57,6 +67,78 @@ class ExtensibilityTest {
         assertEquals(ResultStatus.OK, result.status)
         assertEquals(JsonPrimitive(true), result.facts["distance_from_trip"])
         assertEquals("told without its details, it still says what it was", listOf("Done: trip cost."), PlainResults.of(out.executions))
+    }
+
+    /** Presses Talk and says [words]: a request, or the answer to the question that waits. */
+    private fun TestScope.hear(r: AssistantRig, words: String) {
+        r.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+        r.session.talk()
+        for (e in listOf(AudioEvent.PermissionGranted, AudioEvent.CaptureStarted, AudioEvent.SpeechEnded(words))) r.session.mic!!.onAudio(e)
+        settle(100)
+    }
+
+    @Test
+    fun aMessageGoesOutExactlyAsThePersonLastSawItHoweverTheyChangedIt() = runTest {
+        val notes = SendNoteTool()
+        val confirmations = ScriptedConfirmations().apply { hold = true }
+        val send = step(call("send_note", "to" to "Sam", "text" to "I'm ten minutes late"))
+        val r = rig(
+            provider = ScriptedProvider(List(4) { listOf(send, say("All right.")) }.flatten()), confirmations = confirmations,
+            extraTools = listOf(notes),
+        )
+        fun shown() = confirmations.asked.last().draft!!.words.value.text
+
+        hear(r, "tell Sam I'm late")
+        assertEquals("Send to Sam: I'm ten minutes late. Yes, no or change?", r.audio.spoken.last())
+        hear(r, "what's the weather")
+        assertEquals("not an answer", "Please say yes, no or what to change.", r.audio.spoken.last())
+        hear(r, "no, change ten to fifteen")
+        assertEquals("Send to Sam: I'm fifteen minutes late. Yes, no or change?", r.audio.spoken.last())
+        hear(r, "add see you soon")
+        assertEquals("I'm fifteen minutes late. See you soon", shown())
+        hear(r, "change it")
+        assertEquals("What should it say?", r.audio.spoken.last())
+        hear(r, "change twenty to thirty")
+        assertEquals("nothing to change there, and no message either", "I'm fifteen minutes late. See you soon", shown())
+        hear(r, "no worries, take your time")
+        assertEquals("a new text may begin with a no", "No worries, take your time", shown())
+        assertEquals("nothing is sent before a yes", emptyList<Any>(), notes.sent)
+        hear(r, "yes, send it")
+        val result = r.session.lastOutcome!!.exec("send_note")
+        assertEquals(listOf("Sam" to "No worries, take your time"), notes.sent)
+        assertEquals("the model reads what was sent", JsonPrimitive("No worries, take your time"), result.result.facts["text"])
+
+        // Typed over on the screen, and the answer brings the words that stood there.
+        val typed = async { r.session.submit(UserInput.Typed("tell Sam I'm late")) }
+        settle(100)
+        confirmations.asked.last().draft!!.typed("On my w")
+        confirmations.release(ConfirmationAnswer.APPROVED.copy(text = "On my way"))
+        typed.await()
+        assertEquals("Sam" to "On my way", notes.sent.last())
+
+        for (no in listOf("no", "don't send it")) {
+            hear(r, "tell Sam I'm late")
+            hear(r, no)
+            assertEquals(ResultStatus.DECLINED, r.session.lastOutcome!!.exec("send_note").result.status)
+        }
+        assertEquals(2, notes.sent.size)
+    }
+
+    @Test
+    fun aButtonOnACardRunsItsToolWithoutTheModelWhichReadsOfItLater() = runTest {
+        val provider = ScriptedProvider(listOf(step(call("example_timer", "minutes" to 10)), say("Ten minutes."), say("You stopped it.")))
+        val r = rig(provider = provider, extraTools = listOf(TimerTool()))
+        val card = r.session.submit(UserInput.Typed("timer for ten minutes")).exec("example_timer").result.shown!!
+        assertEquals(1_600_000L, (card.shape as Card.Facts).large.single().endsAtMs)
+        assertFalse("cards are for the person", "Time's up" in provider.requests.last().toString())
+
+        val asked = provider.requests.size
+        val stopped = r.session.submit(UserInput.Pressed(card.action!!))
+        assertEquals("Timer stopped.", stopped.reply)
+        assertEquals("takes the old card's place", card.about, stopped.exec("example_timer").result.shown!!.about)
+        assertEquals(asked, provider.requests.size)
+        r.session.submit(UserInput.Typed("is it still running?"))
+        assertTrue("Handled on the phone" in provider.requests.last().messages.toString())
     }
 
     @Test
