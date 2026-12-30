@@ -30,6 +30,13 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
+ * How Autobahn names itself to the services that have the weather and the map, and to no other: the app, its version, and where to find its
+ * makers. Nothing of the person, the phone or its language.
+ */
+internal fun clientName(version: String): String =
+    "Autobahn/${version.filter { it.isLetterOrDigit() && it.code < 128 || it in ".-" }.ifEmpty { "dev" }} (+https://github.com/quantumbagel/autobahn)"
+
+/**
  * The forecast and the names of towns from Open-Meteo, and official warnings from the US National Weather Service. Neither needs a key.
  *
  * Their terms, read on 2026-12-30 ([Open-Meteo](https://open-meteo.com/en/terms), [its licence](https://open-meteo.com/en/licence),
@@ -42,8 +49,7 @@ import kotlinx.serialization.json.longOrNull
  * which app asks, in which version and where to find its makers, as the NWS wants it, and nothing of the person or the phone, which Android's own
  * User-Agent would tell.
  */
-internal class WeatherServices(private val http: () -> HttpPort, private val clock: Clock, version: String) : WeatherPort {
-    private val client = "Autobahn/${version.filter { it.isLetterOrDigit() && it.code < 128 || it in ".-" }.ifEmpty { "dev" }} (+https://github.com/quantumbagel/autobahn)"
+internal class WeatherServices(private val http: () -> HttpPort, private val clock: Clock, private val client: String) : WeatherPort {
     override val source = SourceName("Weather data by Open-Meteo.com", "https://open-meteo.com/")
 
     private class Kept(val atMs: Long, val answer: Any)

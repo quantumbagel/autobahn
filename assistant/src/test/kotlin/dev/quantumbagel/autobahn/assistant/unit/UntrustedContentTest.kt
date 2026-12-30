@@ -887,7 +887,7 @@ class UntrustedContentTest {
         assertEquals(
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
-                "places_search" to places, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
+                "places_search" to places + PrivateData.LOCATION, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
                 "calendar_read" to setOf(PrivateData.CALENDAR), "calendar_change" to setOf(PrivateData.CALENDAR),
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
                 "timer" to written, "reminder" to written, "list" to written,

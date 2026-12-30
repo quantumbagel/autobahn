@@ -7,11 +7,14 @@ import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.DayHours
 import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.OpenInterval
 import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
 import dev.quantumbagel.autobahn.assistant.port.RouteLook
@@ -20,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.Spot
 import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
+import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
@@ -30,10 +34,12 @@ import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.TestScope
@@ -313,6 +319,37 @@ class DriveTest {
         r.phoneAway = PhoneAway.LOCKED
         assertTrue("Unlock your phone" in r.ask("Find a garden", call("places_search", "query" to "garden")).exec("places_search").result.message)
         assertTrue(r.navigation.requests.isEmpty())
+    }
+
+    @Test
+    fun whatIsNearIsToldWithHowFarAndWhichWayAndTheFirstOneIsWhereTheRouteGoes() = runTest {
+        val r = drive()
+        r.here.here = Here.At(40.0, -83.0, 50.0, 0)
+        fun fuel(name: String, lat: Double, lon: Double, hours: WeeklyHours? = null) =
+            PlaceRecord("n-$name", name, "", lat, lon, hours, "https://places.example.test/$name", "gas station")
+        val always = WeeklyHours(DayOfWeek.entries.associateWith { DayHours.Open(listOf(OpenInterval(0, 1_440))) })
+        r.places.places.clear()
+        r.places.places += listOf(fuel("Marathon", 39.995, -83.0), fuel("Shell", 40.0, -82.98), fuel("BP", 40.02, -83.0))
+        val near = call("places_search", "query" to "gas station", "near" to "me")
+        val found = r.ask("Find a gas station near me", near).exec("places_search").result
+        assertEquals("The nearest is Marathon, about 550 m south. Then Shell, about 1.7 km east, and BP, about 2.2 km north.", found.message)
+        assertEquals("550 m south \u00b7 hours unknown", (found.shown!!.shape as Card.Rows).rows.first().detail)
+        r.ask("Take me to the first one.", call("navigate", "destination" to "the first one"))
+        assertEquals("Marathon" to 39.995, r.navigation.requests.single().first.let { it.label to it.latitude })
+
+        val open = call("places_search", "query" to "gas station", "near" to "me", "open_on" to "now")
+        val unsure = r.ask("Find a gas station that's open", open).exec("places_search").result
+        assertEquals("they can still be chosen", 3 to ResultStatus.OK, unsure.items.size to unsure.status)
+        assertTrue(unsure.message, unsure.message.endsWith(" I don't know their hours."))
+        r.places.places[1] = fuel("Shell", 40.0, -82.98, always)
+        assertTrue(r.ask("Which is open now?", open).exec("places_search").result.message.startsWith("The nearest open now is Shell, about 1.7 km east."))
+
+        r.route.runs(null, NavDestination(null, "Lake", null, 41.0, -83.0))
+        r.ask("Get gas on the way", call("places_search", "query" to "gas station", "on_route" to true))
+        assertEquals("the search knows where they go", "Lake", r.places.towards?.label)
+        r.places.refuses = "it was too busy"
+        val shown = r.ask("Find a gas station near me", near).exec("places_search").result.message
+        assertTrue(shown, shown.startsWith("Places search didn't work: it was too busy. So I opened \"gas station\" as a search in Maps."))
     }
 
     // ---- the parked car

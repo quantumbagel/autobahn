@@ -18,7 +18,7 @@
     <string name="assistant_sharing_places">Places and route</string>
     <string name="assistant_sharing_places_detail">Places it finds and those you saved, with their addresses. Your route, with the next turn and when you arrive.</string>
     <string name="assistant_sharing_location">Where you are</string>
-    <string name="assistant_sharing_location_detail">The weather where you are, and how far away and when you parked. It never gets your coordinates.</string>
+    <string name="assistant_sharing_location_detail">The weather where you are, how far away places are, and how far away and when you parked. It never gets your coordinates. Turned off, places are told by your phone too.</string>
     <string name="assistant_sharing_playing">What plays</string>
     <string name="assistant_sharing_playing_detail">Titles and artists, and what it finds in your music apps.</string>
 

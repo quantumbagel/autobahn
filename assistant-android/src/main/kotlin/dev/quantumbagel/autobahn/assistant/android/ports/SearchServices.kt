@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.json.objOrNull
 import dev.quantumbagel.autobahn.assistant.port.DayHours
 import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.OpenInterval
 import dev.quantumbagel.autobahn.assistant.port.PageResponse
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
@@ -41,6 +42,7 @@ internal class SearchServices(
     private val settings: () -> AssistantSettings,
     vaults: Map<CredentialField, CredentialVault>,
     clock: Clock,
+    private val open: PlacesPort,
 ) {
     private val customWeb = JsonWebSearch(http, { settings().searchEndpoint }, vaults[CredentialField.SEARCH_TOKEN], clock)
     private val customPlaces = JsonPlaces(http, { settings().placesEndpoint }, vaults[CredentialField.PLACES_TOKEN], clock)
@@ -51,7 +53,7 @@ internal class SearchServices(
     private val google = GooglePlaces(http, vaults.getValue(CredentialField.GOOGLE_PLACES_KEY), clock)
 
     private fun webPort(): WebSearchPort? = when (settings().takeIf { it.enabled }?.webMode ?: SearchMode.OFF) {
-        SearchMode.OFF -> null
+        SearchMode.OFF, SearchMode.OPEN -> null
         SearchMode.CUSTOM -> customWeb
         SearchMode.DIRECT -> tavily
         // The key was given for one address, and goes to that service only.
@@ -66,6 +68,7 @@ internal class SearchServices(
         SearchMode.OFF, SearchMode.SERVICE -> null
         SearchMode.CUSTOM -> customPlaces
         SearchMode.DIRECT -> google
+        SearchMode.OPEN -> open
     }
 
     val web = object : WebSearchPort {
@@ -82,11 +85,12 @@ internal class SearchServices(
 
     val places = object : PlacesPort {
         override val available get() = placesPort()?.available == true
-        override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
+        override val needsArea get() = placesPort()?.needsArea == true
+        override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse {
             if (query.isBlank() || query.length > 400 || (near?.length ?: 0) > 160) {
                 return PlacesResponse.Unavailable("use a shorter, nonempty query and area")
             }
-            return placesPort()?.search(query.trim(), near?.trim()?.ifEmpty { null }, limit.coerceIn(1, 30), here, openNow)
+            return placesPort()?.search(query.trim(), near?.trim()?.ifEmpty { null }, limit.coerceIn(1, 30), here, openNow, towards)
                 ?: PlacesResponse.Unavailable(JsonPlaces.NOT_CONFIGURED)
         }
     }
@@ -162,7 +166,7 @@ private class GooglePlaces(http: HttpPort, key: CredentialVault, private val clo
     }
     override val available get() = call.configured
 
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse {
         val size = limit.coerceAtMost(20)
         val around = here?.let {
             obj("circle" to obj("center" to obj("latitude" to it.latitude.rounded(), "longitude" to it.longitude.rounded()), "radius" to AROUND_M))

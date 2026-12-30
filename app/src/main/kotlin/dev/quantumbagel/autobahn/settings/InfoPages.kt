@@ -27,6 +27,7 @@ internal fun PrivacyPage(debugBuild: Boolean) {
     fact(R.string.privacy_leaves_assistant_title, R.string.privacy_leaves_assistant, R.string.privacy_leaves_assistant_more)
     fact(R.string.info_leaves_speech_title, R.string.info_leaves_speech, R.string.info_leaves_speech_more)
     fact(R.string.info_leaves_weather_title, R.string.info_leaves_weather)
+    fact(R.string.info_leaves_places_title, R.string.info_leaves_places)
 
     FoldGroup(stringResource(R.string.privacy_stored_title)) {
         InfoRow(R.string.privacy_stored_layouts_title, R.string.privacy_stored_layouts)
@@ -101,6 +102,7 @@ internal fun AboutPage() {
         ).forEach { GroupRow(stringResource(it), detail = apache) }
         GroupRow(stringResource(R.string.thirdparty_shizuku), detail = stringResource(R.string.thirdparty_mit))
         GroupRow(stringResource(R.string.about_weather))
+        GroupRow(stringResource(R.string.about_places))
         GroupRow(stringResource(R.string.about_third_party_body))
     }
 }

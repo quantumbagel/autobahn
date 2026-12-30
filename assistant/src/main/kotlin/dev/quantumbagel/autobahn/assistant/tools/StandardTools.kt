@@ -227,7 +227,7 @@ object StandardTools {
         ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
         ports.opener?.let { tools += WebOpenTool(it, dashboard?.lock ?: PhoneLockPort { null }) }
         ports.places?.let {
-            tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock)
+            tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock, ports.route, read)
             tools += PlacesCompareTool(it, ports.today)
             tools += PlaceHoursTool(it, ports.today)
         }

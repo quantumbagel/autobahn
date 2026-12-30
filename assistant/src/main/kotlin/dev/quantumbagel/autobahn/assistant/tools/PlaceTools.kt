@@ -52,6 +52,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -307,6 +308,14 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
     }
 }
 
+/** Which way that is, by the compass. */
+internal fun direction(aLat: Double, aLon: Double, bLat: Double, bLon: Double): String {
+    val east = (((bLon - aLon + 540) % 360) - 180) * cos(Math.toRadians((aLat + bLat) / 2))
+    return COMPASS[(Math.toDegrees(atan2(east, bLat - aLat)) / 45).roundToInt().mod(8)]
+}
+
+private val COMPASS = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+
 /** A stretch as a person would say it: "about 300 m". */
 internal fun stretch(metres: Double, units: Units): String {
     fun round(value: Double, step: Int) = ((value / step).roundToInt() * step).coerceAtLeast(step)
@@ -321,7 +330,7 @@ internal fun stretch(metres: Double, units: Units): String {
 private const val FOOT = 0.3048
 
 /** Good to a metre over the few kilometres it is used for. */
-internal fun metres(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double =
+fun metres(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double =
     hypot((bLat - aLat) * METRES_PER_DEGREE, (((bLon - aLon + 540) % 360) - 180) * METRES_PER_DEGREE * cos(Math.toRadians((aLat + bLat) / 2)))
 
 private const val METRES_PER_DEGREE = 111_195.0

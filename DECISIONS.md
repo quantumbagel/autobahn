@@ -235,6 +235,9 @@ simulation or parked.
   may be wrong is said to be.
 - **Weather without a key,** from Open-Meteo, with US warnings from the National Weather Service. Since 2026-12-30. MET Norway wants a contact address and a proxy, which don't fit an app without a server.
   The weather services learn that Autobahn asks, in which version, and where its source is. Reading web pages keeps a plain User-Agent.
+- **Places without a key,** from OpenStreetMap, on from the start. Since 2026-12-30. The map tiles of OpenFreeMap, which may be used by any app without a limit, say what is there; the phone picks out what was asked for, so nobody else
+  learns that. Private.coffee's Overpass server adds opening hours, addresses and cuisines, by the numbers of the places. It allows any project, but is often too busy, so nothing depends on it. Not used, by their own
+  terms: the main Overpass server and Postpass (not for apps that many use), Nominatim (one request a second for all users together) and Photon's demo server ("very occasional searches").
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;

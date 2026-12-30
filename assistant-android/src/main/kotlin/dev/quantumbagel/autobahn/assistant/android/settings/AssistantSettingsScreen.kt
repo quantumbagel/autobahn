@@ -602,6 +602,7 @@ internal fun searchLabel(kind: SearchKind, mode: SearchMode): Int = when (mode) 
     SearchMode.CUSTOM -> R.string.assistant_ui_search_own
     SearchMode.DIRECT -> if (kind == SearchKind.WEB) R.string.assistant_ui_search_tavily else R.string.assistant_ui_search_google
     SearchMode.SERVICE -> R.string.assistant_ui_search_service
+    SearchMode.OPEN -> R.string.assistant_ui_search_open
 }
 
 internal fun TaskPreset.label(): Int = when (this) {
@@ -831,10 +832,17 @@ private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onInt
     val direct = if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY
     if (!web) Section(stringResource(R.string.assistant_results_places))
     Choices {
-        SearchMode.entries.filter { it != SearchMode.SERVICE || web && (it == mode || state.canSearchWithProvider) }.forEach { choice ->
+        SearchMode.entries.filter {
+            when (it) {
+                SearchMode.SERVICE -> web && (it == mode || state.canSearchWithProvider)
+                SearchMode.OPEN -> !web
+                else -> true
+            }
+        }.forEach { choice ->
             val detail = when {
                 choice == SearchMode.SERVICE -> stringResource(R.string.assistant_ui_search_service_detail)
                 choice == SearchMode.CUSTOM -> stringResource(R.string.assistant_ui_search_own_detail)
+                choice == SearchMode.OPEN -> stringResource(R.string.assistant_ui_search_open_detail)
                 choice == SearchMode.DIRECT && !web -> stringResource(R.string.assistant_ui_search_google_detail)
                 else -> null
             }
@@ -858,6 +866,7 @@ private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onInt
     key(kind, mode) {
         when (mode) {
             SearchMode.OFF, SearchMode.SERVICE -> Unit
+            SearchMode.OPEN -> Note(stringResource(R.string.assistant_ui_search_open_sent))
             SearchMode.CUSTOM -> {
                 val token = state.credentials[custom] ?: VaultState.Empty
                 FieldWithSave(

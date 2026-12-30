@@ -390,7 +390,8 @@ class RouteChangeTool(
         }
         listOf("stop", "destination").firstNotNullOfOrNull { args.item(it)?.item?.nowhere() }?.let { why -> return { it.result(this, ResultStatus.REJECTED, why) } }
         val stop = args.string("stop")
-        if (args.item("stop") == null && stop != null && KindsOfPlaces.only(stop)) return {
+        // As a stop, a map app would take the words for a kind of place for the name of some place far away.
+        if (args.item("stop") == null && stop != null && PlaceKinds.only(stop)) return {
             it.result(this, ResultStatus.REJECTED, "That is a kind of place. Let me look for one first, then I can add the one you mean.")
         }
         if (app.stops == 0) return {
@@ -454,23 +455,6 @@ class RouteChangeTool(
         const val AVOID: String = "avoid"
         const val END: String = "end"
         private const val NONE = "none"
-    }
-}
-
-/** Words for a kind of place. As a stop, a map app would take one for the name of some place far away. */
-internal object KindsOfPlaces {
-    private val KINDS = setOf(
-        "gas station", "gas", "petrol station", "fuel", "charger", "charging station", "ev charger", "rest stop", "rest area", "restroom", "toilet", "bathroom",
-        "pharmacy", "drugstore", "supermarket", "grocery store", "store", "shop", "restaurant", "cafe", "coffee", "coffee shop", "fast food", "food", "bakery", "bank",
-        "atm", "hospital", "hotel", "parking", "parking lot", "car wash", "post office", "park", "bar", "tankstelle", "apotheke", "supermarkt", "station service",
-        "pharmacie", "gasolinera", "farmacia", "benzinaio", "posto de gasolina", "tankstation", "apotheek",
-    )
-    private val AROUND = Regex("^(a|an|the|some|any|nearest|closest|next|ein|eine|einer|une?|una?|um|uma|een) ")
-
-    fun only(text: String): Boolean {
-        var t = ReferenceResolver.normalize(text)
-        while (AROUND.containsMatchIn(t)) t = t.replaceFirst(AROUND, "")
-        return t in KINDS || t.removeSuffix("s") in KINDS
     }
 }
 

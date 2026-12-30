@@ -319,7 +319,7 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
     4. "Stop navigation": the route ends within 4 seconds, or Autobahn says that it couldn't.
        "Take me to my next meeting and get gas on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
     5. "Use Waze for routes", start one, uninstall Waze, start another one.
-    6. Without a places service and with a route running, "find a gas station": does the map app keep guiding? Autobahn says that it may not, because nobody knows.
+    6. With the places service off and a route running, "find a gas station": does the map app keep guiding? Autobahn says that it may not, because nobody knows.
     7. In a car or with a head unit, with no map open and the phone unlocked: "take me home" opens the map on the car display, and the phone's screen stays as it was. Again with the phone locked and apps allowed while locked.
 20. **Position.** Android 14 and later, each step once with approximate and once with precise location.
     1. Fresh install, no permission. On the phone ask "what's the weather?": Android asks in place. In the car without permission: it is said once, and nothing appears on the phone.
@@ -330,6 +330,8 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 21. **Parking.** Turn on **Remember where I parked** and allow precise location. Drive, stop at a light, park, unplug. Ask from some distance: the time and distance are right, and **Show the way** opens a walking
     route. Park in a garage without reception. Drive off again and unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
 22. **Weather.** Ask for here, a town, home and a trip of more than 30 km, in the car and on the phone. Compare with another source. Press the source line on the phone's card. Look for a place with an official warning and ask there.
+    **Places.** Without a places service of your own: a gas station, a pharmacy that is open, coffee on the way of a running route, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app.
+    Then in another language, and without a network.
 23. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live). Only on a phone where Gemini Live was in use before the update: open Settings, Assistant.
     It must say once that the voice service is gone and its key was deleted, Talk must work, and

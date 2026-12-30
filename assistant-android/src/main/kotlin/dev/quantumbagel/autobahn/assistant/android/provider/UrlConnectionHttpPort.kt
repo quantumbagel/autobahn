@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.provider
 
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
+import dev.quantumbagel.autobahn.assistant.provider.chat.HttpBytes
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPortException
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
@@ -125,6 +126,19 @@ class UrlConnectionHttpPort(
         }
     }
 
+    override suspend fun bytes(url: String, headers: Map<String, String>): HttpBytes = exchange(url) { conn ->
+        withContext(io) {
+            cancellable {
+                conn.requestMethod = "GET"
+                configure(conn, headers)
+                val status = conn.responseCode
+                // Read to its end either way, so that the connection can be used for the next one.
+                val body = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { readAll(it, limits.maxBodyBytes) }
+                HttpBytes(status, body?.takeIf { status in 200..299 } ?: ByteArray(0))
+            }
+        }
+    }
+
     override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int =
         exchange(request.url) { conn ->
             coroutineScope {
@@ -208,7 +222,9 @@ class UrlConnectionHttpPort(
         for ((name, value) in headers) conn.setRequestProperty(name, value)
     }
 
-    private fun readCapped(stream: InputStream, max: Int): String {
+    private fun readCapped(stream: InputStream, max: Int): String = readAll(stream, max).toString(Charsets.UTF_8)
+
+    private fun readAll(stream: InputStream, max: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         while (true) {
@@ -217,7 +233,7 @@ class UrlConnectionHttpPort(
             if (out.size() + n > max) throw ResponseTooLargeException(max)
             out.write(buf, 0, n)
         }
-        return out.toString(Charsets.UTF_8.name())
+        return out.toByteArray()
     }
 
     private suspend fun readLines(stream: InputStream, emit: suspend (String) -> Unit) {

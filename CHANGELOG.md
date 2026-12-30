@@ -71,7 +71,9 @@ Nothing has been released yet. The first version will be 0.1.0.
   brings back the route from before, if Autobahn started it, or ends the new one where the map app lets it. Not yet tried with real map apps.
 - **Your places by voice.** "Home is 12 Example Street", "save this place as Work", "rename it", "forget that place", "what places have I saved?", "clear my recent places". Nothing you saved is replaced or forgotten without a question.
 - **Weather.** "Will it rain in Columbus tonight?", "Do I need a jacket?", "Will it rain at my dentist appointment?", "Any warnings?" For now, today by the hour and a week, by Open-Meteo, without a key. Warnings are for the US only.
-- **Near you.** "Find a café near me", "open now". Without a places service the search opens in your map app. This needs your approximate location, which you can allow under Ready for the car.
+- **Places near you, without any setup.** "Find a gas station near me", "a pharmacy that's open", "coffee on the way", "the nearest Target", "a Mexican restaurant". You hear how far the first ones are and in which direction, and
+  "take me to the first one" starts the route. The places come from OpenStreetMap. Opening hours are there only where people have added them, and Autobahn says when it doesn't know. Google Places with a key of your own is still there.
+  If you had never chosen a places service, this one is on now. Settings, Assistant, Search turns it off. It needs your approximate location, which you can allow under Ready for the car.
 - **"Where did I park?"** Turn on **Remember where I parked** in Settings, Car display. Only the last spot is kept, only on your phone.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, where you are, and what plays.

@@ -260,9 +260,10 @@ class WeatherTool(
 }
 
 /** The town in an address as people write it, with its state. Null where it can't be told from the street. */
-internal object Towns {
+object Towns {
     private val COUNTRIES = setOf("usa", "us", "u.s.", "united states", "united states of america", "uk", "united kingdom", "canada")
 
+    /** "Springfield, IL" of "12 Main Street, Springfield, IL 62701". */
     fun of(address: String): String? {
         val parts = address.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         // House numbers and postcodes tell nothing about the weather.

@@ -52,10 +52,11 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Route questions, stops and ending a route by voice | Yes, with stand-ins for the map apps | | | | |
 | Saving, correcting and forgetting places by voice | Yes | | | | |
 | Weather and US warnings | Yes, with canned answers | | | | |
+| Finding places without a key | Yes, with a made-up map | | [By voice][tplaces], real map services, made-up position | | |
 | Position, also with the phone locked, and the parking spot | The rules, without Android's part | | | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice | | |
 
-Not tried on any device: a real map app's notification, stops handed to Google Maps, looking up a position in a car session, real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
+Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
 
 ## Results worth knowing
@@ -111,7 +112,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Web search.** On 2026-12-30 a real Tavily key, real sites and real models through that proxy were used with the assistant's own code on a Mac, with stand-ins for the
   windows and the display. The later rounds, 24 questions, ran with `claude-haiku-5-5`: last results, all results of a day, a game that hasn't begun, news, a page to read, a company that
   doesn't exist, and questions in Chinese and German. The first rounds had cards that were missing, a raw list instead of an answer, and pages in the wrong language. In the last two rounds
-  7 answers named a score, and all 7 had a card for it. What went wrong before is in the tests now, with made-up texts. Search with an Anthropic or OpenRouter key, places and **Open** have only been tested with
+  7 answers named a score, and all 7 had a card for it. What went wrong before is in the tests now, with made-up texts. Search with an Anthropic or OpenRouter key, Google Places and **Open** have only been tested with
   stand-ins, and nobody has looked at these cards on a phone or in a car.
 
 ## Adding a result
@@ -130,3 +131,4 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [tai]: evidence/assistant-tablet-2026-12-25.md
 [tcs]: evidence/assistant/tab-s11-api37-20261230/README.md
 [tvoice]: evidence/assistant/tab-s11-api37-20261230-voice/README.md
+[tplaces]: evidence/assistant/tab-s11-api37-20261230-places/README.md

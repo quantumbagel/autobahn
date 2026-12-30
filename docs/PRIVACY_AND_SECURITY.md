@@ -18,7 +18,7 @@ background location, storage or camera permission, none to read text messages or
 
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
-| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you. |
+| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured and to the [open ones for the weather and places](#weather-and-places-near-you), when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you. |
 | `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup or on **Ready for the car**. It never asks because of something you did in the car. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead. |
 | `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Contacts are read for that request, compared on the phone and not kept. |
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number. |
@@ -182,7 +182,8 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 - **How.** It takes the last position your phone knew if that is fresh enough, else it asks once, for up to 8 seconds. It uses Android's own location service, not a library of Google's.
 - **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or turn the switch off.
   It isn't in any backup.
-- **Who gets it.** The [weather and places services](#weather-and-places-near-you), rounded to about a kilometer. Your AI service never gets the coordinates.
+- **Who gets it.** The [weather and places services](#weather-and-places-near-you), rounded to about a kilometer, or as squares of the map about 2 km wide. Your AI service never gets the coordinates. If you ask for places near you,
+  it gets how far and in which direction they are, which tells it about where you are. Turn off **Where you are** under [Private data](#private-data-by-kind) to keep that on your phone.
 
 ### Media
 
@@ -324,7 +325,7 @@ Your AI service answers better when it has what a request is about, so results m
 | Calls and contacts | Of the person you name, up to five contacts that fit, with their number and its kind. Who calls, or whom you called |
 | Calendar | The events a question is about, at most 20: title, time, place, and whether they repeat. Never notes, guests or which account they are in. With this off, your route, a place you save and the weather stay on the phone too, because an event's place can be in them |
 | Places and route | Places that a search found, with address, coordinates, opening hours and source. Your saved and recent places with their addresses, if you ask for them or change one. Which app a route was handed to, and where it opened. Of the route that runs: the next turn, road, arrival time, what is left, and its destination and stops if Autobahn started it, also where that is an event's place. Automations that start a route, with the place they go to |
-| Where you are | The weather where you are, without the place's name. When you parked, and how far that is from you. No coordinates |
+| Where you are | The weather where you are, without the place's name. How far and in which direction the places are that you looked for near you. When you parked, and how far that is from you. No coordinates of yours. With this off, places are told by the phone too |
 | What plays | Titles, artists, and ids of what plays and of what was found in a music app |
 
 - **If one is off,** the phone answers by itself. You see the card and hear the answer in Autobahn's own words. The service learns which tool ran, that the phone
@@ -343,17 +344,19 @@ Your AI service answers better when it has what a request is about, so results m
 
 These services get a request when you ask the assistant something that needs them, and nothing else about you: no name, account or key of Autobahn's. As with any request, they see your IP address.
 
-The weather services also learn which app asks: `User-Agent: Autobahn/<version> (+https://github.com/quantumbagel/autobahn)`. The National Weather Service wants that. It says nothing of you, your phone or its language. No other service gets it.
+The weather services and the open map services also learn which app asks: `User-Agent: Autobahn/<version> (+https://github.com/quantumbagel/autobahn)`. The National Weather Service, OpenFreeMap and Private.coffee want that. It says nothing of you, your phone or its language. No other service gets it.
 
 | Service | What it gets | When | Terms, read 2026-12-30 |
 | --- | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com/en/terms), forecast | A position rounded to two decimals, about a kilometer: where you are, a saved place, or your route's destination | You ask about the weather. If a route that Autobahn started leads more than 30 km away, it asks for the destination too | Free without advertising or subscriptions. Its logs can hold coordinates, for 90 days |
-| Open-Meteo, names of towns | The name of the town you said, or the town in the address of a saved place, a found place or a calendar event. Never the street or the event | You name a town, or a place or an event that has an address but no position | The same |
+| Open-Meteo, names of towns | The name of the town you said, or the town in the address of a saved place, a found place or a calendar event. Never the street or the event | You name a town, or a place or an event that has an address but no position, or look for places on the way to one | The same |
 | [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | The same rounded position | With every weather request about a place in the US | Free for any use |
+| [OpenFreeMap](https://openfreemap.org/tos/), for places if you chose no other service | Which squares of the map to send, each about 2 km wide: 9 or more around you, around the town you named, or towards your route's destination. Never what you look for | You search for places. **OpenStreetMap** under Settings, Assistant, Search is its switch | No limit on requests, commercial use allowed. It says that it keeps [no IP addresses or addresses of tiles](https://openfreemap.org/privacy/) in its access logs. Cloudflare delivers the tiles |
+| [Private.coffee](https://overpass.private.coffee/), for their opening hours, addresses and cuisines | The OpenStreetMap numbers of up to 15 places that were found, or 40 if you asked for a cuisine. They show the area and the kind of place | After such a search. If it is too busy, the hours are unknown | Free for any project. It says that it keeps a shortened IP address for up to 48 hours, and not the numbers |
 | Your places service, if you set one up | Search words, an area you named, and where you are, rounded the same way, only if you asked for something near you or on your way | You search for places | Your own agreement with it |
-| Your map app | The words of a search, or a route with all its stops | You ask for a route, or search for places without a places service | On your phone |
+| Your map app | The words of a search, or a route with all its stops | You ask for a route, or a search for places doesn't work or is turned off | On your phone |
 
-Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2), so the same question isn't sent twice.
+Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2, squares of the map for an hour), never in a file, so the same question isn't sent twice.
 
 **App control and screen sharing.** Each app has two switches, **Control this app** and **Share its screen with your
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the

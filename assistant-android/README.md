@@ -241,8 +241,14 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 - It reports the typed `NavigationShown` and never reports guidance as observed. Android's background-launch rules may
   silently hold the start back.
 
-**`WebSearchPort`, `PlacesPort`: `ports.SearchServices`.** Web (the key of the AI service, or Tavily) and places (Google Places Text Search) each
-have independent choices, with Off and custom JSON. New installs have no default provider.
+**`WebSearchPort`, `PlacesPort`: `ports.SearchServices`.** Web (the key of the AI service, or Tavily) and places (OpenStreetMap, or Google Places Text Search) each
+have independent choices, with Off and custom JSON. New installs have no web search, and OpenStreetMap for places (`SearchMode.OPEN`). Whoever had "Off" saved from before it existed gets it too, because until then that was only the default.
+
+**Places without a key: `ports.OpenPlaces`.** It loads the squares of the map around the user (`TileId`, zoom 14) from OpenFreeMap, at most 4 at a time, and picks the places out itself (`PlaceTile`). It goes on outwards, a ring at a time,
+until there are enough that nothing beyond could be nearer; towards a destination it goes along the straight line instead. `PlaceKinds` in `:assistant` knows the kinds in people's words. The rest comes from Private.coffee's Overpass
+server by the places' numbers, within 2.5 s or not at all: `OsmHours` reads the hours that a plain week can say, everything else is unknown. The comment on the class has both services' terms and why it isn't one of the others.
+The address of the tiles changes weekly and is asked for, but only one on the same host is used. Tiles stay in memory only. OpenFreeMap's terms are about maps to look at and areas to download and don't mention a search like this one.
+**Ask them, and tell Private.coffee, before a release that many people install.**
 
 **`WebPagePort`: `ports.WebPages` over `HttpsPageFetcher`.** Gets a page from its site and keeps the text ([below](#reading-a-page)).
 
@@ -296,10 +302,10 @@ is opened on either display. If the phone it was asked on is locked meanwhile (`
 
 ## Search and places endpoint contracts
 
-Web and places are set up separately. Each is **Off** (new installs), a direct service or **My own server**
+Web and places are set up separately. Each is **Off** (the web in new installs), a direct service or **My own server**
 (`SearchMode.CUSTOM`, Autobahn's JSON). The web has one choice more, the key of the AI service (`SearchMode.SERVICE`). The page shows one way
 for the web, the one that fits the service in use, with its price and one button that saves, turns on and tests (`WebSearchSetup`,
-`SettingsIntent.UseWebSearch`). Everything else is under **All ways to search**. A custom address saved before this choice existed stays custom. Every service has
+`SettingsIntent.UseWebSearch`). Everything else is under **All ways to search**. A custom address saved before this choice existed stays custom. OpenStreetMap for places needs no key. Every other service has
 its own key in the vault, and Off keeps the settings. A saved key of a service that isn't chosen can be removed without
 turning that service on. Nothing falls back to another service.
 

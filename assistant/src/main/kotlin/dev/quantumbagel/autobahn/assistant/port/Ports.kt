@@ -84,19 +84,36 @@ data class PlaceRecord(
 )
 
 sealed interface PlacesResponse {
-    data class Results(val places: List<PlaceRecord>, val retrievedAtMs: Long, val service: String) : PlacesResponse
+    /**
+     * @param credit how the service wants to be named where its places are shown, if that is more than [service].
+     * @param area the town that was looked in, as the service calls it.
+     * @param onTheWay they are in the order of how little they lead off the way.
+     * @param doubt what it couldn't tell, as a sentence without its end.
+     * @param noHours nobody could be asked for opening hours just now, which says nothing about whether they are known.
+     */
+    data class Results(
+        val places: List<PlaceRecord>, val retrievedAtMs: Long, val service: String,
+        val credit: SourceName? = null, val area: String? = null, val onTheWay: Boolean = false, val doubt: String? = null,
+        val noHours: Boolean = false,
+    ) : PlacesResponse
 
     data class Unavailable(val reason: String) : PlacesResponse
 }
 
 /**
  * A places directory with structured opening hours. [here]: look around this position, rounded, because the person asked for what is near
- * them. [openNow]: a service that can leaves out what is closed; what it returns is checked all the same.
+ * them. [openNow]: a service that can leaves out what is closed; what it returns is checked all the same. [towards]: where they are going, for what
+ * should be on the way.
  */
 interface PlacesPort {
     val available: Boolean
 
-    suspend fun search(query: String, near: String?, limit: Int, here: Here.At? = null, openNow: Boolean = false): PlacesResponse
+    /** It can only look around a town or a position. */
+    val needsArea: Boolean get() = false
+
+    suspend fun search(
+        query: String, near: String?, limit: Int, here: Here.At? = null, openNow: Boolean = false, towards: NavDestination? = null,
+    ): PlacesResponse
 }
 
 // ---------------------------------------------------------------- installed apps

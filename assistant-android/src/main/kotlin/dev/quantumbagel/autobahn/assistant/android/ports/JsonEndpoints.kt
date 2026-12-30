@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.json.str
 
 import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
@@ -181,7 +182,7 @@ class JsonPlaces(
 
     override val available: Boolean get() = call.configured
 
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse =
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse =
         when (val o = call.call(body(query, near, limit, here, openNow))) {
             JsonEndpoint.Outcome.NotConfigured -> PlacesResponse.Unavailable(NOT_CONFIGURED)
             is JsonEndpoint.Outcome.Failed -> PlacesResponse.Unavailable(o.reason)

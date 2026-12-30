@@ -32,9 +32,11 @@ import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
+import dev.quantumbagel.autobahn.assistant.android.ports.OpenPlaces
 import dev.quantumbagel.autobahn.assistant.android.ports.SearchServices
 import dev.quantumbagel.autobahn.assistant.android.ports.WebPages
 import dev.quantumbagel.autobahn.assistant.android.ports.WeatherServices
+import dev.quantumbagel.autobahn.assistant.android.ports.clientName
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchCheck
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
@@ -482,8 +484,8 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private var policyMuted = false
     private var permissions: AppPermissions? = null
     private var sharedHttp: HttpPort? = null
-    private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock) }
-    private val weather by lazy { WeatherServices(::http, deps.clock, deps.version) }
+    private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock, OpenPlaces(::http, weather::find, deps.clock, clientName(deps.version))) }
+    private val weather by lazy { WeatherServices(::http, deps.clock, clientName(deps.version)) }
 
     /** The Talk surface's state, on or off. */
     val talk: StateFlow<TalkUiState> = talkFlow.asStateFlow()

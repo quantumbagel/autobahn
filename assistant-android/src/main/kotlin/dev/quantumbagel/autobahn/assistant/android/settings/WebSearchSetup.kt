@@ -38,7 +38,7 @@ internal fun WebSearchSetup(state: AssistantSettingsUiState, onIntent: (Settings
         val cost = when (mode) {
             SearchMode.SERVICE -> preset.searchCost()
             SearchMode.DIRECT -> R.string.assistant_ui_search_cost_tavily
-            SearchMode.CUSTOM, SearchMode.OFF -> null
+            SearchMode.CUSTOM, SearchMode.OFF, SearchMode.OPEN -> null
         }
         Note(
             when (mode) {

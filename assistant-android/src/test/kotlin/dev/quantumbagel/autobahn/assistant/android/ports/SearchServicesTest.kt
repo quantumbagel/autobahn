@@ -31,7 +31,7 @@ class SearchServicesTest {
 
     private fun services(mode: SearchMode, preset: TaskPreset = TaskPreset.CLAUDE) = SearchServices(
         http, { AssistantSettings(enabled = true, webMode = mode, provider = ProviderSettings(preset.endpoint.orEmpty(), preset.suggestions.first())) },
-        CredentialField.entries.associateWith { vault(TEST_KEY) }, Clock { now },
+        CredentialField.entries.associateWith { vault(TEST_KEY) }, Clock { now }, OpenPlaces({ http }, { error("no town") }, Clock { now }, clientName("1.2")),
     )
 
     private fun answer(body: String, status: Int = 200) {

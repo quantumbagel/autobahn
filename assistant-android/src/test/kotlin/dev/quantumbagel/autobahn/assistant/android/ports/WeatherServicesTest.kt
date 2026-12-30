@@ -17,7 +17,7 @@ import org.junit.Test
 class WeatherServicesTest {
     private var now = 1_798_653_900_000 // 13:05 on 30 December 2026 in New York.
     private val http = RecordingHttp()
-    private val services = WeatherServices({ http }, Clock { now }, "1.2")
+    private val services = WeatherServices({ http }, Clock { now }, clientName("1.2"))
     private val here = Spot(null, 39.961, -82.999)
     private val newYork = ZoneId.of("America/New_York")
 

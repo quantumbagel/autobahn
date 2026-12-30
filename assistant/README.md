@@ -530,8 +530,11 @@ references. A tapped label still counts as the user's input.
 - **`place_keep` asks from `execute`** (`ToolContext.confirm`), because only the stored list says what would be lost. `SavedPlacesPort.keep` gets exactly what the question named and
   refuses if that has changed. Replacing and forgetting ask (`SAVED_PLACES`); a new place is harmless (`NEW_PLACES`), and "undo that" takes it back, as it does a new name and the choice of map app. An address they didn't say, after a stranger's text was read, always asks.
 - **An address is no preference.** `remember_preference` refuses one (`Addresses`), because preferences go out with every request.
-- **Near me.** `places_search` looks up a position only for `near: me` or `on_route`. Without a places service, or without a position, the search goes to the map app, which knows where it is, and the reply says so.
-  On the way means near where the user is now, and the reply says that too.
+- **Near me.** `places_search` looks up a position only for `near: me` or `on_route`, or without a town if the service can't do without (`PlacesPort.needsArea`). The reply has the nearest ones with distance and direction, made in code.
+  If the service is off or doesn't answer, or without a position, the search goes to the map app, which knows where it is, and the reply says so.
+- **Hours that nobody knows** are said to be unknown. If that is so for all the places found, they are listed all the same.
+- **Kinds of places** (`PlaceKinds`) are in the languages of the app, with OpenStreetMap's words for them. `route_change` uses them too, to tell a kind of place from a name.
+  On the way means towards the destination in a straight line, if the service can do that and the destination is known, else near where the user is now. The reply says which.
 - **`weather` makes its answer in code** (`WeatherWords`): yes or no first, then from when. A severe warning is told whatever was asked. On a route Autobahn started, whoever asks about the weather here
   also hears about the destination, if that is more than 30 km away. With `at`, an event or a found place, it takes the event's day and the town in the address. No words of the event leave the phone, so nothing is asked.
 - **`HerePort` is asked only when a request needs a position.** Its `NotHere` says why there is none, and what to do.

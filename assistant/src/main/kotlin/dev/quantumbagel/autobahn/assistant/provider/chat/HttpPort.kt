@@ -14,6 +14,9 @@ data class HttpResponse(val status: Int, val body: String) {
     override fun toString(): String = "HttpResponse(status=$status, body=${body.length} chars)"
 }
 
+/** What [HttpPort.bytes] got. [body] is empty where [status] is no success. */
+class HttpBytes(val status: Int, val body: ByteArray)
+
 /**
  * A transport failure an [HttpPort] knows the kind of (a body over its size cap, an endpoint its policy refuses), so
  * the provider can report it typed. Any other `IOException` is a network failure; a `java.net.SocketTimeoutException`
@@ -31,6 +34,10 @@ interface HttpPort {
     /** Reads [url]. */
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): HttpResponse =
         throw HttpPortException(FailureKind.NOT_CONFIGURED, "this transport doesn't read addresses")
+
+    /** Reads [url], which is no text. */
+    suspend fun bytes(url: String, headers: Map<String, String> = emptyMap()): HttpBytes =
+        throw HttpPortException(FailureKind.NOT_CONFIGURED, "this transport doesn't read files")
 
     /** Posts and hands the response body to [onLine] line by line as it arrives; returns the HTTP status. */
     suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int

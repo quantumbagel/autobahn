@@ -81,8 +81,8 @@ data class ProviderSettings(
     val reply: ReplySettings get() = ReplySettings(voice, verbosity)
 }
 
-/** [SERVICE]: with the key of the AI service, for the web only. */
-enum class SearchMode { OFF, CUSTOM, DIRECT, SERVICE }
+/** [SERVICE]: with the key of the AI service, for the web only. [OPEN]: OpenStreetMap, without a key, for places only. */
+enum class SearchMode { OFF, OPEN, CUSTOM, DIRECT, SERVICE }
 
 /**
  * Everything the assistant settings keep in ordinary preferences. All opt-ins default to off; per-app grants default
@@ -105,7 +105,7 @@ data class AssistantSettings(
     /** Kinds of data whose results the phone tells by itself, so that the provider never gets them. */
     val onPhone: Set<PrivateData> = emptySet(),
     val webMode: SearchMode = SearchMode.OFF,
-    val placesMode: SearchMode = SearchMode.OFF,
+    val placesMode: SearchMode = SearchMode.OPEN,
     /** Short sounds when Talk starts and stops listening, when it fails, and while it works on something. */
     val sounds: Boolean = true,
     /** The microphone opens by itself, once, for the answer to a question the assistant asked aloud. */
@@ -201,6 +201,11 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         return SearchMode.entries.firstOrNull { it.name == saved } ?: SearchMode.OFF
     }
 
+    /** Before there was [SearchMode.OPEN], "off" was only what nobody had chosen anything else than. */
+    private fun placesMode(): SearchMode =
+        if (kv.get(PLACES_SOURCE) == null) mode(PLACES).takeIf { it != SearchMode.OFF } ?: SearchMode.OPEN
+        else SearchMode.entries.firstOrNull { it.name == kv.get(PLACES_SOURCE) } ?: SearchMode.OFF
+
     private fun loadGrants(prefix: String): Map<String, Set<Grant>> = kv.keys().filter { it.startsWith(prefix) }.associate { key ->
         key.removePrefix(prefix) to kv.get(key).orEmpty().split(',')
             .mapNotNull { g -> Grant.entries.firstOrNull { it.name == g } }.toSet()
@@ -256,7 +261,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
                 verbosity = Verbosity.entries.firstOrNull { it.name == kv.get(VERBOSITY) } ?: Verbosity.NORMAL,
             ),
             webMode = mode(SEARCH),
-            placesMode = mode(PLACES),
+            placesMode = placesMode(),
             searchEndpoint = kv.get(SEARCH).orEmpty(),
             placesEndpoint = kv.get(PLACES).orEmpty(),
             mediaAccessOptIn = kv.get(MEDIA_ACCESS) == "true",
@@ -286,7 +291,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(VOICE_SERVICE_GONE, if (s.voiceServiceGone) "true" else null)
         kv.put(RECORD, if (s.record) "true" else null)
         kv.put("$SEARCH.mode", s.webMode.name)
-        kv.put("$PLACES.mode", s.placesMode.name)
+        kv.put(PLACES_SOURCE, s.placesMode.name)
         kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
         kv.put(PLACES, s.placesEndpoint.ifBlank { null })
         kv.put(MEDIA_ACCESS, s.mediaAccessOptIn.toString())
@@ -320,6 +325,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val VERBOSITY = "provider.verbosity"
         private const val SEARCH = "search.endpoint"
         private const val PLACES = "places.endpoint"
+        private const val PLACES_SOURCE = "places.source"
         private const val MEDIA_ACCESS = "media.notification_access_opt_in"
         private const val ASSISTED_CONTROL = "control.assisted_opt_in"
         private const val GRANT = "grant."

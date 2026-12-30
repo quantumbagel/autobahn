@@ -93,6 +93,7 @@ internal fun AssistantSettingsUiState.searchConfigured(kind: SearchKind): Boolea
                 (if (web) EndpointField.SEARCH else EndpointField.PLACES) !in endpointProblems
 
         SearchMode.SERVICE -> web && canSearchWithProvider
+        SearchMode.OPEN -> !web
 
         SearchMode.DIRECT ->
             credentials[if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY] is VaultState.Configured

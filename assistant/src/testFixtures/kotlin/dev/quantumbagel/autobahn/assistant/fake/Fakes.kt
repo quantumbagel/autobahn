@@ -148,13 +148,21 @@ class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private va
     override var available: Boolean = true
     val queries = ArrayList<Pair<String, String?>>()
 
+    /** Why it answers nothing now. */
+    var refuses: String? = null
+
+    /** Of the last query. */
+    var towards: NavDestination? = null
+
     /** The positions that were sent along, one for each query. */
     val around = ArrayList<Here.At?>()
 
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean): PlacesResponse {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse {
+        this.towards = towards
         queries += query to near
         around += here
         if (!available) return PlacesResponse.Unavailable("offline")
+        refuses?.let { return PlacesResponse.Unavailable(it) }
         delay(latencyMs)
         val t = terms(query)
         // "Columbus Ohio" and "near me" are said too: any word of the area will do, and one without a name is no limit.
