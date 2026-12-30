@@ -695,7 +695,8 @@ private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onC
                     word,
                     style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                     color = if (live) c.primary else c.onSurface,
-                    maxLines = labelLines(),
+                    // In the car the microphone stands beside it while something is asked, which leaves too little for one line.
+                    maxLines = if (car) maxOf(2, labelLines()) else labelLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
             }

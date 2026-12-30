@@ -72,7 +72,8 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   No person's voice, no car, no road noise and no locked phone (the tablet's PIN) were tried.
 - **The assistant's settings pages, Timers and lists, and Talk with its cards** were looked at on the emulator (2026-12-30), upright and on its side, on a simulated wide and compact car,
   by day and at night, with normal and the largest letters, and gone through with the knob. The AI service, search, recognizer and voice were stand-ins, so it says nothing about how anything
-  sounds or how well it hears. No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
+  sounds or how well it hears. Not looked at yet: a ringing call, a message that can't be opened in the car, the note about a voice service that is gone, and what was changed last (Talk on a phone
+  on its side, the first line of Talk in the car while it asks). No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
   [Steps](DEVICE_CHECKS.md#assistant-and-voice).
 - **Messages, calls and contacts** (2026-12-30) have only run in automated tests with made-up people. No message was read from a real notification, no text sent, no call placed, answered or ended, also not with
   the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#assistant-and-voice).
