@@ -34,6 +34,8 @@ MOST_ANSWERS = 6
 PATIENCE = 32
 # Seconds between tries. Refused ones count towards the requests a minute as well.
 SPACING = 3
+# Seconds a connection to the service is kept for the next request.
+IDLE = 50
 
 
 class Pace:
@@ -68,6 +70,21 @@ class Forwarder(ThreadingHTTPServer):
         self.spacing = SPACING
         # Numbers only: never what was asked or answered.
         self.log = []
+        self.idle, self.idle_lock = [], threading.Lock()
+
+    def take(self):
+        """A connection to the service, and whether it was used before. A new one costs every request about 0.2 s."""
+        with self.idle_lock:
+            while self.idle:
+                link, since = self.idle.pop()
+                if time.monotonic() - since < IDLE:
+                    return link, True
+                link.close()
+        return self.connect(), False
+
+    def give_back(self, link):
+        with self.idle_lock:
+            self.idle.append((link, time.monotonic()))
 
     def connect(self):
         kind = (
@@ -123,18 +140,25 @@ class Handler(BaseHTTPRequestHandler):
         while True:
             entry["waited"] += s.pace.wait()
             began = time.monotonic()
-            link = s.connect()
+            link, used = s.take()
+            whole = False
             try:
-                link.request(
-                    "POST",
-                    s.base.path.rstrip("/") + CHAT,
-                    body,
-                    {
-                        "Authorization": "Bearer " + s.key,
-                        "Content-Type": "application/json",
-                    },
-                )
-                reply = link.getresponse()
+                try:
+                    link.request(
+                        "POST",
+                        s.base.path.rstrip("/") + CHAT,
+                        body,
+                        {
+                            "Authorization": "Bearer " + s.key,
+                            "Content-Type": "application/json",
+                        },
+                    )
+                    reply = link.getresponse()
+                except ConnectionError:
+                    # The service closed it while it was idle, before it took the request.
+                    if used:
+                        continue
+                    raise
                 if reply.status in (429, 503, 529) and entry["waited"] < s.patience:
                     entry["refused"] += 1
                     pause = reply.getheader("Retry-After") or ""
@@ -155,6 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                     tail = (tail + piece)[-4000:]
                     self.wfile.write(piece)
                     self.wfile.flush()
+                whole = reply.isclosed() and not reply.will_close
                 entry["status"], entry["took"] = reply.status, time.monotonic() - began
                 for name in ("prompt_tokens", "completion_tokens"):
                     if found := re.findall(rb'"%s":\s*(\d+)' % name.encode(), tail):
@@ -167,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return
             finally:
-                link.close()
+                s.give_back(link) if whole else link.close()
 
 
 class Tablet:
