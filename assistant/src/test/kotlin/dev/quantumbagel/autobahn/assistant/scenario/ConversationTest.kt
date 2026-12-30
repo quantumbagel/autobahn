@@ -312,6 +312,22 @@ class ConversationTest {
         assertEquals(1, r.confirmations.asked.size)
     }
 
+    /** Asked what plays, a model that had no way to look pressed play. */
+    @Test
+    fun askingWhatPlaysChangesNothingAndNeedsNoModel() = runTest {
+        val r = rig(provider = ScriptedProvider())
+        r.session.localFirst = true
+        val tunes = r.media.app("com.example.tunes")!!
+        r.player.last = "com.example.tunes"
+        tunes.playback = PlaybackState(PlaybackStatus.PLAYING, "x", "Chlorine", "Twenty One Pilots")
+        for (words in listOf("What's playing right now?", "what song is this")) {
+            assertEquals("\"Chlorine\" by Twenty One Pilots is playing in Tunes.", r.session.submit(UserInput.Speech(words)).reply)
+        }
+        tunes.playback = tunes.playback.copy(status = PlaybackStatus.PAUSED)
+        assertEquals("Nothing is playing. Tunes is paused at \"Chlorine\" by Twenty One Pilots.", r.session.submit(UserInput.Speech("what's playing")).reply)
+        assertTrue(r.player.presses.isEmpty() && r.media.controlCalls.isEmpty())
+    }
+
     @Test
     fun anAppThatPlaysSomethingElseIsNeverSaidToPlayWhatWasAskedFor() = runTest {
         val r = rig(provider = ScriptedProvider(List(5) {

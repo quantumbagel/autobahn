@@ -240,6 +240,7 @@ internal object LocalCommands {
     suspend fun exact(text: String, around: Around): Step? {
         // Before the question mark, which makes everything else the model's.
         DrivePhrases.of(plain(text).replace(POLITE, "").trim(), around.chosen)?.let { return it }
+        if (PLAYS.matches(plain(text).replace(POLITE, "").trim(' ', '?'))) return Step("media_control", obj("action" to "now"))
         if (UNFINISHED.containsMatchIn(text)) return null
         val t = plain(text).replace(POLITE, "").trim()
         if (UNDO.matches(t)) return if (around.cutShort) null else Step("undo", obj())
@@ -254,6 +255,9 @@ internal object LocalCommands {
             }
         }
     }
+
+    /** Asked, so nothing may start: a model without a way to look once pressed play to find out. */
+    private val PLAYS = Regex("what(?:'s| is|s)(?: this| the)? (?:(?:song|music|track) )?(?:that is |that's )?playing(?: right)?(?: now)?|what (?:song|track|music) (?:is this|is playing|is that)(?: right)?(?: now)?")
 
     const val UNREACHABLE: String = "The assistant can't be reached, so only simple commands work."
 

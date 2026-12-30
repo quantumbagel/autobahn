@@ -305,10 +305,10 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.NOW_PLAYING)
     override val description =
-        "Control playback: play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
+        "What plays now, and control of it: now only tells what it is, play, pause, next, previous, or queue. To play or queue something, give the app and its name, without searching first: Autobahn finds it, plays it if it's clear what is meant, and otherwise asks the person. Without an app it is about whatever plays now, or for play the player that played last."
     override val params = listOf(
         Param("app", ParamType.STRING, "The media app. Only when the person named one or an item is played.", required = false, ref = RefKind.APP),
-        Param("action", ParamType.STRING, "What to do.", allowed = MediaAction.entries.map { it.name.lowercase() }),
+        Param("action", ParamType.STRING, "What to do.", allowed = listOf(NOW) + MediaAction.entries.map { it.name.lowercase() }),
         Param(
             "item", ParamType.STRING, "What to play or queue: a song, album, artist or podcast as the person called it.",
             required = false, ref = RefKind.ITEM, orName = true,
@@ -456,7 +456,27 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
         )
     }
 
+    /** What plays, for whoever only asks. It changes nothing. */
+    private suspend fun now(app: Resolved.App?, ctx: ToolContext): ToolResult {
+        val seen = if (app == null) player?.current() else null
+        val from = app?.packageName ?: seen?.packageName
+        val state = from?.let(media::playback)
+        val where = app?.label ?: seen?.label
+        val playing = seen?.playing ?: (state?.status == PlaybackStatus.PLAYING)
+        val what = state?.title?.let { t -> "\"$t\"" + state.artist?.takeIf { it.isNotBlank() }?.let { " by $it" }.orEmpty() }
+        return ctx.result(
+            this, if (playing) ResultStatus.OK else ResultStatus.EMPTY,
+            when {
+                playing -> "${what ?: "Something"} is playing in $where."
+                what != null -> "Nothing is playing. $where is paused at $what."
+                else -> "Nothing is playing, as far as Autobahn can see."
+            },
+            facts = mapOf("action" to JsonPrimitive(NOW)), outsideWords = where != null,
+        )
+    }
+
     private companion object {
+        const val NOW = "now"
         const val LOOKS = 5
 
         /** Another song takes a player longer than going on with the one it has. */
@@ -467,6 +487,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        if (args.string("action") == NOW) return now(args.app("app"), ctx)
         val action = action(args) ?: return ctx.result(this, ResultStatus.REJECTED, "Unknown action.")
         val takesItem = action == MediaAction.PLAY || action == MediaAction.QUEUE
         val name = args.string("item").takeIf { takesItem }

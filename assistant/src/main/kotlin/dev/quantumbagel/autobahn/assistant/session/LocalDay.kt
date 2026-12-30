@@ -80,8 +80,11 @@ internal object LocalDay {
     private val LESS = Regex("(?:take|knock) $L off$WHICH")
     private val END = Regex("(?:stop|cancel|end|turn off|dismiss|delete|remove|clear|silence|kill)(?: (?:the|my|that|all|both|of))*(?: (.+?))? (timers?|alarm)")
 
+    /** "Set a timer": what is left of the words before "timer" once the name is out of them. */
+    private val ARTICLES = Regex("^(?:(?:the|an?|another|my|new)(?: |$))+")
+
     /** What was said to stand before or after "timer": null for none, and false where it isn't about a timer at all. */
-    private fun name(words: String): String? = words.trim().removeSuffix("timers").removeSuffix("timer").trim().removePrefix("the ").trim().takeIf { it !in setOf("", "it", "that", "all", "each", "1") }
+    private fun name(words: String): String? = words.trim().removeSuffix("timers").removeSuffix("timer").trim().replace(ARTICLES, "").trim().takeIf { it !in setOf("", "it", "that", "all", "each", "1") }
 
     private fun timer(t: String, day: Day, sure: Boolean): LocalCommands.Step? {
         fun start(length: String, name: String): LocalCommands.Step? {

@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -127,6 +128,7 @@ class DayTest {
 
         r.hear("set a timer for one hour")
         r.hear("remind me at 6 pm to leave")
+        assertNull("\"set a timer\" names none", r.day.book.view().timers.single().name)
         val real = r.now()
         r.phoneDay.clockOffMs = -30 * 60_000L
         r.told()
