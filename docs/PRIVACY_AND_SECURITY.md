@@ -686,8 +686,8 @@ this has been observed only in JVM tests and on an emulator against the simulate
 To answer sooner, Autobahn sends your request once you seem to be done, about a second before the recognizer is sure. If you then go
 on or correct yourself, your AI service has already had the first words, which it wouldn't have got otherwise. That happens at most twice for one
 request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, with the same things
-left out. Commands the phone carries out itself, workflow commands and answers to a question aren't sent early, and nothing is for a minute after your
-service refused a request because of its limit.
+left out. Commands the phone carries out itself, workflow commands and answers to a question aren't sent early, but the first part of such a command
+can be if you pause in it. Nothing is sent early for a minute after your service refused a request because of its limit.
 
 ### Recordings of the assistant
 

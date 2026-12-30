@@ -89,6 +89,9 @@ interface SuppliedAudioPlatform {
  * beginning, for this capture and from then on, as in [FallbackSpeechInput]. For that the capture is kept in memory until it
  * ends. The microphone stays open meanwhile and is never opened twice.
  *
+ * When the pause that ends a request is over, the recognizer has often given the final words of all of it long before. Then nothing waits
+ * for it to end its session too.
+ *
  * The audio is handed over at a few times the speed of speech at most, and only as it is read. Given all at once, the same
  * recognizer reads everything and silently drops what follows a pause. Silence is added at the end, because background
  * noise, or speech up to the very end, otherwise leaves the last stretch open. Words from a recognizer that has read nothing
@@ -164,23 +167,41 @@ class PipedPcmRecognizer(
         private var session: Session? = null
         private var ready = false
 
+        /** Bytes for the recognizer since the microphone opened. */
+        @Volatile
+        private var all = 0
+
+        /** Nobody makes a sound now, as far as the owner thread knows. */
+        private var quiet = false
+
         private suspend fun hear(audio: Flow<ByteArray>) {
             val pointer = EndPointer()
-            var quiet: Boolean? = null
+            var told: Boolean? = null
             val ended = withTimeoutOrNull(LONGEST_MS) {
                 audio.takeWhile { chunk ->
                     frames.accept(chunk) {
                         pointer.accept(it)
+                        all += it.size
                         heard.emit(it)
                         val now = pointer.resting
-                        if (now != quiet) owner.post { if (capture === this@Capture) listener.onQuiet(now) }
-                        quiet = now
+                        if (now != told) owner.post { sound(now) }
+                        told = now
                     }
                     !pointer.done
                 }.collect()
             }
             if (ended == null || pointer.full) owner.post { if (capture === this) fail(SpeechError.TIMED_OUT) }
-            else heard.emit(null)
+            else {
+                heard.emit(null)
+                owner.post { session?.paused() }
+            }
+        }
+
+        private fun sound(rests: Boolean) {
+            if (capture !== this) return
+            quiet = rests
+            if (!rests) session?.goesOn()
+            listener.onQuiet(rests)
         }
 
         fun listen() {
@@ -235,6 +256,9 @@ class PipedPcmRecognizer(
             private val asked = language()
             private var stretches = 0
             private var behind = false
+
+            /** The last words are final, they came in the silence after them, and nothing was heard since. */
+            private var complete = false
             private val current get() = capture === this@Capture && session === this
 
             fun start() {
@@ -274,6 +298,16 @@ class PipedPcmRecognizer(
                 delay((pcm.size / BYTES_PER_MS / SPEED).toLong())
             }
 
+            fun goesOn() {
+                complete = false
+            }
+
+            /** The pause was long enough. What a recognizer that lags still has to read could be words. */
+            fun paused() {
+                val unread = all - given + pipe.unread()
+                if (current && complete && !behind && stretches <= segments.size && unread <= LAG_MS * BYTES_PER_MS) answer()
+            }
+
             private fun readNothing() = given - pipe.unread() <= 0
 
             override fun onReady() {
@@ -284,6 +318,7 @@ class PipedPcmRecognizer(
                 if (!current) return
                 if (readNothing()) return fail(SpeechError.OTHER)
                 ready()
+                complete = false
                 listener.onSpeechBegin()
             }
 
@@ -293,11 +328,13 @@ class PipedPcmRecognizer(
             }
 
             override fun onHearing(words: String) {
+                complete = false
                 if (current && !readNothing()) listener.onHearing((segments + words.trim()).filter { it.isNotEmpty() }.joinToString(" "))
             }
 
             override fun onSegment(text: String, others: List<String>) {
                 segments += text.trim()
+                complete = quiet && text.isNotBlank()
                 this.others += others
             }
 
@@ -364,6 +401,9 @@ class PipedPcmRecognizer(
         /** A recognizer that starts late does not find more than this waiting for it. */
         const val UNREAD_MS = 100
         const val POLL_MS = 5L
+
+        /** Of the pause at the end, so all that was said has been read. */
+        const val LAG_MS = 300
 
         /** Times the speed of speech. 4 and 6 kept every word on the one device measured, also with half its cores busy. */
         const val SPEED = 6

@@ -147,6 +147,29 @@ class CarSpeechTest {
     }
 
     @Test
+    fun `final words that came during the pause are used as it ends, unless something was heard since`() = runTest {
+        for (more in listOf(false, true)) {
+            val talk = Talk(this, Microphone(60, -400, 1_600))
+            talk.press()
+            settle(2_600)
+            talk.recognizer.stretch("take me to Kowalczyk Street")
+            if (more) talk.recognizer.says.onHearing("and")
+            settle(700)
+            assertTrue("the pause got shorter", talk.car.open && talk.events.none { it is AudioEvent.SpeechEnded })
+            settle(400)
+            assertFalse(talk.car.open)
+            assertEquals(!more, talk.events.last() == AudioEvent.SpeechEnded("take me to Kowalczyk Street"))
+            if (more) {
+                talk.recognizer.stretch("and call Sam")
+                talk.recognizer.says.onSessionEnd()
+                settle()
+                assertEquals(AudioEvent.SpeechEnded("take me to Kowalczyk Street and call Sam"), talk.events.last())
+            }
+            talk.assertReleased()
+        }
+    }
+
+    @Test
     fun `nobody speaking ends without words, also over noise`() = runTest {
         for (noise in listOf(60, 1_400)) {
             val talk = Talk(this, Microphone(noise))
