@@ -188,6 +188,8 @@ App windows has its own required page and stays reachable from Settings → Apps
 - Android's restricted settings get a step of their own, for installs that didn't come from a store.
 - The assistant is one screen: the service, where to make its key, the key, and one button that saves, tests and turns it on.
   Model and address are under Advanced.
+- **In the car the phone is away.** Nothing there may wait for it. What Android has to allow is offered beforehand on the phone, on **Ready for the car**: at the end of the
+  assistant's setup and of the car step, and in Settings → Assistant. If something is missing in the car, say it once, with where to allow it later. Don't ask on the phone.
 
 ## When something fails
 

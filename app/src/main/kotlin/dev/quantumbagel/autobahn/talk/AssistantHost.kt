@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.talk
 import dev.quantumbagel.autobahn.app.collectKept
 import dev.quantumbagel.autobahn.app.kept
 import dev.quantumbagel.autobahn.app.launchKept
+import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.awaitOpened
 import java.util.Locale
@@ -11,6 +12,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.android.AssistantDeps
 import dev.quantumbagel.autobahn.assistant.android.AssistantRuntime
+import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.ports.CallbackRailNavigator
@@ -20,6 +22,7 @@ import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
+import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
@@ -166,6 +169,10 @@ class AssistantHost(
     private val freeMicrophone: suspend () -> Unit = {},
     /** The phone's lock at this moment, as the windows of that display feel it. */
     private val phoneLock: (TalkSurfaceKind) -> PhoneLock = { PhoneLock.OPEN },
+    /** What the app's own features need from Android, for the page "Ready for the car". */
+    private val needs: List<CarNeed> = emptyList(),
+    /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
+    private val sayMicrophoneNotAllowed: () -> Unit = {},
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -399,6 +406,7 @@ class AssistantHost(
                 asked == TalkSurfaceKind.PHONE && opened.value != TalkSurfaceKind.CAR && phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
             },
             unreadable = ReadingSupport.NEVER,
+            needs = needs,
         ),
     )
 
@@ -433,6 +441,14 @@ class AssistantHost(
             runtime.talk.collectKept { waits.value = it.confirmation != null }
         }
         editorScope.launchKept {
+            runtime.talk.map { it.mic == MicState.ERROR && it.micProblem == AudioProblem.PERMISSION_NEEDS_PHONE }.distinctUntilChanged().collectKept {
+                if (it && asked == TalkSurfaceKind.CAR && !microphoneSaid) {
+                    microphoneSaid = true
+                    sayMicrophoneNotAllowed()
+                }
+            }
+        }
+        editorScope.launchKept {
             // Link loss is a microphone safeguard, not a driving preference.
             monitor.decision.collectKept { runtime.setMicMutedByPolicy(TalkPolicy.micMuted(it)) }
         }
@@ -454,6 +470,10 @@ class AssistantHost(
             runEngine()
         }
     }
+
+    /** Said once for a connection; after that Talk only shows it. */
+    @Volatile
+    private var microphoneSaid = false
 
     /** How often the engine was stepped since [start] (diagnostics; tests check what ticks without a car). */
     val engineTicks: Long get() = ticks.get()
@@ -571,6 +591,7 @@ class AssistantHost(
 
     /** The session is over and the car's layout with it. */
     fun onCarGone() {
+        microphoneSaid = false
         tapped.remove(TalkSurfaceKind.CAR)
         askFrom(TalkSurfaceKind.PHONE)
     }

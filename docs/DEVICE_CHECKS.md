@@ -188,6 +188,10 @@ Settings, Assistant, **Private data**, on the phone and with large text: the ser
 there and its button opens Google's page; it is in the setup too. Turn **Places and route** off, ask Talk for a café: the card shows, the answer is read out, and "take me to the
 second one" goes there.
 
+**Ready for the car**, with a copy installed from a file and no permission given: the page lists Talk, music and using apps. Allow the microphone. Refuse it twice on another try: the row
+says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
+return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
+
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
    microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
    - Say "take me to", wait a second, and add a place. Expect one request with both parts.

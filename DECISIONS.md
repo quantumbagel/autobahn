@@ -164,6 +164,8 @@ simulation or parked.
   tells the result in code's words, and the service learns only that it did and whether it worked; the model's own words are used only
   where it read something else. Turning one off clears the conversation. Login codes never go out, whatever is chosen: better too much hidden than a code that gets
   through. App screens keep their permission per app.
+- **In the car the phone is away.** Decided 2026-12-30. Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from
+  Android is allowed beforehand on the phone, on one page, **Ready for the car**, with a row per feature. A missing permission is said once in the car, with where to allow it.
 - Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
   Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.

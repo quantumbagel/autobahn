@@ -37,7 +37,7 @@
 
     <string name="assistant_problem_permission_denied">Microphone access is off. Allow it in Android settings.</string>
     <string name="assistant_problem_permission_revoked">Microphone access was turned off, so listening stopped.</string>
-    <string name="assistant_problem_needs_phone">Allow microphone access on your phone first.</string>
+    <string name="assistant_problem_needs_phone">Autobahn may not use the microphone yet. You can allow it later on your phone, in Settings, Assistant, Ready for the car.</string>
     <string name="assistant_problem_recognizer_unavailable">Speech recognition isn\'t available.</string>
     <string name="assistant_problem_focus_denied">Another app is using audio.</string>
     <string name="assistant_problem_focus_lost">Another app took over audio.</string>

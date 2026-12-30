@@ -27,6 +27,7 @@
     <string name="car_setup_continue">Continue</string>
     <string name="car_setup_skip">Skip for now</string>
     <string name="car_setup_more">More car settings</string>
+    <string name="car_setup_assistant_detail">Allow now what the assistant needs, so your phone can stay in your pocket.</string>
     <string name="car_setup_untested">Experimental. Not yet tested in a real car.</string>
 
 </resources>

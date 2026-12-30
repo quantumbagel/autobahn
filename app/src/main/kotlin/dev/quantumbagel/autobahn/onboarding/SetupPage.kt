@@ -5,7 +5,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -13,7 +12,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
-import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.LocalActivity
@@ -67,6 +65,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.rememberPermissionQuestions
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
@@ -128,13 +127,16 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             batteryFree = device.batteryFree,
             backgroundRestricted = device.backgroundRestricted,
             notifications = device.notifications,
-            restricted = device.restricted(assistant.restrictedSettingsLikely),
+            restricted = assistant.restrictedSettingsLikely,
             triedSwitch = tried.toSet(),
             openOnPower = if (onPower) container.openOnPower.way else null,
         )
     }
     val askNotifications = rememberNotificationPermission { looks++ }
-    val askMicrophone = rememberMicrophonePermission { looks++ }
+    val askMicrophone = rememberPermissionQuestions { refused ->
+        if (refused.isNotEmpty()) device.appInfo()
+        looks++
+    }
     var unavailable by remember { mutableStateOf<SetupItem?>(null) }
 
     fun act(item: SetupItem, action: SetupAction) {
@@ -179,7 +181,7 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             SetupAction.TURN_ON_ASSISTANT -> settings(SettingsIntent.SetEnabled(true))
             SetupAction.ALLOW_BATTERY -> if (!device.askBattery()) unavailable = item
             SetupAction.ALLOW_BACKGROUND -> if (!device.appInfo()) unavailable = item
-            SetupAction.ALLOW_MICROPHONE -> askMicrophone()
+            SetupAction.ALLOW_MICROPHONE -> askMicrophone(listOf(Manifest.permission.RECORD_AUDIO))
             SetupAction.ALLOW_NOTIFICATIONS -> if (!askNotifications() && !device.notificationSettings()) unavailable = item
         }
         if (action in SWITCHES) opened = item
@@ -339,25 +341,6 @@ internal class SetupDevice(private val context: Context) {
     val notifications: Boolean
         get() = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != false
 
-    /**
-     * Android's own answer where it gives one (the operation behind "Allow restricted settings" has a name but no public
-     * constant), else [likely], a guess from where the install came from.
-     */
-    fun restricted(likely: Boolean): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val mode = try {
-            context.getSystemService(AppOpsManager::class.java)
-                ?.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), context.packageName)
-        } catch (_: RuntimeException) {
-            null
-        }
-        return when (mode) {
-            AppOpsManager.MODE_ALLOWED -> false
-            AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> true
-            else -> likely
-        }
-    }
-
     /** The one question Android asks for this; a store would not allow it, and this app is in none. */
     @SuppressLint("BatteryLife")
     fun askBattery(): Boolean =
@@ -405,24 +388,5 @@ internal fun rememberNotificationPermission(onAnswer: () -> Unit): () -> Boolean
     }
 }
 
-/** Asks for the microphone. After a second no Android asks no more: then App info is where it can be allowed. */
-@Composable
-private fun rememberMicrophonePermission(onAnswer: () -> Unit): () -> Unit {
-    val activity: Activity? = LocalActivity.current
-    val permission = Manifest.permission.RECORD_AUDIO
-    var couldExplain by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted && !couldExplain && !activity.canExplain(permission)) activity?.let { SetupDevice(it).appInfo() }
-        onAnswer()
-    }
-    return {
-        couldExplain = activity.canExplain(permission)
-        launcher.launch(permission)
-    }
-}
-
-private fun Activity?.canExplain(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canExplain(Manifest.permission.POST_NOTIFICATIONS)
-
-private fun Activity?.canExplain(permission: String): Boolean =
-    this != null && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)
+private fun Activity?.canExplain(): Boolean = this != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)

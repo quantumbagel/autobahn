@@ -88,7 +88,7 @@ import java.util.Locale
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * The main page lists what a person wants, in this order: the switch, Voice, Provider, Search, Memory, When to ask, Private data, App
+ * The main page lists what a person wants, in this order: the switch, Ready for the car, Voice, Provider, Search, Memory, When to ask, Private data, App
  * permissions, Media access, Assisted control, Privacy. Each page says what is sent where once, at the control it
  * concerns; the Privacy page has the long form.
  */
@@ -111,6 +111,7 @@ fun AssistantSettingsScreen(
     val title = stringResource(
         when (state.page) {
             SettingsPage.MAIN -> R.string.assistant_settings_title
+            SettingsPage.READY -> R.string.assistant_ready_title
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
             SettingsPage.ASKING -> R.string.assistant_asking_title
@@ -126,6 +127,7 @@ fun AssistantSettingsScreen(
     SettingsPageFrame(title, if (state.page == SettingsPage.MAIN) onBack else toMain, besideList, modifier) {
         when (state.page) {
             SettingsPage.MAIN -> MainPage(state, onIntent)
+            SettingsPage.READY -> ReadyForCarPage(state, onIntent)
             SettingsPage.PROVIDER -> {
                 AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
                 SessionUsageSection(state.usage, onIntent)
@@ -149,7 +151,7 @@ fun AssistantSettingsScreen(
 
 /** The order of the main page's rows: what a person looks for first comes first. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.SHARING,
+    SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.SHARING,
     SettingsPage.APPS, SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.PRIVACY,
 )
 
@@ -481,6 +483,10 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     Announced {
         if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done))
     }
+    if (s.enabled && state.testResult == ConnectionTestResult.Ok && state.needsWaiting > 0) BigButton(
+        stringResource(R.string.assistant_ready_offer), null, { onIntent(SettingsIntent.Open(SettingsPage.READY)) },
+        Modifier.fillMaxWidth(), primary = true,
+    )
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
@@ -502,6 +508,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
     val s = state.settings
     return when (page) {
         SettingsPage.MAIN -> null
+        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state))
         SettingsPage.VOICE -> voiceRow(state)
         SettingsPage.PROVIDER -> {
             val failure = state.lastTestFailure

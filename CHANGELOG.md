@@ -22,6 +22,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.
+- **Ready for the car.** One page in Settings, Assistant shows what Android still has to allow for Talk, music and using apps, with a button for each. The assistant's setup and the car
+  setup offer it at the end. In the car Autobahn no longer asks for the microphone on your phone. It tells you once where you can allow it later.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, and what plays.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.

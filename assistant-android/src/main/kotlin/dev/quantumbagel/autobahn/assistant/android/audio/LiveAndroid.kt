@@ -26,7 +26,8 @@ internal fun androidLivePcm(
 ): LivePcm =
     LivePcmSession(
         granted = AndroidMicPermission(context, permission)::granted,
-        requester = permission,
+        // Talk from the car asks nothing on the phone, which is away then.
+        requester = if (car == null) permission else ({ null }),
         focus = AndroidAudioFocus(context),
         car = car,
         phoneCapture = { record(context) },

@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, READY, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -81,8 +81,11 @@ interface SpecialAccessControls {
 
     fun setAssistedControlComponent(on: Boolean)
 
-    /** True on Android 13+ when the install did not come from an app store (restricted settings apply). */
+    /** Android 13+ keeps its switches from an install that did not come from an app store, and hasn't let go of them yet. */
     fun restrictedSettingsLikely(): Boolean
+
+    /** Android has granted [permission]. */
+    fun permitted(permission: String): Boolean = false
 }
 
 data class AssistantSettingsUiState(
@@ -107,6 +110,8 @@ data class AssistantSettingsUiState(
     val mediaAccess: SpecialAccessState = SpecialAccessState(),
     val assistedControl: SpecialAccessState = SpecialAccessState(),
     val restrictedSettingsLikely: Boolean = false,
+    /** What each feature needs from Android, and how far that is. */
+    val needs: List<NeedRow> = emptyList(),
     /** The kinds that some tool can bring in. */
     val privateData: Set<PrivateData> = emptySet(),
     val memory: List<Preference> = emptyList(),
@@ -209,6 +214,12 @@ sealed interface SettingsIntent {
 
     data class SetMediaAccess(val on: Boolean) : SettingsIntent
 
+    /** The button of a row on "Ready for the car", where Android doesn't ask in place. */
+    data class OpenNeed(val id: String) : SettingsIntent
+
+    /** Android's questions were answered. [refusedSilently]: those permissions it didn't even ask about any more. */
+    data class PermissionsAnswered(val refusedSilently: Set<String>) : SettingsIntent
+
     data object OpenNotificationAccess : SettingsIntent
 
     data class SetAssistedControl(val on: Boolean) : SettingsIntent
@@ -259,7 +270,10 @@ class SettingsController(
     private val workflows: WorkflowBook = WorkflowBook(),
     private val metrics: () -> MetricsSnapshot? = { null },
     privateData: Set<PrivateData> = emptySet(),
+    /** What the host's features need from Android. */
+    moreNeeds: List<CarNeed> = emptyList(),
 ) {
+    private val needs = CarNeeds(ownNeeds(access, screens, ::onIntent) + moreNeeds, access::permitted)
     private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
     val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
     private var probe: Job? = null
@@ -446,7 +460,20 @@ class SettingsController(
             is SettingsIntent.SetAskingWhileLocked -> change { it.copy(asking = it.asking.copy(whileLocked = intent.on)) }
             is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
             SettingsIntent.RefreshApps -> refreshApps()
-            SettingsIntent.Refresh -> refresh()
+            SettingsIntent.Refresh -> {
+                needs.returned()
+                refresh()
+            }
+
+            is SettingsIntent.OpenNeed -> {
+                needs.press(intent.id, screens::appInfo)
+                refresh()
+            }
+
+            is SettingsIntent.PermissionsAnswered -> {
+                needs.answered(intent.refusedSilently)
+                refresh()
+            }
             is SettingsIntent.SetMediaAccess -> {
                 access.setMediaAccessComponent(intent.on)
                 change { it.copy(mediaAccessOptIn = intent.on) }
@@ -645,6 +672,7 @@ class SettingsController(
             mediaAccess = access.mediaAccess(),
             assistedControl = access.assistedControl(),
             restrictedSettingsLikely = access.restrictedSettingsLikely(),
+            needs = needs.rows(),
             memory = memory.view(),
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,

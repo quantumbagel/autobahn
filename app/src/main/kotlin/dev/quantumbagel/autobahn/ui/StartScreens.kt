@@ -42,8 +42,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
+import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.identity.IdentityVault
 import dev.quantumbagel.autobahn.home.HomeUiState
@@ -89,6 +94,10 @@ fun SetupScreen(
             Route.CarSetup -> CarStep(
                 container, position, back,
                 onMore = { go(navigator.open(SettingsPage.CAR_SCREEN, step)) },
+                onAssistant = {
+                    container.assistant.runtime.onSettingsIntent(SettingsIntent.Open(AssistantPage.READY))
+                    go(navigator.open(SettingsPage.ASSISTANT, step))
+                },
                 onContinue = { go(navigator.next(step)) },
             )
         }
@@ -254,8 +263,11 @@ private fun CarStep(
     position: StepPosition?,
     onBack: () -> Unit,
     onMore: () -> Unit,
+    onAssistant: () -> Unit,
     onContinue: () -> Unit,
 ) {
+    // Starts nothing: an assistant that isn't on needs nothing for the car yet, and offers this once it is set up.
+    val assistantOn by container.assistant.enabled.collectAsState()
     val vault by produceState<IdentityVault?>(null) { value = withContext(Dispatchers.IO) { container.identityVault } }
     val ready = vault?.let { v -> v.status.collectAsState().value is IdentityStatus.Ready } == true
     SetupFrame(
@@ -305,7 +317,21 @@ private fun CarStep(
             }
         }
         WhileLocked(container)
+        if (assistantOn) AssistantForCar(container, onAssistant)
     }
+}
+
+/** What the assistant still needs from Android, while there is something: in the car the phone is away. */
+@Composable
+private fun AssistantForCar(container: AppContainer, onOpen: () -> Unit) {
+    val state by container.assistant.runtime.settings.collectAsState()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
+    if (state.needsWaiting > 0) ListRow(
+        title = stringResource(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_ready_offer),
+        detail = stringResource(R.string.car_setup_assistant_detail),
+        icon = R.drawable.ic_mic,
+        onClick = onOpen,
+    )
 }
 
 /** The whole Car settings page; nothing on the step needs it. */

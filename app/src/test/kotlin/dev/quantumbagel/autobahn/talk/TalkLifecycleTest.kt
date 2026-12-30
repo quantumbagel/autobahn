@@ -385,6 +385,32 @@ class TalkLifecycleTest {
         assertEquals(AudioProblem.PERMISSION_REVOKED, c.runtime.talk.value.micProblem)
     }
 
+    @Test
+    fun withoutTheMicrophonePermissionTalkInTheCarSaysSoOnceAndNeverAsksOnThePhone() = runTest {
+        val r = rig()
+        r.projectRealCar()
+        r.permission.isGranted = false
+        fun press() {
+            r.host.openTalk(TalkSurfaceKind.CAR)
+            r.step()
+            r.assertIdle("not allowed", MicState.ERROR)
+            assertEquals(AudioProblem.PERMISSION_NEEDS_PHONE, r.runtime.talk.value.micProblem)
+            r.host.closeTalk()
+            r.step()
+        }
+        repeat(2) { press() }
+        assertEquals("nobody looks at the phone now", 0, r.permission.prompts.size)
+        assertEquals("aloud once, and shown each time", 1, r.microphoneNotAllowedSaid)
+        r.host.onCarGone()
+        press()
+        assertEquals("another drive", 2, r.microphoneNotAllowedSaid)
+
+        r.permission.isGranted = true
+        r.host.openTalk(TalkSurfaceKind.CAR)
+        r.step()
+        assertTrue(r.carCapturing)
+    }
+
     // ------------------------------------------------------------------------------------------- late callbacks
 
     private val releases: Map<String, TalkRig.() -> Unit> = mapOf(

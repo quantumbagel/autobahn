@@ -429,6 +429,7 @@ class TalkRig(
         phoneLock = {
             if (home.phoneLocked && !(it == TalkSurfaceKind.CAR && home.carGoesOn)) PhoneLock.LOCKED else PhoneLock.OPEN
         },
+        sayMicrophoneNotAllowed = { microphoneNotAllowedSaid++ },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },
@@ -437,6 +438,9 @@ class TalkRig(
 
     /** The phone has no network. */
     var offline = false
+
+    /** How often it was said aloud that the microphone isn't allowed. */
+    var microphoneNotAllowedSaid = 0
 
     /** What the assistant is told of the phone's lock. */
     var phoneLock: PhoneLockPort = PhoneLockPort { null }

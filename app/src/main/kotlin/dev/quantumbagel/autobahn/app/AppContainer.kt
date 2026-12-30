@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
+import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
 import dev.quantumbagel.autobahn.banners.VoiceTurn
@@ -902,7 +903,7 @@ class AppContainer(
         SpokenMessages(
             scope, homeBanners, VoiceTurn(talkActivity()) { withAssistant { quiet() } },
             androidMessageVoice(context, ::talkSounds) { ProjectionSpeaker.takeIf { projecting() && it.present } },
-            androidMessageEar(context, scope, projecting, ::talkSounds, ::speechPreferences) { micPermission },
+            androidMessageEar(context, scope, projecting, ::talkSounds, ::speechPreferences) { micPermission.takeUnless { projecting() } },
             calls = combine(phoneCalls.ringing, phoneCalls.going) { rings, goes -> rings != null || goes != null },
             now = SystemClock::elapsedRealtime,
         )
@@ -955,6 +956,10 @@ class AppContainer(
             ringing = { phoneCalls.ringing.value != null },
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
             phoneLock = { phoneLock.now(onCar = it == TalkSurfaceKind.CAR) },
+            sayMicrophoneNotAllowed = {
+                val words = context.getString(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_problem_needs_phone)
+                scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
+            },
         )
     }
 

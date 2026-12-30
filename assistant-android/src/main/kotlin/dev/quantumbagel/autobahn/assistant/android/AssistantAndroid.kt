@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidAudioFocus
@@ -265,8 +267,23 @@ class AndroidAssistantPlatform(
 
         override fun setAssistedControlComponent(on: Boolean) = AssistedControlService.setComponentEnabled(context, on)
 
+        override fun permitted(permission: String): Boolean =
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+        /**
+         * Android's own answer where it gives one (the operation behind "Allow restricted settings" has a name but no public
+         * constant), else a guess from where the install came from.
+         */
         override fun restrictedSettingsLikely(): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+            val mode = runCatching {
+                context.getSystemService(AppOpsManager::class.java)
+                    ?.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), context.packageName)
+            }.getOrNull()
+            when (mode) {
+                AppOpsManager.MODE_ALLOWED -> return false
+                AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> return true
+            }
             val installer = runCatching {
                 context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
             }.getOrNull()

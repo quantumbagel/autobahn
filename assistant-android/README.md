@@ -207,7 +207,7 @@ never contains the key or the body. It works while the assistant is off, and pre
 - A reply is spoken by sentences (`SpeechChunks`), all in the voice for the language of the whole reply. One longer than
   `getMaxSpeechInputLength()` is split further.
 - `RECORD_AUDIO` is asked on the first Talk only, and not at all without a recognizer. If there is no phone screen to
-  ask on (Talk pressed on the car first), the problem is "allow it on the phone" (`PERMISSION_NEEDS_PHONE`), not
+  ask on, and always in the car, the problem is "allow it on the phone" (`PERMISSION_NEEDS_PHONE`), not
   "denied".
 - Late callbacks are dropped by token. Everything is released on Stop, End, disconnect, permission loss, focus loss and
   error.
@@ -425,6 +425,12 @@ pane's app by package and label, whatever the sharing grant. Only screen _conten
 Control and screen sharing are separate per-app switches, both off by default. They are stored in the assistant settings
 and read and written by `:assistant`'s `AppPermissions` through `AssistantSettingsStore.grantStore`. The store also keeps
 which of them were turned off again.
+
+**Ready for the car** (`settings/ReadyForCarPage.kt`) is where the user allows beforehand what features need from Android, because in the car nobody can be asked.
+Register a `CarNeed` and it has a row: in `ownNeeds` (`settings/CarNeeds.kt`) for a feature of this module, in `AssistantDeps.needs` for one of the app's. It names permissions, which Android
+asks for one after another from one press, or an `AndroidSwitch`, for access that is turned on in Android's settings, or both. `CarNeeds` finds the next step of each row: ask, open the switch,
+allow restricted settings in App info (after a try, as Android wants it), or App info when Android doesn't ask any more. Don't ask for a permission because of something done in the car.
+`CarAudioPort` never does: Talk ends with `PERMISSION_NEEDS_PHONE`, and `:app` says so aloud once per connection.
 
 **When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, then a
 row per topic. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at

@@ -246,7 +246,9 @@ fun problemAction(p: AudioProblem): TalkAction = when (p) {
 
 /** The problem as [car] can solve it: Android asks for the microphone on the phone alone, and only the phone can be typed on. */
 internal fun shownProblem(p: AudioProblem, car: Boolean): Pair<Int, TalkAction> = when {
-    car && problemAction(p) == TalkAction.ALLOW_MICROPHONE -> shownProblem(AudioProblem.PERMISSION_NEEDS_PHONE, car)
+    // Another try in the car changes nothing before it was allowed there.
+    car && (p == AudioProblem.PERMISSION_NEEDS_PHONE || problemAction(p) == TalkAction.ALLOW_MICROPHONE) ->
+        problemText(AudioProblem.PERMISSION_NEEDS_PHONE) to TalkAction.NONE
     !car && p == AudioProblem.RECOGNIZER_UNAVAILABLE -> R.string.assistant_recognition_unavailable to problemAction(p)
     else -> problemText(p) to problemAction(p)
 }

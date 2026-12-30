@@ -330,7 +330,7 @@ enum class AudioProblem {
     /** The permission was revoked while Autobahn was running. */
     PERMISSION_REVOKED,
 
-    /** The permission prompt can only be shown on the phone (the car surface pressed Talk first). */
+    /** Android's question can only be shown on the phone, and that is away: Talk was pressed in the car, or Autobahn isn't in front there. */
     PERMISSION_NEEDS_PHONE,
     RECOGNIZER_UNAVAILABLE,
     RECOGNIZER_ERROR,

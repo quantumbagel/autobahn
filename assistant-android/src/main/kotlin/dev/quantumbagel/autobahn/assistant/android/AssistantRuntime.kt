@@ -55,6 +55,7 @@ import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettings
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsStore
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsUiState
+import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsController
@@ -207,6 +208,8 @@ class AssistantDeps(
     val questionLost: () -> Boolean = { false },
     /** Vehicle signals the registry knows by name, but that no car reports here. */
     val unreadable: Set<SignalId> = emptySet(),
+    /** What the host's own features need from Android: a row each on "Ready for the car". */
+    val needs: List<CarNeed> = emptyList(),
 ) {
     init {
         val clash = extraTools.map { it.name }.filter { it in BuiltInToolNames.ALL }
@@ -442,6 +445,7 @@ class AssistantRuntime internal constructor(
         workflows = workflows,
         metrics = ::metrics,
         privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
+        moreNeeds = deps.needs,
     )
 
     val settings: StateFlow<AssistantSettingsUiState> get() = settingsController.state

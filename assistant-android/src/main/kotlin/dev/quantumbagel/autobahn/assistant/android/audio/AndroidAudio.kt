@@ -388,9 +388,8 @@ class AndroidMicPermission(
     override fun request(onResult: (Boolean) -> Unit) = requestAnswer { onResult(it == MicAnswer.GRANTED) }
 
     /**
-     * The prompt is an Activity call: always made on the main thread. With no phone Activity in front (Talk pressed on
-     * the car surface first) no prompt can be shown: the answer is [MicAnswer.NEEDS_PHONE], so Talk says to allow it on
-     * the phone instead of "denied". A requester that throws is a refusal.
+     * The prompt is an Activity call: always made on the main thread. With no phone Activity in front no prompt can be shown: the
+     * answer is [MicAnswer.NEEDS_PHONE], so Talk says where to allow it instead of "denied". A requester that throws is a refusal.
      */
     override fun requestAnswer(onResult: (MicAnswer) -> Unit) {
         Handler(Looper.getMainLooper()).post {

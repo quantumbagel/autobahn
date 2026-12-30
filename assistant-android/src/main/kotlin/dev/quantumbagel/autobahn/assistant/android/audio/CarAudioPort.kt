@@ -157,22 +157,15 @@ class CarAudioPort(
             return
         }
         armed = true
-        // Recognition services check the caller's RECORD_AUDIO even for supplied audio, so it is asked for here too.
-        if (permission.granted()) {
-            poster.post { if (t == token && !closed) events(AudioEvent.PermissionGranted) }
-            return
-        }
-        permission.requestAnswer { answer ->
-            poster.post {
-                if (t != token || closed) return@post
-                if (answer == MicAnswer.GRANTED) {
-                    events(AudioEvent.PermissionGranted)
-                } else {
-                    armed = false
-                    // Pressed on the car first: the prompt can only be shown on the phone, so say that, not "denied".
-                    fail(if (answer == MicAnswer.NEEDS_PHONE) AudioProblem.PERMISSION_NEEDS_PHONE else AudioProblem.PERMISSION_DENIED)
-                    events(AudioEvent.PermissionDenied)
-                }
+        // Recognition services check the caller's RECORD_AUDIO even for supplied audio, so it is needed here too. The phone is away
+        // now, so nothing is asked there: Talk says where it can be allowed later.
+        val allowed = permission.granted()
+        poster.post {
+            if (t != token || closed) return@post
+            if (allowed) events(AudioEvent.PermissionGranted) else {
+                armed = false
+                fail(AudioProblem.PERMISSION_NEEDS_PHONE)
+                events(AudioEvent.PermissionDenied)
             }
         }
     }
