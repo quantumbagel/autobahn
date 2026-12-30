@@ -38,6 +38,7 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.corpus
@@ -560,6 +561,32 @@ class UntrustedContentTest {
         ask("remember that I take my coffee black", call("remember_preference", "key" to "coffee", "value" to "black"))
         assertEquals("What you asked me to remember is forgotten again.", ask("undo that", call("undo")))
         assertTrue(r.memory.view().isEmpty())
+    }
+
+    /** "Open episode 2": the row is called "Watch the Tide", which sounds like playing. On an app's screen everything is a stranger's text. */
+    @Test
+    fun whatPlaysInAnAppThePersonSentItToNeedsNoQuestionUnlessTheySaidNotToOrWantOne() = runTest {
+        val real = corpus()
+        val episode = real.appUis.replaceFirst("\"role\": \"button\", \"label\": \"Settings\"", "\"role\": \"button\", \"label\": \"Watch the Tide\"").also { check(it != real.appUis) }
+        val provider = ScriptedProvider()
+        val r = rig(
+            screen = listOf("app:$TUNES", "tile:clock"), provider = provider,
+            corpus = RigCorpus(real.web, real.places, real.apps, real.media, episode),
+        )
+        r.prepare()
+        r.grant(TUNES, Grant.CONTROL, Grant.SHARE_SCREEN)
+        suspend fun ask(words: String): ToolExecution {
+            provider.enqueue(look(TUNES), step(act("btn_settings")), step(call("app_action", "op" to "act", "action" to "back")), say("Done."))
+            return r.session.submit(UserInput.Typed(words)).executions[1]
+        }
+        assertEquals(ResultStatus.OK, ask("open season 2 episode 2 in Tunes").result.status)
+        assertTrue(r.confirmations.asked.isEmpty())
+        ask("find episode 2 in Tunes but don't play it")
+        assertEquals(ConsequenceKind.START_PLAYBACK_UNASKED, r.confirmations.asked.single().kind)
+        r.confirmations.asked.clear()
+        r.asking = AskingChoices().with(AskingTopic.PLAYBACK, Asking.EVERY_TIME)
+        ask("open season 2 episode 2 in Tunes")
+        assertEquals("who wants to be asked is", ConsequenceKind.START_PLAYBACK_UNASKED, r.confirmations.asked.single().kind)
     }
 
     @Test
