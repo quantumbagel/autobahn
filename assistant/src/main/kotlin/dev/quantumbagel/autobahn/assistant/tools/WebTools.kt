@@ -181,14 +181,15 @@ internal class WebSearchTool(
     override val guidance =
         "For something that happened lately, set news or days. Not for a record, standings, a total or a price: their pages are kept current under " +
                 "an old date, so search without both for the page that has it, and read it if the snippet doesn't show the number. Never work one out " +
-                "from other results. If nothing answers it, try other words, at most twice. Then say you couldn't find it, and don't guess."
+                "from other results. Answer as soon as something here does: they wait for every search, and can ask for more. If nothing does, try other " +
+                "words, at most twice. Then say you couldn't find it, and don't guess."
     override val params = listOf(
         Param("query", ParamType.STRING, "What to search for, in the language they asked in."),
         Param("news", ParamType.BOOLEAN, "Only news.", required = false),
         Param("days", ParamType.INTEGER, "Only what was published in this many days.", required = false),
         Param("site", ParamType.STRING, "Only this site, such as example.com.", required = false),
         Param("country", ParamType.STRING, "Two letters, for results from there first.", required = false),
-        Param("limit", ParamType.INTEGER, "1 to 8, default 5.", required = false),
+        Param("limit", ParamType.INTEGER, "1 to 8, default 8.", required = false),
         Param(WebAnswers.LIST, ParamType.BOOLEAN, "True only if they want pages to choose from, not an answer.", required = false),
     )
     override val capability = ToolCapability.WEB_SEARCH
@@ -206,7 +207,7 @@ internal class WebSearchTool(
         answers.view(question, reply, results, selection, nowMs)
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 8)
+        val limit = (args.long("limit") ?: 8).toInt().coerceIn(1, 8)
         val days = args.long("days")?.coerceIn(1, 3650)?.toInt()
         val site = args.string("site")
         val host = site?.lowercase()?.substringAfter("://")?.substringBefore('/')?.removePrefix("www.")?.takeIf(HOST::matches)
@@ -243,7 +244,8 @@ internal class WebSearchTool(
         val hits = read.first(dated, limit) { (hit, _) -> "${hit.title}\n${hit.snippet}" }
         val items = hits.map { (hit, at) -> item(hit, at, now) }
         // Who says so and when comes first: the car has room for one line. A press reads the page, for whoever can't or won't say it.
-        val rows = hits.zip(items) { (hit, at), item ->
+        val rows = hits.zip(items).take(if (list) hits.size else MOST_SHOWN).map { (found, item) ->
+            val (hit, at) = found
             Row(hit.title, listOfNotNull(dated(siteOf(hit.url), at, now), Snippets.glance(hit.snippet, query)).joinToString("\n"), item.id, action = read(item.id))
         }
         return ctx.result(
@@ -276,6 +278,9 @@ internal class WebSearchTool(
         val HOST = Regex("([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{1,62}")
         val COUNTRY = Regex("[A-Z]{2}")
         const val MOST_SNIPPET = 900
+
+        /** The answer is what they asked for. The model reads more than anybody wants to scroll through while it is said. */
+        const val MOST_SHOWN = 5
     }
 }
 
