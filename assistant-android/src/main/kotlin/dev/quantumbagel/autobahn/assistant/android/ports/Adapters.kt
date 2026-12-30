@@ -59,4 +59,8 @@ object PreferenceFiles {
     /** What the person calls somebody, and how often they reached them here. It never goes to a provider, so it isn't among those. */
     fun people(noBackupDir: File, files: StoreFiles = StoreFiles.SYSTEM): PreferenceStore =
         LongTermMemoryFile(File(noBackupDir, "assistant/people.json").toPath(), files)
+
+    /** The ways through apps that worked, without anything the person said. They never go to a provider either. */
+    fun ways(noBackupDir: File, files: StoreFiles = StoreFiles.SYSTEM): PreferenceStore =
+        LongTermMemoryFile(File(noBackupDir, "assistant/ways.json").toPath(), files)
 }

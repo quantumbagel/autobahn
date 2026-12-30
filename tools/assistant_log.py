@@ -213,6 +213,7 @@ class Timeline:
         return f"── turn {e.get('turn')}: {quoted(e.get('text', ''), 400)}" + (f" ({', '.join(notes)})" if notes else "")
 
     def on_taken(self, e):
+        if e.get("by") == "known_way": return f"by a way that is known, without the model: {e.get('app')} {e.get('steps')}"
         return f"handled by the {e.get('by')}, without the model" + (" (out of reach)" if e.get("model") else "")
 
     def on_tools(self, e):

@@ -84,11 +84,15 @@ class AndroidAppCatalog(
     private val clock: Clock,
     private val cacheMs: Long = 30_000,
     private val hosting: AppPaneHosting = AppPaneHosting.NONE,
+    private val versionOf: (String) -> Long = { 0 },
 ) : AppCatalogPort {
     private var cached: List<PackageEntry>? = null
     private var cachedAt = 0L
 
     override fun installed(): List<InstalledApp> = capabilities().map { it.toInstalledApp() }
+
+    /** Read now: an update in the middle of a drive counts at once. */
+    override fun version(packageName: String): Long = versionOf(packageName)
 
     fun capabilities(): List<AppCapabilities> = entries().map { capabilitiesOf(it) }
 

@@ -265,7 +265,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         // From where the app is: its page of this title may be open already.
         val open = look()
         val here = (open.title?.let { title.fits(UiNode("", "", it, emptySet())) } ?: open.nodes.filter { !it.behind && pressed(it) }.minOfOrNull { title.fits(it) ?: MISSES }) in 0..1
-        val there = here && if (season != null) AppChoice.of(open, season, ::pressed) is AppChoice.One else start(open) != null
+        // "Skylark, S1:E8" under "Continue watching" is no page with a season 1 on it.
+        val there = here && if (season != null) open.nodes.any { !it.behind && pressed(it) && season.fits(it) in 0..1 } else start(open) != null
         val waits = whole && played?.status != PlaybackStatus.PLAYING && NameWords.of(played?.title).containsAll(NameWords.of(step.title)) && start(open) != null
         if (!there && !waits) {
             openSearch(open, step.said)

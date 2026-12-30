@@ -81,6 +81,9 @@ private val PLAIN_ID = Regex("[A-Za-z0-9._:-]{1,128}")
 internal fun sha(text: String): String =
     MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
 
+/** [steps] in [app] (its package) that worked, and what was so in the end. Only code sees it. */
+data class WayTaken(val app: String, val steps: List<String>, val then: String?)
+
 /** Where a result came from. The URL is a link, never fetched by Autobahn on the model's say-so. */
 data class SourceLink(val url: String, val title: String? = null)
 
@@ -104,6 +107,7 @@ data class SourceLink(val url: String, val title: String? = null)
  * @param question a question of Autobahn's own to end with, said after [message]: "Next, reply or stop?" It stands by itself because
  *   the microphone opens for its answer, and never for a question that somebody else wrote and [message] quotes.
  * @param card what the person sees of it, beside the reply. Never sent to a provider.
+ * @param way the steps in an app that led where they should, if they can be taken again without asking anything.
  * @param picture what an app showed. The provider gets it for the rest of the turn at most, and nothing keeps it.
  */
 data class ToolResult(
@@ -128,6 +132,7 @@ data class ToolResult(
     val undo: String? = null,
     val question: String? = null,
     val picture: Picture? = null,
+    val way: WayTaken? = null,
 ) {
     /**
      * What there is to show: [card], else the names of what can be chosen. An empty list is nothing to look at, and where the

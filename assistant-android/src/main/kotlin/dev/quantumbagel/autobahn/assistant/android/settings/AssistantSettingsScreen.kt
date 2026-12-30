@@ -1004,6 +1004,20 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
             }
         }
     }
+    if (state.ways.isNotEmpty()) {
+        Section(stringResource(R.string.assistant_ways))
+        Note(stringResource(R.string.assistant_ways_about))
+        state.ways.forEach { known ->
+            key(known.app) {
+                Disclosure(known.label, known.sentences.joinToString("\n")) {
+                    BigButton(
+                        stringResource(R.string.assistant_ways_forget, known.label), null, { onIntent(SettingsIntent.ForgetWays(known.app)) },
+                        Modifier.align(Alignment.End),
+                    )
+                }
+            }
+        }
+    }
     WorkflowsSection(state, onIntent)
     // A damaged memory file may have been kept aside even when the visible lists are empty.
     Spacer(Modifier.height(8.dp))

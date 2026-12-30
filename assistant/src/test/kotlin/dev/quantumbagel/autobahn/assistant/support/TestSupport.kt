@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tools.AppActionBounds
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.replay.TimelineParse
@@ -63,6 +64,7 @@ fun TestScope.rig(
     savedPlaces: List<SavedPlace> = emptyList(),
     corpus: RigCorpus = corpus(),
     cautiousInApps: Boolean = true,
+    ways: WayBook? = null,
 ): AssistantRig = AssistantRig(
     now = { 1_000_000L + testScheduler.currentTime },
     scope = backgroundScope,
@@ -78,6 +80,7 @@ fun TestScope.rig(
     appActionBounds = bounds,
     savedPlaces = savedPlaces,
     cautiousInApps = cautiousInApps,
+    ways = ways,
 )
 
 fun call(name: String, vararg args: Pair<String, Any?>): Move.Call = Move.Call(name, obj(*args))

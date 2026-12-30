@@ -43,6 +43,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WINDOW_AWAY
+import dev.quantumbagel.autobahn.assistant.tool.WayTaken
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
@@ -236,6 +237,9 @@ class AppActionTool(
 
         /** What the app's page calls itself, as last seen. */
         var title: String? = null
+
+        /** A step of the present call was of a kind that can ask, or wrote something that isn't looked up. */
+        var weighs = false
 
         /** The picture the model was shown last, and whether something in it was pressed since. */
         var picture: Picture? = null
@@ -507,6 +511,7 @@ class AppActionTool(
             !asking(r, ctx) { ctx.mayCarry("Type into a page in ${appName(r)}:", text.orEmpty()) }
         ) return declined(r, ctx)
         val consequence = consequence(r, kind, node, text, screen, empty, ctx) ?: return null
+        r.weighs = true
         if (!asking(r, ctx) { ctx.confirm(consequence) }) return declined(r, ctx)
         precheck(r, ctx, bounds.actCost)?.let { return it }
         // The yes was for what stood there then. Meanwhile another chat or dialog can have come, with a button that looks the same.
@@ -527,6 +532,7 @@ class AppActionTool(
         if (action.kind == UiActionKind.TYPE && outcome != ActOutcome.Stale && outcome !is ActOutcome.Refused) {
             r.typed = action.text
             r.waiting = !looksUp
+            r.weighs = r.weighs || !looksUp
             if (!looksUp && !ctx.exchange.dictated(action.text)) unsaid += r.binding.packageName
         }
         return outcome
@@ -539,10 +545,14 @@ class AppActionTool(
         val named = args.app("app")?.packageName
         val r = run?.takeIf { it.ended == null && args.pane("pane") == null && (named == null || named == it.binding.packageName) }
             ?: start(args, ctx).let { (r, failure) -> failure?.let { return it } ?: r!! }
-        precheck(r, ctx, bounds.actCost)?.let { return it }
+        val had = r.steps.size
+        // A window that was closed and opened again since the last request, or was only just brought here, is another one. Nothing was done yet then.
+        fun moved() = r.ended == RunEnd.PANE_REPLACED && r.steps.size == had && !again && named != null && ctx.isCurrent()
+        precheck(r, ctx, bounds.actCost)?.let { return if (moved()) steps(said, args, ctx, again = true) else it }
         val trail = trail(r, ctx)
         trail.over?.let { return end(r, ctx, it) }
         val grew = makeRoom(r, ctx)
+        r.weighs = false
         val hands = Hands(r, ctx, trail)
         val goal = args.string("then")?.let(AppGoal::of)
         val walked = StepWalk(hands, clock).go(steps, goal)
@@ -556,8 +566,7 @@ class AppActionTool(
             walked.playing?.let { "playing" to JsonPrimitive(it) }, steps.getOrNull(walked.done.size)?.let { "not_done" to JsonPrimitive(it.said) },
             walked.picked?.let { "picked" to JsonPrimitive(it) }, trail.did.takeIf { it.size > walked.done.size }?.let { "so_far" to toJson(it.takeLast(MOST_SO_FAR)) },
         ).toMap()
-        // A window that was only just opened or brought here can still move to its display while the app is looked at. Nothing was done yet then.
-        if (walked.ended != null && r.ended == RunEnd.PANE_REPLACED && r.steps.isEmpty() && !again && named != null && ctx.isCurrent()) return steps(said, args, ctx, again = true)
+        if (walked.ended != null && moved()) return steps(said, args, ctx, again = true)
         walked.ended?.let { e -> return e.copy(facts = e.facts + facts, dataFacts = e.dataFacts + data) }
         val screen = walked.screen ?: return end(r, ctx, RunEnd.PANE_REPLACED)
         r.lastScreen = screen
@@ -574,7 +583,8 @@ class AppActionTool(
             if (grew) add("Its window was made bigger for this.")
         }
         val status = if (all && walked.goal != false && !walked.unseen) ResultStatus.OK else if (walked.done.isEmpty()) ResultStatus.REJECTED else ResultStatus.PARTIAL
-        return observation(r, screen, ctx, words.joinToString(" "), status).let { it.copy(facts = it.facts + facts, dataFacts = it.dataFacts + data) }
+        val way = WayTaken(r.binding.packageName, said, args.string("then")).takeIf { status == ResultStatus.OK && !r.weighs }
+        return observation(r, screen, ctx, words.joinToString(" "), status).let { it.copy(facts = it.facts + facts, dataFacts = it.dataFacts + data, way = way) }
     }
 
     /**

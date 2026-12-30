@@ -137,6 +137,9 @@ data class InstalledApp(
 
 interface AppCatalogPort {
     fun installed(): List<InstalledApp>
+
+    /** The version of [packageName] that is installed. 0 where that isn't known. */
+    fun version(packageName: String): Long = 0
 }
 
 // ---------------------------------------------------------------- media

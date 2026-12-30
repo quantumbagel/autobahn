@@ -52,6 +52,10 @@ enum class Counter {
 
     /** Turns finished without a model request. Speech recognition for such a turn may still have cost something. */
     LOCAL_TURNS,
+
+    /** Requests done by a way through an app that is known, and ways that didn't fit any more. */
+    KNOWN_WAYS_TAKEN,
+    KNOWN_WAYS_FORGOTTEN,
     WORKFLOW_RUNS,
 
     /** Calls of one model response that were not run because an earlier one in it did not succeed. */

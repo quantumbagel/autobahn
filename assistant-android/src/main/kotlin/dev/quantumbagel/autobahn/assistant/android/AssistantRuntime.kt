@@ -112,6 +112,7 @@ import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tools.AutomationHost
 import dev.quantumbagel.autobahn.assistant.tools.StandardPorts
 import dev.quantumbagel.autobahn.assistant.tools.StandardTools
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.arrange.SetMemory
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
@@ -353,6 +354,12 @@ interface AssistantPlatform {
     /** Where [PeopleBook] keeps what it learned. */
     fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
 
+    /** Where [WayBook] keeps the ways through apps that worked. */
+    fun wayStore(): PreferenceStore = InMemoryPreferenceStore()
+
+    /** The version of an app that is installed. 0 where that can't be told. */
+    fun appVersion(packageName: String): Long = 0
+
     /** The phone's contacts; null where there are none to ask. */
     fun contacts(): ContactsPort? = null
 
@@ -477,6 +484,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private val memory = LongTermMemory(platform.preferences(), deps.clock)
     private val workflows = WorkflowBook(platform.workflowStore())
     private val people = PeopleBook(platform.peopleStore(), deps.clock)
+    private val ways = WayBook(platform.wayStore(), deps.clock)
     private val off =
         MutableStateFlow(TalkUiState(availability = TalkAvailability.OFF, setUp = false))
     private val talkFlow = MutableStateFlow(off.value)
@@ -516,6 +524,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         onChanged = ::apply,
         workflows = workflows,
         people = people,
+        ways = ways,
         metrics = ::metrics,
         privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
         moreNeeds = deps.needs,
@@ -879,7 +888,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         val catalog = AndroidAppCatalog(
             platform.packages(), deps.displayMode, media, { control },
             { pkg, g -> perms.granted(pkg, g) }, platform.ownPackage, deps.clock,
-            hosting = deps.appPaneHosting,
+            hosting = deps.appPaneHosting, versionOf = platform::appVersion,
         )
         catalogRef = catalog
         val ports = StandardPorts(
@@ -927,7 +936,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             player = deps.player, workflows = workflows,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
-            day = deps.day,
+            day = deps.day, ways = ways,
         )
         session.addTurnListener {
             val first = it.status == TurnStatus.COMPLETED && !store.state.value.asked

@@ -91,7 +91,8 @@ send local commands, not a provider request.
 **Assistant → Memory** lists, previews, renames and forgets saved workflows. Its Markdown is only for review or explicit
 copying; it can't be run. `WorkflowFiles` stores a bounded, versioned JSON file under the app's no-backup directory.
 Workflow names and steps are never added to model instructions. A new workflow doesn't overwrite an unreadable file.
-Forget everything clears both saved preferences and workflows.
+The ways through apps that worked (`assistant/ways.json`) are listed there by app, each with **Forget**; what is in them is told
+[there](../assistant/README.md#ways-that-are-known). Forget everything clears saved preferences, workflows, names for people and these ways.
 
 There is an opt-in offline device test in `:app`: `S27_LiveWindowTasksTest#savedWorkflowReplaysWithFreshText` with
 `-e offlineWorkflow true` and optional `-e probeRunner true`. It needs the same App windows setup and probe as the live

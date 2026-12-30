@@ -40,6 +40,7 @@ import dev.quantumbagel.autobahn.assistant.tools.AppActionBounds
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
 import dev.quantumbagel.autobahn.assistant.tools.StandardPorts
 import dev.quantumbagel.autobahn.assistant.tools.StandardTools
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
@@ -174,6 +175,8 @@ class AssistantRig(
     cautiousInApps: Boolean = true,
     /** The files of the timers, reminders and lists. A second rig on the same ones is the app after a restart. */
     val dayFiles: MemoryFiles = MemoryFiles(),
+    /** The ways through apps that worked. Null, as nearly everywhere here: every request goes to the model. */
+    val ways: WayBook? = null,
 ) {
     /** The phone is locked or its screen is off; null: apps can show. */
     var phoneAway: PhoneAway? = null
@@ -319,7 +322,7 @@ class AssistantRig(
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
         permissions, memory, metrics, limits = limits, media = media, now = hereAndNow, savedPlaces = this.savedPlaces,
-        player = player, offline = { offline }, asking = { asking }, sharing = { kept }, day = day,
+        player = player, offline = { offline }, asking = { asking }, sharing = { kept }, day = day, ways = ways,
     )
     val navigator = FakeRailNavigator()
     val rail = RailCommands(navigator, session)

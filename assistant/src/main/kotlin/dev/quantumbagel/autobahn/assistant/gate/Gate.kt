@@ -157,7 +157,7 @@ fun interface CapabilitySwitch {
 
 /** Who wants a tool call made. */
 enum class Asker {
-    /** The person, in a turn. A model chose the call. */
+    /** The person, in a turn. A model chose the call, now or when it found the way that is taken again. */
     TURN,
 
     /** The person, in words the phone understood without a model. */

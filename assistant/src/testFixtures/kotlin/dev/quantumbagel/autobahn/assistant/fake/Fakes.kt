@@ -199,6 +199,10 @@ class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {
 
     override fun installed(): List<InstalledApp> = all.toList()
 
+    var versions: Map<String, Long> = emptyMap()
+
+    override fun version(packageName: String): Long = versions[packageName] ?: 1
+
     fun uninstall(packageName: String) = all.removeAll { it.packageName == packageName }
 
     fun install(app: InstalledApp) {

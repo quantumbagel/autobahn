@@ -380,6 +380,9 @@ class TalkRig(
     val editorScope =
         CoroutineScope(scope.backgroundScope.coroutineContext + StandardTestDispatcher(scope.testScheduler))
 
+    /** The ways through apps that worked. */
+    val ways = InMemoryPreferenceStore()
+
     private val platform = object : AssistantPlatform {
         private val kv = InMemoryKeyValueStore()
         private var bound: Poster = Poster { b -> scope.backgroundScope.launch { b() } }
@@ -392,6 +395,7 @@ class TalkRig(
         override fun settings(): KeyValueStore = kv
         override fun vault(field: CredentialField) = CredentialVault(Secrets(), PlainCipher())
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
+        override fun wayStore(): PreferenceStore = ways
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = SpecialAccessState()
             override fun setMediaAccessComponent(on: Boolean) = Unit

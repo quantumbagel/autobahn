@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.tool.TopicSayings
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -130,6 +131,9 @@ data class AssistantSettingsUiState(
     val memoryProblem: MemoryProblem? = null,
     /** What the person calls somebody, and who that is. Read only for the Memory page. */
     val peopleNames: List<Pair<String, String>> = emptyList(),
+
+    /** The apps with a way that is known, and for each the sentences it is for. */
+    val ways: List<KnownWays> = emptyList(),
     /** Read only for the Memory page; empty on every other. */
     val workflows: List<Workflow> = emptyList(),
     val workflowsUnreadable: Boolean = false,
@@ -153,6 +157,9 @@ data class AssistantSettingsUiState(
 
 /** A queued click must not save a key or run a test against a different configuration. */
 internal class ModelPageAction(val revision: Long, val action: SettingsIntent) : SettingsIntent
+
+/** The sentences for which a way through the app [app] (its package) is known, with "…" for what is said in them. */
+data class KnownWays(val app: String, val label: String, val sentences: List<String>)
 
 sealed interface SettingsIntent {
     data class Open(val page: SettingsPage) : SettingsIntent
@@ -255,6 +262,9 @@ sealed interface SettingsIntent {
     /** What the person calls somebody. */
     data class ForgetName(val called: String) : SettingsIntent
 
+    /** Every way through [app], by its package. */
+    data class ForgetWays(val app: String) : SettingsIntent
+
     /**
      * [selected] is the workflow as the person saw it when they chose it; without it, the one the page lists as [name].
      * Another workflow saved under that name since is left alone.
@@ -292,6 +302,7 @@ class SettingsController(
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
     private val workflows: WorkflowBook = WorkflowBook(),
     private val people: PeopleBook = PeopleBook(),
+    private val ways: WayBook = WayBook(),
     private val metrics: () -> MetricsSnapshot? = { null },
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
@@ -513,6 +524,7 @@ class SettingsController(
             is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
             is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
             is SettingsIntent.ForgetName -> memoryOp { people.forget(intent.called) }
+            is SettingsIntent.ForgetWays -> memoryOp { ways.forgetApp(intent.app) }
             is SettingsIntent.RenameWorkflow ->
                 workflowOp(intent.name, intent.selected) { workflows.rename(intent.name, intent.newName) }
 
@@ -674,12 +686,17 @@ class SettingsController(
 
     /** All are tried, whatever becomes of the first. */
     private fun forgetAll() {
-        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() }, runCatching { people.forgetAll() })
+        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() }, runCatching { people.forgetAll() }, runCatching { ways.forgetAll() })
         mutable.update {
             snapshot(it).copy(
                 memoryProblem = null, workflowProblem = null, forgetAllFailed = results.any { r -> r.isFailure },
             )
         }
+    }
+
+    private fun knownWays(): List<KnownWays> {
+        val labels = apps().associate { it.packageName to it.label }
+        return ways.view().groupBy { it.app }.map { (app, all) -> (labels[app] ?: app).let { label -> KnownWays(app, label, all.map { it.shown(label) }) } }.sortedBy { it.label.lowercase() }
     }
 
     private fun usage(page: SettingsPage): SessionUsage? =
@@ -701,6 +718,7 @@ class SettingsController(
             memory = memory.view(),
             peopleNames = if (s.page != SettingsPage.MEMORY) emptyList()
             else runCatching { people.names().map { it.called to it.name } }.getOrDefault(emptyList()),
+            ways = if (s.page != SettingsPage.MEMORY) emptyList() else runCatching(::knownWays).getOrDefault(emptyList()),
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,
             usage = usage(s.page),

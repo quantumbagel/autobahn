@@ -34,6 +34,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `voice` | `Microphone`, `AudioPort`, `Guesses` | The microphone's state machine, whose `StateFlow` the indicator reads |
 | `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `VehicleBridge`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
 | `day`, `people`, `memory`, `workflow`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `WorkflowBook`, `HtmlPage` | Timers and lists, who a name means, what was remembered, saved workflows, pages as text |
+| `ways` | `WayBook`, `WayWords` | [Ways through apps](#ways-that-are-known) that worked, taken again without a model |
 | `metrics`, `journal` | `AssistantMetrics`, `Journal`, `Unkept` | Numbers without text; everything, while the user records it |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant |
 | `port` | all port interfaces | What the Android app implements. A missing port leaves its tools out |
@@ -223,6 +224,15 @@ names, grants and questions work as usual. For a minute after a failure it doesn
 With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, saved layouts, playback, timers and lists, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
 fit exactly one thing, nothing that might answer a question or refer to something chosen. Everything else goes to the model whole. If a local command fails, the model isn't asked to repeat it. The history gets a sentence of `PlainResults` that names nothing.
 [Request counts](../docs/ASSISTANT_EFFICIENCY.md) show what that saves.
+
+### Ways that are known
+
+When steps in an app worked, `WayBook` keeps them, and the next request of the same form needs no model (`AssistantSession.byKnownWay`): `play {1} season {#2} episode {#3} in {app}`.
+
+- **Nothing private can be in it.** `WayWords` knows a fixed list of words. If a word of the sentence or of a step is neither on it nor a gap, nothing is learned. The same is checked when the file is read.
+- **Learned** when the model did it with one call, all steps worked, and none asked, or wrote anywhere but in a search or an address bar (`ToolResult.way`). A question the user turned off counts as asked. Places in pictures and ids of controls are never kept.
+- **Taken** when the user names the app, its version is the same and all of the sentence is understood. A "but", a second request or "the last one" is for the model. A way that only plays something is good for every way to say that, in seven languages.
+- **The calls are ordinary ones,** with every check, and stand in the history as the model's would. If a step doesn't fit, the way is forgotten and the model goes on from the screen that is there.
 
 ## Remembering a workflow
 

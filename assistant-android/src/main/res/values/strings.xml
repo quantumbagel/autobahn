@@ -215,8 +215,11 @@
     <string name="assistant_assisted_app_info">Open App info</string>
 
     <!-- Settings: memory -->
-    <string name="assistant_memory_intro">The assistant remembers things only when you ask, and tells you when it did. It asks before it forgets or replaces something, unless you turned that off under When to ask.</string>
+    <string name="assistant_memory_intro">The assistant remembers things about you only when you ask, and tells you when it did. It asks before it forgets or replaces something, unless you turned that off under When to ask.</string>
     <string name="assistant_memory_empty">Nothing remembered.</string>
+    <string name="assistant_ways">Ways through apps</string>
+    <string name="assistant_ways_about">Found by itself. When something you asked for worked in an app, the assistant takes the same steps the next time, without your provider. It keeps none of your words. These stay on this phone.</string>
+    <string name="assistant_ways_forget">Forget %1$s</string>
     <string name="assistant_memory_value">Value</string>
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>

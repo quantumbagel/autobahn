@@ -178,6 +178,14 @@ class AndroidAssistantPlatform(
 
     override fun peopleStore(): PreferenceStore = PreferenceFiles.people(context.noBackupFilesDir)
 
+    override fun wayStore(): PreferenceStore = PreferenceFiles.ways(context.noBackupFilesDir)
+
+    override fun appVersion(packageName: String): Long = try {
+        context.packageManager.getPackageInfo(packageName, 0).longVersionCode
+    } catch (_: PackageManager.NameNotFoundException) {
+        0
+    }
+
     override fun contacts(): ContactsPort = AndroidContacts(context)
 
     override fun texting(): TextingPort = AndroidTexting(context)

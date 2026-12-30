@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.assistant.gate.Asker
 import dev.quantumbagel.autobahn.assistant.gate.Provenance
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.journal.Noted
+import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -70,7 +71,11 @@ import dev.quantumbagel.autobahn.assistant.voice.Guesses
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.assistant.voice.Microphone
 import dev.quantumbagel.autobahn.assistant.voice.SameWords
+import dev.quantumbagel.autobahn.assistant.ways.KnownWay
+import dev.quantumbagel.autobahn.assistant.ways.Way
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
+import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -169,6 +174,8 @@ class AssistantSession(
     sharing: SharingPort = SharingPort.ALL,
     /** Their timers, reminders and lists, for the commands about them that need no model. Null: there are none. */
     private val day: Day? = null,
+    /** The ways through apps that worked. Null: none is kept, and every request goes to the model. */
+    private val ways: WayBook? = null,
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -854,6 +861,8 @@ class AssistantSession(
                 val question = result.executions.lastOrNull()?.result?.question
                 return result.copy(reply = listOfNotNull(result.reply.removeSuffix(question.orEmpty()).trim(), LocalCommands.UNREACHABLE, question).joinToString(" "))
             }
+            byKnownWay(task, started)?.let { return it }
+            round = task.executions.size
             if (away) locally(task, started, onlySteps = !cutOff, asked = false)?.let { return it }
             if (cutOff) return finish(task, TurnStatus.PROVIDER_FAILED, "", started, failure = TurnFailure(FailureKind.NETWORK))
             while (rounds < limits.maxToolRounds && appRounds < limits.maxAppRounds) {
@@ -896,6 +905,7 @@ class AssistantSession(
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
                     // What the model wrote before it knew that it doesn't get something can be about that.
                     val words = if (kept) OnPhone.reply(task.executions, response.text) else reply.toString()
+                    learnWay(task)
                     return done(task, words.ifBlank { howFar(task).orEmpty() }, started, answered = true)
                 }
                 val ran = ArrayList<ToolExecution>()
@@ -1028,7 +1038,7 @@ class AssistantSession(
         val now = clock.nowMillis()
         return offline() || now < awayUntil || now < refusedUntil || gate.pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
                 !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) || workflow.mayConcern(words) ||
-                localFirst && exact(words, answersQuestion(), afterCutShort(), away = false) != null
+                localFirst && exact(words, answersQuestion(), afterCutShort(), away = false) != null || !answersQuestion() && knownWay(words) != null
     }
 
     /** The request that is under way for this turn already, if it is the one that the turn makes now. */
@@ -1226,6 +1236,77 @@ class AssistantSession(
                     finish(task, status, result.message, started)
                 }
             }
+        }
+    }
+
+    /** The way through an app that [words] ask for, if it is known and can be gone now. It only looks. */
+    private fun knownWay(words: String): KnownWay? {
+        val book = ways ?: return null
+        if (dashboard == null || dashboard.lock.away() != null || limits.maxAppCallsPerTurn < 1) return null
+        if (registry[APP_ACTION]?.let { gate.availability(it) } !is Availability.Available) return null
+        // Its file can be damaged. Then the model does it, as it did the first time.
+        return runCatching {
+            val labels by lazy { apps?.installed().orEmpty().associate { it.packageName to it.label } }
+            book.find(words, { labels[it] }, { apps?.version(it) ?: 0 })
+        }.getOrNull()?.takeIf { permissions.controlGranted(it.way.app) }
+    }
+
+    /**
+     * The request without the model, by the way that led there before. The calls are the ones the model made then, and pass everything that a model's do.
+     * They stand in the history as such: if a step doesn't fit any more, the way is forgotten, and the model goes on from the screen that is there. Null then,
+     * and where no way is known.
+     */
+    private suspend fun byKnownWay(task: Task, started: Long): TurnOutcome? {
+        if (task.answersQuestion) return null
+        val known = knownWay(task.input.text) ?: return null
+        dropEarly("not_needed")
+        journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "known_way", "app" to known.way.app, "steps" to known.way.steps) }
+        task.operatedApp = true
+        val shown = checkNotNull(dashboard).view().shownPanes.any { (it.content as? PaneContent.App)?.packageName == known.way.app }
+        val place = (WINDOW_PLACE to obj("app" to known.label)).takeIf { !shown }
+        for ((tool, args) in listOfNotNull(place, APP_ACTION to obj("app" to known.label, "steps" to known.steps, "then" to known.then))) {
+            val call = task.errand.withIds(task.executions.size, listOf(ToolCallRequest("", tool, args.toString()))).single()
+            history += ModelMessage.Assistant("", listOf(call))
+            task.openCalls[call.id] = tool
+            val execution = tools.run(task.errand, Asker.TURN, call)
+            toolScope.used(execution.definition)
+            task.openCalls.remove(call.id)
+            val result = execution.result
+            result.picture?.let { onlyPicture(it) }
+            history += ModelMessage.ToolOutput(call.id, tool, Disclosure.forProvider(result, execution.definition, permissions), result.picture)
+            if (result.status == ResultStatus.OK) continue
+            // Not where the person stopped it, or the app wasn't there.
+            if ("stopped" in result.facts || result.facts["then_holds"] == JsonPrimitive(false)) {
+                metrics.count(Counter.KNOWN_WAYS_FORGOTTEN)
+                keepWays { forget(known.way) }
+            }
+            return null
+        }
+        metrics.count(Counter.KNOWN_WAYS_TAKEN)
+        metrics.count(Counter.LOCAL_TURNS)
+        keepWays { used(known.way) }
+        val words = task.executions.last().let { it.definition?.told(it.result) ?: it.result.message }
+        history += ModelMessage.Assistant(words)
+        return finish(task, classify(task), words, started)
+    }
+
+    /** What the model found out for this request the phone can do alone the next time, if it was only about one app and nothing on the way asked. */
+    private fun learnWay(task: Task) {
+        val app = apps ?: return
+        val inApp = task.executions.filter { it.tool == APP_ACTION && it.result.status != ResultStatus.EMPTY && it.definition?.changed(it.result) == true }
+        val way = inApp.lastOrNull()?.result?.way ?: return
+        // What went before can be half of the way. Something to play is found from wherever the app is.
+        if (inApp.size > 1 && !Way(way.app, 0, "", way.steps).plays || task.executions.any { it.tool != APP_ACTION && it.tool != WINDOW_PLACE }) return
+        val label = app.installed().firstOrNull { it.packageName == way.app }?.label ?: return
+        keepWays { learn(task.input.text, way.app, label, app.version(way.app), way.steps, way.then) }
+    }
+
+    /** What can't be written down is found out again by the model. */
+    private fun keepWays(change: WayBook.() -> Unit) {
+        try {
+            ways?.change()
+        } catch (e: Exception) {
+            journal.failed("ways", e)
         }
     }
 
@@ -1606,6 +1687,8 @@ class AssistantSession(
 
         /** "Cancel", because the recognizer of the tablet we tested gives no words for a lone "no" (docs/TESTED.md). */
         private const val ASK_AGAIN = "I didn't get that. Say yes, or cancel."
+        private const val APP_ACTION = "app_action"
+        private const val WINDOW_PLACE = "window_place"
         private val OUTCOME_KEYS = setOf("result_id", "status", "message")
     }
 }

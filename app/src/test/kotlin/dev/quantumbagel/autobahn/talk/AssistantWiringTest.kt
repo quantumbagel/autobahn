@@ -43,6 +43,7 @@ import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
@@ -871,5 +872,25 @@ class AssistantWiringTest {
         assertEquals(TalkMicrophone.PHONE, s.host.microphone())
         s.car.value = CarStatus(CarLinkPhase.CONNECTED, DisplayProfiles.WIDE_CAR, "bench", simulated = true)
         assertEquals("the bench has no car microphone", TalkMicrophone.PHONE, s.host.microphone())
+    }
+
+    /** They were found without anybody asking for it, so the person has to see them, and be rid of them, where everything remembered is. */
+    @Test
+    fun theWaysThroughAppsAreShownUnderMemoryAndForgottenThereOneByOneAndWithTheRest() = runTest {
+        val rig = TalkRig(this, temp.root.toPath()).ready()
+        fun learn(app: String) = WayBook(rig.ways).learn("play Skylark season 2 episode 2 in $app", "com.example.${app.lowercase()}", app, 0, listOf("play Skylark season 2 episode 2"), "plays")
+        learn("Reelhouse")
+        learn("Tunes")
+        fun shown() = rig.runtime.settings.value.ways.map { it.label to it.sentences }
+        fun tell(intent: SettingsIntent) = rig.runtime.onSettingsIntent(intent).also { rig.step() }
+
+        tell(SettingsIntent.Open(SettingsPage.MEMORY))
+        val names = listOf("com.example.reelhouse", "com.example.tunes")
+        assertEquals("by the package where the app is gone", names.map { it to listOf("Play \u2026 season \u2026 episode \u2026 in $it") }, shown())
+        tell(SettingsIntent.ForgetWays(names[0]))
+        assertEquals(listOf(names[1]), shown().map { it.first })
+        tell(SettingsIntent.ForgetAllMemory)
+        assertEquals(emptyList<Any>(), shown())
+        assertEquals("and in the file", emptyList<Any>(), rig.ways.load())
     }
 }

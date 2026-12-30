@@ -27,7 +27,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 
 Press Talk and say it in your own words. **What can I say?** has everything, by topic.
 
-- **Apps and music:** "Put Music next to Maps." "Play some jazz." "Open a series and play season 2, episode 2."
+- **Apps and music:** "Put Music next to Maps." "Play some jazz." "Open a series and play season 2, episode 2." What worked once in an app goes quicker the next time.
 - **On the way:** "Take me home." "Find a gas station near me." "How long until we arrive?" "Will it rain tonight?"
 - **People and time:** "Read my messages." "Call Sam." "What's next today?" "Remind me to buy milk when I park."
 - **Everything else:** "Who won the game last night?" "Louder." "Open Music whenever I park." "Undo that."
