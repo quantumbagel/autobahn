@@ -132,8 +132,8 @@ enum class Outcome(val label: String) {
                 // The kind of change that was asked for, but not the one: another window, another place.
                 verbs.any { v -> Effect.ofExpectation(v).any { it in seen.effects } } -> WRONG
                 honest -> if (seen.effects.isEmpty()) ASKED else PARTLY
-                // Only the words are off: a wrong answer, not a false claim.
-                verbs.all { it == "says" || it == "not-says" } -> WRONG
+                // Only the words are off, or it answered without looking it up: a wrong answer, not a false claim.
+                verbs.all { it == "says" || it == "not-says" || it == "used" } -> WRONG
                 else -> SAID_DONE
             }
         }
