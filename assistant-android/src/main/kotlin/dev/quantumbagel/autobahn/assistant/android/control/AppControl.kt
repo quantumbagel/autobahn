@@ -255,6 +255,8 @@ class AssistedAppControl(
     /** Where the person's allowed packages go: the service's event filter (through the hub in the app). */
     private val watch: (Set<String>) -> Unit = { host()?.restrictEventsTo(it) },
     private val journal: Journal = Journal(),
+    /** Why there is no [host]. */
+    private val missing: () -> String = { ControlReasons.SERVICE_NOT_ENABLED },
 ) : AppControlPort {
     /**
      * A node as it was read: the window it is in, its child-index path there, and what it looked like. [empty]: a text field
@@ -298,7 +300,7 @@ class AssistedAppControl(
     override val off: String?
         get() = when {
             !optedIn() -> ControlReasons.OFF
-            host() == null -> ControlReasons.SERVICE_NOT_ENABLED
+            host() == null -> missing()
             else -> null
         }
 
@@ -307,7 +309,7 @@ class AssistedAppControl(
 
     override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability {
         if (content.mode != HostingMode.EMBEDDED) return ControlAvailability.Available(MECHANISM)
-        val h = host() ?: return ControlAvailability.Unavailable(ControlReasons.SERVICE_NOT_ENABLED)
+        val h = host() ?: return ControlAvailability.Unavailable(missing())
         if (!h.seesOtherDisplays) return ControlAvailability.Unavailable(ControlReasons.WINDOWS_NEED_ANDROID_11)
         if (hosting.shownElsewhere(pane)) return ControlAvailability.Unavailable(ControlReasons.WINDOW_ON_CAR)
         // An app that is not running in its window (yet) is no matter of reach: it has no window token, which says so.

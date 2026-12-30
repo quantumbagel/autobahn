@@ -277,6 +277,9 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 11. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real accessibility service. Then,
     on a short display and with large text, check that the recording controls and the whole confirmation are reachable
     by touch and knob. Stop during a pending edit, and check that the dashboard and the saved names are as before.
+    Then install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
+    service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the
+    list must stay as they were. With App windows off, "Ready for the car" says to turn it off and on again.
 12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: the phone's installed speech service may
     use its own servers. In the car, cover quiet, road noise, a change in noise, pauses inside names and a passenger talking.
     Record false starts and cut-off words.

@@ -83,7 +83,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Gemini Live and duplex Talk** were removed on 2026-12-30. The [tablet results][tai] about them are about code that is gone. That their settings and
   keys go away has only been tested on the JVM with stand-ins, not with a real Keystore.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
-  It worked on the emulator, with some timeouts.
+  It worked on the emulator, with some timeouts. An update of Autobahn left it on but not connected in five of eight installs on the tablet. With App windows on, Autobahn reconnected it by itself in four of the last five installs, all that needed it, about 10 s after the install; Android's list and the permissions stayed the same (2026-12-30). With App windows off it only says so, which was tested on the JVM.
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.
   One failed: a tap was lost just as the neighboring window closed. The rest were skipped on purpose.
 - **The new shell** (2026-12-29) has been walked through on the emulator, by `tools/ui.py` and by hand, with recordings kept locally.

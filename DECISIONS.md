@@ -42,6 +42,9 @@ arbitrary apps this way, so the companion is a prerequisite.
   target, pane generation and input permission at the time of each operation. Never grant permissions or expose a general
   shell. See the [trust model](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off), and
   questions [5](#5-target-policy), [6](#6-public-displays) and [9](#9-shizuku-exposure) for what's still undecided.
+- **The one setting the companion writes, 2026-12-30.** It may reconnect Autobahn's own accessibility service after an update, by taking its entry
+  out of Android's list and putting it back. Only an entry that is there, only when Android is stuck with it, once. Autobahn can't do it itself:
+  Android takes the permission away from an app that disables its own service. It restores what the person chose and grants nothing.
 - **Apps in the car behind the phone's lock, 2026-12-30.** Off until the person says yes. Then apps in the car's windows go on
   while the phone is locked, for as long as the car stays, from the first time the phone is open after it connected. The
   [reasons](#4-locked-phones) are with the question it settles.

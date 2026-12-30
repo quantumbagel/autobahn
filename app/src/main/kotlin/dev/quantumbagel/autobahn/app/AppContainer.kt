@@ -20,6 +20,8 @@ import dev.quantumbagel.autobahn.assistant.android.AssistantAndroid
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceLink
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
@@ -746,6 +748,17 @@ class AppContainer(
                 controller.onIntent(AppPaneIntent.Mode(mode is ModeState.On))
                 if (mode !is ModeState.On && assistant.openOn.value != null) assistant.closeTalk()
             }
+        }
+        // An update can leave the accessibility service on without being connected. The helper mends that once it runs again.
+        scope.launchKept(Dispatchers.IO) {
+            val link = ServiceLink.of(context)
+            suspend fun show() = withContext(Dispatchers.Main) { assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
+            link.mend {
+                show()
+                windows.mode.first { it is ModeState.On }
+                link.state() == ServiceState.STUCK && windows.reconnectAccessibility(ServiceLink.component(context))
+            }
+            show()
         }
         scope.launchKept {
             // The apps of sets that aren't near sleep like any app in the background. Low memory ends that sooner.

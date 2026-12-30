@@ -338,7 +338,9 @@ class AppPaneTracker(
                 is HostState.Settling -> Unit
                 is HostState.Failed -> {
                     failures[pane to gen.value] = s.failure
-                    runtime.failed(pane, gen, s.reason)
+                    // `:windows` knows the app by its package only, and this is read out.
+                    val app = current[pane]?.content
+                    runtime.failed(pane, gen, app?.label?.let { s.reason.replace(app.packageName, it) } ?: s.reason)
                     if (runtime.status(pane)?.generation == gen && appsHidden(onCar(pane))) interrupted[pane] = gen.value
                 }
                 // The host let go of the pane (it left the composition: Settings opened, or the car picture took

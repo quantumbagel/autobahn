@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.windows
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.os.Binder
 import android.os.Bundle
@@ -202,6 +203,20 @@ class WindowHost private constructor(private val appContext: Context) {
             }
         }
         disconnect(ModeState.Off, "App windows were turned off")
+    }
+
+    /**
+     * Has the companion connect this app's own accessibility service [service] again, when Android left it half connected after an update.
+     * It turns on nothing that the person didn't. False: no companion, or it didn't help. Takes seconds: never on the main thread.
+     */
+    fun reconnectAccessibility(service: ComponentName): Boolean = try {
+        companion?.reconnectAccessibility(service.flattenToString()) == true
+    } catch (e: RemoteException) {
+        Log.w(TAG, "accessibility service: $e")
+        false
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "accessibility service: $e")
+        false
     }
 
     private val lockState = MutableStateFlow(WhileLocked.OFF)

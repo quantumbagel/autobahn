@@ -261,7 +261,6 @@ internal class PaneSession(
             Wire.EV_LAUNCHED -> Unit
             Wire.EV_TOP -> {
                 lastTop = data.getString(Wire.KEY_COMPONENT)
-                asks(data.getBoolean(Wire.KEY_TOP_DENIED, false) && data.getBoolean(Wire.KEY_VISIBLE))
                 emit(
                     machine.topReported(
                         lastTop, data.getBoolean(Wire.KEY_VISIBLE),
@@ -272,6 +271,7 @@ internal class PaneSession(
                         settling = data.getBoolean(Wire.KEY_SETTLING, false),
                     )
                 )
+                asks(machine.asksFirst)
             }
 
             Wire.EV_RESIZED -> {
@@ -427,12 +427,12 @@ internal class PaneSession(
         refresh()
     }
 
-    /** Whether a screen that is left to the person is on top, and since which report. */
+    /** Since which report such a screen is on top ([PaneMachine.asksFirst]); 0: none is. */
     private var asking = 0
 
     /** An app that never showed anything of its own waits behind such a screen for good. One that passes by is given time to. */
     private fun asks(now: Boolean) {
-        if (!now || machine.wasEverConfirmed) {
+        if (!now) {
             asking = 0
             return
         }

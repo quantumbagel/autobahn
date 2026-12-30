@@ -932,8 +932,14 @@ private fun sentence(reason: String): String {
 @Composable
 private fun AndroidState(s: SpecialAccessState) =
     Note(
-        stringResource(if (s.grantedInAndroid) R.string.assistant_android_granted else R.string.assistant_android_not_granted),
-        warning = s.optedIn && !s.grantedInAndroid
+        stringResource(
+            when {
+                s.stuck -> R.string.assistant_ready_stuck
+                s.grantedInAndroid -> R.string.assistant_android_granted
+                else -> R.string.assistant_android_not_granted
+            },
+        ),
+        warning = s.optedIn && (!s.grantedInAndroid || s.stuck)
     )
 
 @Composable

@@ -34,6 +34,9 @@ interface AndroidSwitch {
 
     /** Android may keep it grey for a copy that didn't come from a store, until that is allowed in App info. */
     val restricted: Boolean
+
+    /** It is on, but Android didn't connect it: off and on again helps. */
+    val stuck: Boolean get() = false
 }
 
 /** What the one button of a row does next. */
@@ -49,6 +52,9 @@ enum class NeedStep {
 
     /** The person was at the switch and came back without it, and Android restricts this copy. */
     RESTRICTED,
+
+    /** The switch is on and does nothing until it was off once. */
+    STUCK,
 }
 
 /** [need] as it stands. [missing]: the permissions Android would be asked for. */
@@ -70,6 +76,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
         when {
             missing.any { it in refused } -> NeedRow(need, NeedStep.REFUSED, missing)
             missing.isNotEmpty() -> NeedRow(need, NeedStep.ASK, missing)
+            switch?.stuck == true -> NeedRow(need, NeedStep.STUCK)
             switch == null || switch.on() -> NeedRow(need, NeedStep.READY)
             need.id in tried && switch.restricted -> NeedRow(need, NeedStep.RESTRICTED)
             else -> NeedRow(need, NeedStep.SWITCH)
@@ -102,6 +109,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
                 appInfo()
             }
 
+            NeedStep.STUCK -> row.need.switch?.open()
             NeedStep.REFUSED -> appInfo()
             NeedStep.READY, NeedStep.ASK -> Unit
         }
@@ -115,8 +123,10 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, set
 
         override fun open() {
             if (!state().componentEnabled) settings(wanted)
-            if (!state().grantedInAndroid) page()
+            if (!state().grantedInAndroid || stuck) page()
         }
+
+        override val stuck get() = state().stuck
 
         override val restricted get() = access.restrictedSettingsLikely()
     }

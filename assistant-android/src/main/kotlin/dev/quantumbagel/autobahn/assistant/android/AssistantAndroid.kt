@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -16,7 +15,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.core.content.FileProvider
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidAudioFocus
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidMicPermission
@@ -49,6 +47,8 @@ import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceLink
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidContacts
@@ -296,6 +296,8 @@ class AndroidAssistantPlatform(
 
     override fun accessibility(): A11yHost? = AssistedControlHub.host
 
+    override fun accessibilityMissing(): String = ServiceLink.of(context).missing()
+
     override fun listenAccessibility(listener: ((A11yEvent) -> Unit)?) = AssistedControlHub.listen(listener)
 
     override fun watchAccessibility(packages: Set<String>) = AssistedControlHub.watch(packages)
@@ -314,10 +316,8 @@ class AndroidAssistantPlatform(
         override fun assistedControl(): SpecialAccessState {
             val enabled =
                 context.packageManager.getComponentEnabledSetting(service) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            val manager = context.getSystemService(AccessibilityManager::class.java)
-            val on = manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                ?.any { it.resolveInfo?.serviceInfo?.let { s -> s.packageName == service.packageName && s.name == service.className } == true } == true
-            return SpecialAccessState(enabled, enabled, on || AssistedControlHub.host != null)
+            val state = ServiceLink.of(context).state()
+            return SpecialAccessState(enabled, enabled, state != ServiceState.OFF, stuck = state == ServiceState.STUCK)
         }
 
         override fun setAssistedControlComponent(on: Boolean) = AssistedControlService.setComponentEnabled(context, on)

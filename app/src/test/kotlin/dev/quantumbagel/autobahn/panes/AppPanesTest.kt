@@ -494,7 +494,7 @@ class AppPanesTest {
 
         f.event(
             HostState.Failed(
-                "the companion did not make the pane's display within 5 s",
+                "${music.packageName} didn't get a display within 5 s",
                 dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED
             )
         )
@@ -503,7 +503,7 @@ class AppPanesTest {
         val n = f.state.notice!!
         assertEquals(NoticeKind.PANE_FAILED, n.kind)
         assertEquals(dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED, n.recovery!!.failure)
-        assertEquals("the companion did not make the pane's display within 5 s", n.detail)
+        assertEquals("it is read out, so the app has its name", "Music didn't get a display within 5 s", n.detail)
         assertEquals(clock, n.recovery!!.pane)
     }
 

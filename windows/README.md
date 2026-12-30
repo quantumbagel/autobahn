@@ -202,6 +202,7 @@ The tests are `TargetPolicyTest` (JVM) and `T_TargetPolicyTest` (through the rea
 | `openLink` | a place or a route to the map app the pane was opened for, on the pane's display (protocol 6) | `IActivityTaskManager` start on the display, as `openPane` |
 | `moveTask` | top task of one pane onto another pane's display | `IActivityTaskManager.moveRootTaskToDisplay` (`MANAGE_ACTIVITY_TASKS`) |
 | `allowWhileLocked` | lets the apps in the car's windows go on behind the phone's lock, or takes that back (protocol 7); see [below](#while-the-phone-is-locked) | `VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED` (`ADD_ALWAYS_UNLOCKED_DISPLAY`); `IDisplayManager.requestDisplayPower` (`MANAGE_DISPLAYS`); `/dev/uhid`; `IInputManager.addUniqueIdAssociationByPort` (`ASSOCIATE_INPUT_DEVICE_TO_DISPLAY`); `dumpsys trust`, `display`, `SurfaceFlinger` (`DUMP`) |
+| `reconnectAccessibility` | connects Autobahn's own accessibility service again, which Android left half connected after an update (protocol 8): takes its entry out of the list and puts it back, once at most (`ServiceRepair`) | `settings put secure enabled_accessibility_services` (`WRITE_SECURE_SETTINGS`); `dumpsys accessibility` |
 | `closePane` | removes the pane's tasks, then its display | `IActivityTaskManager.removeTask`; display flag `DESTROY_CONTENT_ON_REMOVAL` |
 | `liveCounts` | displays, panes, tasks on them, tasks ever shown that still exist, refused calls, stale requests, events dropped | `getAllRootTaskInfosOnDisplay`, `getAllRootTaskInfos` (`MANAGE_ACTIVITY_TASKS`) |
 | `exit` | releases everything and ends the process | none |
@@ -250,7 +251,7 @@ input to the app in a pane, behind the same interaction gate as a touch. `PaneKe
 or press what has it: nothing that types, and none of Android's own keys. A denied surface on top refuses a press, but its
 release always goes through. An app that draws its own controls without Android focus can't be operated with the knob.
 
-**Handshake (protocol 2, now 7: companion 1.8.0).** The app answers the companion's hello, but reports the mode as `On` only
+**Handshake (protocol 2, now 8: companion 1.9.0).** The app answers the companion's hello, but reports the mode as `On` only
 after `onCompanionReady`. The companion sends that once it has the app's event channel and admits its calls (in that order).
 If no ready arrives, the app retries `info` (answered only once the companion admits it) for up to 10 s, then shows
 `Lost(HandshakeFailed)`. When the app's process ends, the companion closes its gate again, so a new process has to complete

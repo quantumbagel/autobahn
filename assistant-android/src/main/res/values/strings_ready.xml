@@ -19,6 +19,7 @@
     <string name="assistant_ready_button_for">%1$s, %2$s</string>
     <string name="assistant_ready_allowed">Allowed</string>
     <string name="assistant_ready_switch">Turn on Autobahn in the list that opens, then come back.</string>
+    <string name="assistant_ready_stuck">It’s on, but Android didn’t connect it. Turn Autobahn off and on again in the list that opens.</string>
     <string name="assistant_ready_refused">Android doesn’t ask again. In App info, open Permissions and allow it there.</string>
     <string name="assistant_ready_restricted">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings. Then come back and try again.</string>
 

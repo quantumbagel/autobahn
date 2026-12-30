@@ -915,6 +915,20 @@ internal class CompanionServer(
         return Wire.OK
     }
 
+    private val repair by lazy { ServiceRepair(platform.accessibility) }
+
+    override fun reconnectAccessibility(service: String?): Boolean {
+        if (service == null || service.substringBefore('/') != app.packageName) return false
+        val outcome = try {
+            repair.run(service)
+        } catch (e: Exception) {
+            log("accessibility service: $e")
+            return false
+        }
+        log("accessibility service after an update: $outcome")
+        return outcome == ServiceRepair.Outcome.CONNECTED
+    }
+
     override fun exit() {
         Thread({
             SystemClock.sleep(50)

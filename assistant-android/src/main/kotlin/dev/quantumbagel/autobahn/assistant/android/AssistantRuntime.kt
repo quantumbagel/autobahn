@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedAppControl
+import dev.quantumbagel.autobahn.assistant.android.control.ControlReasons
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidAppCatalog
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
@@ -390,6 +391,9 @@ interface AssistantPlatform {
     fun calendar(ask: () -> PermissionRequester?): CalendarPort? = null
 
     fun accessibility(): A11yHost?
+
+    /** Why there is no [accessibility], in a sentence for the person. */
+    fun accessibilityMissing(): String = ControlReasons.SERVICE_NOT_ENABLED
 
     fun listenAccessibility(listener: ((A11yEvent) -> Unit)?)
 
@@ -861,6 +865,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             },
             watch = platform::watchAccessibility,
             journal = journal,
+            missing = platform::accessibilityMissing,
         )
         platform.listenAccessibility { event -> confinedPoster.post { control.onEvent(event) } }
         val catalog = AndroidAppCatalog(

@@ -357,6 +357,30 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         null
     }
 
+    /** Android's list of accessibility services that are turned on, and what became of them, for [ServiceRepair]. */
+    val accessibility = object : ServiceRepair.Android {
+        override fun enabled(): String? = settings("get", ENABLED_SERVICES).trim().takeIf { it.isNotEmpty() && it != "null" }
+
+        override fun enable(services: List<String>) {
+            if (services.isEmpty()) settings("delete", ENABLED_SERVICES) else settings("put", ENABLED_SERVICES, services.joinToString(":"))
+        }
+
+        override fun state(): String? = dumpOrNull(Context.ACCESSIBILITY_SERVICE)
+        override fun sleep(ms: Long) = SystemClock.sleep(ms)
+
+        private fun settings(what: String, name: String, value: String? = null): String {
+            val p = ProcessBuilder(listOfNotNull("/system/bin/settings", what, "secure", name, value)).redirectErrorStream(true).start()
+            val watchdog = WATCHDOG.schedule({ p.destroyForcibly() }, DUMPSYS_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            try {
+                val text = p.inputStream.bufferedReader().use { it.readText() }
+                if (p.waitFor() != 0) throw java.io.IOException("settings $what: ${text.take(80)}")
+                return text
+            } finally {
+                watchdog.cancel(false)
+            }
+        }
+    }
+
     /** Tells [changed] of every display that changes, its power above all. */
     fun watchDisplays(changed: () -> Unit) = displays.registerDisplayListener(object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -867,6 +891,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         private const val STAYS_LOOK_MS = 20L
         private const val STAYS_WAIT_MS = 500L
         private const val TRIAL_PX = 64
+        private const val ENABLED_SERVICES = "enabled_accessibility_services"
         private const val TRIAL_DPI = 160
 
         fun create(): Platform = Platform(shellContext())

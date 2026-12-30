@@ -9,11 +9,12 @@ object Wire {
     /**
      * Bumped whenever the AIDL interfaces or a key below change meaning. 6 has both what two development builds each
      * called 5: keys into an app, and places and routes for a map app. 7: apps in the car's windows behind the phone's lock.
+     * 8: the accessibility service is connected again after an update.
      */
-    const val PROTOCOL = 7
+    const val PROTOCOL = 8
 
     /** Shown to the owner ("companion 1.0.0"). */
-    const val COMPANION_VERSION = "1.8.0"
+    const val COMPANION_VERSION = "1.9.0"
 
     /**
      * The companion's process name (`app_process --nice-name`, and its main thread's name), what `pkill` matches.

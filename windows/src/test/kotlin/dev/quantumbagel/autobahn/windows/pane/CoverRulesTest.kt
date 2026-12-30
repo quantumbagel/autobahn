@@ -4,7 +4,9 @@ package dev.quantumbagel.autobahn.windows.pane
 import dev.quantumbagel.autobahn.windows.pane.CoverRules.Companion.HIGH
 import dev.quantumbagel.autobahn.windows.pane.CoverRules.Companion.WIDE
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A covered window takes no touches, so its cover may stay only for as long as the app has not drawn itself. */
@@ -60,5 +62,29 @@ class CoverRulesTest {
         pane.suspended()
         pane.failed("no picture")
         assertEquals(PaneSays.FAILED, says())
+    }
+
+    /** As one app starts on a tablet each time: it asks for a permission that was decided long ago. */
+    @Test
+    fun aPermissionScreenThatShowsNothingIsNoQuestion() {
+        val ask = "com.google.android.permissioncontroller/.GrantPermissionsActivity"
+        fun started() = PaneMachine(1, 1, "a.film").apply {
+            attached(3)
+            frameSeen()
+            topReported("a.film/.Main", visible = true, inputReady = false)
+        }
+        val passing = started()
+        passing.topReported(ask, visible = true, inputReady = false, topDenied = true)
+        assertFalse(passing.asksFirst)
+        passing.topReported("a.film/.Main", visible = true)
+        assertTrue(passing.state is PaneState.Interactive)
+        // The app was there: what it asks later is no reason to say that it never came.
+        passing.topReported(ask, visible = true, topDenied = true)
+        assertFalse(passing.asksFirst)
+
+        val asking = started()
+        asking.topReported(ask, visible = true, inputReady = false, topDenied = true)
+        asking.topReported(ask, visible = true, topDenied = true)
+        assertTrue("its window takes touches now", asking.asksFirst)
     }
 }

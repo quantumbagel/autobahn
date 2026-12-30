@@ -76,4 +76,10 @@ interface IWindowsCompanion {
      * returns. The companion decides (LockRule) and answers with onWhileLocked. It never unlocks the phone (protocol 7).
      */
     int allowWhileLocked(String carDisplay);
+
+    /**
+     * Connects this app's own accessibility service [service] ("package/class") again, which Android left half connected after an
+     * update. Only one that the person turned on and Android waits for (ServiceRepair). True: it is connected. Takes seconds (protocol 8).
+     */
+    boolean reconnectAccessibility(String service);
 }

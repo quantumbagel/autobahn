@@ -165,6 +165,15 @@ class PaneMachine(
     private val confirmed: Boolean
         get() = topVisible && (topInputReady || settling) && topComponent?.substringBefore('/') == intendedPackage
 
+    private var topDenied = false
+
+    /**
+     * A screen that is left to the person, such as Android's question for a permission, takes the touches in front of an app that
+     * never showed anything of its own. On top alone says nothing: some apps ask at every start for what was decided long ago,
+     * and that screen is then there for a moment, longer on a busy phone, without a window.
+     */
+    val asksFirst: Boolean get() = !everConfirmed && topDenied && topVisible && topInputReady
+
     /** True while [PaneState.Settling] (touches are declined as settling). */
     val isSettling: Boolean get() = state is PaneState.Settling
 
@@ -204,6 +213,7 @@ class PaneMachine(
         topComponent = component
         topVisible = visible
         topInputReady = inputReady
+        this.topDenied = topDenied
         this.settling = settling && !inputReady
         inputNotReadyReason = if (inputReady) null else notReadyReason
         val out = mutableListOf<PaneEvent>(PaneEvent.TopChanged(paneId, generation, component, visible))

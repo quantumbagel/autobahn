@@ -62,7 +62,9 @@ enum class MemoryProblem { VALUE, STORAGE }
 data class SpecialAccessState(
     val optedIn: Boolean = false,
     val componentEnabled: Boolean = false,
-    val grantedInAndroid: Boolean = false
+    val grantedInAndroid: Boolean = false,
+    /** It is on in Android, but Android didn't connect it. Turning it off and on there helps. */
+    val stuck: Boolean = false,
 )
 
 /** Opens Android's own settings screens. The app supplies an implementation; tests use a recorder. */

@@ -530,6 +530,13 @@ an app that was started again, moved or covered by a system screen ends the run.
 A device may not report those displays to an accessibility service. There, and on Android 10, `app_action` returns
 `UNSUPPORTED` with that reason (`ControlReasons.WINDOW_NOT_REPORTED`, `WINDOWS_NEED_ANDROID_11`).
 
+**On, but not connected.** Android stops an app twice while it updates it, and its accessibility manager binds the service again in between. The second
+stop can end that binding, and Android then waits for the service for good: it is on in the settings, and nothing is connected. On the tablet that
+happened in one of three updates. `ServiceLink` tells this from a service that is off, by the setting behind the switch: Android's own query names connected
+services only. After 5 s it is `STUCK`. Then `:windows`' companion [reconnects it](../docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off),
+once per start. Without the companion, "Ready for the car" and the assistant say to turn it off and on again. Never disable the component to
+mend it: Android then removes the service from its list, and the person's permission is gone.
+
 **Event filter.** The service starts deaf. `AssistedControlHub` keeps the list of apps whose events it reports and
 applies it whenever the service connects, so manual takeover still works if the service is turned on in Android's
 settings after the apps were chosen.

@@ -563,7 +563,12 @@ What you are trusting:
   by `INJECT_EVENTS`; no installed app can hold it) and checks package, uid and signer again. Every call is checked
   against the app's uid; anything else is refused, logged and counted.
 - **It acts only on panes Autobahn created** (pane id and generation). There is no command passthrough. It changes no
-  settings, grants nothing and records nothing.
+  settings but the one below, grants nothing and records nothing.
+- **It can reconnect Autobahn's own accessibility service.** An update of Autobahn can leave that service turned on in Android's settings
+  without Android connecting it. The companion then takes Autobahn's entry out of Android's list of services that are turned on, and puts it back a moment
+  later. It checks by itself that you have turned the service on and that Android is stuck with it, whatever Autobahn says. It never turns on a
+  service that is off, touches no other entry, reads the list again right before it writes it, and does this at most once in its life. If your phone
+  switched off within that moment (a second or so), the service would stay off, and you would have to turn it on again.
 - **It decides by itself what it opens** (target policy), so even a compromised Autobahn process cannot widen it. It
   opens only a package's launcher entry or a named exported activity that needs no permission Autobahn lacks, never a
   non-exported activity. It also hands a map link (`geo:` and the map apps' own schemes, no other) to the app a pane

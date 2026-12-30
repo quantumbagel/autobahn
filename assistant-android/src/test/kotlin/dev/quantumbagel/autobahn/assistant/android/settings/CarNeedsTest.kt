@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
+import dev.quantumbagel.autobahn.assistant.android.control.ControlReasons
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceLink
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What a press on a row of "Ready for the car" leads to, whatever Android answers. */
@@ -55,5 +61,34 @@ class CarNeedsTest {
         needs.press("music") { error("nothing to allow there") }
         needs.returned()
         assertEquals(NeedStep.SWITCH, needs.rows().single().step)
+    }
+
+    /** What an update of Autobahn can leave behind: the switch in Android's settings is on, and nothing is connected. */
+    @Test
+    fun aServiceThatIsOnWithoutBeingConnectedIsNoServiceThatIsOff() = runTest {
+        var listed = false
+        var connected = false
+        val link = ServiceLink({ listed }, { connected }) { testScheduler.currentTime }
+        val phone = object : AndroidSwitch {
+            override fun on() = link.state() != ServiceState.OFF
+            override fun open() = Unit
+            override val restricted = true
+            override val stuck get() = link.state() == ServiceState.STUCK
+        }
+        val needs = CarNeeds(listOf(CarNeed("apps", 3, 4, switch = phone))) { false }
+        fun step() = needs.rows().single().step
+        assertEquals(NeedStep.SWITCH, step())
+        assertEquals(ControlReasons.SERVICE_NOT_ENABLED, link.missing())
+        assertFalse("off is for the person to change", link.mend { error("not to be turned on") })
+
+        listed = true
+        assertEquals("Android has a moment for it", NeedStep.READY to ServiceState.CONNECTING, step() to link.state())
+        var tries = 0
+        assertFalse(link.mend { tries++; false })
+        assertEquals(1, tries)
+        assertEquals(NeedStep.STUCK, step())
+        assertEquals(ServiceLink.NOT_CONNECTED, link.missing())
+        assertTrue(link.mend { connected = true; true })
+        assertEquals(NeedStep.READY, step())
     }
 }

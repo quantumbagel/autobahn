@@ -82,6 +82,7 @@ private fun NeedCard(row: NeedRow, onPress: () -> Unit) {
         NeedStep.REFUSED -> R.string.assistant_ready_refused to R.string.assistant_assisted_app_info
         NeedStep.SWITCH -> R.string.assistant_ready_switch to R.string.assistant_ready_open
         NeedStep.RESTRICTED -> R.string.assistant_ready_restricted to R.string.assistant_assisted_app_info
+        NeedStep.STUCK -> R.string.assistant_ready_stuck to R.string.assistant_assisted_open
     }
     Column(
         Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp),

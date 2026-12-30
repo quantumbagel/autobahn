@@ -9,6 +9,9 @@ What changed in each version, for the people who install it. Versions are explai
 
 Nothing has been released yet. The first version will be 0.1.0.
 
+- After an update of Autobahn, the assistant can use your apps right away again. Before, Android sometimes left its accessibility service on without
+  connecting it, and the assistant said that you had to turn it on. If Autobahn can't mend it, it says to turn it off and on again.
+- An app that asks for a permission you refused long ago, each time it starts, no longer counts as one that didn't appear.
 - A new look and a new way around, the same in the car, on a tablet and on a phone. Your apps fill the screen. Beside them is one narrow
   edge with the time, the next turn, what's playing, the last set, Talk and Apps.
 - **Sets.** Windows that stand together stay together. Go back and forth with one press, swipe along the edge, or see them all in Apps.
