@@ -170,6 +170,7 @@ sealed interface SettingsIntent {
     data class SetLiveFollowUps(val on: Boolean) : SettingsIntent
     data class SetLiveResearchAnswers(val on: Boolean) : SettingsIntent
     data class SetSounds(val on: Boolean) : SettingsIntent
+    data class SetListenAfterQuestions(val on: Boolean) : SettingsIntent
 
     /** Null: the phone's language. */
     data class SetSpeechLanguage(val tag: String?) : SettingsIntent
@@ -363,6 +364,7 @@ class SettingsController(
             }
 
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
+            is SettingsIntent.SetListenAfterQuestions -> change { it.copy(listenAfterQuestions = intent.on) }
             is SettingsIntent.SetSpeechLanguage -> if (intent.tag == null || intent.tag in state.value.speechLanguages.orEmpty()) {
                 change { it.copy(speechLanguage = intent.tag) }
             }

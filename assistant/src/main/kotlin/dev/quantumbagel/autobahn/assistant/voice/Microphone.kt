@@ -105,11 +105,12 @@ interface AudioPort {
 
 /**
  * The microphone state machine, and the one source of the indicator's state. Capture opens only as a consequence of a
- * Talk press while [captureAllowed] (the host's Talk surface is open and on screen): a permission answer is acted on
+ * Talk press, or once by itself for the answer to a question that was just asked aloud because the person spoke ([listensFor]),
+ * and always only while [captureAllowed] (the host's Talk surface is open and on screen): a permission answer is acted on
  * only in [MicState.REQUESTING], and a capture that starts after it was released is closed again at once. The ports
  * bind every asynchronous callback to the capture or reply it belongs to (a token) and drop it once that one was
  * closed; this machine additionally ignores any event that does not fit its state. Reconnecting does nothing; only a
- * new Talk does. Not thread-safe: drive it from one serialized dispatcher (the session's), and let the port deliver
+ * new Talk does, because what was being said is gone then. Not thread-safe: drive it from one serialized dispatcher (the session's), and let the port deliver
  * events there too; a port that throws while being released cannot leave this machine thinking capture is closed
  * when it is open, because the flags are cleared first and every release step runs.
  */
@@ -155,9 +156,19 @@ class Microphone(
     /** A short word that fills the wait plays, which isn't the reply. */
     private var filling = false
 
-    /** The reply being said, and how much of it was heard. */
+    /** The reply being said, or else the question of the work in progress, and how much of it was heard. */
     private var reply: String? = null
+    private var asked: String? = null
     private var heard = 0
+
+    /** How often in a row the microphone may have opened by itself, with this question, so that it opens for its answer. 0: it doesn't. */
+    private var listensUpTo = 0
+
+    /** How often it did since the person last pressed Talk, or since the work in progress asked something new. */
+    private var openings = 0
+
+    /** Ends the wait for an answer that doesn't come. */
+    private var patience: Job? = null
 
     /** The state after a capture ends without words, or with an answer. */
     private val resting: MicState get() = if (answering) MicState.THINKING else MicState.OFF
@@ -168,6 +179,13 @@ class Microphone(
      * suits a host without such a surface.
      */
     var captureAllowed: () -> Boolean = { true }
+
+    /** The person wants it to open by itself for their answer to a spoken question. */
+    var listensAfterQuestions: () -> Boolean = { true }
+
+    /** The last capture was opened by a question, not by a press. */
+    var openedByQuestion: Boolean = false
+        private set
 
     /** Clock time of the last end of speech, for the end-of-speech-to-reply metric. */
     var speechEndedAtMs: Long? = null
@@ -190,6 +208,7 @@ class Microphone(
 
     /** Talk (rail or steering wheel): starts listening, ends the utterance, or barges in. False when refused. */
     fun talk(): Boolean {
+        if (pressedForAnswer()) return true
         val opens = state.value in setOf(MicState.OFF, MicState.ERROR, MicState.THINKING, MicState.SPEAKING)
         if (opens && !captureAllowed()) return false
         when (state.value) {
@@ -214,9 +233,10 @@ class Microphone(
 
     /**
      * Talk while a question waits: listens for its answer, or ends that. The work that asked is not interrupted, and
-     * nothing opens the microphone here but the press itself. False when refused.
+     * the microphone opens at once, also while the question is still being said. False when refused.
      */
     fun talkForAnswer(): Boolean {
+        if (pressedForAnswer()) return true
         when (state.value) {
             MicState.MUTED_BY_POLICY -> return false
             MicState.REQUESTING, MicState.LISTENING -> release(resting)
@@ -231,13 +251,33 @@ class Microphone(
         return true
     }
 
-    /** Says a question of the work in progress aloud; afterwards the work is waiting, as before. */
-    fun ask(text: String, voice: String?) {
+    /** The person reached for the button to answer, and the microphone was a moment faster: this must not close it again. */
+    private fun pressedForAnswer(): Boolean {
+        val meant = openedByQuestion && (state.value == MicState.REQUESTING || state.value == MicState.LISTENING) &&
+                clock.nowMillis() - talkAtMs < SAME_MOMENT_MS
+        if (meant) {
+            openedByQuestion = false
+            openings = 0
+            patience?.cancel()
+        }
+        return meant
+    }
+
+    /**
+     * Says a question of the work in progress aloud, and listens for its answer once it was heard. Afterwards the work is waiting,
+     * as before. [again]: the answer wasn't understood. That opens the microphone once more, or people talking nearby would keep
+     * the question going.
+     */
+    fun ask(text: String, voice: String?, again: Boolean = false) {
         if (state.value != MicState.THINKING) return
         questionOpen = true
+        if (!again) openings = 0
+        listensUpTo = MOST_FOR_A_QUESTION
         move(MicState.SPEAKING)
         speaking = true
         asking = true
+        asked = text
+        heard = 0
         audio.speak(text, voice)
     }
 
@@ -302,13 +342,19 @@ class Microphone(
                 }
             }
 
-            is AudioEvent.Heard -> if (reply != null) heard = maxOf(heard, event.upTo)
+            is AudioEvent.Heard -> if (reply != null || asked != null) heard = maxOf(heard, event.upTo)
 
             AudioEvent.PlaybackFinished -> if (state.value == MicState.SPEAKING) {
+                val forWork = asking
+                val listens = listensFor(reply ?: asked)
                 speaking = false
-                move(if (asking) MicState.THINKING else MicState.OFF)
                 asking = false
                 replyOver()
+                if (listens) {
+                    openings++
+                    answering = forWork
+                    startRequest(byQuestion = true)
+                } else move(if (forWork) MicState.THINKING else MicState.OFF)
             } else filling = false
 
             is AudioEvent.CaptureError -> release(MicState.ERROR)
@@ -328,10 +374,14 @@ class Microphone(
         if (state.value == MicState.OFF || state.value == MicState.SPEAKING) move(MicState.THINKING)
     }
 
-    /** The reply is ready. Speaks it if the turn came from speech, otherwise goes back to off. */
-    fun reply(text: String, voice: String?, speak: Boolean) {
+    /**
+     * The reply is ready. Speaks it if the turn came from speech, otherwise goes back to off. [asks]: it asks the person something,
+     * so the microphone opens for the answer once all of it was heard. What they say then is a new request.
+     */
+    fun reply(text: String, voice: String?, speak: Boolean, asks: Boolean = false) {
         if (state.value != MicState.THINKING) return
         questionOpen = false
+        listensUpTo = if (asks) MOST_IN_A_ROW else 0
         if (speak && text.isNotBlank()) {
             move(MicState.SPEAKING)
             speaking = true
@@ -381,8 +431,17 @@ class Microphone(
 
     private fun capturing(s: MicState) = s == MicState.LISTENING || s == MicState.HEARING_SPEECH
 
+    /** [question] was heard to its end, and nothing speaks against listening for the answer now. */
+    private fun listensFor(question: String?): Boolean = question != null && openings < listensUpTo &&
+            heard >= question.trimEnd().length && listensAfterQuestions() && captureAllowed()
+
     private fun move(to: MicState) {
         mutable.value = to
+        patience?.cancel()
+        patience = if (to == MicState.LISTENING && openedByQuestion) scope?.launch {
+            delay(ANSWER_MS)
+            release(resting)
+        } else null
         if (!capturing(to)) hearingNow.value = null
         if (to != MicState.THINKING) endCompany()
         else if (spokenRequest && !questionOpen && company == null) company = scope?.launch { fillTheWait() }
@@ -423,7 +482,9 @@ class Microphone(
         }
     }
 
-    private fun startRequest() {
+    private fun startRequest(byQuestion: Boolean = false) {
+        openedByQuestion = byQuestion
+        if (!byQuestion) openings = 0
         talkAtMs = clock.nowMillis()
         move(MicState.REQUESTING)
         audio.requestPermission()
@@ -475,6 +536,7 @@ class Microphone(
     }
 
     private fun replyOver() {
+        asked = null
         val said = reply ?: return
         reply = null
         if (heard < said.trimEnd().length) onCutShort(said, heard)
@@ -484,6 +546,18 @@ class Microphone(
         const val SILENT_MS: Long = 1_500
         const val SOUND_MS: Long = 9_000
         const val WORD_EVERY_MS: Long = 30_000
+
+        /** Opened by a question, the microphone closes again when nobody has begun to speak by then. */
+        const val ANSWER_MS: Long = 8_000
+
+        /** A press this soon after that was meant to open it. */
+        const val SAME_MOMENT_MS: Long = 1_500
+
+        /** A question of the work in progress, and once more if its answer wasn't understood. */
+        internal const val MOST_FOR_A_QUESTION = 2
+
+        /** Replies that ask something, one after the other. After that the conversation waits for a press: it may be with the radio. */
+        internal const val MOST_IN_A_ROW = 4
         internal const val TAKES_LONG = "This takes a moment."
         internal const val STILL_WORKING = "Still working on it."
     }

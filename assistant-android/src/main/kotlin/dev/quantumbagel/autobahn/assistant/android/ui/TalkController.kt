@@ -154,8 +154,9 @@ class TalkController(
             idAtListening = mutable.value.nextId
         }
         val s = mutable.value
+        // Nobody has to answer a question: nothing more is said about it then.
         return m == MicState.OFF && (before == MicState.LISTENING || before == MicState.HEARING_SPEECH) && !released &&
-                !s.busy && s.confirmation == null && s.nextId == idAtListening
+                session.mic?.openedByQuestion != true && !s.busy && s.confirmation == null && s.nextId == idAtListening
     }
 
     /**

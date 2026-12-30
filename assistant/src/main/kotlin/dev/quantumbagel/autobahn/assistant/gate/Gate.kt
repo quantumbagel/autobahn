@@ -211,8 +211,8 @@ class Gate(
     private val metrics: AssistantMetrics,
     /** An app's name for a question to the person. */
     private val appName: (String) -> String = { it },
-    /** A question came up, for a host that says it aloud. Null: it was answered or dropped. */
-    private val onQuestion: (Consequence?) -> Unit = {},
+    /** A question came up for this task, for a host that says it aloud. Null: it was answered or dropped. */
+    private val onQuestion: (Consequence?, task: Long) -> Unit = { _, _ -> },
     private val asking: AskingPort = AskingPort.ALWAYS,
     private val lock: PhoneLockPort = PhoneLockPort { null },
 ) {
@@ -398,7 +398,7 @@ class Gate(
         metrics.confirmationAsked(consequence.kind)
         pendingConfirmations++
         val answer = try {
-            oneAtATime.withLock { put(toolName, consequence) }
+            oneAtATime.withLock { put(toolName, consequence, task) }
         } finally {
             pendingConfirmations--
         }
@@ -413,12 +413,12 @@ class Gate(
     }
 
     /** Puts [consequence] before the person and returns what came of it, with the draft's words as they are at a yes. */
-    private suspend fun put(toolName: String, consequence: Consequence): ConfirmationAnswer {
+    private suspend fun put(toolName: String, consequence: Consequence, task: Long): ConfirmationAnswer {
         val draft = consequence.draft?.let { OpenDraft(it.name, it.how, it.text) }
         val question = Asked(draft)
         asked = question
         try {
-            onQuestion(consequence)
+            onQuestion(consequence, task)
             val answer = coroutineScope {
                 val shown = async(start = CoroutineStart.UNDISPATCHED) {
                     confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen, draft))
@@ -431,7 +431,7 @@ class Gate(
             return if (draft == null) answer else answer.copy(text = answer.text ?: draft.words.value.text)
         } finally {
             asked = null
-            onQuestion(null)
+            onQuestion(null, task)
         }
     }
 

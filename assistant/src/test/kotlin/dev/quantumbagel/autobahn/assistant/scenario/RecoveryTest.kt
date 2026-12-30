@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
+import kotlinx.coroutines.test.TestScope
+import dev.quantumbagel.autobahn.assistant.json.obj
+import dev.quantumbagel.autobahn.assistant.tool.OutsideText
+import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.gate.Gate
@@ -215,6 +219,170 @@ class RecoveryTest {
         settle(50_000)
         assertFalse(r.audio.waiting)
         assertTrue(r.audio.spoken.isEmpty())
+    }
+
+    // ---- the microphone after a question
+
+    /** What was said last was heard to its end. */
+    private fun AssistantRig.saidToTheEnd() {
+        session.mic!!.onAudio(AudioEvent.Heard(audio.spoken.last().length))
+        session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+    }
+
+    /** The person answers what the microphone opened for, without a press; null: nobody says anything. */
+    private fun TestScope.answers(r: AssistantRig, words: String?) {
+        r.saidToTheEnd()
+        val mic = r.session.mic!!
+        assertEquals("it opens by itself", MicState.REQUESTING, mic.state.value)
+        mic.onAudio(AudioEvent.PermissionGranted)
+        mic.onAudio(AudioEvent.CaptureStarted)
+        if (words == null) settle(8_100) else mic.onAudio(AudioEvent.SpeechEnded(words))
+        settle(100)
+    }
+
+    /** Asked by voice to send a note to Sam, which is asked about first. */
+    private fun TestScope.askedToSend(notes: SendNoteTool, enqueue: Int = 1): AssistantRig {
+        val note = step(call("send_note", "to" to "Sam", "text" to "I'm ten minutes late"))
+        val r = rig(
+            provider = ScriptedProvider(List(enqueue) { listOf(note, say("All right.")) }.flatten()),
+            confirmations = ScriptedConfirmations().apply { hold = true }, extraTools = listOf(notes),
+        )
+        r.hears("tell Sam I'm late")
+        settle(100)
+        assertEquals("Send to Sam: I'm ten minutes late. Yes, no or change?", r.audio.spoken.last())
+        assertFalse("not while it speaks", r.audio.captureOpen)
+        return r
+    }
+
+    @Test
+    fun theAnswerToASpokenQuestionIsHeardWithoutAPress() = runTest {
+        val notes = SendNoteTool()
+        val yes = askedToSend(notes)
+        answers(yes, "yes")
+        assertEquals(listOf("Sam" to "I'm ten minutes late"), notes.sent)
+
+        val no = askedToSend(notes)
+        answers(no, "never mind")
+        assertEquals(ResultStatus.DECLINED, no.session.lastOutcome!!.exec("send_note").result.status)
+
+        val changed = askedToSend(notes)
+        answers(changed, "change ten to fifteen")
+        answers(changed, "change it")
+        assertEquals("What should it say?", changed.audio.spoken.last())
+        answers(changed, "on my way")
+        answers(changed, "yes")
+        assertEquals(listOf("I'm ten minutes late", "On my way"), notes.sent.map { it.second })
+    }
+
+    @Test
+    fun nobodyAnswersAndNothingMoreIsSaidWhileTheQuestionStays() = runTest {
+        val r = askedToSend(SendNoteTool())
+        answers(r, null)
+        assertFalse(r.audio.captureOpen)
+        settle(30_000)
+        assertEquals("said once", 1, r.audio.spoken.size)
+        assertEquals("still there to answer", 1, r.session.pendingConfirmations)
+        assertEquals("the press, and once by itself", 2, r.audio.permissionRequests)
+
+        // People talking nearby don't keep it going: it asks once more, and then waits for a press.
+        val busy = askedToSend(SendNoteTool())
+        answers(busy, "turn left after the bridge")
+        assertEquals("Please say yes, no or what to change.", busy.audio.spoken.last())
+        answers(busy, "it was so loud yesterday")
+        busy.saidToTheEnd()
+        assertFalse(busy.audio.captureOpen)
+        assertEquals(MicState.THINKING, busy.session.mic!!.state.value)
+        assertEquals(1, busy.session.pendingConfirmations)
+    }
+
+    @Test
+    fun theMicrophoneOpensForNothingButAQuestionThatWasHeardToItsEnd() = runTest {
+        fun unopened(why: String, r: AssistantRig) = assertTrue("$why: ${r.session.mic!!.state.value}", r.session.mic!!.state.value !in OPENING && !r.audio.captureOpen)
+
+        val cut = askedToSend(SendNoteTool())
+        cut.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+        unopened("a call took the sound, and nobody heard it", cut)
+
+        val off = askedToSend(SendNoteTool())
+        off.session.mic!!.listensAfterQuestions = { false }
+        off.saidToTheEnd()
+        unopened("turned off", off)
+
+        val hidden = askedToSend(SendNoteTool())
+        hidden.session.mic!!.captureAllowed = { false }
+        hidden.saidToTheEnd()
+        unopened("Talk isn't on screen", hidden)
+
+        val gone = askedToSend(SendNoteTool())
+        gone.session.onDisconnect()
+        gone.session.onReconnect()
+        gone.saidToTheEnd()
+        unopened("after a reconnect", gone)
+
+        val stopped = askedToSend(SendNoteTool())
+        stopped.saidToTheEnd()
+        assertEquals(MicState.REQUESTING, stopped.session.mic!!.state.value)
+        stopped.session.stop()
+        stopped.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        unopened("Stop while it opened", stopped)
+
+        // A press that comes a moment after it opened was meant to open it.
+        val pressed = askedToSend(SendNoteTool())
+        pressed.saidToTheEnd()
+        settle(500)
+        pressed.session.talk()
+        assertEquals(MicState.REQUESTING, pressed.session.mic!!.state.value)
+
+        // A question of a scheduled call isn't the turn's, though somebody is talking to Autobahn.
+        val other = rig(provider = ScriptedProvider(listOf(step(Move.Hang))), confirmations = ScriptedConfirmations().apply { hold = true }, extraTools = listOf(SendNoteTool()))
+        other.hears("find a charger")
+        val scheduled = async { other.session.runScheduled("send_note", obj("to" to "Sam", "text" to "hi")) }
+        settle(100)
+        assertEquals(1, other.session.pendingConfirmations)
+        assertTrue(other.audio.spoken.isEmpty())
+        other.session.stop()
+        scheduled.await()
+    }
+
+    @Test
+    fun aReplyThatAsksIsAnsweredWithoutAPressAndOneThatQuotesAQuestionIsNot() = runTest {
+        val inbox = ReadOutTool("read_messages", OutsideText.MESSAGE) { listOf("Sam: Where are you?") }
+        val provider = ScriptedProvider(
+            listOf(
+                say("There are two. Which one do you want?"), say("Here it is."),
+                step(call("read_messages")), say("One message. Sam: Where are you?"),
+                step(call("read_messages")), say("Sam wants to know where you are. Do you want to answer?"),
+            ),
+        )
+        val r = rig(provider = provider, extraTools = listOf(inbox))
+        val mic = r.session.mic!!
+        r.hears("find the garden")
+        settle(100)
+        answers(r, "the second one")
+        assertEquals("the second one", (provider.requests.last().messages.last() as ModelMessage.User).text)
+        r.saidToTheEnd()
+        assertEquals("no question", MicState.OFF, mic.state.value)
+
+        r.hears("read my messages")
+        settle(100)
+        r.saidToTheEnd()
+        assertEquals("that was Sam's question", MicState.OFF, mic.state.value)
+
+        r.hears("what does Sam want")
+        settle(100)
+        val asked = provider.requests.size
+        answers(r, "no, never mind")
+        assertEquals("no request for that, and no word", asked, provider.requests.size)
+        assertEquals(4, r.audio.spoken.size)
+        assertEquals(MicState.OFF, mic.state.value)
+
+        // The radio answers whatever is asked: after four in a row it waits for a press.
+        provider.enqueue(List(6) { say("What do you mean?") })
+        r.hears("hm")
+        settle(100)
+        repeat(4) { answers(r, "and now the traffic") }
+        r.saidToTheEnd()
+        assertEquals(MicState.OFF, mic.state.value)
     }
 
     @Test
@@ -620,5 +788,9 @@ class RecoveryTest {
         // Back in reach it is asked at once: nothing failed, so there is no minute to wait out.
         r.offline = false
         assertEquals("Because of chlorophyll.", r.session.submit(UserInput.Typed("why are leaves green?")).reply)
+    }
+
+    private companion object {
+        val OPENING = setOf(MicState.REQUESTING, MicState.LISTENING, MicState.HEARING_SPEECH)
     }
 }

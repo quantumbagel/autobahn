@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
+    <string name="assistant_listen_after_questions">Listen after a question</string>
+    <string name="assistant_listen_after_questions_detail">When the assistant has asked you something aloud, the microphone opens once for your answer, with the usual sound. Say “never mind”, or say nothing, to leave it.</string>
     <string name="assistant_talk_sounds">Talk sounds</string>
     <string name="assistant_talk_sounds_detail">Play a short sound when Talk or a spoken message reply starts listening, stops or fails, and while the assistant works on an answer. If that takes long, it says so. In the car, sounds use the car\'s speakers.</string>
     <string name="assistant_speech_language">Language you speak</string>

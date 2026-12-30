@@ -891,6 +891,7 @@ class AssistantRuntime internal constructor(
         session.mic?.captureAllowed = {
             (!store.state.value.geminiLive || withoutLive != null) && deps.captureAllowed()
         }
+        session.mic?.listensAfterQuestions = { store.state.value.listenAfterQuestions }
         if (policyMuted) session.mic?.setPolicyMuted(true)
         audio.events = { e -> session.mic?.onAudio(e) }
         talk = TalkController(

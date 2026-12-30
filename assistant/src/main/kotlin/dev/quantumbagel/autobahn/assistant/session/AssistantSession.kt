@@ -59,6 +59,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.SharingPort
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
+import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
@@ -265,7 +266,10 @@ class AssistantSession(
 
     init {
         mic?.voice = { settings.voice }
-        mic?.onUtterance = { guesses -> start { UserInput.Speech(heard(guesses)) } }
+        mic?.onUtterance = { guesses ->
+            if (mic.openedByQuestion && SpokenAnswer.leaves(guesses.first())) start(leaving = true) { UserInput.Speech(guesses.first()) }
+            else start { UserInput.Speech(heard(guesses)) }
+        }
         mic?.onCutShort = ::cutShort
         mic?.onInterrupt = { cause -> cancel(cause) }
         mic?.onAnswer = ::answer
@@ -311,6 +315,9 @@ class AssistantSession(
         /** The model's answer after the turn's budget was used up. */
         var lastWords: String? = null
 
+        /** The person was asked something and doesn't go on with it. There is nothing to do and nothing to say. */
+        var leaving = false
+
         /** The person had been asked something when they said this, so it may be the answer. */
         var answersQuestion = false
 
@@ -337,11 +344,11 @@ class AssistantSession(
      */
     fun startTurn(input: UserInput): Job = start { input }
 
-    private fun start(input: suspend () -> UserInput): Job {
+    private fun start(leaving: Boolean = false, input: suspend () -> UserInput): Job {
         val startedIn = epoch
         return scope.launch {
             val said = if (startedIn == epoch) input() else null
-            if (said != null && startedIn == epoch) submit(said) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
+            if (said != null && startedIn == epoch) submit(said, Origin.LOCAL, leaving) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
         }
     }
 
@@ -380,7 +387,7 @@ class AssistantSession(
     /** A delegated speech turn. The caller owns capture and playback; this isn't a local transcript. */
     suspend fun submitAgentTask(text: String): TurnOutcome = submit(UserInput.Speech(text), Origin.AGENT)
 
-    private suspend fun submit(input: UserInput, origin: Origin): TurnOutcome {
+    private suspend fun submit(input: UserInput, origin: Origin, leaving: Boolean = false): TurnOutcome {
         if (origin == Origin.LOCAL && input.mode == InputMode.SPEECH) transcriptListeners.emit(input.text)
         // Read before this input cancels what it may be about.
         val pendingAnswer = pendingClarification != null || gate.pendingConfirmations > 0
@@ -401,6 +408,7 @@ class AssistantSession(
         task.pendingAnswer = pendingAnswer
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
+        task.leaving = leaving
         val before = history.lastOrNull()
         val outcome = runTask(task, ::runTurn)
         lastOutcome = outcome
@@ -416,7 +424,7 @@ class AssistantSession(
             }
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
-            mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left)
+            mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left, asks = asks(outcome, words))
         } else if (origin == Origin.LOCAL && outcome.cancelCause == CancelCause.PERMISSION_LOST) {
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
@@ -424,6 +432,25 @@ class AssistantSession(
         turnFinished(outcome)
         return outcome
     }
+
+    /**
+     * [words] end with a question of the assistant's own: which one was meant, or what the model wants to know. "Sam: Where are you?"
+     * ends with one too, but that is Sam's. So a last sentence that stands in what a tool found doesn't count, nor does what code
+     * says of a result that stayed on the phone.
+     */
+    private fun asks(outcome: TurnOutcome, words: String): Boolean {
+        if (outcome.failure != null || outcome.status == TurnStatus.BOUNDED) return false
+        if (outcome.clarification != null) return true
+        val said = words.trimEnd()
+        if (said.lastOrNull() !in QUESTION_MARKS || outcome.executions.any { it.onPhone }) return false
+        val last = plain(said.dropLast(1).let { it.substring(it.indexOfLast { c -> c in SENTENCE_ENDS } + 1) })
+        return last.isNotEmpty() && outcome.executions.none { e -> e.result.outsideTexts().any { last in plain(it) } }
+    }
+
+    private fun ToolResult.outsideTexts(): List<String> =
+        (items.map { it.fields } + facts + dataFacts).flatMap { Disclosure.outsideTexts(JsonObject(it), inData = true) } + message
+
+    private fun plain(text: String): String = text.lowercase().replace(NOT_WORDS, " ").trim()
 
     /** What a turn that then failed had already changed, so that nobody asks for it again. */
     private fun ToolExecution.changedState(): Boolean =
@@ -488,7 +515,7 @@ class AssistantSession(
         task.job = taskScope.async(start = CoroutineStart.LAZY) {
             val revision = dashboard?.editor?.live?.revision
             val outcome = work(task)
-            if (!isCurrent(task) || task.workflowCommand) return@async outcome
+            if (!isCurrent(task) || task.workflowCommand || task.leaving) return@async outcome
             val steps = if (outcome.status == TurnStatus.COMPLETED && task.errand.quiet == null && !task.skipped) {
                 task.errand.recorder.steps()
             } else null
@@ -590,7 +617,7 @@ class AssistantSession(
         gate.draft?.let { return answer(text, it) }
         val approved = SpokenAnswer.of(text)
         if (approved == null) {
-            mic?.ask(ASK_AGAIN, settings.voice)
+            mic?.ask(ASK_AGAIN, settings.voice, again = true)
             return false
         }
         return gate.answer(approved)
@@ -604,7 +631,7 @@ class AssistantSession(
             SpokenDraft.Reword -> draft.reword(true)
             SpokenDraft.Keep -> draft.reword(false)
             null -> {
-                mic?.ask(DRAFT_AGAIN, settings.voice)
+                mic?.ask(DRAFT_AGAIN, settings.voice, again = true)
                 return false
             }
         }
@@ -616,9 +643,9 @@ class AssistantSession(
     private fun spoken(name: String, text: String): String =
         (if (text.length <= SOON_SAID) "Send to $name: ${sentenceOf(text)}" else "Your message to $name is on the screen. Send it?") + " $YES_NO_OR_CHANGE"
 
-    /** A question came up in the running turn (it is said aloud when the turn was spoken), or is over. */
-    private fun question(consequence: Consequence?) {
-        val task = current?.takeIf { it.cancelCause == null && it.origin == Origin.LOCAL } ?: return
+    /** A question came up in the running turn (it is said aloud when the turn was spoken), or is over. One of a scheduled call isn't the turn's. */
+    private fun question(consequence: Consequence?, of: Long) {
+        val task = current?.takeIf { it.cancelCause == null && it.origin == Origin.LOCAL && it.turnId == of } ?: return
         if (consequence == null) mic?.answered()
         else if (task.input.mode == InputMode.SPEECH && !task.left) {
             val words = consequence.draft?.let { spoken(it.name, it.text) } ?: "${consequence.whatWillHappen} $YES_OR_NO"
@@ -737,6 +764,12 @@ class AssistantSession(
 
     private suspend fun runTurn(task: Task): TurnOutcome {
         val started = clock.nowMillis()
+        if (task.leaving) {
+            history += ModelMessage.User(task.input.text, task.input.mode)
+            history += ModelMessage.Assistant(LEFT_IT)
+            trimHistory()
+            return finish(task, TurnStatus.COMPLETED, "", started)
+        }
         (task.input as? UserInput.Pressed)?.let { return pressed(task, it, started) }
         // A workflow is selected by the person's complete utterance, never by a provider call. Its inputs and
         // local instructions must not become conversation history, even when a later ordinary request uses a model.
@@ -1299,6 +1332,12 @@ class AssistantSession(
             RegexOption.IGNORE_CASE,
         )
         private const val YES_OR_NO = "Yes or no?"
+
+        /** For the model's next turn, after a "never mind". */
+        private const val LEFT_IT = "(They left it at that. Nothing was done.)"
+        private val QUESTION_MARKS = setOf('?', '\uFF1F', '\u061F', '\u037E')
+        private val SENTENCE_ENDS = QUESTION_MARKS + setOf('.', '!', ':', '\n', '"', '\u201C', '\u201D', '\u201E', '\u00AB', '\u00BB', '\u3002')
+        private val NOT_WORDS = Regex("[^\\p{L}\\p{N}]+")
         private const val YES_NO_OR_CHANGE = "Yes, no or change?"
         private const val NEW_TEXT = "What should it say?"
         private const val DRAFT_AGAIN = "Please say yes, no or what to change."

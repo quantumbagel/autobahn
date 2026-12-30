@@ -195,7 +195,12 @@ simulation or parked.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;
   the gate refuses anything else.
-- One microphone owner at a time. Never silently reopen capture. Stop cancels work; End also ends capture and clears
+- **The microphone opens on a press of Talk, and once by itself for the answer to the assistant's own question.** Since 2026-12-30, because in a car each "Which one?" meant finding the
+  button again. Exactly: the question belongs to something the person has just asked by voice, it was spoken aloud and heard to its end a moment ago, and Talk is open on a display that is on
+  screen. It opens with Talk's sound and sign, and closes after 8 s without a word. "No", "stop" and "never mind" end it; so does silence, and nothing more is said. A question whose
+  answer wasn't understood is asked once more; after four replies in a row that ask something, it waits for a press, so that a radio can't keep a conversation going. Never for a
+  question that came from a message or a page, a scheduled call or an announcement, and never after a restart, a reconnect, Stop or a sentence that a call cut off. It can be turned off.
+- One microphone owner at a time. Never silently open capture. Stop cancels work; End also ends capture and clears
   transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
 
@@ -329,4 +334,5 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
 | 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
+| 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |
 | 2026-12-30 | Removed duplex Talk with its Realtime connection. Before, it was a third, experimental way to listen that heard you during replies and tasks. |

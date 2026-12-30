@@ -26,6 +26,21 @@ object SpokenAnswer {
         "いいえ", "아니요", "нет", "不", "不是", "不要",
     )
 
+    /** All that somebody says who doesn't want to answer after all, with nothing in it that could be an answer. */
+    private val LEAVING = setOf(
+        "never mind", "nevermind", "forget it", "forget about it", "leave it", "nothing", "that's all", "that's it", "no that's all", "no never mind", "no nothing",
+        "egal", "schon gut", "vergiss es", "nichts", "nein nichts", "das war's", "das wars", "laisse tomber", "rien", "non rien", "c'est tout", "oublie",
+        "nada", "no nada", "déjalo", "olvídalo", "eso es todo", "niente", "no niente", "lascia stare", "lascia perdere", "basta", "è tutto",
+        "não nada", "nao nada", "deixa", "deixa pra lá", "esquece", "é tudo", "laat maar", "niets", "nee niets", "dat is alles",
+    )
+
+    /** The person doesn't go on: "no", "stop", "never mind". "No, the other one" does. */
+    fun leaves(text: String): Boolean {
+        val words = WORD.findAll(text.lowercase().replace('\u2019', '\'')).map { it.value }.toList()
+        val said = words.filter { it !in POLITE }
+        return said.isNotEmpty() && (said.all { it in NO } || said.joinToString(" ") in LEAVING)
+    }
+
     /** True for yes, false for no, null when it was neither. */
     fun of(text: String): Boolean? {
         val words = WORD.findAll(text.lowercase().replace('\u2019', '\'')).map { it.value }.toList()

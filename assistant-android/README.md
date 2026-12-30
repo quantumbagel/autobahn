@@ -209,6 +209,8 @@ never contains the key or the body. It works while the assistant is off, and pre
 - `RECORD_AUDIO` is asked on the first Talk only, and not at all without a recognizer. If there is no phone screen to
   ask on, and always in the car, the problem is "allow it on the phone" (`PERMISSION_NEEDS_PHONE`), not
   "denied".
+- **Listen after a question** (Voice, on by default): the microphone opens once by itself for the answer to a question the assistant asked aloud. The
+  [rule](../assistant/README.md#after-a-question) is `:assistant`'s; the ports only have to report `Heard` for what was really heard, and `PlaybackFinished` when the sound is over.
 - Late callbacks are dropped by token. Everything is released on Stop, End, disconnect, permission loss, focus loss and
   error.
 

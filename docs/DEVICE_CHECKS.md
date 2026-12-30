@@ -192,6 +192,10 @@ second one" goes there.
 says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again. The page changes as you
 return. It is offered after the assistant's test passes and on the car step. In a car without the microphone permission, press Talk: nothing appears on the phone, and it is said once.
 
+**After a question,** on the phone with its speaker loud, and in the car: ask by voice for something that needs a yes, and answer when you hear the sound. Does it hear the end of its own
+question? How long is it from the last word to the sound? Then say nothing (it closes after about 8 s, silent), talk to somebody else (it asks once more and stops), press Talk just as it opens, and
+have a phone call come in while it asks. With the phone locked in the car it works the same.
+
 1. **Car microphone recognition.** Use an Android 13+ phone projecting to a real car or head unit that states a
    microphone. Press Talk on the car surface and say "what time is it". Expect the words on the phone's Talk screen.
    - Say "take me to", wait a second, and add a place. Expect one request with both parts.

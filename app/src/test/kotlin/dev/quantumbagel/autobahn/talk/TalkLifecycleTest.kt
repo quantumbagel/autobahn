@@ -4,6 +4,10 @@
 package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
+import dev.quantumbagel.autobahn.assistant.android.audio.PcmChunk
+import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
+import dev.quantumbagel.autobahn.assistant.android.audio.PcmSink
+import dev.quantumbagel.autobahn.assistant.android.audio.PcmSynthesizer
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
@@ -16,6 +20,7 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.ui.toRead
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -567,10 +572,27 @@ class TalkLifecycleTest {
         assertEquals(1, r.phoneRecognizer.starts)
     }
 
+    /** A car that takes a sentence at once and has played it when [played] completes. */
+    private class SlowCar : PcmSink {
+        val played = CompletableDeferred<Unit>()
+        override fun begin(format: PcmFormat) = Unit
+        override suspend fun write(chunk: ByteArray) = Unit
+        override fun end() = Unit
+        override suspend fun drain() = played.await()
+        override fun abort() = Unit
+    }
+
+    private object CarVoice : PcmSynthesizer {
+        override val available = true
+        override fun synthesize(text: String, voice: String?) =
+            flowOf(PcmChunk.Format(PcmFormat(24_000, 1)), PcmChunk.Data(ByteArray(2)), PcmChunk.Said(text.length))
+    }
+
     /** A question for the person came up after they said something, and was read to them. */
-    private fun TestScope.asked(on: TalkSurfaceKind = TalkSurfaceKind.PHONE): TalkRig {
+    private fun TestScope.asked(on: TalkSurfaceKind = TalkSurfaceKind.PHONE, car: SlowCar? = null): TalkRig {
         val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
-        val r = TalkRig(this, temp.newFolder().toPath(), phone = RigPhone(packages = listOf(music))).ready()
+        val phone = if (car == null) RigPhone(packages = listOf(music)) else RigPhone(packages = listOf(music), carSpeaker = car, carSynthesizer = CarVoice)
+        val r = TalkRig(this, temp.newFolder().toPath(), phone = phone).ready()
         if (on == TalkSurfaceKind.CAR) r.projectRealCar()
         r.listening(on)
         if (on == TalkSurfaceKind.CAR) r.carRecognizer.result("Remember app Music as Tunes") else r.phoneRecognizer.result("Remember app Music as Tunes")
@@ -640,6 +662,91 @@ class TalkLifecycleTest {
             r.step()
             assertNotNull("apps go on: $goesOn", r.runtime.talk.value.confirmation)
         }
+    }
+
+    // ------------------------------------------------------------------------------------------- after a question
+
+    /** The question on [on] is over, as the platform reports it. */
+    private fun TalkRig.questionSaid() {
+        voice.completions[voice.completions.lastIndex].invoke()
+        step()
+    }
+
+    @Test
+    fun afterAQuestionThePhoneListensOnceForTheAnswerAndNotIfTalkIsGoneOrTheSettingIsOff() = runTest {
+        val r = asked()
+        assertFalse("it doesn't hear itself", r.capturing)
+        r.questionSaid()
+        assertTrue(r.phoneCapturing)
+        r.phoneRecognizer.ready()
+        r.step()
+        assertEquals("the visible sign", MicState.LISTENING, r.runtime.talk.value.mic)
+        r.phoneRecognizer.result("yes")
+        r.step()
+        assertEquals(listOf("Tunes"), r.runtime.session!!.workflows.view().map { it.name })
+
+        val silent = asked()
+        silent.questionSaid()
+        silent.phoneRecognizer.ready()
+        silent.phoneRecognizer.listeners.last().onNoSpeech()
+        silent.step()
+        assertFalse(silent.capturing)
+        assertNull("nothing is said about it", silent.runtime.talk.value.notice)
+        assertNotNull(silent.runtime.talk.value.confirmation)
+
+        val kept = mapOf<String, TalkRig.() -> Unit>(
+            "Talk was closed" to { host.closeTalk() },
+            "the phone was locked, which hides Talk" to { home.phoneLocked = true; host.onSurfaceShown(TalkSurfaceKind.PHONE, false) },
+            "Stop" to { runtime.onTalkIntent(TalkIntent.Stop) },
+            "the setting is off" to { runtime.onSettingsIntent(SettingsIntent.SetListenAfterQuestions(false)) },
+        )
+        for ((how, change) in kept) {
+            val c = asked()
+            c.change()
+            c.step()
+            c.questionSaid()
+            assertFalse(how, c.capturing)
+            assertEquals(how, 1, c.phoneRecognizer.starts)
+        }
+
+        // Stop between the end of the question and the open microphone.
+        val opening = asked()
+        opening.voice.completions[opening.voice.completions.lastIndex].invoke()
+        opening.scope.testScheduler.runCurrent()
+        opening.runtime.onTalkIntent(TalkIntent.Stop)
+        opening.step()
+        assertFalse(opening.capturing)
+        opening.assertIdle("Stop while it opened")
+    }
+
+    @Test
+    fun theCarListensAfterItsQuestionAlsoWithThePhoneLockedAndNotOnceItLeft() = runTest {
+        val car = SlowCar()
+        val r = asked(TalkSurfaceKind.CAR, car)
+        r.home.phoneLocked = true
+        r.host.onSurfaceShown(TalkSurfaceKind.PHONE, false)
+        r.testScheduler.advanceTimeBy(5_000)
+        r.step()
+        assertFalse("the car still plays the question", r.capturing)
+        car.played.complete(Unit)
+        r.step()
+        assertTrue(r.carCapturing)
+        assertFalse("never the phone's", r.phoneCapturing)
+        r.carRecognizer.ready()
+        r.carRecognizer.result("no")
+        r.step()
+        assertNull(r.runtime.talk.value.confirmation)
+        assertTrue(r.runtime.session!!.workflows.view().isEmpty())
+
+        val gone = SlowCar()
+        val left = asked(TalkSurfaceKind.CAR, gone)
+        left.host.onCarDisconnected()
+        left.step()
+        gone.played.complete(Unit)
+        left.host.onCarReconnected()
+        left.step()
+        assertFalse(left.capturing)
+        left.assertIdle("the car left")
     }
 
     // ------------------------------------------------------------------------------------------- failures

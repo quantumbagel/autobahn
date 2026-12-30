@@ -728,6 +728,10 @@ private fun AndroidVoice(
     )
     // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
     if (s.enabled) Note(recognitionText(state.recognition))
+    SwitchRow(
+        stringResource(R.string.assistant_listen_after_questions),
+        stringResource(R.string.assistant_listen_after_questions_detail), s.listenAfterQuestions,
+    ) { onIntent(SettingsIntent.SetListenAfterQuestions(it)) }
     val phones = stringResource(R.string.assistant_speech_language_phone)
     Disclosure(stringResource(R.string.assistant_speech_language), s.speechLanguage?.let(::languageName) ?: phones) {
         val offered = state.speechLanguages.orEmpty()

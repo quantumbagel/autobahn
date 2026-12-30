@@ -112,6 +112,8 @@ data class AssistantSettings(
     val liveResearchAnswers: Boolean = false,
     /** Short sounds when Talk starts and stops listening, when it fails, and while it works on something. */
     val sounds: Boolean = true,
+    /** The microphone opens by itself, once, for the answer to a question the assistant asked aloud. */
+    val listenAfterQuestions: Boolean = true,
     /** The language to recognize speech in, as a tag; null: the phone's. */
     val speechLanguage: String? = null,
 ) {
@@ -188,6 +190,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             "live_voice" to s.liveVoice,
             "live_follow_ups" to s.liveFollowUps,
             "sounds" to s.sounds,
+            "listen_after_questions" to s.listenAfterQuestions,
             "speech_language" to s.speechLanguage,
             "search_endpoint" to EndpointPolicy.withoutQuery(s.searchEndpoint),
             "places_endpoint" to EndpointPolicy.withoutQuery(s.placesEndpoint),
@@ -270,6 +273,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             liveFollowUps = kv.get(LIVE_FOLLOW_UPS) == "true",
             liveResearchAnswers = kv.get(LIVE_RESEARCH_ANSWERS) == "true",
             sounds = kv.get(SOUNDS) != "false",
+            listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
         )
     }
@@ -287,6 +291,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(LIVE_FOLLOW_UPS, s.liveFollowUps.toString())
         kv.put(LIVE_RESEARCH_ANSWERS, s.liveResearchAnswers.toString())
         kv.put(SOUNDS, s.sounds.toString())
+        kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put("$SEARCH.mode", s.webMode.name)
         kv.put("$PLACES.mode", s.placesMode.name)
@@ -311,6 +316,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val LIVE_FOLLOW_UPS = "live.follow_ups"
         private const val LIVE_RESEARCH_ANSWERS = "live.research_answers"
         private const val SOUNDS = "talk.sounds"
+        private const val LISTEN_AFTER_QUESTIONS = "talk.listen_after_questions"
         private const val SPEECH_LANGUAGE = "talk.language"
 
         /** Settings of duplex Talk, which Autobahn no longer has: the provider it was on for, or "OFF". */

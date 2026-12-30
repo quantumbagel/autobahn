@@ -132,7 +132,7 @@ commands are matched in English; a new text can be in any language. The question
 
 **Spoken answers.** `SpokenAnswer` matches the whole utterance in code as yes, no or neither. On neither, the question
 stays open and says so. The answer never becomes a message to the model. If the turn was spoken, the question is read
-aloud. Only Talk opens the microphone for the answer (`Microphone.talkForAnswer`).
+aloud, and then [the microphone opens for the answer](#after-a-question). A press of Talk does that too (`Microphone.talkForAnswer`).
 
 **"Without playing".** When the user says this (`PlayIntent.forbidden`), `PlaybackWatch` checks after every step of the
 turn and before its reply. An app that started playing is paused if it may be controlled, and the result says so either
@@ -475,6 +475,24 @@ microphone closes.
 names nothing here in the first guess and exactly one app, layout or kept place in the other, and no other guess names something else.
 Otherwise the first guess stays. It also stays where a name is given ("save this as…").
 
+## After a question
+
+The assistant asks aloud only because the user spoke to it. Once that question was heard to its end, `Microphone` opens by itself, once, with Talk's sound and sign.
+
+| Question | Opens | What is said then |
+| --- | --- | --- |
+| Of the work in progress: "Yes or no?", "What should it say?" (`Microphone.ask`) | once, and once more if the answer wasn't understood (`again`) | goes to the waiting question, as after a press. A changed message is a new question |
+| A reply that asks: "Which one?", or the model's own last sentence (`Microphone.reply(asks = true)`) | once, up to four times in a row without a press | is a new request |
+
+- **All of these have to hold:** every sentence of it was reported as heard (`AudioEvent.Heard`), so not if there is no voice, or a call or another app took the sound; the port says that
+  the sound is over, in the car once the car has played it; `captureAllowed`; and `listensAfterQuestions`, the user's setting.
+- **It ends** after 8 s without a word (`ANSWER_MS`), with the recognizer's own "no speech", or with "no", "stop" or "never mind" (`SpokenAnswer.leaves`): no request, no
+  reply. A waiting question stays on the screen for its time after silence. A no answers it.
+- **Not the assistant's own question:** a last sentence that stands in what a tool of that turn found ("Sam: Where are you?"), anything code says of a result that stayed on the phone, and a
+  question of a scheduled call (the gate says whose question it is).
+- **A press in the first 1.5 s** was meant to open the microphone, so it doesn't close it.
+- After Stop, End, a disconnect or a closed Talk what was being said is gone, and with it the reason to listen. A reconnect or a restart finds none.
+
 ## Lifecycle
 
 | Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app-action run) |
@@ -487,10 +505,12 @@ Otherwise the first guess stays. It also stays where a name is given ("save this
 | **Off screen** (`releaseCapture`) | a pending request or open capture is released | kept (the turn finishes and its reply is spoken) | kept | kept |
 | **Permission lost** (`AudioEvent.PermissionLost`) | released; `ERROR`; nothing retries | cancelled (`PERMISSION_LOST`) if capture was open | kept | kept |
 | **Listening takes too long** (the port's limit: `AudioEvent.CaptureError`) | released; `ERROR`; nothing retries, and what was heard is dropped | nothing runs; a waiting question stays | kept | kept |
+| **The assistant's question was heard** ([rule](#after-a-question)) | opens once for the answer; released after 8 s of silence | a waiting question goes on waiting | "never mind" is kept with it | kept |
 | **New input / Talk** while working | Talk listens (if allowed); new input: reply stops | interrupted | kept | kept (`NEW_INPUT`) / run ended (Talk) |
 | **Talk** while a confirmation waits | opens for the answer only | kept: the question stays | kept | kept |
 
-None of these touch long-term memory. Only a fresh Talk opens the microphone, and only while `Microphone.captureAllowed`
+None of these touch long-term memory. The microphone opens on a press of Talk, or once by itself [after a question](#after-a-question) of the assistant's own that
+was just spoken aloud. Both only while `Microphone.captureAllowed`
 says the host's Talk surface is open and on screen (default: always).
 
 A permission answer is acted on only while requesting. A capture that starts after a release is closed again, and the
