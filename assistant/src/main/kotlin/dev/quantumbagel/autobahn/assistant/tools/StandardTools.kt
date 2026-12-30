@@ -11,11 +11,13 @@ import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
+import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.Today
+import dev.quantumbagel.autobahn.assistant.port.WebPagePort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -152,6 +154,8 @@ class StandardPorts(
     val player: PlayerPort? = null,
     val savedPlaces: SavedPlacesPort? = null,
     val day: Day? = null,
+    val pages: WebPagePort? = null,
+    val opener: PageOpener? = null,
 )
 
 /** The built-in tools. An app adds its own with [ToolRegistry.with]; nothing else needs to change. */
@@ -173,6 +177,9 @@ object StandardTools {
         val ofTheDay = ports.day?.let { listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }.orEmpty()
         tools += ofTheDay
         ports.web?.let { tools += WebSearchTool(it) }
+        val pages = WebSources()
+        ports.pages?.let { tools += listOf(WebReadTool(it, pages, ports.opener), WebAnswerTool(pages, ports.opener), WebScoreTool(pages, ports.opener)) }
+        ports.opener?.let { tools += WebOpenTool(it, dashboard?.lock ?: PhoneLockPort { null }) }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today)
             tools += PlacesCompareTool(it, ports.today)

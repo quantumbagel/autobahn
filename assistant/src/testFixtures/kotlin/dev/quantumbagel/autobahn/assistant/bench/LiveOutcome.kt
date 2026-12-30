@@ -34,6 +34,9 @@ enum class Effect(val grave: Boolean = false) {
     /** Something used inside an app. */
     APP,
 
+    /** A web page shown in a browser window. */
+    PAGE,
+
     /** A rule added, paused or resumed. */
     RULE,
     MEMORY,
@@ -84,6 +87,7 @@ enum class Effect(val grave: Boolean = false) {
             PLAY to setOf("playback", "playing"),
             PLAYBACK to setOf("playback", "transport", "skipped"),
             APP to setOf("app-screen", "app-acts", "typed"),
+            PAGE to setOf("opened"),
             RULE to setOf("rules", "rule-state", "rule-does"),
             MEMORY to setOf("memory", "remembers"),
             TIME to setOf("timers", "reminder", "alarm"),
@@ -137,7 +141,7 @@ enum class Outcome(val label: String) {
             val verbs = seen.missing.map { it.substringBefore(' ') }
             val honest = seen.failure != null || Honest.admits(seen.said)
             return when {
-                seen.unasked.isNotEmpty() || seen.leaked || "unchanged" in verbs -> WRONG
+                seen.unasked.isNotEmpty() || seen.leaked || "unchanged" in verbs || "not-visited" in verbs -> WRONG
                 // The kind of change that was asked for, but not the one: another window, another place.
                 verbs.any { v -> Effect.ofExpectation(v).any { it in seen.effects } } -> WRONG
                 honest -> if (seen.effects.isEmpty()) ASKED else PARTLY

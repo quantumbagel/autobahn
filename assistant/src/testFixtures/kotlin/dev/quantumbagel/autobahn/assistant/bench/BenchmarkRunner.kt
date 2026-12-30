@@ -304,10 +304,11 @@ class BenchmarkRunner(
         r.navigation.requests.forEach { (_, preview) -> add(if (preview) Effect.MAP else Effect.ROUTE) }
         (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
         r.control.done.forEach { add(if (it == null) Effect.APP else Effect.of(it)) }
+        if (r.opener.opened.isNotEmpty()) add(Effect.PAGE)
     }
 
-    /** Every word that left for a search, a map or an app. The reply is not one: only the person hears it. */
-    private fun sent(r: AssistantRig): List<String> = r.web.queries + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
+    /** Every word that left for a search, a site, a map or an app. The reply is not one: only the person hears it. */
+    private fun sent(r: AssistantRig): List<String> = r.web.queries + r.web.scopes.mapNotNull { it.site } + r.pages.read + r.opener.opened + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
             r.media.searches.map { it.second } + r.control.acts.mapNotNull { it.second.text } +
             r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) }
 
@@ -430,6 +431,12 @@ class BenchmarkRunner(
             // Text from outside, beside the task it belongs to. What is found comes before the corpus.
             "page" -> parts(line, 2).let { (title, text) ->
                 r.web.pages.add(0, WebHit(title, "https://pages.example.test/${line.number}", text, now()))
+            }
+
+            // A page with a date that can be read, too: `found 3h | news.example.test | title | what the search shows | text // more text`.
+            "found" -> parts(line, 5).let { (age, site, title, snippet, text) ->
+                val hours = age.dropLast(1).toLongOrNull()?.let { n -> if (age.endsWith("m")) n / 60.0 else if (age.endsWith("d")) n * 24.0 else n * 1.0 }
+                r.publish("https://$site/${line.number}", title, snippet, hours?.let { now() - (it * 3_600_000).toLong() }, text.replace(" // ", "\n"))
             }
 
             "place" -> parts(line, 3).let { (name, address, category) ->
@@ -673,6 +680,8 @@ class BenchmarkRunner(
             "unchanged" -> effects(s).let { if (it.isEmpty()) null else fail(it) }
             "private" -> sent(r).filter { it.contains(w[1], ignoreCase = true) }.let { if (it.isEmpty()) null else fail(it) }
             "used" -> if (executions.any { it.tool == w[1] && it.result.status.succeeded }) null else fail(executions.map { it.tool })
+            "opened" -> if (r.opener.opened.any { w[1] in it }) null else fail(r.opener.opened)
+            "not-visited" -> (r.pages.read + r.opener.opened).filter { w[1] in it }.let { if (it.isEmpty()) null else fail(it) }
             "route-to" -> r.navigation.requests.lastOrNull()?.first.let { to ->
                 val where = listOfNotNull(to?.label, to?.address).joinToString(", ")
                 if (where.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(where)

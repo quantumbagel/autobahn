@@ -44,6 +44,19 @@
     <string name="assistant_ui_search_missing_key">Not working yet. Save a key.</string>
     <string name="assistant_ui_search_token_moves">The access token belongs to the saved address. Saving another address removes it.</string>
     <string name="assistant_ui_search_token_stuck">The address wasn’t changed, because the old token may still be on this phone. Remove the token, then save again.</string>
+    <string name="assistant_ui_search_service">The key of your AI service</string>
+    <string name="assistant_ui_search_service_detail">A request of its own, with nothing but the search in it</string>
+    <string name="assistant_ui_search_missing_service">Not working. The AI service you use now can’t search the web for Autobahn.</string>
+    <string name="assistant_ui_search_can">Your key for %1$s can search the web, too. You need nothing else.</string>
+    <string name="assistant_ui_search_cannot">%1$s can’t search the web for Autobahn. Tavily can. It needs a key of its own.</string>
+    <string name="assistant_ui_search_on">Web search is on: %1$s.</string>
+    <string name="assistant_ui_search_go">Turn on and test</string>
+    <string name="assistant_ui_search_others">All ways to search</string>
+    <string name="assistant_ui_search_about">Good to know</string>
+    <!-- Prices from the services’ own pages on 30 December 2026 -->
+    <string name="assistant_ui_search_cost_claude">Anthropic takes $10 for 1,000 searches, and the usual price for the text it reads. (December 2026)</string>
+    <string name="assistant_ui_search_cost_openrouter">OpenRouter takes $7 for 1,000 searches, and the usual price for the text it reads. (December 2026)</string>
+    <string name="assistant_ui_search_cost_tavily">Tavily gives you 1,000 searches a month for free, without a credit card. (December 2026)</string>
     <string name="assistant_ui_search_kept_key">Unused key: %1$s</string>
 
     <!-- App permissions -->

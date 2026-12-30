@@ -18,7 +18,7 @@ phone permission.
 
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
-| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection. |
+| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Separately, requests to the AI, voice, search and places services you configured, when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you. |
 | `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup or on **Ready for the car**. It never asks because of something you did in the car. If you deny it, typed conversation still works. While projecting, the car's microphone is used instead. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device. |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the connected-device foreground service. |
@@ -270,7 +270,7 @@ and to whom.
 | Setting or permission | How you turn it on | What it enables | What leaves the phone |
 | --- | --- | --- | --- |
 | None (default) | Nothing to do | Home, screens, the car screen. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists. | Nothing. |
-| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages). |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
 | Listen after a question (on) | Voice → **Listen after a question**; turn it off there | After the assistant has asked you something aloud, the microphone opens once by itself for the answer, with Talk's sound and sign, while Talk is open on a screen | As for Android speech. It closes after 8 s of silence. It never opens for anything else, such as an announcement, or after a reconnect. |
 | Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results, and nothing of a kind of data you keep on the phone. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
@@ -336,6 +336,18 @@ for all at once. It leaves out the question and nothing else: the assistant stil
 - What you say in a turn is part of that turn's request to your provider. Autobahn does not store transcripts,
   conversations, recordings, screenshots, account data or location, and keeps them out of diagnostics. Voice transcripts
   and results shown in Talk are in memory only.
+
+#### Web pages
+
+| What | |
+| --- | --- |
+| **Which pages** | One you pick from search results, one the assistant picks from them to answer you, or a link you say or type yourself. Never an address that a page's text names, because an address can carry private words |
+| **What the site sees** | Your phone's IP address and which page was asked for, as with any browser. Autobahn sends no cookies, no name of the app or the phone and no language, runs none of the page's scripts and loads nothing else |
+| **Where it can't lead** | Only `https` addresses on the internet are read. Your phone, your home network and the car's are refused, also if a site redirects there |
+| **Who else gets it** | The page's text goes to your AI service, marked as somebody else's words. If the phone gets no text and you search with Tavily, Tavily gets the address and fetches the page |
+| **What is kept** | The text of the last four pages, in memory, for at most 15 minutes. Nothing on disk |
+| **Searching with your AI service's key** | A request of its own to that service, with the search words, today's date and what narrows the search. Nothing of your conversation |
+| **Open** | On the phone, your browser gets the address and loads the page with its own cookies and settings |
 
 **Your saved places and your music.** Your provider gets no list of your saved places. It can receive the name or address you say, type or explicitly select.
 If several saved places match, their labels stay on the phone: for that question the task model sees only numbered

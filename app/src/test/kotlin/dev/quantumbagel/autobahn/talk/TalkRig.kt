@@ -74,6 +74,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
@@ -450,6 +451,7 @@ class TalkRig(
         },
         sayMicrophoneNotAllowed = { microphoneNotAllowedSaid++ },
         day = { day },
+        openPage = { PageOpening.HandedOver("Surfer") },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },
@@ -542,5 +544,8 @@ class TalkRig(
         override fun encrypt(plain: ByteArray) = plain.copyOf()
         override fun decrypt(sealed: ByteArray) = sealed.copyOf()
         override fun destroyKey() = Unit
+
+        /** It has none, so nothing is left of it. */
+        override fun keyExists() = false
     }
 }

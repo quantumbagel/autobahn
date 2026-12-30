@@ -121,7 +121,7 @@ internal fun taskResponse(result: TurnOutcome, share: Boolean): JsonObject {
     }
     val actions = if (share) result.executions.filter { it.tool != "app_action" }.map(PlainResults::named) +
             PlainResults.of(result.executions.filter { it.tool == "app_action" }) else PlainResults.of(result.executions)
-    val research = setOf("web_search", "places_search", "places_compare", "place_hours")
+    val research = setOf("web_search", "web_read", "web_answer", "web_score", "places_search", "places_compare", "place_hours")
     val answer = result.reply.takeIf {
         share && result.status == TurnStatus.COMPLETED && it.isNotBlank() && result.executions.isNotEmpty() &&
                 result.executions.all { e -> e.tool in research && e.result.verified && !e.onPhone }

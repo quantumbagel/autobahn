@@ -67,6 +67,7 @@ class ReferenceResolver(
         return when (kind) {
             RefKind.NONE -> Resolution.Invalid("I can't use that here.")
             RefKind.ITEM -> item(n, text)
+            RefKind.PAGE -> page(n, text)
             RefKind.PANE -> pane(n, text, anchor)
             RefKind.OPEN -> pane(n, text, anchor, anywhere = true)
             RefKind.CONTENT -> content(n, text)
@@ -140,6 +141,13 @@ class ReferenceResolver(
             0 -> Resolution.NeedsClarification("Which one do you mean?", candidates(active.items))
             else -> Resolution.NeedsClarification("Which one do you mean?", candidates(matches))
         }
+    }
+
+    /** As [item], but one of an earlier list, or the one last read, needs no question: reading it again changes nothing. */
+    private fun page(n: String, raw: String): Resolution {
+        val chosen = (selection.selected as? Selection.Item)?.takeIf { n in SELECTION_WORDS }
+        val known = if (chosen == null) selection.findItem(raw.trim()) else selection.set(chosen.resultId)?.let { set -> set.item(chosen.itemId)?.let { set to it } }
+        return known?.takeIf { it.first.verified }?.let { (set, item) -> Resolution.Ok(Resolved.Item(set, item)) } ?: item(n, raw)
     }
 
     private fun selectedItem(active: ResultSet?): Resolution {

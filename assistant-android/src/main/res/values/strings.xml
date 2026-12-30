@@ -200,6 +200,7 @@
     <string name="assistant_search_places">Places address</string>
     <string name="assistant_search_token">Access token (optional)</string>
     <string name="assistant_search_unverified">Search hasn\'t been tested with live services yet.</string>
+    <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
     <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. Autobahn never adds your location. Charges may apply to searches, opening hours and tests.</string>
 
     <!-- Settings: media access -->

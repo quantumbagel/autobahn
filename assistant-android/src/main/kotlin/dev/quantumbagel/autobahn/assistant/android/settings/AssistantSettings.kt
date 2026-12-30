@@ -81,7 +81,8 @@ data class ProviderSettings(
     val reply: ReplySettings get() = ReplySettings(voice, verbosity)
 }
 
-enum class SearchMode { OFF, CUSTOM, DIRECT }
+/** [SERVICE]: with the key of the AI service, for the web only. */
+enum class SearchMode { OFF, CUSTOM, DIRECT, SERVICE }
 
 /**
  * Everything the assistant settings keep in ordinary preferences. All opt-ins default to off; per-app grants default

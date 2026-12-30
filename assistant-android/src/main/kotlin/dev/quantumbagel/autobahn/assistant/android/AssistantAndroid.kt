@@ -60,6 +60,8 @@ import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.FileSecretStorage
 import dev.quantumbagel.autobahn.assistant.android.provider.KeystoreSecretCipher
 import dev.quantumbagel.autobahn.assistant.android.provider.RemoveResult
+import dev.quantumbagel.autobahn.assistant.android.ports.HttpsPageFetcher
+import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
 import dev.quantumbagel.autobahn.assistant.android.provider.UrlConnectionHttpPort
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsStore
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
@@ -163,6 +165,8 @@ class AndroidAssistantPlatform(
     override fun screens(): SystemScreens = Screens(context)
 
     override fun http(): HttpPort = UrlConnectionHttpPort()
+
+    override fun pages(): PageFetcher = HttpsPageFetcher()
 
     override fun livePcm(permission: () -> MicPermissionRequester?, car: CarAudioSeam?): LivePcm =
         androidLivePcm(context, permission, car, sounds(car))

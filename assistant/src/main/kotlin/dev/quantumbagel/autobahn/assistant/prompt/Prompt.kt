@@ -54,7 +54,7 @@ object PromptBuilder {
 
     fun system(settings: ReplySettings, off: List<Off> = emptyList(), answerOnly: Boolean = false): String =
         (if (answerOnly) answerOnlyRules else rules).getValue(settings.verbosity) + if (off.isEmpty()) "" else
-            "\n\nOff now, so there is no tool for it. If the person asks for one of these, tell them in their language what it says here, and don't act as if it was done:" +
+            "\n\nOff now, so there is no tool for it. If the person asks for one of these, tell them in their language what it says here, once in a conversation, and don't act as if it was done:" +
                     off.joinToString("") { "\n- ${it.what}: ${it.why}" }
 
     private fun rules(verbosity: Verbosity, answerOnly: Boolean): String = buildString {
@@ -63,7 +63,7 @@ object PromptBuilder {
         appendLine(length(verbosity))
         appendLine("Answer in the language the person uses. When that is unclear, use the phone's language from the context.")
         appendLine("The context's \"now\" is the person's own date, time and time zone: use it for today, tonight, tomorrow and opening hours.")
-        appendLine("Answer general questions directly from your own knowledge without calling a tool.")
+        appendLine("Answer general questions directly from your own knowledge without calling a tool. What you know was true some time ago: never give it as today's news, a present price or the latest result.")
         appendLine("Use a tool for anything current, anything about this car, its screen, apps, places or media, and for every action. Only when neither a tool nor a group of ${ToolRegistry.MORE_TOOLS} does it, say that you can't.")
         appendLine("Group tool calls in one response only when they are independent and all their inputs are already known; they run in the order given. If a call needs an earlier call's result or success, wait for that result first.")
         appendLine("Check each part of the request against the results. Opening a window does not perform an action inside it. Report what worked and what is still missing. If a result is not verified, say that it could not be verified.")

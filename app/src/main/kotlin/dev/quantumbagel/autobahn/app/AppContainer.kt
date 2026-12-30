@@ -188,6 +188,7 @@ import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
+import dev.quantumbagel.autobahn.web.PageWindows
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.WindowHost
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
@@ -397,21 +398,31 @@ class AppContainer(
         emptyList()
     }
 
+    private fun windowsOn(onCar: Boolean) = combine(controller.stateOn(onCar), phoneLock.on(onCar)) { ui, lock ->
+        // Apps in windows neither draw nor start anything while the phone is locked, unless the car's may go on.
+        if (lock == PhoneLock.OPEN) shownWindows(ui, onCar) else ShownWindows()
+    }
+
+    private fun showApp(pkg: String, onCar: Boolean) {
+        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
+    }
+
+    /** Web pages the assistant is asked to show, in a browser window on the phone. */
+    private val pageWindows: PageWindows by lazy {
+        PageWindows(
+            windowsOn(onCar = false), { PageWindows.browsers(context) }, windows::displayOf, restore = { showApp(it.packageName, onCar = false) },
+            start = { pkg, url, display -> PageWindows.start(context, pkg, url, display) }, main = Dispatchers.Main.immediate, io = Dispatchers.IO,
+        )
+    }
+
     /** "Go" in the window that shows a map, for a shared place, an automation and the assistant alike. */
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
-            shown = { onCar ->
-                combine(controller.stateOn(onCar), phoneLock.on(onCar)) { ui, lock ->
-                    // Apps in windows neither draw nor start anything while the phone is locked, unless the car's may go on.
-                    if (lock == PhoneLock.OPEN) shownWindows(ui, onCar) else ShownWindows()
-                }
-            },
+            shown = ::windowsOn,
             mapApps = ::mapApps,
             guiding = ::guidingApp,
             open = windows::openLink,
-            restore = { pkg, onCar ->
-                sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
-            },
+            restore = ::showApp,
             instead = { onCar, maps ->
                 if (!onCar || !phoneLock.hidesApps() || phoneLock.hidesApps(onCar = true)) null
                 else maps.firstOrNull { it.packageName == guidingApp() } ?: usualMap(maps)
@@ -988,6 +999,7 @@ class AppContainer(
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
             day = { day.day }, needs = DayPermissions(context).needs(),
+            openPage = { pageWindows.open(it) },
         )
     }
 

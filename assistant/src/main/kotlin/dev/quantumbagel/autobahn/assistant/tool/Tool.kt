@@ -36,6 +36,9 @@ enum class RefKind(val accepts: String) {
     CONTENTS("app names, separated by commas"),
     APP("an app's name, its package or 'that one'"),
 
+    /** A web page: it stays readable whatever was searched for since. */
+    PAGE("a page's id from any search so far, 'that one' or 'the second one'"),
+
     /** Sets have no names. */
     SET("'last' (the one before this), 'next', 'previous', a number, or an app in it"),
 }
@@ -59,6 +62,7 @@ data class Param(
 value class ToolCapability(val id: String) {
     companion object {
         val WEB_SEARCH = ToolCapability("web_search")
+        val WEB_PAGES = ToolCapability("web_pages")
         val PLACES = ToolCapability("places")
         val APP_CATALOG = ToolCapability("app_catalog")
         val MEDIA_CATALOG = ToolCapability("media_catalog")

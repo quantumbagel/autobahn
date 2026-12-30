@@ -607,10 +607,11 @@ private fun searchState(state: AssistantSettingsUiState, kind: SearchKind): Stri
     )
 }
 
-private fun searchLabel(kind: SearchKind, mode: SearchMode): Int = when (mode) {
+internal fun searchLabel(kind: SearchKind, mode: SearchMode): Int = when (mode) {
     SearchMode.OFF -> R.string.assistant_search_off
     SearchMode.CUSTOM -> R.string.assistant_ui_search_own
     SearchMode.DIRECT -> if (kind == SearchKind.WEB) R.string.assistant_ui_search_tavily else R.string.assistant_ui_search_google
+    SearchMode.SERVICE -> R.string.assistant_ui_search_service
 }
 
 internal fun TaskPreset.label(): Int = when (this) {
@@ -918,12 +919,16 @@ private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) =
 
 @Composable
 private fun SearchPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+    WebSearchSetup(state, onIntent) { SearchBlock(SearchKind.WEB, state, onIntent) }
+    SearchBlock(SearchKind.PLACES, state, onIntent)
+    Section(stringResource(R.string.assistant_ui_search_about))
     Note(stringResource(R.string.assistant_search_sent))
+    Note(stringResource(R.string.assistant_search_pages))
     Note(stringResource(R.string.assistant_ui_search_no_fallback))
     Note(stringResource(R.string.assistant_search_unverified))
-    SearchKind.entries.forEach { SearchBlock(it, state, onIntent) }
 }
 
+/** Every way to search for [kind]. For the web it is what [WebSearchSetup] has under other ways, and that has the test. */
 @Composable
 private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val web = kind == SearchKind.WEB
@@ -932,10 +937,11 @@ private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onInt
     val address = if (web) state.settings.searchEndpoint else state.settings.placesEndpoint
     val custom = if (web) CredentialField.SEARCH_TOKEN else CredentialField.PLACES_TOKEN
     val direct = if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY
-    Section(stringResource(if (web) R.string.assistant_results_web else R.string.assistant_results_places))
+    if (!web) Section(stringResource(R.string.assistant_results_places))
     Choices {
-        SearchMode.entries.forEach { choice ->
+        SearchMode.entries.filter { it != SearchMode.SERVICE || web && (it == mode || state.canSearchWithProvider) }.forEach { choice ->
             val detail = when {
+                choice == SearchMode.SERVICE -> stringResource(R.string.assistant_ui_search_service_detail)
                 choice == SearchMode.CUSTOM -> stringResource(R.string.assistant_ui_search_own_detail)
                 choice == SearchMode.DIRECT && !web -> stringResource(R.string.assistant_ui_search_google_detail)
                 else -> null
@@ -948,15 +954,18 @@ private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onInt
     val configured = state.searchConfigured(kind)
     if (mode != SearchMode.OFF && !configured) Note(
         stringResource(
-            if (mode == SearchMode.CUSTOM) R.string.assistant_ui_search_missing_address
-            else R.string.assistant_ui_search_missing_key
+            when (mode) {
+                SearchMode.CUSTOM -> R.string.assistant_ui_search_missing_address
+                SearchMode.SERVICE -> R.string.assistant_ui_search_missing_service
+                else -> R.string.assistant_ui_search_missing_key
+            }
         ),
         warning = true,
     )
     // Never carry an unsaved secret draft across provider changes.
     key(kind, mode) {
         when (mode) {
-            SearchMode.OFF -> Unit
+            SearchMode.OFF, SearchMode.SERVICE -> Unit
             SearchMode.CUSTOM -> {
                 val token = state.credentials[custom] ?: VaultState.Empty
                 FieldWithSave(
@@ -992,13 +1001,23 @@ private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onInt
             state, onIntent, allowEntry = false,
         )
     }
-    if (mode == SearchMode.OFF) return
+    if (!web && mode != SearchMode.OFF) SearchTest(kind, state, onIntent)
+}
+
+/** Tries the chosen service for [kind] with one real search, and says how that went. */
+@Composable
+internal fun SearchTest(kind: SearchKind, state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     Note(stringResource(R.string.assistant_search_probe, kind.sample))
     BigButton(
         stringResource(if (state.checking == kind) R.string.assistant_testing else R.string.assistant_test_connection),
         null, { onIntent(SettingsIntent.TestSearch(kind)) }, Modifier.fillMaxWidth(),
-        enabled = state.settings.enabled && configured && state.checking == null,
+        enabled = state.settings.enabled && state.searchConfigured(kind) && state.checking == null,
     )
+    SearchTestResult(kind, state)
+}
+
+@Composable
+internal fun SearchTestResult(kind: SearchKind, state: AssistantSettingsUiState) {
     Announced {
         state.searchCheck?.takeIf { it.kind == kind }?.let { r ->
             if (r.failure != null) Note(sentence(r.failure), warning = true)

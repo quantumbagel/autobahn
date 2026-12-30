@@ -29,6 +29,7 @@ import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
+import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -68,6 +69,7 @@ import dev.quantumbagel.autobahn.vehicle.replay.DryRun
 import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
+import dev.quantumbagel.autobahn.web.PhonePageOpener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -176,6 +178,8 @@ class AssistantHost(
     private val sayMicrophoneNotAllowed: () -> Unit = {},
     /** The person's timers, reminders and lists. */
     private val day: (() -> Day)? = null,
+    /** Shows a web page in a browser window on the phone; null where there is no such window. */
+    private val openPage: (suspend (String) -> PageOpening)? = null,
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -401,6 +405,9 @@ class AssistantHost(
             windowApps = { windowAppsOn(askedNow()) },
             edited = controller::edited,
             savedPlaces = savedPlaces,
+            pageOpener = openPage?.let { open ->
+                PhonePageOpener({ asked == TalkSurfaceKind.CAR }, { (onScreen.value[TalkSurfaceKind.PHONE] ?: 0) > 0 }, open)
+            },
             player = player,
             ringing = ringing,
             phoneLock = lockOn { asked },

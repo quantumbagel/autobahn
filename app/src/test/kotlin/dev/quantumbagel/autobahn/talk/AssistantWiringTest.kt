@@ -23,7 +23,9 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
+import dev.quantumbagel.autobahn.assistant.android.settings.SearchMode
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
@@ -372,6 +374,37 @@ class AssistantWiringTest {
         share(on = true)
         val again = request("and what else")
         assertTrue("nothing has to go for that", "who sings this now" in again && "completes_request" !in again)
+    }
+
+    @Test
+    fun webSearchIsOneButtonWithTheKeyThatIsThereAndNobodyInTheCarIsOfferedToOpenAPage() = runTest {
+        val service = ScriptedEndpoint()
+        val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(model = service)).ready()
+        fun press(intent: SettingsIntent) = rig.runtime.onSettingsIntent(intent).also { rig.step() }
+        press(SettingsIntent.Open(SettingsPage.SEARCH))
+        press(SettingsIntent.UseWebSearch(SearchMode.SERVICE))
+        assertTrue("this service can't search, so its key goes nowhere", service.requests.isEmpty() && rig.runtime.settings.value.searchCheck == null)
+
+        press(SettingsIntent.Connect("https://api.anthropic.com/v1/chat/completions", "claude-haiku-5-5", RIG_KEY))
+        press(SettingsIntent.Open(SettingsPage.SEARCH))
+        service.requests.clear()
+        press(SettingsIntent.UseWebSearch(SearchMode.SERVICE))
+        assertEquals("https://api.anthropic.com/v1/messages", service.requests.single().url)
+        val check = rig.runtime.settings.value.searchCheck!!
+        assertEquals("it was tried, and this one didn't search", "Claude answered without searching", check.failure)
+
+        fun request(): String {
+            service.requests.clear()
+            rig.host.onTalkIntent(TalkIntent.Send("what's new?"))
+            rig.step()
+            return service.requests.single().body
+        }
+        val notHere = "can't be opened on the car display"
+        assertTrue(request().let { "\"web_search\"" in it && notHere !in it })
+        rig.projectRealCar()
+        rig.host.openTalk(TalkSurfaceKind.CAR)
+        rig.step()
+        assertTrue(request().let { "\"web_search\"" in it && notHere in it })
     }
 
     @Test

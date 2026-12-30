@@ -15,6 +15,7 @@ import java.time.DayOfWeek
 
 // ---------------------------------------------------------------- web search
 
+/** @param snippet words of the page itself, never a summary somebody made of it: a score is checked against them. */
 data class WebHit(val title: String, val url: String, val snippet: String, val publishedAtMs: Long? = null)
 
 sealed interface WebSearchResponse {
@@ -23,11 +24,22 @@ sealed interface WebSearchResponse {
     data class Unavailable(val reason: String) : WebSearchResponse
 }
 
+/** What narrows a search. A service that has no such thing leaves it out, and the tool drops what is dated outside of [days]. */
+data class SearchScope(
+    val news: Boolean = false,
+    /** Nothing older than this. */
+    val days: Int? = null,
+    /** Only pages of this site: a host name. */
+    val site: String? = null,
+    /** Two letters. What is from there comes first. */
+    val country: String? = null,
+)
+
 /** A current web search service. The app wires one the user chose and configured. */
 interface WebSearchPort {
     val available: Boolean
 
-    suspend fun search(query: String, limit: Int): WebSearchResponse
+    suspend fun search(query: String, limit: Int, scope: SearchScope = SearchScope()): WebSearchResponse
 }
 
 // ---------------------------------------------------------------- places

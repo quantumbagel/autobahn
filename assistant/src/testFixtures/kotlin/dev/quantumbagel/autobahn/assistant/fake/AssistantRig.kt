@@ -20,6 +20,8 @@ import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
+import dev.quantumbagel.autobahn.assistant.port.WebHit
+import dev.quantumbagel.autobahn.assistant.port.WebPage
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
@@ -231,6 +233,14 @@ class AssistantRig(
         askFrom(car = false)
     }
     val web = FakeWebSearch(FixtureCorpus.web(corpus.web), clock)
+    val pages = FakeWebPages()
+    val opener = FakePageOpener()
+
+    /** A page that a search finds and that can be read. Its [text] has a paragraph in every line. */
+    fun publish(url: String, title: String, snippet: String, atMs: Long?, text: String) {
+        web.pages.add(0, WebHit(title, url, snippet, atMs))
+        pages.pages[url] = WebPage(url, title, null, text.lines().map { it.trim() }.filter { it.isNotEmpty() }, atMs)
+    }
     val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)
     val media = FakeMediaCatalog(FixtureCorpus.media(corpus.media), clock)
     val navigation = FakeNavigation()
@@ -263,7 +273,7 @@ class AssistantRig(
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day),
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),

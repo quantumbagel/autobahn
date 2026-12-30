@@ -111,7 +111,10 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
 
     val problem = state.credentialProblem?.takeIf { it.first == CredentialField.PROVIDER_KEY }?.second
     val keyEntry: @Composable () -> Unit = {
-        KeyEntry(key, problem, preset, stored = vault != VaultState.Empty, onIntent) { key = it }
+        KeyEntry(
+            key, problem, preset.keyPage,
+            onRemove = { onIntent(SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY)) }.takeIf { vault != VaultState.Empty },
+        ) { key = it }
     }
     if (configured) {
         Disclosure(
@@ -204,19 +207,17 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     }
 }
 
-/** Where a key comes from, the field for it and, when one is [stored], the way to remove it. [draft] is never saved state. */
+/** Where a key comes from ([page]), the field for it and, when one is stored, the way to remove it. [draft] is never saved state. */
 @Composable
-private fun KeyEntry(
+internal fun KeyEntry(
     draft: String,
     problem: SecretProblem?,
-    preset: TaskPreset,
-    stored: Boolean,
-    onIntent: (SettingsIntent) -> Unit,
+    page: String?,
+    onRemove: (() -> Unit)? = null,
     onDraft: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var nothingToPaste by remember(preset) { mutableStateOf(false) }
-    val page = preset.keyPage
+    var nothingToPaste by remember(page) { mutableStateOf(false) }
     if (page != null) WebPage(page, R.string.assistant_setup_get_key)
     OutlinedTextField(
         value = draft,
@@ -242,10 +243,7 @@ private fun KeyEntry(
     )
     Announced { if (nothingToPaste) Note(stringResource(R.string.assistant_ui_paste_empty), warning = true) }
     Note(stringResource(R.string.assistant_key_storage))
-    if (stored) BigButton(
-        stringResource(R.string.assistant_key_remove), null,
-        { onIntent(SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY)) }, Modifier.fillMaxWidth(),
-    )
+    if (onRemove != null) BigButton(stringResource(R.string.assistant_key_remove), null, onRemove, Modifier.fillMaxWidth())
 }
 
 /** Opens a service's own page in the browser, and says where that is. */

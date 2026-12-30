@@ -17,11 +17,14 @@ internal enum class TaskPreset(
     val suggestions: List<String>,
     /** Where the provider's own site makes a key; null where only the person knows. */
     val keyPage: String? = null,
+    /** Its key can search the web for Autobahn, too: `ports/ServiceSearch.kt`, with the reasons why others can't. */
+    val searches: Boolean = false,
 ) {
     CLAUDE(
         "https://api.anthropic.com/v1/chat/completions",
         listOf("claude-haiku-5-5", "claude-sonnet-5-6"),
         "https://console.anthropic.com/settings/keys",
+        searches = true,
     ),
     OPENAI(
         "https://api.openai.com/v1/chat/completions",
@@ -37,6 +40,7 @@ internal enum class TaskPreset(
         "https://openrouter.ai/api/v1/chat/completions",
         listOf("anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.6", "openai/gpt-6-luna"),
         "https://openrouter.ai/settings/keys",
+        searches = true,
     ),
     CUSTOM(null, listOf("qwen3:8b", "llama3.1:8b"));
 
@@ -93,10 +97,16 @@ internal fun AssistantSettingsUiState.searchConfigured(kind: SearchKind): Boolea
         SearchMode.CUSTOM -> EndpointPolicy.isAllowed(if (web) settings.searchEndpoint else settings.placesEndpoint) &&
                 (if (web) EndpointField.SEARCH else EndpointField.PLACES) !in endpointProblems
 
+        SearchMode.SERVICE -> web && canSearchWithProvider
+
         SearchMode.DIRECT ->
             credentials[if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY] is VaultState.Configured
     }
 }
+
+/** The key the person has for the AI service can search the web as well. */
+internal val AssistantSettingsUiState.canSearchWithProvider: Boolean
+    get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint).searches
 
 internal val liveVoices = listOf("Kore", "Puck", "Charon", "Fenrir", "Aoede")
 

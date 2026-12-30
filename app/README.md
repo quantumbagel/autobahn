@@ -25,6 +25,7 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals and policy adapters, display preferences |
 | `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
 | `day/`                                            | Timers, reminders and lists: Android's alarms, ringing, the panel, the page   |
+| `web/`                                            | Web pages in a browser window on the phone                                    |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
 | `profiles/`                                       | Layout sharing, backups and restore                                           |
 | `extensions/`                                     | Where a feature adds vehicle signals and assistant tools                      |
@@ -39,6 +40,11 @@ The [device scenarios](src/androidTest/) are separate.
 Home and the dashboard stay behind setup until [App windows is on](../DECISIONS.md#app-windows).
 `ui/RequiredWindows.kt` checks `WindowHost.mode` and Home's state for both displays. While setup is showing,
 `AutobahnApp` remembers where you were going, and `CarDashboard` shows instructions instead of composing the workspace.
+
+**Web pages** (`web/PageWindows.kt`). The browser opens in a window as any app does, the one that is there or else the usual one. Then Autobahn starts it once
+more with the address on that window's display, as any app may, since [those displays are public](../windows/README.md). The companion isn't asked: its links are for
+maps only. This works while Autobahn is in front on the phone. In the car it wouldn't, so there is none ([decision](../DECISIONS.md)).
+
 Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is available before a rule opens an app.
 
 ## The phone's lock (`panes/`)

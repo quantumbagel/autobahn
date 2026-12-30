@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.assistant.json.str
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
+import dev.quantumbagel.autobahn.assistant.port.SearchScope
 import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -41,12 +43,15 @@ internal class JsonEndpoint(
     private val token: CredentialVault?,
     private val what: String,
     private val requiresKey: Boolean = false,
+    private val timeoutMs: Long = 15_000,
+    /** The settings page its key is on. */
+    private val page: String = "Search",
     private val headers: (String) -> Map<String, String> = { mapOf("Authorization" to "Bearer $it") },
 ) {
     sealed interface Outcome {
         data object NotConfigured : Outcome
 
-        data class Failed(val reason: String) : Outcome
+        data class Failed(val reason: String, val status: Int? = null) : Outcome
 
         data class Ok(val root: JsonObject) : Outcome
     }
@@ -55,7 +60,7 @@ internal class JsonEndpoint(
         (!requiresKey || token?.isConfigured == true)
 
     suspend fun call(body: JsonObject): Outcome =
-        withTimeoutOrNull(15_000) { exchange(body) } ?: Outcome.Failed("the $what service timed out")
+        withTimeoutOrNull(timeoutMs) { exchange(body) } ?: Outcome.Failed("the $what service timed out")
 
     private suspend fun exchange(body: JsonObject): Outcome {
         val url = endpoint()?.trim()?.takeIf(EndpointPolicy::isAllowed) ?: return Outcome.NotConfigured
@@ -63,7 +68,7 @@ internal class JsonEndpoint(
         val base = mapOf("Content-Type" to "application/json", "Accept" to "application/json")
         // A token the person stored but that can no longer be opened fails the call; it is never silently left out.
         val broken =
-            Outcome.Failed("the access token for $what can no longer be opened. Enter it again in Assistant settings, Search")
+            Outcome.Failed("the access token for $what can no longer be opened. Enter it again in Assistant settings, $page")
         if (token?.state?.value is VaultState.Unreadable || token?.state?.value is VaultState.RemovalUnverified) return broken
         val response: HttpResponse = try {
             if (token?.isConfigured == true) {
@@ -80,9 +85,9 @@ internal class JsonEndpoint(
             return Outcome.Failed("couldn't reach the $what service (${unreachableWords(ConnectionTester.classify(e))})")
         }
         when (response.status) {
-            401, 403 -> return Outcome.Failed("the $what service refused access. Check the credential and API access")
-            429 -> return Outcome.Failed("the $what service reached a rate or quota limit")
-            !in 200..299 -> return Outcome.Failed("the $what service answered with an error")
+            401, 403 -> return Outcome.Failed("the $what service refused access. Check the credential and API access", response.status)
+            429 -> return Outcome.Failed("the $what service reached a rate or quota limit", response.status)
+            !in 200..299 -> return Outcome.Failed("the $what service answered with an error", response.status)
         }
         val root = runCatching { AssistantJson.parseToJsonElement(response.body) as? JsonObject }.getOrNull()
             ?: return Outcome.Failed("the $what service's answer wasn't in the expected format")
@@ -91,7 +96,7 @@ internal class JsonEndpoint(
 }
 
 /** Why a service could not be reached, in words (the enum name is not for people). */
-private fun unreachableWords(why: Unreachable): String = when (why) {
+internal fun unreachableWords(why: Unreachable): String = when (why) {
     Unreachable.NO_SUCH_HOST -> "the address wasn't found"
     Unreachable.REFUSED -> "the connection was refused"
     Unreachable.TIMED_OUT -> "it didn't answer in time"
@@ -108,7 +113,7 @@ internal fun httpUrl(text: String?): String? {
 
 /**
  * [WebSearchPort] against a user-configured endpoint (for example a self-hosted metasearch behind a small proxy).
- * Contract in assistant-android/README.md: POST `{"query", "limit"}`, answer `{"service"?, "results": [{"title",
+ * Contract in assistant-android/README.md: POST `{"query", "limit", "news"?, "days"?, "site"?, "country"?}`, answer `{"service"?, "results": [{"title",
  * "url", "snippet"?, "published"? (ISO-8601) | "published_at_ms"?}]}`. Results without a title or an http(s) URL
  * are dropped, never repaired. **Unverified against any live service**: tested with synthetic fixtures only.
  */
@@ -122,8 +127,8 @@ class JsonWebSearch(
 
     override val available: Boolean get() = call.configured
 
-    override suspend fun search(query: String, limit: Int): WebSearchResponse =
-        when (val o = call.call(obj("query" to query, "limit" to limit))) {
+    override suspend fun search(query: String, limit: Int, scope: SearchScope): WebSearchResponse =
+        when (val o = call.call(JsonObject(obj("query" to query, "limit" to limit) + narrowing(scope)))) {
             JsonEndpoint.Outcome.NotConfigured -> WebSearchResponse.Unavailable(NOT_CONFIGURED)
             is JsonEndpoint.Outcome.Failed -> WebSearchResponse.Unavailable(o.reason)
             is JsonEndpoint.Outcome.Ok -> {
@@ -136,6 +141,11 @@ class JsonWebSearch(
                 }
             }
         }
+
+    /** Only what is asked for, so that a server from before these fields sees what it always did. */
+    private fun narrowing(scope: SearchScope) = obj(
+        "news" to true.takeIf { scope.news }, "days" to scope.days, "site" to scope.site, "country" to scope.country,
+    ).filterValues { it !is JsonNull }
 
     private fun hit(e: JsonElement): WebHit? {
         val o = e as? JsonObject ?: return null

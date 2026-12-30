@@ -8,8 +8,6 @@ import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.Today
-import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
-import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
@@ -137,72 +135,7 @@ object PlaceHours {
 }
 
 /** The site an address belongs to, as a person would name it. */
-private fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
-
-/** Current web results: title, URL, snippet and time, with sources. Page text is untrusted data. */
-class WebSearchTool(private val port: WebSearchPort) : Tool {
-    override val name = "web_search"
-    override val plain = PlainWords.search("The web was searched.", "searching the web")
-    override val outsideText = OutsideText.PAGE
-    override val wordsOut = WordsOut("Search the web for", "query")
-    override val description =
-        "Search the web for what is current or changes: news, events, prices, facts you aren't sure of."
-    override val params = listOf(
-        Param("query", ParamType.STRING, "What to search for."),
-        Param("limit", ParamType.INTEGER, "1 to 8, default 5.", required = false),
-    )
-    override val capability = ToolCapability.WEB_SEARCH
-    override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("published_at_ms", "count", "searched_at_ms")
-    override val outsideFields = setOf("title", "url", "snippet")
-    override val ownMessages = true
-
-    override fun availability(): Availability =
-        if (port.available) Availability.Available else Availability.Unavailable(
-            "No web search service is set up. One can be added in Assistant settings, Search.",
-        )
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 8)
-        return when (val r = port.search(args.string("query").orEmpty(), limit)) {
-            is WebSearchResponse.Unavailable -> ctx.result(
-                this,
-                ResultStatus.UNAVAILABLE,
-                "Web search isn't available. ${sentenceOf(r.reason)}",
-                verified = false,
-                unverifiedReason = sentenceOf(r.reason)
-            )
-
-            is WebSearchResponse.Results -> {
-                val items = r.hits.take(limit).map { hit ->
-                    ResultItem(
-                        id = "web-" + sha(hit.url),
-                        kind = "web_page",
-                        fields = mapOf(
-                            "title" to JsonPrimitive(hit.title),
-                            "url" to JsonPrimitive(hit.url),
-                            "snippet" to JsonPrimitive(hit.snippet),
-                        ) + (hit.publishedAtMs?.let { mapOf("published_at_ms" to JsonPrimitive(it)) } ?: emptyMap()),
-                    )
-                }
-                val rows = r.hits.zip(items) { hit, item -> Row(hit.title, hit.snippet.ifBlank { null }, item.id, siteOf(hit.url)) }
-                ctx.result(
-                    this, if (items.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK,
-                    "${items.size} web results.",
-                    items = items,
-                    facts = mapOf(
-                        "count" to JsonPrimitive(items.size),
-                        "searched_at_ms" to JsonPrimitive(r.retrievedAtMs)
-                    ),
-                    dataFacts = mapOf("service" to JsonPrimitive(r.service.take(80))),
-                    sources = r.hits.take(limit).map { SourceLink(it.url, it.title) },
-                    selectable = true,
-                    card = Card("Web", Card.Rows(rows), source = r.service, asOfMs = r.retrievedAtMs),
-                )
-            }
-        }
-    }
-}
+internal fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
 
 private fun PlacesPort.availability(): Availability = if (available) Availability.Available else Availability.Unavailable(
     "No places service is set up. One can be added in Assistant settings, Search.",

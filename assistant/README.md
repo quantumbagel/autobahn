@@ -214,7 +214,7 @@ It is read at each call and request, and what can't be read is kept. Results of 
 
 ## Ports the Android app implements
 
-`ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`,
+`ModelProvider` (or `HttpPort` for `ChatCompletionsProvider`), `AudioPort`, `ConfirmationPort`, `WebSearchPort`, `WebPagePort`, `PageOpener`,
 `PlacesPort`, `AppCatalogPort`, `MediaCatalogPort`, `PlayerPort`, `NavigationPort`, `SavedPlacesPort`, `AppControlPort`,
 `PhoneLockPort`, `AskingPort`, `SharingPort`, `OutcomeWatcher`, `RailNavigator`, `Today` and `PreferenceStore` (or use `JsonFilePreferenceStore`).
 
@@ -355,7 +355,7 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
   wherever the user is then. A repeating reminder keeps its last time as one, so it comes once on a day whose hour comes twice, and an hour later on
   one that skips it. Of a repeating one that was missed for days, only the last is told.
 - **Times in words.** `SpokenTime` reads lengths, times, days, repetition and the car's events, whole or not at all. The model passes seconds, `17:00` or a
-  local date and time, and code checks it against now. An hour that could be in either half of the day is the next one that comes.
+  local date and time, and code checks it against now. An hour that could be in either half of the day is the next one that comes, or the one by day if it repeats.
 - **Whose words.** An entry remembers whether the user said it (`said`). If a model wrote it after reading a stranger's text, a result that reads it back says so
   (`ToolResult.textFrom`), and it counts as a stranger's text again. After such text was read, nothing is removed unless the user's own words ask
   for it (`RemovalIntent`).
@@ -364,6 +364,33 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 - **`wake_alarm`** goes to the phone's clock app (`ClockApp`). It says "will wake you" only if the phone's next alarm is that one, else that nothing can be seen. If the
   clock can't be reached, it offers to ring here, which is a reminder that rings.
 - **Limits:** 20 timers of up to 24 hours, 100 reminders up to a year ahead, 30 lists of 200 entries of 500 characters.
+
+## Searching, reading and showing the web
+
+`web_search` is a core tool while a service is set up. Four more are the [group](#which-tools-a-request-declares) `web`, which comes with every result.
+
+| Tool | Does |
+| --- | --- |
+| `web_search` | Titles, sites, snippets and ages. News, days, a site and a country narrow it, where the service can. What is dated too early is dropped here too |
+| `web_read` | The text of one page, 6,000 characters of it. Of a longer one the beginning, or the parts about `about` |
+| `web_answer` | A longer answer on a card, with the pages it is from |
+| `web_score` | A score on a card |
+| `web_open` | The page in a browser window. Not declared where `PageOpener.off` says why not, as in the car |
+
+- **Which addresses.** Only those of results, and a link that stands, whole, in the person's words of this request (`PersonLinks`). A page's text can't
+  name one: an address can carry private words out. `RefKind.PAGE` finds pages of earlier searches too.
+- **Pages as text.** `web/HtmlPage` goes through the HTML once and keeps what is in `article` or `main`, else everything but menus, forms and
+  lists of links. It drops what the page's own markup hides and invisible characters. What only a style sheet hides, it can't tell.
+- **A score comes from a page, never from the model.** `web/ScoreText` finds scores in the page's words: numbers behind both names, or a verb such as "beat". The
+  card appears only if the model's sides and points are one of them, and says "Final" or "Going on" only if the page does. There is no card if the page has
+  several scores for the two, if another page found in this conversation has a different one from about the same time, or if a game that goes on has no date
+  or is more than 5 hours old. Verbs are English with a few of six more languages. What it can't read gets no card, and the model says it in words.
+- **An answer keeps to its pages, as far as code can tell.** Every number in it and everything in quotes has to stand in the named pages
+  (`SummaryText`). A wrong sentence without either gets through. The card says that the assistant summed it up.
+- **The article's card** has the page's own description or beginning, not a word of the model's.
+- **All of it by touch and knob.** A press on a result reads it. Where a page can't be opened, its card has **Show all** in place of **Open**.
+- **A page that can't be read** is a result without anything in it, not a refusal, so the reply keeps what else was found.
+- The last four pages are kept in memory for 15 minutes, for these checks.
 
 ## The user's own player and places
 

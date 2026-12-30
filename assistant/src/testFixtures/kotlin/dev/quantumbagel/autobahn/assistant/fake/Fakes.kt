@@ -22,6 +22,9 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
+import dev.quantumbagel.autobahn.assistant.port.PageOpener
+import dev.quantumbagel.autobahn.assistant.port.PageOpening
+import dev.quantumbagel.autobahn.assistant.port.PageResponse
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
@@ -34,11 +37,14 @@ import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
+import dev.quantumbagel.autobahn.assistant.port.SearchScope
 import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.port.WebHit
+import dev.quantumbagel.autobahn.assistant.port.WebPage
+import dev.quantumbagel.autobahn.assistant.port.WebPagePort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
@@ -69,15 +75,43 @@ class FakeWebSearch(pages: List<WebHit>, private val clock: Clock, private val l
     val pages = pages.toMutableList()
     override var available: Boolean = true
     val queries = ArrayList<String>()
+    val scopes = ArrayList<SearchScope>()
 
-    override suspend fun search(query: String, limit: Int): WebSearchResponse {
+    /** As some services do, it can't leave out what is too old. */
+    override suspend fun search(query: String, limit: Int, scope: SearchScope): WebSearchResponse {
         queries += query
+        scopes += scope
         if (!available) return WebSearchResponse.Unavailable("offline")
         delay(latencyMs)
         val t = terms(query)
         val ranked = pages.map { p -> p to t.count { (p.title + " " + p.snippet).lowercase().contains(it) } }
             .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+            .filter { p -> scope.site.let { it == null || "//$it/" in p.url || ".$it/" in p.url } }
         return WebSearchResponse.Results(ranked.take(limit), clock.nowMillis(), "fake-web")
+    }
+}
+
+/** The pages behind the addresses. One that isn't here can't be read, and [read] tells what was asked for all the same. */
+class FakeWebPages : WebPagePort {
+    val pages = HashMap<String, WebPage>()
+    val read = ArrayList<String>()
+
+    override suspend fun read(url: String): PageResponse {
+        read += url
+        delay(300)
+        return pages[url]?.let { PageResponse.Read(it) } ?: PageResponse.Unreadable("the site didn't answer in time")
+    }
+}
+
+class FakePageOpener : PageOpener {
+    var why: String? = null
+    val opened = ArrayList<String>()
+
+    override fun off(): String? = why
+
+    override suspend fun open(url: String): PageOpening {
+        opened += url
+        return PageOpening.HandedOver("Surfer")
     }
 }
 

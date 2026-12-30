@@ -36,9 +36,12 @@ import dev.quantumbagel.autobahn.assistant.android.ports.ClockToday
 import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
+import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
 import dev.quantumbagel.autobahn.assistant.android.ports.SearchServices
+import dev.quantumbagel.autobahn.assistant.android.ports.WebPages
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchCheck
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
+import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAcceptance
@@ -201,6 +204,8 @@ class AssistantDeps(
     val edited: (ScreenEditor, ScreenDocument, Boolean) -> Unit = { _, _, _ -> },
     /** The places the person keeps, for "go to work", also while the model cannot be reached. It gets their names at most. */
     val savedPlaces: SavedPlacesPort? = null,
+    /** Shows a web page in a browser window on the display that asked; null: pages can only be read. */
+    val pageOpener: PageOpener? = null,
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
     val player: PlayerPort? = null,
     /** The phone's lock, which hides every app in a window and holds back what would open on the phone. */
@@ -235,6 +240,10 @@ internal fun ScreenEditor.shownApp(pane: PaneId): PaneContent.App? =
 object BuiltInToolNames {
     val ALL: Set<String> = setOf(
         "web_search",
+        "web_read",
+        "web_open",
+        "web_answer",
+        "web_score",
         "places_search",
         "places_compare",
         "place_hours",
@@ -295,6 +304,9 @@ interface AssistantPlatform {
     fun screens(): SystemScreens
 
     fun http(): HttpPort
+
+    /** Fetches web pages for the person. A platform that doesn't say has no web. */
+    fun pages(): PageFetcher = PageFetcher { throw java.net.UnknownHostException() }
 
     fun phoneAudio(permission: () -> MicPermissionRequester?): ManagedAudioPort
 
@@ -870,6 +882,8 @@ class AssistantRuntime internal constructor(
             player = deps.player,
             savedPlaces = deps.savedPlaces,
             day = deps.day,
+            pages = WebPages(platform.pages(), elsewhere = search::extract),
+            opener = deps.pageOpener,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()

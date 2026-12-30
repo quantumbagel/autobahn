@@ -61,6 +61,15 @@ class ToolGroup(
             results = setOf("place"),
         )
 
+        /** Comes with every search. The words are for a link somebody gives. */
+        val WEB = ToolGroup(
+            "web", "read a web page, open it in a browser window, show a score or a longer answer from pages",
+            "http*", "www", "*.com", "*.org", "*.net", "*.gov", "*.edu", "*.de", "*.fr", "*.es", "*.it", "*.nl", "*.pt", "*.co.uk",
+            "link*", "article*", "website*", "webpage*", "web page*", "sum up", "sum that up", "sum it up", "summar*",
+            "artikel*", "webseite*", "zusammenfass*", "lien*", "page web", "enlace*", "articulo*", "pagina web", "articol*", "artigo*", "samenvat*",
+            results = setOf("web_page"),
+        )
+
         val LAYOUTS = ToolGroup(
             "layouts", "saved layouts: save what is on screen under a name, open, rename or delete one",
             "layout*", "arrangement*", "save this", "save it", "save the screen", "save these", "saved",

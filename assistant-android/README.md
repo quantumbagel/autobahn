@@ -290,8 +290,12 @@ An app can refuse Autobahn or not support search. App-by-app details are in
 - It reports the typed `NavigationShown` and never reports guidance as observed. Android's background-launch rules may
   silently hold the start back.
 
-**`WebSearchPort`, `PlacesPort`: `ports.SearchServices`.** Web (Tavily) and places (Google Places Text Search) each have
-independent Off / custom JSON / direct choices. New installs have no default provider.
+**`WebSearchPort`, `PlacesPort`: `ports.SearchServices`.** Web (the key of the AI service, or Tavily) and places (Google Places Text Search) each
+have independent choices, with Off and custom JSON. New installs have no default provider.
+
+**`WebPagePort`: `ports.WebPages` over `HttpsPageFetcher`.** Gets a page from its site and keeps the text ([below](#reading-a-page)).
+
+**`PageOpener`** has no implementation here; the app passes one (`AssistantDeps.pageOpener`).
 
 **`AppControlPort`: `control.UnavailableAppControl` (default), `control.AssistedAppControl` (opt-in).** See [Assisted
 control](#assisted-control-shipped-opt-in-off-by-default).
@@ -319,7 +323,9 @@ is opened on either display. If the phone it was asked on is locked meanwhile (`
 ## Search and places endpoint contracts
 
 Web and places are set up separately. Each is **Off** (new installs), a direct service or **My own server**
-(`SearchMode.CUSTOM`, Autobahn's JSON). A custom address saved before this choice existed stays custom. Every service has
+(`SearchMode.CUSTOM`, Autobahn's JSON). The web has one choice more, the key of the AI service (`SearchMode.SERVICE`). The page shows one way
+for the web, the one that fits the service in use, with its price and one button that saves, turns on and tests (`WebSearchSetup`,
+`SettingsIntent.UseWebSearch`). Everything else is under **All ways to search**. A custom address saved before this choice existed stays custom. Every service has
 its own key in the vault, and Off keeps the settings. A saved key of a service that isn't chosen can be removed without
 turning that service on. Nothing falls back to another service.
 
@@ -333,11 +339,41 @@ provider, marked as outside text.
 
 | Direct service | Request | What is used |
 | --- | --- | --- |
-| [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | `POST https://api.tavily.com/search`, bearer key, basic depth, 1 to 8 results, no generated answer or raw pages | Title, URL and a bounded snippet, one per URL. The time shown is when it was fetched, not published |
+| [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | `POST https://api.tavily.com/search`, bearer key, basic depth, 1 to 8 results, no generated answer or raw pages. News, a first day, a site and a country (not for news) narrow it | Title, URL, a bounded snippet and the date it was published, if Tavily knows it |
+| [Tavily Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) | `POST https://api.tavily.com/extract` with one address, for a page the phone got no text from. Only while Tavily is the chosen search | The page's text and date |
+| [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | `POST https://api.anthropic.com/v1/messages`, `x-api-key`, the saved model, `web_search_20250305` with one use and at most one site | Title, URL, page age, and the sentences it cites. Not what the model writes |
+| [OpenRouter's search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) (beta) | The chat completions address, the saved model, `openrouter:web_search` with the Exa engine, one use and at most one site | Title, URL and excerpts from the annotations. Not what the model writes, and no dates: the service gives none |
 | [Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) | `POST https://places.googleapis.com/v1/places:searchText`, `X-Goog-Api-Key`, one page of at most 20 | The field mask: ID, name, address, Maps link and [regular opening periods](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places#OpeningHours). No holidays or exceptions; a schedule that can't be read is unknown |
 
-All of them are limited to 400 characters of search words, 160 for the area, 15 s and a 4 MiB answer, with no redirects
-and no retry. An error never repeats the service's own text.
+All of them are limited to 400 characters of search words, 160 for the area, 15 s (18 s where a model searches, 8 s for one page) and a 4 MiB answer, with no redirects
+and no retry, but for a country Tavily doesn't know: that search is sent once more without it. An error never repeats the service's own text.
+
+**Searching with the key of the AI service** (`ports/ServiceSearch.kt`). The search is a request of its own: the search words, today's date, what narrows it and
+fixed instructions, and nothing of the conversation. The key goes only to the service it was given for. The model's own sentences are thrown away, so
+a snippet always has the page's words, and [scores and numbers can be checked](../assistant/README.md#searching-reading-and-showing-the-web) against it.
+Read in the services' documentation on 30 December 2026, and never tried with a live service:
+
+| Service | Works | Cost, besides the tokens | What it wants shown |
+| --- | --- | --- | --- |
+| Anthropic | Yes, with every current model, but only in the Messages API. The chat completions address has no such tool. An organization can have it turned off | $10 for 1,000 searches | The source of what is cited: the site is on every card |
+| OpenRouter | Yes, with every model there. The tool is in beta, and the plugin before it is deprecated | $7 for 1,000 with Exa | Nothing |
+| OpenAI | **Left out.** `gpt-6-luna` has it in the Responses API. It returns its model's words and no words of the pages, so no score could be checked. It wants links that can be pressed next to what is shown, and [the car has none](../DECISIONS.md) | $10 for 1,000 | Visible links that can be pressed |
+| Google | **Left out.** Not in the free tier. The [terms](https://aistudio.google.com/docs/terms) want results unchanged, with nothing mixed in, and together with Google's own suggestions in HTML. A summary by the assistant is none of that | 5,000 a month free on a paid account, then $14 for 1,000 | Google's suggestions |
+
+For these two, and any other address, the page offers Tavily: 1,000 searches a month free, without a credit card, then $8 for 1,000.
+
+### Reading a page
+
+`HttpsPageFetcher` does one GET, and `WebPages` decides what to do with the answer.
+
+- **Where to:** `https` on port 443, at a name. No address in numbers, no name of a local network, no user or password. `http` becomes `https`.
+  Every address the name has must be on the internet, and the one that was connected to is checked again before the first byte is sent, since a name can lead
+  elsewhere a moment later. No proxy is used, because it would hide that.
+- **Redirects:** at most five, each by the same rules.
+- **What is sent:** `User-Agent: Mozilla/5.0` and the types it reads. No cookies, language, referrer or anything else.
+- **Limits:** 2 MB (the rest is left out), 6 s to connect, 8 s of silence, 10 s in all. HTML and plain text only. Scripts don't run.
+- **If there is next to no text,** or the site refuses the phone, Tavily gets one try, if it is the chosen search. An address that was
+  refused for where it leads goes to nobody.
 
 **The two checks in settings** need the assistant on and can be billed. Neither says how well a conversation works.
 
@@ -355,7 +391,8 @@ Both endpoints take a `POST` with `Content-Type: application/json` at an `https`
 token for that address. A non-2xx or non-JSON answer, or one without the list, is reported as unavailable with that reason. Nothing is
 repaired or guessed.
 
-Web search request: `{"query": "why do leaves turn red", "limit": 5}`. Answer:
+Web search request: `{"query": "why do leaves turn red", "limit": 5}`. If the search is narrowed, it also has any of `"news": true`, `"days": 7`,
+`"site": "example.org"` and `"country": "US"`; a server that doesn't know them can leave them out. Answer:
 
 ```json
 {
@@ -371,7 +408,7 @@ Web search request: `{"query": "why do leaves turn red", "limit": 5}`. Answer:
 }
 ```
 
-`published` (ISO-8601) or `published_at_ms` are optional. A result without a title or an `http(s)` URL is dropped.
+`published` (ISO-8601) or `published_at_ms` are optional. `snippet` should be the page's own words: scores are checked against it. A result without a title or an `http(s)` URL is dropped.
 
 Places request: `{"query": "botanical gardens", "near": "Columbus, Ohio", "limit": 10}`. `near` may be null; Autobahn
 never sends the device's location. Answer:

@@ -177,6 +177,13 @@ simulation or parked.
 - **A stranger's text can't send private words out in a search.** Since 2026-12-30. Once a page, a message or an app's screen was read, a
   search that repeats private text asks first, unless the person asked for that to be looked up. Words from public pages never ask, and
   neither does one word that may be chance, because an assistant that asks all the time gets its questions turned off.
+- **A score is shown only as a page says it.** Since 2026-12-30. Code finds the score in the page's own words and compares it with the one the model names. Pages that
+  disagree get no card. A wrong score on a card would look like a fact, and a missing one costs a sentence.
+- **Only the person and a search name the pages that are read,** decided 2026-12-30. A page's text can't, since an address can carry private words out.
+- **Search with the AI service's own key, where it returns the pages' words and its rules can be kept.** Decided 2026-12-30: Anthropic and OpenRouter. OpenAI's and Google's are left out
+  ([why](assistant-android/README.md#search-and-places-endpoint-contracts)).
+- **No web page is opened on the car display.** Since 2026-12-30. The companion opens links for maps only, on purpose. Autobahn's own start is dropped by Android without a word
+  while it isn't in front on the phone, and the phone is away in the car. The text is read out, summed up or shown instead.
 - **After a refusal the model's words aren't used.** If one part of a request is refused, code says so and tells what the other parts
   found. Filtering the model's sentences instead would let some false "done" through.
 - **A request declares the tools it is about, not all of them.** Since 2026-12-30. Models choose worse from long lists, and more tools are coming.

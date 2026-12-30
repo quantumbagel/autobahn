@@ -45,6 +45,9 @@ class ResponseTooLargeException(limit: Int) :
 class EndpointRefusedException(val problem: EndpointProblem) :
     HttpPortException(FailureKind.NOT_CONFIGURED, "endpoint refused: ${problem.name.lowercase()}")
 
+/** What a web server answered to one GET. */
+class FetchedPage(val status: Int, val type: String?, val location: String?, val body: ByteArray)
+
 /** Opens a connection; replaced in tests. */
 fun interface ConnectionOpener {
     fun open(url: URL): HttpURLConnection
@@ -68,7 +71,39 @@ class UrlConnectionHttpPort(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val opener: ConnectionOpener = ConnectionOpener { it.openConnection() as HttpURLConnection },
 ) : HttpPort {
-    override suspend fun post(request: HttpRequest): HttpResponse = exchange(request) { conn ->
+    /**
+     * One GET. [prepare] sees the connection before anything is sent. The body is read only of a successful answer and up to [most] bytes; what is
+     * beyond that is left out. The connection isn't kept.
+     */
+    internal suspend fun get(url: String, headers: Map<String, String>, most: Int, prepare: (HttpURLConnection) -> Unit): FetchedPage = exchange(url) { conn ->
+        withContext(io) {
+            try {
+                cancellable {
+                    conn.requestMethod = "GET"
+                    configure(conn, headers)
+                    prepare(conn)
+                    val status = conn.responseCode
+                    val body = if (status in 200..299) conn.inputStream.use { readUpTo(it, most) } else ByteArray(0)
+                    FetchedPage(status, conn.contentType, conn.getHeaderField("Location"), body)
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    private fun readUpTo(stream: InputStream, most: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < most) {
+            val n = stream.read(buf, 0, minOf(buf.size, most - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    override suspend fun post(request: HttpRequest): HttpResponse = exchange(request.url) { conn ->
         withContext(io) {
             cancellable {
                 val status = send(conn, request)
@@ -79,7 +114,7 @@ class UrlConnectionHttpPort(
     }
 
     override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int =
-        exchange(request) { conn ->
+        exchange(request.url) { conn ->
             coroutineScope {
                 val lines = Channel<String>(LINE_BUFFER)
                 val status = CompletableDeferred<Int>()
@@ -107,10 +142,10 @@ class UrlConnectionHttpPort(
             }
         }
 
-    private suspend fun <T> exchange(request: HttpRequest, block: suspend (HttpURLConnection) -> T): T {
-        val check = EndpointPolicy.check(request.url)
+    private suspend fun <T> exchange(url: String, block: suspend (HttpURLConnection) -> T): T {
+        val check = EndpointPolicy.check(url)
         if (check is EndpointCheck.Invalid) throw EndpointRefusedException(check.problem)
-        val conn = withContext(io) { opener.open(URL(request.url)) }
+        val conn = withContext(io) { opener.open(URL(url)) }
         if (!(check as EndpointCheck.Ok).loopback && conn !is HttpsURLConnection) {
             conn.disconnect()
             throw EndpointRefusedException(EndpointProblem.NOT_HTTPS)
@@ -146,15 +181,19 @@ class UrlConnectionHttpPort(
     private fun send(conn: HttpURLConnection, request: HttpRequest): Int {
         val body = request.body.toByteArray(Charsets.UTF_8)
         conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.setFixedLengthStreamingMode(body.size)
+        configure(conn, request.headers)
+        conn.outputStream.use { it.write(body) }
+        return conn.responseCode
+    }
+
+    private fun configure(conn: HttpURLConnection, headers: Map<String, String>) {
         conn.instanceFollowRedirects = false
         conn.useCaches = false
         conn.connectTimeout = limits.connectTimeoutMs
         conn.readTimeout = limits.readTimeoutMs
-        conn.doOutput = true
-        conn.setFixedLengthStreamingMode(body.size)
-        for ((name, value) in request.headers) conn.setRequestProperty(name, value)
-        conn.outputStream.use { it.write(body) }
-        return conn.responseCode
+        for ((name, value) in headers) conn.setRequestProperty(name, value)
     }
 
     private fun readCapped(stream: InputStream, max: Int): String {

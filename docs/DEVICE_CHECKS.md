@@ -269,6 +269,16 @@ have a phone call come in while it asks. With the phone locked in the car it wor
 16. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
 
+17. **The web.** Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result. No service has
+    been tried live. Set a spending limit first.
+    1. Ask for last night's result of a team, a game that is on now, one next week, and the news about your town. Compare each card with the
+       site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.
+    2. "Sum up the second one", "read it to me", and a link you say yourself. Try a newspaper, a page that needs scripts and one behind a paywall.
+    3. **Open** on a card on the phone, with the browser already in a window, in another set and not open at all. Does the page come up in that
+       window, in the same browser task, and does it stay? Try Chrome and one other browser.
+    4. In the car with the phone locked and away: all of 1 and 2 by voice, then by touch and by the knob alone. A press on a result reads it, and
+       **Show all** has the whole text. There is no **Open**.
+
 ### Timers, reminders and lists
 
 None of this has been heard or seen on a device yet. The parts Android decides are the ones to try.

@@ -192,6 +192,11 @@ sealed interface SettingsIntent {
 
     data class TestSearch(val kind: SearchKind) : SettingsIntent
 
+    /** Web search in one step: save [key] (blank: there is one, or none is needed), choose [mode] and try it. */
+    data class UseWebSearch(val mode: SearchMode, val key: String = "") : SettingsIntent {
+        override fun toString(): String = "UseWebSearch(mode=$mode, key=<redacted>)"
+    }
+
     data class SetVoice(val voice: String?) : SettingsIntent
 
     data class SetVerbosity(val verbosity: Verbosity) : SettingsIntent
@@ -344,6 +349,14 @@ class SettingsController(
             }
 
             is SettingsIntent.TestSearch -> runProbe(intent.kind)
+            is SettingsIntent.UseWebSearch -> {
+                if (intent.key.isNotBlank()) onIntent(SettingsIntent.SetCredential(CredentialField.TAVILY_KEY, intent.key.trim()))
+                if (intent.key.isBlank() || state.value.credentialProblem?.first != CredentialField.TAVILY_KEY) {
+                    onIntent(SettingsIntent.SetSearchMode(SearchKind.WEB, intent.mode))
+                    if (state.value.searchConfigured(SearchKind.WEB)) runProbe(SearchKind.WEB)
+                }
+            }
+
             is SettingsIntent.SetEnabled -> change { it.copy(enabled = intent.on) }
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())

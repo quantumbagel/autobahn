@@ -654,7 +654,15 @@ class UntrustedContentTest {
         use("place_hours", "place" to "the first one")
         use("places_compare", "by" to "closes_latest")
         use("navigate", "destination" to "@{places_search.items[0].id}")
+        r.web.pages.toList().filter { "Garden tips" in it.title }.forEach {
+            r.publish(it.url, it.title, "$MARK Gulls beat Otters 3-1", null, "$MARK Gulls beat Otters 3-1. $MARK 77")
+        }
         use("web_search", "query" to "garden tips")
+        use("web_read", "page" to "the first one")
+        use("web_answer", "source" to "the first one", "text" to "77")
+        use("web_answer", "source" to "the first one", "text" to "\"not there\"")
+        use("web_score", "source" to "the first one", "side" to "Gulls", "points" to 3, "other_side" to "Otters", "other_points" to 1)
+        use("web_open", "page" to "the first one")
         use("navigate", "destination" to "@{places_search.items[0].id}")
         use("navigate", "place" to "school")
         use("vehicle_reading", "signal" to "all")
@@ -714,7 +722,7 @@ class UntrustedContentTest {
         val carried = outputs.filter { MARK in it.content.toString() }.map { it.name }.toSet()
         val expected = setOf(
             "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
-            "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search",
+            "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search", "web_read", "web_answer",
             "automation_propose", "automation_list", "timer", "reminder", "list",
         )
         assertEquals(emptySet<String>(), expected - carried)
