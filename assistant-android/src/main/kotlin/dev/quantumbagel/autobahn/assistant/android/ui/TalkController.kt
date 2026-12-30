@@ -106,6 +106,7 @@ class TalkController(
             session.recordedSteps.collect { steps -> mutable.update { it.copy(recordedSteps = steps) } }
         }
         session.mic?.let { mic ->
+            watchers += scope.launch { mic.hearing.collect { words -> mutable.update { it.copy(hearing = words) } } }
             // The indicator is the microphone machine's own state. The problem is read from the port in use at each
             // change, so a problem of the car's route (which the phone's flow below never carries) is shown too.
             watchers += scope.launch {

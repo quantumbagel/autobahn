@@ -177,6 +177,11 @@ simulation or parked.
   refusal: the model can fetch a group, and every tool still runs when it is called. What is off is told with where to turn it on.
 - **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was
   told to is reported as that.
+- **A model's words are spoken only when no action can follow them.** Since 2026-12-30. Models often announce an action before they take it,
+  and spoken words can't be taken back. So nothing is said while a response still streams, though that would be sooner. A quiet
+  sound fills the wait instead.
+- **Names go only to a recognizer on the phone.** An installed recognition service gets none, though it would hear them better: a list of
+  someone's apps and places is not worth that. Its guesses are compared with the names on the phone.
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;

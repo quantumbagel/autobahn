@@ -86,6 +86,20 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
 something new, `PhoneCalls.going` for a call. An app that is on screen isn't said again. `ui/EdgePage.kt` is the page that comes out of the
 edge, for notifications and for Talk.
 
+## Saying something unasked (`banners/`)
+
+`SpokenMessages.announcer` says a sentence that nobody asked for just then, as a timer will. No feature uses it yet. Settings, Developer in a
+debug build has two buttons to hear it.
+
+- **What it gets:** a sentence, a sound before it, and an `Urgency`: `PASSING` is dropped after 20 s of waiting, `DUE` after 30 minutes.
+- **It waits** while Talk listens, works or speaks, while a message is read or answered, and while the phone rings or a call goes on. It
+  interrupts none of them and never opens a microphone.
+- **It lowers music,** and is heard in the car while a car display runs, else on the phone, in a voice that works offline.
+- **Pressing Talk ends it** for good. After a call it starts again.
+- `say` returns how it ended, so that a feature can show what wasn't heard.
+
+It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who may, and `TalkSounds` plays the sound.
+
 ## Opening a notification (`banners/`)
 
 - Open uses the notification's own activity link, which must come from the same app and the same user. Android 10 and 11

@@ -99,6 +99,8 @@ data class AssistantSettingsUiState(
     /** Why the saved provider last failed its test. Unlike [testResult] it outlives leaving the page, until something changes. */
     val lastTestFailure: ConnectionTestResult? = null,
     val voices: List<String> = emptyList(),
+    /** What the phone's speech recognition offers, as language tags. Read when the Voice page opens; null: not asked yet. */
+    val speechLanguages: List<String>? = null,
     val recognition: RecognitionMode = RecognitionMode.UNAVAILABLE,
     val apps: List<AppCapabilities> = emptyList(),
     val mediaAccess: SpecialAccessState = SpecialAccessState(),
@@ -160,6 +162,9 @@ sealed interface SettingsIntent {
     data class SetLiveFollowUps(val on: Boolean) : SettingsIntent
     data class SetLiveResearchAnswers(val on: Boolean) : SettingsIntent
     data class SetSounds(val on: Boolean) : SettingsIntent
+
+    /** Null: the phone's language. */
+    data class SetSpeechLanguage(val tag: String?) : SettingsIntent
 
     data class SetStreaming(val on: Boolean) : SettingsIntent
 
@@ -239,6 +244,8 @@ class SettingsController(
     private val apps: () -> List<AppCapabilities>,
     private val permissions: () -> AppPermissions?,
     private val voices: () -> List<String> = { emptyList() },
+    /** Null while nobody may ask. */
+    private val languages: suspend () -> List<String>? = { null },
     private val recognition: () -> RecognitionMode = { RecognitionMode.UNAVAILABLE },
     private val onChanged: (AssistantSettings) -> Unit = {},
     private val checkTools: (suspend () -> ToolCheck)? = null,
@@ -301,6 +308,10 @@ class SettingsController(
                     snapshot(opened)
                 }
                 if (intent.page == SettingsPage.APPS) refreshApps()
+                if (intent.page == SettingsPage.VOICE) scope.launch {
+                    val offered = languages()
+                    mutable.update { it.copy(speechLanguages = offered) }
+                }
             }
 
             is SettingsIntent.SetSearchMode -> change {
@@ -331,6 +342,9 @@ class SettingsController(
             }
 
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
+            is SettingsIntent.SetSpeechLanguage -> if (intent.tag == null || intent.tag in state.value.speechLanguages.orEmpty()) {
+                change { it.copy(speechLanguage = intent.tag) }
+            }
             is SettingsIntent.SetLiveResearchAnswers -> change { it.copy(liveResearchAnswers = intent.on) }
 
             is SettingsIntent.SetLiveFollowUps -> change { it.copy(liveFollowUps = intent.on) }

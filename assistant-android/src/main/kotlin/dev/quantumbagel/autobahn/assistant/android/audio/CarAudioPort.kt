@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Linear PCM, little-endian, signed 16-bit unless [bitsPerSample] says otherwise. */
-data class PcmFormat(val sampleRate: Int, val channels: Int, val bitsPerSample: Int = 16)
+data class PcmFormat(val sampleRate: Int, val channels: Int, val bitsPerSample: Int = 16) {
+    /** Of one sample on every channel. */
+    val frameBytes: Int get() = channels * bitsPerSample / 8
+    val bytesPerSecond: Int get() = sampleRate * frameBytes
+}
 
 /** Where reply audio goes (the car module's audio channel). */
 interface PcmSink {
@@ -71,6 +76,9 @@ sealed interface PcmChunk {
     data class Format(val format: PcmFormat) : PcmChunk
 
     class Data(val bytes: ByteArray) : PcmChunk
+
+    /** What came before this says the text up to its character [upTo], the end of a sentence. */
+    data class Said(val upTo: Int) : PcmChunk
 }
 
 /**
@@ -87,7 +95,8 @@ sealed interface PcmChunk {
  * listens and is lowered while a reply plays, and a call that takes the audio ends the capture or the reply (a call in
  * progress refuses it). [sounds] go out through the same [CarAudioSeam.replies]: a reply waits for a sound still playing
  * to stop, and a sound for a reply being stopped, so neither ends up in the other. A reply counts as finished when the
- * car has played it, not when it was handed over.
+ * car has played it, not when it was handed over. So does each sentence of it: the car takes the sound faster than it plays it and
+ * doesn't say how far it is, so that is worked out from the length of the sound ([now]).
  */
 class CarAudioPort(
     private val seam: CarAudioSeam,
@@ -98,9 +107,12 @@ class CarAudioPort(
     private val poster: Poster,
     focus: AudioFocus? = null,
     private val sounds: TalkSounds = TalkSounds.NONE,
+    /** Milliseconds that never go back. */
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ManagedAudioPort {
     override var events: (AudioEvent) -> Unit = {}
     private val held = focus?.let { FocusHold(it) { releaseFailures++ } }
+    private val waiting = WaitingSound(sounds, held)
     private val problemFlow = MutableStateFlow<AudioProblem?>(null)
     override val problem: StateFlow<AudioProblem?> = problemFlow.asStateFlow()
 
@@ -172,6 +184,7 @@ class CarAudioPort(
             return
         }
         armed = false
+        waiting.again()
         val t = ++token
         if (held?.take(FocusPurpose.CAPTURE) { onFocusLost(r, t) } == false) {
             problemFlow.value = AudioProblem.FOCUS_DENIED
@@ -212,7 +225,10 @@ class CarAudioPort(
 
             override fun onSpeechBegin() = deliver(t) { AudioEvent.SpeechStarted }
 
-            override fun onResult(text: String) = deliver(t) { heard(r); AudioEvent.SpeechEnded(text) }
+            override fun onHearing(words: String) = deliver(t) { AudioEvent.Hearing(words) }
+
+            override fun onResult(text: String, others: List<String>) =
+                deliver(t) { heard(r); AudioEvent.SpeechEnded(text, others) }
 
             override fun onNoSpeech() = deliver(t) { heard(r); AudioEvent.SpeechEnded("") }
 
@@ -254,25 +270,38 @@ class CarAudioPort(
         speaking = true
         val before = speech
         speech = scope.launch {
-            var began = false
+            var format: PcmFormat? = null
+            var playedAt = 0L
+            val sentences = ArrayList<Job>()
             try {
                 before?.join()
                 sounds.quiet()
                 s.synthesize(text, voice).collect { chunk ->
                     when (chunk) {
-                        is PcmChunk.Format -> if (!began) {
+                        is PcmChunk.Format -> if (format == null) {
                             seam.replies.begin(chunk.format)
-                            began = true
+                            format = chunk.format
                         }
 
-                        is PcmChunk.Data -> if (began) seam.replies.write(chunk.bytes)
+                        is PcmChunk.Data -> format?.let { f ->
+                            playedAt = maxOf(playedAt, now()) + chunk.bytes.size * 1_000L / f.bytesPerSecond
+                            seam.replies.write(chunk.bytes)
+                        }
+
+                        is PcmChunk.Said -> if (format != null) sentences += launch {
+                            delay(playedAt - now())
+                            poster.post { if (t == speechToken && speaking) events(AudioEvent.Heard(chunk.upTo)) }
+                        }
                     }
                 }
-                if (began) seam.replies.drain()
+                if (format != null) seam.replies.drain()
+                // The car has played it all.
+                sentences.forEach { it.join() }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // The car could not play it, or stopped it.
+                sentences.forEach { it.cancel() }
             } finally {
                 poster.post {
                     if (t == speechToken && speaking) {
@@ -285,7 +314,16 @@ class CarAudioPort(
         }
     }
 
+    override val fillsWaits: Boolean get() = !closed && waiting.wanted
+
+    override fun startWaiting() {
+        if (!closed && !capturing && !speaking) waiting.start(poster, after = speech)
+    }
+
+    override fun stopWaiting() = waiting.stop()
+
     override fun stopSpeaking() {
+        waiting.stop()
         speechToken++
         val was = speaking
         speaking = false
@@ -306,6 +344,7 @@ class CarAudioPort(
 
     private fun onSpeechFocusLost(t: Long) = poster.post {
         if (t != speechToken || !speaking) return@post
+        waiting.taken()
         stopSpeaking()
         events(AudioEvent.PlaybackFinished)
     }
@@ -406,6 +445,12 @@ class RoutedAudioPort(
     override fun speak(text: String, voice: String?) = active.speak(text, voice)
 
     override fun stopSpeaking() = active.stopSpeaking()
+
+    override val fillsWaits: Boolean get() = active.fillsWaits
+
+    override fun startWaiting() = active.startWaiting()
+
+    override fun stopWaiting() = active.stopWaiting()
 
     override fun onPermissionRevoked() {
         phone.onPermissionRevoked()

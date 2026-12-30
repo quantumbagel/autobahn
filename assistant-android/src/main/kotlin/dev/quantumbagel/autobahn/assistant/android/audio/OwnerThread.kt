@@ -71,13 +71,13 @@ class OwnerThreadSpeechOutput(
 
     override fun voices(): List<String> = inner.voices()
 
-    override fun speak(text: String, voice: String?, onDone: () -> Unit) {
+    override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) {
         val at = stops.get()
         owner.post {
             // Stopped before it began: never spoken, and its end is still reported (the port drops it by token).
             if (stops.get() != at) return@post onDone()
             // A reply that cannot start must still end, or the indicator would stay on "speaking".
-            if (!guard("speak") { inner.speak(text, voice, onDone) }) onDone()
+            if (!guard("speak") { inner.speak(text, voice, onHeard, onDone) }) onDone()
         }
     }
 

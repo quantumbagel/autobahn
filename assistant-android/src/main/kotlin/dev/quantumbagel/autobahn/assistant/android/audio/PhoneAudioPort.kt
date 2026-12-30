@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * by checking [captureClosed]. [releaseFailures] counts the steps that threw.
  *
  * [sounds] frame a capture: one before the recognizer starts, so that it does not hear it, and one when it is closed or
- * failed. Nothing sounds when a call or another app took the audio.
+ * failed. Another repeats while there is nothing to say yet. Nothing sounds when a call or another app took the audio.
  */
 class PhoneAudioPort(
     private val input: SpeechInput,
@@ -54,6 +54,7 @@ class PhoneAudioPort(
     private var captureToken = 0L
     private var speechToken = 0L
     private val held = FocusHold(focus) { releaseFailures++ }
+    private val waiting = WaitingSound(sounds, held)
 
     /** The recognizer was started for this capture; before that the opening sound plays. */
     private var listening = false
@@ -103,6 +104,7 @@ class PhoneAudioPort(
             return
         }
         armed = false
+        waiting.again()
         if (input.mode == RecognitionMode.UNAVAILABLE) {
             fail(AudioProblem.RECOGNIZER_UNAVAILABLE)
             post { AudioEvent.CaptureError("no speech recognizer") }
@@ -144,10 +146,12 @@ class PhoneAudioPort(
 
         override fun onSpeechBegin() = deliver(token) { AudioEvent.SpeechStarted }
 
-        override fun onResult(text: String) = deliver(token) {
+        override fun onHearing(words: String) = deliver(token) { AudioEvent.Hearing(words) }
+
+        override fun onResult(text: String, others: List<String>) = deliver(token) {
             endCapture()
             sounds.play(TalkSound.CLOSE)
-            AudioEvent.SpeechEnded(text)
+            AudioEvent.SpeechEnded(text, others)
         }
 
         override fun onNoSpeech() = deliver(token) {
@@ -189,11 +193,14 @@ class PhoneAudioPort(
         val token = ++speechToken
         if (!output.available || !held.take(FocusPurpose.SPEECH) { onSpeechFocusLost(token) }) {
             // The reply is on screen either way; the indicator must not stay on "speaking".
-            post { AudioEvent.PlaybackFinished }
+            poster.post { if (token == speechToken && !closed) events(AudioEvent.PlaybackFinished) }
             return
         }
         speaking = true
-        output.speak(text, voice) {
+        output.speak(
+            text, voice,
+            onHeard = { upTo -> poster.post { if (token == speechToken && speaking) events(AudioEvent.Heard(upTo)) } },
+        ) {
             poster.post {
                 if (token != speechToken || !speaking) return@post
                 speaking = false
@@ -203,7 +210,16 @@ class PhoneAudioPort(
         }
     }
 
+    override val fillsWaits: Boolean get() = !closed && waiting.wanted
+
+    override fun startWaiting() {
+        if (!closed && !capturing && !speaking) waiting.start(poster)
+    }
+
+    override fun stopWaiting() = waiting.stop()
+
     override fun stopSpeaking() {
+        waiting.stop()
         speechToken++
         val wasSpeaking = speaking
         speaking = false
@@ -262,6 +278,7 @@ class PhoneAudioPort(
 
     private fun onSpeechFocusLost(token: Long) = poster.post {
         if (token != speechToken || !speaking) return@post
+        waiting.taken()
         stopSpeaking()
         events(AudioEvent.PlaybackFinished)
     }

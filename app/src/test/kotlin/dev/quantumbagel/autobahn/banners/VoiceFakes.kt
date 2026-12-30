@@ -33,7 +33,7 @@ internal class FakeEngine(override val maxInputLength: Int = 4_000) : ChunkEngin
 
     override fun voices() = listOf("offline")
 
-    override fun speakChunk(text: String, voice: String?, first: Boolean, onDone: (Boolean) -> Unit): Boolean {
+    override fun speakChunk(text: String, voice: String?, first: Boolean, whole: String, onDone: (Boolean) -> Unit): Boolean {
         spoken += text
         done = onDone
         return true

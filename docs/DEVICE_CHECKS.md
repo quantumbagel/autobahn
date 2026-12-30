@@ -202,6 +202,7 @@ about the app: this test package has no microphone permission, on purpose.
    - While it speaks, `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one
      `reply-*.wav`; after it, none.
    - A reply over 4000 characters (ask for a long story) must play to the end.
+   - Ask for five sentences about anything. The first must start well before all of them could be made. Listen for a gap or a click between two.
    - With the radio on and music playing on the phone, both are lowered while it speaks and come back after it. The last
      word isn't cut off. The music pauses while Talk listens in the car.
    - Call the phone while Talk listens: Talk stops.
@@ -240,7 +241,20 @@ about the app: this test package has no microphone permission, on purpose.
 12. **Speech detection.** Get agreement from everyone whose voice will be picked up before you start: Gemini Live sends
     microphone audio to Google. Cover quiet, road noise, a change in noise, pauses inside names and a passenger talking,
     in Gemini Live and with Android speech in the car. Record false starts and cut-off words.
-13. **Live cost and time.** Set a spending limit first, then see
+13. **What Talk sounds like.** On the phone, then with a car or head unit. Repeat 1 and 2 with music playing.
+    1. Ask something that takes a few seconds, such as a search. After 1.5 s a soft note repeats every 2 s, and ends as the reply starts. The
+       music gets quieter once, not with every note.
+    2. Have it do something in an app. It says "This takes a moment." once, then nothing for 30 s. Stop must silence it at once.
+    3. Say "play" and a song's name. The note must be gone when the music starts.
+    4. Press Talk in the second sentence of a long reply, then say "go on". It should continue where it was cut off.
+    5. Turn **Talk sounds** off and repeat step 1. Expect silence.
+14. **Words and names.** Speak a long sentence and watch Talk's page: it comes out with your words, slanted, and goes back in when you are done.
+    Does that disturb? Ask to open an app with an unusual name five times, once with it already open. Then choose another language
+    under **Language you speak** and ask in it, on the phone and in the car.
+15. **Said unasked.** In a debug build, Settings, Developer, **Say something unasked**. Press **However late**, and within 5 seconds, one try each:
+    do nothing, start music, press Talk and speak, have a message read, call the phone. It must never talk into Talk or the call, and comes after them.
+    Press Talk while it speaks: it stops for good. Repeat the first two with a car or head unit.
+16. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
 
 ## Android without App windows

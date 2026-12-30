@@ -110,9 +110,10 @@ class MainQueue {
 private fun ending(listener: SpeechInputListener, end: () -> Unit) = object : SpeechInputListener {
     override fun onReady() = listener.onReady()
     override fun onSpeechBegin() = listener.onSpeechBegin()
-    override fun onResult(text: String) {
+    override fun onHearing(words: String) = listener.onHearing(words)
+    override fun onResult(text: String, others: List<String>) {
         end()
-        listener.onResult(text)
+        listener.onResult(text, others)
     }
 
     override fun onNoSpeech() {
@@ -169,11 +170,14 @@ class RecordingVoice : SpeechOutput {
 
     override fun voices(): List<String> = emptyList()
 
-    override fun speak(text: String, voice: String?, onDone: () -> Unit) {
+    override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) {
         if (failSpeak) throw IllegalStateException("the speech engine is gone")
         spoken += text
         speaking = true
-        completions += onDone
+        completions += {
+            onHeard(text.length)
+            onDone()
+        }
     }
 
     override fun stop() {
@@ -382,6 +386,7 @@ class TalkRig(
         ).also { carPorts += it }
 
         override fun voices(): List<String> = emptyList()
+        override suspend fun speechLanguages() = listOf("en-US", "de-DE")
         override fun packages(): PackageSource = object : PackageSource {
             override fun entries() = phone.packages
         }

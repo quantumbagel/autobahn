@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.OwnerThreadPcmRecognize
 import dev.quantumbagel.autobahn.assistant.android.audio.OwnerThreadSpeechInput
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
 import dev.quantumbagel.autobahn.assistant.android.audio.PipedPcmRecognizer
+import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.caughtUp
 import dev.quantumbagel.autobahn.assistant.voice.MicState
@@ -57,19 +58,23 @@ internal fun androidMessageEar(
     scope: CoroutineScope,
     projecting: () -> Boolean,
     sounds: () -> TalkSounds,
+    wanted: () -> SpeechPreferences,
     requester: () -> MicPermissionRequester?,
 ): MessageEar {
     val main = MainPoster()
     val here by lazy {
         OwnerThreadSpeechInput(
-            FallbackSpeechInput(AndroidSpeechInput(context, onDevice = true), AndroidSpeechInput(context, onDevice = false)),
+            FallbackSpeechInput(
+                AndroidSpeechInput(context, onDevice = true, wanted), AndroidSpeechInput(context, onDevice = false, wanted),
+                language = { wanted().language },
+            ),
             main,
         )
     }
     val supplied by lazy {
         val platform =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context) else null
-        OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope, main), main)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context, wanted) else null
+        OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope, main, language = { wanted().language }), main)
     }
 
     fun car(): Ear {

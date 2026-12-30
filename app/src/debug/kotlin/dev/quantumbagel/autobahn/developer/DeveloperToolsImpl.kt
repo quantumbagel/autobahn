@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.DeveloperTools
+import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -36,8 +37,10 @@ import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /** Simulated head unit (bench), simulated drive and display-profile forcing, for testing without a car. */
 class DeveloperToolsImpl(private val container: AppContainer, context: Context, val testTiles: TestTiles) : DeveloperTools {
@@ -99,6 +102,29 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
         BenchSection()
         ProfileSection()
         TestLayoutSection()
+        AnnouncerSection()
+    }
+
+    /** The only way to hear [dev.quantumbagel.autobahn.banners.Announcer] until something uses it. */
+    @Composable
+    private fun AnnouncerSection() {
+        var end by remember { mutableStateOf<String?>(null) }
+        val sentence = stringResource(R.string.dev_announce_sentence)
+        fun sayLater(urgency: Urgency) {
+            end = "..."
+            // Not the page's own scope: it is meant to be left while this waits.
+            container.scope.launch {
+                delay(ANNOUNCE_AFTER_MS)
+                end = container.spokenMessages.announcer.say(sentence, urgency).name.lowercase()
+            }
+        }
+        SectionTitle(stringResource(R.string.dev_announce_title))
+        Body(stringResource(R.string.dev_announce_detail), muted = true)
+        Buttons {
+            SecondaryButton(stringResource(R.string.dev_announce_passing), onClick = { sayLater(Urgency.PASSING) })
+            SecondaryButton(stringResource(R.string.dev_announce_due), onClick = { sayLater(Urgency.DUE) })
+        }
+        end?.let { Body(stringResource(R.string.dev_announce_end, it), muted = true) }
     }
 
     @Composable
@@ -262,5 +288,10 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
             horizontalArrangement = Arrangement.spacedBy(Dash.space2),
             verticalArrangement = Arrangement.spacedBy(Dash.space2),
         ) { content() }
+    }
+
+    private companion object {
+        /** Time to start music, press Talk or call the phone. */
+        const val ANNOUNCE_AFTER_MS = 5_000L
     }
 }

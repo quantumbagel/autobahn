@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.Poster
 import dev.quantumbagel.autobahn.assistant.android.audio.RoutedAudioPort
+import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedAppControl
@@ -97,11 +98,14 @@ import dev.quantumbagel.autobahn.core.arrange.SetMemory
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -120,6 +124,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What the app hands the assistant. Every lambda is read when needed, so the app can supply things that appear later
@@ -323,12 +328,24 @@ interface AssistantPlatform {
     /** As [bindPoster], for Talk's sounds: where they are played from and whether the person wants them now. */
     fun bindSounds(scope: CoroutineScope, on: () -> Boolean) = Unit
 
+    /** As [bindPoster], for the recognizers: what each is told as it starts to listen. */
+    fun bindSpeech(wanted: () -> SpeechPreferences) = Unit
+
+    /** The languages the phone's recognizers offer, as language tags. Empty: they don't say. */
+    suspend fun speechLanguages(): List<String> = emptyList()
+
     /** Talk's sounds on the phone, or through [car]. All of them are one owner: one sound at a time. */
     fun sounds(car: CarAudioSeam?): TalkSounds = TalkSounds.NONE
 }
 
 /** After Gemini could not be reached, Talk uses Android's recognizer at once for this long. */
 private const val WITHOUT_LIVE_MS = 60_000L
+
+/** The microphone doesn't wait longer than this for the names of the kept places. */
+private const val NAMES_MS = 300L
+
+/** A longer name isn't said in full. */
+private const val MAX_NAME = 40
 
 /** A press that found Gemini out of reach within this time goes on without it, instead of asking for another press. */
 private const val SAME_PRESS_MS = 5_000L
@@ -417,6 +434,8 @@ class AssistantRuntime internal constructor(
         apps = { catalog()?.capabilities().orEmpty() },
         permissions = { permissions },
         voices = { if (live != null) platform.voices() else emptyList() },
+        // Asking makes a recognizer, and there is none while the assistant is off.
+        languages = { if (live != null) platform.speechLanguages() else null },
         recognition = {
             live?.audio?.recognition ?: dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode.UNAVAILABLE
         },
@@ -438,6 +457,7 @@ class AssistantRuntime internal constructor(
     init {
         platform.bindPoster(confinedPoster)
         platform.bindSounds(this.scope) { store.state.value.sounds && !deps.ringing() }
+        platform.bindSpeech(::speechPreferences)
         confined {
             apply(store.state.value)
             store.dropDuplexKey(platform::removeDuplexKey)
@@ -450,6 +470,28 @@ class AssistantRuntime internal constructor(
      */
     fun sounds(): TalkSounds =
         if (deps.useCarAudio()) deps.carAudio()?.let(platform::sounds) ?: TalkSounds.NONE else platform.sounds(null)
+
+    /** The names Talk may hear next, as they were when its microphone was last asked for. */
+    @Volatile
+    private var names: List<String> = emptyList()
+
+    /** What a recognizer is told before it listens, for whatever else of the host's opens one too. Any thread. */
+    fun speechPreferences() = SpeechPreferences(store.state.value.speechLanguage, names)
+
+    /**
+     * What is open, saved layouts, kept places, and the apps in those layouts: what somebody arranged they also ask for. In that
+     * order, because the list is short. It stays on the phone ([SpeechPreferences.names]).
+     */
+    private suspend fun likelyNames(): List<String> {
+        val editor = deps.editor() ?: return emptyList()
+        val labels = catalogRef?.installed().orEmpty().associate { it.packageName to it.label }
+        fun apps(panes: List<Pane>) =
+            panes.mapNotNull { p -> (p.content as? PaneContent.App)?.let { labels[it.packageName] ?: it.label } }
+        val places = withTimeoutOrNull(NAMES_MS) { deps.savedPlaces?.list() }.orEmpty()
+        val all = apps(editor.live.openPanes) + editor.namedScreens + places.flatMap { listOf(it.name.substringBefore(',')) + it.also } +
+                apps(editor.namedScreenLayouts.flatMap { it.layout.panes })
+        return all.map { it.trim() }.filter { it.length in 2..MAX_NAME }.distinctBy { it.lowercase() }.take(SpeechPreferences.MOST_NAMES)
+    }
 
     fun onTalkIntent(intent: TalkIntent) = confined { talkIntent(intent) }
 
@@ -767,6 +809,14 @@ class AssistantRuntime internal constructor(
             whenFree = { open ->
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     deps.freeMicrophone()
+                    names = try {
+                        likelyNames()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Without them it still hears.
+                        emptyList()
+                    }
                     open()
                 }
             },

@@ -7,9 +7,15 @@ import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import kotlinx.coroutines.CancellationException
 import dev.quantumbagel.autobahn.assistant.metrics.Histogram
 import dev.quantumbagel.autobahn.core.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the visible microphone indicator shows. */
 enum class MicState {
@@ -48,9 +54,16 @@ sealed interface AudioEvent {
 
     data object SpeechStarted : AudioEvent
 
-    /** End of speech with the recognised words (from an on-device or provider recogniser). */
-    data class SpeechEnded(val transcript: String) : AudioEvent
+    /** What the recognizer takes the words for so far. It may still change its mind. No generated toString: nobody keeps it. */
+    class Hearing(val words: String) : AudioEvent
 
+    /** End of speech with the recognised words. [others] is what else it could have been, the likeliest first. */
+    data class SpeechEnded(val transcript: String, val others: List<String> = emptyList()) : AudioEvent
+
+    /** What [AudioPort.speak] was given has been heard up to its character [upTo], the end of a sentence. */
+    data class Heard(val upTo: Int) : AudioEvent
+
+    /** Nothing more of it is said. What was heard of it was told with [Heard] before. */
     data object PlaybackFinished : AudioEvent
 
     data class CaptureError(val reason: String) : AudioEvent
@@ -73,9 +86,21 @@ interface AudioPort {
     /** Asks the recogniser to finish the utterance now (Talk pressed while speaking). */
     fun finishUtterance()
 
+    /** Says [text] sentence by sentence, and reports each one that was heard with [AudioEvent.Heard]. */
     fun speak(text: String, voice: String?)
 
     fun stopSpeaking()
+
+    /**
+     * The person wants to hear that work goes on, and nobody else took the sound from [startWaiting] in this request. False
+     * while there is no such sound.
+     */
+    val fillsWaits: Boolean get() = false
+
+    /** A quiet sound that repeats until [stopWaiting]: work goes on, and there is nothing to say yet. */
+    fun startWaiting() = Unit
+
+    fun stopWaiting() = Unit
 }
 
 /**
@@ -88,9 +113,20 @@ interface AudioPort {
  * events there too; a port that throws while being released cannot leave this machine thinking capture is closed
  * when it is open, because the flags are cleared first and every release step runs.
  */
-class Microphone(private val audio: AudioPort, private val clock: Clock, private val metrics: AssistantMetrics) {
+class Microphone(
+    private val audio: AudioPort,
+    private val clock: Clock,
+    private val metrics: AssistantMetrics,
+    /** Where the wait for an answer is filled ([MicState.THINKING]); null: it is silent. */
+    private val scope: CoroutineScope? = null,
+) {
     private val mutable = MutableStateFlow(MicState.OFF)
     val state: StateFlow<MicState> = mutable.asStateFlow()
+
+    private val hearingNow = MutableStateFlow<String?>(null)
+
+    /** The words so far while the person speaks, to be shown and nothing else. Null as soon as the microphone closes. */
+    val hearing: StateFlow<String?> = hearingNow.asStateFlow()
 
     /** True while this machine has asked the port to capture and not yet closed it. */
     var captureOpen: Boolean = false
@@ -104,6 +140,24 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
 
     /** What plays is a question of the work in progress, not its reply. */
     private var asking = false
+
+    /** The work waits for the person's answer to a question. Until then nothing says that it goes on. */
+    private var questionOpen = false
+
+    /** The work in progress was asked for by voice, so the person listens for its answer. */
+    private var spokenRequest = false
+    private val long = MutableStateFlow(false)
+
+    /** A word was said in this request already. */
+    private var wordSaid = false
+    private var company: Job? = null
+
+    /** A short word that fills the wait plays, which isn't the reply. */
+    private var filling = false
+
+    /** The reply being said, and how much of it was heard. */
+    private var reply: String? = null
+    private var heard = 0
 
     /** The state after a capture ends without words, or with an answer. */
     private val resting: MicState get() = if (answering) MicState.THINKING else MicState.OFF
@@ -119,8 +173,14 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
     var speechEndedAtMs: Long? = null
         private set
 
-    /** Called with the words of a finished utterance; the session turns them into a speech turn. */
-    var onUtterance: (String) -> Unit = {}
+    /** Called with a finished utterance, the recognizer's first choice first; the session turns it into a speech turn. */
+    var onUtterance: (List<String>) -> Unit = {}
+
+    /** Called when a reply ended early, whoever ended it, with the reply and how many of its characters were heard. */
+    var onCutShort: (reply: String, heard: Int) -> Unit = { _, _ -> }
+
+    /** The voice for the short words that fill a wait. */
+    var voice: () -> String? = { null }
 
     /** Called with the words of an utterance that answers a waiting question ([talkForAnswer]). */
     var onAnswer: (String) -> Unit = {}
@@ -174,21 +234,30 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
     /** Says a question of the work in progress aloud; afterwards the work is waiting, as before. */
     fun ask(text: String, voice: String?) {
         if (state.value != MicState.THINKING) return
+        questionOpen = true
+        move(MicState.SPEAKING)
         speaking = true
         asking = true
-        mutable.value = MicState.SPEAKING
         audio.speak(text, voice)
     }
 
     /** The question was answered (or dropped) and the work goes on: stops asking and listening for the answer. */
     fun answered() {
+        questionOpen = false
         if (asking && state.value == MicState.SPEAKING) {
             stopSpeaking()
-            mutable.value = MicState.THINKING
+            move(MicState.THINKING)
         } else if (answering) {
             if (state.value != MicState.THINKING) release(MicState.THINKING)
             answering = false
         }
+        // Also after an answer by touch, once the question had been read out.
+        if (state.value == MicState.THINKING) move(MicState.THINKING)
+    }
+
+    /** What the work in progress does now is known to take long. */
+    fun takesLong() {
+        long.value = true
     }
 
     fun onAudio(event: AudioEvent) {
@@ -209,30 +278,38 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
                 !captureAllowed() -> release(resting)
                 state.value == MicState.REQUESTING -> {
                     metrics.record(Histogram.TALK_TO_MIC_MS, clock.nowMillis() - talkAtMs)
-                    mutable.value = MicState.LISTENING
+                    move(MicState.LISTENING)
                 }
             }
 
-            AudioEvent.SpeechStarted -> if (state.value == MicState.LISTENING) mutable.value = MicState.HEARING_SPEECH
-            is AudioEvent.SpeechEnded -> if (state.value == MicState.LISTENING || state.value == MicState.HEARING_SPEECH) {
+            AudioEvent.SpeechStarted -> if (state.value == MicState.LISTENING) move(MicState.HEARING_SPEECH)
+            is AudioEvent.Hearing -> if (capturing(state.value) && event.words.isNotBlank()) hearingNow.value = event.words
+            is AudioEvent.SpeechEnded -> if (capturing(state.value)) {
                 closeCapture()
                 if (event.transcript.isBlank()) {
-                    mutable.value = resting
+                    move(resting)
                 } else if (answering) {
-                    mutable.value = MicState.THINKING
+                    move(MicState.THINKING)
                     onAnswer(event.transcript)
                 } else {
                     speechEndedAtMs = clock.nowMillis()
-                    mutable.value = MicState.THINKING
-                    onUtterance(event.transcript)
+                    spokenRequest = true
+                    questionOpen = false
+                    long.value = false
+                    wordSaid = false
+                    move(MicState.THINKING)
+                    onUtterance(listOf(event.transcript) + event.others)
                 }
             }
 
+            is AudioEvent.Heard -> if (reply != null) heard = maxOf(heard, event.upTo)
+
             AudioEvent.PlaybackFinished -> if (state.value == MicState.SPEAKING) {
                 speaking = false
-                mutable.value = if (asking) MicState.THINKING else MicState.OFF
+                move(if (asking) MicState.THINKING else MicState.OFF)
                 asking = false
-            }
+                replyOver()
+            } else filling = false
 
             is AudioEvent.CaptureError -> release(MicState.ERROR)
             AudioEvent.PermissionLost -> {
@@ -245,19 +322,24 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
 
     /** A typed turn or the session started thinking about something. Capture is not touched. */
     fun thinking() {
+        spokenRequest = false
+        endCompany()
         if (state.value == MicState.SPEAKING) stopSpeaking()
-        if (state.value == MicState.OFF || state.value == MicState.SPEAKING) mutable.value = MicState.THINKING
+        if (state.value == MicState.OFF || state.value == MicState.SPEAKING) move(MicState.THINKING)
     }
 
     /** The reply is ready. Speaks it if the turn came from speech, otherwise goes back to off. */
     fun reply(text: String, voice: String?, speak: Boolean) {
         if (state.value != MicState.THINKING) return
+        questionOpen = false
         if (speak && text.isNotBlank()) {
+            move(MicState.SPEAKING)
             speaking = true
-            mutable.value = MicState.SPEAKING
+            reply = text
+            heard = 0
             audio.speak(text, voice)
         } else {
-            mutable.value = MicState.OFF
+            move(MicState.OFF)
         }
     }
 
@@ -265,7 +347,7 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
     fun interruptReply() {
         if (state.value == MicState.SPEAKING) {
             stopSpeaking()
-            mutable.value = MicState.OFF
+            move(MicState.OFF)
         }
     }
 
@@ -284,9 +366,7 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
      * A turn that is already being worked on, and its spoken reply, are left alone; nothing reopens by itself.
      */
     fun releaseCapture() {
-        if (state.value == MicState.REQUESTING || state.value == MicState.LISTENING || state.value == MicState.HEARING_SPEECH) {
-            release(resting)
-        }
+        if (state.value == MicState.REQUESTING || capturing(state.value)) release(resting)
     }
 
     fun setPolicyMuted(muted: Boolean) {
@@ -295,13 +375,57 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
             release(MicState.MUTED_BY_POLICY)
             if (wasActive) onInterrupt(CancelCause.STOP)
         } else if (state.value == MicState.MUTED_BY_POLICY) {
-            mutable.value = MicState.OFF
+            move(MicState.OFF)
+        }
+    }
+
+    private fun capturing(s: MicState) = s == MicState.LISTENING || s == MicState.HEARING_SPEECH
+
+    private fun move(to: MicState) {
+        mutable.value = to
+        if (!capturing(to)) hearingNow.value = null
+        if (to != MicState.THINKING) endCompany()
+        else if (spokenRequest && !questionOpen && company == null) company = scope?.launch { fillTheWait() }
+    }
+
+    /**
+     * A person who looks at the road can't tell work from a fault. After [SILENT_MS] a quiet sound repeats. Instead of it a
+     * short word comes when that has gone on for [SOUND_MS], or at once where the work is known to be long, and again every
+     * [WORD_EVERY_MS]. Between the words it is silent: music isn't held down for minutes.
+     */
+    private suspend fun fillTheWait() {
+        delay(SILENT_MS)
+        if (!audio.fillsWaits) return
+        if (!long.value || wordSaid) {
+            audio.startWaiting()
+            withTimeoutOrNull(SOUND_MS) { long.first { it && !wordSaid } }
+            audio.stopWaiting()
+        }
+        while (audio.fillsWaits) {
+            filling = true
+            audio.speak(if (long.value && !wordSaid) TAKES_LONG else STILL_WORKING, voice())
+            wordSaid = true
+            delay(WORD_EVERY_MS)
+        }
+    }
+
+    private fun endCompany() {
+        val going = company ?: return
+        company = null
+        going.cancel()
+        try {
+            audio.stopWaiting()
+        } finally {
+            if (filling) {
+                filling = false
+                audio.stopSpeaking()
+            }
         }
     }
 
     private fun startRequest() {
         talkAtMs = clock.nowMillis()
-        mutable.value = MicState.REQUESTING
+        move(MicState.REQUESTING)
         audio.requestPermission()
     }
 
@@ -315,8 +439,9 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
         val requested = state.value == MicState.REQUESTING
         guarded { closeCapture(abandonRequest = requested) }
         guarded { stopSpeaking() }
+        guarded { endCompany() }
         if (to != MicState.THINKING) answering = false
-        mutable.value = to
+        move(to)
         check(!captureOpen && !speaking) { "the microphone must be closed after a release" }
     }
 
@@ -341,7 +466,25 @@ class Microphone(private val audio: AudioPort, private val clock: Clock, private
         asking = false
         if (speaking) {
             speaking = false
-            audio.stopSpeaking()
+            try {
+                audio.stopSpeaking()
+            } finally {
+                replyOver()
+            }
         }
+    }
+
+    private fun replyOver() {
+        val said = reply ?: return
+        reply = null
+        if (heard < said.trimEnd().length) onCutShort(said, heard)
+    }
+
+    companion object {
+        const val SILENT_MS: Long = 1_500
+        const val SOUND_MS: Long = 9_000
+        const val WORD_EVERY_MS: Long = 30_000
+        internal const val TAKES_LONG = "This takes a moment."
+        internal const val STILL_WORKING = "Still working on it."
     }
 }

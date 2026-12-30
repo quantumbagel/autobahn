@@ -350,6 +350,10 @@ same audio from its beginning, and Talk says that your phone's speech service he
 that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is
 refused, and it is released.
 
+**Names for the recognizer.** On Android 13 and later, the phone's own on-device recognizer is told up to 50 names you may say: your open apps,
+saved layouts and saved places, and the apps in those layouts. An installed recognition service never gets them, because it may use its own
+servers. The words Talk shows while you speak are neither stored nor sent.
+
 **Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
 Separate local microphone checks discarded all samples. Only Gemini has been used live. The other task providers and the
 search and places endpoints remain unverified.

@@ -2,5 +2,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="assistant_talk_sounds">Talk sounds</string>
-    <string name="assistant_talk_sounds_detail">Play a short sound when Talk or a spoken message reply starts listening, stops or fails. In the car, sounds use the car\'s speakers.</string>
+    <string name="assistant_talk_sounds_detail">Play a short sound when Talk or a spoken message reply starts listening, stops or fails, and while the assistant works on an answer. If that takes long, it says so. In the car, sounds use the car\'s speakers.</string>
+    <string name="assistant_speech_language">Language you speak</string>
+    <string name="assistant_speech_language_phone">Your phone\'s language</string>
+    <string name="assistant_speech_language_detail">Talk listens for this language. The assistant answers in the language you used.</string>
+    <string name="assistant_speech_language_none">Your phone\'s speech recognition doesn\'t say which languages it knows.</string>
+    <string name="assistant_speech_language_off">Turn on the assistant to see more languages.</string>
+    <string name="assistant_hearing">%1$s…</string>
+    <string name="assistant_hearing_described">Hearing so far: %1$s</string>
 </resources>

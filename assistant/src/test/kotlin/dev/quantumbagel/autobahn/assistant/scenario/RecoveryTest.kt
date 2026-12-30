@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.examples.SendNoteTool
+import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
@@ -100,6 +101,141 @@ class RecoveryTest {
         r.session.mic!!.onAudio(AudioEvent.PermissionGranted) // late answer to the barge-in request
         assertFalse(r.audio.captureOpen)
         assertEquals(MicState.OFF, r.session.mic!!.state.value)
+    }
+
+    private fun AssistantRig.hears(words: String, vararg others: String) {
+        session.talk()
+        session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        session.mic!!.onAudio(AudioEvent.SpeechStarted)
+        session.mic!!.onAudio(AudioEvent.SpeechEnded(words, others.toList()))
+    }
+
+    @Test
+    fun aReplyThatIsCutOffIsKeptWithHowFarItWasHeard() = runTest {
+        val answer = "Chlorophyll breaks down in autumn. Then the red and yellow show. It has to do with sugar."
+        val provider = ScriptedProvider(listOf(say(answer), say(answer), say("Because of the sugar.")))
+        val r = rig(provider = provider)
+        val mic = r.session.mic!!
+        fun last() = (r.session.messages.last() as ModelMessage.Assistant).text
+
+        // To its end: kept as it is.
+        r.hears("why do leaves turn red")
+        settle(1_000)
+        mic.onAudio(AudioEvent.Heard(answer.length))
+        mic.onAudio(AudioEvent.PlaybackFinished)
+        assertEquals(answer, last())
+
+        // Talk pressed in the second sentence.
+        r.hears("say that again")
+        settle(1_000)
+        mic.onAudio(AudioEvent.Heard(answer.indexOf(" Then")))
+        r.session.talk()
+        assertFalse(r.audio.speaking)
+        assertEquals(
+            "Chlorophyll breaks down in autumn. " +
+                    "(Cut off here. The rest was only on the screen: Then the red and yellow show. It has to do with sugar.)",
+            last(),
+        )
+        mic.onAudio(AudioEvent.PermissionGranted)
+        mic.onAudio(AudioEvent.CaptureStarted)
+        mic.onAudio(AudioEvent.SpeechEnded("go on"))
+        settle(1_000)
+        assertTrue(provider.requests.last().messages.any { it is ModelMessage.Assistant && "(Cut off here." in it.text })
+    }
+
+    @Test
+    fun whatAModelSaysBesideACallIsNotHeardBeforeTheCallIsOver() = runTest {
+        val claim = Move.Say("I looked it up. All is well.")
+        val slow = SlowTool()
+        val provider = ScriptedProvider(listOf(step(claim, call("slow_lookup", "q" to "x")), step(claim, Move.Hang)))
+        val r = rig(provider = provider, extraTools = listOf(slow))
+        r.hears("look it up")
+        settle(5_000)
+        assertTrue(r.session.busy)
+        assertTrue("it is still running", r.audio.spoken.isEmpty())
+        slow.gate.complete(Unit)
+        settle(5_000)
+        assertTrue("another call can follow the words so far", r.audio.spoken.isEmpty())
+        r.session.stop()
+        assertTrue("and what was dropped was never heard", r.audio.spoken.isEmpty())
+    }
+
+    @Test
+    fun aLongWaitIsFilledUntilThereIsSomethingToSayAndNeverWhileThePersonIsAsked() = runTest {
+        val inspect = step(call("app_action", "op" to "inspect", "app" to "Tunes"))
+        val provider = ScriptedProvider(listOf(step(Move.Hang), step(Move.Hang), inspect, step(Move.Hang)))
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.audio.fillsWaits = true
+
+        r.hears("find a charger")
+        settle(1_400)
+        assertFalse("a quick answer needs no sound", r.audio.waiting)
+        settle(200)
+        assertTrue(r.audio.waiting)
+        settle(9_000)
+        assertFalse("the word is there instead of the sound", r.audio.waiting)
+        assertEquals(listOf("Still working on it."), r.audio.spoken)
+        assertEquals("a word is no reply", MicState.THINKING, r.session.mic!!.state.value)
+        settle(30_000)
+        assertEquals(2, r.audio.spoken.size)
+        r.session.stop()
+        assertFalse("Stop is at once", r.audio.speaking)
+        settle(60_000)
+        assertEquals(2, r.audio.spoken.size)
+
+        // Pressing Talk ends the sound too.
+        r.hears("find a charger")
+        settle(2_000)
+        assertTrue(r.audio.waiting)
+        r.session.talk()
+        assertFalse(r.audio.waiting)
+        r.session.stop()
+
+        // The person has to answer: that isn't work. Then an app is operated, which takes long.
+        r.audio.spoken.clear()
+        r.confirmations.hold = true
+        r.hears("what is in my library in Tunes")
+        settle(1_000)
+        assertEquals(1, r.audio.spoken.size)
+        r.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+        settle(20_000)
+        assertFalse(r.audio.waiting)
+        assertEquals("only the question", 1, r.audio.spoken.size)
+        r.session.answer("yes")
+        settle(1_600)
+        assertEquals("This takes a moment.", r.audio.spoken.last())
+
+        // The setting is off: silence, as before.
+        r.session.stop()
+        r.audio.spoken.clear()
+        r.audio.fillsWaits = false
+        provider.enqueue(step(Move.Hang))
+        r.hears("find a charger")
+        settle(50_000)
+        assertFalse(r.audio.waiting)
+        assertTrue(r.audio.spoken.isEmpty())
+    }
+
+    @Test
+    fun wordsAreShownWhileTheyAreHeardAndUsedForNothing() = runTest {
+        val provider = ScriptedProvider(listOf(say("Yes.")))
+        val r = rig(provider = provider)
+        val mic = r.session.mic!!
+        mic.onAudio(AudioEvent.Hearing("too early"))
+        assertNull(mic.hearing.value)
+        r.session.talk()
+        mic.onAudio(AudioEvent.PermissionGranted)
+        mic.onAudio(AudioEvent.CaptureStarted)
+        mic.onAudio(AudioEvent.Hearing("close every"))
+        assertEquals("close every", mic.hearing.value)
+        r.session.stop()
+        assertNull(mic.hearing.value)
+        mic.onAudio(AudioEvent.Hearing("close every window"))
+        assertNull("late", mic.hearing.value)
+        settle()
+        assertTrue(provider.requests.isEmpty())
+        assertTrue(r.session.messages.isEmpty())
     }
 
     @Test

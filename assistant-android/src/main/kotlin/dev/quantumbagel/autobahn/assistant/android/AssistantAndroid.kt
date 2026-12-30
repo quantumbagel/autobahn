@@ -36,8 +36,10 @@ import dev.quantumbagel.autobahn.assistant.android.audio.PipedPcmRecognizer
 import dev.quantumbagel.autobahn.assistant.android.audio.Poster
 import dev.quantumbagel.autobahn.assistant.android.audio.RouteSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.SoundOrder
+import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.assistant.android.audio.androidLivePcm
+import dev.quantumbagel.autobahn.assistant.android.audio.recognizerLanguages
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
@@ -121,6 +123,14 @@ class AndroidAssistantPlatform(
         soundsOn = on
     }
 
+    private var speechWanted: () -> SpeechPreferences = { SpeechPreferences.NONE }
+
+    override fun bindSpeech(wanted: () -> SpeechPreferences) {
+        speechWanted = wanted
+    }
+
+    override suspend fun speechLanguages(): List<String> = recognizerLanguages(context)
+
     private val soundOrder = SoundOrder()
 
     /** On the route a reply takes: the car's channel, or this phone's own output. */
@@ -161,8 +171,9 @@ class AndroidAssistantPlatform(
         return PhoneAudioPort(
             OwnerThreadSpeechInput(
                 FallbackSpeechInput(
-                    AndroidSpeechInput(context, onDevice = true),
-                    AndroidSpeechInput(context, onDevice = false)
+                    AndroidSpeechInput(context, onDevice = true) { speechWanted() },
+                    AndroidSpeechInput(context, onDevice = false) { speechWanted() },
+                    language = { speechWanted().language },
                 ),
                 main,
             ),
@@ -182,13 +193,13 @@ class AndroidAssistantPlatform(
         val output = speech ?: AndroidSpeechOutput(context, poster).also { speech = it }
         // Supplied audio exists from Android 13 (API 33); below it the recognizer says so and Talk fails plainly.
         val supplied =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context) else null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context) { speechWanted() } else null
         // Reply files live in the app's own cache only, and are deleted after each reply.
         val synthesizer =
             FileSynthesizer(output, { File(context.cacheDir, "assistant-tts") }).also { it.clearLeftovers() }
         return CarAudioPort(
             seam,
-            OwnerThreadPcmRecognizer(PipedPcmRecognizer(supplied, scope, main), main),
+            OwnerThreadPcmRecognizer(PipedPcmRecognizer(supplied, scope, main, language = { speechWanted().language }), main),
             synthesizer,
             AndroidMicPermission(context, permission),
             scope,

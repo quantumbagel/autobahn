@@ -21,7 +21,8 @@ are grouped by benchmark, corpus, provider and timeline.
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits`, `LifecycleAware` | The conversation: history, tool loop, Stop/End/disconnect, generations, dropping late results. |
 | `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history. |
 | `session` | `ToolScope` | [Which tools a request declares](#which-tools-a-request-declares). |
-| `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. |
+| `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. [What is heard](#what-is-heard-of-a-turn) goes through it. |
+| `voice` | `Guesses` | Which of the recognizer's guesses counts, by the names of what is here. |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Card`, `Assessment`, `RefKind` | The tool contract, structured results and what they look like. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", "on the car", taps. |
@@ -426,6 +427,32 @@ writes after that point doesn't enter the history. A model can claim that it did
 in every language. `Refusals` writes the reply instead: what wasn't done, then what each other call did or found (`Tool.told`).
 "What's on my list, and search the web for…" with search off gives the list and says that search is off. The price: what the model
 knew without a tool isn't said in such a turn.
+
+## What is heard of a turn
+
+**Words wait until no tool call can follow them.** A model may write "I've opened Maps" and call the tool after it. In the benchmark of
+2026-12-30 words came before the effect in about half of the runs that changed something. No word is said while a response streams, because
+only its end shows that it makes no call. So speech starts when a response ends without one: a direct answer, or the last round of a turn.
+From there it goes sentence by sentence. The screen shows words as they stream, because it can take them back.
+
+**The history has what was heard.** `AudioPort.speak` reports each sentence with `AudioEvent.Heard`. If a reply ends early (Talk, Stop, a call),
+its message says where, and that the rest was only on the screen. So the model can go on from there.
+
+**A wait is filled** after a spoken request, if the person wants Talk's sounds (`AudioPort.fillsWaits`):
+
+| When | What |
+| --- | --- |
+| 1.5 s without anything to say | a quiet sound that repeats |
+| 9 s later, or at once when an app is operated | a short word instead of the sound, and again every 30 s |
+| a question waits for the person | nothing: that isn't work |
+| the reply, a question, Talk, Stop, a call, music that starts | it ends at once |
+
+**While the person speaks,** `Microphone.hearing` has the words so far. Show them, and do nothing else with them. They are gone when the
+microphone closes.
+
+**Names.** Recognizers hear names worst. `Guesses` takes another of their guesses only if it differs in one stretch of words, that stretch
+names nothing here in the first guess and exactly one app, layout or kept place in the other, and no other guess names something else.
+Otherwise the first guess stays. It also stays where a name is given ("save this as…").
 
 ## Lifecycle
 

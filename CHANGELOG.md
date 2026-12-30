@@ -28,6 +28,14 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Talk in the car was reworked, because it could end without your words. You can pause for a second in the middle of a request. If your phone's
   own recognizer lacks your language, its speech service takes over. Needs Android 13. Not yet tried in a car.
 - Talk never listens without an end. If it took too long, it says so, and nothing is done.
+- In the car, a reply starts after its first sentence is ready, not after all of it.
+- While the assistant works on something you said, you hear a quiet sound, and after a while a short word. Turn it off with **Talk sounds** in
+  Settings, Assistant, Voice.
+- Talk shows your words while you speak, on the phone and in the car.
+- Talk listens for the names of your open apps, saved layouts and places. If it isn't sure what it heard, it takes the guess that is one of
+  them. Only a recognizer on your phone gets that list.
+- Choose the language you speak in Settings, Assistant, Voice, if it isn't your phone's.
+- Interrupt a reply, and the assistant knows how far you heard it. "Go on" goes on from there.
 - **Use apps in the car while your phone is locked,** if you allow it. Autobahn asks once, when you set up your car, and there is a switch
   in Settings, Car display. Your phone stays locked. Unlock it once each time you connect; after that maps, music and your other apps
   go on in the car, also with the phone's screen off. Anyone in the car can use them, too. Needs Android 15 or later.

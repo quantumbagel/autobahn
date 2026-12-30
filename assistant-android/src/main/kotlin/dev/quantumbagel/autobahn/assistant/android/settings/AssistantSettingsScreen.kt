@@ -82,6 +82,7 @@ import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 /**
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
@@ -694,6 +695,10 @@ private fun VoicePage(state: AssistantSettingsUiState, onRefresh: () -> Unit, on
     ) { onIntent(SettingsIntent.SetSounds(it)) }
 }
 
+/** In the phone's own words, as Android's settings have it. */
+private fun languageName(tag: String): String =
+    Locale.forLanguageTag(tag).displayName.replaceFirstChar { it.titlecase() }.ifEmpty { tag }
+
 @Composable
 private fun AndroidVoice(
     state: AssistantSettingsUiState,
@@ -712,6 +717,26 @@ private fun AndroidVoice(
     )
     // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
     if (s.enabled) Note(recognitionText(state.recognition))
+    val phones = stringResource(R.string.assistant_speech_language_phone)
+    Disclosure(stringResource(R.string.assistant_speech_language), s.speechLanguage?.let(::languageName) ?: phones) {
+        val offered = state.speechLanguages.orEmpty()
+        Choices {
+            RadioRow(phones, s.speechLanguage == null) { onIntent(SettingsIntent.SetSpeechLanguage(null)) }
+            // One chosen before stays here, whatever the recognizer says today.
+            (offered + listOfNotNull(s.speechLanguage)).distinct().sortedBy(::languageName).forEach { tag ->
+                RadioRow(languageName(tag), s.speechLanguage == tag) { onIntent(SettingsIntent.SetSpeechLanguage(tag)) }
+            }
+        }
+        Note(
+            stringResource(
+                when {
+                    !s.enabled -> R.string.assistant_speech_language_off
+                    state.speechLanguages?.isEmpty() == true -> R.string.assistant_speech_language_none
+                    else -> R.string.assistant_speech_language_detail
+                }
+            )
+        )
+    }
     val voice = s.provider.voice
     Disclosure(stringResource(R.string.assistant_voice_voice), voice ?: stringResource(R.string.assistant_voice_default)) {
         // The speech engine starts on its own time after the assistant was turned on.

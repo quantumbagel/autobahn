@@ -63,6 +63,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
   microphone would, 12 of 12 times, half of them over noise. The answer came 1.6 s after the last word. An ordinary session
   [had returned no words][tai]. No person's voice, no car and no other device has been tried.
+- **Replies by sentence, the sound of work, words while you speak, name hints and announcements** (2026-12-30) have only been tested on the JVM
+  with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#assistant-and-voice) with the words so far hasn't been looked at. The car
+  recognizer's result above is from before it was asked for words so far, so that check has to be repeated.
 - **Duplex Talk** was removed on 2026-12-30. The [tablet results][tai] about it are about code that is gone.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts.

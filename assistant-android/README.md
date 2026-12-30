@@ -194,10 +194,18 @@ never contains the key or the body. It works while the assistant is off, and pre
 `TextToSpeech` with the configured voice.
 
 - The on-device recognizer comes first on Android 12+ when present. If it fails with "language not
-  supported/unavailable" before any speech, the installed recognition service takes over for that Talk and from then on.
-  The Talk surface says which is in use.
+  supported/unavailable" before any speech, the installed recognition service takes over for that Talk and from then on, for that
+  language. The Talk surface says which is in use.
+- **Language.** The phone's, or one chosen under **Voice → Language you speak**. The list is what the recognizers say they know
+  (`SpeechLanguages.kt`).
+- **Names.** On Android 13+ the recognizer gets at most 50 names it may hear (`EXTRA_BIASING_STRINGS`): what is open, saved layouts, kept
+  places, and the apps in saved layouts. **Only the on-device recognizer gets them** (`SpeechPreferences.namesFor`), because an installed
+  service may send what it is given to its servers. Its other guesses are compared with these names on the phone, whichever recognizer
+  it is.
+- Words so far (`EXTRA_PARTIAL_RESULTS`) go to `TalkUiState.hearing` and nowhere else.
 - Each utterance gets a new recognizer, because destroying it is what guarantees release. Reuse is **deferred**.
-- Replies longer than `getMaxSpeechInputLength()` are spoken in parts, split at sentence boundaries.
+- A reply is spoken by sentences (`SpeechChunks`), all in the voice for the language of the whole reply. One longer than
+  `getMaxSpeechInputLength()` is split further.
 - `RECORD_AUDIO` is asked on the first Talk only, and not at all without a recognizer. If there is no phone screen to
   ask on (Talk pressed on the car first), the problem is "allow it on the phone" (`PERMISSION_NEEDS_PHONE`), not
   "denied".
@@ -222,10 +230,11 @@ microphone and spoken replies in the car.
 - **Limits.** A request may take 30 s, and the recognizer has 10 s to answer after its end. Past either, everything is released,
   Talk says "That took too long." and nothing is acted on. On the phone's own microphone the limit is 60 s in all.
 - A reply dictated in the car (`:app`'s `MessageEar`) uses the same `PipedPcmRecognizer`.
-- Reply audio goes through `synthesizeToFile` into a temporary file in the app's cache (`cacheDir/assistant-tts/`), in
-  parts under the input limit, with the configured voice. It is read only after the engine reports it complete, because
-  the real WAV header is written last, which a pipe can't take. Every file is deleted, and leftovers are removed at
-  start.
+- Reply audio goes through `synthesizeToFile` into a temporary file in the app's cache (`cacheDir/assistant-tts/`), one
+  sentence at a time, with the configured voice. A file is read only after the engine reports it complete, because
+  the real WAV header is written last, which a pipe can't take. While the first sentence plays, the next is made. All of them are
+  one stream to the car, without anything a file holds beside its sound. Every file is deleted, and leftovers are removed at start.
+- The car doesn't say how far it has played. Which sentence was heard is worked out from the length of the sound.
 - Autobahn never opens the phone microphone for a car Talk. If the car's audio disappears between the choice and the
   capture, Talk fails and says so. A recognizer that ignores the supplied source could still open the phone's
   microphone on its own, until it is released at its first sign of speech; [check 1](../docs/DEVICE_CHECKS.md#assistant-and-voice) shows whether one does.
@@ -556,8 +565,10 @@ don't fit beside each other with whole words stand below each other. For the kno
 
 ### Sounds and other audio
 
-Autobahn computes three short sounds (`audio.TalkTones`; no audio files): one before the microphone opens, one when it
-is closed, and a low one when Talk couldn't listen or a Gemini conversation broke off. The microphone (and "Listening")
+Autobahn computes its short sounds (`audio.TalkTones`; no audio files): one before the microphone opens, one when it
+is closed, and a low one when Talk couldn't listen or a Gemini conversation broke off. A soft one repeats every 2 s while the
+assistant works on a spoken request ([when](../assistant/README.md#what-is-heard-of-a-turn)); it plays as one long sound, so that music and the
+car's radio go quieter once and not with every note. Another comes before something Autobahn says by itself. The microphone (and "Listening")
 waits for the first one to end, at most 1.2 s, so it isn't recognized as speech. They use the same route as a reply:
 this phone's output or the car's reply channel. Turn them off with "Talk sounds" in Settings, Assistant, Voice (on by
 default). Nothing sounds when another app or a call took the audio, or while the phone rings (`AssistantDeps.ringing`).
@@ -570,7 +581,7 @@ one, because something else is listening by then.
 | Meanwhile | The phone's audio (`AudioFocus`) | The car's own audio (`:link`) |
 | --- | --- | --- |
 | Listening, phone or car | paused; it comes back as soon as listening ends | up to the car while its microphone is open |
-| A sound, a reply | lowered during a reply | asked to lower it, or once to pause it; given back afterwards |
+| A sound, a reply | lowered during a reply and the sound of work | asked to lower it, or once to pause it; given back afterwards |
 | A call, or another player | takes the audio: listening or the reply ends (`FOCUS_LOST`) | takes the channel: the reply ends |
 | Talk during a call | refused (`FOCUS_DENIED`) | |
 

@@ -51,8 +51,8 @@ interface SegmentListener : SpeechInputListener {
     /** A stretch of speech is over. Its words may still come. */
     fun onSpeechEnd()
 
-    /** The final words of one stretch of speech, possibly none. More can follow. */
-    fun onSegment(text: String)
+    /** The final words of one stretch of speech, possibly none, and what else they could have been. More can follow. */
+    fun onSegment(text: String, others: List<String> = emptyList())
 
     /** The audio is over, and every segment was delivered. */
     fun onSessionEnd()
@@ -106,12 +106,13 @@ class PipedPcmRecognizer(
     private val scope: CoroutineScope,
     private val owner: Poster,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The language the recognizers are asked for; null: the phone's. */
+    private val language: () -> String? = { null },
 ) : PcmRecognizer {
     private var capture: Capture? = null
 
-    /** The on-device recognizer lacked the language. */
-    @Volatile
-    private var onDeviceFailed = false
+    /** What the on-device recognizer lacked. */
+    private val missing = MissingLanguages()
 
     override val support: SuppliedAudioSupport
         get() = when {
@@ -123,7 +124,7 @@ class PipedPcmRecognizer(
     override val mode: RecognitionMode
         get() = when {
             platform == null -> RecognitionMode.UNAVAILABLE
-            !onDeviceFailed && platform.has(RecognitionMode.ON_DEVICE) -> RecognitionMode.ON_DEVICE
+            language() !in missing && platform.has(RecognitionMode.ON_DEVICE) -> RecognitionMode.ON_DEVICE
             platform.has(RecognitionMode.RECOGNIZER_SERVICE) -> RecognitionMode.RECOGNIZER_SERVICE
             else -> RecognitionMode.UNAVAILABLE
         }
@@ -224,6 +225,10 @@ class PipedPcmRecognizer(
             @Volatile
             private var given = 0
             private val segments = ArrayList<String>()
+
+            /** For each segment, what else it could have been. */
+            private val others = ArrayList<List<String>>()
+            private val asked = language()
             private var stretches = 0
             private var behind = false
             private val current get() = capture === this@Capture && session === this
@@ -283,8 +288,13 @@ class PipedPcmRecognizer(
                 stretches++
             }
 
-            override fun onSegment(text: String) {
+            override fun onHearing(words: String) {
+                if (current && !readNothing()) listener.onHearing((segments + words.trim()).filter { it.isNotEmpty() }.joinToString(" "))
+            }
+
+            override fun onSegment(text: String, others: List<String>) {
                 segments += text.trim()
+                this.others += others
             }
 
             /**
@@ -296,9 +306,9 @@ class PipedPcmRecognizer(
                 if (behind && segments.count { it.isNotEmpty() } < stretches) fail(SpeechError.OTHER) else answer()
             }
 
-            override fun onResult(text: String) {
+            override fun onResult(text: String, others: List<String>) {
                 if (!current) return
-                segments += text.trim()
+                onSegment(text, others)
                 answer()
             }
 
@@ -311,7 +321,7 @@ class PipedPcmRecognizer(
                 if (error != SpeechError.UNAVAILABLE || mode != RecognitionMode.ON_DEVICE ||
                     !platform.has(RecognitionMode.RECOGNIZER_SERVICE)
                 ) return fail(error)
-                onDeviceFailed = true
+                missing += asked
                 release()
                 session = null
                 try {
@@ -326,7 +336,12 @@ class PipedPcmRecognizer(
                 if (words.isNotEmpty() && readNothing()) return fail(SpeechError.OTHER)
                 ready()
                 end()
-                if (words.isEmpty()) listener.onNoSpeech() else listener.onResult(words)
+                if (words.isEmpty()) return listener.onNoSpeech()
+                // One stretch at a time: only the names in it are of interest.
+                val guesses = others.flatMapIndexed { at, all ->
+                    all.map { other -> segments.mapIndexed { i, s -> if (i == at) other.trim() else s }.filter { it.isNotEmpty() }.joinToString(" ") }
+                }
+                listener.onResult(words, guesses)
             }
         }
     }
@@ -359,8 +374,11 @@ interface SynthesisEngine {
     val available: Boolean
     val maxInputLength: Int
 
-    /** Writes [text] spoken in [voice] as a WAV file to [file]; [onDone] says whether it completed. False: refused. */
-    fun synthesizeToFile(text: String, voice: String?, file: File, onDone: (Boolean) -> Unit): Boolean
+    /**
+     * Writes [text] spoken in [voice] as a WAV file to [file], in the language of [whole], the reply it belongs to. [onDone] says
+     * whether it completed. False: refused.
+     */
+    fun synthesizeToFile(text: String, voice: String?, file: File, whole: String = text, onDone: (Boolean) -> Unit): Boolean
 
     fun stop()
 }
@@ -369,8 +387,12 @@ interface SynthesisEngine {
  * Reply PCM for the car, from the speech engine's `synthesizeToFile` into a **real temporary file** in the app's own
  * cache ([dir]), read only once the engine says it completed. The platform's file synthesis writes a placeholder
  * header first and the real RIFF header last (when the length is known), which a pipe cannot take, so the header is
- * read from the completed file. Long replies are synthesized in parts under the engine's input limit. Every temporary
- * file is deleted, also on failure and cancellation, and leftovers from an earlier process are removed on creation.
+ * read from the completed file.
+ *
+ * One file per sentence, one after the other: the first is heard while the next is made. What follows waits in the buffers behind
+ * this flow for several seconds of speech, so there is no gap as long as the engine is faster than the voice. All of them are one
+ * stream of whole samples, or the join would be heard. Every temporary file is deleted, also on failure and cancellation, and
+ * leftovers from an earlier process are removed on creation.
  */
 class FileSynthesizer(
     private val engine: SynthesisEngine,
@@ -386,13 +408,14 @@ class FileSynthesizer(
 
     override fun synthesize(text: String, voice: String?): Flow<PcmChunk> = flow {
         var format: PcmFormat? = null
-        for (part in SpeechChunks.split(text, engine.maxInputLength.coerceAtLeast(1))) {
+        for (part in SpeechChunks.sentences(text, engine.maxInputLength.coerceAtLeast(1))) {
             val folder = dir().apply { mkdirs() }
             val file = File.createTempFile(PREFIX, ".wav", folder)
             try {
-                if (!render(part, voice, file)) return@flow
-                FileInputStream(file).use { input ->
-                    val f = WavHeader.read(input) ?: return@flow
+                if (!render(part.text, voice, file, text)) return@flow
+                FileInputStream(file).buffered().use { input ->
+                    val wav = WavHeader.read(input) ?: return@flow
+                    val f = wav.format
                     // The sink was opened for one format; a part in another cannot be appended.
                     if (format == null) {
                         format = f
@@ -400,27 +423,36 @@ class FileSynthesizer(
                     } else if (f != format) {
                         return@flow
                     }
+                    // Behind the sound a file may have other data, or half a sample. Either would be noise, the half one to the end.
+                    var left = if (wav.size > 0) wav.size else Int.MAX_VALUE
                     val buf = ByteArray(BUFFER)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        if (n > 0) emit(PcmChunk.Data(buf.copyOf(n)))
+                    while (left > 0) {
+                        var n = 0
+                        while (n < minOf(BUFFER, left)) {
+                            val r = input.read(buf, n, minOf(BUFFER, left) - n)
+                            if (r < 0) break
+                            n += r
+                        }
+                        if (n < f.frameBytes) break
+                        emit(PcmChunk.Data(buf.copyOf(n - n % f.frameBytes)))
+                        left -= n
                     }
                 }
+                emit(PcmChunk.Said(part.end))
             } finally {
                 file.delete()
             }
         }
     }.flowOn(io)
 
-    private suspend fun render(text: String, voice: String?, file: File): Boolean =
+    private suspend fun render(text: String, voice: String?, file: File, whole: String): Boolean =
         suspendCancellableCoroutine { cont ->
             val answered = AtomicBoolean(false)
             fun answer(ok: Boolean) {
                 if (answered.compareAndSet(false, true)) cont.resume(ok)
             }
             cont.invokeOnCancellation { if (answered.compareAndSet(false, true)) engine.stop() }
-            if (!engine.synthesizeToFile(text, voice, file) { completed -> answer(completed) }) answer(false)
+            if (!engine.synthesizeToFile(text, voice, file, whole) { completed -> answer(completed) }) answer(false)
         }
 
     private companion object {
@@ -431,7 +463,10 @@ class FileSynthesizer(
 
 /** Reads a RIFF/WAVE header up to the start of the `data` chunk; null for anything but linear PCM. */
 object WavHeader {
-    fun read(input: InputStream): PcmFormat? {
+    /** [size]: the bytes of sound that follow, 0 where the header doesn't say. */
+    class Wav(val format: PcmFormat, val size: Int)
+
+    fun read(input: InputStream): Wav? {
         fun bytes(n: Int): ByteArray? {
             val b = ByteArray(n)
             var off = 0
@@ -461,7 +496,7 @@ object WavHeader {
             val id = String(head, 0, 4, Charsets.US_ASCII)
             val size = le32(head, 4)
             if (size < 0) return null
-            if (id == "data") return format
+            if (id == "data") return format?.let { Wav(it, size) }
             val body = bytes(size + (size and 1)) ?: return null
             if (id == "fmt " && size >= 16) {
                 if (le16(body, 0) != 1) return null

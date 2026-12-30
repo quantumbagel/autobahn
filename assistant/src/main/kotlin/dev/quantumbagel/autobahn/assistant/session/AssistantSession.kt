@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
+import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.prompt.Disclosure
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
@@ -60,6 +61,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
+import dev.quantumbagel.autobahn.assistant.voice.Guesses
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.assistant.voice.Microphone
 import dev.quantumbagel.autobahn.core.Clock
@@ -186,7 +188,7 @@ class AssistantSession(
     private var epoch = 0L
 
     val selection: SelectionView get() = selectionContext
-    val mic: Microphone? = audio?.let { Microphone(it, clock, metrics) }
+    val mic: Microphone? = audio?.let { Microphone(it, clock, metrics, taskScope) }
 
     var settings: ReplySettings = ReplySettings()
 
@@ -255,7 +257,9 @@ class AssistantSession(
     }
 
     init {
-        mic?.onUtterance = { text -> startTurn(UserInput.Speech(text)) }
+        mic?.voice = { settings.voice }
+        mic?.onUtterance = { guesses -> start { UserInput.Speech(heard(guesses)) } }
+        mic?.onCutShort = ::cutShort
         mic?.onInterrupt = { cause -> cancel(cause) }
         mic?.onAnswer = ::answer
         permissions.onRevoked { _, grant ->
@@ -292,6 +296,10 @@ class AssistantSession(
 
         /** The turn operated an app, which takes longer than anything else a turn does. */
         var operatedApp = false
+            set(value) {
+                field = value
+                if (value && origin == Origin.LOCAL) mic?.takesLong()
+            }
 
         /** The model's answer after the turn's budget was used up. */
         var lastWords: String? = null
@@ -320,11 +328,43 @@ class AssistantSession(
      * Starts a turn without waiting for it (the microphone path, a sent message). If Stop, End or a disconnect comes
      * before it begins running, it is dropped (and counted) instead.
      */
-    fun startTurn(input: UserInput): Job {
+    fun startTurn(input: UserInput): Job = start { input }
+
+    private fun start(input: suspend () -> UserInput): Job {
         val startedIn = epoch
         return scope.launch {
-            if (startedIn == epoch) submit(input) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
+            val said = if (startedIn == epoch) input() else null
+            if (said != null && startedIn == epoch) submit(said) else metrics.count(Counter.LATE_TURN_STARTS_DROPPED)
         }
+    }
+
+    /** What the person said, by the names of what is here: their apps, saved layouts and kept places ([Guesses]). */
+    private suspend fun heard(guesses: List<String>): String {
+        if (guesses.size < 2 || concernsWorkflow(guesses.first())) return guesses.first()
+        val names = apps?.installed().orEmpty().map { setOf(it.label) } +
+                dashboard?.editor?.namedScreens.orEmpty().map { setOf(it) } +
+                keptPlaces().map { setOf(it.name, it.name.substringBefore(',')) + it.also }
+        return Guesses.pick(guesses, names)
+    }
+
+    /** The part of the history that the reply being said comes from. */
+    private var saying: ModelMessage.Assistant? = null
+
+    /**
+     * The model is told what the person heard of its reply, so that "go on" goes on there. The rest was on the screen, and
+     * can be asked about too.
+     */
+    private fun cutShort(reply: String, heard: Int) {
+        val entry = saying ?: return
+        saying = null
+        val at = history.indexOfLast { it === entry }
+        if (at < 0) return
+        val from = reply.lastIndexOf(entry.text)
+        val split = if (from < 0) entry.text.length else (heard - from).coerceIn(0, entry.text.length)
+        val rest = entry.text.substring(split).trim()
+        if (from >= 0 && rest.isEmpty()) return
+        val note = if (rest.isEmpty()) "(Cut off before the end.)" else "(Cut off here. The rest was only on the screen: $rest)"
+        history[at] = entry.copy(text = "${entry.text.substring(0, split)} $note".trim())
     }
 
     /** Runs one turn to its end and returns the outcome. A turn already running is interrupted first. */
@@ -354,6 +394,7 @@ class AssistantSession(
         task.pendingAnswer = pendingAnswer
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
+        val before = history.lastOrNull()
         val outcome = runTask(task, ::runTurn)
         lastOutcome = outcome
         // A turn ended by its own time bound is not replaced by anything: it must leave "thinking" like a failure.
@@ -366,7 +407,12 @@ class AssistantSession(
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
                 else -> outcome.clarification?.question ?: outcome.reply
             }
+            saying = (history.lastOrNull() as? ModelMessage.Assistant)
+                ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
             mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left)
+        } else if (origin == Origin.LOCAL && outcome.cancelCause == CancelCause.PERMISSION_LOST) {
+            // Nothing comes after it that would end the wait.
+            mic?.reply("", null, speak = false)
         }
         turnFinished(outcome)
         return outcome
@@ -850,14 +896,16 @@ class AssistantSession(
     /** The person was told that only simple commands work, since the model was last reached. */
     private var limitSaid = false
 
+    private suspend fun keptPlaces(): List<SavedPlace> = try {
+        savedPlaces?.list().orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     private suspend fun here(): LocalCommands.Here {
-        val kept = try {
-            savedPlaces?.list().orEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
+        val kept = keptPlaces()
         return object : LocalCommands.Here {
             override val screens = dashboard?.view()?.namedScreens.orEmpty()
             override val places = kept

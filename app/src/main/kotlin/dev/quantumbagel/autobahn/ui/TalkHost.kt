@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Talk on the surface it was opened from: [TalkSurface] on the phone, [CompactTalkSurface] on the car display. The edge says what it is
- * doing. Its page comes out only for what has to be read or answered ([toRead]), or when it was pulled out.
+ * doing. Its page comes out only for what is being heard, and what has to be read or answered ([toRead]), or when it was pulled out.
  *
  * Compose it last inside a full-size `Box` over the dashboard, with [LocalRailEdge] (and, for the car, [LocalDashSurface]) around it.
  *
@@ -105,12 +105,12 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
 }
 
 /**
- * Whether Talk has something that needs eyes or an answer. What it was asked to do can be seen to happen, so a short word about that
- * doesn't count. That nothing happened can't be seen, so it does.
+ * Whether Talk has something that needs eyes or an answer, also the words that are being heard. What it was asked to do can be seen to
+ * happen, so a short word about that doesn't count. That nothing happened can't be seen, so it does.
  */
 internal fun toRead(s: TalkUiState): Boolean {
     if (s.availability != TalkAvailability.READY || s.confirmation != null || s.clarification != null || s.failure != null) return true
-    if (s.micProblem != null || s.notice != null || s.recordedSteps != null) return true
+    if (s.micProblem != null || s.notice != null || s.recordedSteps != null || s.hearing != null) return true
     val said = s.entries.drop(s.entries.indexOfLast { it is ConversationEntry.You } + 1)
     return said.any { it is ConversationEntry.Shown } ||
             said.filterIsInstance<ConversationEntry.Reply>().any {

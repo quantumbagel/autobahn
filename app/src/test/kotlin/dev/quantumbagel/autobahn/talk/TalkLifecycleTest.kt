@@ -6,10 +6,14 @@ package dev.quantumbagel.autobahn.talk
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.ui.toRead
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -97,6 +101,45 @@ class TalkLifecycleTest {
         r.step()
         r.assertClosedAndIdle("close on the car")
         assertEquals("the car microphone channel was closed", r.carMic.opens, r.carMic.closes)
+    }
+
+    @Test
+    fun theWordsSoFarBringTalkOutOnEitherDisplayAndGoWithTheMicrophone() = runTest {
+        for (surface in TalkSurfaceKind.entries) {
+            val r = rig()
+            if (surface == TalkSurfaceKind.CAR) r.projectRealCar()
+            r.listening(surface)
+            assertFalse(toRead(r.runtime.talk.value))
+            val recognizer = if (surface == TalkSurfaceKind.CAR) r.carRecognizer.listeners.last() else r.phoneRecognizer.listeners.last()
+            recognizer.onHearing("close every")
+            r.step()
+            assertEquals("close every", r.runtime.talk.value.hearing)
+            assertTrue(toRead(r.runtime.talk.value))
+            r.host.closeTalk()
+            recognizer.onHearing("close every window")
+            r.step()
+            assertNull(r.runtime.talk.value.hearing)
+            assertTrue("$surface: kept", r.runtime.talk.value.entries.isEmpty() && r.said().isEmpty())
+            r.assertClosedAndIdle("$surface")
+        }
+    }
+
+    @Test
+    fun aRecognizerIsToldTheChosenLanguageAndTheNamesThatAreHere() = runTest {
+        val r = rig()
+        r.home.send(EditIntent.SaveAs("Weekend"))
+        r.step()
+        r.listening(TalkSurfaceKind.PHONE)
+        assertNull("the phone's, unless one is chosen", r.runtime.speechPreferences().language)
+        assertTrue(r.runtime.speechPreferences().names.toString(), "Weekend" in r.runtime.speechPreferences().names)
+        r.runtime.onSettingsIntent(SettingsIntent.Open(SettingsPage.VOICE))
+        r.step()
+        r.runtime.onSettingsIntent(SettingsIntent.SetSpeechLanguage("xx-XX"))
+        r.step()
+        assertNull("only what the recognizer offers", r.runtime.speechPreferences().language)
+        r.runtime.onSettingsIntent(SettingsIntent.SetSpeechLanguage("de-DE"))
+        r.step()
+        assertEquals("de-DE", r.runtime.speechPreferences().language)
     }
 
     @Test

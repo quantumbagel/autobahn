@@ -445,6 +445,19 @@ class FakeAudio : AudioPort {
         speaking = false
         log += "stop-speaking"
     }
+
+    /** The person wants to hear that work goes on. Off unless a test is about that. */
+    override var fillsWaits = false
+    var waiting = false
+        private set
+
+    override fun startWaiting() {
+        waiting = true
+    }
+
+    override fun stopWaiting() {
+        waiting = false
+    }
 }
 
 class FakeRailNavigator : RailNavigator {

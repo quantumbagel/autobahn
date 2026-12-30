@@ -26,12 +26,37 @@ enum class SpeechError {
     OTHER,
 }
 
+/** What a recognizer is told before it listens. Read at every start. */
+class SpeechPreferences(
+    /** A language tag the person chose; null: the phone's language, which the recognizer takes by itself. */
+    val language: String? = null,
+    /** Names the person is likely to say. */
+    val names: List<String> = emptyList(),
+) {
+    /**
+     * The [names] a recognizer may have: none but the on-device one. An installed service may send what it is given to its own
+     * servers, and what someone saved, or has open, is nobody's business there.
+     */
+    fun namesFor(mode: RecognitionMode): List<String> = if (mode == RecognitionMode.ON_DEVICE) names else emptyList()
+
+    companion object {
+        val NONE = SpeechPreferences()
+
+        /** A long list makes a recognizer hear names everywhere. */
+        const val MOST_NAMES = 50
+    }
+}
+
 interface SpeechInputListener {
     fun onReady()
 
     fun onSpeechBegin()
 
-    fun onResult(text: String)
+    /** The words so far, for the screen only. They can still change. */
+    fun onHearing(words: String) = Unit
+
+    /** [others] is what else it could have been, the likeliest first. */
+    fun onResult(text: String, others: List<String> = emptyList())
 
     /** The utterance ended without words (silence, no match). */
     fun onNoSpeech()
@@ -51,13 +76,16 @@ interface SpeechInput {
     fun cancel()
 }
 
-/** Spoken replies. [speak]'s [onDone] runs once when the utterance finished, failed or was stopped. */
+/**
+ * Spoken replies. [speak] says a text sentence by sentence and calls [onHeard][speak] after each with how many characters of the text
+ * that was up to. `onDone` runs once when the utterance finished, failed or was stopped.
+ */
 interface SpeechOutput {
     val available: Boolean
 
     fun voices(): List<String>
 
-    fun speak(text: String, voice: String?, onDone: () -> Unit)
+    fun speak(text: String, voice: String?, onHeard: (Int) -> Unit = {}, onDone: () -> Unit)
 
     fun stop()
 
@@ -93,12 +121,53 @@ interface MicPermission {
     fun requestAnswer(onResult: (MicAnswer) -> Unit) = request { onResult(if (it) MicAnswer.GRANTED else MicAnswer.DENIED) }
 }
 
-/**
- * Splits a reply for a speech engine that accepts at most [max] characters per utterance (`TextToSpeech` refuses longer
- * text, which used to end the reply silently): after the last sentence end that fits, else at the last space that
- * fits, else hard at [max]. Pure.
- */
+/** One utterance of a reply: its words, and the character of the reply they end at. */
+data class SpokenPart(val text: String, val end: Int)
+
+/** Splits a reply into what a speech engine is given at a time. Pure. */
 object SpeechChunks {
+    /**
+     * [text] by sentences, so that the first is heard while the next one is prepared, and it is known what was heard. A cut in the
+     * wrong place sounds worse than a late one, so whatever may be an abbreviation or a number goes on, and very short
+     * sentences go together. A sentence longer than [max] is [split].
+     */
+    fun sentences(text: String, max: Int): List<SpokenPart> {
+        val out = ArrayList<SpokenPart>()
+        var from = 0
+        for (i in text.indices) {
+            if (i < text.lastIndex && !endsSentence(text, from, i)) continue
+            for (part in split(text.substring(from, i + 1), max).filter { it.isNotEmpty() }) {
+                val end = text.indexOf(part, from) + part.length
+                out += SpokenPart(part, end)
+                from = end
+            }
+            from = i + 1
+        }
+        return out
+    }
+
+    private fun endsSentence(text: String, from: Int, at: Int): Boolean {
+        if (text.substring(from, at + 1).trim().length < SHORT) return false
+        if (text[at] == '\n' || text[at] in FULL_WIDTH_ENDS) return true
+        if (!text[at + 1].isWhitespace()) return false
+        val end = if (text[at] in CLOSING && at > from) at - 1 else at
+        if (text[end] !in MARKS) return false
+        if (text.substring(at + 1).trimStart().firstOrNull()?.isLowerCase() == true) return false
+        if (text[end] != '.' || end != at) return true
+        val word = text.substring(from, end).takeLastWhile { !it.isWhitespace() }
+        return '.' !in word && !(word.length <= 3 && (word.firstOrNull()?.isUpperCase() == true || word.all(Char::isDigit)))
+    }
+
+    /** Shorter than this, with the next one. */
+    private const val SHORT = 20
+    private val MARKS = setOf('.', '!', '?', '\u2026', '\u061F', '\u0964')
+    private val FULL_WIDTH_ENDS = setOf('\u3002', '\uFF01', '\uFF1F')
+    private val CLOSING = setOf('"', '\u201D', '\u201C', '\u2019', '\u00BB', ')')
+
+    /**
+     * For an engine that accepts at most [max] characters per utterance (`TextToSpeech` refuses longer text, which used to end the
+     * reply silently): after the last sentence end that fits, else at the last space that fits, else hard at [max].
+     */
     fun split(text: String, max: Int): List<String> {
         require(max > 0) { "max must be positive" }
         var rest = text.trim()
@@ -127,8 +196,11 @@ interface ChunkEngine {
 
     fun voices(): List<String>
 
-    /** [first] flushes what was queued; later parts queue after it. [onDone] says whether it completed. False: refused. */
-    fun speakChunk(text: String, voice: String?, first: Boolean, onDone: (Boolean) -> Unit): Boolean
+    /**
+     * [first] flushes what was queued; later parts queue after it. [whole] is the reply it belongs to, whose language it is read in: a
+     * short sentence may not show its own. [onDone] says whether it completed. False: refused.
+     */
+    fun speakChunk(text: String, voice: String?, first: Boolean, whole: String = text, onDone: (Boolean) -> Unit): Boolean
 
     fun stop()
 
@@ -136,22 +208,23 @@ interface ChunkEngine {
 }
 
 /**
- * A [SpeechOutput] over a [ChunkEngine]: a reply longer than the engine accepts is spoken as consecutive parts
- * ([SpeechChunks]), and [speak]'s `onDone` runs once, after the last part, or at once when a part is refused or fails
- * (the rest is stopped, never spoken out of order).
+ * A [SpeechOutput] over a [ChunkEngine]: a reply is spoken as consecutive sentences ([SpeechChunks]), and [speak]'s `onDone`
+ * runs once, after the last part, or at once when a part is refused or fails (the rest is stopped, never spoken out of order).
  */
 class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
     override val available: Boolean get() = engine.available
 
     override fun voices(): List<String> = engine.voices()
 
-    override fun speak(text: String, voice: String?, onDone: () -> Unit) {
-        val parts = SpeechChunks.split(text, engine.maxInputLength.coerceAtLeast(1))
+    override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) {
+        val parts = SpeechChunks.sentences(text, engine.maxInputLength.coerceAtLeast(1))
         val ended = java.util.concurrent.atomic.AtomicBoolean(false)
         val end = { if (ended.compareAndSet(false, true)) onDone() }
+        if (parts.isEmpty()) return end()
         parts.forEachIndexed { i, part ->
             val last = i == parts.lastIndex
-            val accepted = engine.speakChunk(part, voice, first = i == 0) { completed ->
+            val accepted = engine.speakChunk(part.text, voice, first = i == 0, whole = text) { completed ->
+                if (completed && !ended.get()) onHeard(part.end)
                 if (!completed && !last) engine.stop()
                 if (last || !completed) end()
             }
@@ -173,15 +246,19 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
  * or lacks the language. Android 12+ often reports an on-device recognizer whose model for the phone's language is not
  * downloaded; it then fails every utterance with `ERROR_LANGUAGE_NOT_SUPPORTED` / `ERROR_LANGUAGE_UNAVAILABLE`
  * ([SpeechError.UNAVAILABLE]). Such an error before any speech starts the service for the same Talk, and the service
- * is used from then on, so [mode] (which the Talk surface states) says the service. Other errors are reported as they
+ * is used from then on, so [mode] (which the Talk surface states) says the service. That holds for the [language] it was asked
+ * for: with another one the on-device recognizer is tried again. Other errors are reported as they
  * are. Called on the platform's owner thread, like the inputs it wraps.
  */
-class FallbackSpeechInput(private val onDevice: SpeechInput, private val service: SpeechInput) : SpeechInput {
-    @Volatile
-    private var onDeviceFailed = false
+class FallbackSpeechInput(
+    private val onDevice: SpeechInput,
+    private val service: SpeechInput,
+    private val language: () -> String? = { null },
+) : SpeechInput {
+    private val missing = MissingLanguages()
     private var active: SpeechInput? = null
 
-    private val useOnDevice: Boolean get() = !onDeviceFailed && onDevice.mode == RecognitionMode.ON_DEVICE
+    private val useOnDevice: Boolean get() = language() !in missing && onDevice.mode == RecognitionMode.ON_DEVICE
 
     override val mode: RecognitionMode get() = if (useOnDevice) RecognitionMode.ON_DEVICE else service.mode
 
@@ -192,6 +269,7 @@ class FallbackSpeechInput(private val onDevice: SpeechInput, private val service
             return
         }
         active = onDevice
+        val asked = language()
         onDevice.start(object : SpeechInputListener {
             private var heard = false
 
@@ -202,13 +280,15 @@ class FallbackSpeechInput(private val onDevice: SpeechInput, private val service
                 listener.onSpeechBegin()
             }
 
-            override fun onResult(text: String) = listener.onResult(text)
+            override fun onHearing(words: String) = listener.onHearing(words)
+
+            override fun onResult(text: String, others: List<String>) = listener.onResult(text, others)
 
             override fun onNoSpeech() = listener.onNoSpeech()
 
             override fun onError(error: SpeechError) {
                 if (error == SpeechError.UNAVAILABLE && !heard && service.mode != RecognitionMode.UNAVAILABLE) {
-                    onDeviceFailed = true
+                    missing += asked
                     active = service
                     service.start(listener)
                 } else {
@@ -224,6 +304,17 @@ class FallbackSpeechInput(private val onDevice: SpeechInput, private val service
 
     override fun cancel() {
         active?.cancel()
+    }
+}
+
+/** The languages the on-device recognizer turned out to lack; null is the phone's own. Safe from any thread. */
+internal class MissingLanguages {
+    private val tags = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    operator fun contains(language: String?) = language.orEmpty() in tags
+
+    operator fun plusAssign(language: String?) {
+        tags += language.orEmpty()
     }
 }
 

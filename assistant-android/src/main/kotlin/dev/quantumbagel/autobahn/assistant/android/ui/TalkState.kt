@@ -141,6 +141,8 @@ data class TalkUiState(
     val agentWorking: Boolean = false,
     /** Steps in the workflow being recorded, 0 before the first; null when none is. It says nothing about the microphone. */
     val recordedSteps: Int? = null,
+    /** The words so far while the person speaks. They can still change, and are gone when the microphone closes. */
+    val hearing: String? = null,
 ) {
     val selection: Pair<String, String>?
         get() = entries.firstNotNullOfOrNull { e -> (e as? ConversationEntry.Shown)?.shown?.let { s -> s.chosen?.let { s.resultId to it } } }

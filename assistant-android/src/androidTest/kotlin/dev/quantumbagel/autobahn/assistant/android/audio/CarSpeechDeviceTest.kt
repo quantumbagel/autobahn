@@ -110,7 +110,7 @@ class CarSpeechDeviceTest {
         recognizer.start(microphone, LIVE_MIC, object : SpeechInputListener {
             override fun onReady() = Unit
             override fun onSpeechBegin() = Unit
-            override fun onResult(text: String) = done("words", text)
+            override fun onResult(text: String, others: List<String>) = done("words", text)
             override fun onNoSpeech() = done("nothing", "")
             override fun onError(error: SpeechError) = done(error.name, "")
             private fun done(what: String, text: String) {
@@ -151,6 +151,7 @@ class CarSpeechDeviceTest {
                     when (chunk) {
                         is PcmChunk.Format -> frames = LiveFrames(chunk.format, LIVE_MIC.sampleRate)
                         is PcmChunk.Data -> frames!!.accept(chunk.bytes) { out.write(it) }
+                        is PcmChunk.Said -> Unit
                     }
                 }
             }

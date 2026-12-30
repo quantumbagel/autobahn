@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -629,8 +630,10 @@ fun CompactTalkSurface(
                 Problem(state, onIntent, null, null, car = true)
                 val latest = latestExchange(state)
                 val clarification = state.clarification
-                latest.you?.let { You(it.text, car = true) }
-                latest.reply?.let { r ->
+                state.hearing?.let { Hearing(it, car = true) }
+                // What was said before gives way to what is being said.
+                latest.you?.takeIf { state.hearing == null }?.let { You(it.text, car = true) }
+                latest.reply?.takeIf { state.hearing == null }?.let { r ->
                     if (r.text.isNotBlank()) Reading(r.text, MaterialTheme.typography.titleLarge, car = true)
                     if (carSaysStatus(state, r)) statusText(r.status, r.failure)?.let { Caption(it, car = true) }
                     // Which part of it, where the reply may claim more.
@@ -1231,9 +1234,9 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
     val clarification = state.clarification
     val recording = recordingSteps(state) != null
     val count = state.entries.size + (if (state.hiddenEarlier > 0) 1 else 0) + (if (recording) 1 else 0) +
-            (if (clarification != null) 1 else 0)
+            (if (clarification != null) 1 else 0) + (if (state.hearing != null) 1 else 0)
     // A Live transcript can land before a streaming reply, changing neither the last id nor the capped size.
-    LaunchedEffect(state.nextId, clarification, recording) {
+    LaunchedEffect(state.nextId, clarification, recording, state.hearing != null) {
         if (count > 0) list.animateScrollToItem(count - 1)
     }
     LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1250,7 +1253,23 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
         }
         if (recording) item(key = "recording") { RecordingControls(state, onIntent, car = false) }
         if (clarification != null) item(key = "clarification") { Choices(clarification, onIntent, car = false) }
+        state.hearing?.let { item(key = "hearing") { Hearing(it, car = false) } }
     }
+}
+
+/**
+ * What is being said, as far as the recognizer has it: slanted and unfinished, because it can still change. Never read out by
+ * itself: the microphone is open.
+ */
+@Composable
+private fun Hearing(words: String, car: Boolean) {
+    val described = stringResource(R.string.assistant_hearing_described, words)
+    Text(
+        stringResource(R.string.assistant_hearing, words),
+        Modifier.semantics { contentDescription = described },
+        style = (if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge).copy(fontStyle = FontStyle.Italic),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** What you said: muted, two lines at most. */

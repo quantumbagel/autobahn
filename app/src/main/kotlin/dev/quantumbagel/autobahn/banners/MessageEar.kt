@@ -164,7 +164,7 @@ internal class MessageEar(
             input.start(object : SpeechInputListener {
                 override fun onReady() = Unit
                 override fun onSpeechBegin() = speaking()
-                override fun onResult(text: String) = done(Heard.Words(text))
+                override fun onResult(text: String, others: List<String>) = done(Heard.Words(text))
                 override fun onNoSpeech() = done(Heard.Silence)
                 override fun onError(error: SpeechError) = done(Heard.Not(problem(error)))
                 private fun done(heard: Heard) {

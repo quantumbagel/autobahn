@@ -99,7 +99,7 @@ class S14_TalkMicrophoneLifecycleTest {
     private object NoVoice : SpeechOutput {
         override val available = false
         override fun voices() = emptyList<String>()
-        override fun speak(text: String, voice: String?, onDone: () -> Unit) = onDone()
+        override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) = onDone()
         override fun stop() = Unit
         override fun shutdown() = Unit
     }

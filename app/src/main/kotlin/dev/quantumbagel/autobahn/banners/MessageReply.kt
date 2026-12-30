@@ -4,20 +4,28 @@ package dev.quantumbagel.autobahn.banners
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Hearing and answering messages by voice, for both displays. One voice at a time, Talk's included ([turn]). */
+/**
+ * Hearing and answering messages by voice, for both displays, and what Autobahn says by itself. One voice at a time, Talk's
+ * included ([turn]).
+ */
 internal class SpokenMessages(
     private val scope: CoroutineScope,
     private val slot: BannerSlot,
     private val turn: VoiceTurn,
     private val voice: MessageVoice,
     val ear: MessageEar,
+    /** The phone rings, or a call goes on. */
+    calls: Flow<Boolean>,
+    now: () -> Long,
 ) {
     val reader = MessageReader(scope, slot, turn, voice)
+    val announcer = Announcer(turn, voice, calls, now)
 
     /** Stops reading and listening: the phone rings. */
     fun quiet() = turn.yield()
@@ -95,7 +103,7 @@ internal class MessageReply(
     fun readBack() {
         val text = (current.value as? Step.Review)?.text ?: return
         run(Step.Review(text, reading = true), interrupted = Step.Review(text)) {
-            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text, allowed) }
+            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text, still = allowed) }
             Step.Review(text, unread = end?.takeUnless { it == Spoken.DONE || it == Spoken.STOPPED })
         }
     }

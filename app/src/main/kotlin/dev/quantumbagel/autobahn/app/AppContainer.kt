@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.android.AssistantAndroid
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
+import dev.quantumbagel.autobahn.assistant.android.audio.SpeechPreferences
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
@@ -890,13 +891,20 @@ class AppContainer(
     /** Talk's own sounds, for a dictated reply too: one owner, so none of them lands in speech. */
     private fun talkSounds(): TalkSounds = if (safeStart) TalkSounds.NONE else assistant.runtime.sounds()
 
-    /** Hears and answers messages by voice, through the car while it shows Autobahn. Talk and this never overlap. */
+    private fun speechPreferences() = if (safeStart) SpeechPreferences.NONE else assistant.runtime.speechPreferences()
+
+    /**
+     * Hears and answers messages by voice, through the car while it shows Autobahn, and says what Autobahn says by itself. Talk
+     * and this never overlap.
+     */
     internal val spokenMessages: SpokenMessages by lazy {
         val projecting = { car.state.value.projecting && !car.state.value.simulated }
         SpokenMessages(
             scope, homeBanners, VoiceTurn(talkActivity()) { withAssistant { quiet() } },
             androidMessageVoice(context, ::talkSounds) { ProjectionSpeaker.takeIf { projecting() && it.present } },
-            androidMessageEar(context, scope, projecting, ::talkSounds) { micPermission },
+            androidMessageEar(context, scope, projecting, ::talkSounds, ::speechPreferences) { micPermission },
+            calls = combine(phoneCalls.ringing, phoneCalls.going) { rings, goes -> rings != null || goes != null },
+            now = SystemClock::elapsedRealtime,
         )
     }
 

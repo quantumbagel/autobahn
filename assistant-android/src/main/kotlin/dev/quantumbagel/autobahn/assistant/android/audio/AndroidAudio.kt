@@ -80,32 +80,48 @@ private fun recognitionListener(listener: SpeechInputListener, done: () -> Unit)
 
     override fun onResults(results: Bundle?) {
         done()
-        val text = words(results)
-        if (text.isBlank()) listener.onNoSpeech() else listener.onResult(text)
+        val guesses = guesses(results)
+        if (guesses.isEmpty()) listener.onNoSpeech() else listener.onResult(guesses.first(), guesses.drop(1))
     }
 
-    override fun onPartialResults(partialResults: Bundle?) = Unit
+    override fun onPartialResults(partialResults: Bundle?) {
+        guesses(partialResults).firstOrNull()?.let(listener::onHearing)
+    }
 
     override fun onEvent(eventType: Int, params: Bundle?) = Unit
 }
 
-private fun words(results: Bundle?): String =
-    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+/** What was heard, the recognizer's first choice first. Empty where that is nothing: another guess is no better then. */
+private fun guesses(results: Bundle?): List<String> =
+    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filterNotNull()
+        .takeIf { !it.firstOrNull().isNullOrBlank() }.orEmpty().filter { it.isNotBlank() }
 
-private fun recognizeIntent(context: Context): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-    putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-}
+/** For the recognizer of [mode], which decides what it may be told ([SpeechPreferences.namesFor]). */
+internal fun recognizeIntent(context: Context, wanted: SpeechPreferences, mode: RecognitionMode): Intent =
+    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        wanted.language?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, GUESSES)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+        val names = wanted.namesFor(mode)
+        if (names.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(names))
+        }
+    }
+
+private const val GUESSES = 5
 
 /**
  * Recognition of PCM16 read from [source], which stays open until the recognizer is done, instead of a microphone. It goes on
  * through pauses, and ends with the audio.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun suppliedAudioIntent(context: Context, source: ParcelFileDescriptor, format: PcmFormat): Intent =
-    recognizeIntent(context).apply {
+private fun suppliedAudioIntent(
+    context: Context, source: ParcelFileDescriptor, format: PcmFormat, wanted: SpeechPreferences, mode: RecognitionMode,
+): Intent =
+    recognizeIntent(context, wanted, mode).apply {
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, format.channels)
         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -125,7 +141,11 @@ private fun suppliedAudioIntent(context: Context, source: ParcelFileDescriptor, 
  * guarantees the recognizer's binding and microphone are released on every release path; reuse would save some
  * Talk-to-microphone time and is **deferred** until that time is measured on hardware.
  */
-class AndroidSpeechInput(private val context: Context, private val onDevice: Boolean) : SpeechInput {
+class AndroidSpeechInput(
+    private val context: Context,
+    private val onDevice: Boolean,
+    private val wanted: () -> SpeechPreferences = { SpeechPreferences.NONE },
+) : SpeechInput {
     private var recognizer: SpeechRecognizer? = null
 
     override val mode: RecognitionMode
@@ -149,7 +169,9 @@ class AndroidSpeechInput(private val context: Context, private val onDevice: Boo
         }
         recognizer = r
         r.setRecognitionListener(recognitionListener(listener) { release(r) })
-        r.startListening(recognizeIntent(context))
+        r.startListening(recognizeIntent(
+            context, wanted(), if (onDevice) RecognitionMode.ON_DEVICE else RecognitionMode.RECOGNIZER_SERVICE,
+        ))
         // A recognizer ends at a pause by itself. One that never does must not keep the microphone.
         Handler(Looper.getMainLooper()).postDelayed({
             if (recognizer === r) {
@@ -200,6 +222,9 @@ class AndroidSpeechOutput(
     @Volatile
     private var ready = false
     private val pending = HashMap<String, (Boolean) -> Unit>()
+
+    /** The reply the engine's voice was last chosen for: the sentences of one reply are read by one voice, asked for once. */
+    private var chosenFor: Pair<String?, String>? = null
     val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
     }
@@ -232,8 +257,8 @@ class AndroidSpeechOutput(
     override fun voices(): List<String> =
         runCatching { engine.voices.orEmpty().map { it.name }.sorted() }.getOrDefault(emptyList())
 
-    override fun speakChunk(text: String, voice: String?, first: Boolean, onDone: (Boolean) -> Unit): Boolean {
-        if (!applyVoice(voice, text)) return false
+    override fun speakChunk(text: String, voice: String?, first: Boolean, whole: String, onDone: (Boolean) -> Unit): Boolean {
+        if (!applyVoice(voice, whole)) return false
         val id = UUID.randomUUID().toString()
         synchronized(pending) { pending[id] = onDone }
         val queue = if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
@@ -246,8 +271,10 @@ class AndroidSpeechOutput(
      * Synthesizes [text] into [file] (a real file: the engine writes the WAV header last, once the length is known, so
      * only a completed file has a valid header). [onDone] says whether it completed. False: refused at once.
      */
-    override fun synthesizeToFile(text: String, voice: String?, file: java.io.File, onDone: (Boolean) -> Unit): Boolean {
-        if (!applyVoice(voice, text)) return false
+    override fun synthesizeToFile(
+        text: String, voice: String?, file: java.io.File, whole: String, onDone: (Boolean) -> Unit,
+    ): Boolean {
+        if (!applyVoice(voice, whole)) return false
         val id = UUID.randomUUID().toString()
         synchronized(pending) { pending[id] = onDone }
         val accepted = engine.synthesizeToFile(text, Bundle(), file, id) == TextToSpeech.SUCCESS
@@ -255,8 +282,15 @@ class AndroidSpeechOutput(
         return accepted
     }
 
-    /** False when nothing may read it: [offlineOnly], and no such voice took. */
+    /** False when nothing may read it: [offlineOnly], and no such voice took. The phone's calls and the car's come from two threads. */
+    @Synchronized
     private fun applyVoice(chosen: String?, text: String): Boolean {
+        if (chosenFor == chosen to text) return true
+        chosenFor = null
+        return chooseVoice(chosen, text).also { if (it) chosenFor = chosen to text }
+    }
+
+    private fun chooseVoice(chosen: String?, text: String): Boolean {
         val phone = LocaleList.getDefault()
         val language = ReplyLanguage.of(text, List(phone.size()) { phone[it] })
         val voices = runCatching { engine.voices }.getOrNull().orEmpty()
@@ -385,7 +419,10 @@ class AndroidMicPermission(
  * from the phone microphone on its own; the README's on-device check says how to see that.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-class AndroidSuppliedAudio(private val context: Context) : SuppliedAudioPlatform {
+class AndroidSuppliedAudio(
+    private val context: Context,
+    private val wanted: () -> SpeechPreferences = { SpeechPreferences.NONE },
+) : SuppliedAudioPlatform {
     override fun has(mode: RecognitionMode): Boolean = when (mode) {
         RecognitionMode.ON_DEVICE -> SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         RecognitionMode.RECOGNIZER_SERVICE -> SpeechRecognizer.isRecognitionAvailable(context)
@@ -399,11 +436,13 @@ class AndroidSuppliedAudio(private val context: Context) : SuppliedAudioPlatform
         else SpeechRecognizer.createSpeechRecognizer(context)
         r.setRecognitionListener(object : RecognitionListener by recognitionListener(listener, {}) {
             override fun onEndOfSpeech() = listener.onSpeechEnd()
-            override fun onSegmentResults(segmentResults: Bundle) = listener.onSegment(words(segmentResults))
+            override fun onSegmentResults(segmentResults: Bundle) =
+                guesses(segmentResults).let { listener.onSegment(it.firstOrNull().orEmpty(), it.drop(1)) }
+
             override fun onEndOfSegmentedSession() = listener.onSessionEnd()
         })
         try {
-            r.startListening(suppliedAudioIntent(context, (pipe as PfdPipe).read, format))
+            r.startListening(suppliedAudioIntent(context, (pipe as PfdPipe).read, format, wanted(), mode))
         } catch (e: RuntimeException) {
             r.destroy()
             throw e

@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.FocusPurpose
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmChunk
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSynthesizer
 import dev.quantumbagel.autobahn.assistant.android.audio.SpeechChunks
+import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.car.audio.InterruptReason
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
@@ -24,6 +25,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -74,18 +77,24 @@ internal class MessageVoice(
     private val car: () -> CarSpeaker?,
     private val sounds: () -> TalkSounds = { TalkSounds.NONE },
 ) {
-    /** [still] is asked again once the engine is ready, which can take seconds. */
-    suspend fun speak(text: String, still: () -> Boolean = { true }): Spoken {
+    /** [opening] is heard first. [still] is asked again once the engine is ready, which can take seconds. */
+    suspend fun speak(text: String, opening: TalkSound? = null, still: () -> Boolean = { true }): Spoken {
         val voice = open() ?: return Spoken.NO_VOICE
         val focus = focus()
         try {
             if (!still()) return Spoken.STOPPED
             val lost = CompletableDeferred<Unit>()
             if (!focus.request(FocusPurpose.SPEECH) { lost.complete(Unit) }) return Spoken.SOUND_BUSY
-            // The microphone's closing sound may still play: on the car's channel the later one would cut the other off.
-            sounds().quiet()
             return coroutineScope {
                 val reading = async {
+                    val sound = opening?.let { sounds().play(it) }
+                    try {
+                        sound?.join()
+                    } finally {
+                        sound?.cancel()
+                    }
+                    // The microphone's closing sound may still play: on the car's channel the later one would cut the other off.
+                    if (sound == null) sounds().quiet()
                     withTimeoutOrNull(LONGEST_MS) {
                         car()?.let { play(it, voice, text) } ?: speakHere(voice, text)
                     } ?: Spoken.FAILED
@@ -158,14 +167,16 @@ internal enum class TalkActivity {
 /**
  * One voice at a time: what the person started last has the turn, Talk, a message being read or a reply being said. It is
  * the one owner of the microphone too: Talk asks for it with [giveWay] before it listens, and [take] has Talk close its own
- * with [quietTalk] first, so the one before has always closed it when the next one opens it. Main thread.
+ * with [quietTalk] first, so the one before has always closed it when the next one opens it. What nobody started waits for
+ * all of them ([whenFree]). Main thread.
  */
 internal class VoiceTurn(
     private val talk: Flow<TalkActivity>,
     /** Stops Talk if it listens, works or speaks; returns once its microphone is closed. */
     private val quietTalk: suspend () -> Unit,
 ) {
-    private var holder: Job? = null
+    private val turn = MutableStateFlow<Job?>(null)
+    private var holder by turn::value
 
     /** Held from the start of a turn until nothing of it is heard and its microphone is closed. */
     private val sounding = Mutex()
@@ -181,10 +192,27 @@ internal class VoiceTurn(
         sounding.withLock {}
     }
 
+    /**
+     * [take] for what nobody asked for just now. It interrupts nothing: it waits up to [patienceMs] until Talk is done, also with
+     * what it works on, nobody else has the turn, and [calls] says no. [busy] when that took longer.
+     */
+    suspend fun <T : Any> whenFree(patienceMs: Long, calls: Flow<Boolean>, busy: T, block: suspend () -> T): T? {
+        do {
+            withTimeoutOrNull(patienceMs) {
+                combine(talk, turn, calls) { t, other, call -> t == TalkActivity.NONE && other == null && !call }.first { it }
+            } ?: return busy
+        } while (holder != null)
+        return take(busy, block, interrupts = false)
+    }
+
     /** Runs [block] with everything else quiet: [busy] when Talk does not fall silent, null when the turn was taken. */
-    suspend fun <T : Any> take(busy: T, block: suspend () -> T): T? = coroutineScope {
+    suspend fun <T : Any> take(busy: T, block: suspend () -> T): T? = take(busy, block, interrupts = true)
+
+    private suspend fun <T : Any> take(busy: T, block: suspend () -> T, interrupts: Boolean): T? = coroutineScope {
         val work = async(start = CoroutineStart.LAZY) {
-            withTimeoutOrNull(QUIET_MS) {
+            // Talk may have been pressed since: then it goes first.
+            if (!interrupts && talk.first() != TalkActivity.NONE) return@async busy
+            if (interrupts) withTimeoutOrNull(QUIET_MS) {
                 // Asked even if nothing shows yet: Talk may have been pressed or closed a moment ago.
                 quietTalk()
                 talk.first { it == TalkActivity.NONE }

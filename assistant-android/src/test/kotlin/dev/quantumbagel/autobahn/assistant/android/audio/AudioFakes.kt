@@ -50,7 +50,7 @@ class FakeSpeechOutput(override var available: Boolean = true) : SpeechOutput {
 
     override fun voices(): List<String> = listOf("voice-a", "voice-b")
 
-    override fun speak(text: String, voice: String?, onDone: () -> Unit) {
+    override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) {
         spoken += text to voice
         pending = onDone
     }
