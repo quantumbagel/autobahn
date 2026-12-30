@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -36,10 +37,15 @@ class MainActivity : ComponentActivity() {
     private var pending: ((Boolean) -> Unit)? = null
     private var micGranted: Boolean? = null
     private lateinit var askMic: ActivityResultLauncher<String>
+    private lateinit var askNotifications: ActivityResultLauncher<String>
 
     private val requester = MicPermissionRequester { onResult ->
         pending = onResult
         askMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private val ask: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +63,8 @@ class MainActivity : ComponentActivity() {
             pending?.invoke(granted)
             pending = null
         }
+        // Android decides whether there is still something to ask. The answer is read where it matters.
+        askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
         enableEdgeToEdge()
         container.controller.start()
         val navigator = Navigator(container.prefs)
@@ -94,6 +102,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         container.micPermission = requester
+        container.askNotifications = ask
         // The user may have switched 12/24 h or the time zone while away.
         container.clockService.refresh()
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -105,6 +114,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (container.micPermission === requester) container.micPermission = null
+        if (container.askNotifications === ask) container.askNotifications = null
         super.onPause()
     }
 

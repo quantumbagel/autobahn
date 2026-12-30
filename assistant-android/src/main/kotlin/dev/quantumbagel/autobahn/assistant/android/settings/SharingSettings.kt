@@ -16,6 +16,7 @@ private fun PrivateData.words(): Pair<Int, Int> = when (this) {
     PrivateData.CALENDAR -> R.string.assistant_sharing_calendar to R.string.assistant_sharing_calendar_detail
     PrivateData.PLACES_AND_ROUTE -> R.string.assistant_sharing_places to R.string.assistant_sharing_places_detail
     PrivateData.LOCATION -> R.string.assistant_sharing_location to R.string.assistant_sharing_location_detail
+    PrivateData.LISTS_AND_REMINDERS -> R.string.assistant_sharing_lists to R.string.assistant_sharing_lists_detail
     PrivateData.NOW_PLAYING -> R.string.assistant_sharing_playing to R.string.assistant_sharing_playing_detail
 }
 

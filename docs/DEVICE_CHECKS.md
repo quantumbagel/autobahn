@@ -269,6 +269,25 @@ have a phone call come in while it asks. With the phone locked in the car it wor
 16. **Live cost and time.** Set a spending limit first, then see
     [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
 
+### Timers, reminders and lists
+
+None of this has been heard or seen on a device yet. The parts Android decides are the ones to try.
+
+1. **Phone, screen off, Autobahn swept away.** Set "timer for two minutes". It rings within a second or two with the phone's alarm tone, a voice says
+   which one, and the notification has Stop and 2 more minutes. Leave it: it stops after two minutes and leaves a notification. On
+   Android 17 look in `adb logcat` for `AudioHardening`: no line may name Autobahn.
+2. **The same after an hour asleep** (`adb shell dumpsys deviceidle force-idle`), and with the phone on silent.
+3. **Restart the phone** with a timer and a timed reminder waiting. Unlock it once. What passed meanwhile is told as late, the rest comes on
+   time. Then change the time zone and the clock: a timer keeps its length, "at five" stays at five.
+4. **Car, phone locked in a pocket.** A timer and "remind me when I park" are heard from the car's speakers and nothing from the phone. The panel
+   on the car display answers to touch and to the knob, and the first turn of the knob only lights a button. Pressing Talk ends the ringing.
+   "Stop", "done" and "later" work by voice.
+5. **During a call and with music:** nothing rings into the call, and it comes right after. Music goes quieter and comes back.
+6. **"Wake me at seven"** with Google's, Samsung's and another clock app: is the alarm there, and does the reply say that it is? With an earlier
+   alarm set, it should say that it can't see.
+7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Timers and lists offers it.
+8. **An alarm tone from a removed file or card,** and no offline voice installed: the other of the two is still heard.
+
 ## Android without App windows
 
 This covers what Android allows without App windows. Repeat on at least two stock retail phone families (for example one Pixel-class and one other-OEM skin) and on Android 10, 13,

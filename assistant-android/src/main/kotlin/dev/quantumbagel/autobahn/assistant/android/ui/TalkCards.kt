@@ -85,7 +85,9 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun CardView(s: ShownCard, onIntent: (TalkIntent) -> Unit, car: Boolean, next: Boolean) {
     val card = s.card
-    val left = (card.shape as? Card.Facts)?.large?.firstNotNullOfOrNull { it.endsAtMs }?.let { secondsLeft(it) }
+    val large = (card.shape as? Card.Facts)?.large.orEmpty()
+    // Of several countdowns, the last one to end.
+    val left = large.takeIf { it.isNotEmpty() && it.all { f -> f.endsAtMs != null } }?.maxOf { it.endsAtMs!! }?.let { secondsLeft(it) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CardHead(s, car)
         when (val shape = card.shape) {
@@ -173,7 +175,11 @@ private fun Facts(f: Card.Facts, left: Long?, car: Boolean) {
         only.label?.let { Text(it, style = if (car) type.titleLarge else type.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     else f.large.forEach {
-        FactLine(it, if (car) type.titleLarge else type.titleMedium, if (car) type.displaySmall else type.headlineMedium, Modifier.stop(car))
+        val now = it.endsAtMs?.let { end -> secondsLeft(end) }?.takeIf { s -> s > 0 }
+        FactLine(
+            if (now == null) it else it.copy(value = DateUtils.formatElapsedTime(now)), if (car) type.titleLarge else type.titleMedium,
+            if (car) type.displaySmall else type.headlineMedium, Modifier.stop(car), said = now?.let { s -> spokenTime(s) },
+        )
     }
     // Few enough for one stop, unless they are drawn large.
     val each = labelLines() > 1
@@ -186,14 +192,18 @@ private fun Facts(f: Card.Facts, left: Long?, car: Boolean) {
 
 /** A name and its value at the two ends of a line, or below each other where they don't fit in one. */
 @Composable
-private fun FactLine(fact: Fact, name: TextStyle, value: TextStyle, modifier: Modifier, muted: Boolean = false) {
+private fun FactLine(fact: Fact, name: TextStyle, value: TextStyle, modifier: Modifier, muted: Boolean = false, said: String? = null) {
     val c = MaterialTheme.colorScheme
     FlowRow(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         fact.label?.let { Text(it, Modifier.padding(end = 16.dp), style = name, color = if (muted) c.onSurfaceVariant else c.onSurface) }
-        Text(fact.value, style = value, color = c.onSurface)
+        // Digits of one width, as in [Large].
+        Text(
+            fact.value, Modifier.semantics { if (said != null) contentDescription = said },
+            style = if (said == null) value else value.copy(fontFeatureSettings = "tnum"), color = c.onSurface,
+        )
     }
 }
 

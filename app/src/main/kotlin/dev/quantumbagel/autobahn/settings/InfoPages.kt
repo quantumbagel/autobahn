@@ -37,6 +37,7 @@ internal fun PrivacyPage(debugBuild: Boolean) {
             R.string.privacy_stored_assistant_title, R.string.privacy_stored_assistant, R.string.privacy_stored_assistant_more,
         )
         InfoRow(R.string.privacy_stored_places_title, R.string.privacy_stored_places)
+        InfoRow(R.string.day_title, R.string.day_stored)
         InfoRow(R.string.privacy_stored_profiles_title, R.string.info_stored_backups)
         InfoRow(R.string.privacy_stored_health_title, R.string.privacy_stored_health)
         InfoRow(R.string.privacy_stored_windows_title, R.string.privacy_stored_windows)
@@ -59,6 +60,7 @@ internal fun PrivacyPage(debugBuild: Boolean) {
         InfoRow(R.string.privacy_perm_wake_title, R.string.privacy_perm_wake)
         InfoRow(R.string.privacy_perm_network_title, R.string.privacy_perm_network)
         InfoRow(R.string.info_perm_state_title, R.string.info_perm_state)
+        InfoRow(R.string.day_perm_alarms_title, R.string.day_perm_alarms)
         if (debugBuild) InfoRow(R.string.privacy_perm_debug_title, R.string.info_perm_debug)
     }
     Body(stringResource(R.string.info_delete), muted = true)

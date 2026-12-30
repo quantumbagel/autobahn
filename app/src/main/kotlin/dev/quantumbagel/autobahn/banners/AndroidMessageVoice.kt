@@ -34,9 +34,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 // The platform side of messages by voice, over the assistant library's own speech classes. Implemented but unverified on
 // a device; the logic it feeds (MessageVoice, MessageReader) is tested on the JVM.
 
-/** [MessageVoice] on this phone. [car] is where to play while a car display runs. */
-internal fun androidMessageVoice(context: Context, sounds: () -> TalkSounds, car: () -> CarSpeaker?): MessageVoice =
-    MessageVoice({ openOfflineVoice(context) }, { AndroidAudioFocus(context) }, car, sounds)
+/** [MessageVoice] on this phone. [car] is where to play while a car display runs. [alarm]: on the phone it is heard as an alarm is. */
+internal fun androidMessageVoice(context: Context, sounds: () -> TalkSounds, car: () -> CarSpeaker?, alarm: Boolean = false): MessageVoice =
+    MessageVoice({ openOfflineVoice(context, alarm) }, { AndroidAudioFocus(context, alarm) }, car, sounds)
 
 /** The car's own audio channel, through the converting player the assistant's replies use. */
 internal object ProjectionSpeaker : CarSpeaker {
@@ -96,9 +96,9 @@ internal fun talkActivity(mic: MicState): TalkActivity = when (mic) {
 }
 
 /** Fails closed: an engine that cannot be held to an installed offline voice reads nothing. */
-private suspend fun openOfflineVoice(context: Context): OfflineVoice? {
+private suspend fun openOfflineVoice(context: Context, alarm: Boolean): OfflineVoice? {
     val engine = try {
-        AndroidSpeechOutput(context, MainPoster(), offlineOnly = true)
+        AndroidSpeechOutput(context, MainPoster(), offlineOnly = true, alarm = alarm)
     } catch (_: RuntimeException) {
         return null
     }
@@ -115,7 +115,7 @@ private suspend fun openOfflineVoice(context: Context): OfflineVoice? {
     }
     // Its own directory: the assistant clears its reply files whenever it opens the car's audio.
     return name?.let {
-        OfflineVoice(it, engine, FileSynthesizer(engine, { File(context.cacheDir, "message-speech") }).also { files -> files.clearLeftovers() })
+        OfflineVoice(it, engine, FileSynthesizer(engine, { File(context.cacheDir, if (alarm) "alarm-speech" else "message-speech") }).also { files -> files.clearLeftovers() })
     }
 }
 

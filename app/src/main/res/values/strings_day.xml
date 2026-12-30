@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="day_title">Timers and lists</string>
+    <string name="day_timers">Timers</string>
+    <string name="day_reminders">Reminders</string>
+    <string name="day_lists">Lists and notes</string>
+    <string name="day_no_timers">None. Tell the assistant \"Timer for ten minutes.\"</string>
+    <string name="day_no_reminders">None. Tell the assistant \"Remind me to buy milk when I park.\"</string>
+    <string name="day_no_lists">None. Tell the assistant \"Add milk to the shopping list.\"</string>
+    <string name="day_kept">These stay on this phone and aren\'t in backups. Share a list to take it with you. In the car, reminders are shown and said aloud, so passengers get them too.</string>
+    <string name="day_timer_up">Time\'s up</string>
+    <string name="day_told">Told %1$s</string>
+    <string name="day_list_empty">Nothing open</string>
+    <plurals name="day_list_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <string name="day_entry_done">Done</string>
+    <string name="day_share">Share as text</string>
+    <string name="day_delete_list">Delete list</string>
+    <string name="day_stop_one">Stop %1$s</string>
+    <string name="day_remove_one">Remove %1$s</string>
+    <string name="day_lost">What was kept here couldn\'t be read, so it starts empty. The old file is still on your phone.</string>
+    <string name="day_not_saved">That couldn\'t be saved, so nothing changed. Your phone\'s storage may be full.</string>
+    <string name="day_allow_notifications">Allow notifications</string>
+    <string name="day_allow_notifications_why">So your phone shows what rings, with a button to stop it. Your car display doesn\'t need this.</string>
+    <string name="day_allow_exact">Allow alarms and reminders</string>
+    <string name="day_allow_exact_why">Without it, Android may let a timer ring late.</string>
+
+    <string name="day_reminders_and_timers">Timers and reminders</string>
+    <string name="day_need_notifications">For what rings after you leave the car: your phone shows it, with a button to stop it.</string>
+    <string name="day_need_exact">So they ring on time.</string>
+
+    <string name="day_note_timer">Timer</string>
+    <string name="day_note_reminder">Reminder</string>
+    <string name="day_stop">Stop</string>
+    <string name="day_done">Done</string>
+    <string name="day_later">In 10 minutes</string>
+    <string name="day_more">2 more minutes</string>
+
+    <string name="day_trouble_exact">Android may let it ring late. You can allow alarms on your phone, in Settings, Timers and lists.</string>
+    <string name="day_trouble_notifications">Your phone can\'t show it when it rings, because notifications are off. You can allow them in Settings, Timers and lists.</string>
+    <string name="day_trouble_muted">Your phone\'s alarm volume is at zero, so you won\'t hear it there.</string>
+    <string name="day_clock_in_car">Your phone\'s clock app can only be reached on the phone.</string>
+    <string name="day_clock_locked">Your phone is locked, so its clock app can\'t be reached.</string>
+    <string name="day_clock_behind">Your phone\'s clock app can only be reached while Autobahn is open there.</string>
+    <string name="day_clock_none">No clock app on this phone took the alarm.</string>
+
+    <string name="day_stored">Your timers, reminders, lists and notes. They aren\'t in backups. What you read out or change with the assistant goes to your AI service, unless you turn that off under Private data. Simple commands stay on your phone.</string>
+    <string name="day_perm_alarms_title">Alarms</string>
+    <string name="day_perm_alarms">Timers, reminders and alarms ring on time, also with the screen off or after a restart. A request to your clock app sets a morning alarm.</string>
+</resources>

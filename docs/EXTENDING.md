@@ -112,6 +112,9 @@ car draw it without knowing your tool:
 | `Card.Facts` | one large value with smaller ones: weather, an arrival, a car reading. Two large ones with labels are a score. `Fact.endsAtMs` is a timer that counts down by itself | `TimerTool` |
 | `Card.Text` | an article or an answer: the headline is the `title` | |
 
+The built-in `timer`, `reminder` and `list` use all of this. If your tool changes something of its own, implement `TakesBack`, so that "undo that" can
+take it back.
+
 Set `source` and `asOfMs` for what Autobahn didn't find out itself. Set `about` for a thing that changes, so a newer card replaces the
 old one. A `CardAction` is a button that calls a tool of yours: Open, Stop, Call. It goes through the gate and skips the model. Nothing in a
 card is sent to the provider, so whatever the model needs has to be in `items` or `facts` too. Without a card, `selectable` items are

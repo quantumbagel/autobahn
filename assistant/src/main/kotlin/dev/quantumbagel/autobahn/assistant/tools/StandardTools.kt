@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -150,6 +151,7 @@ class StandardPorts(
     val today: Today,
     val player: PlayerPort? = null,
     val savedPlaces: SavedPlacesPort? = null,
+    val day: Day? = null,
 )
 
 /** The built-in tools. An app adds its own with [ToolRegistry.with]; nothing else needs to change. */
@@ -168,6 +170,8 @@ object StandardTools {
         unreadable: Set<SignalId> = emptySet(),
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
+        val ofTheDay = ports.day?.let { listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }.orEmpty()
+        tools += ofTheDay
         ports.web?.let { tools += WebSearchTool(it) }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today)
@@ -194,7 +198,7 @@ object StandardTools {
                 LayoutManageTool(host, log),
                 EdgePositionTool(host, log),
                 ThemeTool(host, log),
-                UndoTool(host, log, ports.media, ports.player),
+                UndoTool(host, log, ports.media, ports.player, ofTheDay.associateBy { it.name }),
             )
             ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics) }
         }

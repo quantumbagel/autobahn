@@ -19,6 +19,14 @@ Nothing has been released yet. The first version will be 0.1.0.
 - The time opens your notifications, with Exit for the car display below them. An app's icon shows there when it has something new.
 - Pressing Reply on a message, or holding it for its options, no longer closes Autobahn.
 - A phone call shows on the edge for as long as it lasts.
+- **Timers.** "Timer for ten minutes." "Another one for the pasta, eight minutes." "How long left?" They count down on their card and ring on time,
+  in the car or on your phone, also with the screen off. Stop one by voice, touch or knob, or give it two more minutes.
+- **Reminders.** "Remind me at five to call Sam." "Remind me to buy milk when I park." "Every weekday at eight." Answer with "done" or "later, in ten
+  minutes". What your phone slept through while it was off, it tells you once afterwards.
+- **Lists and notes.** "Add milk and eggs to the shopping list." "What's on it?" "Cross off milk." "Note: the garage code is under the mat." What you clear
+  comes back with "undo".
+- "Wake me at seven" sets an alarm in your phone's clock app, and says so if it can't.
+- All of that works without a network in plain English. Settings, **Timers and lists** shows everything, removes it and shares a list as text.
 - "Play Chlorine in Tunes" finds the song and plays it in one step. If more than one thing could be meant, the assistant shows you which there are.
   It says that a song plays only when the app shows it, and tells you if the app plays something else.
 - The assistant sends its AI service about half as much with each request, which makes it cheaper and leaves room for more abilities.

@@ -218,6 +218,8 @@ class AndroidSpeechOutput(
     private val poster: Poster,
     /** Only voices that are installed and need no network, whatever language a text is in: it must not leave the phone. */
     private val offlineOnly: Boolean = false,
+    /** Heard as an alarm is: at its volume, and from Android 17 on the only sound of an app that isn't on the screen. */
+    private val alarm: Boolean = false,
 ) : ChunkEngine, SynthesisEngine {
     @Volatile
     private var ready = false
@@ -232,7 +234,7 @@ class AndroidSpeechOutput(
     init {
         engine.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_ASSISTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )
@@ -340,7 +342,7 @@ class AndroidSpeechOutput(
  * Audio focus. `AudioManager` focus calls are binder calls the platform allows from any thread, and [request] must answer
  * synchronously, so they run on the caller's (the session's) thread; the change listener is pinned to the main looper.
  */
-class AndroidAudioFocus(context: Context) : AudioFocus {
+class AndroidAudioFocus(context: Context, /** As [AndroidSpeechOutput]'s. */ private val alarm: Boolean = false) : AudioFocus {
     private val manager = context.getSystemService(AudioManager::class.java)
     private var request: AudioFocusRequest? = null
 
@@ -353,7 +355,7 @@ class AndroidAudioFocus(context: Context) : AudioFocus {
         val r = AudioFocusRequest.Builder(gain)
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )

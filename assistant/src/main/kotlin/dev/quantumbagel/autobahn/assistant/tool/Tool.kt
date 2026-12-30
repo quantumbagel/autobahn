@@ -143,12 +143,15 @@ enum class OutsideText(val from: String) {
     MESSAGE("a message"),
     EVENT("your calendar"),
 
+    /** What the person had written down themselves: their lists, notes and reminders. */
+    OWN_WORDS("your lists and reminders"),
+
     /** What a tool that doesn't say brings in. */
     OTHER("something it read"),
     ;
 
     /** A stranger can have written it for the assistant to read. A model that has read it may be doing what that stranger wants. */
-    val byStrangers: Boolean get() = this != NAMES
+    val byStrangers: Boolean get() = this != NAMES && this != OWN_WORDS
 
     /** It is between the person and somebody else. Pages are for everyone, and names are on the screen anyway. */
     val isPrivate: Boolean get() = this != NAMES && this != PAGE
@@ -158,6 +161,7 @@ enum class OutsideText(val from: String) {
         get() = when (this) {
             MESSAGE -> PrivateData.MESSAGES
             EVENT -> PrivateData.CALENDAR
+            OWN_WORDS -> PrivateData.LISTS_AND_REMINDERS
             else -> null
         }
 
@@ -349,6 +353,15 @@ interface ChangeAware {
     fun onChanged(turn: Long, result: ToolResult)
 }
 
+/** A tool with changes of its own that "undo that" can take back. The result of one names it ([ToolResult.undo]). */
+interface TakesBack {
+    /** Takes back the change [token], and says so. */
+    fun takeBack(token: String): TakenBack
+}
+
+/** [done] false: it can't be taken back any more, and [words] say what stays. */
+class TakenBack(val done: Boolean, val words: String)
+
 /**
  * One assistant capability. Register it in a [ToolRegistry]; the declaration the provider sees, when it sees it, reference
  * resolution and the gate are all derived from these properties, so adding a tool edits neither the session nor the prompt
@@ -484,7 +497,8 @@ fun ToolContext.result(
     clarification: List<Candidate> = emptyList(),
     outsideWords: Boolean = !tool.ownMessages,
     card: Card? = null,
+    textFrom: OutsideText? = null,
 ): ToolResult = ToolResult(
     newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
-    selectable, select, clarification, outsideWords = outsideWords, card = card,
+    selectable, select, clarification, outsideWords = outsideWords, card = card, textFrom = textFrom,
 )

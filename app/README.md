@@ -24,6 +24,7 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `panes/`, `banners/`                              | Hosted apps, notifications, replies and phone calls                           |
 | `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals and policy adapters, display preferences |
 | `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
+| `day/`                                            | Timers, reminders and lists: Android's alarms, ringing, the panel, the page   |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
 | `profiles/`                                       | Layout sharing, backups and restore                                           |
 | `extensions/`                                     | Where a feature adds vehicle signals and assistant tools                      |
@@ -99,6 +100,21 @@ debug build has two buttons to hear it.
 - `say` returns how it ended, so that a feature can show what wasn't heard.
 
 It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who may, and `TalkSounds` plays the sound.
+
+## Timers and reminders (`day/`)
+
+`DayOnPhone` holds `:assistant`'s `Day` for the whole app, with the assistant on or off and in a safe start.
+
+- **On time.** `DayAlarms` sets one `setAlarmClock` for whatever is due next. `ClockReceiver` sets it again after a restart, an update or a changed clock,
+  and is enabled only while something waits.
+- **The car's events.** `DayEvents` looks at the car twice a second while one is connected and a reminder waits for it, with `:vehicle`'s `TriggerWatch`.
+- **Ringing.** `DayRinger` says what is due through `SpokenMessages.alarms`: in the car through its speakers, else here after the phone's alarm tone. A timer
+  rings for two minutes, an alarm for ten, a reminder is said once. It waits for a call and for Talk, and pressing Talk hushes it.
+- **Answers.** `DuePanel` on both displays (in `RoadOverlay`, so the knob works), the notification, the assistant and `DayPage` all write to the `DayBook`. The
+  ringer follows that and falls silent. In the car nothing depends on the phone's notification.
+- **The alarm's sound.** From Android 17 on, an app that isn't on the screen can only be heard as an alarm (`USAGE_ALARM`, with the exact-alarm permission). So the tone,
+  the voice and its audio focus use that on the phone. `RingService` keeps the phone awake for it.
+- **Permissions** are all in `DayPermissions`, which also has the row for "Ready for the car".
 
 ## Opening a notification (`banners/`)
 

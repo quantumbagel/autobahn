@@ -30,13 +30,19 @@ dev.quantumbagel.autobahn.assistant.android.audio.AndroidSpeechInput#start -> an
 # AndroidSuppliedAudio (audio/AndroidAudio.kt) is @RequiresApi(TIRAMISU) and built only in AssistantAndroid.kt
 # AndroidAssistantPlatform.carAudio under `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)` (API 33), so
 # its API 31 calls are guarded by the stricter API 33 check.
-dev.quantumbagel.autobahn.assistant.android.audio.AndroidSuppliedAudio#getOnDevice -> android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(Landroid/content/Context;)Z  # AssistantAndroid.kt carAudio: built only under SDK_INT >= TIRAMISU (API 33)
+dev.quantumbagel.autobahn.assistant.android.audio.AndroidSuppliedAudio#has -> android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(Landroid/content/Context;)Z  # AssistantAndroid.kt carAudio: built only under SDK_INT >= TIRAMISU (API 33)
 dev.quantumbagel.autobahn.assistant.android.audio.AndroidSuppliedAudio#listen -> android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(Landroid/content/Context;)Landroid/speech/SpeechRecognizer;  # AssistantAndroid.kt carAudio: built only under SDK_INT >= TIRAMISU (API 33)
 
-# AndroidTurnTranscriber.recognize rejects SDK_INT < TIRAMISU before entering recognizeOnDevice, the only
-# method that constructs the private OnDeviceTurn. Both API 31 speech calls thus require API 33 in this path.
-dev.quantumbagel.autobahn.assistant.android.audio.AndroidTurnTranscriber$recognizeOnDevice$*#invokeSuspend -> android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(Landroid/content/Context;)Z  # AndroidTurnTranscriber.kt recognize: SDK_INT >= TIRAMISU only
-dev.quantumbagel.autobahn.assistant.android.audio.OnDeviceTurn#start -> android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(Landroid/content/Context;)Landroid/speech/SpeechRecognizer;  # AndroidTurnTranscriber.kt recognize: SDK_INT >= TIRAMISU only
+# SpeechLanguages.kt recognizerLanguages() calls supported() only where SDK_INT is not below TIRAMISU (API 33), and nothing else calls it.
+# It is @RequiresApi(TIRAMISU). Its callback object and what that reads exist only there.
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt#supported -> android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(Landroid/content/Context;)Landroid/speech/SpeechRecognizer;  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt#supported -> android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(Landroid/content/Context;)Z  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt#supported$lambda$0 -> android.speech.RecognitionSupportCallback  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt#supported$lambda$0 -> android.speech.SpeechRecognizer.checkRecognitionSupport(Landroid/content/Intent;Ljava/util/concurrent/Executor;Landroid/speech/RecognitionSupportCallback;)V  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt$supported$2$1#<class> -> android.speech.RecognitionSupportCallback  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt$supported$2$1#onSupportResult -> android.speech.RecognitionSupport.getInstalledOnDeviceLanguages()Ljava/util/List;  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt$supported$2$1#onSupportResult -> android.speech.RecognitionSupport.getOnlineLanguages()Ljava/util/List;  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
+dev.quantumbagel.autobahn.assistant.android.audio.SpeechLanguagesKt$supported$2$1#onSupportResult -> android.speech.RecognitionSupport.getSupportedOnDeviceLanguages()Ljava/util/List;  # SpeechLanguages.kt recognizerLanguages: SDK_INT >= TIRAMISU only
 
 # AndroidAssistantPlatform.Access.restrictedSettingsLikely(): `if (SDK_INT < TIRAMISU) return false` precedes both calls
 # (they need API 30; the guard is the stricter API 33).
@@ -50,6 +56,9 @@ dev.quantumbagel.autobahn.windows.companion.Platform$Companion#shellAttribution 
 dev.quantumbagel.autobahn.windows.companion.Platform$Companion#shellAttribution -> android.content.AttributionSource$Builder.<init>(I)V  # Platform.kt shellAttribution @RequiresApi(S); callers guarded by SDK_INT >= S
 dev.quantumbagel.autobahn.windows.companion.Platform$Companion#shellAttribution -> android.content.AttributionSource$Builder.setPackageName(Ljava/lang/String;)Landroid/content/AttributionSource$Builder;  # Platform.kt shellAttribution @RequiresApi(S); callers guarded by SDK_INT >= S
 dev.quantumbagel.autobahn.windows.companion.Platform$Companion#shellAttribution -> android.content.AttributionSource$Builder.build()Landroid/content/AttributionSource;  # Platform.kt shellAttribution @RequiresApi(S); callers guarded by SDK_INT >= S
+
+# :app, day/DayPermissions.kt exactAlarms: `Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||` short-circuits before the call (API 31).
+dev.quantumbagel.autobahn.day.DayPermissions#getExactAlarms -> android.app.AlarmManager.canScheduleExactAlarms()Z  # DayPermissions.kt exactAlarms: SDK_INT < S || ... (API 31)
 
 # :app, app/ExitReasons.kt. The private read() is @RequiresApi(R) and has two callers, recent() and endedBadly(), both
 # under `Build.VERSION.SDK_INT >= Build.VERSION_CODES.R` (API 30).

@@ -69,6 +69,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkNotice
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.UiConfirmationPort
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
@@ -206,6 +207,8 @@ class AssistantDeps(
     val phoneLock: PhoneLockPort = PhoneLockPort { null },
     /** A question that waits can't be answered where it was asked any more: that phone is locked, and it isn't open in the car. */
     val questionLost: () -> Boolean = { false },
+    /** The timers, reminders and lists. They are the host's, because they ring with the assistant off too. */
+    val day: Day? = null,
     /** Vehicle signals the registry knows by name, but that no car reports here. */
     val unreadable: Set<SignalId> = emptySet(),
     /** What the host's own features need from Android: a row each on "Ready for the car". */
@@ -257,10 +260,14 @@ object BuiltInToolNames {
         "automation_change",
         "remember_preference",
         "forget_preference",
+        "timer",
+        "reminder",
+        "wake_alarm",
+        "list",
     )
 
     /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
-    val PRIVATE_DATA: Set<PrivateData> = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING)
+    val PRIVATE_DATA: Set<PrivateData> = setOf(PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.NOW_PLAYING)
 }
 
 /**
@@ -862,6 +869,7 @@ class AssistantRuntime internal constructor(
             today = ClockToday(deps.clock),
             player = deps.player,
             savedPlaces = deps.savedPlaces,
+            day = deps.day,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
         val metrics = AssistantMetrics()
@@ -885,6 +893,7 @@ class AssistantRuntime internal constructor(
             player = deps.player, workflows = workflows,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
+            day = deps.day,
         )
         session.addTurnListener { if (it.workflowNotice != null) settingsController.refresh() }
         sessionRef = session

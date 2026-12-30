@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingPort
 import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
@@ -158,6 +159,8 @@ class AssistantSession(
      * anywhere in it, also in the model's words.
      */
     sharing: SharingPort = SharingPort.ALL,
+    /** Their timers, reminders and lists, for the commands about them that need no model. Null: there are none. */
+    private val day: Day? = null,
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -808,7 +811,7 @@ class AssistantSession(
             // Out of reach now, or a moment ago: a simple command does not wait for that to happen again.
             val cutOff = offline()
             val away = cutOff || clock.nowMillis() < awayUntil
-            if (localFirst) exactly(task, started)?.let { result ->
+            if (localFirst) exactly(task, started, away)?.let { result ->
                 if (!away || limitSaid) return result
                 limitSaid = true
                 return result.copy(reply = "${result.reply} ${LocalCommands.UNREACHABLE}")
@@ -975,7 +978,7 @@ class AssistantSession(
      * asked first in this turn, and failed.
      */
     private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false, asked: Boolean = true): TurnOutcome? {
-        val plan = LocalCommands.parse(task.input.text, here()) ?: return null
+        val plan = ofTheDay(task, sure = false)?.let { LocalCommands.Plan.Steps(listOf(it)) } ?: LocalCommands.parse(task.input.text, here()) ?: return null
         if (plan is LocalCommands.Plan.Say) {
             if (onlySteps) return null
             limitSaid = true
@@ -1010,10 +1013,27 @@ class AssistantSession(
             .also { toolScope.used(it.definition) }
     }
 
+    private fun ofTheDay(task: Task, sure: Boolean): LocalCommands.Step? =
+        day?.let { LocalDay.parse(task.input.text, it, sure) }?.takeIf { registry[it.tool] != null }
+
     /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
-    private suspend fun exactly(task: Task, started: Long): TurnOutcome? {
-        if (task.answersQuestion || limits.maxToolCallsPerTurn < 1) return null
+    private suspend fun exactly(task: Task, started: Long, away: Boolean): TurnOutcome? {
+        if (limits.maxToolCallsPerTurn < 1) return null
         val text = task.input.text
+        // Whatever was asked before, "stop" is for what rings. Without the model [locally] does the rest of these, and says the names there are.
+        val own = if (task.answersQuestion) day?.let { LocalDay.stopRinging(text, it) } else if (away) null else ofTheDay(task, sure = true)
+        if (own != null) {
+            return onThePhone(task) {
+                val made = localCall(task, Asker.LOCAL_COMMAND, own.tool, own.args)
+                val result = made.result
+                if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), result.message, started)
+                val which = Clarification(result.message, result.clarification, own.tool, stale = false, onPhone = made.onPhone)
+                pendingClarification = which
+                metrics.count(Counter.CLARIFICATIONS_ASKED)
+                finish(task, TurnStatus.CLARIFICATION, "", started, which)
+            }
+        }
+        if (task.answersQuestion) return null
         val screen = if (LocalWindows.candidate(text)) dashboard?.view() else null
         val steps = screen?.let { LocalWindows.sequence(text, it) }
         val step = if (steps != null && runner != null && steps.size <= limits.maxToolCallsPerTurn) null else try {

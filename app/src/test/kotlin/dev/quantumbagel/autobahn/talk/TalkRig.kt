@@ -52,6 +52,14 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControl
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
+import dev.quantumbagel.autobahn.assistant.day.Day
+import dev.quantumbagel.autobahn.assistant.day.DayBook
+import dev.quantumbagel.autobahn.assistant.day.DayList
+import dev.quantumbagel.autobahn.assistant.day.DayState
+import dev.quantumbagel.autobahn.assistant.day.KeptFile
+import dev.quantumbagel.autobahn.assistant.day.ListBook
+import dev.quantumbagel.autobahn.assistant.day.Moment
+import dev.quantumbagel.autobahn.assistant.fake.MemoryFiles
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
@@ -84,7 +92,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
+import kotlinx.serialization.builtins.ListSerializer
 import java.nio.file.Path
+import java.time.ZoneOffset
 
 /** The platform's main thread: speech calls queue here until the rig lets them run (or a test delivers them late). */
 class MainQueue {
@@ -409,6 +419,15 @@ class TalkRig(
         }
     }
 
+    /** The person's timers, reminders and lists, by the rig's clock. */
+    val day: Day = MemoryFiles().let { files ->
+        val now = { scope.testScheduler.currentTime.let { Moment(it, it, "boot", ZoneOffset.UTC) } }
+        Day(
+            DayBook(KeptFile(Path.of("time"), DayState.serializer(), DayState(), files), now, {}),
+            ListBook(KeptFile(Path.of("lists"), ListSerializer(DayList.serializer()), emptyList(), files)) { scope.testScheduler.currentTime }, now,
+        )
+    }
+
     val host: AssistantHost = AssistantHost(
         editorScope = editorScope,
         controller = home.controller,
@@ -430,6 +449,7 @@ class TalkRig(
             if (home.phoneLocked && !(it == TalkSurfaceKind.CAR && home.carGoesOn)) PhoneLock.LOCKED else PhoneLock.OPEN
         },
         sayMicrophoneNotAllowed = { microphoneNotAllowedSaid++ },
+        day = { day },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(
             { home.controller }, { display() == TalkSurfaceKind.CAR }, phone.displayOf, { phone.backs += it }, { ModeState.On("1", emptySet()) },

@@ -25,7 +25,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `voice` | `Microphone`, `MicState`, `AudioPort`, `AudioEvent` | Microphone state machine. The indicator reads its `StateFlow`. [What is heard](#what-is-heard-of-a-turn) goes through it. |
 | `voice` | `Guesses` | Which of the recognizer's guesses counts, by the names of what is here. |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Card`, `Assessment`, `RefKind` | The tool contract, structured results and what they look like. |
-| `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
+| `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory, timers, reminders, alarms, lists. |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
 | `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see. |
@@ -34,6 +34,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
 | `dashboard` | `DashboardHost`, `ScreenView`, `WindowApps`, `OutcomeWatcher` (`fromEditor`) | The display asked from: its live screen (by display shape), sets and editor. |
 | `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |
+| `day` | `Day`, `DayBook`, `ListBook`, `SpokenTime`, `KeptFile` | [Timers, reminders, lists and notes](#timers-reminders-and-lists), and times in plain English. |
 | `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant. |
@@ -285,6 +286,9 @@ The session never looks at a tool's name. What it has to know, a tool declares. 
 | `opensWindow` | false | it only shows an app |
 | `forgotten` | nothing | it takes back something the conversation may quote |
 
+Implement `TakesBack` too if it changes something of its own, and name each change in `ToolResult.undo`: then "undo that" reaches it. If one result
+holds text by somebody else than the tool usually does, set `ToolResult.textFrom`.
+
  `unit/ExtensibilityTest` shows this with
 `examples/TripCostTool`.
 
@@ -337,6 +341,30 @@ the one it changed. If the car is gone (`DashboardHost.isOpen`), what it showed 
 `theme_set` and its undo change only the display you asked from, through the host's `modeSwitch`, as an automation's
 `set_theme` does.
 
+## Timers, reminders and lists
+
+Four tools in two groups: `timer`, `reminder` and `wake_alarm` (`ToolGroup.TIME`), and `list` (`ToolGroup.LISTS`), whose list called "Notes" holds the notes.
+They work on `Day`, which the host builds and keeps, because a timer rings with the assistant off too.
+
+- **`DayBook`** has the timers and reminders, **`ListBook`** the lists. Each is one small file through `KeptFile`, written as the automation rules are: a
+  change is on the disk before it counts, and a file that can't be read is moved aside. What *ends* something counts even if it can't be saved.
+- **The host** gives a `Moment` (the wall clock, one that nobody can set, the boot and the time zone), wakes at `Wakeups.set`, and calls `DayBook.due()` then, at
+  every start and after the clock or the time zone changed. `due()` says each thing once, and what is more than two minutes old as late. `came(ids)`
+  is for reminders that wait for the car.
+- **Clocks.** A timer and "in ten minutes" are lengths (`Deadline`): setting the clock doesn't change them. "At five" is a time of the calendar: five o'clock
+  wherever the user is then. A repeating reminder keeps its last time as one, so it comes once on a day whose hour comes twice, and an hour later on
+  one that skips it. Of a repeating one that was missed for days, only the last is told.
+- **Times in words.** `SpokenTime` reads lengths, times, days, repetition and the car's events, whole or not at all. The model passes seconds, `17:00` or a
+  local date and time, and code checks it against now. An hour that could be in either half of the day is the next one that comes.
+- **Whose words.** An entry remembers whether the user said it (`said`). If a model wrote it after reading a stranger's text, a result that reads it back says so
+  (`ToolResult.textFrom`), and it counts as a stranger's text again. After such text was read, nothing is removed unless the user's own words ask
+  for it (`RemovalIntent`).
+- **Undo.** Each tool `TakesBack` its changes: `undo` calls it, and Settings does. If the thing was changed again since, it stays. A cleared list comes back with what was
+  added since.
+- **`wake_alarm`** goes to the phone's clock app (`ClockApp`). It says "will wake you" only if the phone's next alarm is that one, else that nothing can be seen. If the
+  clock can't be reached, it offers to ring here, which is a reminder that rings.
+- **Limits:** 20 timers of up to 24 hours, 100 reminders up to a year ahead, 30 lists of 200 entries of 500 characters.
+
 ## The user's own player and places
 
 **Music by name.** `media_control` takes what to play or queue as a name ("Chlorine", "the album Trench") or as something found
@@ -368,6 +396,9 @@ tries the sentence. It is English only and knows: open, put beside (or left, rig
 screen, make them even, put away, bring back, last, next, previous, new and close set, switch layout, play, pause, next, previous, undo,
 and go to a saved place.
 
+Timers, reminders, alarms, lists and notes work too (`session/LocalDay`), such as "timer for ten minutes", "remind me at five to call Sam" and "add
+milk to the shopping list".
+
 These become ordinary tool calls, so names, grants, questions and "without playing" work as usual. Joined commands
 ("open Maps and pause") run in order up to the first one it doesn't know, and the reply says the rest needs the
 assistant. Everything else fails as before, with a message about what still works. For a minute after a failure, known
@@ -394,6 +425,9 @@ screen” can also run locally, optionally after an explicit “Exit full screen
 sequence first, then `WorkflowRunner` verifies each edit before the next. One Undo covers all of them. This path never
 opens or closes anything, guesses a label or runs arbitrary compound commands. The savings are in [request counts and
 sizes](../docs/ASSISTANT_EFFICIENCY.md).
+
+Timers, reminders, alarms, lists and notes run without a request as well (`session/LocalDay`), if nothing about the sentence is open: the time is there,
+the timer or list exists, and only one thing is to be written down. "Stop" while something rings runs even while a question waits.
 
 Everything else goes to the model whole:
 

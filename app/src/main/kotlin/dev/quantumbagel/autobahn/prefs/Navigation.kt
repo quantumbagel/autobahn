@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.first
 enum class SettingsPage {
     SETUP,
     APPEARANCE, DASHBOARD, RAIL_POSITION, LAYOUTS, APPS, APP_WINDOWS, APP_PROFILES, APP_PROFILE_EDITOR,
-    CAR_SCREEN, ASSISTANT, NOTIFICATIONS, AUTOMATIONS, AUTOMATION_EDITOR,
+    CAR_SCREEN, ASSISTANT, DAY, NOTIFICATIONS, AUTOMATIONS, AUTOMATION_EDITOR,
     PRIVACY, BACKUP, HEALTH, PREVIEW, DEVELOPER, ABOUT;
 
     /** The page this one opens from, or null for a row of the settings list. */
@@ -30,7 +30,7 @@ enum class SettingsPage {
         get() = when (destination) {
             SETUP -> SettingsSection.SETUP
             APPEARANCE, DASHBOARD, APPS -> SettingsSection.DASHBOARD
-            CAR_SCREEN, ASSISTANT, NOTIFICATIONS, AUTOMATIONS -> SettingsSection.CAR
+            CAR_SCREEN, ASSISTANT, DAY, NOTIFICATIONS, AUTOMATIONS -> SettingsSection.CAR
             else -> SettingsSection.SYSTEM
         }
 

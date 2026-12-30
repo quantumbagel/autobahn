@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
@@ -42,12 +43,14 @@ class UndoTool(
     log: EditLog,
     private val media: MediaCatalogPort? = null,
     private val player: PlayerPort? = null,
+    /** The tools whose changes are none of the screen's, by name. */
+    private val others: Map<String, TakesBack> = emptyMap(),
 ) : EditTool(host, log), ChangeAware {
     override val name = "undo"
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name and playback, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders and lists, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */
@@ -75,6 +78,9 @@ class UndoTool(
 
         /** By app; null is the player the person's playback keys are for. */
         val playback = ArrayList<Pair<String?, MediaAction>>()
+
+        /** By tool, what it calls the change. */
+        val others = ArrayList<Pair<TakesBack, String>>()
         val stays = LinkedHashSet<String>()
 
         /** What there is to say about it names a saved layout. */
@@ -91,6 +97,13 @@ class UndoTool(
         val request = requests.lastOrNull()?.takeIf { it.turn == turn } ?: Request(turn).also {
             requests += it
             if (requests.size > MOST_REQUESTS) requests.removeFirst()
+        }
+        val other = others[result.tool]
+        if (other != null) {
+            // An alarm in the clock app, a list that was shared.
+            if (result.undo == null) request.stays += "It stays as it is." else request.others += other to result.undo
+            request.named = true
+            return
         }
         val from = result.number("previous_revision")
         val to = result.number("revision")
@@ -189,6 +202,7 @@ class UndoTool(
         for ((app, action) in request.playback.asReversed()) {
             if (playbackBack(ctx, app, action)) done += "Playback is back." else stays += MUSIC_STAYS
         }
+        for ((tool, token) in request.others.asReversed()) tool.takeBack(token).let { (if (it.done) done else stays) += it.words }
         requests.removeLast()
         val words = (done + stays).distinct().joinToString(" ")
         val status = when {

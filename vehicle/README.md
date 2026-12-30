@@ -444,6 +444,9 @@ again it needs a verified Park of 1 s and then any `Driving` decision, so a stop
 other than Park isn't a first start on its own, since a manual car stands in neutral. A rule approved, resumed or edited while
 the car is moving waits for the next Park.
 
+Something that is no automation can wait for a trigger too, with `TriggerWatch`: the app's reminders do ("when I park"). It uses the same detectors, needs no
+approval and keeps no record.
+
 The other triggers:
 
 | Trigger | Fires | Needs a car |

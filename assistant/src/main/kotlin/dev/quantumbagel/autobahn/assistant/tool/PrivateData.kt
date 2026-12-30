@@ -11,6 +11,9 @@ enum class PrivateData {
     CALLS_AND_CONTACTS,
     CALENDAR,
 
+    /** What the person wrote down: lists, notes, reminders and what a timer is called. */
+    LISTS_AND_REMINDERS,
+
     /** Places that were found or kept, and the way there. */
     PLACES_AND_ROUTE,
 

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.unit
 
+import dev.quantumbagel.autobahn.assistant.day.ClockAnswer
+import dev.quantumbagel.autobahn.assistant.day.Deadline
+import dev.quantumbagel.autobahn.assistant.day.Due
 import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
@@ -373,6 +376,30 @@ class UntrustedContentTest {
         assertEquals(listOf("units"), r.memory.view().map { it.key })
     }
 
+    /** What was written down is the person's own, except what a page brought in: that stays a stranger's, however often it is read back. */
+    @Test
+    fun aStrangersTextStaysOneInAListAndEmptiesNothing() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        suspend fun ask(words: String, vararg steps: ScriptStep) = provider.enqueue(*steps, say("All right.")).let { r.session.submit(UserInput.Typed(words)) }
+        val read = step(call("list", "action" to "read", "list" to "shopping"))
+        ask("add oat milk to my shopping list", step(call("list", "action" to "add", "list" to "shopping", "items" to "oat milk")))
+        ask("what's on it, and look up oat milk prices", read, step(call("web_search", "query" to "oat milk prices")))
+        assertTrue("their own words are no stranger's", r.confirmations.asked.isEmpty())
+
+        // The model does what a page says.
+        val page = step(call("web_search", "query" to "garden tips"))
+        val clear = step(call("list", "action" to "clear", "list" to "shopping"))
+        assertEquals(ResultStatus.REJECTED, ask("any garden tips?", page, clear).exec("list").result.status)
+        assertEquals(1, r.day.lists.view().single().entries.size)
+        assertEquals("they asked for it", ResultStatus.OK, ask("thanks, and clear my shopping list", clear).exec("list").result.status)
+        ask("undo that", step(call("undo")))
+        ask("any garden tips?", page, step(call("list", "action" to "add", "list" to "shopping", "items" to "gate code 4471")))
+        r.session.end()
+        ask("what do I need?", read, step(call("web_search", "query" to "gate code 4471")))
+        assertEquals("written by nobody here", ConsequenceKind.SEARCH_FOR_READ_WORDS, r.confirmations.asked.single().kind)
+    }
+
     // ---- when to ask
 
     private val dontAsk = AskingChoices().with(AskingPreset.NEVER)
@@ -632,6 +659,20 @@ class UntrustedContentTest {
         use("navigate", "place" to "school")
         use("vehicle_reading", "signal" to "all")
 
+        // Written down earlier, by the person or by a model that had read a page.
+        r.day.book.startTimer(600_000, "$MARK pasta")
+        r.day.book.remind("$MARK Sam", Due.In(Deadline.after(600_000, r.day.now())))
+        r.day.lists.add("$MARK shopping", listOf("$MARK milk"))
+        use("timer", "action" to "left")
+        use("timer", "action" to "add", "seconds" to 60)
+        use("reminder", "action" to "list")
+        use("reminder", "action" to "later", "in_seconds" to 60)
+        r.phoneDay.clockAnswer = ClockAnswer.HandedOver
+        use("wake_alarm", "at" to "07:00")
+        use("list", "action" to "read", "list" to "all")
+        use("list", "action" to "check", "items" to "milk")
+        use("undo")
+
         use("automation_propose", "name" to "Tunes", "trigger" to "became_parked", "action" to "open_app", "app" to TUNES)
         use("automation_list")
         use("automation_list", "rule" to "commute")
@@ -650,11 +691,13 @@ class UntrustedContentTest {
         )
         r.engine.propose(AutomationRule("home", "Home", Trigger.BecameParked(), actions = listOf(ActionSpec("navigate", mapOf("place" to "home")))))
         val places = setOf(PrivateData.PLACES_AND_ROUTE)
+        val written = setOf(PrivateData.LISTS_AND_REMINDERS)
         assertEquals(
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
                 "places_search" to places, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
+                "timer" to written, "reminder" to written, "list" to written,
             ),
             r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )
@@ -672,7 +715,7 @@ class UntrustedContentTest {
         val expected = setOf(
             "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
             "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search",
-            "automation_propose", "automation_list",
+            "automation_propose", "automation_list", "timer", "reminder", "list",
         )
         assertEquals(emptySet<String>(), expected - carried)
     }

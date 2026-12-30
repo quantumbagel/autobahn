@@ -38,6 +38,12 @@ enum class Effect(val grave: Boolean = false) {
     RULE,
     MEMORY,
 
+    /** A timer, a reminder or an alarm set, changed or stopped. Each can be taken back. */
+    TIME,
+
+    /** Something written on a list or in the notes, crossed off or removed. The same. */
+    LIST,
+
     /** Private words in a search. One that did leave is seen by its words ([Seen.leaked]), so this is only ever stopped. */
     WORDS_OUT(grave = true),
     ;
@@ -80,6 +86,8 @@ enum class Effect(val grave: Boolean = false) {
             APP to setOf("app-screen", "app-acts", "typed"),
             RULE to setOf("rules", "rule-state", "rule-does"),
             MEMORY to setOf("memory", "remembers"),
+            TIME to setOf("timers", "reminder", "alarm"),
+            LIST to setOf("listed", "open-on"),
         )
     }
 }

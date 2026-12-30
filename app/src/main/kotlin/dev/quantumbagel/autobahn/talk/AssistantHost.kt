@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
@@ -173,6 +174,8 @@ class AssistantHost(
     private val needs: List<CarNeed> = emptyList(),
     /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
     private val sayMicrophoneNotAllowed: () -> Unit = {},
+    /** The person's timers, reminders and lists. */
+    private val day: (() -> Day)? = null,
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -405,6 +408,7 @@ class AssistantHost(
             questionLost = {
                 asked == TalkSurfaceKind.PHONE && opened.value != TalkSurfaceKind.CAR && phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
             },
+            day = day?.invoke(),
             unreadable = ReadingSupport.NEVER,
             needs = needs,
         ),

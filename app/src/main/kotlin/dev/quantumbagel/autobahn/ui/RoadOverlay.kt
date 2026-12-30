@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.day.DuePanel
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.places.routeAhead
@@ -50,7 +51,7 @@ import kotlinx.coroutines.delay
 
 /**
  * What the road brings, over whatever the display shows: a ringing phone on the car display (on the phone Android shows
- * it), and whether another place may end the running route. The next turn is on the edge. Compose it last, with
+ * it), whether another place may end the running route, and a timer or reminder that is due. The next turn is on the edge. Compose it last, with
  * [LocalRailEdge] around it.
  *
  * One at a time, and a call first. Over the notifications they come along the top, so Exit stays in sight.
@@ -69,11 +70,14 @@ internal fun RoadOverlay(container: AppContainer) {
         container.places.keepRoute()
     }
     val call = ringing.takeIf { onCar }
-    if (call == null && instead == null) return
+    val due by container.day.ringer.due.collectAsState()
+    val first = due.firstOrNull()
+    if (call == null && instead == null && first == null) return
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
         val at = Modifier.align(Alignment.TopCenter)
         if (call != null) key(call.key) { CallCard(call, at) }
         else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
+        else if (first != null) key(first.id) { DuePanel(first, { container.day.ringer.done(first.id) }, { container.day.ringer.later(first.id) }, at) }
     }
 }
 
@@ -82,7 +86,7 @@ internal fun RoadOverlay(container: AppContainer) {
  * it opened only lights a control ([FocusSurface]).
  */
 @Composable
-private fun RoadPanel(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun RoadPanel(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalPalette.current
     val focus = remember { FocusRequester() }
     FocusSurface(focus, asks = true)

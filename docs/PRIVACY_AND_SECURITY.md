@@ -13,7 +13,7 @@ analytics and no crash reporting, and Android backup and device transfer are off
 
 This table was compared on 2026-12-26 with the merged release manifest of `:app` built that day
 (`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`). The app itself declares
-only the battery permission; its libraries add the others. There is no background location, contacts, storage, camera or
+the battery permission and those for timers and alarms; its libraries add the others. There is no background location, contacts, storage, camera or
 phone permission.
 
 | Permission | From | What it is for, and when it is first used |
@@ -31,6 +31,10 @@ phone permission.
 | `WAKE_LOCK` | `:car` | A partial wake lock (processor only) during a car session, so the picture and touches do not stop. Released when the session ends. |
 | `POST_NOTIFICATIONS` | `:car` | Optional. On Android 13+ the Car display page asks when you turn on the car display or look for a USB car. If you deny it, stop projection from that page instead of the notification. Tapping **Turn on** in a window or **Open on phone** on the car display also posts a notification when Autobahn is not in front on the phone. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `:app` | Lets Settings → Setup open Android's battery dialog when you tap **Allow** there. Nothing changes unless you accept, and you can undo it in Android's battery settings. |
+| `USE_EXACT_ALARM` (API 33+), `SCHEDULE_EXACT_ALARM` (API 31 and 32) | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. The first comes with the installation and is meant for apps whose timers and alarms people rely on, so there is nothing to ask, least of all in the car. Android 12 has only the second, which is on until you turn it off in Android's settings. Used only once you set one. |
+| `RECEIVE_BOOT_COMPLETED` | `:app` | Android forgets alarms when the phone restarts. The receiver that sets them again is turned off, and on only while a timer or a timed reminder waits. |
+| `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | `:app` | Lets a timer or an alarm ring on with Autobahn closed: Android's own kind of service for apps with exact alarms. It runs only while something rings on the phone, for ten minutes at most. |
+| `com.android.alarm.permission.SET_ALARM` | `:app` | Asks your clock app for an alarm when you say "wake me at seven". Your clock app sets it. |
 | `dev.quantumbagel.autobahn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | A signature-level permission AndroidX generates so that Autobahn's dynamic receivers are not exported. Only Autobahn holds it. |
 | `moe.shizuku.manager.permission.API_V23` | `:windows`, from Shizuku's library manifest | Shizuku's permission for apps that use its API. Nothing runs through Shizuku until it is installed and running and you allow Autobahn in Shizuku's dialog, which **Allow** on the App windows page opens. Used only to start App windows, which Autobahn requires. Starting it from a computer needs no Shizuku. |
 
@@ -50,6 +54,9 @@ phone permission.
   app. It adds no permission.
 - **The charging job** (`:app`, not exported): scheduled only while **Open Autobahn when charging starts** is on. It
   learns only that the device is charging, then opens Autobahn (if it is the home app) or leaves a notification.
+- **Timers and reminders** (`:app`, none of it exported): `DayReceiver` hears Android's alarm and the buttons of the notification,
+  through Autobahn's own pending intents. `ClockReceiver` hears of a restart, an update, a changed clock or time zone, and is declared
+  disabled (above). `RingService` runs while something rings.
 - **The layout import activity** (`:app`, `LayoutImportActivity`, exported): another app can hand Autobahn one JSON file
   through Android's share sheet or Open with. It accepts only a `content` address, never a path or one of Autobahn's
   own, and reads at most 64 KB. It shows nothing itself, and nothing is added until you check the preview and tap Add.
@@ -185,6 +192,8 @@ While a route is running, Autobahn asks before the assistant, an automation or a
 | AI provider key, Gemini Live key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
+| Your timers and reminders | `noBackupFilesDir/day/time.json` | What you called them, when they are due and whether they were told. A reminder that comes once goes a day after it was told. An unreadable file is moved aside, never deleted. |
+| Your lists and notes | `noBackupFilesDir/day/lists.json` | Your text, what is done, and whether you said it yourself. Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose. Not in a backup, because notes hold whatever you say. |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 of Autobahn's own stack frames | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health builds one text from this list, what is held back now for heat or memory, how Android says Autobahn ended before, and the connections above, and shows all of it before you copy or share it. **Clear problems** there deletes the list. |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start. No content. |
 | The app that played music last, and whether to resume it when the car connects | Private preferences `music` | A package name and one switch. Not in a backup. |
@@ -208,7 +217,7 @@ Settings → Backup & restore writes one JSON document (`autobahn-profile`, sche
 
 **Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and
 places endpoints (omitted entirely, because a URL may carry a credential), per-app grants, your choices in **When to ask** and **Private data**,
-kept memory, notification access and recent places. An automation's approval and run times are left out too, so an imported automation does
+kept memory, timers, reminders, lists and notes, notification access and recent places. An automation's approval and run times are left out too, so an imported automation does
 nothing until you approve it on this device. The format has no field for
 gear-delivery settings or known car displays.
 
@@ -267,6 +276,7 @@ and to whom.
 | Gemini Live (optional) | Voice → **Gemini Live**, a separate Google key, the task provider set up, then **Use Gemini Live**, Talk and `RECORD_AUDIO` | Native voice and delegation | Microphone audio streams to Google while listening, including background sounds and any yes or no you say to a question (Autobahn matches that answer itself). Google also receives the date, time zone and phone language, a status, one sentence in Autobahn's own words per action (no names of apps, places or layouts), how many windows are visible when you ask about the screen, and what kind of question is waiting. It does not get raw tool results, and nothing of a kind of data you keep on the phone. Transcripts of delegated speech and task context go to the separate task provider. Google keeps the conversation's state, for a time it decides, so that a dropped connection can resume. If Gemini can't be reached, Talk uses Android speech for a minute and says so. |
 | Automatic follow-ups (optional) | Voice → **Follow-ups**, for Gemini Live: choose Automatic | The microphone can reopen after a spoken reply | Each new listening period also streams to Google. Stop, hiding Talk or disconnecting ends the session. |
 | **Share names and answers with Gemini** (optional) | Its own switch, for Gemini Live | Gemini can name things and speak a short answer | The action sentences with the names in them, the names of the visible windows when you ask about the screen, and up to 800 characters of a completed, verified web/places-only answer go to Google. They may contain personal details, but nothing of a kind you keep on the phone. |
+| Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Private data**. What is due is said by a voice on the phone. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
 | Notifications | **Show notifications in Autobahn** in Settings → Notifications, then allow **Autobahn notifications** in Android | App identity, alert type and optional summaries | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch, and no tool of the assistant reads notifications yet. |
 | Accessibility (assisted control) | **Use assisted control**, then Android's accessibility switch (on Android 13+ a sideloaded app also needs "Allow restricted settings") | Operating apps you allowed with **Control this app**, on the phone and in windows | That app's screen text goes to the provider only if **Share its screen with your provider** is also on for it. |

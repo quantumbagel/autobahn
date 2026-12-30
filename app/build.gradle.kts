@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     testImplementation(testFixtures(project(":core")))
+    testImplementation(testFixtures(project(":assistant")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 

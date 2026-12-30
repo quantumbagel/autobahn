@@ -23,9 +23,12 @@ internal class SpokenMessages(
     /** The phone rings, or a call goes on. */
     calls: Flow<Boolean>,
     now: () -> Long,
+    /** For what was asked to be heard at its moment, with the app closed too. */
+    alarm: MessageVoice = voice,
 ) {
     val reader = MessageReader(scope, slot, turn, voice)
     val announcer = Announcer(turn, voice, calls, now)
+    val alarms = Announcer(turn, alarm, calls, now)
 
     /** Stops reading and listening: the phone rings. */
     fun quiet() = turn.yield()

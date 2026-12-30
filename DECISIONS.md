@@ -204,6 +204,20 @@ simulation or parked.
   transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
 
+### Timers, reminders and lists
+
+- **Ours, not the clock app's** (2026-12-30). Android tells nothing back about a timer in the clock app, so nobody could answer "how long left?". Ours
+  ring in the car, count down on the card and work offline. A morning alarm goes to the phone's clock app, which people trust to wake
+  them. Where that can't be reached, as always in the car, the assistant says so and offers to ring itself.
+- **`USE_EXACT_ALARM`, not a question.** Timers and alarms are what Android has it for. The other permission is off for new installs from Android
+  13 on, and nobody can turn it on while the phone is in a pocket. If Autobahn ever goes to Google Play, that has to be declared there.
+- **A reminder is no automation.** It uses the same triggers, but needs no approval and does nothing except remind.
+- **Clearing a list isn't asked about,** because "undo" brings it back. After text by a stranger was read, the model can remove only what
+  the person's own words ask to remove.
+- **Lists and notes aren't in the backup.** That file is plain text, often in a folder that syncs, and a note can hold a garage code. A list can be
+  shared as text instead.
+- **An hour that can be morning or evening** is the next one that comes, also for a repeating reminder. The reply always says which.
+
 ## Privacy and release
 
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications

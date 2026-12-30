@@ -116,6 +116,7 @@ object Disclosure {
             })
         }
         if (data.isNotEmpty()) fields["data"] = envelope(data, tool)
+        result.textFrom?.let { fields[TEXT_FROM] = JsonPrimitive(it.name.lowercase()) }
         if (result.clarification.isNotEmpty()) {
             fields["candidates"] =
                 JsonArray(result.clarification.map { JsonObject(mapOf("ref" to JsonPrimitive(plainId(it.ref)))) })
@@ -174,6 +175,12 @@ object Disclosure {
             "wishes" to JsonObject(kept.associate { it.key to JsonPrimitive(it.value) }),
         ),
     )
+
+    /** Where a result says itself whose text it holds, instead of its tool. */
+    private const val TEXT_FROM = "text_from"
+
+    fun textFrom(sent: JsonObject): OutsideText? =
+        (sent[TEXT_FROM] as? JsonPrimitive)?.content?.let { kind -> OutsideText.entries.firstOrNull { it.name.lowercase() == kind } }
 
     /** Everything from outside that a result was sent with ([forProvider]): the texts in its data envelopes. */
     fun outsideTexts(sent: JsonElement, inData: Boolean = false): List<String> = when (sent) {

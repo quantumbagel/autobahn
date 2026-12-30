@@ -42,6 +42,7 @@ open class AutobahnApplication : Application() {
         c.installAppWindows()
         c.installAppList()
         c.installClockRefresh()
+        c.day.start()
         c.installAutomaticBackup()
         c.openOnPower.install()
         // Not on the main thread: there the mark would wait behind the first frame's own work and be missed by the

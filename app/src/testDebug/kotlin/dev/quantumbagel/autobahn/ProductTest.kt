@@ -57,6 +57,7 @@ import dev.quantumbagel.autobahn.panes.AppPaneSlot
 import dev.quantumbagel.autobahn.talk.RigPhone
 import dev.quantumbagel.autobahn.talk.TalkRig
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
+import dev.quantumbagel.autobahn.day.DayEvents
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
@@ -64,6 +65,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -200,6 +202,34 @@ class ProductTest {
 
         app.ask("Go back in Music", "window_app" to """{"action":"back","window":"Music"}""")
         assertEquals("back ${running.number}", app.home.appCalls.last())
+    }
+
+    /** Understood without the model, and brought by the car itself. */
+    @Test
+    fun aReminderAskedForInTheCarComesWhenItParksAndNotAtALight() = runTest {
+        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        app.plugIn()
+        app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
+        app.after(100)
+        app.talk.host.onTalkIntent(TalkIntent.Send("Remind me to buy milk when I park"))
+        app.after(500)
+        val day = app.talk.day
+        val told = ArrayList<String>()
+        backgroundScope.launch {
+            DayEvents(day.book, app.home.localMonitor, StandardTestDispatcher(testScheduler), { true }) { told += it.map(day::words) }.follow()
+        }
+        app.drive {
+            parked(from = 0, to = 2_000)
+            moving(from = 2_500, to = 6_000)
+            stopped(from = 6_500, to = 9_000)
+        }
+        assertEquals(emptyList<String>(), told)
+        app.drive { parked(from = 0, to = 6_000) }
+        assertEquals(listOf("Reminder: Buy milk."), told)
+        assertEquals("it is no automation", 0, app.talk.host.engine.rules().size)
+        app.talk.host.onTalkIntent(TalkIntent.Send("Done"))
+        app.after(500)
+        assertEquals(0, day.book.view().reminders.size)
     }
 
     @Test

@@ -108,6 +108,23 @@ class ToolGroup(
             results = setOf("automation"),
         )
 
+        val TIME = ToolGroup(
+            "time", "timers, reminders by time or by what the car does, and alarms to wake up",
+            "timer*", "countdown*", "remind*", "alarm*", "wake me", "wake us", "wake up", "snooze*", "how long left", "how much time", "minutes more", "more minutes", "minutes are up", "minutes from now",
+            "wecker*", "weck mich", "wecke mich", "erinner*", "kurzzeitmesser",
+            "minuteur*", "minuterie*", "rappel*", "reveil*", "temporizador*", "recuerdame", "recordatorio*", "despierta*", "despertador*", "alarma*",
+            "ricordami", "promemoria", "sveglia*", "svegliami", "lembra*", "lembrete*", "acorda*", "wekker*", "herinner*", "maak me wakker",
+            results = setOf("timer", "reminder"),
+        )
+
+        val LISTS = ToolGroup(
+            "lists", "the person's lists, such as shopping, and their notes: add, read, cross off, clear, share",
+            "list", "lists", "shopping", "groceries", "grocery", "note", "notes", "to do", "todo", "to-do", "write down", "write this down", "jot*", "cross off", "tick off", "check off",
+            "liste", "listen", "einkaufsliste*", "einkauf*", "notiz*", "notier*", "aufschreib*", "schreib auf", "courses", "listes", "notes", "note", "noter",
+            "lista", "listas", "compra", "compras", "nota", "notas", "anota*", "apunta*", "spesa", "liste", "appunt*", "annota*", "lijst*", "boodschappen*", "notitie*",
+            results = setOf("list_entry"),
+        )
+
         val MEMORY = ToolGroup(
             "memory", "remember something for later conversations, or forget it",
             "remember*", "forget*", "keep in mind", "make a note", "note that", "the note", "from now on", "i prefer", "preference*",
