@@ -150,7 +150,8 @@ simulation or parked.
 
 - **Off by default.** Voice and text share one session for conversation and actions. Providers are replaceable, task and voice
   models are chosen separately, and credentials are bound to the chosen service. Suggested models don't come with an
-  account. Android speech is the default; live voice and duplex are opt-in. Say who receives data and what may cost money.
+  account. A saved model never changes without a press, even after its maker shuts it down. Android speech is the default;
+  live voice and duplex are opt-in. Say who receives data and what may cost money.
 - Verify effects before reporting success. Ask before consequential actions. Leave passwords, payments and permission
   dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
   local, confirmed and structured; exported Markdown is for review, not execution.

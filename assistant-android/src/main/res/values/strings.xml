@@ -70,7 +70,7 @@
 
     <!-- Why a request failed, by kind. No codes: the settings page has the details. -->
     <string name="assistant_failure_auth">Your assistant key wasn\'t accepted.</string>
-    <string name="assistant_failure_not_found">The assistant\'s address or model wasn\'t found.</string>
+    <string name="assistant_failure_not_found">The assistant\'s address or model wasn\'t found. The model may have shut down.</string>
     <string name="assistant_failure_rate_limited">The assistant is busy. Try again in a moment.</string>
     <string name="assistant_failure_server">The assistant service has a problem.</string>
     <string name="assistant_failure_http_status">The assistant service refused the request.</string>
@@ -157,7 +157,7 @@
     <string name="assistant_test_tls">Couldn\'t make a secure connection to the address.</string>
     <string name="assistant_test_network">Couldn\'t connect. Check your connection.</string>
     <string name="assistant_test_malformed">The address answered, but it isn\'t a Chat Completions API.</string>
-    <string name="assistant_test_tools_refused">This model can\'t use tools, which the assistant needs. Choose another model.</string>
+    <string name="assistant_test_tools_refused">This model refused a request with tools, which the assistant needs. Choose another model.</string>
     <string name="assistant_test_unexpected">The provider answered with an error.</string>
     <string name="assistant_test_not_configured">Enter the address, model and key first.</string>
     <string name="assistant_test_details">HTTP status %1$d</string>

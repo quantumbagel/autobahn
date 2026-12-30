@@ -73,7 +73,8 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator the car display kept drawing with the screen off and behind a lock screen without a PIN. A PIN
   hasn't been tried.
-- **AI services.** Only Gemini has been used live: `gemini-3.5-flash-lite` for tasks and `gemini-3.8-live` for voice.
+- **AI services.** Only Gemini has been used live: `gemini-3.5-flash-lite` for tasks and `gemini-3.8-live` for voice. The other suggested
+  models come from their makers' documentation (2026-12-30) and haven't been tried with a key.
 
 ## Adding a result
 

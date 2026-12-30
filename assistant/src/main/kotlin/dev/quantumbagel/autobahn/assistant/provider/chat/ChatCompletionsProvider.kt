@@ -95,6 +95,8 @@ class ChatCompletionsConfig(
  * the call without it. That one field goes back unchanged, only to the endpoint and model that sent it; anything else in
  * `extra_content` is ignored.
  *
+ * `reasoning_effort` goes only to the models in [reasoningEffort]'s table.
+ *
  * Token counts are passed on when a response has a `usage` object. `stream_options` is not sent to ask for one: some
  * compatible endpoints refuse unknown fields. A stream without `usage` therefore stays unknown.
  */
@@ -167,6 +169,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
             "messages" to JsonArray(messages),
             "stream" to JsonPrimitive(config.streaming),
         )
+        reasoningEffort(config.model)?.let { body["reasoning_effort"] = JsonPrimitive(it) }
         if (tools.isNotEmpty()) {
             body["tools"] = JsonArray(tools)
             body["tool_choice"] = JsonPrimitive(if (request.answerOnly) "none" else "auto")

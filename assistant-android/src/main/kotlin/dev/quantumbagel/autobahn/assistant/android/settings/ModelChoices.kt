@@ -7,8 +7,15 @@ import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
+import dev.quantumbagel.autobahn.assistant.provider.chat.plainModelName
+import java.time.LocalDate
 
-/** Offline suggestions, not a registry of supported models. Only the actual address and ID are saved. */
+/**
+ * Offline suggestions, not a registry of supported models. Only the actual address and ID are saved. A new setup gets the
+ * first one. The hosted ones take tool calls at their [endpoint][TaskPreset.endpoint], by the services' own pages on
+ * 30 December 2026. OpenAI has one: for its larger current models it describes tools only with another API. A model that
+ * leaves this list because its maker ends it goes on [retiredModels].
+ */
 internal enum class TaskPreset(
     val endpoint: String?,
     val suggestions: List<String>,
@@ -17,22 +24,22 @@ internal enum class TaskPreset(
 ) {
     CLAUDE(
         "https://api.anthropic.com/v1/chat/completions",
-        listOf("claude-sonnet-4-6", "claude-haiku-4-5"),
+        listOf("claude-haiku-5-5", "claude-sonnet-5-6"),
         "https://console.anthropic.com/settings/keys",
     ),
     OPENAI(
         "https://api.openai.com/v1/chat/completions",
-        listOf("gpt-4.1-mini", "gpt-4.1"),
+        listOf("gpt-6-luna"),
         "https://platform.openai.com/api-keys",
     ),
     GEMINI(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        listOf("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"),
+        listOf("gemini-3.5-flash-lite", "gemini-helium"),
         "https://aistudio.google.com/apikey",
     ),
     OPENROUTER(
         "https://openrouter.ai/api/v1/chat/completions",
-        listOf("anthropic/claude-sonnet-4.6", "openai/gpt-4.1-mini"),
+        listOf("anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.6", "openai/gpt-6-luna"),
         "https://openrouter.ai/settings/keys",
     ),
     CUSTOM(null, listOf("qwen3:8b", "llama3.1:8b"));
@@ -42,6 +49,30 @@ internal enum class TaskPreset(
             else entries.firstOrNull { it.endpoint == endpoint } ?: CUSTOM
     }
 }
+
+/** A model Autobahn once suggested and its maker shuts down on [lastDay]. [replacement] is one of today's suggestions. */
+internal class RetiredModel(val name: String, val lastDay: LocalDate, val replacement: String)
+
+/** From the makers' own pages, read on 30 December 2026. */
+internal val retiredModels = listOf(
+    // https://developers.openai.com/api/docs/deprecations
+    RetiredModel("gpt-4.1-mini", LocalDate.of(2027, 1, 14), "gpt-6-luna"),
+    RetiredModel("gpt-4.1", LocalDate.of(2027, 1, 14), "gpt-6-luna"),
+    // https://aistudio.google.com/docs/deprecations. Google may answer with a newer model instead, at that model's price.
+    RetiredModel("gemini-2.5-flash", LocalDate.of(2026, 12, 1), "gemini-3.5-flash-lite"),
+    RetiredModel("gemini-2.5-pro", LocalDate.of(2026, 12, 1), "gemini-helium"),
+)
+
+/** The saved model's end and the ID to use instead at the same service. */
+internal data class Retirement(val lastDay: LocalDate, val replacement: String)
+
+/** Null for a model that isn't on [retiredModels], and at the person's own address, where the maker's date says nothing. */
+internal val ProviderSettings.retirement: Retirement?
+    get() {
+        val old = retiredModels.firstOrNull { it.name == plainModelName(model) } ?: return null
+        val instead = TaskPreset.forEndpoint(endpoint).suggestions.firstOrNull { plainModelName(it) == old.replacement }
+        return instead?.let { Retirement(old.lastDay, it) }
+    }
 
 /** How Talk listens. Exactly one is in use; duplex Talk wins over [AssistantSettings.geminiLive]. */
 enum class VoiceMode { ANDROID, GEMINI_LIVE, DUPLEX }

@@ -426,6 +426,12 @@ The adapter speaks OpenAI-style Chat Completions with `tools` (JSON-schema `para
 `additionalProperties: false`), `tool_choice: "auto"`, `Authorization: Bearer`, and SSE `choices[0].delta`. These
 need care:
 
+- **`reasoning_effort`:** sent only for the models in `provider/chat/KnownModels.kt`, also under a dated name or an OpenRouter
+  prefix, because some servers refuse a field they don't know. `gpt-6-luna` takes tools here only with `none`. `gemini-helium`
+  gets `medium` instead of its own `high`, so that simple requests don't wait as long. Anthropic's endpoint ignores the field.
+  None of this has been tried against a live service.
+- **OpenAI's `gpt-6.1-terra`:** takes tools only through the Responses API, which Autobahn doesn't speak. For the larger GPT-6 models,
+  OpenAI describes tools only with that API too.
 - **Gemini's OpenAI-compatible endpoint:** has rejected `additionalProperties` and omitted the stream `index`. The
   parser now tolerates a missing `index`.
 - **Mistral:** has rejected a `user` message directly after a `tool` message, which Autobahn sends after a

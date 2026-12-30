@@ -480,6 +480,8 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
+    } else {
+        RetiredModelNotice(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
     }
     SETTINGS_ORDER.forEach { page ->
         if (page == SettingsPage.PROVIDER && settingUp) return@forEach
@@ -625,7 +627,9 @@ fun testResultText(r: ConnectionTestResult): Int = when (r) {
 
     ConnectionTestResult.Malformed -> R.string.assistant_test_malformed
     is ConnectionTestResult.ToolsRefused -> R.string.assistant_test_tools_refused
-    is ConnectionTestResult.UnexpectedStatus -> R.string.assistant_test_unexpected
+    is ConnectionTestResult.UnexpectedStatus ->
+        if (r.status == 404) R.string.assistant_failure_not_found else R.string.assistant_test_unexpected
+
     ConnectionTestResult.NotConfigured -> R.string.assistant_test_not_configured
 }
 

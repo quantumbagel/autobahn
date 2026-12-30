@@ -10,7 +10,7 @@ import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 object FailureWords {
     fun spoken(failure: TurnFailure): String = when (failure.kind) {
         FailureKind.AUTH -> "Your assistant key wasn't accepted. Check it in Settings."
-        FailureKind.NOT_FOUND -> "The assistant's address or model wasn't found."
+        FailureKind.NOT_FOUND -> "The assistant's address or model wasn't found. Check it in Settings."
         FailureKind.RATE_LIMITED -> if (failure.changedBeforeFailure) {
             "The assistant is busy. Changes already made stay in place."
         } else "The assistant is busy. Try again in a moment."

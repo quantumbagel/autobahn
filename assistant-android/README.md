@@ -34,7 +34,7 @@ provider connections and credentials; [device tests](src/androidTest/) exercise 
    Gemini Live. Charges can apply.
 
    Model and address are under Advanced. The suggested model IDs are offline and editable, not looked up from your
-   account. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
+   account. `settings/ModelChoices.kt` lists them, with the date they were checked on the services' own pages. A key belongs to the address it was entered for: if you switch service, the old key is removed before the
    address changes, and you have to enter a new one.
 
    New setups suggest **Gemini chat (Google)** with `gemini-3.5-flash-lite`. To switch to another service, open **Provider
@@ -42,6 +42,16 @@ provider connections and credentials; [device tests](src/androidTest/) exercise 
    voice and its separate key stay in place. After saving, test tool calling under Advanced. The opt-in, billable
    `S27_LiveWindowTasksTest` needs that suggested service and model; see the [tablet test
    command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
+
+   **A model that shuts down.** `retiredModels`, next to the suggestions, names the ones Autobahn used to suggest, with their
+   last day. If one is saved, the main page and **Provider and key** say so and offer today's suggestion. Pressing it goes
+   through `SettingsIntent.Connect` with the saved key, so it is saved, tested and turned on like any other choice. The model
+   never changes without that press. When a service answers 404 to a request, Talk says that the model may have shut down
+   and opens these settings.
+
+   The test declares one tool and carries the model's
+   [`reasoning_effort`](../assistant/README.md#provider-compatibility-caveats), as every request does. So a model that only
+   takes plain text fails here, not on the first request.
 
    A failed test stays on the main page and on **Provider and key** until a test passes or the setup changes. It is kept
    in memory only. An assistant that is on can be turned off whatever is wrong with its setup.

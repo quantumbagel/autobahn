@@ -22,6 +22,9 @@ import dev.quantumbagel.autobahn.assistant.android.provider.ProviderTarget
 import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.UrlConnectionHttpPort
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
+import dev.quantumbagel.autobahn.assistant.android.settings.ProviderSettings
+import dev.quantumbagel.autobahn.assistant.android.settings.TaskPreset
+import dev.quantumbagel.autobahn.assistant.android.settings.retirement
 import dev.quantumbagel.autobahn.assistant.android.vault
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.Screens
@@ -69,12 +72,13 @@ class ProviderLoopbackTest {
         key: CredentialVault = vault(TEST_KEY),
         endpoint: (LoopbackServer) -> String = { it.url() },
         screen: List<String> = listOf("tile:clock", "tile:media"),
+        model: String = "test-model",
         block: suspend Live.() -> Unit,
     ) = runBlocking {
         LoopbackServer().use { server ->
             val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[kotlinx.coroutines.Job]))
             try {
-                val provider = VaultChatProvider(UrlConnectionHttpPort(http), { ProviderTarget(endpoint(server), "test-model", streaming) }, key)
+                val provider = VaultChatProvider(UrlConnectionHttpPort(http), { ProviderTarget(endpoint(server), model, streaming) }, key)
                 val rig = AssistantRig(
                     now = System::currentTimeMillis, scope = scope, provider = provider, limits = limits,
                     initialScreen = { Screens.row(screen, it) },
@@ -105,6 +109,7 @@ class ProviderLoopbackTest {
         assertEquals("test-model", r.json["model"]!!.jsonPrimitive.content)
         assertEquals(JsonPrimitive(false), r.json["stream"])
         assertEquals(JsonPrimitive("auto"), r.json["tool_choice"])
+        assertNull("some servers refuse a field they don't know", r.json["reasoning_effort"])
         assertEquals(rig.registry.declarations().size, (r.json["tools"] as JsonArray).size)
         val m = messages(r)
         val contextIndex = m.indexOfFirst { (it as JsonObject)["content"]?.jsonPrimitive?.content?.contains("autobahn_context_data") == true }
@@ -319,7 +324,9 @@ class ProviderLoopbackTest {
             val target = ProviderTarget(server.url(), "test-model", streaming = false)
             server.enqueue(
                 Full(200, text("pong")), Full(401, "{}"), Full(404, "{}"), Full(200, "{}"),
-                Full(400, """{"error":{"message":"tools are not supported by this model","param":"tools"}}"""), Silent,
+                Full(400, """{"error":{"message":"tools are not supported by this model","param":"tools"}}"""),
+                Full(400, """{"error":{"message":"Unsupported value","param":"reasoning_effort"}}"""),
+                Full(404, """{"error":{"message":"No endpoints found that support tool use.","code":404}}"""), Silent,
             )
             withTimeout(15_000) {
                 assertEquals(ConnectionTestResult.Ok, tester.test(target, vault(TEST_KEY)))
@@ -327,10 +334,39 @@ class ProviderLoopbackTest {
                 assertEquals(ConnectionTestResult.UnexpectedStatus(404), tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.Malformed, tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.ToolsRefused(400), tester.test(target, vault(TEST_KEY)))
+                assertEquals(ConnectionTestResult.ToolsRefused(400), tester.test(target, vault(TEST_KEY)))
+                assertEquals(ConnectionTestResult.ToolsRefused(404), tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.Unreachable(Unreachable.TIMED_OUT), tester.test(target, vault(TEST_KEY)))
             }
             assertTrue((server.requests.first().json["tools"] as JsonArray).isNotEmpty())
         }
+    }
+
+    // Luna refuses tools on this endpoint without its effort. The test has to send what a turn sends, or it proves nothing.
+    @Test
+    fun theEffortAModelNeedsGoesWithTheConnectionTestAndTheTurn() {
+        val dated = "openai/gpt-6-luna-20260922"
+        loopback(model = dated) {
+            server.enqueue(Full(200, text("pong")), Full(200, text("Hello.")))
+            val tester = ConnectionTester(UrlConnectionHttpPort())
+            assertEquals(ConnectionTestResult.Ok, tester.test(ProviderTarget(server.url(), dated, streaming = false), vault(TEST_KEY)))
+            assertEquals(TurnStatus.COMPLETED, ask("hello").status)
+            assertEquals(List(2) { JsonPrimitive("none") }, server.requests.map { it.json["reasoning_effort"] })
+        }
+    }
+
+    @Test
+    fun aRetiredModelHasASuccessorAtItsOwnServiceAndNoOtherModelIsCalledRetired() {
+        fun successor(preset: TaskPreset, model: String) =
+            ProviderSettings(preset.endpoint ?: "https://models.example/v1/chat/completions", model).retirement?.replacement
+
+        assertEquals("gpt-6-luna", successor(TaskPreset.OPENAI, "gpt-4.1-2025-04-14"))
+        assertEquals("openai/gpt-6-luna", successor(TaskPreset.OPENROUTER, "openai/gpt-4.1-mini"))
+        assertEquals("gemini-helium", successor(TaskPreset.GEMINI, "models/gemini-2.5-pro"))
+        assertEquals("gemini-3.5-flash-lite", successor(TaskPreset.GEMINI, "gemini-2.5-flash"))
+        assertNull("still running", successor(TaskPreset.GEMINI, "gemini-2.5-flash-lite"))
+        assertNull("the maker's date says nothing about another server", successor(TaskPreset.CUSTOM, "gpt-4.1"))
+        TaskPreset.entries.forEach { preset -> preset.suggestions.forEach { assertNull(it, successor(preset, it)) } }
     }
 
     // credentials

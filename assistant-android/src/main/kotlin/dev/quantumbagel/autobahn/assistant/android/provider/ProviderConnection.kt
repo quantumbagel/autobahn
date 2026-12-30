@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsConfig
 import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsProvider
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
+import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -44,7 +45,7 @@ sealed interface ConnectionTestResult {
 
     /**
      * The endpoint and key work, but this model refused a request with tools (function calling), which every assistant
-     * turn sends: choose a model that supports tools. [status] is the HTTP status.
+     * turn sends, or the effort that goes with them: choose another model. [status] is the HTTP status.
      */
     data class ToolsRefused(val status: Int) : ConnectionTestResult
 
@@ -61,8 +62,9 @@ data class ProviderTarget(val endpoint: String, val model: String, val streaming
 /**
  * "Test connection": one short chat request ("ping") to the person's endpoint with their key. It may incur a small
  * charge on their account, which the settings screen says next to the button. Like every real turn, it declares a tool
- * (one trivial function), so a model without tool support fails here, as [ConnectionTestResult.ToolsRefused], rather
- * than on the first real turn. Not streamed: the test only needs the answer's shape.
+ * (one trivial function) and carries the model's [reasoningEffort], so a model that takes text but refuses either fails
+ * here, as [ConnectionTestResult.ToolsRefused], rather than on the first real turn. Not streamed: the test only needs the
+ * answer's shape.
  */
 class ConnectionTester(private val http: HttpPort) {
     suspend fun test(target: ProviderTarget?, vault: CredentialVault): ConnectionTestResult {
@@ -71,12 +73,14 @@ class ConnectionTester(private val http: HttpPort) {
         }
         val body = AssistantJson.encodeToString(
             JsonElement.serializer(),
-            obj(
-                "model" to target.model,
-                "messages" to JsonArray(listOf(obj("role" to "user", "content" to "ping"))),
-                "stream" to false,
-                "tools" to JsonArray(listOf(PING_TOOL)),
-                "tool_choice" to "auto",
+            JsonObject(
+                obj(
+                    "model" to target.model,
+                    "messages" to JsonArray(listOf(obj("role" to "user", "content" to "ping"))),
+                    "stream" to false,
+                    "tools" to JsonArray(listOf(PING_TOOL)),
+                    "tool_choice" to "auto",
+                ) + reasoningEffort(target.model)?.let { obj("reasoning_effort" to it) }.orEmpty(),
             ),
         )
         val response = try {
@@ -103,8 +107,8 @@ class ConnectionTester(private val http: HttpPort) {
             }
 
             401, 403 -> ConnectionTestResult.Unauthorized(response.status)
-            // A 4xx whose error names tools or functions: the request was understood, the tools were not.
-            in 400..499 -> if (response.status != 404 && response.status != 429 && mentionsTools(response.body)) {
+            // The request was understood, the tools or the effort were not.
+            in 400..499 -> if (response.status != 429 && refusesTools(response.status, response.body)) {
                 ConnectionTestResult.ToolsRefused(response.status)
             } else {
                 ConnectionTestResult.UnexpectedStatus(response.status)
@@ -126,14 +130,16 @@ class ConnectionTester(private val http: HttpPort) {
         )
 
         /** Only the error object's own words are read (never shown): its message, type, code and param. */
-        private fun mentionsTools(body: String): Boolean {
+        private fun refusesTools(status: Int, body: String): Boolean {
             val error = runCatching { AssistantJson.parseToJsonElement(body) as? JsonObject }.getOrNull()?.get("error")
             val words = when (error) {
                 is JsonObject -> error.values.joinToString(" ") { it.toString() }
                 null -> body.take(2_000)
                 else -> error.toString()
             }.lowercase()
-            return "tool" in words || "function" in words
+            // OpenRouter's 404 for a model that nobody serves with tools. Any other is an address or a model that isn't there.
+            if (status == 404) return "support tool use" in words
+            return "tool" in words || "function" in words || "effort" in words
         }
 
         fun classify(e: Throwable): Unreachable = when (e) {

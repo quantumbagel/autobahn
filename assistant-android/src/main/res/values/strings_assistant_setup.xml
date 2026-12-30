@@ -22,4 +22,11 @@
     <string name="assistant_setup_model_missing">Enter a model ID.</string>
     <string name="assistant_setup_custom">Use a server you trust. It must support Chat Completions with tools, and it needs a key even on your own network.</string>
     <string name="assistant_setup_rest">Other settings</string>
+
+    <!-- The saved model has shut down or will -->
+    <string name="assistant_model_shut_down">%1$s has shut down. Your provider may refuse it, or answer with another model at that model\'s price.</string>
+    <string name="assistant_model_shuts_down">%1$s shuts down on %2$s. After that, the assistant can\'t use it.</string>
+    <string name="assistant_model_instead">You can use %1$s instead, at its own price. Switching sends one short test message. Charges may apply.</string>
+    <string name="assistant_model_switch">Switch to %1$s and test</string>
+    <string name="assistant_model_switch_on">Switch to %1$s, test and turn on</string>
 </resources>
