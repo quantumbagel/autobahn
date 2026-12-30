@@ -193,7 +193,7 @@ class TalkLifecycleTest {
     fun talkThatClosedByItselfStillKnowsWhatItDidLast() = runTest {
         /** Asks aloud for something Autobahn does without the model, then closes Talk with [letGo]. */
         fun ask(letGo: TalkRig.() -> Unit): TalkRig {
-            val r = rig()
+            val r = rig().askingEverything()
             r.listening(TalkSurfaceKind.PHONE)
             r.phoneRecognizer.result("show Clock full screen")
             r.step()
@@ -592,7 +592,7 @@ class TalkLifecycleTest {
     private fun TestScope.asked(on: TalkSurfaceKind = TalkSurfaceKind.PHONE, car: SlowCar? = null): TalkRig {
         val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
         val phone = if (car == null) RigPhone(packages = listOf(music)) else RigPhone(packages = listOf(music), carSpeaker = car, carSynthesizer = CarVoice)
-        val r = TalkRig(this, temp.newFolder().toPath(), phone = phone).ready()
+        val r = TalkRig(this, temp.newFolder().toPath(), phone = phone).ready().askingEverything()
         if (on == TalkSurfaceKind.CAR) r.projectRealCar()
         r.listening(on)
         if (on == TalkSurfaceKind.CAR) r.carRecognizer.result("Remember app Music as Tunes") else r.phoneRecognizer.result("Remember app Music as Tunes")

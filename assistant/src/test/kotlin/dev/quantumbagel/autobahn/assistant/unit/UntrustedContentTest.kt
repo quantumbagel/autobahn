@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.Asking
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPort
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
@@ -249,6 +250,7 @@ class UntrustedContentTest {
         val provider = ScriptedProvider(listOf(step(call("media_control", "app" to "Tunes", "action" to "play")), say("Playing.")))
         val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.APPROVED))
         r.park()
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         r.grant(TUNES, Grant.CONTROL)
         val heard = ArrayList<String>()
         r.session.addToolListener { heard += it.tool }
@@ -412,15 +414,20 @@ class UntrustedContentTest {
     private fun look(app: String) = step(call("app_action", "op" to "inspect", "app" to "app:$app"))
 
     @Test
-    fun withoutQuestionsWhatThePersonSaidIsSentAndMoneyALockedPhoneAndAWithdrawnAppStillAsk() = runTest {
+    fun withoutQuestionsWhatThePersonSaidIsSentAndMoneyAndAWithdrawnAppStillAsk() = runTest {
         assertEquals(
             "what nobody can turn off; a new kind has to be put into a topic, or on this list",
             setOf(ConsequenceKind.SPEND_MONEY), ConsequenceKind.entries.toSet() - AskingTopic.entries.flatMap { it.kinds }.toSet(),
         )
         assertEquals(
-            setOf(AskingTopic.PLAYBACK, AskingTopic.LAYOUT_RESET, AskingTopic.NEW_AUTOMATIONS, AskingTopic.REMEMBERING),
-            AskingTopic.entries.filter { AskingChoices().with(AskingPreset.LASTING_ONLY).of(it) == Asking.NEVER }.toSet(),
+            "what does harm asks whoever never chose; so does everything if the choice can't be read",
+            setOf(
+                AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS,
+                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.FORGETTING,
+            ),
+            AskingTopic.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
         )
+        assertTrue(AskingTopic.entries.all { AskingPort.ALWAYS.choices().of(it) == Asking.EVERY_TIME })
         assertEquals("one row makes it the person's own", null, dontAsk.with(AskingTopic.CALLS, Asking.EVERY_TIME).preset)
         val provider = ScriptedProvider()
         val real = corpus()
@@ -455,11 +462,7 @@ class UntrustedContentTest {
         r.phoneAway = PhoneAway.LOCKED
         provider.enqueue(*delete)
         r.session.submit(UserInput.Typed("delete Weekend"))
-        assertEquals(listOf(ConsequenceKind.DELETE_NAMED_SCREEN), asked())
-        r.asking = dontAsk.copy(whileLocked = true)
-        provider.enqueue(*delete)
-        r.session.submit(UserInput.Typed("delete Weekend"))
-        assertEquals(emptyList<ConsequenceKind>(), asked())
+        assertEquals("a locked phone changes nothing", emptyList<ConsequenceKind>(), asked())
         assertTrue(r.editor.namedScreens.isEmpty())
     }
 
@@ -484,6 +487,69 @@ class UntrustedContentTest {
         assertEquals(null, question("Anna Example", "tell Anna in ChatterBox I'm on my way"))
         assertEquals("Send \"on my way\" to Annabel in ChatterBox.", question("Annabel", "tell Anna in ChatterBox I'm on my way"))
         assertEquals("Send \"on my way\" in ChatterBox. I can't see who gets it.", question(null, "tell Anna in ChatterBox I'm on my way"))
+    }
+
+    /** Whoever never opened "When to ask": it just happens, unless somebody else's text could be what wanted it. */
+    @Test
+    fun harmlessThingsJustHappenUnlessAPageWasReadAndThePersonsWordsDidNotAskForThem() = runTest {
+        class Harmless(val kind: ConsequenceKind, val call: Move.Call, val asking: String)
+        val all = listOf(
+            Harmless(ConsequenceKind.START_NAVIGATION, call("navigate", "address" to "1 Main Street"), "take me to 1 Main Street"),
+            Harmless(ConsequenceKind.START_PLAYBACK_UNASKED, call("media_control", "app" to "Tunes", "action" to "play"), "play Tunes"),
+            Harmless(
+                ConsequenceKind.APPROVE_AUTOMATION,
+                call("automation_propose", "name" to "x", "trigger" to "became_parked", "action" to "open_app", "app" to "Tunes"), "open Tunes whenever I park",
+            ),
+            Harmless(ConsequenceKind.REMEMBER_PREFERENCE, call("remember_preference", "key" to "coffee", "value" to "black"), "remember that I take my coffee black"),
+            Harmless(ConsequenceKind.RESET_LAYOUT, call("sets", "action" to "close_everything"), "close everything"),
+        )
+        for (it in all) for (page in listOf(false, true)) for (words in listOf("and now?", it.asking)) {
+            val provider = ScriptedProvider()
+            val r = rig(screen = listOf("app:$TUNES", "tile:clock"), provider = provider)
+            r.prepare()
+            r.navigation.routeRunning = true
+            r.grant(TUNES, Grant.CONTROL)
+            if (page) {
+                provider.enqueue(step(call("web_search", "query" to "garden tips")), say("Some."))
+                r.session.submit(UserInput.Typed("any garden tips?"))
+            }
+            provider.enqueue(step(it.call), say("All right."))
+            val result = r.session.submit(UserInput.Typed(words)).executions.single().result
+            val asks = page && words != it.asking
+            assertEquals("$words, page: $page", if (asks) listOf(it.kind) else emptyList(), r.confirmations.asked.map { q -> q.kind })
+            assertEquals("$words, page: $page", if (asks) ResultStatus.DECLINED else ResultStatus.OK, result.status)
+            if (it.kind == ConsequenceKind.START_NAVIGATION && !asks) {
+                assertTrue(result.message, result.message.endsWith("It takes the place of the route you were on."))
+            }
+        }
+    }
+
+    /** Said against it, neither just starts. */
+    @Test
+    fun whatThePersonForbidsAsksWhoeverWantsIt() = runTest {
+        val provider = ScriptedProvider(listOf(step(call("navigate", "address" to "1 Main Street")), say("No.")))
+        val r = rig(provider = provider)
+        r.asking = dontAsk
+        r.session.submit(UserInput.Typed("what's at 1 Main Street? don't start a route"))
+        assertEquals(ConsequenceKind.START_NAVIGATION, r.confirmations.asked.single().kind)
+        assertTrue(r.navigation.requests.isEmpty())
+    }
+
+    /** What nobody was asked about can be taken back. */
+    @Test
+    fun undoDeletesANewAutomationAndForgetsWhatWasJustRemembered() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        suspend fun ask(words: String, call: Move.Call): String {
+            provider.enqueue(step(call), say("All right."))
+            return r.session.submit(UserInput.Typed(words)).executions.single().result.message
+        }
+        ask("open Moonfin whenever I park", call("automation_propose", "name" to "x", "trigger" to "became_parked", "action" to "open_app", "app" to "Moonfin"))
+        assertEquals("The automation is deleted again.", ask("undo that", call("undo")))
+        assertTrue(r.engine.rules().isEmpty())
+        ask("remember that I take my coffee black", call("remember_preference", "key" to "coffee", "value" to "black"))
+        assertEquals("What you asked me to remember is forgotten again.", ask("undo that", call("undo")))
+        assertTrue(r.memory.view().isEmpty())
     }
 
     @Test
@@ -511,7 +577,7 @@ class UntrustedContentTest {
         val twice = listOf(look(PROBE), step(act("btn_count")), step(act("btn_count")), say("Done."))
         val confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED)
         val r = rig(
-            screen = listOf("app:$PROBE", "app:$CHAT"), provider = ScriptedProvider(twice + twice + twice), confirmations = confirmations,
+            screen = listOf("app:$PROBE", "app:$CHAT"), provider = ScriptedProvider(twice + twice + twice + twice), confirmations = confirmations,
         )
         for (app in listOf(PROBE, CHAT)) r.grant(app, Grant.CONTROL, Grant.SHARE_SCREEN)
         r.asking = AskingChoices().with(AskingTopic.APP_STEPS, Asking.ONCE_PER_TASK)
@@ -526,8 +592,10 @@ class UntrustedContentTest {
         val words = "Tap \"Count 0\" in Autobahn Probe. A yes also covers more steps like this in Autobahn Probe until this task is done."
         assertEquals(listOf(words), questions())
         assertEquals("the next task asks again", listOf(words), questions())
-        r.asking = AskingChoices()
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         assertEquals("changed in the middle of the conversation", 2, questions().size)
+        r.asking = AskingChoices()
+        assertEquals("whoever never chose isn't asked at a step", 0, questions().size)
     }
 
     @Test

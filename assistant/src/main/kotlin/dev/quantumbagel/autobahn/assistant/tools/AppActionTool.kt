@@ -429,9 +429,11 @@ class AppActionTool(
         return Consequence(
             does, going?.words(does, whatWillHappen(r, kind, node, text), appName(r)) ?: whatWillHappen(r, kind, node, text), app,
             also = if (enter) setOf(ConsequenceKind.SEND_MESSAGE) else emptySet(),
+            askedFor = does == ConsequenceKind.START_NAVIGATION && NavigationIntent.asked(userText),
             // Nobody is asked about a chat the person named. One that can't be seen, or is another, may be the wrong one.
             // What a button without a known word does is a step like any other: that it may send too is said, and theirs to choose.
-            always = maySend && app in unsaid || does != ConsequenceKind.UNCLASSIFIED_APP_ACTION && going?.knownBy(userText) == false,
+            always = maySend && app in unsaid || does != ConsequenceKind.UNCLASSIFIED_APP_ACTION && going?.knownBy(userText) == false ||
+                    does == ConsequenceKind.START_PLAYBACK_UNASKED && PlayIntent.forbidden(userText),
         )
     }
 

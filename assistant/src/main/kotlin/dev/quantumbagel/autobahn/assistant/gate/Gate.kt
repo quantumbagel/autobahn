@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
 import dev.quantumbagel.autobahn.assistant.port.Countdown
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
-import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -222,7 +221,6 @@ class Gate(
     /** Returns once what [onQuestion] was told has been said. */
     private val said: suspend () -> Unit = {},
     private val asking: AskingPort = AskingPort.ALWAYS,
-    private val lock: PhoneLockPort = PhoneLockPort { null },
 ) {
     /** Confirmations currently waiting for the person (End clears them by cancelling the task). */
     @Volatile
@@ -379,12 +377,6 @@ class Gate(
         End.APPROVED, End.DECLINED -> "Not confirmed. Nothing was done."
     }
 
-    /** What the person wants to be asked about now. What can't be read, and a locked phone unless they said so, asks. */
-    private fun choices(): AskingChoices {
-        val chosen = runCatching { asking.choices() }.getOrDefault(AskingChoices())
-        return if (chosen.whileLocked || !lock.locked()) chosen else AskingChoices()
-    }
-
     /** [ask], for a tool or a command that asks by itself. */
     suspend fun confirm(toolName: String, wanted: Consequence, task: Long): Boolean {
         require(wanted.draft == null) { "a draft belongs in the assessment, or what the person changed in it would be lost" }
@@ -397,7 +389,7 @@ class Gate(
      * another one waits is asked after it. Cancellation propagates (Stop and End dismiss the sheet).
      */
     private suspend fun ask(toolName: String, wanted: Consequence, task: Long): ConfirmationAnswer {
-        val choices = choices()
+        val choices = runCatching { asking.choices() }.getOrDefault(AskingChoices(everything = true))
         val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)

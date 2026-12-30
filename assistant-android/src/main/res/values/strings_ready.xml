@@ -22,6 +22,15 @@
     <string name="assistant_ready_refused">Android doesn’t ask again. In App info, open Permissions and allow it there.</string>
     <string name="assistant_ready_restricted">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings. Then come back and try again.</string>
 
+    <!-- The one question for each app, answered beforehand. -->
+    <string name="assistant_ready_apps">Apps the assistant may use</string>
+    <string name="assistant_ready_apps_none">It asks you the first time it uses one</string>
+    <plurals name="assistant_ready_apps_allowed">
+        <item quantity="one">%1$d app allowed</item>
+        <item quantity="other">%1$d apps allowed</item>
+    </plurals>
+    <string name="assistant_ready_apps_why">The first time it uses an app, the assistant asks you, because it types and taps there and what it reads on that app’s screen goes to your provider. Turn on here what you want it to use in the car, and it won’t ask while you drive.</string>
+
     <!-- One row per feature: what it is, and what it’s for. -->
     <string name="assistant_need_microphone">Talk</string>
     <string name="assistant_need_microphone_why">Needs the microphone, also when you talk to your car.</string>

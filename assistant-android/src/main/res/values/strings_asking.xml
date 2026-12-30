@@ -4,14 +4,15 @@
 <resources>
     <string name="assistant_asking_title">When to ask</string>
     <string name="assistant_asking_now">Now: %1$s</string>
-    <string name="assistant_asking_first">Ask first</string>
-    <string name="assistant_asking_first_detail">It asks before everything listed below.</string>
-    <string name="assistant_asking_lasting">Ask only for what can’t be undone</string>
-    <string name="assistant_asking_lasting_detail">It plays music, closes everything if you ask, turns on automations and remembers things without asking. You can take those back.</string>
+    <string name="assistant_asking_matters">Only for what matters</string>
+    <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes or uses an app for the first time. Everything else just happens, and it tells you what it did.</string>
+    <string name="assistant_asking_everything">Ask about everything</string>
+    <string name="assistant_asking_everything_detail">It asks before each thing listed below.</string>
     <string name="assistant_asking_never">Don’t ask</string>
-    <string name="assistant_asking_never_detail">It does what your request needs, including sending, calling and deleting.</string>
+    <string name="assistant_asking_never_detail">It also sends, calls and deletes without asking. Anyone who can speak in the car can have that done, also while your phone is locked.</string>
     <string name="assistant_asking_custom">Custom</string>
     <string name="assistant_asking_always">Always up to you: spending money, passwords, Android’s permission questions and imported automations.</string>
+    <string name="assistant_asking_strangers">After reading a web page, a message or an app’s screen, it asks before it starts a route, plays something, sets up an automation or remembers something that you didn’t ask for. Somebody else’s text could be behind it.</string>
 
     <!-- One switch per topic under this heading. On: it asks. -->
     <string name="assistant_asking_before">Ask before</string>
@@ -20,7 +21,7 @@
     <string name="assistant_asking_calls">Calling someone</string>
     <string name="assistant_asking_calls_detail">If off, you see who for a few seconds and can stop it. It still asks about a name or number you didn’t say.</string>
     <string name="assistant_asking_routes">Starting a route</string>
-    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on.</string>
+    <string name="assistant_asking_routes_detail">When you didn’t ask to go there, or when it ends the route you’re on. If off, it tells you when that route ends.</string>
     <string name="assistant_asking_playback">Playing something you didn’t ask for</string>
     <string name="assistant_asking_searches">Searching for words you didn’t say</string>
     <string name="assistant_asking_searches_detail">When a search repeats something private that it read in an app or remembers about you, and you didn’t ask it to look that up.</string>
@@ -31,12 +32,12 @@
     <string name="assistant_asking_saved_layouts">Deleting or replacing a saved layout</string>
     <string name="assistant_asking_lost">This can’t be undone.</string>
     <string name="assistant_asking_layout_reset">Closing everything and starting over</string>
-    <string name="assistant_asking_layout_reset_detail">Closes every app and set. One Undo brings them back.</string>
+    <string name="assistant_asking_layout_reset_detail">Closes every app and set. “Undo that” brings them back.</string>
     <string name="assistant_asking_new_automations">Turning on an automation</string>
-    <string name="assistant_asking_new_automations_detail">If off, a new one can run before you’ve seen what it does. You can turn it off or delete it under Automations.</string>
+    <string name="assistant_asking_new_automations_detail">If off, it tells you what the new one does. You can take it back with “undo that”, or delete it under Automations.</string>
     <string name="assistant_asking_automation_deletions">Deleting an automation</string>
     <string name="assistant_asking_remembering">Remembering something new</string>
-    <string name="assistant_asking_remembering_detail">A preference or a workflow. You can remove it under Memory.</string>
+    <string name="assistant_asking_remembering_detail">A preference or a workflow. You can take a preference back with “undo that”, or remove either under Memory.</string>
     <string name="assistant_asking_forgetting">Forgetting something it remembers</string>
     <string name="assistant_asking_forgetting_detail">Also putting something else in its place. This can’t be undone.</string>
 
@@ -45,10 +46,6 @@
     <string name="assistant_asking_steps_every">Every step</string>
     <string name="assistant_asking_steps_once">Once per task</string>
     <string name="assistant_asking_steps_once_detail">One yes covers more steps like it in the same app, until the task is done.</string>
-
-    <string name="assistant_asking_unasked">When it doesn’t ask</string>
-    <string name="assistant_asking_locked">Also while the phone is locked</string>
-    <string name="assistant_asking_locked_detail">If off, it asks about everything while the phone is locked or its screen is off, because anyone in the car could be talking.</string>
 
     <!-- App permissions, while new apps are not asked about -->
     <string name="assistant_asking_apps_note">You chose not to be asked about new apps, so each one is allowed here when it’s first used. If you turn one off, the assistant asks about it again.</string>

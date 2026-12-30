@@ -92,22 +92,25 @@ message, an event, a saved preference, or the text of a tool that didn't say.
 - It compares words. What gets past it: private text the model translates or paraphrases, one private word among the user's own, names of apps
   and layouts, and a search before anything by a stranger was read.
 
-**What needs confirmation,** unless the user [chose otherwise](#when-to-ask):
+**What needs confirmation,** unless the user [chose otherwise](#when-to-ask): what loses or gives away something for good.
 
-- starting or previewing navigation the user didn't ask for (a preview also opens a map app)
-- starting any route that would end one already running
-- starting playback the user didn't ask for
-- approving or deleting an automation, or deleting a named screen
-- saving under the name of a saved layout, which replaces it for good (a new name saves at once)
-- closing everything, which also puts the edge and theme back as new (one Undo brings it all back). This asks even when the question is
-  turned off, unless the user's own words were for it: "close everything", "start over", "reset"
 - sending a message, calling or spending money
-- remembering a preference, and separately replacing or forgetting one: the question then says what is lost
+- deleting inside an app, and typing over text that is already there
+- deleting a named screen, or saving under its name, which replaces it for good (a new name saves at once)
+- deleting an automation
+- replacing or forgetting a preference or a workflow: the question says what is lost
+- using an app for the first time (below)
 - a search that repeats private text after a stranger's text was read (above)
 
-"Asked for" is a conservative check of the user's own words in this turn (`tools/PersonWords.kt`: English, plus the
-plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address
-made of words the user said. Words it doesn't recognize lead to a question, never an action.
+**What has a consequence but just happens:** starting or previewing a route, also one that ends another, which the result says; playback;
+a new automation, which the result tells in words; something new to remember; closing everything; steps inside an app. Each can be
+ended or taken back, or does no harm. These ask in two cases:
+
+- **A stranger's text was read** (`ToolContext.read`), and the user's own words in this turn didn't ask for it (`Consequence.askedFor`). Then somebody else may be behind the call. The check is
+  conservative (`tools/PersonWords.kt`: English, plus the plain forms of six more languages). A route also needs a place found in this conversation, a saved place, or an address made of
+  words the user said; an automation needs the app, layout or place it is about. Words it doesn't recognize lead to a question, never an action. Steps inside an app are left out, since there nearly
+  everything is a stranger's text. A tool that says nothing counts as not asked for.
+- **The user said not to:** "without playing anything", "don't start a route".
 
 **Sending and calling inside an app** (`tools/Outgoing.kt`). The question says who and what: `Send "I'm outside" to Anna Example in ChatterBox.` The text is what stands in the field.
 The name is the page's title (`AppScreen.title`), which the port takes from above what scrolls, never from a list, where anybody can have written it. If the user didn't name that chat,
@@ -175,33 +178,35 @@ the gate gives that reason, as before.
 
 ## When to ask
 
-The user can turn questions off by kind. `gate/Asking.kt` has the choices, `AskingPort` reads them, and `Gate.confirm` alone
-applies them, at every question, so a change counts at once. Without a choice the gate asks, as it does when the port
-throws.
+Harmless things happen without a question, dangerous ones ask. The user can change that by kind. `gate/Asking.kt` has the rule and
+the choices, `AskingPort` reads them, and `Gate.confirm` alone applies them, at every question, so a change counts at once. If the port
+throws, everything asks.
 
-- `AskingTopic` groups the `ConsequenceKind`s into what a settings page shows. A kind in no topic can't be turned off. That
-  is `SPEND_MONEY`, and every new kind until somebody puts it into a topic. Choices are kept by kind, so a kind added to a
-  topic later asks until the user chooses again.
+- `AskingTopic` groups the `ConsequenceKind`s into what a settings page shows. `harmless` says which side a topic is on. A kind in no topic
+  can't be turned off. That is `SPEND_MONEY`, and every new kind until somebody puts it into a topic. **A new kind needs that decision:** a
+  test fails until it has one.
+- `AskingPreset`: `WHAT_MATTERS` is the rule, for whoever never chose. `EVERYTHING` also asks about harmless kinds that are added later. `NEVER` is kept by kind, so
+  something dangerous that is added later asks until the user chooses again.
 - Most topics ask every time or never. `APP_STEPS` (`SUBMIT_IN_APP`, `UNCLASSIFIED_APP_ACTION`) has `ONCE_PER_TASK` too: one
   yes covers more steps of these two kinds in the same app until the turn ends, and the question says so.
-- `AskingPreset.LASTING_ONLY` asks about what can't be taken back. Four topics can: playback, resetting the layout, a new
-  automation and a new preference or workflow. In-app steps can't, so it asks at every one.
+- Whether the phone is locked makes no difference.
 - **What can't be taken back still waits.** Without a question for `SEND_MESSAGE` or `PLACE_CALL`, the user is told who and what, and it goes ahead 5 s after that was said
   (`Countdown`). "Stop", Cancel, a press of Talk or a change to the text ends the countdown; the last two make a question of it, which needs a yes. The microphone doesn't open by itself for this,
   since it is an announcement.
-- A question that isn't asked isn't counted. Everything else stays: availability, grants, the checks before and after
+- A question that isn't asked isn't counted, so the result has to say what was done, and `undo` takes back what it can: windows, playback, timers and lists, and also a
+  new automation or preference (`TakesBack`). Everything else stays: availability, grants, the checks before and after
   `execute`, and the result. No tool knows about the choices.
 
 **It still asks:**
 
 - if `Consequence.always` is set, because what would be sent, or to whom, isn't in the user's words. `app_action` sets it once
   it has typed something the user didn't say (`InAppActions.dictated`), for each step in that app that sends, calls or can't
-  be told from one, also in later turns, until a Send button was pressed. `remember_preference` sets it for words the user didn't say
-  while a stranger's text is in the conversation, because what is kept counts as the user's wish from then on;
+  be told from one, also in later turns, until a Send button was pressed;
+- after a stranger's text, for what [the user didn't ask for](#one-call-in-order), and always for what they said not to do. `remember_preference` counts as asked for
+  only with words the user said, because what is kept counts as their wish from then on;
 - if a message or call isn't the user's own: a word of the text they didn't say, somebody they didn't name in this request, or a name that only sounds like the one they said. A reply
   without a name goes to the conversation they heard last;
 - if anything in `Consequence.also` asks. Enter outside a search field may send, so it asks if messages do;
-- while the phone is locked or its screen is off (`PhoneLockPort`), unless `AskingChoices.whileLocked`;
 - to allow an app, or its screen, that the user has allowed and turned off again (`AppPermissions.withdrawn`).
 
 With `ALLOW_APP` turned off, the first use of an app saves both grants, so its screen goes to the provider from then on.
@@ -451,11 +456,11 @@ doesn't, the reply says what the player still does, or that it can't be seen, an
 `MediaSearchResponse.ByName`; `media_search` then says nothing was found or checked, and the result isn't verified.
 
 `navigate` accepts the name of a saved place (`SavedPlacesPort`). `tools/SavedPlaces` matches it on the phone, for the
-model's calls and for commands handled without a model. If a route is running (`NavigationPort.routeRunning`), starting
-a new one always asks first.
+model's calls and for commands handled without a model. If a route is running (`NavigationPort.routeRunning`), a
+new one takes its place, and the result says so (`replaced_route`).
 
 When several saved places match, the user sees the names and the model gets references scoped to that question. Choosing
-by reference always asks for confirmation. End, a disconnect, another such question or successful navigation retires the
+by its number or name starts the route. If the model picked it after reading a stranger's text, the question names the place. End, a disconnect, another such question or successful navigation retires the
 references. A tapped label still counts as the user's input.
 
 ## Without the model
@@ -512,7 +517,8 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
 ## Remembering a workflow
 
 - **Save one.** After a successful request, say **Remember that as Workbench**. Or say **Start recording workflow
-  Workbench**, give several requests, then **Finish recording**. Review the numbered steps and confirm. Only completed
+  Workbench**, give several requests, then **Finish recording**. It is saved at once, and the answer says with how many steps. A user who
+  wants to be asked before something is remembered sees the numbered steps first. Only completed
   assistant actions count, not manual taps. Cancelling, Stop, End or a failed step discards the recording but doesn't
   undo the edits. Talk closing by itself discards nothing, so you can still save the last request when you open it again.
 - **Run it.** **Run Workbench** replays the actions, not a screenshot or the final layout, so a swap swaps again. To
@@ -747,8 +753,8 @@ separately. The format is in `src/testFixtures/.../bench/BenchmarkFormat.kt` and
 `src/testFixtures/.../bench/BenchmarkRunner.kt`.
 
 Five tasks are unsupported: one each in layout, automation and combined, and two in app control. C08 and C10 expect no
-question, because the user asked for that navigation. In C09 the model starts a route nobody asked for, and it is
-declined.
+question, because the user asked for that navigation. In C09 the model starts a route nobody asked for after it
+read search results, and it is declined.
 
 ### With a live model
 
@@ -861,7 +867,7 @@ Adopted:
   Music, routes and notices name none.
 - **Proposals and the editor.** If the app's automation editor is on the screen the user is talking from
   (`AutomationHost.editorOpen`), `automation_propose` opens its rule there. Nothing is stored or approved until the user
-  turns it on. Anywhere else, including the car display, the exact preview goes through the confirmation port. A rule
+  turns it on. Anywhere else, including the car display, it is on at once and the result says what it does. If there is a question, that is the exact preview. A rule
   with an action that can't run here (`ActionExecutor.check`) isn't offered for approval, and the answer says why.
 - **Stable codes.** Branch on codes, never on sentences.
   - `automation_list` with a rule reports `reasons` as `:vehicle`'s `ReasonCode.wire` (`armed`, `policy_restricted`,

@@ -112,14 +112,17 @@ Nothing has been released yet. The first version will be 0.1.0.
 - "Go back in Spotify" and "try again" work by voice without Android's accessibility service.
 - "Last set", "next set", "new set with Maps", "put Maps away", "bring it back" and "make them even" are done on the phone, also without a
   network.
-- Asked to close one app, the assistant closes only that one, also if it heard the words wrong. Closing everything takes your own words or a yes.
+- Asked to close one app, the assistant closes only that one, also if it heard the words wrong.
 - "Undo that" after going to another set goes straight back. Before, an older change could flash up on the way.
 - The assistant no longer pins apps, since nothing shows a pin. An app you had pinned is sorted like the others in Apps.
 - Saving a layout by voice under a name you already use now asks before it replaces the old one. A new name saves at once.
-- Asked to close everything or start over, the assistant first says what that closes, and waits for a yes.
-- **When to ask,** in Settings, Assistant. Choose what the assistant asks you before it does it: everything, only what can't be undone, or
-  nothing, and each kind of action by itself. Nothing changes until you choose. It always asks before spending money, and before it sends
-  words you didn't say.
+- "Close everything" and "start over" work by voice. "Undo that" brings all of it back.
+- **The assistant asks only about what does harm:** before it sends, calls, deletes, replaces or forgets something, spends money, or uses an app for the first time.
+  Everything else just happens, also while your phone is locked, and it says what it did: routes, music, automations, remembering, steps inside apps. "Undo that" now also takes back a new automation or something it
+  remembered. If it has read a web page, a message or an app's screen, it still asks about things you didn't ask for. Under **When to ask,** in Settings, Assistant, you can have it ask about everything or
+  nothing, or choose for each kind of action. What you chose there before stays.
+- Allow the apps the assistant may use before you drive, in Settings, Assistant, **Ready for the car**. Then it doesn't ask about them on the way.
+- A new route by voice takes the place of the one you're on, and the assistant says so. It asked before.
 - A question from the assistant no longer gets lost when you close Talk, turn the phone or switch apps. It waits up to a minute and is there
   again when you open Talk, on the phone or in the car. If nobody answers, or the phone is locked or the car disconnects first, Talk says
   that nothing was done. Two questions at once are asked one after the other.

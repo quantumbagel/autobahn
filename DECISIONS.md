@@ -139,8 +139,8 @@ simulation or parked.
 
 ## Automations
 
-- Rules are local, deterministic, previewable and approved before execution. The person approves each rule, or has chosen
-  under [When to ask](#assistant) that the assistant may turn on the ones they ask it for. Imported rules always need new approval. Preserve
+- Rules are local, deterministic, previewable and approved before execution. The person approves each rule. Asking the
+  assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it. Imported rules always need new approval. Preserve
   conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
@@ -171,14 +171,18 @@ simulation or parked.
 - **Nothing pressed on the car display opens on the phone.** Decided 2026-12-30, for the same reason: nobody would see it until the drive is over. A window that can't show its app
   says why, and can be closed or tried again. **Open on phone**, **Install** and the way to App windows' setup are only on the phone's own screen. A notification that can't be opened in the
   car stays in the list. What only the phone can do is said in a few words. Answering a call is up to the calling app, which may still show its own screen on the phone.
-- Verify effects before reporting success. Ask before consequential actions, unless the person has turned that question off.
+- Verify effects before reporting success. Ask before what loses or gives away something for good, unless the person has turned that question off.
   Leave passwords, payments and permission dialogs to the person. Require separate grants for app operation and sharing app content. Keep remembered workflows
-  local, confirmed and structured; exported Markdown is for review, not execution.
-- **The person decides when it asks.** Decided 2026-12-30, because some people trust it enough to let it go ahead. They choose by kind of
-  action. It asks about everything until they do, and about any new kind. Turning a question off removes the question, not
-  a check, a permission or the report. Spending money always asks. So does sending or calling when the text or the recipient
-  didn't come from the person's own words, or a stranger's message could make it send something. While the phone is
-  locked everything asks, unless a separate switch says otherwise.
+  local and structured, and save one only when the person says so; exported Markdown is for review, not execution.
+- **It asks only about what does harm, and the person can change that.** Decided 2026-12-30. The owner's reason: "it should only ask on those dangerous things, there's no harm in it not doing anything."
+  On the tablet one website had taken two or three spoken answers. Dangerous is what loses or gives away something for good: sending, calling, deleting, replacing, forgetting, and the first use of an
+  app, which shares its screen. The rest happens, is told, and can be taken back where that is possible. The person can have it ask about everything or nothing, by kind of action. A new kind asks until
+  it is sorted into one side. Turning a question off removes the question, not a check, a permission or the report. Spending money always asks. So does sending or calling when the
+  text or the recipient didn't come from the person's own words.
+- **A stranger's text brings the question back.** Since 2026-12-30. Those questions were also what kept a web page or message from giving orders. Once the model has read one, a route, music, an
+  automation, something to remember or closing everything asks, unless the person's own words asked for it.
+- **A locked phone makes no difference to when it asks.** Decided 2026-12-30. The owner: "locked phone should have NO bearing." In the car it is nearly always locked, so a rule for it would have asked all the time.
+  Whoever can speak in the car can therefore have done what isn't asked about.
 - **In the car the phone's lock has no bearing on messages and calls by the assistant.** Decided 2026-12-30. It reads, replies, sends, calls, answers and hangs up the same, unless Android itself refuses, and then says so.
   What the notifications page shows and does while the phone is locked stays a setting of its own; its Reply by touch still waits for the lock. Outside a car session a locked phone keeps its messages. A message is a stranger's text: it starts nothing, picks nobody and answers no question.
 - **What can't be taken back is announced where it isn't asked about.** Since 2026-12-30, for messages and calls: who and what first, then five seconds for "stop" or Cancel. A chat inside an app that the person
@@ -364,6 +368,7 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Apps in the car's windows may go on while the phone is locked, if allowed. Before, every app stopped with the lock, on the car display too (question 4). |
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
+| 2026-12-30 | Replaced "it asks about everything until the person chooses, and always while the phone is locked". It asks only about what does harm, locked or not. See [Assistant](#assistant). |
 | 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
 | 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |

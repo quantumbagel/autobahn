@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.BodyText
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
+import dev.quantumbagel.autobahn.assistant.gate.Grant
 
 /** How many features still wait for something. */
 val AssistantSettingsUiState.needsWaiting: Int get() = needs.count { it.step != NeedStep.READY }
@@ -51,6 +52,23 @@ internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (Setting
     state.needs.forEach { row ->
         key(row.need.id) {
             NeedCard(row) { if (row.step == NeedStep.ASK) ask(row.missing) else onIntent(SettingsIntent.OpenNeed(row.need.id)) }
+        }
+    }
+    AppsBeforehand(state, onIntent)
+}
+
+/** The one question per app, answered here instead of on the way. On is what a yes to it allows. */
+@Composable
+private fun AppsBeforehand(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+    val allowed = state.apps.count { it.controlGranted && it.shareGranted }
+    val summary = if (allowed == 0) stringResource(R.string.assistant_ready_apps_none)
+    else pluralStringResource(R.plurals.assistant_ready_apps_allowed, allowed, allowed)
+    Disclosure(stringResource(R.string.assistant_ready_apps), summary) {
+        Note(stringResource(R.string.assistant_ready_apps_why))
+        AppList(state) { app ->
+            SwitchRow(app.label, null, app.controlGranted && app.shareGranted) { on ->
+                listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(app.packageName, it, on)) }
+            }
         }
     }
 }

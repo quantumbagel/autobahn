@@ -162,7 +162,7 @@ sound. Reading aloud, dictation and Talk stop when it rings. If you then press T
 distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both
 displays, on the car display also while the phone is locked. They are never stored or logged. No tool of the assistant reads them yet;
 **Places and route** under [Private data](#private-data-by-kind) decides about any that does.
-While a route is running, Autobahn asks before the assistant, an automation or a shared place ends it.
+While a route is running, Autobahn asks before an automation or a shared place ends it. The assistant just starts the new one and says that it takes the place of the old one.
 
 ### Media
 
@@ -315,25 +315,28 @@ Your AI service answers better when it has what a request is about, so results m
 provider**, both off by default. The assistant asks for each one the first time it needs it and says what leaves the
 phone. If you say no, it does not ask again in that conversation.
 
-**When the assistant asks.** By default it asks before it sends, calls, deletes, remembers, uses an app for the first time or
-does anything else that matters. In Settings → Assistant → **When to ask** you can turn that off, for each kind of action or
-for all at once. It leaves out the question and nothing else: the assistant still checks the result and says what it did.
+**When the assistant asks.** By default it asks before it sends, calls, deletes, forgets or replaces something, or uses an app for the first time. What does no harm just happens, and it
+says what it did: routes, music, new automations, something new to remember, closing windows and steps inside apps. In Settings → Assistant → **When to ask** you can have it ask about
+everything or about nothing, or choose for each kind of action. That leaves out the question and nothing else: the assistant still checks the result.
 
+- **Anyone who can speak in the car can have it done.** The assistant doesn't recognize voices. What it doesn't ask about, a passenger can have done as well as you, also while your phone is locked. If you
+  turn off the question before messages, that includes sending one. The phone's lock makes no difference to when it asks.
 - **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission
   questions are never operated. An imported automation waits for your approval.
 - **Words you didn't say:** if a message has a word you didn't say, or goes to somebody you didn't name just now, it asks before it sends or calls, also inside an app. This way a message or web page it has read
   can't have something sent in your name. Inside an app it also asks if you didn't name the chat that is open, or if it can't see whose it is.
+- **Things you didn't ask for:** once it has read a web page, a message or an app's screen, it asks before it starts a route, plays something, sets up an automation, remembers something or closes
+  everything, unless your own words asked for that. Somebody else's text could be behind it. The steps inside an app are left out, because there nearly everything is somebody else's text.
 - **A few seconds to stop it:** a message or a call that it doesn't ask about is announced first, with who and what. Then you have five seconds to tap Cancel, or to press Talk and say "stop".
 - **Searches with words you didn't say:** after it has read a web page, a message or an app's screen, a search that repeats private text
   asks first. Private is what it read in an app, and what you had it remember. It doesn't ask if you said the words, or asked it to look
   that up. This stops a page or a message from sending your data out in a search. It compares words, so it can't recognize private text in
   other words, and it lets a single word pass.
-- **A locked phone:** while the phone is locked or its screen is off, it asks about everything, because anyone in the car could
-  be talking. **Also while the phone is locked** turns this off.
+- **Allow apps beforehand** in Settings → Assistant → **Ready for the car**, so that it doesn't ask on the way. Turning one on there is the same yes: it also shares that app's screen with your provider.
 - **New apps without a question:** the assistant may then use any app your request needs. **Control this app** and **Share its
   screen with your provider** are both turned on for it and stay on, so what it reads on that app's screen goes to your
   provider. An app you turn off again is asked about the next time.
-- **Steps inside apps without a question:** Autobahn can't always tell what a button does. One without a name, or in a language it
+- **Steps inside apps** aren't asked about by default. Autobahn can't always tell what a button does. One without a name, or in a language it
   doesn't know, could send or delete something.
 
 #### Messages, calls and contacts with the assistant
@@ -375,8 +378,8 @@ for all at once. It leaves out the question and nothing else: the assistant stil
 
 **Your saved places and your music.** Your provider gets no list of your saved places. It can receive the name or address you say, type or explicitly select.
 If several saved places match, their labels stay on the phone: for that question the task model sees only numbered
-references. Choosing by reference requires you to confirm the actual name, and an old reference cannot select a new
-destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
+references. You see the names and choose; if the model chooses instead after it has read somebody else's text, you're asked with the actual name.
+An old reference cannot select a new destination. If you ask to pause or skip without naming an app, the provider may get that app's name and whether it is
 playing. This uses the same media access as the edge. If you turn off **Places and route** or **What plays**, it gets
 [neither](#private-data-by-kind).
 
@@ -404,15 +407,14 @@ can see.
 
 **Workflows.**
 
-- The last eligible task or an explicit multi-turn recording is kept as draft steps in memory. It is saved only after
-  you confirm the name and numbered steps.
+- The last eligible task or an explicit multi-turn recording is kept as draft steps in memory. It is saved only when
+  you say so, under the name you give it. You can have it ask first and show the numbered steps.
 - Up to 50 workflows of 12 steps are stored in app-private `noBackupFilesDir/assistant/workflows.json` (not a credential
   vault). This can include app packages, saved layout names and action types. No entered text, search query, UI node ID,
   grant, confirmation or model output is saved as an action parameter.
 - The turns you used for teaching can still be in ordinary provider history. The workflow library and recognized
   workflow commands are not added to the provider's history. A later task can still see the resulting layout.
-- Replaying text entry or search requires **Control this app** to be on and a new confirmation, unless you turned off the
-  question about steps inside apps. A submitted query goes
+- Replaying text entry or search requires **Control this app** to be on. It asks first if you want to be asked about steps inside apps, and always before it types over text you wrote. A submitted query goes
   to the target app, which may send it to its own service. The field and input are validated locally, also when screen
   sharing is off. Autobahn does not submit a workflow through an ambiguous search field.
 - On the Memory page you can forget workflows or copy a readable Markdown version to the system clipboard. Markdown is

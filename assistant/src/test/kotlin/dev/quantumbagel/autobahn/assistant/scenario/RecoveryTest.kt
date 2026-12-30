@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import kotlinx.coroutines.test.TestScope
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -761,6 +763,7 @@ class RecoveryTest {
     @Test
     fun anAnswerTheRecognizerLostIsAskedForAgainInsteadOfSilence() = runTest {
         val r = rig(provider = ScriptedProvider(listOf(step(call("navigate", "address" to "1 Test Street")), say("Not going."))))
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         r.park()
         r.confirmations.hold = true
         val turn = async { r.session.submit(UserInput.Speech("what's at 1 Test Street?")) }

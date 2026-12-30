@@ -25,7 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The sets of windows of a display: to another one, a new one, away with one, or away with everything. Closing a set closes no app, and
- * going to one changes nothing, so only `close_everything` asks.
+ * going to one changes nothing, so only `close_everything` has a question.
  */
 class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val name = "sets"
@@ -58,8 +58,7 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
             consequence = Consequence(
                 ConsequenceKind.RESET_LAYOUT,
                 "Start over$where? Every app and set closes, and $back back to how a new installation starts. Saved layouts stay. You can undo this.",
-                // Without their own words for it, only their yes will do.
-                always = !CloseIntent.everything(ctx.userText),
+                askedFor = CloseIntent.everything(ctx.userText),
             ),
         )
     }

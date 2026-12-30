@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
@@ -200,6 +202,7 @@ class CombinedTaskTest {
         val provider = ScriptedProvider()
         val r = rig(provider = provider, extraTools = listOf(ReadOutTool("shopping_list") { listOf("milk", "eggs") }))
         r.web.available = false
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         r.grant("com.example.tunes", Grant.CONTROL)
         val shown = ArrayList<String>()
         r.session.addReplyTextListener { shown += it }

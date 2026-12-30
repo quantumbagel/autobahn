@@ -427,7 +427,8 @@ which of them were turned off again.
 Register a `CarNeed` and it has a row: in `ownNeeds` (`settings/CarNeeds.kt`) for a feature of this module, in `AssistantDeps.needs` for one of the app's. It names permissions, which Android
 asks for one after another from one press, or an `AndroidSwitch`, for access that is turned on in Android's settings, or both. `CarNeeds` finds the next step of each row: ask, open the switch,
 allow restricted settings in App info (after a try, as Android wants it), or App info when Android doesn't ask any more. Don't ask for a permission because of something done in the car.
-`CarAudioPort` never does: Talk ends with `PERMISSION_NEEDS_PHONE`, and `:app` says so aloud once per connection.
+Below the rows, **Apps the assistant may use** answers the one question per app beforehand: a switch there gives both grants, as a yes does.
+`CarAudioPort` never asks: Talk ends with `PERMISSION_NEEDS_PHONE`, and `:app` says so aloud once per connection.
 
 **When to ask** (`settings/AskingSettings.kt`) is where the user decides what the assistant asks about: three presets, then a
 row per topic. The choices are stored beside the grants (`AssistantSettings.asking`), never exported, and read by the gate at

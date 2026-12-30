@@ -59,6 +59,7 @@ import dev.quantumbagel.autobahn.assistant.day.ListBook
 import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.fake.MemoryFiles
 import dev.quantumbagel.autobahn.assistant.fake.FakePeople
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
@@ -517,6 +518,13 @@ class TalkRig(
         assertEquals(TalkAvailability.READY, runtime.talk.value.availability)
         // Home is on the phone's screen, as TalkOverlay reports it.
         host.onSurfaceShown(TalkSurfaceKind.PHONE, true)
+        return this
+    }
+
+    /** For what is about a question, whichever: keeping something new has none for whoever never chose. */
+    fun askingEverything(): TalkRig {
+        runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(AskingPreset.EVERYTHING))
+        step()
         return this
     }
 

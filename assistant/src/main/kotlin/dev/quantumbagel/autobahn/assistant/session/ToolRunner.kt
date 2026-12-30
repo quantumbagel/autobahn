@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.session
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
 import dev.quantumbagel.autobahn.assistant.gate.Asker
+import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
@@ -348,7 +349,7 @@ internal class ToolRunner(
         val leaving = out?.of(args).orEmpty()
         val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
         // Any check may ask the person something: to allow an app, or to confirm.
-        when (val verdict = errand.answering { gate.check(tool, assessment.asking(question), errand.id, call.by) }) {
+        when (val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by) }) {
             is GateVerdict.Blocked -> return args to call.ended(
                 verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage, unanswered = verdict.unanswered,
             )
@@ -379,6 +380,12 @@ internal class ToolRunner(
         }
         return if (done == null) call.plain(ResultStatus.ERROR, "That took too long. Nothing was done.") else early
     }
+
+    private fun Assessment.guarded(call: Call): Assessment = copy(consequence = consequence?.guarded(call))
+
+    /** Somebody else may be behind the call. What they could want then takes the person's own words, or their yes. */
+    private fun Consequence.guarded(call: Call): Consequence =
+        if (askedFor || call.read.isEmpty() || AskingTopic.of(kind)?.takesTheirWish != true) this else copy(always = true)
 
     private suspend fun execute(call: Call, tool: Tool, args: ToolArgs): ToolResult {
         val errand = call.errand
@@ -457,7 +464,7 @@ internal class ToolRunner(
         override fun isCurrent(): Boolean = errand.isCurrent()
 
         override suspend fun confirm(consequence: Consequence): Boolean =
-            errand.answering { gate.confirm(request.name, consequence, errand.id) }
+            errand.answering { gate.confirm(request.name, consequence.guarded(this), errand.id) }
 
         override fun committed(message: String, facts: Map<String, JsonElement>) {
             // In effect whatever becomes of the task, so that "undo that" covers it too.

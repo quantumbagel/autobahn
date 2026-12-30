@@ -250,14 +250,12 @@ class AssistantHost(
     private fun modeSwitchOn(display: TalkSurfaceKind): ModeSwitch = { mode, requestId -> controller.setMode(display == TalkSurfaceKind.CAR, mode, requestId) }
 
     /** Apps can go on in the car while the phone is locked. That opens them there, and leaves the phone as locked as it is. */
-    private fun lockOn(display: () -> TalkSurfaceKind) = object : PhoneLockPort {
-        override fun away(): PhoneAway? = when (phoneLock(display())) {
+    private fun lockOn(display: () -> TalkSurfaceKind) = PhoneLockPort {
+        when (phoneLock(display())) {
             PhoneLock.OPEN -> null
             PhoneLock.LOCKED -> PhoneAway.LOCKED
             PhoneLock.ASLEEP -> PhoneAway.ASLEEP
         }
-
-        override fun locked(): Boolean = phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
     }
 
     /** The buttons of the app windows on [display]. The assistant runs on the editor's worker, as they need. */

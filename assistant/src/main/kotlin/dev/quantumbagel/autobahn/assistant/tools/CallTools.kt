@@ -282,7 +282,7 @@ class ContactNameTool internal constructor(private val port: ContactsPort, priva
             consequence = when {
                 n.contact == null -> Consequence(ConsequenceKind.FORGET_PREFERENCE, "Forget that ${n.called} is ${n.before}.", always = unsaid)
                 n.before != null -> Consequence(ConsequenceKind.REPLACE_PREFERENCE, "Remember that ${n.called} is ${n.contact.name}, not ${n.before}.", always = unsaid)
-                else -> Consequence(ConsequenceKind.REMEMBER_PREFERENCE, "Remember that ${n.called} is ${n.contact.name}.", always = unsaid)
+                else -> Consequence(ConsequenceKind.REMEMBER_PREFERENCE, "Remember that ${n.called} is ${n.contact.name}.", askedFor = !unsaid)
             },
         )
     }

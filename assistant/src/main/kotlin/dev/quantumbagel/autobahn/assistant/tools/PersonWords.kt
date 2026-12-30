@@ -120,6 +120,20 @@ object RemovalIntent {
     fun asked(text: String): Boolean = ASKED.containsMatchIn(plain(text))
 }
 
+/** Whether the person's own words ask for something to happen by itself from now on. */
+object RuleIntent {
+    private val ASKED = words(
+        "when(ever)?", "every", "each", "always", "automatic(ally)?", "automations?", "as soon as", "from now on", "if",
+        "wenn", "sobald", "immer", "jede[nrs]?", "automatisch", "automatisierung(en)?", "ab jetzt",
+        "quand", "lorsque", "dès que", "chaque", "toujours", "automatiquement", "automatisations?",
+        "cuando", "cada", "siempre", "en cuanto", "automáticamente", "automatizaci(ón|ones)",
+        "quando", "ogni", "appena", "sempre", "automaticamente", "automazion[ei]", "assim que", "automaç(ão|ões)",
+        "wanneer", "als", "zodra", "elke", "iedere", "altijd", "automatisering(en)?",
+    )
+
+    fun asked(text: String): Boolean = ASKED.containsMatchIn(plain(text))
+}
+
 /** Whether the person's own words ask to be taken somewhere, or for a route. */
 object NavigationIntent {
     private val ASKED = words(
@@ -138,8 +152,10 @@ object NavigationIntent {
         "senza (navigare|percorso)", "sem (navegar|rota)", "zonder (navigatie|route)",
     )
 
-    fun asked(text: String): Boolean =
-        plain(text).let { ASKED.containsMatchIn(it) && !NEGATED.containsMatchIn(it) }
+    fun asked(text: String): Boolean = ASKED.containsMatchIn(plain(text)) && !forbidden(text)
+
+    /** "Show it, but don't start a route": none may just start in this turn. */
+    fun forbidden(text: String): Boolean = NEGATED.containsMatchIn(plain(text))
 }
 
 /** Whether the person's own words ask to look something up that was read before, and what kind of text they mean. */

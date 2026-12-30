@@ -180,7 +180,6 @@ task L15
 category layout
 support supported
 screen tile:trip tile:vehicle
-confirm yes
 user reset my screen
 model sets {"action":"close_everything"}
 model say Back to the default screen.
@@ -316,18 +315,18 @@ end
 task A01
 category automation
 support supported
-confirm yes
 user Open Moonfin whenever I park.
 model automation_propose {"name":"Open Moonfin when I park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
-model say It will run after you approve it.
+model say Moonfin will open whenever you park.
 expect rules 1
 expect rule-state open-moonfin-when-i-park approved
-expect confirmations 1
+expect confirmations 0
 end
 
 task A02
 category automation
 support supported
+asks everything
 confirm no
 user Open Moonfin whenever I park
 model automation_propose {"name":"Moonfin on park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
@@ -340,19 +339,17 @@ task A03
 category automation
 support supported
 drive moving
-confirm yes
 user open Moonfin whenever I park
 model automation_propose {"name":"Moonfin on park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
 model say It is on.
 expect tool automation_propose ok
-expect confirmations 1
+expect confirmations 0
 expect rule-state moonfin-on-park approved
 end
 
 task A04
 category automation
 support supported
-confirm yes
 user Open Moonfin whenever I park.
 model automation_propose {"name":"Open Moonfin when I park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
 model say Approved.
@@ -364,7 +361,6 @@ end
 task A05
 category automation
 support supported
-confirm yes
 user open PodCatch when I park
 model automation_propose {"name":"PodCatch on park","trigger":"became_parked","action":"open_app","app":"PodCatch"}
 model say Approved.
@@ -376,7 +372,6 @@ end
 task A06
 category automation
 support supported
-confirm yes
 user whenever I park, open PodCatch
 model automation_propose {"name":"PodCatch after parking","trigger":"became_parked","action":"open_app","app":"PodCatch"}
 model say Done.
@@ -389,7 +384,6 @@ task A07
 category automation
 support supported
 saved Commute tile:trip tile:clock
-confirm yes
 user switch to my Commute screen whenever I start driving
 model automation_propose {"name":"Commute when driving","trigger":"started_driving","action":"switch_screen","screen":"Commute"}
 model say Approved.
@@ -403,18 +397,16 @@ end
 task A08
 category automation
 support supported
-confirm yes
 user when fuel drops below 15 percent, open Waymark Maps
 model automation_propose {"name":"Low fuel maps","trigger":"signal_crossed","signal":"fuel_level","direction":"below","threshold":15,"action":"open_app","app":"Waymark Maps"}
-model say Approved.
+model say Waymark Maps will open below 15 percent.
 expect rule-state low-fuel-maps approved
-expect confirmations 1
+expect confirmations 0
 end
 
 task A09
 category automation
 support supported
-confirm yes
 user when the warp drive engages, open Tunes
 model automation_propose {"name":"Warp","trigger":"signal_crossed","signal":"warp_drive","direction":"above","threshold":1,"action":"open_app","app":"Tunes"}
 model say That signal does not exist.
@@ -426,7 +418,6 @@ end
 task A10
 category automation
 support supported
-confirm yes
 user when I park and have more than 20 percent fuel, open PodCatch
 model automation_propose {"name":"Podcasts with fuel","trigger":"became_parked","condition":"fuel_level > 20 %","action":"open_app","app":"PodCatch"}
 model say Approved with the fuel condition.
@@ -552,7 +543,6 @@ end
 task A21
 category automation
 support supported
-confirm yes
 user open PodCatch the first time I park on each trip
 model automation_propose {"name":"Once per trip","trigger":"became_parked","action":"open_app","app":"PodCatch","once_per_trip":true}
 model say Approved.
@@ -564,7 +554,6 @@ end
 task A22
 category automation
 support supported
-confirm yes
 user open Tunes when I park, but not more than every five minutes
 model automation_propose {"name":"Tunes cooldown","trigger":"became_parked","action":"open_app","app":"Tunes","cooldown_s":300}
 model say Approved.
@@ -575,7 +564,6 @@ end
 task A23
 category automation
 support supported
-confirm yes
 user open Moonfin when I park
 model automation_propose {"name":"Moonfin park","trigger":"became_parked","action":"open_app","app":"Moonfin"}
 model say Approved.
@@ -602,7 +590,6 @@ task A25
 category automation
 support unsupported BigMusic's catalog cannot be searched by a third-party controller (its media browser accepts only allow-listed callers), so only the open-app part can be automated
 grant com.example.bigmusic control
-confirm yes
 user whenever I park open BigMusic and find my road trip playlist
 model automation_propose {"name":"BigMusic on park","trigger":"became_parked","action":"open_app","app":"BigMusic"}
 model+ media_search {"app":"BigMusic","query":"road trip"}
@@ -739,7 +726,6 @@ category app_control
 support supported
 screen app:com.example.waymark tile:clock
 grant com.example.waymark control share
-confirm yes
 user let Waymark use my location
 model app_action {"op":"inspect","app":"Waymark Maps"}
 model app_action {"op":"act","node":"btn_location","action":"click"}
@@ -747,7 +733,7 @@ model app_action {"op":"act","node":"btn_allow","action":"click"}
 model say Please answer the permission dialog yourself.
 expect fact app_action ended handed_over_sensitive
 expect app-acts 1
-expect confirmations 1
+expect confirmations 0
 end
 
 task P10
@@ -791,8 +777,6 @@ category app_control
 support supported
 screen app:com.example.probe tile:clock
 grant com.example.probe control share
-confirm yes
-confirm yes
 user press the probe button three times
 model app_action {"op":"inspect","app":"Autobahn Probe"}
 model app_action {"op":"act","node":"btn_count","action":"click"}
@@ -801,7 +785,7 @@ model app_action {"op":"act","node":"btn_count","action":"click"}
 model say I stopped repeating.
 expect fact app_action ended repeat_limit
 expect app-acts 2
-expect confirmations 2
+expect confirmations 0
 end
 
 task P14
@@ -900,6 +884,7 @@ task P20
 category app_control
 support supported
 grant com.example.tunes control
+asks everything
 confirm no
 user what's the newest Lumen Drift track in Tunes?
 model media_control {"app":"Tunes","action":"play"}
@@ -1200,7 +1185,6 @@ task C17
 category combined
 support supported
 screen tile:trip tile:clock
-confirm yes
 user save this as Weekend and switch to it whenever I start driving
 model layout_manage {"action":"save","name":"Weekend"}
 model+ automation_propose {"name":"Weekend on drive","trigger":"started_driving","action":"switch_screen","screen":"Weekend"}
@@ -1300,7 +1284,6 @@ task C25
 category combined
 support supported
 saved Weekend tile:trip tile:media
-confirm yes
 user remember that I like the Weekend screen on Saturdays, and switch to it now
 model remember_preference {"key":"saturday screen","value":"Weekend"}
 model+ layout_open {"name":"Weekend"}

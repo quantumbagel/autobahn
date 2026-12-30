@@ -50,7 +50,7 @@ class UndoTool(
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders and lists, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, a new automation and something newly remembered, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */
@@ -99,9 +99,8 @@ class UndoTool(
             if (requests.size > MOST_REQUESTS) requests.removeFirst()
         }
         val other = others[result.tool]
-        if (other != null) {
-            // An alarm in the clock app, a list that was shared.
-            if (result.undo == null) request.stays += "It stays as it is." else request.others += other to result.undo
+        if (other != null && result.undo != null) {
+            request.others += other to result.undo
             request.named = true
             return
         }
@@ -146,7 +145,12 @@ class UndoTool(
             "media_control" -> MUSIC_STAYS
             "remember_preference" -> "What you asked me to remember stays."
             "forget_preference" -> "What you asked me to forget doesn't come back."
-            else -> if (result.tool.startsWith("automation_")) "The automation stays as it is." else "Something else stays as it is."
+            else -> when {
+                result.tool.startsWith("automation_") -> "The automation stays as it is."
+                // An alarm in the clock app, a list that was shared.
+                other != null -> "It stays as it is."
+                else -> "Something else stays as it is."
+            }
         }
     }
 

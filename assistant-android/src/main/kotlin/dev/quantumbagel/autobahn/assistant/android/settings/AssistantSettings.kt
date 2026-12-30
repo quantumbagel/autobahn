@@ -209,14 +209,13 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         for ((pkg, g) in grants) kv.put(prefix + pkg, g.joinToString(",") { it.name })
     }
 
-    /** What can't be read is asked about. */
+    /** What was never chosen goes by the rule. What was chosen and can't be read is asked about. */
     private fun loadAsking(): AskingChoices = runCatching {
         val byKind = ConsequenceKind.entries.mapNotNull { kind ->
-            val saved = kv.get(ASKING + kind.name)
-            Asking.entries.firstOrNull { it.name == saved }?.let { kind to it }
+            kv.get(ASKING + kind.name)?.let { saved -> kind to (Asking.entries.firstOrNull { it.name == saved } ?: Asking.EVERY_TIME) }
         }
-        AskingChoices(byKind.toMap(), whileLocked = kv.get(ASKING_LOCKED) == "true")
-    }.getOrDefault(AskingChoices())
+        AskingChoices(byKind.toMap(), everything = kv.get(ASKING_EVERYTHING) != null)
+    }.getOrDefault(AskingChoices(everything = true))
 
     /** What can't be read stays on the phone. */
     private fun loadOnPhone(): Set<PrivateData> = PrivateData.entries.filter { kind ->
@@ -291,7 +290,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         saveGrants(GRANT, s.grants)
         saveGrants(WITHDRAWN, s.withdrawn)
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
-        kv.put(ASKING_LOCKED, s.asking.whileLocked.toString())
+        kv.put(ASKING_EVERYTHING, "true".takeIf { s.asking.everything })
         PrivateData.entries.forEach { kv.put(ON_PHONE + it.name, if (it in s.onPhone) "true" else null) }
     }
 
@@ -321,7 +320,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val GRANT = "grant."
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."
-        private const val ASKING_LOCKED = "asking.while_locked"
+        private const val ASKING_EVERYTHING = "asking.everything"
         private const val ON_PHONE = "on_phone."
     }
 }

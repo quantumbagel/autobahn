@@ -221,7 +221,7 @@ data class SavedPlace(val name: String, val also: List<String> = emptyList()) {
 interface SavedPlacesPort {
     suspend fun list(): List<SavedPlace>
 
-    /** Goes to the kept place called [name], in place of a running route: whoever calls has asked about that. */
+    /** Goes to the kept place called [name], in place of a running route: whoever calls asks first, or says so. */
     suspend fun go(name: String): NavigationResponse
 }
 
@@ -268,7 +268,7 @@ sealed interface NavigationResponse {
 interface NavigationPort {
     val available: Boolean
 
-    /** A map app is running a route now, as far as can be known. A new one ends it, so the person is asked first. */
+    /** A map app is running a route now, as far as can be known. A new one ends it, and whoever starts one says so. */
     val routeRunning: Boolean get() = false
 
     suspend fun navigate(destination: NavDestination, preview: Boolean): NavigationResponse
@@ -286,9 +286,6 @@ enum class PhoneAway(val todo: String) {
 fun interface PhoneLockPort {
     /** Null while apps can show. */
     fun away(): PhoneAway?
-
-    /** The phone itself is locked or asleep, also where its apps go on in the car: then anyone there could be speaking. */
-    fun locked(): Boolean = away() != null
 }
 
 // ---------------------------------------------------------------- app control

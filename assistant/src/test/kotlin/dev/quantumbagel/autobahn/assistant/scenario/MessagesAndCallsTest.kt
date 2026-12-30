@@ -257,8 +257,8 @@ class MessagesAndCallsTest {
 
         // Learned once, and kept on the phone.
         assertEquals(ResultStatus.REJECTED, r.ask("call Mom", "call_start", "to" to "Mom").exec("call_start").result.status)
-        r.ask("Mom is Maria Example", "contact_name", "called" to "Mom", "contact" to "Maria Example")
-        assertEquals("Remember that Mom is Maria Example.", r.confirmations.asked.last().whatWillHappen)
+        val learned = r.ask("Mom is Maria Example", "contact_name", "called" to "Mom", "contact" to "Maria Example")
+        assertEquals("Mom is Maria Example. I'll remember that.", learned.exec("contact_name").result.message)
         r.ask("call my mom at work", "call_start", "to" to "my mom", "number" to "work")
         assertEquals("+1 555 0121", r.people.placed.last())
         r.ask("forget who Mom is", "contact_name", "called" to "Mom")

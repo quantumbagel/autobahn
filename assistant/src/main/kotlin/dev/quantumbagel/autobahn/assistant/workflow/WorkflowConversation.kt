@@ -113,7 +113,7 @@ internal class WorkflowConversation(
                     last = null
                     recording = Workflow(arg, emptyList())
                     recordedAt = spot()
-                    done("Recording assistant actions, not audio. Say “Finish recording” to review or “Cancel recording” to discard.")
+                    done("Recording assistant actions, not audio. Say “Finish recording” to save it or “Cancel recording” to discard it.")
                 }
                 "finish recording", "stop recording" -> {
                     val pending = recording ?: return no("There is no workflow being recorded.")
@@ -124,7 +124,7 @@ internal class WorkflowConversation(
                 }
                 "remember that as", "remember this as", "remember this workflow as", "remember that workflow as",
                 "save this workflow as", "save that as a workflow called", "save workflow as" -> {
-                    if (recording != null) return no("A recording is in progress. Say “Finish recording” to review it.")
+                    if (recording != null) return no("A recording is in progress. Say “Finish recording” to save it.")
                     val steps = last ?: return no("The last request can't be saved as a workflow.")
                     save(Workflow(arg, steps), confirm)
                 }
@@ -288,7 +288,8 @@ internal class WorkflowConversation(
         checkName(workflow.name)?.let { return it }
         book.add(workflow)
         last = null
-        return done("Saved. To use it, say “Run ${workflow.name}" + if (workflow.needsText) " with” and the new text." else "”.")
+        val steps = workflow.steps.size.takeIf { it > 1 }?.let { " with $it steps" }.orEmpty()
+        return done("Saved$steps. To use it, say “Run ${workflow.name}" + if (workflow.needsText) " with” and the new text." else "”.")
     }
 
     private fun spot(): Spot? = dashboard?.editor?.let { Spot(it, it.live.revision) }

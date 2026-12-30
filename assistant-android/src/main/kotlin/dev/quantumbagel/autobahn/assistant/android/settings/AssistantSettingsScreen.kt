@@ -735,6 +735,12 @@ private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
         Note(stringResource(R.string.assistant_apps_control_unavailable))
     }
     state.apps.firstNotNullOfOrNull { it.appWindows }?.let { Note(stringResource(appWindowsText(it))) }
+    AppList(state) { AppBlock(it, onIntent) }
+}
+
+/** Every installed app as a [row], with a field to find one. */
+@Composable
+internal fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabilities) -> Unit) {
     if (state.apps.isEmpty()) return Note(stringResource(R.string.assistant_apps_none))
     var query by remember { mutableStateOf("") }
     OutlinedTextField(
@@ -750,7 +756,7 @@ private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     val shown = order.mapNotNull { name -> state.apps.firstOrNull { it.packageName == name } }
         .filter { it.label.contains(wanted, ignoreCase = true) || it.packageName.contains(wanted, ignoreCase = true) }
     if (shown.isEmpty()) Note(stringResource(R.string.assistant_ui_apps_no_match))
-    shown.forEach { app -> key(app.packageName) { AppBlock(app, onIntent) } }
+    shown.forEach { app -> key(app.packageName) { row(app) } }
 }
 
 /** How an app can appear in a window, in words. Pure, so it is tested on the JVM. */

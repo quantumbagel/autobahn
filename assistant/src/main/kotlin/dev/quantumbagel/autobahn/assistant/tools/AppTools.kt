@@ -352,7 +352,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
             app = app?.packageName, needsControlGrant = app != null, driving = Capability.MEDIA_TRANSPORT,
             consequence = if (unasked) Consequence(
                 ConsequenceKind.START_PLAYBACK_UNASKED,
-                if (app == null) "Start playing music." else "Start playing $what in ${app.label}."
+                if (app == null) "Start playing music." else "Start playing $what in ${app.label}.",
+                always = PlayIntent.forbidden(ctx.userText),
             ) else null,
             noConsequenceBecause = when {
                 unasked -> null
@@ -587,7 +588,7 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
  * about unless the person's own words asked for it, to a place found in this conversation, one they keep, or an address
  * they said; and always when it would end a route that is running. A place they keep is looked up here, on the phone, and
  * gone to as their own tap on it does ([places]); the model gives the person's word for it. Where several fit it gets a ref
- * for each and never their names, which may be addresses. A ref is good for that one question, and always asked about.
+ * for each and never their names, which may be addresses. A ref is good for that one question.
  */
 class NavigateTool(
     private val navigation: NavigationPort,
@@ -605,12 +606,14 @@ class NavigateTool(
 
     override val name = "navigate"
     override val plain = PlainWords("The navigation app got the destination.", "starting navigation") { r ->
-        when ((r.facts["shown"] as? JsonPrimitive)?.content) {
+        val where = when ((r.facts["shown"] as? JsonPrimitive)?.content) {
             "opened_on_phone" -> "The map opened on the phone, not in a dashboard window."
             "shown_in_pane" -> "The map opened in a dashboard window."
             "place_only" -> "Only the place was shown. No route was started."
             else -> null
-        }.takeIf { r.status == ResultStatus.OK }
+        }
+        listOfNotNull(where, REPLACES.takeIf { r.facts[REPLACED] == JsonPrimitive(true) }).joinToString(" ")
+            .takeIf { r.status == ResultStatus.OK && it.isNotEmpty() }
     }
     override val outsideText = OutsideText.NAMES
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
@@ -630,7 +633,7 @@ class NavigateTool(
     )
     override val capability = ToolCapability.NAVIGATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
-    override val ownFields = setOf("place_id", "preview", "shown")
+    override val ownFields = setOf("place_id", "preview", "shown", REPLACED)
     override val outsideFields = setOf("app")
     override val ownMessages = true
 
@@ -648,19 +651,16 @@ class NavigateTool(
         val where = if (ref != null) offered[ref] ?: return Assessment(noConsequenceBecause = "That choice isn't open.")
         else d?.let { listOfNotNull(it.label, it.address?.takeIf { a -> a != it.label }).joinToString(", ") }
             ?: args.string("place") ?: return Assessment(noConsequenceBecause = "No destination was given.")
-        if (!preview && navigation.routeRunning) {
-            return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, "End the current route and start navigation to $where."))
+        val own = if (ref != null) chose(ref, ctx) else NavigationIntent.asked(ctx.userText) && theirs(args, ctx)
+        val words = when {
+            !preview && navigation.routeRunning -> "End the current route and start navigation to $where."
+            ref == null && own -> return Assessment(noConsequenceBecause = "The person asked to go there.")
+            // A preview also opens a navigation app on the phone, chosen by the model: it counts like a start (F-28).
+            preview -> "Show $where in the navigation app on your phone. No route is started."
+            else -> "Start navigation to $where."
         }
-        if (ref == null && NavigationIntent.asked(ctx.userText) && theirs(args, ctx)) {
-            return Assessment(noConsequenceBecause = "The person asked to go there.")
-        }
-        // A preview also opens a navigation app on the phone, chosen by the model: it is asked like a start (F-28).
-        val words = if (preview) {
-            "Show $where in the navigation app on your phone. No route is started."
-        } else {
-            "Start navigation to $where."
-        }
-        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words))
+        val against = !preview && NavigationIntent.forbidden(ctx.userText)
+        return Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, words, askedFor = own, always = against))
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -672,6 +672,8 @@ class NavigateTool(
         val ref = ref(args)
         val d = if (ref == null) destination(args) else null
         val preview = args.string("mode") == "preview"
+        // Looked at before the new one is under way.
+        val running = !preview && navigation.routeRunning
         val kept = when {
             ref != null -> offered[ref]?.let { keptPlace(it, exactly = true) } ?: Kept.None
             d != null -> null
@@ -700,6 +702,7 @@ class NavigateTool(
         }
         // On the way somewhere: the question is settled, by a ref or by a name.
         if (response is NavigationResponse.Requested && !preview) offered = emptyMap()
+        val ends = running && (response as? NavigationResponse.Requested)?.shown != NavigationShown.PLACE_ONLY
         return when (val r = response) {
             is NavigationResponse.Unavailable -> ctx.result(
                 this,
@@ -712,7 +715,7 @@ class NavigateTool(
 
             is NavigationResponse.Requested -> ctx.result(
                 this, ResultStatus.OK,
-                requestedMessage(r, preview),
+                requestedMessage(r, preview) + if (ends) " $REPLACES" else "",
                 verified = r.guidanceObserved,
                 unverifiedReason = when {
                     r.guidanceObserved -> null
@@ -724,7 +727,7 @@ class NavigateTool(
                     "place_id" to (d?.placeId?.let { JsonPrimitive(plainId(it)) } ?: JsonNull),
                     "preview" to JsonPrimitive(preview),
                     "shown" to JsonPrimitive(r.shown.name.lowercase()),
-                ),
+                ) + if (ends) mapOf(REPLACED to JsonPrimitive(true)) else emptyMap(),
                 outsideWords = true,
             )
         }
@@ -742,6 +745,10 @@ class NavigateTool(
     private fun ref(args: ToolArgs): String? = listOf("place", "address").firstNotNullOfOrNull { p ->
         args.string(p)?.let { said -> said.takeIf { it.contains(REF, ignoreCase = true) } ?: ReferenceResolver.nth(said, offered.keys.toList()) }
     }
+
+    /** The person picked the choice behind [ref] themselves: by its number or its name. */
+    private fun chose(ref: String, ctx: ToolContext): Boolean =
+        ReferenceResolver.nth(ctx.userText, offered.keys.toList()) == ref || ctx.said(offered[ref])
 
     /** The destination comes from the person, not from a page or a model: a found place, or words they used themselves. */
     private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean {
@@ -793,6 +800,10 @@ class NavigateTool(
 
     private companion object {
         const val REF = "saved_place:"
+
+        /** A fact, true where a route was running that this one ends. */
+        const val REPLACED = "replaced_route"
+        const val REPLACES = "It takes the place of the route you were on."
     }
 }
 

@@ -40,6 +40,9 @@ import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
+import dev.quantumbagel.autobahn.assistant.workflow.Workflow
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.core.Clock
@@ -391,7 +394,7 @@ class AssistantWiringTest {
     }
 
     @Test
-    fun aChoiceInWhenToAskCountsAtOnceExceptBehindTheLock() = runTest {
+    fun aChoiceInWhenToAskCountsAtOnceAndTheLockChangesNothing() = runTest {
         val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
         val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(packages = listOf(music))).ready()
         fun asked(words: String): Boolean {
@@ -399,28 +402,47 @@ class AssistantWiringTest {
             rig.step()
             return rig.runtime.talk.value.confirmation != null
         }
-        assertTrue(asked("Remember app Music as First tunes"))
-        rig.runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(AskingPreset.LASTING_ONLY))
-        rig.host.onTalkIntent(TalkIntent.Stop)
-        rig.step()
-        assertEquals(AskingPreset.LASTING_ONLY, rig.runtime.settings.value.settings.asking.preset)
-        assertFalse(asked("Remember app Music as Second tunes"))
-        assertTrue(rig.runtime.session!!.lastOutcome!!.reply.startsWith("Saved."))
-        assertTrue("it can't be brought back", asked("Forget workflow Second tunes"))
-        rig.host.onTalkIntent(TalkIntent.Stop)
-        rig.step()
-        rig.home.phoneLocked = true
-        assertTrue(asked("Remember app Music as Third tunes"))
+        fun choose(preset: AskingPreset) {
+            rig.runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(preset))
+            rig.host.onTalkIntent(TalkIntent.Stop)
+            rig.step()
+            assertEquals(preset, rig.runtime.settings.value.settings.asking.preset)
+        }
+        var names = 0
 
-        // Apps that go on in the car don't unlock the phone: whoever is there could be speaking.
-        rig.host.onTalkIntent(TalkIntent.Stop)
+        /** Whether it asks before it keeps something new, and before it forgets something. */
+        fun keepsAndForgets(): Pair<Boolean, Boolean> {
+            val old = "Old tunes ${++names}"
+            rig.runtime.session!!.workflows.add(Workflow(old, listOf(WorkflowStep(WorkflowOp.PLACE, "app:${music.packageName}"))))
+            val asks = listOf("Remember app Music as New tunes $names", "Forget workflow $old").map { words ->
+                asked(words).also { rig.host.onTalkIntent(TalkIntent.Stop); rig.step() }
+            }
+            return asks[0] to asks[1]
+        }
+        assertEquals("whoever never chose", AskingPreset.WHAT_MATTERS, rig.runtime.settings.value.settings.asking.preset)
+        val choices = mapOf(
+            AskingPreset.WHAT_MATTERS to (false to true), AskingPreset.EVERYTHING to (true to true), AskingPreset.NEVER to (false to false),
+        )
+        for ((preset, asks) in choices) {
+            choose(preset)
+            assertEquals("$preset", asks, keepsAndForgets())
+        }
+        // Locked on the phone, and in the car where apps go on behind the lock.
+        rig.home.phoneLocked = true
+        for ((preset, asks) in choices) {
+            choose(preset)
+            assertEquals("$preset, locked", asks, keepsAndForgets())
+        }
         rig.home.connectCar()
         rig.projectRealCar()
         rig.home.carGoesOn = true
         rig.host.openTalk(TalkSurfaceKind.CAR)
         rig.step()
         assertNull("apps show there", rig.phoneLock.away())
-        assertTrue(asked("Remember app Music as Fourth tunes"))
+        for ((preset, asks) in choices) {
+            choose(preset)
+            assertEquals("$preset, in the car", asks, keepsAndForgets())
+        }
     }
 
     @Test

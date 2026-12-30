@@ -11,6 +11,8 @@ import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.Screens
 import dev.quantumbagel.autobahn.assistant.fake.SimulatedPaneHost
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
@@ -428,6 +430,9 @@ class BenchmarkRunner(
             }
 
             "locked" -> r.phoneAway = PhoneAway.LOCKED
+
+            // What the person chose in "When to ask". Without it, they never opened that page.
+            "asks" -> r.asking = AskingChoices().with(AskingPreset.valueOf(line.rest.uppercase()))
             "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
             "plays" -> {
                 r.media.app(words[0])!!.playback = PlaybackState(PlaybackStatus.PLAYING, words.getOrNull(1))

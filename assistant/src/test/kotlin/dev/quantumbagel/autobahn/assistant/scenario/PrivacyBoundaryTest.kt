@@ -243,7 +243,7 @@ class PrivacyBoundaryTest {
         assertTrue(which.clarification!!.onPhone)
         provider.enqueue(say("On the way."))
         r.session.submit(UserInput.Typed("the second one"))
-        assertEquals("the person says yes to its name", "Start navigation to Old mill school.", confirmations.asked.single().whatWillHappen)
+        assertTrue("their own choice from names they saw", confirmations.asked.isEmpty())
         assertEquals("Old mill school", r.navigation.requests.single().first.label)
         assertFalse(sent(provider), "uniper" in sent(provider) || "mill" in sent(provider))
     }
@@ -329,7 +329,7 @@ class PrivacyBoundaryTest {
     @Test
     fun whatIsRememberedIsLostOnlyAfterAYesToExactlyThat() = runTest {
         val other = step(call("remember_preference", "key" to "route home", "value" to "the motorway"))
-        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED, ConfirmationAnswer.DECLINED, ConfirmationAnswer.DECLINED)
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.DECLINED)
         val provider = ScriptedProvider(
             listOf(REMEMBER, say("Kept."), other, say("All right."), step(FORGET), say("All right."), step(FORGET), say("All right.")),
         )
@@ -341,10 +341,10 @@ class PrivacyBoundaryTest {
         assertEquals(ResultStatus.DECLINED, ask("Remember that I drive home on the motorway"))
         assertEquals(ResultStatus.DECLINED, ask("Forget how I drive home"))
         assertEquals(
-            listOf(ConsequenceKind.REMEMBER_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.FORGET_PREFERENCE),
+            "something new loses nothing", listOf(ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.FORGET_PREFERENCE),
             confirmations.asked.map { it.kind },
         )
-        assertTrue(confirmations.asked.drop(1).all { old in it.whatWillHappen })
+        assertTrue(confirmations.asked.all { old in it.whatWillHappen })
         assertEquals(old, r.memory.view().single().value)
 
         // Changed in settings while the question is open: the yes was to forgetting something else.

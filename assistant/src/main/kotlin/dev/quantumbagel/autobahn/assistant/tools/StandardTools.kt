@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.tool.TakenBack
+import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
@@ -50,13 +52,16 @@ private fun LongTermMemory.under(args: ToolArgs): Preference? = runCatching {
     view().firstOrNull { it.key == key }
 }.getOrNull()
 
-/** Keeps a preference for future conversations. The question says exactly what will be kept, and what that replaces. */
-class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
+/**
+ * Keeps a preference for future conversations. Where there is a question, it says exactly what will be kept, and what that
+ * replaces. "Undo that" forgets something new again.
+ */
+class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBack {
     override val name = "remember_preference"
     override val group = ToolGroup.MEMORY
     override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
-        "Keep something for future conversations, only when the person asks to remember it. Autobahn asks them to confirm."
+        "Keep something for future conversations, only when the person asks to remember it."
     override val params = listOf(
         Param("key", ParamType.STRING, "A short name, such as weekend_screen."),
         Param("value", ParamType.STRING, "What to remember."),
@@ -74,10 +79,11 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         replaced.put(ctx, old)
         // What is kept counts as the person's wish in every later conversation, so a stranger must not be able to write it.
-        val unsaid = ctx.read.isNotEmpty() && !ctx.said(args.string("value"))
+        val said = ctx.said(args.string("value"))
         return Assessment(
-            consequence = if (old == null) Consequence(ConsequenceKind.REMEMBER_PREFERENCE, words, always = unsaid) else Consequence(
-                ConsequenceKind.REPLACE_PREFERENCE, "$words This replaces \"${old.value}\", which can't be brought back.", always = unsaid,
+            consequence = if (old == null) Consequence(ConsequenceKind.REMEMBER_PREFERENCE, words, askedFor = said) else Consequence(
+                ConsequenceKind.REPLACE_PREFERENCE, "$words This replaces \"${old.value}\", which can't be brought back.",
+                always = ctx.read.isNotEmpty() && !said,
             ),
         )
     }
@@ -96,9 +102,18 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool {
         return ctx.result(
             this,
             ResultStatus.OK,
-            "Remembered ${kept.key}.",
-            facts = mapOf("key" to JsonPrimitive(kept.key))
-        )
+            // Nobody may have been asked, so this is where they hear what is kept from now on.
+            "Remembered ${kept.key.replace('_', ' ')}: ${sentenceOf(kept.value)}",
+            facts = mapOf("key" to JsonPrimitive(kept.key)),
+            outsideWords = true,
+        ).copy(undo = if (old == null) "${kept.key} ${kept.value}" else null)
+    }
+
+    override fun takeBack(token: String): TakenBack {
+        val (key, value) = token.split(' ', limit = 2)
+        val same = runCatching { memory.view().any { it.key == key && it.value == value } && memory.forget(key) }.getOrDefault(false)
+        return if (same) TakenBack(true, "What you asked me to remember is forgotten again.")
+        else TakenBack(false, "What you asked me to remember has changed since, so it stays.")
     }
 }
 
@@ -181,6 +196,9 @@ object StandardTools {
     ): ToolRegistry {
         val tools = ArrayList<Tool>()
         val ofTheDay = ports.day?.let { listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }.orEmpty()
+        val propose = automation?.let { AutomationProposeTool(it, ports.apps) }
+        val remember = memory?.let { RememberPreferenceTool(it) }
+        val takesBack = (ofTheDay + listOfNotNull(propose, remember)).associateBy({ it.name }, { it as TakesBack })
         tools += ofTheDay
         ports.web?.let { tools += WebSearchTool(it) }
         val pages = WebSources()
@@ -211,16 +229,14 @@ object StandardTools {
                 LayoutManageTool(host, log),
                 EdgePositionTool(host, log),
                 ThemeTool(host, log),
-                UndoTool(host, log, ports.media, ports.player, ofTheDay.associateBy { it.name }),
+                UndoTool(host, log, ports.media, ports.player, takesBack),
             )
             ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics) }
         }
         automation?.let { a ->
-            tools += listOf(
-                AutomationProposeTool(a, ports.apps), AutomationListTool(a), AutomationChangeTool(a),
-            )
+            tools += listOf(propose!!, AutomationListTool(a), AutomationChangeTool(a))
         }
-        memory?.let { tools += listOf(RememberPreferenceTool(it), ForgetPreferenceTool(it)) }
+        memory?.let { tools += listOf(remember!!, ForgetPreferenceTool(it)) }
         ports.people?.let { tools += people(it, peopleBook, ports) }
         return ToolRegistry.of(tools)
     }

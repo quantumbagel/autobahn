@@ -11,15 +11,15 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 
 /** What the choices amount to, in a few words. */
 internal fun AskingChoices.label(): Int = when (preset) {
-    AskingPreset.ASK_FIRST -> R.string.assistant_asking_first
-    AskingPreset.LASTING_ONLY -> R.string.assistant_asking_lasting
+    AskingPreset.WHAT_MATTERS -> R.string.assistant_asking_matters
+    AskingPreset.EVERYTHING -> R.string.assistant_asking_everything
     AskingPreset.NEVER -> R.string.assistant_asking_never
     null -> R.string.assistant_asking_custom
 }
 
 private fun AskingPreset.detail(): Int = when (this) {
-    AskingPreset.ASK_FIRST -> R.string.assistant_asking_first_detail
-    AskingPreset.LASTING_ONLY -> R.string.assistant_asking_lasting_detail
+    AskingPreset.WHAT_MATTERS -> R.string.assistant_asking_matters_detail
+    AskingPreset.EVERYTHING -> R.string.assistant_asking_everything_detail
     AskingPreset.NEVER -> R.string.assistant_asking_never_detail
 }
 
@@ -63,6 +63,7 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
         }
     }
     Note(stringResource(R.string.assistant_asking_always))
+    Note(stringResource(R.string.assistant_asking_strangers))
     Section(stringResource(R.string.assistant_asking_before))
     AskingTopic.entries.forEach { topic ->
         val (title, detail) = topic.words()
@@ -79,8 +80,4 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
             onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
         }
     }
-    Section(stringResource(R.string.assistant_asking_unasked))
-    SwitchRow(
-        stringResource(R.string.assistant_asking_locked), stringResource(R.string.assistant_asking_locked_detail), asking.whileLocked,
-    ) { onIntent(SettingsIntent.SetAskingWhileLocked(it)) }
 }

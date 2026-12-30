@@ -4,8 +4,6 @@ package dev.quantumbagel.autobahn.assistant.scenario
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
-import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
-import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
@@ -117,10 +115,14 @@ class WindowsAndSetsTest {
         assertEquals(setOf("waymark"), closing("Schlie\u00dfe beide.", *both))
         assertEquals("named, whatever joins them", setOf("waymark"), closing("zamknij Tunes PodCatch", *both))
 
-        // They chose not to be asked about it, but it was the model's idea.
+        // Undo brings everything back, so it only asks where a page the model has read may have wanted it.
         for ((words, asked) in listOf("tidy this up" to 1, "close everything" to 0, "alles schlie\u00dfen, bitte" to 0, "reset my screen" to 0)) {
             val r = windows("tunes", "podcatch")
-            r.asking = AskingChoices().with(AskingPreset.NEVER)
+            r.ask(call("sets", "action" to "close_everything"), words)
+            assertEquals(words, 0, r.confirmations.asked.size)
+            r.ask(call("undo"), "undo that")
+            assertEquals(setOf("tunes", "podcatch"), r.shown)
+            r.ask(call("web_search", "query" to "garden tips"))
             r.ask(call("sets", "action" to "close_everything"), words)
             assertEquals(words, asked, r.confirmations.asked.size)
         }

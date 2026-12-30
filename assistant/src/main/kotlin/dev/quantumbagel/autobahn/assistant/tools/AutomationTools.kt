@@ -20,6 +20,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.TakenBack
+import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
@@ -143,11 +145,11 @@ private const val RULE = "The automation's id or name, or 'that one'."
 
 /**
  * Proposes an automation. Where the person has the automation editor in front of them ([AutomationHost.editorOpen]) the
- * proposal opens there, to change and turn on like one they wrote. Elsewhere (the car display) the `:vehicle` preview of
- * exactly this rule is shown through the confirmation port; only if the person approves is the rule stored and approved
- * with that preview's fingerprint. Nothing runs before either.
+ * proposal opens there, to change and turn on like one they wrote. Elsewhere (the car display) the rule is turned on as the
+ * `:vehicle` preview says it, and the result says what it does. If the person is asked, that preview is the question, and
+ * nothing is stored before their yes. "Undo that" deletes it again.
  */
-class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool {
+class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool, TakesBack {
     override val name = "automation_propose"
     override val group = ToolGroup.AUTOMATIONS
     override val plain = PlainWords(AUTOMATION_WORDS.done, AUTOMATION_WORDS.about) { r ->
@@ -156,7 +158,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
     }
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Set up an automation, for example to open an app whenever the person parks. Autobahn shows them the exact rule, and it runs only once they approve it."
+        "Set up an automation, for example to open an app whenever the person parks. Only when they ask for one. Then tell them what it does."
     override val params = listOf(
         Param("name", ParamType.STRING, "A short name for it."),
         Param(
@@ -316,7 +318,8 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             consequence = d?.takeIf { it.preview.problems.isEmpty() && !host.editorOpen }?.let {
                 Consequence(
                     ConsequenceKind.APPROVE_AUTOMATION,
-                    "Approve this automation:\n" + it.preview.text()
+                    "Approve this automation:\n" + it.preview.text(),
+                    askedFor = theirs(args, ctx),
                 )
             },
             noConsequenceBecause = when {
@@ -326,6 +329,21 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             },
         )
     }
+
+    /** Their words ask for a rule, and name what this one is about. */
+    private fun theirs(args: ToolArgs, ctx: ToolContext): Boolean = RuleIntent.asked(ctx.userText) && when (args.string("action")) {
+        ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.FULL_SCREEN -> ctx.said(args.app("app")?.label)
+        ScreenEditorActionExecutor.SWITCH_SCREEN -> ctx.said(args.string("screen"))
+        ScreenEditorActionExecutor.SET_THEME -> ctx.said(args.string("theme"))
+        "navigate" -> ctx.said(args.string("place"))
+        "show_notice" -> ctx.said(args.string("text"))
+        "play_music" -> PlayIntent.asked(ctx.userText)
+        else -> false
+    }
+
+    /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if fuel level is below 20 %." */
+    private fun RulePreview.says(): String =
+        (listOf("$trigger: ${actions.joinToString(", ")}") + conditions).joinToString(" ") { sentenceOf(it) }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val d = draft(args, ctx) ?: return ctx.result(
@@ -363,7 +381,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         }
         return when (engine.approve(d.rule.id, d.preview.fingerprint, "user")) {
             is RuleChange.Changed -> ctx.result(
-                this, ResultStatus.OK, "The automation is on.",
+                this, ResultStatus.OK, "The automation is on. ${d.preview.says()}",
                 facts = mapOf(
                     "rule_id" to JsonPrimitive(d.rule.id),
                     "state" to JsonPrimitive("approved"),
@@ -372,12 +390,27 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                     "limits" to JsonPrimitive(d.preview.limits),
                 ),
                 dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
-            )
+                outsideWords = true,
+            ).copy(undo = "${d.rule.fingerprint} ${d.rule.id}")
 
             else -> {
                 engine.delete(d.rule.id)
                 ctx.result(this, ResultStatus.REJECTED, "It wasn't approved, so I removed the draft.")
             }
+        }
+    }
+
+    override fun takeBack(token: String): TakenBack {
+        val (fingerprint, id) = token.split(' ', limit = 2)
+        val rule = host.engine.rules().firstOrNull { it.id == id && it.fingerprint == fingerprint }
+            ?: return TakenBack(false, "The automation was changed or deleted since then.")
+        val change = host.engine.delete(rule.id)
+        return when {
+            change is RuleChange.Changed -> TakenBack(true, "The automation is deleted again.")
+            change is RuleChange.NotSaved && change.inEffect ->
+                TakenBack(true, "The automation is off, but that couldn't be saved. It comes back when the app restarts.")
+
+            else -> TakenBack(false, "The automation couldn't be deleted.")
         }
     }
 }

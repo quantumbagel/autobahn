@@ -21,7 +21,6 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
-import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
@@ -169,7 +168,6 @@ class AssistantSession(
         onQuestion = ::question,
         said = { mic?.state?.first { it != MicState.SPEAKING } },
         asking = asking,
-        lock = dashboard?.lock ?: PhoneLockPort { null },
     )
     private val selectionContext = SelectionContext()
     private val resolverFor = { selection: SelectionView -> ReferenceResolver(selection, dashboard, apps, tiles) }

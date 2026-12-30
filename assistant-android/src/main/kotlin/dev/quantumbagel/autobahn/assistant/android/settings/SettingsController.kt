@@ -204,9 +204,6 @@ sealed interface SettingsIntent {
 
     data class SetAskingPreset(val preset: AskingPreset) : SettingsIntent
 
-    /** What is not asked about isn't either while the phone is locked. */
-    data class SetAskingWhileLocked(val on: Boolean) : SettingsIntent
-
     /** Whether results of this kind go to the provider. */
     data class SetSharing(val kind: PrivateData, val on: Boolean) : SettingsIntent
 
@@ -332,7 +329,7 @@ class SettingsController(
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
                 }
-                if (intent.page == SettingsPage.APPS) refreshApps()
+                if (intent.page == SettingsPage.APPS || intent.page == SettingsPage.READY) refreshApps()
                 if (intent.page == SettingsPage.VOICE) scope.launch {
                     val offered = languages()
                     mutable.update { it.copy(speechLanguages = offered) }
@@ -452,7 +449,6 @@ class SettingsController(
 
             is SettingsIntent.SetAsking -> change { it.copy(asking = it.asking.with(intent.topic, intent.asking)) }
             is SettingsIntent.SetAskingPreset -> change { it.copy(asking = it.asking.with(intent.preset)) }
-            is SettingsIntent.SetAskingWhileLocked -> change { it.copy(asking = it.asking.copy(whileLocked = intent.on)) }
             is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
             SettingsIntent.RefreshApps -> refreshApps()
             SettingsIntent.Refresh -> {

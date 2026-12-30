@@ -111,15 +111,12 @@ class ProductTest {
         app.home.send(EditIntent.SaveAs("Every day"))
         app.after(100)
 
-        // Asking for it isn't enough: nothing is on until the exact rule was approved.
+        // They asked for it, and it can be deleted again: it is on at once.
         app.model.calls += "automation_propose" to
                 """{"name":"Music when parked","trigger":"became_parked","action":"open_app","app":"Music"}"""
         app.talk.host.onTalkIntent(TalkIntent.Send("Open Music whenever I park"))
         app.after(500)
-        val question = checkNotNull(app.talk.runtime.talk.value.confirmation) { "the rule was not shown for approval" }
-        assertTrue(app.talk.host.engine.rules().isEmpty())
-        app.talk.host.onTalkIntent(TalkIntent.Answer(question.id, approved = true))
-        app.after(500)
+        assertNull(app.talk.runtime.talk.value.confirmation)
         val rule = app.talk.host.engine.rules().single()
         assertTrue(rule.isApproved)
 
@@ -249,7 +246,7 @@ class ProductTest {
     @Test
     fun aQuestionLeftOpenOnThePhoneIsAnsweredInTheCarAndStillAboutThePhone() = runTest {
         val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
-        val host = app.talk.host
+        val host = app.talk.askingEverything().host
         app.plugIn()
         app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
         app.home.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty), SurfaceIntent.RailTapped(RailItem.Talk))

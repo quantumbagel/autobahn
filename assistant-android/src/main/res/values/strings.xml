@@ -223,7 +223,7 @@
     <string name="assistant_assisted_app_info">Open App info</string>
 
     <!-- Settings: memory -->
-    <string name="assistant_memory_intro">The assistant remembers things only when you ask. It asks you first, unless you turned that off under When to ask.</string>
+    <string name="assistant_memory_intro">The assistant remembers things only when you ask, and tells you when it did. It asks before it forgets or replaces something, unless you turned that off under When to ask.</string>
     <string name="assistant_memory_empty">Nothing remembered.</string>
     <string name="assistant_memory_value">Value</string>
     <string name="assistant_memory_forget">Forget</string>

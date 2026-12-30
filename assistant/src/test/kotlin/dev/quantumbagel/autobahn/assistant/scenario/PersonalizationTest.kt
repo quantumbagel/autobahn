@@ -3,6 +3,8 @@ package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
@@ -191,11 +193,12 @@ class PersonalizationTest {
     }
 
     @Test
-    fun aResetSaysWhatItClosesAndAsksAndUndoBringsEverySetBack() = runTest {
+    fun aResetSaysWhatItClosesWhereThatIsAskedAndUndoBringsEverySetBack() = runTest {
         val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.APPROVED)
         val reset = listOf(step(call("sets", "action" to "close_everything")), say("All right."))
         val provider = ScriptedProvider(reset + reset + step(call("undo")) + say("All right."))
         val r = rig(screen = start, provider = provider, confirmations = confirmations)
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         val e = r.editor
         assertTrue(e.submit(EditRequest("s", EditSource.TOUCH, e.live.revision, EditOp.NewSet(PaneContent.Tile("places")))) is EditResult.Committed)
         assertTrue(e.submit(EditRequest("p", EditSource.TOUCH, e.live.revision, EditOp.PinShortcut("com.example.tunes", "Tunes"))) is EditResult.Committed)

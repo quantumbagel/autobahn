@@ -212,9 +212,11 @@ class CredentialVaultTest {
     fun `when to ask is kept on this phone only and asks where it can't be read`() {
         val kv = InMemoryKeyValueStore()
         val store = AssistantSettingsStore(kv)
-        assertEquals("nothing changes for who never chose", AskingPreset.ASK_FIRST, store.state.value.asking.preset)
+        assertEquals("the rule, for who never chose", AskingPreset.WHAT_MATTERS, store.state.value.asking.preset)
         val before = store.export().toString()
-        store.update { it.copy(asking = it.asking.with(AskingPreset.NEVER).copy(whileLocked = true)) }
+        store.update { it.copy(asking = it.asking.with(AskingPreset.EVERYTHING)) }
+        assertEquals(AskingPreset.EVERYTHING, AssistantSettingsStore(kv).state.value.asking.preset)
+        store.update { it.copy(asking = it.asking.with(AskingPreset.NEVER)) }
         store.setGrant("org.example.music", Grant.CONTROL, true)
         store.setGrant("org.example.music", Grant.CONTROL, false)
         assertEquals("never in an export", before, store.export().toString())
@@ -227,8 +229,7 @@ class CredentialVaultTest {
 
         kv.keys().filter { it.startsWith("asking.") }.forEach { kv.put(it, "?") }
         val unreadable = AssistantSettingsStore(kv).state.value.asking
-        assertEquals(AskingPreset.ASK_FIRST, unreadable.preset)
-        assertFalse(unreadable.whileLocked)
+        assertEquals("what was chosen and can't be read asks", AskingPreset.EVERYTHING, unreadable.preset)
     }
 
     @Test

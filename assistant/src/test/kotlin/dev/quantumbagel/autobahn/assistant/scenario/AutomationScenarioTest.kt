@@ -8,6 +8,8 @@ import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.Screens
 import dev.quantumbagel.autobahn.assistant.fake.SimulatedPaneHost
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
@@ -86,7 +88,7 @@ class AutomationScenarioTest {
         (out.exec("automation_list").result.facts["reasons"] as JsonArray).map { (it as JsonPrimitive).content }
 
     @Test
-    fun openMoonfinWheneverIParkNeedsApprovalAndFiresExactlyOnceOverDriveLightGapParkRepeatedPark() = runTest {
+    fun openMoonfinWheneverIParkIsOnAndToldAtOnceAndFiresExactlyOnceOverDriveLightGapParkRepeatedPark() = runTest {
         val name = "Open Moonfin when parked"
         val provider = ScriptedProvider(
             listOf(
@@ -99,20 +101,16 @@ class AutomationScenarioTest {
                         "app" to "Moonfin"
                     )
                 ),
-                say("It will run after you approve it."),
+                say("Moonfin will open whenever you park."),
             ) + explain(name) + explain(name) + explain(name) + explain(name) + explain(name),
         )
-        val confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED)
-        val r = rig(screen = listOf("tile:clock", "tile:trip"), provider = provider, confirmations = confirmations)
+        val r = rig(screen = listOf("tile:clock", "tile:trip"), provider = provider)
         r.park()
 
-        val proposed = r.session.submit(UserInput.Speech("Open Moonfin whenever I park."))
-        val asked = confirmations.asked.single()
-        assertEquals(ConsequenceKind.APPROVE_AUTOMATION, asked.kind)
-        assertTrue(asked.whatWillHappen.contains("\nWhen you park\n"))
-        assertTrue(asked.whatWillHappen.contains("pen Moonfin in a new window"))
-        assertFalse(asked.whatWillHappen.contains(", only in Park"))
-        assertEquals(ResultStatus.OK, proposed.exec("automation_propose").result.status)
+        val proposed = r.session.submit(UserInput.Speech("Open Moonfin whenever I park.")).exec("automation_propose").result
+        assertTrue("they asked for it, and it can be deleted again", r.confirmations.asked.isEmpty())
+        assertEquals("The automation is on. When you park: Open Moonfin in a new window.", proposed.message)
+        assertEquals(ResultStatus.OK, proposed.status)
         val rule = r.engine.rules().single()
         assertTrue(rule.isApproved)
         assertEquals("com.example.moonfin", rule.actions.single().parameters["package"])
@@ -238,6 +236,7 @@ class AutomationScenarioTest {
             ),
         )
         val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED))
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         r.park()
         val out = r.session.submit(UserInput.Speech("Open Moonfin whenever I park"))
         assertEquals(ResultStatus.DECLINED, out.exec("automation_propose").result.status)
@@ -259,10 +258,14 @@ class AutomationScenarioTest {
         val provider = ScriptedProvider(listOf(propose, say("Not saved."), propose, say("It's on.")))
         val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED)
         val r = rig(provider = provider, confirmations = confirmations)
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         r.drive()
         val declined = r.session.submit(UserInput.Speech("Open Moonfin whenever I park"))
         assertEquals(GateStage.CONFIRMATION, declined.exec("automation_propose").blockedAt)
-        assertEquals(ConsequenceKind.APPROVE_AUTOMATION, confirmations.asked.single().kind)
+        val asked = confirmations.asked.single()
+        assertEquals(ConsequenceKind.APPROVE_AUTOMATION, asked.kind)
+        assertTrue(asked.whatWillHappen, "\nWhen you park\n" in asked.whatWillHappen && "pen Moonfin in a new window" in asked.whatWillHappen)
+        assertFalse(", only in Park" in asked.whatWillHappen)
         assertTrue(r.engine.rules().isEmpty())
 
         confirmations.answer(ConfirmationAnswer.APPROVED)

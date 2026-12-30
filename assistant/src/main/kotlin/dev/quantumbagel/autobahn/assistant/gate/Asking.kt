@@ -13,35 +13,43 @@ enum class Asking {
 }
 
 /**
- * What a person can choose about, in the order they see it. [undo]: what one leaves behind can be taken back afterwards, all
- * of it. A kind that is in none of these is always asked about: [ConsequenceKind.SPEND_MONEY], and a new one until somebody
+ * What a person can choose about, in the order they see it. [harmless]: it can be ended or taken back, or loses nothing, so it
+ * just happens unless they want to be asked. The others lose or give away something for good, and ask until the person doesn't
+ * want that. A kind that is in none of these is always asked about: [ConsequenceKind.SPEND_MONEY], and a new one until somebody
  * puts it here.
  */
-enum class AskingTopic(vararg kinds: ConsequenceKind, val undo: Boolean = false) {
+enum class AskingTopic(vararg kinds: ConsequenceKind, val harmless: Boolean = false) {
     MESSAGES(ConsequenceKind.SEND_MESSAGE),
     CALLS(ConsequenceKind.PLACE_CALL),
-
-    /** No undo reaches a route that was handed to a map app, nor the one it ended. */
-    ROUTES(ConsequenceKind.START_NAVIGATION),
-    PLAYBACK(ConsequenceKind.START_PLAYBACK_UNASKED, undo = true),
+    ROUTES(ConsequenceKind.START_NAVIGATION, harmless = true),
+    PLAYBACK(ConsequenceKind.START_PLAYBACK_UNASKED, harmless = true),
 
     /** What a search service has been sent stays with it. */
     SEARCHES(ConsequenceKind.SEARCH_FOR_READ_WORDS),
 
     /** The permission can be taken back, but not what the provider has read on the app's screen by then. */
     NEW_APPS(ConsequenceKind.ALLOW_APP),
-    APP_STEPS(ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION),
+
+    /** What code knows to send, call, delete or pay has a kind of its own. */
+    APP_STEPS(ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION, harmless = true),
     APP_DELETIONS(ConsequenceKind.DELETE_CONTENT, ConsequenceKind.REPLACE_CONTENT),
     SAVED_LAYOUTS(ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.REPLACE_NAMED_SCREEN),
-    LAYOUT_RESET(ConsequenceKind.RESET_LAYOUT, undo = true),
+    LAYOUT_RESET(ConsequenceKind.RESET_LAYOUT, harmless = true),
 
     /** Deleted again, a new rule leaves everything as it was. */
-    NEW_AUTOMATIONS(ConsequenceKind.APPROVE_AUTOMATION, undo = true),
+    NEW_AUTOMATIONS(ConsequenceKind.APPROVE_AUTOMATION, harmless = true),
     AUTOMATION_DELETIONS(ConsequenceKind.DELETE_AUTOMATION),
-    REMEMBERING(ConsequenceKind.REMEMBER_PREFERENCE, undo = true),
+    REMEMBERING(ConsequenceKind.REMEMBER_PREFERENCE, harmless = true),
     FORGETTING(ConsequenceKind.FORGET_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE);
 
     val kinds: Set<ConsequenceKind> = kinds.toSet()
+
+    /**
+     * No harm in itself, but somebody else can want it. Once the model has read a stranger's text, it takes the person's own words
+     * or their yes, whatever they chose. Not the steps inside an app: there nearly everything is a stranger's text, and that would
+     * be a question at every step.
+     */
+    val takesTheirWish: Boolean get() = harmless && this != APP_STEPS
 
     val choices: List<Asking>
         get() = if (this == APP_STEPS) Asking.entries else listOf(Asking.EVERY_TIME, Asking.NEVER)
@@ -53,41 +61,49 @@ enum class AskingTopic(vararg kinds: ConsequenceKind, val undo: Boolean = false)
 
 /** A choice for every topic at once. */
 enum class AskingPreset {
-    ASK_FIRST,
-
-    /** Asks only about what no [undo][AskingTopic.undo] brings back. */
-    LASTING_ONLY,
+    /** The rule for whoever never chose: only what isn't [harmless][AskingTopic.harmless] asks. */
+    WHAT_MATTERS,
+    EVERYTHING,
     NEVER;
 
     fun of(topic: AskingTopic): Asking =
-        if (this == NEVER || this == LASTING_ONLY && topic.undo) Asking.NEVER else Asking.EVERY_TIME
+        if (this == NEVER || this == WHAT_MATTERS && topic.harmless) Asking.NEVER else Asking.EVERY_TIME
 }
 
 /**
- * What the person chose, by kind, so that a kind added to a topic later is asked about until they choose again. Without an
- * entry it asks. [whileLocked]: this also holds while the phone is locked; otherwise everything is asked about then.
+ * What the person chose. [byKind] has only what they changed; the rest goes by [AskingPreset.WHAT_MATTERS], or asks if they want
+ * to be asked about [everything]. Both also hold for a kind that is added to a topic later. "Don't ask" is kept by kind instead, so
+ * that something new that matters asks until they choose again.
  */
-data class AskingChoices(val byKind: Map<ConsequenceKind, Asking> = emptyMap(), val whileLocked: Boolean = false) {
-    fun of(kind: ConsequenceKind): Asking =
-        byKind[kind]?.takeIf { it in AskingTopic.of(kind)?.choices.orEmpty() } ?: Asking.EVERY_TIME
+data class AskingChoices(val byKind: Map<ConsequenceKind, Asking> = emptyMap(), val everything: Boolean = false) {
+    fun of(kind: ConsequenceKind): Asking {
+        val topic = AskingTopic.of(kind) ?: return Asking.EVERY_TIME
+        val chosen = byKind[kind] ?: (if (everything) AskingPreset.EVERYTHING else AskingPreset.WHAT_MATTERS).of(topic)
+        return if (chosen in topic.choices) chosen else Asking.EVERY_TIME
+    }
 
     /** Where its kinds differ, the one that asks most. */
     fun of(topic: AskingTopic): Asking = topic.kinds.minOf { of(it) }
 
     fun with(topic: AskingTopic, asking: Asking): AskingChoices = copy(byKind = byKind + topic.kinds.associateWith { asking })
 
-    fun with(preset: AskingPreset): AskingChoices = AskingTopic.entries.fold(this) { now, topic -> now.with(topic, preset.of(topic)) }
+    fun with(preset: AskingPreset): AskingChoices = when (preset) {
+        AskingPreset.WHAT_MATTERS -> AskingChoices()
+        AskingPreset.EVERYTHING -> AskingChoices(everything = true)
+        AskingPreset.NEVER -> AskingTopic.entries.fold(AskingChoices()) { now, topic -> now.with(topic, Asking.NEVER) }
+    }
 
     /** Null: the person made their own mix. */
     val preset: AskingPreset?
         get() = AskingPreset.entries.firstOrNull { p -> AskingTopic.entries.all { of(it) == p.of(it) } }
 }
 
-/** The person's choices, read at every question, so that a change counts at once. What can't be read asks. */
+/** The person's choices, read at every question, so that a change counts at once. What can't be read asks about everything. */
 fun interface AskingPort {
     fun choices(): AskingChoices
 
     companion object {
-        val ALWAYS: AskingPort = AskingPort { AskingChoices() }
+        /** For a host that can't offer the choice. */
+        val ALWAYS: AskingPort = AskingPort { AskingChoices(everything = true) }
     }
 }
