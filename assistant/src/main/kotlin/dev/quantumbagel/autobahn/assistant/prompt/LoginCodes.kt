@@ -22,7 +22,7 @@ internal object LoginCodes {
      * text that is nothing but such a number is one too, as where the message before it announced it.
      */
     fun hide(text: String, around: String = text, alone: Boolean = false): String {
-        if (!mentioned("$around\n$text") && !(alone && ALONE.matches(text.trim()))) return text
+        if (!mentions("$around\n$text") && !(alone && ALONE.matches(text.trim()))) return text
         return text
             .replace(LINK) { "${it.groupValues[1]}/$MARK" }
             .replace(GIVEN) { m ->
@@ -34,7 +34,8 @@ internal object LoginCodes {
             .replace(MARK, HIDDEN)
     }
 
-    private fun mentioned(text: String): Boolean {
+    /** [text] is about a login code or a password, so that a number in it may be one. */
+    fun mentions(text: String): Boolean {
         val t = plain(text)
         return LOGIN.containsMatchIn(t) || CODE.containsMatchIn(EVERYDAY.replace(t, " "))
     }

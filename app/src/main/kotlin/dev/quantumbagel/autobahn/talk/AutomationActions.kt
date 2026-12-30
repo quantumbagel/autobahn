@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
 import dev.quantumbagel.autobahn.car.input.MediaKey
 import dev.quantumbagel.autobahn.places.NavOutcome
@@ -47,14 +49,19 @@ class AutomationActions(
     private val layout: ActionExecutor,
     private val ports: AutomationPorts,
     private val text: (id: Int, args: List<Any>) -> String,
+    private val journal: Journal = Journal(),
 ) : ActionExecutor {
     private fun say(id: Int, vararg args: Any) = text(id, args.toList())
 
     override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
-        own(action) ?: layout.execute(action, context)
+        noted(action, context) { own(action) ?: layout.execute(action, context) }
 
     override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
-        own(action) ?: layout.execute(action, context, position)
+        noted(action, context) { own(action) ?: layout.execute(action, context, position) }
+
+    private inline fun noted(action: ActionSpec, context: ActionContext, run: () -> ActionResult): ActionResult = run().also {
+        journal.note(Noted.BY_ITSELF) { mapOf("kind" to "automation", "run" to context.runKey, "action" to action.command, "with" to action.parameters, "result" to it) }
+    }
 
     private suspend fun own(action: ActionSpec): ActionResult? = when (action.command) {
         PLAY_MUSIC -> music(MediaKey.PLAY)

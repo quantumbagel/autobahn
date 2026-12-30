@@ -114,6 +114,8 @@ data class AssistantSettings(
     val speechLanguage: String? = null,
     /** Talk listened through a voice service that Autobahn no longer has, and the person has not read that yet. */
     val voiceServiceGone: Boolean = false,
+    /** Everything the assistant hears, says and does is written to files on this phone, for testing. */
+    val record: Boolean = false,
 ) {
     fun granted(packageName: String, grant: Grant): Boolean = grants[packageName]?.contains(grant) == true
 
@@ -169,7 +171,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
 
     /**
      * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
-     * token), no grants (they belong to this phone's apps), no choice of when to ask or of what the provider gets (they are made on this phone).
+     * token), no grants (they belong to this phone's apps), no choice of when to ask, of what the provider gets or of recording (they are made on this phone).
      */
     fun export(): JsonObject {
         val s = state.value
@@ -267,6 +269,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
             voiceServiceGone = kv.get(VOICE_SERVICE_GONE) == "true",
+            record = kv.get(RECORD) == "true",
         )
     }
 
@@ -281,6 +284,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put(VOICE_SERVICE_GONE, if (s.voiceServiceGone) "true" else null)
+        kv.put(RECORD, if (s.record) "true" else null)
         kv.put("$SEARCH.mode", s.webMode.name)
         kv.put("$PLACES.mode", s.placesMode.name)
         kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
@@ -307,6 +311,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val DUPLEX = "duplex.provider"
         private val OLD_KEYS = listOf("gemini_live_key", "duplex_key")
         private const val OLD_KEYS_GONE = "talk.old_keys_gone"
+        private const val RECORD = "record"
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"

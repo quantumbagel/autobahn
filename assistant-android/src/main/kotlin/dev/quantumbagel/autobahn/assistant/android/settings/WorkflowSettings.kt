@@ -226,7 +226,9 @@ private fun copy(context: Context, label: String, text: String): Boolean = runCa
 }.isSuccess
 
 @Composable
-internal fun ConfirmForget(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+internal fun ConfirmForget(
+    title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit, confirm: Int = R.string.assistant_memory_forget,
+) = AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = { Text(body) },
@@ -234,7 +236,7 @@ internal fun ConfirmForget(title: String, body: String, onDismiss: () -> Unit, o
         TextButton(onClick = {
             onDismiss()
             onConfirm()
-        }) { Text(stringResource(R.string.assistant_memory_forget)) }
+        }) { Text(stringResource(confirm)) }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_forget_cancel)) } },
 )

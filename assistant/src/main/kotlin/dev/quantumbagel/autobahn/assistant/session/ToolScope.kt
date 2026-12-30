@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.session
 
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.json.str
@@ -35,6 +37,7 @@ internal class ToolScope(
     private val registry: ToolRegistry,
     private val onPhone: OnPhone,
     private val availability: (Tool) -> Availability,
+    private val journal: Journal = Journal(),
 ) {
     /** What one request says of the tools: those it declares, and what is off. */
     class Offered(val tools: List<ToolDeclaration>, val off: List<Off>)
@@ -46,21 +49,22 @@ internal class ToolScope(
     /** The person says [words]. */
     fun turn(words: String) {
         turn++
-        want(registry.all.filter { t -> t.group.askedBy(words) || t.named.any { ToolGroup.names(words, it) } })
+        want(registry.all.filter { t -> t.group.askedBy(words) || t.named.any { ToolGroup.names(words, it) } }, "words")
     }
 
     /** [tool] ran for a turn, whoever chose it. */
-    fun used(tool: Tool?) = want(listOfNotNull(tool))
+    fun used(tool: Tool?) = want(listOfNotNull(tool), "used")
 
     /** A new conversation. */
     fun clear() = here.clear()
 
-    /** The group of each of [tools] comes, or stays. */
-    private fun want(tools: List<Tool>) {
+    /** The group of each of [tools] comes, or stays. [why] is for the journal. */
+    private fun want(tools: List<Tool>, why: String) {
         val ids = tools.map { it.group.id }.toSet() - ToolGroup.CORE.id
         val new = ids - here.keys
         ids.forEach { here[it] = turn }
         if (new.isEmpty()) return
+        journal.note(Noted.TOOLS) { mapOf("groups" to new, "why" to why) }
         val sizes = registry.all.filter { availability(it) is Availability.Available }.groupingBy { it.group.id }.eachCount()
         while ((here.keys + ToolGroup.CORE.id).sumOf { sizes[it] ?: 0 } > MOST) {
             val idle = here.entries.filter { it.value < turn - 1 }.minByOrNull { it.value } ?: return
@@ -71,7 +75,7 @@ internal class ToolScope(
     /** For a request that is made now, while [selection] has these results. */
     fun offered(selection: SelectionView): Offered {
         val kinds = selection.activeSet?.items.orEmpty().map { it.kind }.toSet()
-        if (kinds.isNotEmpty()) want(registry.all.filter { t -> t.group.results.any { it in kinds } })
+        if (kinds.isNotEmpty()) want(registry.all.filter { t -> t.group.results.any { it in kinds } }, "results")
         val state = registry.all.map { it to availability(it) }
         val groups = state.filter { it.second is Availability.Available }.map { it.first }.groupBy { it.group.id }
         val declared = (listOf(ToolGroup.CORE.id) + here.keys).flatMap { groups[it].orEmpty() }
@@ -98,7 +102,7 @@ internal class ToolScope(
         val others = registry.all.filter { it.group.id != ToolGroup.CORE.id }
         val asked = others.filter { it.group.id == id }.map { it to availability(it) }
         val usable = asked.filter { it.second is Availability.Available }.map { it.first }
-        want(usable)
+        want(usable, ToolRegistry.MORE_TOOLS)
         return when {
             usable.isNotEmpty() -> said("ok", "You have these tools now: ${usable.joinToString { it.name }}. Go on with the request.")
             asked.isNotEmpty() -> said("unavailable", (asked.first().second as Availability.Unavailable).reason)

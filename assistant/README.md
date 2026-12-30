@@ -38,6 +38,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `people` | `PeopleDesk`, `Names`, `PeopleBook` | [Who a name means](#messages-calls-and-contacts), and what was learned about it. |
 | `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
+| `journal` | `Journal`, `JournalLines`, `Unkept` | [What happens, step by step](#the-journal), while the user records it. |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant. |
 | `port` | all port interfaces | What the Android app implements. |
 | `fake` (in `src/testFixtures`) | fakes of every port, `FixtureCorpus`, `AssistantRig`, `LoopbackServer` | Deterministic doubles for the benchmark and for the tests here and in `:assistant-android`. Never in a release build. |
@@ -726,7 +727,7 @@ The model answers in the user's language and at the length they set. `ReplyLangu
 the reply itself.
 
 This module stores only screens (via `:core`), rules (via `:vehicle`), and the preferences and workflows the user chose
-to save. Transcripts aren't stored. Revoking screen sharing cancels the current task and clears provider history,
+to save. Transcripts aren't stored, unless the user turns on [the journal](#the-journal). Revoking screen sharing cancels the current task and clears provider history,
 including replies that might quote the screen. A successful `forget_preference` also clears history, and finishes
 locally without sending the removed words again.
 
@@ -801,6 +802,22 @@ total. Nothing here infers provider pricing or voice billing.
 
 If a rate limit follows an action, the turn still reports `PROVIDER_FAILED`, but `changedBeforeFailure` tells the UI and
 the spoken warning not to suggest repeating it. The result names the observed effects. No turn is retried.
+
+## The journal
+
+For testing, the user can record everything that happens. `Journal` is the one place that the session, `ToolRunner`, `Gate`, `ToolScope`, `Microphone` and app control tell of it, with
+`note(what, …) { fields }`. It hangs on `AssistantMetrics` (`metrics.journal`), which all of them have already. Without a sink it is off, and a note costs one look at a field: the fields
+aren't even made. A note never throws into a turn. `Noted` has the kinds, in the order a turn comes to them.
+
+`JournalLines` turns the entries into lines of JSON on the thread that writes them. A request repeats the whole conversation, so a message, the instructions and a declaration are
+written in full once per file, as a named part, and by name afterwards.
+
+**What must never be kept goes in one place:** `Unkept`, which every line passes. Keys and tokens go by their shape and by the name of their field, login codes by `LoginCodes`, card and
+account numbers by their check digits. Of an app's screen with a password, payment or permission control nothing is kept. No pattern knows a password, so if the user's words are about
+one, or the assistant has just mentioned one, none of that turn's words are kept, only what was done. In doubt it takes out too much. `UnkeptTest` has the hostile cases: add yours there.
+
+A new tool needs no hook: its calls, results, questions and exceptions are noted already. Note what only you can see, such as which event ended a run, and note values, not live objects.
+The files are [`:assistant-android`'s](../assistant-android/README.md#recordings), and [`tools/assistant_log.py`](../tools/README.md#reading-a-recording) reads them.
 
 ## Real provider adapter
 

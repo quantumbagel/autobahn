@@ -8,6 +8,8 @@ import dev.quantumbagel.autobahn.assistant.day.DayCall
 import dev.quantumbagel.autobahn.assistant.day.DayRefusal
 import dev.quantumbagel.autobahn.assistant.day.DayState
 import dev.quantumbagel.autobahn.assistant.day.Deadline
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.banners.Spoken
 import dev.quantumbagel.autobahn.banners.TalkActivity
 import java.io.IOException
@@ -87,6 +89,7 @@ internal class DayRinger(
     private val notes: DueNotes,
     /** Milliseconds that never go back. */
     private val now: () -> Long,
+    private val journal: Journal = Journal(),
 ) {
     private val mutable = MutableStateFlow<List<DueNow>>(emptyList())
     val due: StateFlow<List<DueNow>> = mutable.asStateFlow()
@@ -103,9 +106,14 @@ internal class DayRinger(
     fun tell(calls: List<DayCall>) {
         if (calls.isEmpty()) return
         val new = calls.map { DueNow(it, day.words(it), ringsFor(it)) }
+        new.forEach { note("due", it) }
         mutable.update { all -> all.filter { old -> new.none { it.id == old.id } } + new }
         shown()
         if (voice?.isActive != true) voice = scope.launch { speak() }
+    }
+
+    private fun note(state: String, d: DueNow) = journal.note(Noted.BY_ITSELF) {
+        mapOf("kind" to if (d.timer) "timer" else "reminder", "state" to state, "id" to d.id, "text" to d.words, "late" to d.call.late, "rings_for_ms" to d.ringsForMs)
     }
 
     private fun ringsFor(call: DayCall): Long? = when {
@@ -209,6 +217,7 @@ internal class DayRinger(
 
     /** Its time is over and nobody answered. */
     private fun over(d: DueNow) {
+        note("nobody_answered", d)
         notes.leave(d)
         dismiss(mutable.value.filter { it.id != d.id }, listOf(d))
         if (d.timer && !d.call.late) write { day.book.stopTimers(setOf(d.id)) }
@@ -219,7 +228,10 @@ internal class DayRinger(
     /** Stop for what rings, Done for a reminder, Close for what was only late. */
     fun done(id: Int) {
         val d = mutable.value.firstOrNull { it.id == id }
-        if (d != null) dismiss(mutable.value - d, listOf(d))
+        if (d != null) {
+            note("done", d)
+            dismiss(mutable.value - d, listOf(d))
+        }
         write {
             // An answer to a notification from before the app was started again.
             if (day.book.timer(id) != null) day.book.stopTimers(setOf(id)) else if (day.book.reminder(id) != null) day.book.done(id)
@@ -228,7 +240,10 @@ internal class DayRinger(
 
     fun later(id: Int) {
         val d = mutable.value.firstOrNull { it.id == id }
-        if (d != null) dismiss(mutable.value - d, listOf(d))
+        if (d != null) {
+            note("later", d)
+            dismiss(mutable.value - d, listOf(d))
+        }
         write {
             if (day.book.timer(id) != null) day.book.extend(id, MORE_MS)
             else if (day.book.reminder(id) != null) day.book.later(id, Deadline.after(LATER_MS, day.now()))

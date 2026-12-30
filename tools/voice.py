@@ -369,6 +369,7 @@ def say_all(args, forwarder, tablet, out, screen):
         model=forwarder.model,
         word=forwarder.word,
         search=address + SEARCH if args.search else "",
+        **({"record": "on"} if args.record else {}),
     )
     time.sleep(1.5)
     tasks = [json.loads(line) for line in args.tasks.read_text().splitlines() if line]
@@ -449,6 +450,11 @@ def main():
         "--search", type=Path, help="a JSON list of results a pretend search returns"
     )
     parser.add_argument("--pictures", action="store_true")
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="turn on Record what happens; read it with tools/assistant_log.py",
+    )
     args = parser.parse_args()
     base, key = os.getenv("VOICE_BASE_URL"), os.getenv("VOICE_KEY")
     if not base or not key:

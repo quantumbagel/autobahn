@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.AssistantCalls
@@ -296,6 +297,9 @@ class AppContainer(
         if (!safeStart) assistant.use()
     }
     val clock: Clock = Clock.SYSTEM
+
+    /** What the assistant does, and what Autobahn does by itself. Nobody hears it until the person records it in the assistant's settings. */
+    private val journal = Journal(up = SystemClock::elapsedRealtime)
 
     /** Media sessions through `:assistant-android`'s notification-access consent; nothing is read at construction. */
     private val mediaSessions: AndroidMediaSessions by lazy { AndroidMediaSessions(context, lastMusic) }
@@ -1036,6 +1040,7 @@ class AppContainer(
             alarm = androidMessageVoice(
                 context, { if (projecting()) talkSounds() else TalkSounds.NONE }, { ProjectionSpeaker.takeIf { projecting() && it.present } }, alarm = true,
             ),
+            journal = journal,
         )
     }
 
@@ -1053,6 +1058,7 @@ class AppContainer(
             inFront = { micPermission != null }, locked = { phoneLock.now(onCar = false) != PhoneLock.OPEN },
             askNotifications = { askNotifications?.invoke() },
             live = { !vehicleSimulated.value || developer?.realAutomationsWhileSimulated == true },
+            journal = journal,
         )
     }
 
@@ -1130,6 +1136,7 @@ class AppContainer(
             needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
                     PhoneControls.need(context) + driveNeeds,
             version = appVersion(context),
+            journal = journal,
             openPage = { pageWindows.open(it) },
         )
     }

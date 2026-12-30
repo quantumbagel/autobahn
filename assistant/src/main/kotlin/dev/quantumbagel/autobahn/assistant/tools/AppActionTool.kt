@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
@@ -179,6 +180,9 @@ class AppActionTool(
                     lastKey = null
                     typed = null
                     control.release(binding)
+                    metrics?.journal?.note(Noted.RUN_ENDED) {
+                        mapOf("run_id" to id, "why" to value, "package" to binding.packageName, "steps" to steps.size, "worked" to steps.count { it.observed })
+                    }
                 }
                 field = value
             }
@@ -534,6 +538,7 @@ class AppActionTool(
     }
 
     private fun handOverIfSensitive(r: Run, screen: AppScreen, ctx: ToolContext): ToolResult? {
+        metrics?.journal?.note(Noted.SCREEN, call = ctx.callId) { mapOf("run_id" to r.id, "screen" to screen) }
         val sensitive = screen.nodes.firstOrNull { it.sensitive != null } ?: return null
         return end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, sensitive.sensitive!!.name.lowercase())
     }

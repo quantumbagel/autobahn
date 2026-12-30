@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.SpeechOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
+import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.BrowserConnect
@@ -332,6 +333,8 @@ class RigPhone(
     val model: HttpPort? = null,
     val carSpeaker: PcmSink = DiscardingSink,
     val carSynthesizer: PcmSynthesizer? = null,
+    /** Where recordings go; null: this phone has none. */
+    val recordings: ((facts: () -> Map<String, Any?>) -> JournalFiles)? = null,
 ) {
     /** Where the platform reports what happens on an app's screen. */
     var accessibilityEvents: (A11yEvent) -> Unit = {}
@@ -431,6 +434,7 @@ class TalkRig(
 
         override fun activeSessions(): ActiveSessions = phone.sessions
         override fun offline() = this@TalkRig.offline
+        override fun recordings(facts: () -> Map<String, Any?>) = phone.recordings?.invoke(facts)
         override fun contacts() = people.ports.contacts
         override fun texting() = people.ports.texting
 

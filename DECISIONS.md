@@ -238,6 +238,8 @@ simulation or parked.
   screen. It opens with Talk's sound and sign, and closes after 8 s without a word. "No", "stop" and "never mind" end it; so does silence, and nothing more is said. A question whose
   answer wasn't understood is asked once more; after four replies in a row that ask something, it waits for a press, so that a radio can't keep a conversation going. Never for a
   question that came from a message or a page, a scheduled call or an announcement, and never after a restart, a reconnect, Stop or a sentence that a call cut off. It can be turned off.
+- **What happens can be recorded, by a switch that is off.** Since 2026-12-30. After the first test on a tablet nobody could say why a turn failed. A recording holds everything that explains it, also what stays
+  from the provider, on this phone only and bounded. Keys, passwords, login codes and pages to pay on are taken out in one place, rather too much than too little. Nothing sends it anywhere.
 - One microphone owner at a time. Never silently open capture. Stop cancels work; End also ends capture and clears
   transient context. Don't add a background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.

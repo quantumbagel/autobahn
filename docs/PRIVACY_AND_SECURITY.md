@@ -75,7 +75,8 @@ background location, storage or camera permission, none to read text messages or
   The last eight places you went to without saving are in that file too, so that automations can use them, but never in a
   backup. Ask the assistant to correct, rename or forget a place, or to clear the recent ones.
 - **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one
-  layout file you share. It can reach only `cache/shared-layouts/`, which holds that file until the next share.
+  layout file or assistant recording you share. It can reach only `cache/shared-layouts/` and `cache/shared-recordings/`, which each hold one file until the next share.
+  **Delete recordings** removes the shared copy too.
 - **The App windows provider** (`:windows`, exported): guarded by `INJECT_EVENTS`, a permission no installed app can
   hold. See the [trust model](#app-windows-mode-trust-model-and-how-to-turn-it-off).
 - **The Shizuku provider** (`rikka.shizuku.ShizukuProvider`, from Shizuku's library, authority
@@ -216,6 +217,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
 | AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Private data**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
+| Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant). |
 | Which calendar new events go to, if you had to choose | Private preferences `assistant_calendar` | One number. Events themselves are never copied or kept. |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text. |
 | Your timers and reminders | `noBackupFilesDir/day/time.json` | What you called them, when they are due and whether they were told. A reminder that comes once goes a day after it was told. An unreadable file is moved aside, never deleted. |
@@ -229,7 +231,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 
 Autobahn writes outside app-private storage only when you export a **backup**, pick a folder for automatic backups or
 **share a layout**. (Developer experiments, `:labs` and the instrumented tests, write result files to the test app's own
-external files directory.) Uninstalling deletes everything Autobahn stored. Backup files you exported stay where you put
+external files directory.) A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored. Backup files you exported stay where you put
 them.
 
 ### Profile export: what is in it and what is not
@@ -673,6 +675,19 @@ Every refusal ends the session with a typed protocol error. The exported USB att
 attach for an accessory Android lists, and never replaces the accessory of a live session. Sensor-channel loss and
 car-data silence are reported and used when working out the [driving state](#driving-state-in-plain-language). All of
 this has been observed only in JVM tests and on an emulator against the simulated head unit.
+
+### Recordings of the assistant
+
+**Settings → Assistant → Record what happens** is for testing and for showing somebody what went wrong. It is off by default.
+
+- **What is written while it is on:** what the assistant heard and said, what was sent to your AI service and what came back, each tool call with its result (also what you keep from your AI
+  service under **Private data**), the questions and your answers, the words on the screens of apps it uses (also of apps whose screen you don't share), your windows, and
+  announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
+- **What never is:** sound, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all
+  words of a turn that is about a password, and of the next one if the assistant mentioned a password. It recognizes these by their form and by the words around them, so it can miss one that looks like something else. **Look through a recording before you share it.**
+- **Where and how long:** private files on this phone, in no backup, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest
+  above 100 MB. Turning it off keeps the files until you tap **Delete recordings**. Uninstalling deletes them too.
+- **Who gets it:** nobody, unless you tap a recording and choose an app in Android's share sheet. In a debug build, a computer that you allowed USB debugging can also read them.
 
 ## What diagnostics contain
 

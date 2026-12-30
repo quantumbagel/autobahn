@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.gate
 
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
@@ -394,7 +395,12 @@ class Gate(
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)
         if (!anyway && !open(wanted.kind)) {
-            if ((wanted.also + wanted.kind).none { it in FOR_GOOD }) return ConfirmationAnswer.APPROVED
+            if ((wanted.also + wanted.kind).none { it in FOR_GOOD }) {
+                metrics.journal.note(Noted.ANSWERED, task) {
+                    mapOf("kind" to wanted.kind, "tool" to toolName, "end" to End.APPROVED, "how" to if (wanted.kind in answered) "earlier_yes" else "never_asked")
+                }
+                return ConfirmationAnswer.APPROVED
+            }
             pendingConfirmations++
             return try {
                 oneAtATime.withLock { put(toolName, wanted, task, Countdown(SECONDS_TO_STOP)) }
@@ -433,6 +439,14 @@ class Gate(
         val draft = consequence.draft?.let { OpenDraft(it.name, it.how, it.text) }
         val question = Asked(draft, countdown)
         asked = question
+        var how = "cancelled"
+        var end: End? = null
+        metrics.journal.note(Noted.ASKS, task) {
+            mapOf(
+                "kind" to consequence.kind, "tool" to toolName, "question" to consequence.whatWillHappen, "app" to consequence.app,
+                "draft" to draft?.words?.value?.text, "goes_after_seconds" to countdown?.seconds,
+            )
+        }
         try {
             onQuestion(consequence, task, countdown != null)
             val answer = coroutineScope {
@@ -444,17 +458,21 @@ class Gate(
                     ConfirmationAnswer.APPROVED
                 }
                 select<ConfirmationAnswer> {
-                    shown.onAwait { it }
-                    question.said.onAwait { it }
-                    over.onAwait { it }
+                    shown.onAwait { it.also { how = "screen" } }
+                    question.said.onAwait { it.also { how = "voice" } }
+                    over.onAwait { it.also { how = "nobody_stopped_it" } }
                 }.also {
                     shown.cancel()
                     over.cancel()
                 }
             }
+            end = answer.end
             return if (draft == null) answer else answer.copy(text = answer.text ?: draft.words.value.text)
         } finally {
             asked = null
+            metrics.journal.note(Noted.ANSWERED, task) {
+                mapOf("kind" to consequence.kind, "tool" to toolName, "end" to end, "how" to how, "draft" to draft?.words?.value?.text)
+            }
             onQuestion(null, task, false)
         }
     }

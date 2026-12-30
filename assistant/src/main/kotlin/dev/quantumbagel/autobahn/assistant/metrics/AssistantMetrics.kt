@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.metrics
 
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.provider.ModelUsage
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import kotlinx.serialization.json.JsonArray
@@ -149,8 +151,13 @@ data class MetricsSnapshot(
     )
 }
 
-/** Counters and histograms. Thread-safe, and of fixed size however long it runs. Not persisted by this module. */
-class AssistantMetrics {
+/**
+ * Counters and histograms. Thread-safe, and of fixed size however long it runs. Not persisted by this module.
+ *
+ * Everything that counts something here also has something to tell, so [journal] comes with it. The numbers never hold a word of
+ * that, and [snapshot] has nothing of it.
+ */
+class AssistantMetrics(val journal: Journal = Journal()) {
     private class Tally {
         private var count = 0L
         private var sum = 0L
@@ -176,7 +183,10 @@ class AssistantMetrics {
     private val confirmations = HashMap<ConsequenceKind, Long>()
     private val histograms = HashMap<Histogram, Tally>()
 
-    fun count(counter: Counter, n: Long = 1) = synchronized(lock) { counters.merge(counter, n, Long::plus) }
+    fun count(counter: Counter, n: Long = 1) {
+        synchronized(lock) { counters.merge(counter, n, Long::plus) }
+        if (counter in ODD) journal.note(Noted.ODD) { mapOf("counter" to counter, "n" to n) }
+    }
 
     fun cancelled(cause: CancelCause) = synchronized(lock) { cancellations.merge(cause, 1, Long::plus) }
 
@@ -214,6 +224,14 @@ class AssistantMetrics {
         MetricsSnapshot(
             counters.toMap(), cancellations.toMap(), confirmations.toMap(),
             histograms.mapValues { (_, tally) -> tally.snapshot() },
+        )
+    }
+
+    private companion object {
+        /** What nothing else in the journal says. */
+        val ODD = setOf(
+            Counter.DUPLICATES_SUPPRESSED, Counter.LATE_PROVIDER_EVENTS_DROPPED, Counter.LATE_TOOL_RESULTS_DROPPED, Counter.LATE_TURN_STARTS_DROPPED,
+            Counter.MALFORMED_TOOL_CALLS, Counter.AUDIO_RELEASE_FAILURES, Counter.GROUPED_CALLS_SKIPPED,
         )
     }
 }

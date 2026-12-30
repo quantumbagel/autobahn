@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.day.DayState
 import dev.quantumbagel.autobahn.assistant.day.KeptFile
 import dev.quantumbagel.autobahn.assistant.day.ListBook
 import dev.quantumbagel.autobahn.assistant.day.Moment
+import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.banners.Spoken
 import dev.quantumbagel.autobahn.banners.TalkActivity
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -60,6 +61,7 @@ class DayOnPhone internal constructor(
     private val locked: () -> Boolean,
     private val askNotifications: () -> Unit,
     live: () -> Boolean,
+    journal: Journal = Journal(),
 ) {
     val permissions = DayPermissions(context)
     private val said by lazy { context.getSharedPreferences("day", Context.MODE_PRIVATE) }
@@ -102,7 +104,7 @@ class DayOnPhone internal constructor(
 
     private val notes = PhoneDueNotes(context)
     internal val ringer: DayRinger by lazy {
-        DayRinger(scope, Dispatchers.IO, day, say, inCar, talk, calls, AlarmTone(context), notes, SystemClock::elapsedRealtime)
+        DayRinger(scope, Dispatchers.IO, day, say, inCar, talk, calls, AlarmTone(context), notes, SystemClock::elapsedRealtime, journal)
     }
 
     private val boot: String? by lazy {

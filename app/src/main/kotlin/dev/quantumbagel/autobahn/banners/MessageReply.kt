@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.banners
 
+import dev.quantumbagel.autobahn.assistant.journal.Journal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,10 +26,11 @@ internal class SpokenMessages(
     now: () -> Long,
     /** For what was asked to be heard at its moment, with the app closed too. */
     alarm: MessageVoice = voice,
+    journal: Journal = Journal(),
 ) {
     val reader = MessageReader(scope, slot, turn, voice)
-    val announcer = Announcer(turn, voice, calls, now)
-    val alarms = Announcer(turn, alarm, calls, now)
+    val announcer = Announcer(turn, voice, calls, journal, now)
+    val alarms = Announcer(turn, alarm, calls, journal, now)
 
     /** Stops reading and listening: the phone rings. */
     fun quiet() = turn.yield()

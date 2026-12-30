@@ -338,6 +338,9 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
        window, in the same browser task, and does it stay? Try Chrome and one other browser.
     4. In the car with the phone locked and away: all of 1 and 2 by voice, then by touch and by the knob alone. A press on a result reads it, and
        **Show all** has the whole text. There is no **Open**.
+24. **Record what happens.** Turn it on and use the assistant for ten minutes on the phone and in the car, with an app it operates. Touch that app while it works. Then
+    `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did itself counts as one. Say a made-up password and open a page to pay on:
+    neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the middle of a turn: the file ends there and can be read.
 
 ### Timers, reminders and lists
 

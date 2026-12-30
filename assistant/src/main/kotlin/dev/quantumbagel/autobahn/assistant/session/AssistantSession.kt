@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.Asker
 import dev.quantumbagel.autobahn.assistant.gate.Provenance
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -177,7 +178,8 @@ class AssistantSession(
     private val toolListeners = Listeners<ToolExecution>()
     private val onPhone = OnPhone(sharing)
     private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, onPhone, toolListeners::emit)
-    private val toolScope = ToolScope(registry, onPhone, gate::availability)
+    private val journal = metrics.journal
+    private val toolScope = ToolScope(registry, onPhone, gate::availability, journal)
     private val runner = dashboard?.let { WorkflowRunner(it, apps, permissions, registry, limits) }
     private val workflow = WorkflowConversation(
         workflows, dashboard, apps, runner,
@@ -187,6 +189,7 @@ class AssistantSession(
     private var conversation = 1L
     private var generation = 0L
     private var turns = 0L
+    private var requests = 0L
     private var current: Task? = null
 
     /** What runs outside a turn. New words don't end it, Stop and End do. */
@@ -262,6 +265,7 @@ class AssistantSession(
     }
 
     init {
+        nameConversation()
         mic?.voice = { settings.voice }
         mic?.onUtterance = { guesses ->
             if (mic.openedByQuestion && SpokenAnswer.leaves(guesses.first())) start(leaving = true) { UserInput.Speech(guesses.first()) }
@@ -277,6 +281,11 @@ class AssistantSession(
                 clearContext()
             } else lifecycleTools().forEach { it.onCancelled(CancelCause.PERMISSION_LOST) }
         }
+    }
+
+    /** In a recording a conversation has the name its edits have in `:core`, so that the two can be compared. */
+    private fun nameConversation() {
+        journal.conversation = "$sessionTag-c$conversation"
     }
 
     /** Unlike End (a new conversation), disposal also releases the host's policy subscriptions. */
@@ -324,6 +333,10 @@ class AssistantSession(
 
         /** It was cut short while a question waited. */
         var unanswered = false
+
+        /** For the journal: how many requests it took, and the calls that had not come to an end when it was cut short. */
+        var requests = 0
+        var atWork: List<String>? = null
     }
 
     private fun requestPrefix(conversation: Long, id: Long) = "$sessionTag-c$conversation-t$id"
@@ -396,9 +409,22 @@ class AssistantSession(
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
         task.leaving = leaving
+        val began = clock.nowMillis()
+        journal.note(Noted.YOU, task.turnId) {
+            mapOf(
+                "mode" to input.mode, "pressed" to (input as? UserInput.Pressed)?.action?.tool, "answers_question" to answersQuestion.takeIf { it },
+                "leaves_question" to leaving.takeIf { it }, "after_cut_short" to afterCutShort.takeIf { it }, "text" to input.text,
+            )
+        }
         val before = history.lastOrNull()
-        val outcome = runTask(task, ::runTurn)
+        val outcome = try {
+            runTask(task, ::runTurn)
+        } catch (e: Exception) {
+            if (e !is CancellationException) journal.failed("turn", e, task.turnId)
+            throw e
+        }
         lastOutcome = outcome
+        var said = ""
         // A turn ended by its own time bound is not replaced by anything: it must leave "thinking" like a failure.
         if (outcome.cancelCause == null || outcome.cancelCause == CancelCause.TIMEOUT) {
             val failure = outcome.failure
@@ -409,6 +435,7 @@ class AssistantSession(
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
                 else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.question}".trim() } ?: outcome.reply
             }
+            said = words
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
             mic?.reply(words, settings.voice, speak = input.mode == InputMode.SPEECH && !task.left, asks = asks(outcome, words))
@@ -416,8 +443,19 @@ class AssistantSession(
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
         }
+        noteEnd(task, outcome, said, clock.nowMillis() - began)
         turnFinished(outcome)
         return outcome
+    }
+
+    /** How the turn ended and why, and what the person got of it, which is nothing at all when both are empty. */
+    private fun noteEnd(task: Task, outcome: TurnOutcome, said: String, tookMs: Long) = journal.note(Noted.TURN, task.turnId) {
+        mapOf(
+            "status" to outcome.status, "cause" to outcome.cancelCause, "reply" to outcome.reply, "said" to said.takeIf { it != outcome.reply },
+            "clarification" to outcome.clarification?.question, "failure" to outcome.failure?.kind, "http_status" to outcome.failure?.httpStatus,
+            "during" to task.atWork.takeIf { outcome.cancelCause != null }, "calls" to outcome.executions.size, "requests" to task.requests,
+            "steps_in_apps" to outcome.executions.count { it.definition?.capability == ToolCapability.APP_CONTROL }, "took_ms" to tookMs,
+        )
     }
 
     /**
@@ -635,12 +673,14 @@ class AssistantSession(
     }
 
     private fun clearContext() {
+        if (history.isNotEmpty()) journal.note(Noted.FORGOTTEN)
         workflow.clear()
         history.clear()
         toolScope.clear()
         selectionContext.clear()
         pendingClarification = null
         conversation++
+        nameConversation()
     }
 
     /** The car link dropped: cancel outstanding work and release the microphone. */
@@ -701,6 +741,7 @@ class AssistantSession(
         if (task.cancelCause != null) return
         task.cancelCause = cause
         task.unanswered = task.errand.asked
+        task.atWork = task.openCalls.values.toList().ifEmpty { null }
         metrics.cancelled(cause)
         generation++
         current = null
@@ -738,6 +779,7 @@ class AssistantSession(
             },
         )
         if (local != null) {
+            journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "workflow") }
             task.workflowCommand = true
             metrics.count(Counter.LOCAL_TURNS)
             val status = if (local.status == TurnStatus.NOT_DONE && task.executions.any { it.changedState() }) {
@@ -821,7 +863,7 @@ class AssistantSession(
                     } else {
                         ++calls > limits.maxToolCallsPerTurn
                     }
-                    if (over) return bounded(task, reply, started)
+                    if (over) return bounded(task, reply, started, "calls")
                     val group = toolScope.answer(call)
                     if (group != null) {
                         metrics.count(Counter.TOOL_GROUPS_ASKED_FOR)
@@ -883,7 +925,7 @@ class AssistantSession(
                     return done(task, OnPhone.reply(task.executions, ""), started)
                 }
             }
-            return bounded(task, reply, started)
+            return bounded(task, reply, started, if (rounds < limits.maxToolRounds) "rounds in apps" else "rounds")
         } finally {
             closeOpenCalls(task, "cancelled")
         }
@@ -935,6 +977,7 @@ class AssistantSession(
             return finish(task, TurnStatus.NOT_DONE, "${LocalCommands.UNREACHABLE} ${plan.text}", started)
         }
         val steps = plan as LocalCommands.Plan.Steps
+        journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "phone", "model" to "out_of_reach", "steps" to steps.steps.map { it.tool }) }
         if (!asked) metrics.count(Counter.LOCAL_TURNS)
         val said = ArrayList<String>()
         for ((i, step) in steps.steps.withIndex()) {
@@ -1042,6 +1085,7 @@ class AssistantSession(
 
     /** [work] without the model, which reads what came of it with the next request. */
     private suspend fun onThePhone(task: Task, work: suspend () -> TurnOutcome): TurnOutcome {
+        journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "phone") }
         metrics.count(Counter.LOCAL_TURNS)
         // In the history before the call, so that a turn cut short in the middle of it is not done again by the model.
         val taken = ModelMessage.Assistant(
@@ -1083,7 +1127,8 @@ class AssistantSession(
         registry[call.name]?.capability == ToolCapability.APP_CONTROL
 
     /** A budget is used up: one last request, in which the model only answers, so the turn does not end in silence. */
-    private suspend fun bounded(task: Task, reply: StringBuilder, started: Long): TurnOutcome {
+    private suspend fun bounded(task: Task, reply: StringBuilder, started: Long, bound: String): TurnOutcome {
+        journal.note(Noted.ODD, task.turnId) { mapOf("counter" to Counter.TOOL_LOOP_BOUND_REACHED, "bound" to bound) }
         metrics.count(Counter.TOOL_LOOP_BOUND_REACHED)
         closeOpenCalls(task, "not run: the tool-call bound for one turn was reached")
         val last = ask(task, answerOnly = true)
@@ -1246,13 +1291,21 @@ class AssistantSession(
         )
         task.errand.given = lazy { Provenance(request, registry) }
         val streamReply = !Refusals.any(task.executions) && !task.requestsPage && task.executions.none { it.onPhone }
+        val number = ++requests
+        task.requests++
+        task.errand.request = number
+        journal.note(Noted.REQUEST, task.turnId, number) { mapOf("sent" to request) }
         val channel = Channel<ModelEvent?>(Channel.UNLIMITED)
         var open = true
         val started = clock.nowMillis()
+        var firstMs: Long? = null
+        var tokens: ModelUsage? = null
+        var detail: String? = null
         val sink = object : ModelSink {
             private var reported = false
             override fun usage(usage: ModelUsage) {
                 if (!reported) metrics.usage(usage)
+                tokens = usage
                 reported = true
             }
             override fun emit(event: ModelEvent) {
@@ -1262,59 +1315,81 @@ class AssistantSession(
         }
         val text = StringBuilder()
         val calls = ArrayList<ToolCallRequest>()
-        return coroutineScope {
-            val job = launch {
-                try {
-                    metrics.count(Counter.PROVIDER_REQUESTS)
-                    provider.respond(request, sink)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // A provider client that throws (a bad URL, a parser bug) must not escape the session and leave
-                    // Talk busy: the round ends as a typed internal failure. Only the class name is kept.
-                    if (open && isCurrent(task)) {
-                        channel.trySend(ModelEvent.Failure(FailureKind.INTERNAL, e.javaClass.simpleName))
-                    }
-                }
-                channel.trySend(null)
+        var noted = false
+        fun over(failure: TurnFailure?) {
+            noted = true
+            journal.note(Noted.ANSWER, task.turnId, number) {
+                mapOf(
+                    "status" to if (task.cancelCause != null) "cancelled" else if (failure == null) "ok" else "failed", "cause" to task.cancelCause,
+                    "failure" to failure?.kind, "http_status" to failure?.httpStatus, "detail" to detail, "text" to text.toString(), "calls" to calls.toList(),
+                    "first_ms" to firstMs, "took_ms" to clock.nowMillis() - started,
+                    "prompt_tokens" to tokens?.promptTokens, "completion_tokens" to tokens?.completionTokens, "cached_tokens" to tokens?.cachedTokens,
+                )
             }
-            val ended = withTimeoutOrNull(limits.providerTimeoutMs) {
-                var failure: TurnFailure? = null
-                var first = true
-                loop@ while (true) {
-                    val e = channel.receive()
-                    if (first && e != null) {
-                        metrics.record(Histogram.PROVIDER_FIRST_EVENT_MS, clock.nowMillis() - started)
-                        first = false
-                    }
-                    when (e) {
-                        null -> {
-                            // The provider returned without an end of turn or a failure: not an answer.
-                            failure = TurnFailure(FailureKind.INTERNAL)
-                            break@loop
-                        }
-
-                        is ModelEvent.TextDelta -> {
-                            if (text.isEmpty()) firstText(task)
-                            text.append(e.text)
-                            if (streamReply) replyText(e.text)
-                        }
-
-                        is ModelEvent.ToolCall -> calls += ToolCallRequest(e.id, e.name, e.argumentsJson, e.signature)
-                        ModelEvent.EndOfTurn -> break@loop
-                        is ModelEvent.Failure -> {
-                            failure = TurnFailure(e.kind, e.httpStatus)
-                            break@loop
+        }
+        return try {
+            coroutineScope {
+                val job = launch {
+                    try {
+                        metrics.count(Counter.PROVIDER_REQUESTS)
+                        provider.respond(request, sink)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A provider client that throws (a bad URL, a parser bug) must not escape the session and leave
+                        // Talk busy: the round ends as a typed internal failure. Only the class name is kept.
+                        journal.failed("model", e, task.turnId)
+                        if (open && isCurrent(task)) {
+                            channel.trySend(ModelEvent.Failure(FailureKind.INTERNAL, e.javaClass.simpleName))
                         }
                     }
+                    channel.trySend(null)
                 }
-                Ended(failure)
+                val ended = withTimeoutOrNull(limits.providerTimeoutMs) {
+                    var failure: TurnFailure? = null
+                    var first = true
+                    loop@ while (true) {
+                        val e = channel.receive()
+                        if (first && e != null) {
+                            firstMs = clock.nowMillis() - started
+                            metrics.record(Histogram.PROVIDER_FIRST_EVENT_MS, clock.nowMillis() - started)
+                            first = false
+                        }
+                        when (e) {
+                            null -> {
+                                // The provider returned without an end of turn or a failure: not an answer.
+                                failure = TurnFailure(FailureKind.INTERNAL)
+                                break@loop
+                            }
+
+                            is ModelEvent.TextDelta -> {
+                                if (text.isEmpty()) firstText(task)
+                                text.append(e.text)
+                                if (streamReply) replyText(e.text)
+                            }
+
+                            is ModelEvent.ToolCall -> calls += ToolCallRequest(e.id, e.name, e.argumentsJson, e.signature)
+                            ModelEvent.EndOfTurn -> break@loop
+                            is ModelEvent.Failure -> {
+                                detail = e.detail
+                                failure = TurnFailure(e.kind, e.httpStatus)
+                                break@loop
+                            }
+                        }
+                    }
+                    Ended(failure)
+                }
+                open = false
+                job.cancel()
+                metrics.record(Histogram.PROVIDER_ROUND_MS, clock.nowMillis() - started)
+                if (ended?.failure?.kind == FailureKind.RATE_LIMITED) metrics.count(Counter.PROVIDER_RATE_LIMITS)
+                val failure = if (ended == null) TurnFailure(FailureKind.TIMEOUT) else ended.failure
+                over(failure)
+                Response(text.toString(), calls, failure)
             }
-            open = false
-            job.cancel()
-            metrics.record(Histogram.PROVIDER_ROUND_MS, clock.nowMillis() - started)
-            if (ended?.failure?.kind == FailureKind.RATE_LIMITED) metrics.count(Counter.PROVIDER_RATE_LIMITS)
-            Response(text.toString(), calls, if (ended == null) TurnFailure(FailureKind.TIMEOUT) else ended.failure)
+        } finally {
+            // The turn was cut short.
+            if (!noted) over(null)
         }
     }
 

@@ -611,6 +611,7 @@ class ScriptedConfirmations(
 
 /** Records audio calls; [captureOpen] is the truth the stranded-microphone tests check. */
 class FakeAudio : AudioPort {
+    override val way get() = "phone, on_device"
     var captureOpen = false
         private set
     var speaking = false

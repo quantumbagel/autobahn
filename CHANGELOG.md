@@ -71,6 +71,8 @@ Nothing has been released yet. The first version will be 0.1.0.
 - **"Where did I park?"** Turn on **Remember where I parked** in Settings, Car display. Only the last spot is kept, only on your phone.
 - **You choose which private data your AI service gets.** Settings, Assistant, Private data has a switch for each kind and names the service. Turn one off, and
   Autobahn tells and shows you the answer itself. "Take me to the second one" still works. Today that is places and your route, where you are, and what plays.
+- **Record what happens.** If the assistant gets something wrong, turn this on in Settings, Assistant and try again. Autobahn then writes down each step on your phone, and you can share or delete it there. It is
+  off by default, because it keeps what you say and see. It never keeps sound, your keys or a page to pay on.
 - Login codes in messages and on app screens are taken out before anything goes to your AI service.
 - If your key is for Google's Gemini, Autobahn says what Google does with your data on its free tier.
 - Ask for something that is off, such as web search, and the assistant tells you in your language where to turn it on.

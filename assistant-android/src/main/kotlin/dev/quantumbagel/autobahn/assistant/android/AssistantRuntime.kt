@@ -75,6 +75,9 @@ import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
@@ -98,6 +101,7 @@ import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
+import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import dev.quantumbagel.autobahn.assistant.rail.RailCommands
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.tools.AutomationHost
@@ -242,6 +246,8 @@ class AssistantDeps(
     val needs: List<CarNeed> = emptyList(),
     /** The host's version. The weather services are told which app asks. */
     val version: String = "dev",
+    /** Hears what happens, step by step, while the person records it. The host tells it of what comes by itself: timers, automations. */
+    val journal: Journal = Journal(),
 ) {
     init {
         val clash = extraTools.map { it.name }.filter { it in BuiltInToolNames.ALL }
@@ -352,6 +358,12 @@ interface AssistantPlatform {
     fun screens(): SystemScreens
 
     fun http(): HttpPort
+
+    /** Where recordings go; null: there are none. [facts] is what each one says first. Makes nothing until something is written. */
+    fun recordings(facts: () -> Map<String, Any?>): JournalFiles? = null
+
+    /** The app's version and the phone, for the first line of a recording. */
+    fun about(): Map<String, Any?> = emptyMap()
 
     /** Fetches web pages for the person. A platform that doesn't say has no web. */
     fun pages(): PageFetcher = PageFetcher { throw java.net.UnknownHostException() }
@@ -472,6 +484,9 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     /** The Talk surface's state, on or off. */
     val talk: StateFlow<TalkUiState> = talkFlow.asStateFlow()
 
+    private val journal = deps.journal
+    private val recordings: JournalFiles? = platform.recordings(::facts)
+
     val settingsController = SettingsController(
         store = store,
         vaults = vaults,
@@ -496,6 +511,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         metrics = ::metrics,
         privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
         moreNeeds = deps.needs,
+        recordings = recordings,
     )
 
     val settings: StateFlow<AssistantSettingsUiState> get() = settingsController.state
@@ -516,6 +532,10 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         confined {
             apply(store.state.value)
             if (store.dropOldKeys(platform::removeOldKey)) settingsController.refresh()
+        }
+        recordings?.let { files ->
+            // It ends by itself, and the page says why.
+            this.scope.launch { files.problem.collect { if (it != null) settingsController.onIntent(SettingsIntent.SetRecording(false)) else settingsController.refresh() } }
         }
     }
 
@@ -565,7 +585,44 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         }
     }
 
+    /** What the settings are, without a key and without a word that somebody typed there. */
+    private fun told(s: AssistantSettings) = mapOf(
+        "enabled" to s.enabled, "service" to host(s.provider.endpoint), "model" to s.provider.model, "effort" to reasoningEffort(s.provider.model),
+        "streaming" to s.provider.streaming, "answers" to s.provider.verbosity, "voice" to s.provider.voice, "speech_language" to s.speechLanguage,
+        "web_search" to s.webMode, "places_search" to s.placesMode, "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
+        "stays_on_phone" to s.onPhone, "media_access" to s.mediaAccessOptIn, "assisted_control" to s.assistedControlOptIn, "talk_sounds" to s.sounds,
+        "listens_after_questions" to s.listenAfterQuestions, "apps" to s.grants, "apps_taken_back" to s.withdrawn,
+    )
+
+    private fun host(address: String) = runCatching { java.net.URI(address.trim()).host }.getOrNull()
+
+    /** The first line of a recording. Read on the thread that writes it. */
+    private fun facts(): Map<String, Any?> {
+        val access = settingsController.state.value
+        return platform.about() + mapOf(
+            "display" to (deps.display() ?: "your phone"), "car_audio" to deps.useCarAudio(), "language" to Locale.getDefault().toLanguageTag(),
+            "settings" to told(store.state.value), "provider_key" to vaults.getValue(CredentialField.PROVIDER_KEY).isConfigured,
+            "access" to access.needs.associate { it.need.id to it.step }, "restricted_settings_likely" to access.restrictedSettingsLikely,
+            "offline" to platform.offline(),
+        )
+    }
+
+    /** Starts or ends the recording as the person chose, and notes what else they changed. */
+    private fun record(s: AssistantSettings, old: AssistantSettings) {
+        val files = recordings ?: return
+        if (journal.on && s != old) journal.note(Noted.SETTINGS) { told(s) }
+        if (s.record == journal.on) return
+        if (s.record) {
+            files.again()
+            files.follow(journal)
+        }
+        journal.to(files.takeIf { s.record })
+    }
+
     private fun talkIntent(intent: TalkIntent) {
+        journal.note(Noted.PRESSED) {
+            mapOf("control" to intent.javaClass.simpleName.lowercase(), "approved" to (intent as? TalkIntent.Answer)?.approved, "display" to (deps.display() ?: "your phone"))
+        }
         val l = live
         if (l == null) {
             // Talk, Stop and End do nothing while off; the surface shows why. Closing it leaves no notice behind.
@@ -591,6 +648,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
 
     /** The car link dropped / came back. Reconnect reopens nothing. */
     fun onDisconnect() = confined {
+        journal.note(Noted.PRESSED) { mapOf("control" to "car_disconnected") }
         settingsController.cancelProbe()
         live?.session?.onDisconnect()
     }
@@ -600,11 +658,15 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
      * own screen): a pending or open capture is released; the turn and the conversation stay. Nothing reopens it.
      */
     fun onTalkHidden() = confined {
+        journal.note(Noted.PRESSED) { mapOf("control" to "talk_went_off_screen") }
         live?.talk?.hidden()
         live?.session?.releaseCapture()
     }
 
-    fun onReconnect() = confined { live?.session?.onReconnect() }
+    fun onReconnect() = confined {
+        journal.note(Noted.PRESSED) { mapOf("control" to "car_reconnected") }
+        live?.session?.onReconnect()
+    }
 
     /** A phone call, the driving policy or a setting forbids the microphone now. */
     fun setMicMutedByPolicy(muted: Boolean) = confined {
@@ -618,13 +680,24 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     }
 
     /** A tap on a pane by the person (also manual takeover of anything automated there). */
-    fun onPaneTapped(pane: PaneId) = confined { live?.session?.tapPane(pane) }
+    fun onPaneTapped(pane: PaneId) = confined {
+        touched(pane, "window_chosen")
+        live?.session?.tapPane(pane)
+    }
+
+    /** Autobahn's own window saw it, so it was a finger, a mouse or the car's knob, and nothing the app did by itself. */
+    private fun touched(pane: PaneId, signal: String) = journal.note(Noted.TOUCH) {
+        mapOf("by" to "autobahns_window", "signal" to signal, "window" to pane.value, "counts" to true, "display" to deps.display())
+    }
 
     /**
      * The person touched, scrolled or typed in an app pane without choosing it: automated control bound to [pane] stops,
      * and the selection stays exactly as it was. Use [onPaneTapped] for a tap that selects the pane.
      */
-    fun onManualTakeover(pane: PaneId) = confined { live?.session?.manualTakeover(pane) }
+    fun onManualTakeover(pane: PaneId) = confined {
+        touched(pane, "pointer_down")
+        live?.session?.manualTakeover(pane)
+    }
 
     /**
      * The next request may come from another display. [switch] decides that in turn with the intents, so that a Stop sent just
@@ -661,6 +734,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private fun apply(s: AssistantSettings) {
         val old = applied
         applied = s
+        record(s, old)
         val taskChanged = s.provider.endpoint != old.provider.endpoint || s.provider.model != old.provider.model
         // Do not carry chat history or a pending action to a newly selected endpoint.
         if (taskChanged) live?.talk?.onIntent(TalkIntent.End)
@@ -786,6 +860,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 if (pane != null) sessionRef?.manualTakeover(pane)
             },
             watch = platform::watchAccessibility,
+            journal = journal,
         )
         platform.listenAccessibility { event -> confinedPoster.post { control.onEvent(event) } }
         val catalog = AndroidAppCatalog(
@@ -818,7 +893,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             weather = weather,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).
-        val metrics = AssistantMetrics()
+        val metrics = AssistantMetrics(journal)
         val standard =
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,

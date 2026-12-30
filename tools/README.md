@@ -19,7 +19,7 @@ It stops at the first failure. It **does not** run device tests.
 | [secret-scan.py](secret-scan.py) | `--all` scans tracked and non-ignored untracked files; `--staged` checks the proposed commit. Review [exceptions](secret-scan-allowlist.txt) rather than exempting real secrets. |
 
 The API and secret scanners support `--self-test`. Standalone tests: `python3 -B tools/test_headunit.py`,
-`python3 -B tools/test_ui.py`, `python3 -B tools/test_voice.py` and `python3 -B tools/test_release.py`.
+`python3 -B tools/test_ui.py`, `python3 -B tools/test_voice.py`, `python3 -B tools/test_assistant_log.py` and `python3 -B tools/test_release.py`.
 
 ## Working with a device
 
@@ -30,6 +30,7 @@ The API and secret scanners support `--self-test`. Standalone tests: `python3 -B
   `--serial emulator-5554` to attach to a disposable emulator. Attach leaves the APK and app data there.
 - [voice.py](voice.py) says a list of requests to the debug build through the simulated car, with a synthetic voice and nobody
   speaking, and records what came of each. See [Requests by voice](#requests-by-voice).
+- [assistant_log.py](assistant_log.py) fetches and prints what the assistant recorded on a debug build. See [Reading a recording](#reading-a-recording).
 - For instrumented tests, read the **header** of [check.sh](check.sh) before installing anything. It lists the APKs,
   suite order, companion state and device precautions. Some steps clear app data. Use the documented `am instrument`
   commands, not `connectedDebugAndroidTest`, which removes the test package and its result files.
@@ -58,9 +59,28 @@ which also listens through the car while one is connected. `fresh` starts a new 
 - The output holds what was said and shown. Keep it in `.scratch/`; only numbers and judgments belong in the evidence.
 - It changes the assistant's settings: address, model, search, assisted control and music access. Save `shared_prefs/autobahn_assistant.xml` first if they matter.
 - `--search FILE` answers web searches from a JSON list of made-up results.
+- `--record` turns on **Record what happens**, so that [the recording](#reading-a-recording) says why a turn went as it did.
 
 Times count from the last word: `tone` is the sound that says it has heard you, `sound` the first of the reply or question, `effect` the last change.
 `held_ms` is what the forwarder waited, which is in all of them.
+
+## Reading a recording
+
+```sh
+python3 tools/assistant_log.py record on   # or Settings, Assistant, Record what happens
+python3 tools/assistant_log.py pull
+python3 tools/assistant_log.py list
+python3 tools/assistant_log.py show        # the newest, or a part of its name; --full for everything
+python3 tools/assistant_log.py delete      # on this computer; --device: on the device
+```
+
+`show` prints one line for each step with its time: what was heard and said, the model's requests and answers, questions with their answers, app screens with the words that came (`+`) and
+went (`−`), touches and whether they counted. `⏳` marks waits over two seconds within a turn. The summary counts the turns by how they ended and lists failures, screens it came back to,
+empty replies and what wasn't set up.
+
+- `pull` and `delete --device` use `run-as`, so they need a debug build and USB debugging. `record` writes `files/setup.json` as `voice.py` does and changes no other setting.
+- Recordings hold [what somebody said and saw](../docs/PRIVACY_AND_SECURITY.md#recordings-of-the-assistant). They go to `.scratch/assistant-log/`, which only you can open and Git ignores.
+  Don't commit one. `testdata/assistant-log.jsonl` is made up: `JournalTest` writes its source to `assistant/build/reports/journal/`.
 
 ## Recording journeys
 

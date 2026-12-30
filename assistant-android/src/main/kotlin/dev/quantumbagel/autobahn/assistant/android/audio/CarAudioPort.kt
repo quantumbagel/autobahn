@@ -411,6 +411,7 @@ class RoutedAudioPort(
 
     override val problem: StateFlow<AudioProblem?> get() = active.problem
     override val recognition: RecognitionMode get() = active.recognition
+    override val way: String get() = "${if (active === phone) "phone" else "car"}, ${recognition.name.lowercase()}"
     override val captureClosed: Boolean get() = phone.captureClosed && active.captureClosed
 
     override fun requestPermission() {

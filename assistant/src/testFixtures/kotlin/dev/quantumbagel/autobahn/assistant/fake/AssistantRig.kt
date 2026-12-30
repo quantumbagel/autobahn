@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
@@ -301,7 +302,7 @@ class AssistantRig(
         { engine }, signals, executor, place = { actionPlace },
         editorOpenNow = { ruleEditor != null }, showInEditor = { ruleEditor?.invoke(it) },
     ) { units }
-    val metrics = AssistantMetrics()
+    val metrics = AssistantMetrics(Journal(now, now))
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(

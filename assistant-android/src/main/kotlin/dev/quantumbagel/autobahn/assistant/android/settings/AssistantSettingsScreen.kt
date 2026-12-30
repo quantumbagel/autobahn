@@ -88,7 +88,7 @@ import java.util.Locale
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
  * The main page lists what a person wants, in this order: the switch, Ready for the car, Voice, Provider, Search, Memory, When to ask, Private data, App
- * permissions, Media access, Assisted control, Privacy. Each page says what is sent where once, at the control it
+ * permissions, Media access, Assisted control, Record what happens, Privacy. Each page says what is sent where once, at the control it
  * concerns; the Privacy page has the long form.
  */
 @Composable
@@ -120,6 +120,7 @@ fun AssistantSettingsScreen(
             SettingsPage.MEDIA -> R.string.assistant_settings_media
             SettingsPage.ASSISTED_CONTROL -> R.string.assistant_settings_assisted
             SettingsPage.MEMORY -> R.string.assistant_settings_memory
+            SettingsPage.RECORDING -> R.string.assistant_recording_title
             SettingsPage.PRIVACY -> R.string.assistant_settings_privacy
         },
     )
@@ -143,6 +144,7 @@ fun AssistantSettingsScreen(
             SettingsPage.MEDIA -> MediaPage(state, onIntent)
             SettingsPage.ASSISTED_CONTROL -> AssistedPage(state, onIntent)
             SettingsPage.MEMORY -> MemoryPage(state, onIntent)
+            SettingsPage.RECORDING -> RecordingPage(state, onIntent)
             SettingsPage.PRIVACY -> PrivacyPage()
         }
     }
@@ -151,7 +153,7 @@ fun AssistantSettingsScreen(
 /** The order of the main page's rows: what a person looks for first comes first. */
 val SETTINGS_ORDER: List<SettingsPage> = listOf(
     SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.MEMORY, SettingsPage.ASKING, SettingsPage.SHARING,
-    SettingsPage.APPS, SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.PRIVACY,
+    SettingsPage.APPS, SettingsPage.MEDIA, SettingsPage.ASSISTED_CONTROL, SettingsPage.RECORDING, SettingsPage.PRIVACY,
 )
 
 @Composable
@@ -561,6 +563,8 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
 
         SettingsPage.ASSISTED_CONTROL ->
             accessRow(stringResource(R.string.assistant_settings_assisted), s.assistedControlOptIn, state.assistedControl)
+
+        SettingsPage.RECORDING -> PageRow(stringResource(R.string.assistant_recording_title), recordingSummary(state), warning = state.recordingProblem != null)
 
         SettingsPage.PRIVACY ->
             PageRow(stringResource(R.string.assistant_settings_privacy), stringResource(R.string.assistant_settings_privacy_detail))
@@ -1072,7 +1076,7 @@ private fun PrivacyPage() {
         R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media,
     )
     PrivacyGroup(
-        R.string.assistant_ui_privacy_phone, R.string.assistant_workflows_local, R.string.assistant_privacy_never,
+        R.string.assistant_ui_privacy_phone, R.string.assistant_workflows_local, R.string.assistant_recording_privacy, R.string.assistant_privacy_never,
     )
 }
 

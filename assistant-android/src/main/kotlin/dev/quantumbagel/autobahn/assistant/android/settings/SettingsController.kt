@@ -2,6 +2,9 @@
 package dev.quantumbagel.autobahn.assistant.android.settings
 
 import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
+import dev.quantumbagel.autobahn.assistant.android.journal.Recording
+import dev.quantumbagel.autobahn.assistant.android.journal.RecordingProblem
+import dev.quantumbagel.autobahn.assistant.android.journal.Recordings
 import dev.quantumbagel.autobahn.assistant.android.ports.AppCapabilities
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
@@ -37,7 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, READY, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, READY, PROVIDER, VOICE, ASKING, SHARING, APPS, SEARCH, MEDIA, ASSISTED_CONTROL, MEMORY, RECORDING, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -129,6 +132,10 @@ data class AssistantSettingsUiState(
     val forgetAllFailed: Boolean = false,
     /** Read only for the Provider page; null on every other, and while no session runs. */
     val usage: SessionUsage? = null,
+    /** Newest first. Read only for the Recording page; empty on every other. */
+    val recordings: List<Recording> = emptyList(),
+    /** Why the recording ended by itself. */
+    val recordingProblem: RecordingProblem? = null,
     val taskAddressBlocked: Boolean = false,
     val modelRevision: Long = 0,
 ) {
@@ -207,6 +214,12 @@ sealed interface SettingsIntent {
     /** Whether results of this kind go to the provider. */
     data class SetSharing(val kind: PrivateData, val on: Boolean) : SettingsIntent
 
+    data class SetRecording(val on: Boolean) : SettingsIntent
+
+    data object DeleteRecordings : SettingsIntent
+
+    data class ShareRecording(val id: String) : SettingsIntent
+
     data object RefreshApps : SettingsIntent
 
     /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
@@ -276,6 +289,7 @@ class SettingsController(
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
     moreNeeds: List<CarNeed> = emptyList(),
+    private val recordings: Recordings? = null,
 ) {
     private val needs = CarNeeds(ownNeeds(access, screens, ::onIntent) + moreNeeds, access::permitted)
     private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
@@ -450,6 +464,9 @@ class SettingsController(
             is SettingsIntent.SetAsking -> change { it.copy(asking = it.asking.with(intent.topic, intent.asking)) }
             is SettingsIntent.SetAskingPreset -> change { it.copy(asking = it.asking.with(intent.preset)) }
             is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
+            is SettingsIntent.SetRecording -> change { it.copy(record = intent.on) }
+            SettingsIntent.DeleteRecordings -> recordings?.deleteAll { scope.launch { refresh() } }
+            is SettingsIntent.ShareRecording -> recordings?.share(intent.id)
             SettingsIntent.RefreshApps -> refreshApps()
             SettingsIntent.Refresh -> {
                 needs.returned()
@@ -672,6 +689,8 @@ class SettingsController(
             workflows = kept.getOrDefault(emptyList()),
             workflowsUnreadable = kept.isFailure,
             usage = usage(s.page),
+            recordings = if (s.page == SettingsPage.RECORDING) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
+            recordingProblem = recordings?.problem?.value,
         )
     }
 }

@@ -75,6 +75,9 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
         val text = file.takeIf { it.isFile }?.readText() ?: return false
         file.delete()
         val given = Json.parseToJsonElement(text).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        // Recording changes nothing else, so that it can be turned on for somebody who tests with settings of their own.
+        given["record"]?.let { app.assistant.runtime.onSettingsIntent(SettingsIntent.SetRecording(it == "on")) }
+        if (given.keys == setOf("record")) return true
         val intents = listOfNotNull(
             given["endpoint"]?.let { SettingsIntent.SetEndpoint(EndpointField.PROVIDER, it) },
             given["model"]?.let { SettingsIntent.SetModel(it) },

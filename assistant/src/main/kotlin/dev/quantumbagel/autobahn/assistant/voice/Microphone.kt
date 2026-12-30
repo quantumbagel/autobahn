@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.voice
 
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
@@ -76,6 +77,9 @@ sealed interface AudioEvent {
  * [Microphone.onAudio] on the session's dispatcher.
  */
 interface AudioPort {
+    /** Whose microphone and speaker it uses now, and what recognizes the words, for the journal. */
+    val way: String get() = ""
+
     /** Asks for the microphone permission (on the phone's screen); the answer arrives as an event. */
     fun requestPermission()
 
@@ -172,6 +176,9 @@ class Microphone(
 
     /** The state after a capture ends without words, or with an answer. */
     private val resting: MicState get() = if (answering) MicState.THINKING else MicState.OFF
+
+    /** What the recognizer took the words for as they came, and when, for the journal. Empty while that is off. */
+    private val partials = ArrayList<Map<String, Any?>>()
 
     /**
      * Whether capture may open now: the host's Talk surface, which shows this machine's [state], is open and on screen.
@@ -278,6 +285,7 @@ class Microphone(
         asking = true
         asked = text
         heard = 0
+        noteSpeaking("question", text)
         audio.speak(text, voice)
     }
 
@@ -301,6 +309,7 @@ class Microphone(
     }
 
     fun onAudio(event: AudioEvent) {
+        note(event)
         when (event) {
             AudioEvent.PermissionGranted -> if (state.value == MicState.REQUESTING) {
                 if (captureAllowed()) {
@@ -350,7 +359,7 @@ class Microphone(
                 val listens = listensFor(reply ?: asked)
                 speaking = false
                 asking = false
-                replyOver()
+                replyOver("the_sound_ended")
                 if (listens) {
                     openings++
                     answering = forWork
@@ -366,6 +375,40 @@ class Microphone(
             }
         }
     }
+
+    private fun note(event: AudioEvent) {
+        val journal = metrics.journal
+        if (!journal.on) return
+        val at = clock.nowMillis() - talkAtMs
+        when (event) {
+            is AudioEvent.Hearing -> if (capturing(state.value)) partials += mapOf("at_ms" to at, "words" to event.words)
+            is AudioEvent.SpeechEnded -> if (capturing(state.value)) heardOver(event.transcript, event.others)
+            is AudioEvent.Heard -> (reply ?: asked)?.let { said ->
+                val upTo = event.upTo.coerceIn(heard, said.length)
+                journal.note(Noted.SAID) { mapOf("heard" to upTo, "of" to said.length, "text" to said.substring(heard, upTo).trim()) }
+            }
+
+            is AudioEvent.CaptureError -> journal.note(Noted.MIC) { mapOf("state" to state.value, "way" to audio.way, "problem" to event.reason) }
+            AudioEvent.PermissionDenied, AudioEvent.PermissionLost ->
+                journal.note(Noted.MIC) { mapOf("state" to state.value, "way" to audio.way, "problem" to "no permission for the microphone") }
+
+            else -> Unit
+        }
+    }
+
+    /** One line for the whole utterance: what its words are about can show in the last one only. Null [words]: it was broken off. */
+    private fun heardOver(words: String?, others: List<String> = emptyList()) {
+        metrics.journal.note(Noted.HEARD) {
+            mapOf(
+                "way" to audio.way, "mode" to if (answering) "answer" else "request", "words" to words, "others" to others.ifEmpty { null },
+                "broken_off" to (words == null).takeIf { it }, "partials" to partials.toList().ifEmpty { null }, "took_ms" to clock.nowMillis() - talkAtMs,
+            )
+        }
+        partials.clear()
+    }
+
+    /** [how]: a reply, a question, a word that fills the wait, or only shown. */
+    private fun noteSpeaking(how: String, text: String) = metrics.journal.note(Noted.SPEAKS) { mapOf("how" to how, "way" to audio.way, "text" to text) }
 
     /** A typed turn or the session started thinking about something. Capture is not touched. */
     fun thinking() {
@@ -388,8 +431,10 @@ class Microphone(
             speaking = true
             reply = text
             heard = 0
+            noteSpeaking("reply", text)
             audio.speak(text, voice)
         } else {
+            if (text.isNotBlank()) noteSpeaking("only_shown", text)
             move(MicState.OFF)
         }
     }
@@ -437,6 +482,10 @@ class Microphone(
             heard >= question.trimEnd().length && listensAfterQuestions() && captureAllowed()
 
     private fun move(to: MicState) {
+        val was = mutable.value
+        if (to != was) metrics.journal.note(Noted.MIC) {
+            mapOf("state" to to, "was" to was, "way" to audio.way, "by_question" to openedByQuestion.takeIf { it && to == MicState.REQUESTING })
+        }
         mutable.value = to
         patience?.cancel()
         patience = if (to == MicState.LISTENING && openedByQuestion) scope?.launch {
@@ -463,7 +512,9 @@ class Microphone(
         }
         while (audio.fillsWaits) {
             filling = true
-            audio.speak(if (long.value && !wordSaid) TAKES_LONG else STILL_WORKING, voice())
+            val word = if (long.value && !wordSaid) TAKES_LONG else STILL_WORKING
+            noteSpeaking("filler", word)
+            audio.speak(word, voice())
             wordSaid = true
             delay(WORD_EVERY_MS)
         }
@@ -499,6 +550,7 @@ class Microphone(
     private fun release(to: MicState) {
         // A request still waiting for its permission answer is abandoned too, so the port drops that answer.
         val requested = state.value == MicState.REQUESTING
+        if (partials.isNotEmpty()) heardOver(null)
         guarded { closeCapture(abandonRequest = requested) }
         guarded { stopSpeaking() }
         guarded { endCompany() }
@@ -531,12 +583,14 @@ class Microphone(
             try {
                 audio.stopSpeaking()
             } finally {
-                replyOver()
+                replyOver("stopped")
             }
         }
     }
 
-    private fun replyOver() {
+    /** [why] is for the journal, where not all of it was heard. */
+    private fun replyOver(why: String) {
+        (reply ?: asked)?.let { if (heard < it.trimEnd().length) metrics.journal.note(Noted.CUT) { mapOf("how" to if (reply != null) "reply" else "question", "why" to why, "heard" to heard, "of" to it.length) } }
         asked = null
         val said = reply ?: return
         reply = null

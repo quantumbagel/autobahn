@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.banners
 
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -30,6 +32,7 @@ internal class Announcer(
     private val voice: MessageVoice,
     /** The phone rings, or a call goes on. */
     private val calls: Flow<Boolean>,
+    private val journal: Journal = Journal(),
     /** Milliseconds that never go back. */
     private val now: () -> Long,
 ) {
@@ -38,6 +41,16 @@ internal class Announcer(
      * can show it instead. Cancelling it silences it.
      */
     suspend fun say(text: String, urgency: Urgency, sound: TalkSound = TalkSound.NOTICE): Spoken {
+        val from = now()
+        var end: Spoken? = null
+        try {
+            return said(text, urgency, sound).also { end = it }
+        } finally {
+            journal.note(Noted.BY_ITSELF) { mapOf("kind" to "announcement", "text" to text, "status" to (end ?: "cancelled"), "urgency" to urgency, "took_ms" to now() - from) }
+        }
+    }
+
+    private suspend fun said(text: String, urgency: Urgency, sound: TalkSound): Spoken {
         val until = now() + urgency.patienceMs
         var pause = FIRST_PAUSE_MS
         while (true) {

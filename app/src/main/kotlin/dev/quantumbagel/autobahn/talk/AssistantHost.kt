@@ -27,6 +27,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
+import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
@@ -203,6 +204,8 @@ class AssistantHost(
     private val day: (() -> Day)? = null,
     /** Shows a web page in a browser window on the phone; null where there is no such window. */
     private val openPage: (suspend (String) -> PageOpening)? = null,
+    /** Hears what happens while the person records it. */
+    private val journal: Journal = Journal(),
 ) {
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
@@ -331,7 +334,7 @@ class AssistantHost(
             carConnected = { controller.carEditor != null && car.value.phase != CarLinkPhase.NONE },
             awaitCar = car::awaitOpened, words = displayWords,
         ),
-        automationPorts, automationText,
+        automationPorts, automationText, journal,
     )
 
     // An unreadable ledger is kept aside (never deleted) and the loss recorded: every rule then waits one cooldown.
@@ -451,6 +454,7 @@ class AssistantHost(
             autobahn = own,
             needs = needs,
             version = version,
+            journal = journal,
         ),
     )
 

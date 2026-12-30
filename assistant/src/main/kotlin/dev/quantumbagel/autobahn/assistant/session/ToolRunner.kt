@@ -8,7 +8,9 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
+import dev.quantumbagel.autobahn.assistant.dashboard.context
 import dev.quantumbagel.autobahn.assistant.gate.Provenance
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.canonical
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -83,6 +85,9 @@ internal class Errand(
 
     /** What the model had been given when it chose the calls that come now. */
     var given: Lazy<Provenance>? = null
+
+    /** The request to the model that wants the calls that come now, for the journal. */
+    var request: Long? = null
 
     /** The changes that were made, by tool and arguments. */
     val done = HashSet<String>()
@@ -211,14 +216,37 @@ internal class ToolRunner(
     private val onExecution: (ToolExecution) -> Unit,
 ) {
     private var results = 0L
+    private val journal get() = metrics.journal
 
     suspend fun run(errand: Errand, by: Asker, call: ToolCallRequest): ToolExecution {
-        val execution = quietly(errand, by, call)
+        val execution = noted(errand, by, call) { quietly(errand, by, call) }
         if (by != Asker.WORKFLOW) errand.recorder.after(execution, screenFor(execution.definition))
         errand.executions += execution
         onExecution(execution)
         return execution
     }
+
+    /** [work], with what came before and after it for the journal. */
+    private suspend fun noted(errand: Errand, by: Asker, call: ToolCallRequest, work: suspend () -> ToolExecution): ToolExecution {
+        if (!journal.on) return work()
+        val started = clock.nowMillis()
+        val before = desk()
+        journal.note(Noted.CALL, errand.id, errand.request, call.id) { mapOf("tool" to call.name, "by" to by, "args" to call.argumentsJson) }
+        fun over(fields: Map<String, Any?>) {
+            val after = desk()
+            if (after != before) journal.note(Noted.DESK, errand.id, errand.request, call.id) { mapOf("tool" to call.name, "before" to before, "after" to after) }
+            journal.note(Noted.RESULT, errand.id, errand.request, call.id) { mapOf("tool" to call.name, "took_ms" to clock.nowMillis() - started) + fields }
+        }
+        return try {
+            work().also { over(mapOf("status" to it.result.status, "stage" to it.blockedAt, "unanswered" to it.unanswered.takeIf { u -> u }, "on_phone" to it.onPhone.takeIf { p -> p }, "result" to it.result)) }
+        } catch (e: CancellationException) {
+            over(mapOf("status" to ResultStatus.CANCELLED, "message" to e.message, "committed" to errand.committed[call.id]?.second))
+            throw e
+        }
+    }
+
+    /** The windows as the model is told of them; null when they can't be told now. */
+    private fun desk() = runCatching { dashboard?.context() }.getOrNull()
 
     /** The layout, for a tool that changes it or works in it. */
     private fun screenFor(tool: Tool?): ScreenView? =
@@ -357,7 +385,15 @@ internal class ToolRunner(
         val leaving = out?.of(args).orEmpty()
         val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
         // Any check may ask the person something: to allow an app, or to confirm.
-        when (val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by) }) {
+        val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by) }
+        journal.note(Noted.GATE, errand.id, errand.request, call.callId) {
+            val no = verdict as? GateVerdict.Blocked
+            mapOf(
+                "tool" to tool.name, "status" to (no?.status ?: "pass"), "stage" to no?.stage, "reason" to no?.reason, "app" to assessment.app,
+                "kind" to assessment.consequence?.kind, "strangers" to call.read.ifEmpty { null },
+            )
+        }
+        when (verdict) {
             is GateVerdict.Blocked -> return args to call.ended(
                 verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage, unanswered = verdict.unanswered,
             )
@@ -384,6 +420,7 @@ internal class ToolRunner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            journal.failed(tool.name, e, call.errand.id, call.callId)
             return call.plain(ResultStatus.ERROR, "That didn't work. Nothing was done.")
         }
         return if (done == null) call.plain(ResultStatus.ERROR, "That took too long. Nothing was done.") else early
@@ -413,6 +450,7 @@ internal class ToolRunner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            journal.failed(tool.name, e, errand.id, call.callId)
             call.plain(ResultStatus.ERROR, "That didn't work. Nothing more was done.")
         }
         if (!errand.isCurrent()) throw CancellationException("the task ended while the tool ran")

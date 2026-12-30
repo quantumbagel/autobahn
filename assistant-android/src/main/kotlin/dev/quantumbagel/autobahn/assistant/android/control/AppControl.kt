@@ -3,6 +3,8 @@ package dev.quantumbagel.autobahn.assistant.android.control
 
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
+import dev.quantumbagel.autobahn.assistant.journal.Journal
+import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
@@ -252,6 +254,7 @@ class AssistedAppControl(
     private val onTakeover: (String) -> Unit = {},
     /** Where the person's allowed packages go: the service's event filter (through the hub in the app). */
     private val watch: (Set<String>) -> Unit = { host()?.restrictEventsTo(it) },
+    private val journal: Journal = Journal(),
 ) : AppControlPort {
     /**
      * A node as it was read: the window it is in, its child-index path there, and what it looked like. [empty]: a text field
@@ -580,13 +583,25 @@ class AssistedAppControl(
         if (!grants.controlGranted(pkg)) return
         val active = inspected?.takeIf { it.packageName == pkg }
         if (active != null) changes.value++
-        if (event.signal == null || !event.signal.byFinger || causedHere(pkg, event.signal)) return
-        // The same app can be open on the phone and in a window. A touch in the other one takes nothing over here.
+        if (event.signal == null) return
+        val sinceOwn = lastOwn?.takeIf { it.packageName == pkg }?.let { clock.nowMillis() - it.at }
         val display = event.windowId?.let { host()?.displayOf(it) } ?: active?.displayId
-        if (active != null && display != active.displayId) return
+        fun noted(counts: Boolean, why: String) {
+            if (active != null) journal.note(Noted.TOUCH) {
+                mapOf(
+                    "by" to "accessibility", "signal" to event.signal, "package" to pkg, "counts" to counts, "why" to why, "since_own_ms" to sinceOwn,
+                    "window" to event.windowId, "display" to display,
+                )
+            }
+        }
+        if (!event.signal.byFinger) return noted(false, "apps_do_that_by_themselves")
+        if (causedHere(pkg, event.signal)) return noted(false, "autobahn_did_it")
+        // The same app can be open on the phone and in a window. A touch in the other one takes nothing over here.
+        if (active != null && display != active.displayId) return noted(false, "another_display")
         // Every finger and every press of the knob in a window of Autobahn's goes through Autobahn, which reports it itself. So what is
         // clicked there by anything else is the app's own doing, or Autobahn's.
-        if (display != null && display != PHONE_DISPLAY) return
+        if (display != null && display != PHONE_DISPLAY) return noted(false, "autobahn_would_have_seen_the_finger")
+        noted(true, "nothing_of_autobahns_explains_it")
         // Any later step needs a fresh token, so an inspected screen is never acted on after the person touched it.
         epochs[pkg] = (epochs[pkg] ?: 0) + 1
         if (active == null) return

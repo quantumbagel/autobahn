@@ -20,6 +20,7 @@ on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md)
 | `ui/`, `settings/` | Talk surface, controller, setup, model choices and saved preferences |
 | `audio/` | Phone and car audio, speech recognition, replies and Talk's sounds |
 | `provider/` | Credentials, endpoint policy and HTTP connections |
+| `journal/` | [Recordings](#recordings): the files, their bounds, sharing and deleting |
 | `ports/`, `control/` | Android adapters for apps, media, navigation and storage; opt-in assisted control |
 
 [src/main/res/](src/main/res/) holds strings, icons, backup rules and service configuration. [Debug](src/debug/) and
@@ -457,7 +458,7 @@ kept out of exports in the same way). A new kind of a built-in tool goes into `B
 the two. Turning one off is an End first, as for a shared screen. The page and the setup say what Google's free tier does with the data when the address
 is Google's (`EndpointPolicy.isGoogle`). [`:assistant`](../assistant/README.md#what-stays-on-the-phone) has the rules.
 
-This module never stores transcripts, conversations, recordings or location, and never stores or sends screenshots or account data. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,
+Unless the user turns on [Record what happens](#recordings), this module never stores transcripts or conversations. It never stores sound or location, and never stores or sends screenshots or account data. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,
 `res/xml/assistant_data_extraction_rules.xml` and `assistant_full_backup_content.xml` hold the exclusions for the app to
 reference or copy.
 
@@ -667,6 +668,22 @@ A car that offers no microphone gets no Talk: it says "Couldn't use your car's m
 simulated car uses the phone's microphone, with Autobahn possibly in the background, where Android may not let the recognizer
 record. [tools/voice.py](../tools/README.md#requests-by-voice) gives it a microphone and speaker of its own, in debug builds only. No `microphone` foreground-service type is added; see [assistant policy](../DECISIONS.md#assistant).
 [Check 5](../docs/DEVICE_CHECKS.md#assistant-and-voice) covers both.
+
+## Recordings
+
+**Record what happens** (`settings/RecordingSettings.kt`, `AssistantSettings.record`) is off by default and never exported. While it is on, `JournalFiles` is the sink of
+[`:assistant`'s journal](../assistant/README.md#the-journal). It writes a file per conversation into `noBackupFilesDir/assistant-journal/`, a line per entry, on a thread of its own.
+
+- **A turn never waits for it.** `put` only hands over. More than 2,000 waiting entries are left out and counted in the file. A line is with Android once it is written, so a killed app
+  loses only what still waited, normally nothing or a line. If the app crashes, the exception is written last.
+- **It stays bounded:** 14 days and 100 MB, oldest files first, checked whenever a file begins. After 8 MB a conversation goes on in another file (`….2.jsonl`), which can be read by itself.
+- **A full phone** (less than 200 MB free) or a failed write ends the recording, turns the switch off and shows why on the page. Nothing else notices.
+- **Turning it off keeps the files.** **Delete recordings** removes all of them and the copy that was shared last. A tap on one opens Android's share sheet. That works on the phone only:
+  the car display has no settings pages.
+- **The first line of a file** says the version, the commit if the build has it (release builds made from a normal checkout do; otherwise the install time tells builds apart), Android, the display, the settings without any key, and what is allowed or missing.
+- **Pictures** of an app's screen would go into a folder beside the file, with its name without `.jsonl`. Counting, pruning, deleting and `assistant_log.py pull` already take that folder along.
+
+`AssistantDeps.journal` is the host's `Journal`, so that the app can note what comes by itself: announcements, timers, reminders and automations.
 
 ## Wiring it into the app
 

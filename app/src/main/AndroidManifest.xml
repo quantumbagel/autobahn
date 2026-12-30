@@ -130,7 +130,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Lends the one layout file being shared to the app it is shared with. Nothing else is under its path. -->
+        <!-- Lends the one layout, or the one recording, being shared to the app it is shared with. Nothing else is under its paths. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.shared"

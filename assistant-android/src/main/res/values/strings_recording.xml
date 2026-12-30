@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Assistant, Record what happens: for testing, and for a report about a problem. -->
+<resources>
+    <string name="assistant_recording_title">Record what happens</string>
+    <string name="assistant_recording_switch">Record</string>
+    <string name="assistant_recording_switch_detail">For testing, or to show somebody what went wrong</string>
+    <string name="assistant_recording_what">While this is on, Autobahn writes down each step of the assistant on this phone: what you say, what it answers and does, what your AI service gets and sends back, and what the apps it uses show. That includes private things, such as names, messages and addresses, also those you keep from your AI service.</string>
+    <string name="assistant_recording_never">It never keeps sound, your keys, or a page that asks for a password or a payment. Login codes, card numbers and what you say about a password are taken out, if Autobahn recognizes them.</string>
+    <string name="assistant_recording_where">Recordings stay on this phone and in no backup. While it records, Autobahn deletes those older than %1$d days, and the oldest once they take up more than %2$s.</string>
+    <string name="assistant_recording_full">The recording ended, because your phone has hardly any room left. Make some room, then turn it on again.</string>
+    <string name="assistant_recording_failed">The recording ended, because it couldn’t be saved. Turn it on again to go on.</string>
+
+    <!-- What there is. A row's title is when it began; a tap shares it. -->
+    <string name="assistant_recording_none">There are no recordings.</string>
+    <plurals name="assistant_recording_kept">
+        <item quantity="one">%1$d recording since %2$s, %3$s</item>
+        <item quantity="other">%1$d recordings since %2$s, %3$s</item>
+    </plurals>
+    <string name="assistant_recording_share">Share a recording</string>
+    <string name="assistant_recording_share_note">Each is one conversation. Look through it before you give it to anybody: it holds what you said and saw.</string>
+    <string name="assistant_recording_share_one">%1$s. Share</string>
+    <string name="assistant_recording_delete">Delete recordings</string>
+    <string name="assistant_recording_more">Show more</string>
+    <string name="assistant_recording_delete_title">Delete all recordings?</string>
+    <string name="assistant_recording_delete_body">They are deleted from this phone. What you shared stays where you sent it. This can’t be undone.</string>
+    <string name="assistant_recording_delete_yes">Delete</string>
+
+    <!-- The row on the main page, and the line on the Privacy page. -->
+    <string name="assistant_recording_on">On. It keeps what you say and see</string>
+    <string name="assistant_recording_ended">Ended by itself</string>
+    <string name="assistant_recording_privacy">If you turn on Record what happens, everything the assistant hears, says and does is written to files on this phone, until you delete them there.</string>
+</resources>

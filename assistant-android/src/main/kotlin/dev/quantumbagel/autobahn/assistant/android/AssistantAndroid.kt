@@ -3,9 +3,12 @@ package dev.quantumbagel.autobahn.assistant.android
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -14,6 +17,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.core.content.FileProvider
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidAudioFocus
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidMicPermission
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidSpeechInput
@@ -45,6 +49,7 @@ import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService
+import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidContacts
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
@@ -180,6 +185,36 @@ class AndroidAssistantPlatform(
     override fun access(): SpecialAccessControls = Access(context)
 
     override fun screens(): SystemScreens = Screens(context)
+
+    override fun recordings(facts: () -> Map<String, Any?>): JournalFiles =
+        JournalFiles(File(context.noBackupFilesDir, JournalFiles.FOLDER), File(context.cacheDir, JournalFiles.SHARED), facts, ::share)
+
+    /** Only a page on the phone leads here, and the sheet opens on the phone. The app's file provider lends this one copy. */
+    private fun share(copy: File) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.shared", copy)
+        val send = Intent(Intent.ACTION_SEND).setType("application/x-ndjson").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The chooser reads the grant from here.
+        send.clipData = ClipData.newRawUri(null, uri)
+        try {
+            context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            // Android itself has the sheet.
+        }
+    }
+
+    override fun about(): Map<String, Any?> {
+        val own = context.packageManager.getPackageInfo(context.packageName, 0)
+        return mapOf(
+            "version" to own.versionName, "version_code" to own.longVersionCode, "commit" to commit(), "installed_at_ms" to own.lastUpdateTime,
+            "debuggable" to (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0),
+            "android" to Build.VERSION.RELEASE, "api" to Build.VERSION.SDK_INT, "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
+        )
+    }
+
+    /** What the Android build tools put into the app about the commit it was built from. */
+    private fun commit(): String? = javaClass.classLoader?.getResourceAsStream("META-INF/version-control-info.textproto")?.use {
+        Regex("revision: \"([0-9a-f]{7,40})\"").find(it.readBytes().toString(Charsets.UTF_8))?.groupValues?.get(1)
+    }
 
     override fun http(): HttpPort = UrlConnectionHttpPort()
 
