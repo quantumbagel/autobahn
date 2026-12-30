@@ -205,13 +205,15 @@ class MediaAccess(private val context: Context) : ActiveSessions {
 
     override fun accessGranted(): Boolean = componentEnabled() && allowedInAndroid()
 
-    private fun controller(packageName: String): MediaController? {
-        val listener = (if (componentEnabled()) listener() else null) ?: return null
-        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+    private fun controller(packageName: String): MediaController? = controllers(packageName).firstOrNull()
+
+    private fun controllers(packageName: String): List<MediaController> {
+        val listener = (if (componentEnabled()) listener() else null) ?: return emptyList()
+        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
         return try {
-            manager.getActiveSessions(listener).firstOrNull { it.packageName == packageName }
+            manager.getActiveSessions(listener).filter { it.packageName == packageName }
         } catch (e: SecurityException) {
-            null
+            emptyList()
         }
     }
 
@@ -234,13 +236,15 @@ class MediaAccess(private val context: Context) : ActiveSessions {
     }
 
     override fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse? {
-        val c = controller(packageName) ?: return null
+        val all = controllers(packageName)
+        val c = all.firstOrNull() ?: return null
         val t = c.transportControls
         return runCatching {
             when (action) {
                 MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null)
                     else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent)) t.play()
-                MediaAction.PAUSE -> if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent)) t.pause()
+                // An app can have several sessions for one player, and the first of them may take the key and do nothing (Moonfin 3.2).
+                MediaAction.PAUSE -> for (one in all) if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, one::dispatchMediaButtonEvent) || all.size > 1) one.transportControls.pause()
                 MediaAction.NEXT -> t.skipToNext()
                 MediaAction.PREVIOUS -> t.skipToPrevious()
                 MediaAction.QUEUE -> return MediaControlResponse.Unsupported("queueing needs its media library to accept Autobahn")

@@ -301,6 +301,8 @@ class ConversationTest {
         assertTrue("the choice is the answer, not a new wish to ask about", r.confirmations.asked.isEmpty())
         ask("what a nice day", play("hello:Adele"), say("ok"))
         assertEquals("but only a choice is", 1, r.confirmations.asked.size)
+        ask("open the album Trench in Tunes", play("the album Trench"), say("ok"))
+        assertEquals("nor who names what they want, whatever the verb", 1, r.confirmations.asked.size)
 
         val none = ask("play Nothing Such in Tunes", play("Nothing Such"), say("ok")).exec("media_control").result
         assertEquals(ResultStatus.REJECTED, none.status)

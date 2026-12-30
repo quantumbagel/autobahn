@@ -370,6 +370,8 @@ class MediaControlTool(private val media: MediaCatalogPort, private val player: 
                 ConsequenceKind.START_PLAYBACK_UNASKED,
                 if (app == null) "Start playing music." else "Start playing $what in ${app.label}.",
                 always = PlayIntent.forbidden(ctx.userText),
+                // "Open season 2 episode 2 of Skylark" names it, and that is a wish to have it played, whatever the verb.
+                askedFor = !PlayIntent.forbidden(ctx.userText) && ctx.said(args.string("item")),
             ) else null,
             noConsequenceBecause = when {
                 unasked -> null
