@@ -235,9 +235,8 @@ and the look are shared, but a car keeps its own day or night until you choose o
   phone's sets that have room on its display, and with nothing if none has.
 - **Answer where you were asked.** A page or notice belongs to the display it was opened on. A question from Talk can wait and be answered
   on the other display, but it is still about the one it was asked on.
-- **The assistant changes the display Talk was opened on**, or the one you name ("put it on the car"), and says which when there are two:
-  "Spotify is open beside Maps on your car display." An
-  automation keeps the display it was asked for on. If it names none, it runs on the car display.
+- **The assistant changes the display Talk was opened on**, and no other. It says which when there are two: "Spotify is open beside Maps on
+  your car display." An automation keeps the display it was asked for on. If it names none, it runs on the car display.
 - **A hand-written automation** has a display choice on every step about a layout, a window or the theme, once a car has been used: Automatic
   (the car display while there is one, else the phone), Car display or Phone. Music, routes and notices have no display choice. A rule that
   runs as the car connects waits for the car's sets to open; one that runs as the car leaves is about the phone.

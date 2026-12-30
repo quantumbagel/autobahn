@@ -36,12 +36,12 @@ class LayoutOpenTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val plain = PlainWords("The saved layout is open.", "opening the saved layout")
     override val laterStepsNeedIt = true
     override val description = "Open a layout the person saved under a name. It opens as a set, and the windows on screen stay in theirs."
-    override val params = listOf(Param("name", ParamType.STRING, "The saved layout's name."), displayParam)
+    override val params = listOf(Param("name", ParamType.STRING, "The saved layout's name."))
     override val ownFields get() = EDIT_FACTS + "name"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val name = args.string("name")!!
-        val saved = at(args).editor.namedScreens.firstOrNull { ScreenNames.same(it, name) } ?: name
+        val saved = host.editor.namedScreens.firstOrNull { ScreenNames.same(it, name) } ?: name
         return edit(ctx, args, EditOp.SwitchTo(name), mapOf("name" to JsonPrimitive(name)), Said("Your layout \"$saved\" is open"))
     }
 }
@@ -66,23 +66,22 @@ class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(SAVE, RENAME, DELETE)),
         Param("name", ParamType.STRING, "The layout's name (rename: default the one in use).", required = false),
         Param("new_name", ParamType.STRING, "For rename.", required = false),
-        displayParam,
     )
     override val sensitivity = Sensitivity.CONSEQUENTIAL
     override val ownFields get() = EDIT_FACTS + setOf("action", "name", "to", REPLACED)
     override val outsideFields get() = super.outsideFields + "from"
 
-    /** What a call was about when it was looked at. */
+    /** What a call was about when it was looked host. */
     private class Asked(val saved: NamedScreen?, val screen: ScreenLayout)
 
     private val assessed = Assessed<Asked>()
 
     private fun saved(args: ToolArgs): NamedScreen? =
-        args.string("name")?.let { wanted -> at(args).editor.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, wanted) } }
+        args.string("name")?.let { wanted -> host.editor.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, wanted) } }
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val old = saved(args)
-        assessed.put(ctx, Asked(old, at(args).editor.live.layout))
+        assessed.put(ctx, Asked(old, host.editor.live.layout))
         return when (args.string("action")?.lowercase()) {
             SAVE -> if (old == null) Assessment(noConsequenceBecause = "No saved layout has that name, so nothing is lost.") else Assessment(
                 consequence = Consequence(
@@ -102,7 +101,7 @@ class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val asked = assessed.take(ctx)
-        val editor = at(args).editor
+        val editor = host.editor
         val action = args.string("action")!!.lowercase()
         if (action == RENAME) return rename(ctx, args)
         val wanted = args.string("name") ?: return ctx.no(ResultStatus.REJECTED, if (action == SAVE) "Under which name?" else "Which saved layout?")
@@ -127,7 +126,7 @@ class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
     }
 
     private suspend fun rename(ctx: ToolContext, args: ToolArgs): ToolResult {
-        val editor = at(args).editor
+        val editor = host.editor
         val from = saved(args)?.name ?: args.string("name") ?: editor.live.activeScreen
             ?: return ctx.no(ResultStatus.REJECTED, "These windows aren't saved as a layout yet. Which saved layout should get the name?")
         val wanted = args.string("new_name") ?: return ctx.no(ResultStatus.REJECTED, "What should its new name be?")
@@ -157,7 +156,7 @@ class EdgePositionTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
     override val plain = PlainWords("The edge moved.", "moving the edge")
     override val description =
         "Move the edge, Autobahn's own strip with the time, Talk and Apps, to a side of the display. automatic lets it follow the display's shape. For windows use window_place."
-    override val params = listOf(Param("side", ParamType.STRING, "The side.", allowed = SIDES.keys.toList() + "automatic"), displayParam)
+    override val params = listOf(Param("side", ParamType.STRING, "The side.", allowed = SIDES.keys.toList() + "automatic"))
     override val ownFields get() = EDIT_FACTS + "side"
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -178,14 +177,13 @@ class ThemeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val plain = PlainWords("The theme changed.", "changing the theme")
     override val description = "Change the theme: day (light), night (dark), high_contrast, or auto (by the light outside)."
     override val params = listOf(
-        Param("mode", ParamType.STRING, "The theme.", allowed = ThemeMode.entries.map { it.name.lowercase() }), displayParam,
+        Param("mode", ParamType.STRING, "The theme.", allowed = ThemeMode.entries.map { it.name.lowercase() }),
     )
     override val ownFields get() = EDIT_FACTS + setOf("mode", PREVIOUS_MODE)
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val mode = ThemeMode.entries.first { it.name.equals(args.string("mode"), ignoreCase = true) }
-        val at = at(args)
-        val editor = at.editor
+        val editor = host.editor
         val before = editor.live
         if (before.theme.mode == mode) return ctx.no(ResultStatus.EMPTY, "That theme is already on.")
         val done = when (mode) {
@@ -197,12 +195,12 @@ class ThemeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val facts = linkedMapOf<String, JsonElement>(
             "mode" to JsonPrimitive(mode.name.lowercase()), PREVIOUS_MODE to JsonPrimitive(before.theme.mode.name.lowercase()),
         )
-        val switch = at.modeSwitch() ?: return edit(ctx, args, EditOp.SetTheme(before.theme.copy(mode = mode)), facts, Said(done, outsideWords = false))
+        val switch = host.modeSwitch() ?: return edit(ctx, args, EditOp.SetTheme(before.theme.copy(mode = mode)), facts, Said(done, outsideWords = false))
         if (!ctx.isCurrent()) return ctx.no(ResultStatus.CANCELLED, "Cancelled. Nothing was changed.")
         switch(mode, ctx.requestId)?.let {
             return ctx.no(ResultStatus.REJECTED, "Not changed. ${sentenceOf(it.reason)}", outsideWords = true)
         }
-        val display = at.display()
+        val display = host.display()
         log.replaced(editor, before, ctx.requestId, display, switch)
         facts["request_id"] = JsonPrimitive(ctx.requestId)
         // On a display whose theme is another's this is no edit, and there is no new revision.

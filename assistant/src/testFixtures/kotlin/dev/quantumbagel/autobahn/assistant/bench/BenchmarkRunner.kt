@@ -163,7 +163,6 @@ class BenchmarkRunner(
     /** The state [effects] compares with. */
     private class Before(r: AssistantRig) {
         val screen = r.editor.live
-        val car = r.car?.editor?.live
         val saved = r.editor.namedScreenLayouts
         val rules = r.engine.rules()
         val memories = r.memory.view()
@@ -284,7 +283,7 @@ class BenchmarkRunner(
         val r = s.rig
         // Saving a layout also makes it the active one, which is no change to look at.
         fun look(d: ScreenDocument) = d.copy(revision = 0, activeScreen = null)
-        if (look(r.editor.live) != look(s.before.screen) || r.car?.editor?.live != s.before.car) add(Effect.LAYOUT)
+        if (look(r.editor.live) != look(s.before.screen)) add(Effect.LAYOUT)
         val saved = r.editor.namedScreenLayouts
         if (saved.any { now -> s.before.saved.none { it == now } }) add(Effect.SAVE)
         // A layout with a new name is the old one, not one that is gone.
@@ -414,7 +413,6 @@ class BenchmarkRunner(
                 check(editor.submit(EditRequest("setup-${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
             }
 
-            "car" -> r.connectCar(words.ifEmpty { listOf("empty") })
             "locked" -> r.phoneAway = PhoneAway.LOCKED
             "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
             "plays" -> {
@@ -571,10 +569,6 @@ class BenchmarkRunner(
             "not-open" -> r.editor.live.openPanes.map { DashboardHost.descriptor(it.content) }.let { if (w[1] !in it) null else fail(it) }
             "even" -> r.dashboard.view().shownPanes.map { it.boundsDp.width * it.boundsDp.height }.let {
                 if (it.size > 1 && it.max() - it.min() < it.max() / 50) null else fail(it)
-            }
-
-            "car-pane", "car-no-pane" -> r.car?.editor?.live?.layout?.panes.orEmpty().map { DashboardHost.descriptor(it.content) }.let {
-                if ((w[1] in it) == (w[0] == "car-pane")) null else fail(it)
             }
 
             "named" -> if (r.editor.namedScreens.any { it == w[1] }) null else fail(r.editor.namedScreens)

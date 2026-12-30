@@ -69,20 +69,15 @@ class ToolGroup(
         )
 
         val WINDOWS = ToolGroup(
-            "windows", "what is open and where; for the app in a window: go back in it, start it again after it failed, open it on the phone's own screen",
+            "windows", "what is open and where; for the app in a window: go back in it, start it again after it failed",
             "have open*", "is open here", "what's open", "what is open", "apps are open", "windows are open", "apps open", "on my screen", "on the screen",
             "on screen", "try again", "retry", "didn't appear", "didn't open", "won't open", "go back in*", "go back one", "step back", "back one step",
-            "on my phone", "on the phone",
             "ist offen", "sind offen", "geoffnet", "habe ich offen", "auf dem bildschirm", "nochmal", "noch mal", "erneut", "geh zuruck", "gehe zuruck",
-            "auf dem handy", "auf meinem handy", "auf dem telefon", "auf meinem telefon",
             "est ouvert*", "sont ouvert*", "applis ouvertes", "a l'ecran", "sur l'ecran", "reessa*", "reviens en arriere", "retourne en arriere",
-            "sur mon telephone", "sur le telephone",
             "tengo abiert*", "esta abiert*", "estan abiert*", "en pantalla", "en la pantalla", "reintent*", "intentalo de nuevo", "vuelve atras",
-            "en mi telefono", "en el telefono", "en mi movil", "en el movil",
-            "ho aperto", "e aperto", "sono apert*", "sullo schermo", "riprova*", "torna indietro", "sul mio telefono", "sul telefono",
+            "ho aperto", "e aperto", "sono apert*", "sullo schermo", "riprova*", "torna indietro",
             "tenho abert*", "esta abert*", "estao abert*", "na tela", "no ecra", "tenta* de novo", "tente novamente", "volta* atras",
-            "no meu telefone", "no telefone", "no meu telemovel", "no telemovel", "no meu celular", "no celular",
-            "heb ik open", "staat er open", "staan er open", "op het scherm", "opnieuw", "ga terug in", "op mijn telefoon", "op de telefoon",
+            "heb ik open", "staat er open", "staan er open", "op het scherm", "opnieuw", "ga terug in",
         )
 
         val LOOK = ToolGroup(

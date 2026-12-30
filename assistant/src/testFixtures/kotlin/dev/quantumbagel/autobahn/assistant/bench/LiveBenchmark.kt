@@ -376,8 +376,8 @@ class LiveBenchmark(
 
         const val REQUESTS_PER_TURN: Int = 3
 
-        // A model that makes no mistake takes 324 requests for the list's 161 turns, of 15,300 characters on average: about
-        // 3,500 tokens, and more for a model that cuts words finer. What a model writes, thinking included, is a guess.
+        // A model that makes no mistake takes 309 requests for the list's 155 turns, of 14,900 characters on average: about
+        // 3,400 tokens, and more for a model that cuts words finer. What a model writes, thinking included, is a guess.
         private const val GUESS_REQUESTS_PER_TURN = 2.5
         private val GUESS_PER_REQUEST = Tokens(input = 4_500, output = 400)
 

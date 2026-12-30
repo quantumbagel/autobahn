@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.select
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.dashboard.OpenApp
 import dev.quantumbagel.autobahn.assistant.dashboard.PaneView
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
@@ -54,9 +53,6 @@ sealed interface Resolution {
  *
  * An app that is put away or in another set is reached only by its name: focus, ordinals, positions and "the other side" are about what is
  * on screen, and it is never offered as a choice.
- *
- * With a display that is not the one asked from, everything is looked up there. "It" and "that one" still mean what the person has in front
- * of them, so they are that app, wherever it is on the other display.
  */
 class ReferenceResolver(
     private val selection: SelectionView,
@@ -64,9 +60,8 @@ class ReferenceResolver(
     private val apps: AppCatalogPort?,
     private val tiles: TileRegistry?,
 ) {
-    /** Resolves [text] as a [kind] reference. [anchor] is a pane already referenced in the same call, [at] the display the call names. */
-    fun resolve(kind: RefKind, text: String, anchor: PaneId? = null, at: DashboardHost? = null): Resolution {
-        if (at != null && at.editor !== dashboard?.editor) return there(kind, text, anchor, at)
+    /** Resolves [text] as a [kind] reference. [anchor] is a pane already referenced in the same call. */
+    fun resolve(kind: RefKind, text: String, anchor: PaneId? = null): Resolution {
         val n = normalize(text)
         if (n.isEmpty()) return Resolution.Invalid("I didn't catch which one.")
         return when (kind) {
@@ -78,32 +73,7 @@ class ReferenceResolver(
             RefKind.CONTENTS -> contents(text)
             RefKind.APP -> app(n, text, anchor)
             RefKind.SET -> set(n)
-            RefKind.DISPLAY -> display(n)
         }
-    }
-
-    /** On the display [at], which is not the one the person looks at. */
-    private fun there(kind: RefKind, text: String, anchor: PaneId?, at: DashboardHost): Resolution {
-        val other = ReferenceResolver(NothingChosen(selection), at, apps, tiles)
-        if (normalize(text) !in SELECTION_WORDS || kind != RefKind.PANE && kind != RefKind.OPEN && kind != RefKind.CONTENT) return other.resolve(kind, text, anchor)
-        // "It" is in front of the person: an app there, or something that was found.
-        val meant = when (val r = content(normalize(text), text)) {
-            is Resolution.Ok -> (r.value as Resolved.Content).content
-            else -> return if (kind == RefKind.CONTENT) r else other.resolve(kind, "focused", anchor)
-        }
-        return other.resolve(kind, DashboardHost.descriptor(meant), anchor)
-    }
-
-    /** What was found stays, but a window that was chosen is not one on another display. */
-    private class NothingChosen(private val from: SelectionView) : SelectionView by from {
-        override val selected: Selection? get() = from.selected?.takeIf { it is Selection.Item }
-    }
-
-    private fun display(n: String): Resolution {
-        val kind = DisplayKind.entries.firstOrNull { it.word == n } ?: return Resolution.Invalid("Which display, the car's or the phone's?")
-        val host = dashboard?.on(kind)
-            ?: return Resolution.Invalid(if (kind == DisplayKind.CAR) "Your car display isn't connected, so nothing was changed." else "There's no phone display to use.")
-        return Resolution.Ok(Resolved.Display(host, other = host.editor !== dashboard.editor))
     }
 
     // ------------------------------------------------------------------ sets

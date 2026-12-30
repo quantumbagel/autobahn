@@ -46,16 +46,14 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         Param("action", ParamType.STRING, "What to do.", allowed = listOf("go", "new", "close", EVERYTHING)),
         Param("set", ParamType.STRING, "For go and close (close: default the one on screen).", required = false, ref = RefKind.SET),
         Param("apps", ParamType.STRING, "For new.", required = false, ref = RefKind.CONTENTS),
-        displayParam,
     )
     override val ownFields get() = EDIT_FACTS + "action"
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         if (!args.string("action").equals(EVERYTHING, ignoreCase = true)) return Assessment(noConsequenceBecause = "Every app stays open, and nothing is lost.")
-        val at = at(args)
-        val where = at.display()?.let { " on $it" }.orEmpty()
+        val where = host.display()?.let { " on $it" }.orEmpty()
         // A car's display has the phone's colors, which no edit there changes.
-        val back = if (at.editor.ownsTheme) "the edge and the look go" else "the edge goes"
+        val back = if (host.editor.ownsTheme) "the edge and the look go" else "the edge goes"
         return Assessment(
             consequence = Consequence(
                 ConsequenceKind.RESET_LAYOUT,
@@ -67,43 +65,42 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val at = at(args)
         val action = args.string("action")!!.lowercase()
         val facts = mapOf("action" to JsonPrimitive(action))
-        val sets = at.view().sets
+        val sets = host.view().sets
         return when (action) {
             "go" -> {
                 val set = args.set("set") ?: return ctx.ask("Which set?", sets.filterNot { it.current }.map { Candidate("${it.number}", it.said()) })
-                if (set == at.editor.live.sets.current) return ctx.no(ResultStatus.EMPTY, "That set is already on screen.")
+                if (set == host.editor.live.sets.current) return ctx.no(ResultStatus.EMPTY, "That set is already on screen.")
                 val names = sets.first { it.id == set }.said()
                 edit(ctx, args, EditOp.VisitSet(set), facts, Said("Your set with $names is on screen"))
             }
 
             "close" -> {
-                val set = args.set("set") ?: at.editor.live.sets.current
+                val set = args.set("set") ?: host.editor.live.sets.current
                 if (sets.size < 2) return ctx.no(ResultStatus.REJECTED, "It's the only set, so it stays. You can close its apps.")
                 val names = sets.first { it.id == set }.said()
                 if (log.closesTooMuch(ctx, said = false)) return ctx.no(ResultStatus.REJECTED, "Only one thing was to be closed, so the set stays.")
-                val here = set == at.editor.live.sets.current
+                val here = set == host.editor.live.sets.current
                 edit(ctx, args, EditOp.CloseSet(set), facts, Said("The set with $names is closed") {
-                    "Its apps are still open." + if (here) " " + at.nowOnScreen() else ""
+                    "Its apps are still open." + if (here) " " + nowOnScreen() else ""
                 })
             }
 
-            "new" -> new(ctx, args, at)
+            "new" -> new(ctx, args)
             else -> edit(ctx, args, EditOp.Reset, facts, Said("Everything is closed", outsideWords = false))
         }
     }
 
     /** The first app gets the set, and the others come into it as by a tap. */
-    private suspend fun new(ctx: ToolContext, args: ToolArgs, at: DashboardHost): ToolResult {
-        val apps = args.contents("apps").map { at.asOpen(it.content) }
+    private suspend fun new(ctx: ToolContext, args: ToolArgs): ToolResult {
+        val apps = args.contents("apps").map { host.asOpen(it.content) }
         if (apps.isEmpty()) return ctx.ask("Which app should the new set have?", emptyList())
-        val doc = at.editor.live
-        val most = at.profile().maxWindows
+        val doc = host.editor.live
+        val most = host.profile().maxWindows
         if (apps.size > most) return ctx.no(ResultStatus.REJECTED, "A set holds at most $most windows.")
-        fun into(app: Int): (ScreenDocument) -> EditOp? = { at.going(apps[app], here = true)?.op }
-        val names = apps.map(at::label)
+        fun into(app: Int): (ScreenDocument) -> EditOp? = { host.going(apps[app], here = true)?.op }
+        val names = apps.map(host::label)
         // One that has a set of its own already is that set.
         val own = doc.allSets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == doc.paneIdFor(apps[0]) }
         val here = own != null && own.id == doc.sets.current

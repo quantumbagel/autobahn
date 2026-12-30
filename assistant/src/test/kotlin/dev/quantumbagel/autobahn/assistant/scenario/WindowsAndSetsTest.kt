@@ -28,12 +28,14 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.isBare
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -146,6 +148,8 @@ class WindowsAndSetsTest {
         assertEquals("Moonfin was already open in another set. That set is on screen now.", there.message)
         assertEquals(setOf("waymark", "podcatch", "notes", "moonfin"), r.shown)
         assertEquals("Moonfin is already on screen.", r.ask(call("window_place", "app" to "Moonfin")).message)
+        r.paneRuntime.focus(r.dashboard.view().panes.single { it.label == "Moonfin" }.id)
+        assertEquals("Moonfin is on the right.", r.ask(call("window_place", "app" to "it", "side" to "right"), "put it on the right").message)
     }
 
     @Test
@@ -226,41 +230,33 @@ class WindowsAndSetsTest {
         assertEquals(setOf("notes"), r.shown)
     }
 
+    /** Each display has its own sets. The one Talk was opened on is changed, and undo finds what was done on either. */
     @Test
-    fun theOtherDisplayIsChangedOnlyWhenItIsNamedAndUndoKnowsWhichItWas() = runTest {
+    fun onlyTheDisplayTheyAskFromIsChangedAndUndoKnowsWhichItWas() = runTest {
         assertFalse("where it goes is no wish to play it", PlayIntent.asked("put Tunes on the car") || PlayIntent.asked("put Tunes on a new set"))
         assertTrue(PlayIntent.asked("put some jazz on"))
         val r = windows("tunes")
-        val alone = r.ask(call("window_place", "app" to "it", "display" to "car"), "put it on the car")
-        assertEquals(ResultStatus.REJECTED, alone.status)
-        assertEquals("Your car display isn't connected, so nothing was changed.", alone.message)
-        assertEquals(TurnStatus.NOT_DONE, r.session.lastOutcome!!.status)
-
+        assertFalse("one display needs no name", "display" in model.also { r.ask(call("windows_describe")) }.requests.last().context["screen"] as JsonObject)
         r.connectCar(listOf("app:com.example.waymark"))
-        val car = r.car!!.editor
+        val car = r.car!!
         val phone = r.editor.live
-        assertEquals("Tunes is open beside Waymark Maps on your car display.", r.ask(call("window_place", "app" to "it", "display" to "car"), "put it on the car").message)
-        assertEquals(setOf("waymark", "tunes"), names(car.live).single())
+        r.askFrom(car = true)
+        assertEquals("Notely is open beside Waymark Maps on your car display.", r.ask(call("window_place", "app" to "Notely")).message)
+        assertEquals("your car display", ((model.requests.last().context["screen"] as JsonObject)["display"] as JsonPrimitive).content)
+        assertEquals(setOf("waymark", "notes"), names(car.live).single())
         assertEquals("the phone stays as it is", phone, r.editor.live)
-        assertEquals("""{"display":"car","apps":["Tunes","Waymark Maps"]}""", (model.requests.last().context["screen"] as JsonObject)["other_display"].toString())
 
-        // Left and right, and names, are looked up on the display that was named.
-        assertEquals("Waymark Maps is closed on your car display.", r.ask(call("window_close", "window" to "the right one", "display" to "car")).message)
-        r.ask(call("undo"), "undo that")
-        assertEquals(setOf("waymark", "tunes"), names(car.live).single())
-        r.ask(call("undo"), "undo that")
+        r.askFrom(car = false)
+        assertEquals("Your windows are back as they were on your car display.", r.ask(call("undo"), "undo that").message)
         assertEquals(setOf("waymark"), names(car.live).single())
         assertEquals(phone, r.editor.live)
-        // Without a name it is the display they ask from.
-        r.ask(call("window_place", "app" to "Notely"))
-        assertEquals(setOf("tunes", "notes"), r.shown)
-        assertEquals(setOf("waymark"), names(car.live).single())
 
-        val both = r.ask(call("window_place", "app" to "Waymark Maps", "display" to "phone"))
-        assertTrue(both.message, both.message.endsWith("It runs on your car display while it's open there."))
-        r.ask(call("window_place", "app" to "Tunes", "display" to "car"))
+        r.askFrom(car = true)
+        r.ask(call("window_close", "window" to "it"), "close it")
+        assertTrue(car.live.layout.isBare)
         r.disconnectCar()
         assertEquals("That can't be undone. What changed on your car display stays: it isn't connected.", r.ask(call("undo"), "undo that").message)
+        assertEquals(phone, r.editor.live)
     }
 
     @Test
@@ -268,7 +264,6 @@ class WindowsAndSetsTest {
         val r = windows("tunes", "waymark")
         val tunes = r.editor.live.layout.panes.first().id
         assertEquals("Went back in Tunes.", r.ask(call("window_app", "action" to "back", "window" to "Tunes"), "go back in Tunes").message)
-        assertFalse(r.ask(call("window_app", "action" to "open_on_phone", "window" to "Tunes")).verified)
         assertEquals("Every app here is running.", r.ask(call("window_app", "action" to "retry")).message)
         // It failed without an edit of the assistant's.
         r.windowApps.down += tunes
@@ -276,7 +271,7 @@ class WindowsAndSetsTest {
         assertEquals("Tried again, but 1 window still didn't appear. It closed again.", r.ask(call("window_app", "action" to "retry")).message)
         r.windowApps.comesUp = true
         assertEquals("Tried again. Every window appeared.", r.ask(call("window_app", "action" to "retry")).message)
-        assertEquals(listOf("back $tunes", "phone $tunes", "retry $tunes", "retry $tunes"), r.windowApps.pressed)
+        assertEquals(listOf("back $tunes", "retry $tunes", "retry $tunes"), r.windowApps.pressed)
         assertTrue("nobody was asked to allow the app", r.confirmations.asked.isEmpty())
     }
 
@@ -334,13 +329,9 @@ class WindowsAndSetsTest {
         assertEquals("All 10 steps were done.", ran.reply)
         assertEquals("Desk", r.editor.live.activeScreen)
 
-        // What the assistant does can still be kept. A change of the other display can't, because a step names none.
-        r.connectCar()
-        for ((call, kept) in listOf(call("window_place", "app" to "Tunes") to true, call("window_place", "app" to "Tunes", "display" to "car") to false)) {
-            r.ask(call)
-            r.session.submit(UserInput.Typed("Remember that as Tunes too"))
-            assertEquals("$call", kept, r.session.workflows.find("Tunes too") != null)
-            if (kept) r.session.workflows.forget("Tunes too")
-        }
+        // What the assistant does can still be kept.
+        r.ask(call("window_place", "app" to "Tunes"))
+        r.session.submit(UserInput.Typed("Remember that as Tunes too"))
+        assertEquals(listOf(WorkflowStep(WorkflowOp.PLACE, app("tunes"))), r.session.workflows.find("Tunes too")!!.steps)
     }
 }

@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
@@ -185,39 +184,41 @@ class AssistantRig(
     )
     private val labels = { pkg: String -> apps.installed().firstOrNull { it.packageName == pkg }?.label }
 
-    /** The car's display while a car is connected. It has windows and sets of its own; the person asks from the phone. */
-    var car: DashboardHost? = null
+    /** The car's own windows and sets, while a car is connected. */
+    var car: ScreenEditor? = null
         private set
+
+    /** The display the person asks from. */
+    private var onCar = false
 
     /** What the tools said of their edits to the display that has an edge: whether Undo may be offered. */
     val offers = ArrayList<Boolean>()
     val windowApps = FakeWindowApps()
     val dashboard: DashboardHost = DashboardHost(
-        { editor }, tiles, { profile }, paneRuntime, paneHost, labels,
+        { car?.takeIf { onCar } ?: editor }, tiles, { profile }, paneRuntime, paneHost, labels,
         showAgain = paneHost::show,
-        display = { if (car == null) null else "your phone" },
-        isOpen = { it === editor || it === car?.editor },
+        display = { if (car == null) null else if (onCar) "your car display" else "your phone" },
+        isOpen = { it === editor || it === car },
         lock = { phoneAway },
-        other = { car },
         apps = { windowApps },
         edited = { _, _, undoable -> offers += undoable },
     )
 
     fun connectCar(screen: List<String> = listOf("empty")) {
-        val runtime = PaneRuntime(clock)
-        val own = ScreenEditor(
-            InMemoryScreenStore(Screens.row(screen, apps), clock), tiles, clock, { DisplayProfiles.WIDE_CAR }, driving, capability,
-            defaults = { Screens.row(defaultScreen) },
+        car = ScreenEditor(
+            InMemoryScreenStore(Screens.row(screen, apps), clock), tiles, clock, { profile }, driving, capability, defaults = { Screens.row(defaultScreen) },
         )
-        car = DashboardHost(
-            { own }, tiles, { DisplayProfiles.WIDE_CAR }, runtime,
-            SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, runtime) { labels(it) ?: it }, labels,
-            display = { "your car display" }, lock = { phoneAway }, kind = { DisplayKind.CAR }, other = { dashboard },
-        )
+    }
+
+    /** Talk is opened on the car's display, or on the phone again. */
+    fun askFrom(car: Boolean) {
+        onCar = car
+        session.displayChanged(null)
     }
 
     fun disconnectCar() {
         car = null
+        askFrom(car = false)
     }
     val web = FakeWebSearch(FixtureCorpus.web(corpus.web), clock)
     val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)

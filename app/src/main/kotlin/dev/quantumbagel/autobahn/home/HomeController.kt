@@ -466,8 +466,11 @@ class HomeController(
             }
 
             is SurfaceIntent.AppPaneButton -> when (intent.action) {
-                AppPaneAction.OPEN_ON_PHONE -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
-                    openOnPhone(editor, intent.pane)
+                AppPaneAction.OPEN_ON_PHONE -> appPanes.slots(on)[intent.pane]?.let {
+                    ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+                        if (appPanes.leftToPhone(intent.pane, on)) publishApps()
+                        effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
+                    }
                 }
 
                 AppPaneAction.INSTALL -> appPanes.slots(on)[intent.pane]?.let {
@@ -870,14 +873,6 @@ class HomeController(
         val slot = appPanes.slots(displayOf(editor))[pane]?.takeIf { it.state != PaneState.FAILED } ?: return false
         appControl.back(slot.number)
         return true
-    }
-
-    /** The app of [pane] as a normal app on the phone, as the window's own button does it. False when there is none. Call on the editor's worker. */
-    fun openOnPhone(editor: ScreenEditor, pane: PaneId): Boolean {
-        val on = displayOf(editor)
-        val slot = appPanes.slots(on)[pane] ?: return false
-        if (appPanes.leftToPhone(pane, on)) publishApps()
-        return effectFlow.tryEmit(HomeEffect.LaunchApp(slot.content.packageName, slot.label))
     }
 
     /** Saved, but an app did not appear: say so, with Retry and Restore. */

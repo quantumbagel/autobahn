@@ -310,13 +310,11 @@ internal class ToolRunner(
     private fun unresolved(call: Call, tool: Tool, raw: JsonObject, resolved: MutableMap<String, Resolved>): ToolExecution? {
         val errand = call.errand
         var anchor: PaneId? = null
-        var at: DashboardHost? = null
-        // The display first: the others are about what is on it.
-        for (p in tool.params.sortedBy { it.ref != RefKind.DISPLAY }) {
+        for (p in tool.params) {
             if (p.ref == RefKind.NONE) continue
             val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
             if (p.orName && !errand.resolver.pointsAtItem(text)) continue
-            when (val r = errand.resolver.resolve(p.ref, text, anchor, at)) {
+            when (val r = errand.resolver.resolve(p.ref, text, anchor)) {
                 is Resolution.Ok -> {
                     val value = r.value
                     // The conversational resolver folds case. Direct placement must match the installed ID exactly.
@@ -328,7 +326,6 @@ internal class ToolRunner(
                     }
                     resolved[p.name] = value
                     if (value is Resolved.Pane) anchor = value.pane
-                    if (value is Resolved.Display) at = value.host
                     if (value is Resolved.Item) {
                         errand.selection.select(Selection.Item(value.set.resultId, value.item.id), SelectedBy.VOICE)
                     }

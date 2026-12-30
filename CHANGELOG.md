@@ -76,8 +76,7 @@ Nothing has been released yet. The first version will be 0.1.0.
 - Ask for an app, and it opens where a tap would put it. If it's open in another set, you go there. If the set is full, the oldest window makes
   room and stays open. The answer says what happened, and the edge offers Undo. Automations that open an app do the same.
 - "Bigger" and "smaller" go to the places where a line rests. New: "make them even", "as big as it goes", "put Maps away", "bring it back".
-- **The other display by voice.** "Put it on the car", "close it on my phone". If the car isn't connected, the assistant says so.
-- "Go back in Spotify", "open this on my phone" and "try again" work by voice without Android's accessibility service.
+- "Go back in Spotify" and "try again" work by voice without Android's accessibility service.
 - "Last set", "next set", "new set with Maps", "put Maps away", "bring it back" and "make them even" are done on the phone, also without a
   network.
 - Asked to close one app, the assistant closes only that one, also if it heard the words wrong. Closing everything takes your own words or a yes.

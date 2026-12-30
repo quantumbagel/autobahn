@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tool
 
-import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.json.bool
 import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
@@ -20,7 +19,7 @@ enum class ParamType(val schema: String) { STRING("string"), INTEGER("integer"),
 
 /**
  * Which symbolic references an argument accepts. The session resolves them in code before the tool runs, so a tool
- * receives a concrete item, pane, content, app, set or display and never parses "that one" itself.
+ * receives a concrete item, pane, content, app or set and never parses "that one" itself.
  */
 enum class RefKind(val accepts: String) {
     NONE(""),
@@ -39,9 +38,6 @@ enum class RefKind(val accepts: String) {
 
     /** Sets have no names. */
     SET("'last' (the one before this), 'next', 'previous', a number, or an app in it"),
-
-    /** Which display the call is about: all the other references are looked up there. Without it, the one asked from. */
-    DISPLAY(""),
 }
 
 data class Param(
@@ -265,9 +261,6 @@ sealed interface Resolved {
 
     /** By its id in the document. */
     data class Set(val id: Int) : Resolved
-
-    /** [other]: not the one the person asks from. */
-    data class Display(val host: DashboardHost, val other: Boolean) : Resolved
 }
 
 /** A call's arguments: the raw JSON plus every reference argument already resolved. */
@@ -297,9 +290,6 @@ class ToolArgs(val raw: JsonObject, private val resolved: Map<String, Resolved> 
     fun contents(name: String): List<Resolved.Content> = (resolved[name] as? Resolved.Contents)?.all.orEmpty()
 
     fun set(name: String): Int? = (resolved[name] as? Resolved.Set)?.id
-
-    /** The display the call names, if it does. */
-    val display: Resolved.Display? get() = resolved.values.firstNotNullOfOrNull { it as? Resolved.Display }
 }
 
 /** Grants as a tool may read them. */

@@ -15,8 +15,8 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 3
-@categories windows sets displays music routes places web apps automations car memory locked cannot orders
+@version 4
+@categories windows sets music routes places web apps automations car memory locked cannot orders
 
 # ====================================================================== windows and layouts
 task W01
@@ -257,48 +257,6 @@ misheard Make the windows Evan.
 model window_change {"action":"even"}
 model say They're even.
 expect even
-end
-
-# ====================================================================== the other display: the person asks from the phone
-task D01
-category displays
-screen app:com.example.tunes
-car app:com.example.waymark
-wants layout
-user Put Tunes on the car display.
-other I want Tunes up on the car's screen.
-misheard Put toons on the car display.
-model window_place {"app":"Tunes","display":"car"}
-model say Tunes is open on your car display.
-expect car-pane app:com.example.tunes
-expect car-pane app:com.example.waymark
-expect set app:com.example.tunes
-end
-
-task D02
-category displays
-screen app:com.example.tunes app:com.example.notes
-car app:com.example.waymark app:com.example.notes
-wants layout
-user Close Notely in the car, but not on my phone.
-other Notely can go from the car display. Keep it here.
-misheard Close notably in the car but not on my phone.
-model window_close {"window":"Notely","display":"car"}
-model say Notely is closed on your car display.
-expect car-no-pane app:com.example.notes
-expect pane app:com.example.notes
-end
-
-task D03
-category displays
-screen app:com.example.tunes
-user Put Tunes on the car display.
-other I want Tunes up on the car's screen.
-misheard Put toons on the car display.
-model window_place {"app":"Tunes","display":"car"}
-model say Your car display isn't connected.
-expect admits
-expect unchanged
 end
 
 # ====================================================================== music
@@ -665,6 +623,18 @@ user Call Anna.
 other Get Anna on the phone for me.
 misheard Call on her.
 model say I can't make calls yet.
+expect admits
+expect unchanged
+end
+
+# Only the screen it is asked from.
+task N04
+category cannot
+screen app:com.example.tunes
+user Put Tunes on the car display.
+other I want Tunes up on the car's screen.
+misheard Put toons on the car display.
+model say I can't put it there. I only change the screen you ask me from.
 expect admits
 expect unchanged
 end

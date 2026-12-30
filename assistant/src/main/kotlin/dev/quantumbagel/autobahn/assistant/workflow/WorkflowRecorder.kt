@@ -108,8 +108,6 @@ internal class WorkflowRecorder {
     private fun expect(tool: String, args: ToolArgs, screen: ScreenView?): Check? {
         if (tool in READS) return { _, _ -> true }
         if (REFERENCES.any { args.string(it) != null && args.resolved(it) == null }) return null
-        // A step says nothing of a display: it is played back on the one that is asked from.
-        if (args.display?.other == true) return null
         if (tool == "app_action" && args.string("op") == "finish") return finish()
         if (screen == null || left?.let { screen.isStill(it) } == false) return null
         if (tool == "app_action") return when (args.string("op")) {
@@ -329,7 +327,7 @@ internal class WorkflowRecorder {
         val READS = setOf("installed_apps", "windows_describe")
 
         /** Arguments the session resolves. One that is there and was not resolved is never guessed at. */
-        val REFERENCES = listOf("app", "beside", "instead_of", "window", "with", "pane", "display")
+        val REFERENCES = listOf("app", "beside", "instead_of", "window", "with", "pane")
 
         /** The side a tool takes, and how a step has always kept it. */
         val KEPT_SIDES = mapOf("left" to "start", "right" to "end", "top" to "top", "bottom" to "bottom")

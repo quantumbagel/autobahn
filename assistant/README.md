@@ -26,13 +26,13 @@ are grouped by benchmark, corpus, provider and timeline.
 | `voice` | `Guesses` | Which of the recognizer's guesses counts, by the names of what is here. |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `ResultItem`, `Card`, `Assessment`, `RefKind` | The tool contract, structured results and what they look like. |
 | `tools` | `StandardTools` and every built-in tool | Search, places, apps, media, navigation, vehicle, layout, automation, app action, memory. |
-| `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", "on the car", taps. |
+| `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the other one", "the second one", "the other side", "the set with Maps", taps. |
 | `gate` | `Gate`, `GateStage`, `Asker`, `AppPermissions`, `Grant`, `Provenance` | Deterministic checks outside the model, and whose words a call is made of. |
 | `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see. |
 | `json` | `AssistantJson`, `toJson` | Shared JSON configuration and conversions. |
 | `workflow` | `WorkflowBook`, `WorkflowRecorder`, `WorkflowRunner` | Recording, storing and running reusable workflows. |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models. |
-| `dashboard` | `DashboardHost`, `ScreenView`, `WindowApps`, `OutcomeWatcher` (`fromEditor`) | One display: its live screen (by display shape), sets and editor, and the way to the other display. |
+| `dashboard` | `DashboardHost`, `ScreenView`, `WindowApps`, `OutcomeWatcher` (`fromEditor`) | The display asked from: its live screen (by display shape), sets and editor. |
 | `bridge` | `VehicleBridge.parkGate`, `ScreenEditorActionExecutor` | Feeds `:vehicle` decisions into `:core`'s driving check, and runs automation actions as edits (request id = the action's position). |
 | `memory` | `LongTermMemory`, `PreferenceStore` (in-memory, JSON file) | Saved only when the user chooses to. View, edit, forget. |
 | `metrics` | `AssistantMetrics`, `MetricsSnapshot` | Counters and histograms, enums and numbers only. |
@@ -299,7 +299,7 @@ Eleven tools, in the words of the interface: window, set, layout (only a saved o
 | `window_place` | Opens an app or moves its window |
 | `window_change` | Sizes, even, full screen and back, put away, bring back, swap |
 | `window_close` | Closes any open app, in every set |
-| `window_app` | The app's own window buttons: Back, try again, open on the phone. Needs no accessibility service |
+| `window_app` | The app's own window buttons: Back and try again. Needs no accessibility service |
 | `sets` | Go to one, make one with several apps, close one, close everything |
 | `layout_open`, `layout_manage` | Opens a saved layout as a set; saves, renames, deletes one |
 | `edge_position`, `theme_set` | The edge's side, the theme's mode |
@@ -311,8 +311,8 @@ Eleven tools, in the words of the interface: window, set, layout (only a saved o
 - **Sizes are the places where a line rests.** Bigger goes to the next one, biggest to the last. Putting away is what pushing a window
   into the edge does, so the edge brings it back too. "Exit full screen" also works for a window that a line left alone.
 - **Sets have no names.** `RefKind.SET` takes last, next, previous, a number or an app in it.
-- **The other display.** `display` (`car` or `phone`) on a call looks everything up there. Without it, the call is about the display Talk
-  was opened on. "It" stays the app in front of the user. If there is no car, the reply says so.
+- **Only the display Talk was opened on** is changed. Asked for something on the other one, the model says that it can't. While there are
+  two, the context and the replies name the one they are about.
 - **One request closes one thing.** A model that hears "Clothes tunes" may not close the window beside Tunes as well. After the first
   `window_close` or closed set, the next one needs its name in the user's words, or a word for several (`CloseIntent`: "and", "both", "all"
   and the like in seven languages). Local commands and workflows aren't affected.
@@ -420,7 +420,7 @@ The words and a `PlainResults` sentence stay in the history, so the provider see
   only by articles, punctuation or spacing is rejected. You can't use the exact name of an app or saved screen as
   a new spoken alias. A partial name never runs anything.
 - **Supported steps:** place, replace, swap, resize, close, fullscreen, restore and switch saved screens, plus at most
-  one text entry or in-app search. Not sets, putting away, or a change of the other display. Save a layout for those.
+  one text entry or in-app search. Not sets or putting away. Save a layout for those.
 - **Older workflows.** Steps are kept by what they do (`WorkflowOp`), never by a tool's name, so renaming tools doesn't touch them.
 - **Text and search.** **Run Library lookup with Interstellar** supplies fresh input. Search needs a unique, recognized
   search control and field, not just any button or form. It can open search before asking, then rechecks the field,
@@ -700,7 +700,7 @@ Some fakes are more capable than production, and some layers don't run at all:
   direct service or an endpoint that implements Autobahn's contract.
 - **Media.** `FakeMediaCatalog` searches and controls every catalog app and observes playback. Real apps mostly refuse.
 - **Panes.** `SimulatedPaneHost` reports panes at once and can show a pane again. The rig also has a pane runtime and focus; the app
-  passes only focus. `FakeWindowApps` stands for the buttons of the windows, and `connectCar` for a second display.
+  passes only focus. `FakeWindowApps` stands for the buttons of the windows, and `connectCar` and `askFrom` for a second display.
 - **A live model's choices.** Scripted moves measure Autobahn's execution layer only.
 
 ## Provider compatibility caveats

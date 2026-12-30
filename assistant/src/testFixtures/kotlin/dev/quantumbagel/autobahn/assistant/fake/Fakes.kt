@@ -118,8 +118,6 @@ class FakeWindowApps : WindowApps {
     }
 
     override fun back(pane: PaneId): Boolean = (pane !in down).also { if (it) pressed += "back $pane" }
-
-    override fun openOnPhone(pane: PaneId): Boolean = true.also { pressed += "phone $pane" }
 }
 
 class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {

@@ -40,7 +40,7 @@ above.
 
 Since 2026-12-30 a request declares the tools that most requests need, plus the
 [groups](../assistant/README.md#which-tools-a-request-declares) the conversation is about. Before, it declared all 36. Later that day 18 tools
-for windows, layouts and look became 11, although sets, the other display and the window buttons were added. That leaves 26 tools, 13 of them
+for windows, layouts and look became 11, although sets and the window buttons were added. That leaves 26 tools, 13 of them
 in every request.
 
 Measured that day: the requests of the same 45 live tasks in every wording, with scripted moves, counted with OpenAI's `o200k` tokenizer. Other
@@ -49,24 +49,25 @@ models count differently. No model was asked, so this shows size and not whether
 | Input tokens | All 36 tools | Groups | Groups, and 11 window tools |
 | --- | ---: | ---: | ---: |
 | Tools declared | 36 | 16 to 21 | 14 to 17 |
-| Tool declarations, smallest | 5,333 | 2,699 | 2,583 |
-| Tool declarations, largest | 5,333 | 3,358 | 3,242 |
-| Instructions | 620 | 446 | 480 |
-| First request, median | 6,125 | 3,318 | 3,221 |
-| Any request, median | 6,310 | 3,528 | 3,434 |
-| Whole task, median | 12,471 | 7,035 | 6,779 |
+| Tool declarations, smallest | 5,333 | 2,699 | 2,482 |
+| Tool declarations, largest | 5,333 | 3,358 | 3,141 |
+| Instructions | 620 | 446 | 493 |
+| First request, median | 6,125 | 3,318 | 3,133 |
+| Any request, median | 6,310 | 3,528 | 3,328 |
+| Whole task, median | 12,471 | 7,035 | 6,603 |
 
-With the 12 tasks about sets and the other display, 57 in all, the medians are 3,225, 3,414 and 6,724.
+With the ten tasks added since, 55 in all, the medians are 3,137, 3,322 and 6,549. For a while each of these tools could also name the other display.
+That took about 90 tokens in every request, and went with the choice.
 
 | Task | All 36 tools: requests, tokens | Groups | Groups, and 11 window tools |
 | --- | ---: | ---: | ---: |
-| "Why do leaves turn red in autumn?" | 1, 6,111 | 1, 3,303 | 1, 3,175 |
-| "Take me to work." | 2, 12,386 | 2, 6,770 | 2, 6,592 |
-| "I'm off to work, give me the Commute arrangement." | 2, 12,459 | 2, 7,785 | 2, 7,163 |
-| "Open PodCatch whenever I park." | 2, 12,509 | 2, 8,211 | 2, 8,033 |
-| "Play Chlorine in Tunes." | 3, 19,110 | 2, 6,801 | 2, 6,623 |
-| Find a garden, then go to the one that closes later | 5, 34,905 | 5, 21,853 | 5, 21,384 |
-| "I want Waymark Maps and Tunes together, in a set of their own." | not possible | not possible | 2, 6,731 |
+| "Why do leaves turn red in autumn?" | 1, 6,111 | 1, 3,303 | 1, 3,087 |
+| "Take me to work." | 2, 12,386 | 2, 6,770 | 2, 6,416 |
+| "I'm off to work, give me the Commute arrangement." | 2, 12,459 | 2, 7,785 | 2, 6,895 |
+| "Open PodCatch whenever I park." | 2, 12,509 | 2, 8,211 | 2, 7,857 |
+| "Play Chlorine in Tunes." | 3, 19,110 | 2, 6,801 | 2, 6,447 |
+| Find a garden, then go to the one that closes later | 5, 34,905 | 5, 21,853 | 5, 20,944 |
+| "I want Waymark Maps and Tunes together, in a set of their own." | not possible | not possible | 2, 6,556 |
 
 "Play Chlorine" also saves a request, because `media_control` takes a name and searches by itself.
 
@@ -74,9 +75,9 @@ With the 12 tasks about sets and the other display, 57 in all, the medians are 3
 
 | Request | All tools | Groups | Tools declared |
 | --- | ---: | ---: | ---: |
-| "Pause the music" | 10,380 | 3,270 | 14 |
-| After a second topic | about the same | 3,940 | 19 |
-| After five topics or more | about the same | up to 5,987 | 29 |
+| "Pause the music" | 9,895 | 3,182 | 14 |
+| After a second topic | about the same | 3,852 | 19 |
+| After five topics or more | about the same | up to 5,672 | 29 |
 
 It levels off there, because a group leaves once there would be more than 30 tools.
 

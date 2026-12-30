@@ -80,15 +80,6 @@ data class OpenApp(val id: PaneId, val content: PaneContent, val descriptor: Str
 /** One set, by its place among them, from 1. [last]: the one that "last set" goes to. */
 data class SetView(val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean)
 
-/** The two displays, as a person and the tools name them. */
-enum class DisplayKind {
-    PHONE,
-    CAR,
-    ;
-
-    val word: String get() = name.lowercase()
-}
-
 /** The live screen: what is where, which pane has focus, and the revision the view was taken at. */
 data class ScreenView(
     val revision: Long,
@@ -140,9 +131,6 @@ interface WindowApps {
 
     /** Presses Back in the app of [pane]. False when no app runs there. */
     fun back(pane: PaneId): Boolean
-
-    /** Opens the app of [pane] on the phone itself, outside Autobahn. False when there is none. */
-    fun openOnPhone(pane: PaneId): Boolean
 }
 
 /**
@@ -174,10 +162,6 @@ class DashboardHost(
     val isOpen: (ScreenEditor) -> Boolean = { true },
     /** The phone's lock, behind which no app shows, whatever its window's state was before. */
     val lock: PhoneLockPort = PhoneLockPort { null },
-    /** Which of the two displays this is. */
-    val kind: () -> DisplayKind = { DisplayKind.PHONE },
-    /** The other display, for a request that names it; null while there is none. */
-    private val other: () -> DashboardHost? = { null },
     /** What is remembered of this display's sets, shared with whatever else puts apps there. */
     private val memory: () -> SetMemory = SetMemory().let { { it } },
     /** The apps in its windows; null when the host can't reach them. */
@@ -201,12 +185,6 @@ class DashboardHost(
     val editor: ScreenEditor get() = editorNow()
     private val solver = LayoutSolver()
     private val plans = SetPlans(solver, FitValidator(tiles, solver))
-
-    /** The display called [kind]: this one, the other one, or null when that isn't there. */
-    fun on(kind: DisplayKind): DashboardHost? = if (kind == this.kind()) this else other()?.takeIf { it.kind() == kind }
-
-    /** The display that isn't this one, while there is one. */
-    fun elsewhere(): DashboardHost? = other()
 
     /** [content] as it is open here, if it is, however it was opened: an app is one app. */
     fun asOpen(content: PaneContent): PaneContent = (content as? PaneContent.App)?.let { app ->

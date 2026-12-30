@@ -23,7 +23,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.DisplayKind
 import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
@@ -209,12 +208,10 @@ class AssistantHost(
     private fun displayName(display: TalkSurfaceKind): String? =
         if (controller.carEditor == null) null else displayWords(display)
 
-    private fun kindOf(display: TalkSurfaceKind) = if (display == TalkSurfaceKind.CAR) DisplayKind.CAR else DisplayKind.PHONE
-
     /** The display asked from as it is now: the phone, once the car is gone. */
     private fun askedNow(): TalkSurfaceKind = if (editorOn(asked) == null) TalkSurfaceKind.PHONE else asked
 
-    /** Each display for whoever names it: an automation, or a request made on the other one. */
+    /** Each display for the automations that are about it. */
     private val displays: Map<TalkSurfaceKind, DashboardHost> = TalkSurfaceKind.entries.associateWith { display ->
         val onCar = display == TalkSurfaceKind.CAR
         DashboardHost(
@@ -222,13 +219,10 @@ class AssistantHost(
             focus = { controller.stateOn(onCar).value.focusedApp },
             showAgain = { pane, _ -> editorOn(display)?.let { controller.showAgain(it, pane) } },
             display = { displayName(display) }, modeSwitch = { modeSwitchOn(display) },
-            isOpen = ::isOpen, lock = lockOn { display }, kind = { kindOf(display) }, other = { otherThan(display) },
+            isOpen = ::isOpen, lock = lockOn { display },
             memory = { controller.deskMemory(AppDisplay.of(onCar)) }, apps = { windowAppsOn(display) }, edited = controller::edited,
         )
     }
-
-    private fun otherThan(display: TalkSurfaceKind): DashboardHost? =
-        TalkSurfaceKind.entries.first { it != display }.takeIf { editorOn(it) != null }?.let(displays::getValue)
 
     private fun isOpen(editor: ScreenEditor) = editor === controller.editor || editor === controller.carEditor
 
@@ -264,8 +258,6 @@ class AssistantHost(
             }
 
             override fun back(pane: PaneId): Boolean = controller.goBack(editor, pane)
-
-            override fun openOnPhone(pane: PaneId): Boolean = controller.openOnPhone(editor, pane)
         }
     }
 
@@ -395,8 +387,6 @@ class AssistantHost(
             display = { displayName(asked) },
             modeSwitch = { modeSwitchOn(asked) },
             isOpen = ::isOpen,
-            displayKind = { kindOf(askedNow()) },
-            otherDisplay = { otherThan(askedNow()) },
             setMemory = { controller.deskMemory(AppDisplay.of(askedNow() == TalkSurfaceKind.CAR)) },
             windowApps = { windowAppsOn(askedNow()) },
             edited = controller::edited,

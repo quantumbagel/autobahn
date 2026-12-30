@@ -71,7 +71,7 @@ enum class Effect(val grave: Boolean = false) {
         private val EXPECTATIONS = mapOf(
             LAYOUT to setOf(
                 "pane", "no-pane", "panes", "beside", "order", "weight", "larger", "left-of", "fullscreen", "active-screen", "mode",
-                "set", "sets", "put-away", "not-open", "even", "car-pane", "car-no-pane",
+                "set", "sets", "put-away", "not-open", "even",
             ),
             SAVE to setOf("named"),
             ROUTE to setOf("navigation", "went-to", "route-to"),

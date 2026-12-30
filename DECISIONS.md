@@ -187,6 +187,8 @@ simulation or parked.
   sound fills the wait instead.
 - **Names go only to a recognizer on the phone.** An installed recognition service gets none, though it would hear them better: a list of
   someone's apps and places is not worth that. Its guesses are compared with the names on the phone.
+- **The assistant changes only the display Talk was opened on,** decided 2026-12-30. The owner's reason: "Ideally your phone or tablet is away
+  when plugged into the car." Asked for something on the other display, it says that it can't.
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - Closed by default. A tool's result stays on the phone except for the fields it declares, and text counts as outside text
   unless it is declared Autobahn's own. A consequential call names what it would do or says why there is nothing to ask;
