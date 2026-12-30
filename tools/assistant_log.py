@@ -125,6 +125,7 @@ class Timeline:
         self.turns, self.failures, self.repeats, self.empty = Counter(), [], [], []
         self.missing, self.off, self.tokens = {}, {}, Counter()
         self.busy = False
+        self.early = Counter()
 
     def add(self, entry):
         what = entry.get("what")
@@ -198,6 +199,13 @@ class Timeline:
         said = quoted(e["words"]) if e.get("words") else "nothing" if not e.get("broken_off") else "broken off after " + quoted((e.get("partials") or [{}])[-1].get("words", ""))
         others = f", or {', '.join(quoted(o, 60) for o in e['others'][:3])}" if e.get("others") else ""
         return f"👂 {said}{others} ({e.get('mode')}, {e.get('took_ms', 0) / 1000:.1f} s)"
+
+    def on_early(self, e):
+        self.early[bool(e.get("used"))] += 1
+        if e.get("used"):
+            return f"⚡ the model had been asked {e.get('ahead_ms', 0) / 1000:.1f} s before the words were final"
+        final = f", it was {quoted(e['final'], 80)}" if e.get("final") else ""
+        return f"⚡ asked early and thrown away ({(e.get('why') or '').replace('_', ' ')}): {quoted(e.get('words', ''), 80)}{final}"
 
     def on_you(self, e):
         self.run = []
@@ -346,6 +354,7 @@ class Timeline:
         ends = ", ".join(f"{n} {s}" for s, n in self.turns.most_common()) or "none"
         return [
             *("", "SUMMARY", f"turns: {ends}", used),
+            *([f"asked early: {self.early[True]} used, {self.early[False]} thrown away"] if self.early else []),
             *part("failures", self.failures),
             *part("repeated steps", self.repeats),
             *part("empty replies", self.empty),

@@ -13,6 +13,7 @@ Nothing has been released yet. The first version will be 0.1.0.
   edge with the time, the next turn, what's playing, the last set, Talk and Apps.
 - **Sets.** Windows that stand together stay together. Go back and forth with one press, swipe along the edge, or see them all in Apps.
   Hold an app and drag it into any set.
+- **Answers come sooner.** The assistant starts on your request while it still listens for more, and Talk shows at once that it got it. If you go on or correct yourself, it starts over.
 - **Pull things out.** A message, the next turn or a song comes out of the edge as a window.
 - **Lines.** Drag or throw the line between two windows, catch it and turn it round, or press it to see every size there is.
 - **Undo** is on the edge for a few seconds after you open, close or move something.

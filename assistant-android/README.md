@@ -73,7 +73,8 @@ bill.
 windows of 16 kHz PCM, however the car batches its packets. After three seconds, the quietest recent 100 ms can raise the
 detection threshold, so that steady road noise counts as quiet. A brief bump doesn't restart the end pause of
 1.5 s, which is that long so that a pause inside a name doesn't cut it off. Without any speech it ends after 7 s, and
-always after 30 s. Ambient sound can still cause false starts, especially in the first seconds, and a passenger who goes on
+always after 30 s. After 400 ms of quiet it says so (`onQuiet`), which ends nothing: the [first request](../assistant/README.md#what-is-heard-of-a-turn) can go out
+then, and Talk shows "Got it, still listening". So the long pause costs little time. On the phone the recognizer's own end of speech says it. Ambient sound can still cause false starts, especially in the first seconds, and a passenger who goes on
 talking keeps it open. The numbers haven't been measured in a car.
 
 ## Saved workflows

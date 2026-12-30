@@ -86,6 +86,9 @@ internal class WorkflowConversation(
         return runCatching { concernsWorkflows(line) }.getOrDefault(true)
     }
 
+    /** Whether [input], which may go on, could still become a command for the local workflow library. More often true than [concerns]. */
+    fun mayConcern(input: String): Boolean = recording != null || BEGINS.containsMatchIn(input) || concerns(input)
+
     /** Null means this is not a command for the local workflow library. Never interpret provider or app output here. */
     suspend fun handle(
         input: String,
@@ -303,6 +306,7 @@ internal class WorkflowConversation(
 
         // Most requests need no workflow lookup or scan of the stored names.
         val POSSIBLE = regex("workflow|shortcut|recording|remember|run|open|[\\p{Cf}\\p{Cc}]")
+        val BEGINS = regex("workflow|shortcut|recording|\\b(?:remember|save|run)\\b")
         val NO_ARGUMENTS = setOf("finish recording", "stop recording", "cancel recording", "list workflows",
             "show workflows", "list my workflows", "show my workflows")
         val COMMAND = regex("(start recording (?:a )?workflow|finish recording|stop recording|cancel recording|" +

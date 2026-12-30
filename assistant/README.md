@@ -655,8 +655,21 @@ its message says where, and that the rest was only on the screen. So the model c
 | a question waits for the person | nothing: that isn't work |
 | the reply, a question, Talk, Stop, a call, music that starts | it ends at once |
 
-**While the person speaks,** `Microphone.hearing` has the words so far. Show them, and do nothing else with them. They are gone when the
-microphone closes.
+**While the person speaks,** `Microphone.hearing` has the words so far. Show them, and do nothing with them. They are gone when the
+microphone closes. `Microphone.settled` says that they stand still and may be all, so that a surface can show at once that they were heard.
+
+**The first request goes out before the words are final** (`EarlyRequest`). A recognizer takes about a second to be sure that somebody is done, and the
+model needs that long too.
+
+- **When:** the words haven't changed for 0.3 s and the port reports silence (`AudioEvent.Quiet`), or for 0.7 s if it can't tell. At most twice for one
+  utterance. Listening goes on.
+- **Its answer waits.** It belongs to no turn, so nothing of it is shown, said, stored or done. When the turn makes its first request, it builds it
+  as always and compares: the same words but for case, punctuation and spacing (`SameWords`), and the same everything else, down to the windows on screen. Then it
+  takes the answer that is under way. Otherwise that one is cancelled, and the turn sends its own.
+- **Not for** what the phone does by itself, anything that may become a workflow command, answers to a waiting question, "never mind", or words that can't be the
+  end ("play the"). Not offline either, nor for a minute after a 429. If the early request failed, the turn asks again by itself.
+- **Counted:** `EARLY_REQUESTS`, `_USED`, `_THROWN_AWAY` and `EARLY_HEAD_START_MS`. A recording has a line `early` for each, with the reason if it was thrown away. Tokens
+  of a cancelled answer are usually not reported.
 
 **Names.** Recognizers hear names worst. `Guesses` takes another of their guesses only if it differs in one stretch of words, that stretch
 names nothing here in the first guess and exactly one app, layout or kept place in the other, and no other guess names something else.
@@ -790,7 +803,7 @@ actions. App-action steps and handovers share the session's counters.
   blocks, confirmations asked (per kind) and declined, clarifications, duplicates suppressed, late provider events and
   late tool results dropped, late turn starts dropped, provider failures, malformed calls, loop bound, app-action steps
   and handovers. Cancellations are counted by cause. Provider requests, 429s, local turns, workflows and skipped calls
-  have separate counts.
+  have separate counts, and so do requests sent before the words were final.
 - **Histograms:** Talk-to-mic, end-of-speech-to-first-reply, search latency, tool latency, turn duration, provider round
   and first event. "End of speech" is the recognizer's results callback, not `onEndOfSpeech`.
 

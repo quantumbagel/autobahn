@@ -54,6 +54,13 @@ class TimelineTest(unittest.TestCase):
         for line in ("1 stopped", "1 provider_failed", "script_exhausted", "searching the web: No web search service is set up", "apps: switch"):
             self.assertIn(line, self.summary)
 
+    def test_requests_sent_before_the_words_were_final_are_told_and_counted(self):
+        timeline = log.Timeline()
+        told = [timeline.on_early({"used": True, "ahead_ms": 900}), timeline.on_early({"used": False, "why": "went_on", "words": "play the first"})]
+        self.assertIn("0.9 s before", told[0])
+        self.assertIn("thrown away (went on)", told[1])
+        self.assertIn("asked early: 1 used, 1 thrown away", timeline.summary())
+
     def test_everything_is_there_when_asked_for(self):
         self.assertIn('"look"', log.show([RECORDING], full=True))
         self.assertNotIn('"look"', self.text)

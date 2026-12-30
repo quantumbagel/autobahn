@@ -55,6 +55,9 @@ interface SpeechInputListener {
     /** The words so far, for the screen only. They can still change. */
     fun onHearing(words: String) = Unit
 
+    /** Whether nobody has made a sound for a moment ([now]). More may come. Only from an input that can tell. */
+    fun onQuiet(now: Boolean) = Unit
+
     /** [others] is what else it could have been, the likeliest first. */
     fun onResult(text: String, others: List<String> = emptyList())
 
@@ -281,6 +284,8 @@ class FallbackSpeechInput(
             }
 
             override fun onHearing(words: String) = listener.onHearing(words)
+
+            override fun onQuiet(now: Boolean) = listener.onQuiet(now)
 
             override fun onResult(text: String, others: List<String>) = listener.onResult(text, others)
 

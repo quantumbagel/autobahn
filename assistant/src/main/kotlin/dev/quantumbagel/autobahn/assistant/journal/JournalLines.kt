@@ -78,6 +78,8 @@ class JournalLines(private val facts: () -> Map<String, Any?> = { emptyMap() }) 
                 if (entry.what == Noted.YOU) secretAsked = false
             }
 
+            // It says nothing of the turn: its words may be those of an utterance that goes on.
+            Noted.EARLY -> return secret || secretAsked || Unkept.givesSecret(words(entry))
             Noted.ASKS, Noted.TURN -> if (asksForSecret(words(entry))) secretAsked = true
             else -> Unit
         }

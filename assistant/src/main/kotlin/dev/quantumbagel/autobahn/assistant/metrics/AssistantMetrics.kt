@@ -45,6 +45,11 @@ enum class Counter {
     PROVIDER_REQUESTS,
     PROVIDER_RATE_LIMITS,
 
+    /** Of [PROVIDER_REQUESTS], those sent before the person's words were final: all of them, those whose answer was used, and those thrown away. */
+    EARLY_REQUESTS,
+    EARLY_REQUESTS_USED,
+    EARLY_REQUESTS_THROWN_AWAY,
+
     /** Turns finished without a model request. Speech recognition for such a turn may still have cost something. */
     LOCAL_TURNS,
     WORKFLOW_RUNS,
@@ -94,6 +99,9 @@ enum class Histogram {
 
     /** From sending a model request to its first event. */
     PROVIDER_FIRST_EVENT_MS,
+
+    /** How long before the words were final a request that was used had been sent: what the person didn't wait. */
+    EARLY_HEAD_START_MS,
 }
 
 /** Fixed bucket bounds, shared by every histogram. */

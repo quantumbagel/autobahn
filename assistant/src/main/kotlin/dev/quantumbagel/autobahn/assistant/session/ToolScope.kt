@@ -44,6 +44,12 @@ internal class ToolScope(
     private val here = LinkedHashMap<String, Long>()
     private var turn = 0L
 
+    /** To look at what a request would have, which changes nothing here and isn't noted. */
+    fun copy() = ToolScope(registry, onPhone, availability).also {
+        it.here.putAll(here)
+        it.turn = turn
+    }
+
     /** The person asks for something. */
     fun turn() {
         turn++

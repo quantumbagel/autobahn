@@ -188,7 +188,7 @@ adb shell am instrument -w -r -e carSpeech true -e class dev.quantumbagel.autoba
 ```
 
 Expect `OK (5 tests)`; the one for `service` may be skipped. Add `-e words "No."` to `#aOneWordAnswerIsHeard` to see whether this recognizer hears a lone "no" ([the tablet's
-doesn't](evidence/assistant/tab-s11-api37-20261230-voice/README.md)). For each, keep `outcome`, `right`, `closedMs` (about 1500, and 7000 for `silence`) and `answerMs`. `PERMISSION` for `service` says nothing
+doesn't](evidence/assistant/tab-s11-api37-20261230-voice/README.md)). For each, keep `outcome`, `right`, `wordMs`, `quietMs`, `closedMs` (about 1500, and 7000 for `silence`), `stretchMs` and `answerMs`. `PERMISSION` for `service` says nothing
 about the app: this test package has no microphone permission, on purpose.
 
 Settings, Assistant, **Private data**, on the phone and with large text: the service's name is right, also for a server of your own. With a Google address the free tier note is
@@ -290,6 +290,9 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 14. **Words and names.** Speak a long sentence and watch Talk's page: it comes out with your words, slanted, and goes back in when you are done.
     Does that disturb? Ask to open an app with an unusual name five times, once with it already open. Then choose another language
     under **Language you speak** and ask in it, on the phone and in the car.
+    Then with **Record what happens** on, ask ten things as you would, some with a pause of a second in the middle, on the phone's own microphone and in the car. Nothing may be cut off, and nothing may
+    be said or done before you are through. "Got it, still listening" comes about half a second after your last word: does it flicker while you speak? `tools/assistant_log.py show` counts how often the
+    early request was used.
 15. **Said unasked.** In a debug build, Settings, Developer, **Say something unasked**. Press **However late**, and within 5 seconds, one try each:
     do nothing, start music, press Talk and speak, have a message read, call the phone. It must never talk into Talk or the call, and comes after them.
     Press Talk while it speaks: it stops for good. Repeat the first two with a car or head unit.

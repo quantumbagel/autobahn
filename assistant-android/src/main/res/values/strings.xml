@@ -25,6 +25,7 @@
     <string name="assistant_mic_off">Microphone off</string>
     <string name="assistant_mic_starting">Starting</string>
     <string name="assistant_mic_listening">Listening</string>
+    <string name="assistant_mic_got_it">Got it, still listening</string>
     <string name="assistant_mic_thinking">Thinking</string>
     <string name="assistant_mic_speaking">Speaking</string>
     <string name="assistant_mic_working">Working</string>

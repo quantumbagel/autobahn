@@ -131,6 +131,7 @@ class CarSpeechTest {
             talk.press()
             settle(4_600)
             assertTrue("noise $noise: cut off while speaking", talk.car.open)
+            assertEquals("noise $noise: the pause wasn't told, or not its end", listOf(false, true, false), talk.events.filterIsInstance<AudioEvent.Quiet>().map { it.now })
             talk.recognizer.stretch("take me to")
             settle(2_600)
             assertFalse("noise $noise: still open after the request", talk.car.open)

@@ -177,7 +177,7 @@ internal fun canFinishRecording(s: TalkUiState): Boolean =
 fun stateWord(s: TalkUiState): Int? = when {
     s.availability != TalkAvailability.READY -> null
     s.mic == MicState.REQUESTING -> R.string.assistant_mic_starting
-    capturing(s.mic) -> R.string.assistant_mic_listening
+    capturing(s.mic) -> if (s.settled) R.string.assistant_mic_got_it else R.string.assistant_mic_listening
     s.mic == MicState.SPEAKING -> R.string.assistant_mic_speaking
     s.confirmation != null -> R.string.assistant_talk_answer
     s.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_muted

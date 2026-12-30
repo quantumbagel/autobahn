@@ -29,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Random
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * This device's own recognizers on the sound of a car's microphone, without a car: a sentence spoken by this device's own
@@ -37,8 +38,8 @@ import java.util.Random
  * then fails.
  *
  * Reports instrumentation status values (`am instrument -r`) named `car.<test>.<metric>`: `outcome` is `words`, `nothing` or
- * a [SpeechError], `right` whether they were the words spoken, `closedMs` when the microphone closed after the last word and
- * `answerMs` when the answer came. Never the words themselves.
+ * a [SpeechError], `right` whether they were the words spoken. After the last word: `wordMs` when the words so far last changed, `quietMs` when
+ * the pause was told, `closedMs` when the microphone closed, `stretchMs` when the last stretch's final words came and `answerMs` when the answer did. Never the words themselves.
  */
 @RunWith(AndroidJUnit4::class)
 class CarSpeechDeviceTest {
@@ -95,14 +96,24 @@ class CarSpeechDeviceTest {
         val scope = CoroutineScope(Dispatchers.Default)
         val main = MainPoster()
         val device = AndroidSuppliedAudio(context)
+        val stretchAt = AtomicLong()
         val platform = object : SuppliedAudioPlatform by device {
             override fun has(mode: RecognitionMode) = mode == wanted && device.has(mode)
+            override fun listen(mode: RecognitionMode, pipe: AudioPipe, format: PcmFormat, listener: SegmentListener) =
+                device.listen(mode, pipe, format, object : SegmentListener by listener {
+                    override fun onSegment(text: String, others: List<String>) {
+                        stretchAt.set(SystemClock.elapsedRealtime())
+                        listener.onSegment(text, others)
+                    }
+                })
         }
         val recognizer = OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope, main), main)
         assertEquals("this device has no such recognizer", wanted, recognizer.mode)
         val outcome = CompletableDeferred<Pair<String, String>>()
         val spokenAt = CompletableDeferred<Long>()
         val closedAt = CompletableDeferred<Long>()
+        val wordAt = AtomicLong()
+        val quietAt = AtomicLong()
         val random = Random(1)
         val microphone = flow {
             var at = 0
@@ -120,6 +131,12 @@ class CarSpeechDeviceTest {
         recognizer.start(microphone, SPEECH_PCM, object : SpeechInputListener {
             override fun onReady() = Unit
             override fun onSpeechBegin() = Unit
+            private var words = ""
+            override fun onHearing(words: String) {
+                if (normal(words) != normal(this.words)) wordAt.set(SystemClock.elapsedRealtime())
+                this.words = words
+            }
+            override fun onQuiet(now: Boolean) = quietAt.set(if (now) SystemClock.elapsedRealtime() else 0)
             override fun onResult(text: String, others: List<String>) = done("words", text)
             override fun onNoSpeech() = done("nothing", "")
             override fun onError(error: SpeechError) = done(error.name, "")
@@ -137,6 +154,7 @@ class CarSpeechDeviceTest {
             report(
                 test, "outcome" to end.first, "right" to (normal(end.second) == SAID.joinToString(" ")), "words" to normal(end.second).split(" ").count { it.isNotEmpty() },
                 "closedMs" to (if (spoken != null && closed != null) closed - spoken else "never"),
+                "wordMs" to since(wordAt, spoken), "quietMs" to since(quietAt, spoken), "stretchMs" to since(stretchAt, spoken),
                 "answerMs" to (if (spoken != null) answered - spoken else "early"),
                 "pipesLeft" to openPipes() - before,
             )
@@ -147,6 +165,8 @@ class CarSpeechDeviceTest {
             scope.cancel()
         }
     }
+
+    private fun since(at: AtomicLong, spoken: Long?): Any = if (spoken != null && at.get() > 0) at.get() - spoken else "never"
 
     private fun mix(pcm: ByteArray, noise: Int, random: Random) {
         if (noise > 0) for (i in pcm.indices step 2) {

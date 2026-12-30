@@ -92,6 +92,9 @@ internal class EndPointer {
     /** Noise alone is given as long as silence: the person may not have begun to speak. */
     val done get() = full || if (hasSpeech) quiet >= PAUSE else samples >= 112_000
 
+    /** Something was said, and then nothing for a moment. That is a pause as often as the end. */
+    val resting get() = hasSpeech && quiet >= REST
+
     fun accept(bytes: ByteArray) {
         windows.accept(bytes) { loud ->
             if (loud) {
@@ -112,6 +115,9 @@ internal class EndPointer {
     private companion object {
         /** Windows, 1.5 s: someone looking for the rest of a name is not done. Pressing Talk ends it at once. */
         const val PAUSE = 75
+
+        /** Windows, 400 ms: longer than the gaps between words. */
+        const val REST = 20
 
         /**
          * Windows, 60 ms: this much sound is speech that goes on. Less is a click or a bump: it does not count as quiet, but

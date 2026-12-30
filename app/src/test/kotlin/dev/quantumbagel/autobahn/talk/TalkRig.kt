@@ -130,6 +130,7 @@ private fun ending(listener: SpeechInputListener, end: () -> Unit) = object : Sp
     override fun onReady() = listener.onReady()
     override fun onSpeechBegin() = listener.onSpeechBegin()
     override fun onHearing(words: String) = listener.onHearing(words)
+    override fun onQuiet(now: Boolean) = listener.onQuiet(now)
     override fun onResult(text: String, others: List<String>) {
         end()
         listener.onResult(text, others)

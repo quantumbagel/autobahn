@@ -122,6 +122,9 @@ data class TalkUiState(
     val recordedSteps: Int? = null,
     /** The words so far while the person speaks. They can still change, and are gone when the microphone closes. */
     val hearing: String? = null,
+
+    /** The words stand still, so they may be all, and the microphone is still open. */
+    val settled: Boolean = false,
 ) {
     val selection: Pair<String, String>?
         get() = entries.firstNotNullOfOrNull { e -> (e as? ConversationEntry.Shown)?.shown?.let { s -> s.chosen?.let { s.resultId to it } } }

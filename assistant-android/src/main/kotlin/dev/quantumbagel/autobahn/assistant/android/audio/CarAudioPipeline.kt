@@ -166,11 +166,15 @@ class PipedPcmRecognizer(
 
         private suspend fun hear(audio: Flow<ByteArray>) {
             val pointer = EndPointer()
+            var quiet: Boolean? = null
             val ended = withTimeoutOrNull(LONGEST_MS) {
                 audio.takeWhile { chunk ->
                     frames.accept(chunk) {
                         pointer.accept(it)
                         heard.emit(it)
+                        val now = pointer.resting
+                        if (now != quiet) owner.post { if (capture === this@Capture) listener.onQuiet(now) }
+                        quiet = now
                     }
                     !pointer.done
                 }.collect()

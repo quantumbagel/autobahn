@@ -217,6 +217,9 @@ simulation or parked.
 - **A model's words are spoken only when no action can follow them.** Since 2026-12-30. Models often announce an action before they take it,
   and spoken words can't be taken back. So nothing is said while a response still streams, though that would be sooner. A quiet
   sound fills the wait instead.
+- **The first request goes out before the words are final.** Since 2026-12-30. The owner: "is there a way to cut that latency?" The recognizer's second of doubt is spent on the request, not cut
+  from the person's pause: cutting somebody off is worse than waiting. The price is a request for nothing now and then, and words the service gets although they were
+  taken back. Nothing comes of an answer before the words are final, at most two are thrown away for one request, and both are counted.
 - **Names go only to a recognizer on the phone.** An installed recognition service gets none, though it would hear them better: a list of
   someone's apps and places is not worth that. Its guesses are compared with the names on the phone.
 - **The assistant changes only the display Talk was opened on,** decided 2026-12-30. The owner's reason: "Ideally your phone or tablet is away

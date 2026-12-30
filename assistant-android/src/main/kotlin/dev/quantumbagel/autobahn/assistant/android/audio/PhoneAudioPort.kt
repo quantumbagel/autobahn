@@ -148,6 +148,8 @@ class PhoneAudioPort(
 
         override fun onHearing(words: String) = deliver(token) { AudioEvent.Hearing(words) }
 
+        override fun onQuiet(now: Boolean) = deliver(token) { AudioEvent.Quiet(now) }
+
         override fun onResult(text: String, others: List<String>) = deliver(token) {
             endCapture()
             sounds.play(TalkSound.CLOSE)

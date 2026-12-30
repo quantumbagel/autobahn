@@ -70,7 +70,8 @@ private fun recognitionListener(listener: SpeechInputListener, done: () -> Unit)
 
     override fun onBufferReceived(buffer: ByteArray?) = Unit
 
-    override fun onEndOfSpeech() = Unit
+    /** The recognizer has heard enough, and now makes up its mind. */
+    override fun onEndOfSpeech() = listener.onQuiet(true)
 
     override fun onError(error: Int) {
         done()

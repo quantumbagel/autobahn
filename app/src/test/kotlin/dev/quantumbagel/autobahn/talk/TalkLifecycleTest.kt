@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmChunk
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
@@ -14,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
+import dev.quantumbagel.autobahn.assistant.android.ui.stateWord
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -22,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,10 +123,18 @@ class TalkLifecycleTest {
             r.step()
             assertEquals("close every", r.runtime.talk.value.hearing)
             assertTrue(toRead(r.runtime.talk.value))
+            // It shows at once that they were heard, long before the recognizer is sure of them.
+            assertFalse(r.runtime.talk.value.settled)
+            recognizer.onQuiet(true)
+            r.step()
+            advanceTimeBy(301)
+            r.step()
+            assertEquals(R.string.assistant_mic_got_it, stateWord(r.runtime.talk.value))
             r.host.closeTalk()
             recognizer.onHearing("close every window")
             r.step()
             assertNull(r.runtime.talk.value.hearing)
+            assertFalse(r.runtime.talk.value.settled)
             assertTrue("$surface: kept", r.runtime.talk.value.entries.isEmpty() && r.said().isEmpty())
             r.assertClosedAndIdle("$surface")
         }

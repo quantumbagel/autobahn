@@ -18,6 +18,9 @@ enum class Noted {
     /** One utterance: the words as they came, and what they were taken for. */
     HEARD,
 
+    /** A request that was sent before the words were final: whether its answer was used, or why not. */
+    EARLY,
+
     /** A turn starts with these words. */
     YOU,
 

@@ -35,12 +35,11 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
-import dev.quantumbagel.autobahn.assistant.provider.ModelSink
-import dev.quantumbagel.autobahn.assistant.provider.ModelUsage
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowConversation
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRunner
+import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
@@ -68,6 +67,7 @@ import dev.quantumbagel.autobahn.assistant.voice.AudioPort
 import dev.quantumbagel.autobahn.assistant.voice.Guesses
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.assistant.voice.Microphone
+import dev.quantumbagel.autobahn.assistant.voice.SameWords
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
@@ -82,8 +82,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -117,6 +115,9 @@ interface LifecycleAware {
  *
  * A turn started through [startTurn] (a finished utterance, a sent message) that has not begun running when Stop, End
  * or a disconnect comes never runs: it belongs to the lifecycle epoch it was started in.
+ *
+ * The first request of a spoken turn can be sent before its words are final ([EarlyRequest]). It belongs to no task and changes nothing here
+ * until a turn takes it.
  *
  * Every task has a generation. Provider events and tool results that arrive for an older generation are dropped and
  * counted. Not thread-safe: confine to one dispatcher (the app's main dispatcher, a test scheduler).
@@ -271,6 +272,7 @@ class AssistantSession(
             if (mic.openedByQuestion && SpokenAnswer.leaves(guesses.first())) start(leaving = true) { UserInput.Speech(guesses.first()) }
             else start { UserInput.Speech(heard(guesses)) }
         }
+        mic?.onSettled = ::settled
         mic?.onCutShort = ::cutShort
         mic?.onInterrupt = { cause -> cancel(cause) }
         mic?.onAnswer = ::answer
@@ -334,6 +336,9 @@ class AssistantSession(
         /** It was cut short while a question waited. */
         var unanswered = false
 
+        /** The request that it waits for. Its connection closes with the turn, at once. */
+        var underway: Underway? = null
+
         /** For the journal: how many requests it took, and the calls that had not come to an end when it was cut short. */
         var requests = 0
         var atWork: List<String>? = null
@@ -393,8 +398,11 @@ class AssistantSession(
         if (input.mode == InputMode.SPEECH) transcriptListeners.emit(input.text)
         // Read before this input cancels what it may be about.
         val pendingAnswer = pendingClarification != null || gate.pendingConfirmations > 0
-        val answersQuestion = pendingAnswer || (history.lastOrNull() as? ModelMessage.Assistant)?.text?.contains('?') == true
-        val afterCutShort = busy || lastOutcome?.cancelCause != null
+        val answersQuestion = answersQuestion()
+        val afterCutShort = afterCutShort()
+        if (input.mode != InputMode.SPEECH) dropEarly("typed")
+        val early = early
+        if (early != null && !SameWords.same(early.words, input.text)) dropEarly("other_words", input.text)
         cancel(CancelCause.NEW_INPUT)
         mic?.interruptReply()
         if (input.mode == InputMode.TYPED) {
@@ -422,6 +430,8 @@ class AssistantSession(
         } catch (e: Exception) {
             if (e !is CancellationException) journal.failed("turn", e, task.turnId)
             throw e
+        } finally {
+            if (early != null && this.early === early) dropEarly("not_needed")
         }
         lastOutcome = outcome
         var said = ""
@@ -487,6 +497,12 @@ class AssistantSession(
         .filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }
         .map { if (it.onPhone) OnPhone.told(listOf(it)) else it.result.message }
         .distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+
+    /** What is said now may be the answer to something the assistant asked. */
+    private fun answersQuestion() = pendingClarification != null || gate.pendingConfirmations > 0 ||
+            (history.lastOrNull() as? ModelMessage.Assistant)?.text?.contains('?') == true
+
+    private fun afterCutShort() = busy || lastOutcome?.cancelCause != null
 
     private suspend fun runTask(task: Task, work: suspend (Task) -> TurnOutcome): TurnOutcome {
         // Publish both the task and its cancellation handle before even an immediate dispatcher can run it.
@@ -733,7 +749,10 @@ class AssistantSession(
 
     private fun cancel(cause: CancelCause) {
         // A turn's own time bound is not the person stopping: a turn they already started must still run.
-        if (cause != CancelCause.NEW_INPUT && cause != CancelCause.TIMEOUT) epoch++
+        if (cause != CancelCause.NEW_INPUT && cause != CancelCause.TIMEOUT) {
+            epoch++
+            dropEarly("stopped")
+        }
         if (current != null || cause in setOf(CancelCause.END, CancelCause.DISCONNECT, CancelCause.TIMEOUT)) workflow.clear()
         // Stateful work (an app run) ends on Stop, End and disconnect even between turns.
         lifecycleTools().forEach { it.onCancelled(cause) }
@@ -746,6 +765,7 @@ class AssistantSession(
         generation++
         current = null
         closeOpenCalls(task, "cancelled: ${cause.name.lowercase()}")
+        task.underway?.end()
         task.stopped.complete(cause)
         task.job.cancel(CancellationException("assistant task cancelled: $cause"))
     }
@@ -931,6 +951,98 @@ class AssistantSession(
         }
     }
 
+    // ------------------------------------------------------------------ before the words are final
+
+    private var early: EarlyRequest? = null
+
+    /** How many were sent for the utterance that is going on, which is the microphone's capture [earlyFor]. */
+    private var earlySent = 0
+    private var earlyFor = 0L
+
+    /** Until then nothing goes out early: the service refused for its limit. */
+    private var refusedUntil = 0L
+
+    /** The person seems to have said [words], or goes on after all (null). */
+    private fun settled(words: String?) {
+        dropEarly("went_on")
+        val capture = mic?.captures ?: return
+        if (words == null) return
+        if (earlyFor != capture) earlySent = 0
+        earlyFor = capture
+        if (earlySent >= EarlyRequest.MOST) return
+        val e = EarlyRequest(words)
+        early = e
+        e.start = taskScope.launch {
+            try {
+                if (staysHere(words) || early !== e) return@launch
+                // As the turn will do it, on a copy: these words may not be all.
+                val tools = toolScope.copy().also { it.turn() }
+                val messages = trimmed(ArrayList(history).also { it += ModelMessage.User(words, InputMode.SPEECH) })
+                e.underway = send(request(tools.offered(selectionContext), messages), null)
+                earlySent++
+                metrics.count(Counter.EARLY_REQUESTS)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The turn will meet the same, and says it.
+                journal.failed("early", e)
+            }
+        }
+    }
+
+    /**
+     * Nothing that would stay on the phone as a finished request may leave it as an unfinished one: commands the phone takes itself, answers to a
+     * question, workflows. Nor does anything go where it can't arrive or was just refused.
+     */
+    private suspend fun staysHere(words: String): Boolean {
+        val now = clock.nowMillis()
+        return offline() || now < awayUntil || now < refusedUntil || gate.pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
+                !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) || workflow.mayConcern(words) ||
+                localFirst && exact(words, answersQuestion(), afterCutShort(), away = false) != null
+    }
+
+    /** The request that is under way for this turn already, if it is the one that the turn makes now. */
+    private fun takeEarly(task: Task, request: ModelRequest): Underway? {
+        val underway = early?.underway
+        val why = when {
+            underway == null -> "not_sent"
+            !EarlyRequest.same(underway.request, request) -> "something_changed"
+            // The turn asks by itself, as if there had been none.
+            underway.failure != null -> "failed"
+            else -> null
+        }
+        if (why != null) {
+            dropEarly(why)
+            return null
+        }
+        early = null
+        checkNotNull(underway).wanted = { isCurrent(task) }
+        val ahead = clock.nowMillis() - underway.startedAtMs
+        metrics.count(Counter.EARLY_REQUESTS_USED)
+        metrics.record(Histogram.EARLY_HEAD_START_MS, ahead)
+        journal.note(Noted.EARLY, task.turnId) { mapOf("used" to true, "ahead_ms" to ahead) }
+        return underway
+    }
+
+    /** [final]: what the words turned out to be. */
+    private fun dropEarly(why: String, final: String? = null) {
+        val e = early ?: return
+        early = null
+        e.start.cancel()
+        val underway = e.underway ?: return
+        underway.throwAway()
+        if (underway.failure == FailureKind.RATE_LIMITED) refused()
+        metrics.count(Counter.EARLY_REQUESTS_THROWN_AWAY)
+        journal.note(Noted.EARLY) {
+            mapOf("used" to false, "why" to why, "failure" to underway.failure, "words" to e.words, "final" to final, "after_ms" to clock.nowMillis() - underway.startedAtMs)
+        }
+    }
+
+    private fun refused() {
+        metrics.count(Counter.PROVIDER_RATE_LIMITS)
+        refusedUntil = clock.nowMillis() + EarlyRequest.REFUSED_MS
+    }
+
     /** The end of a turn that came to one, with [words]. */
     private suspend fun done(task: Task, words: String, started: Long, answered: Boolean = false): TurnOutcome {
         // Playback can begin a moment after the step that caused it.
@@ -969,7 +1081,7 @@ class AssistantSession(
      * asked first in this turn, and failed.
      */
     private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false, asked: Boolean = true): TurnOutcome? {
-        val step = ofTheDay(task, sure = false) ?: toolStep(task.input.text, reachable = false)
+        val step = ofTheDay(task.input.text, sure = false) ?: toolStep(task.input.text, reachable = false)
         val plan = step?.let { LocalCommands.Plan.Steps(listOf(it)) } ?: LocalCommands.parse(task.input.text, here()) ?: return null
         if (plan is LocalCommands.Plan.Say) {
             if (onlySteps) return null
@@ -1007,60 +1119,82 @@ class AssistantSession(
             .also { toolScope.used(it.definition) }
     }
 
-    private fun ofTheDay(task: Task, sure: Boolean): LocalCommands.Step? =
-        day?.let { LocalDay.parse(task.input.text, it, sure) }?.takeIf { registry[it.tool] != null }
+    private fun ofTheDay(text: String, sure: Boolean): LocalCommands.Step? =
+        day?.let { LocalDay.parse(text, it, sure) }?.takeIf { registry[it.tool] != null }
 
-    /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
-    private suspend fun exactly(task: Task, started: Long, away: Boolean): TurnOutcome? {
+    /** What the phone does by itself for some words, whole and alone. */
+    private sealed interface Exact {
+        class OfTool(val step: LocalCommands.Step) : Exact
+
+        class OfTheDay(val step: LocalCommands.Step) : Exact
+
+        class Simple(val step: LocalCommands.Step) : Exact
+
+        class Windows(val steps: List<WorkflowStep>) : Exact
+    }
+
+    /** Null: [text] is the model's. It only looks: nothing changes, so words that aren't final can be asked about too. */
+    private suspend fun exact(text: String, answersQuestion: Boolean, afterCutShort: Boolean, away: Boolean): Exact? {
         if (limits.maxToolCallsPerTurn < 1) return null
-        val text = task.input.text
         val hush = day?.let { LocalDay.stopRinging(text, it) }
         // What a tool understands by itself can be about its own last question: "next, reply or stop?"
-        if (hush == null) toolStep(text, reachable = true)?.let { step ->
-            return onThePhone(task) {
-                val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
-                finish(task, classify(task), listOfNotNull(result.message, result.question).joinToString(" "), started)
-            }
-        }
+        if (hush == null) toolStep(text, reachable = true)?.let { return Exact.OfTool(it) }
         // Whatever was asked before, "stop" is for what rings. Without the model [locally] does the rest of these, and says the names there are.
-        val own = if (task.answersQuestion) hush else if (away) null else ofTheDay(task, sure = true)
-        if (own != null) {
-            return onThePhone(task) {
-                val made = localCall(task, Asker.LOCAL_COMMAND, own.tool, own.args)
-                val result = made.result
-                if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), result.message, started)
-                val which = Clarification(result.message, result.clarification, own.tool, stale = false, onPhone = made.onPhone)
-                pendingClarification = which
-                metrics.count(Counter.CLARIFICATIONS_ASKED)
-                finish(task, TurnStatus.CLARIFICATION, "", started, which)
-            }
-        }
-        if (task.answersQuestion) return null
+        val own = if (answersQuestion) hush else if (away) null else ofTheDay(text, sure = true)
+        if (own != null) return Exact.OfTheDay(own)
+        if (answersQuestion) return null
         val screen = if (LocalWindows.candidate(text)) dashboard?.view() else null
         val steps = screen?.let { LocalWindows.sequence(text, it) }
-        val step = if (steps != null && runner != null && steps.size <= limits.maxToolCallsPerTurn) null else try {
+        if (steps != null && runner != null && steps.size <= limits.maxToolCallsPerTurn) return Exact.Windows(steps)
+        return try {
             // A name nobody knows may have been misheard, which the model can tell.
             val window = screen?.let { LocalWindows.exact(text, it) }
                 ?.takeIf { step -> registry[step.tool] != null && step.names.all { (kind, name) -> resolver.resolve(kind, name) is Resolution.Ok } }
-            window ?: exactStep(task) ?: return null
+            (window ?: exactStep(text, afterCutShort))?.let { Exact.Simple(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            return null // What plays could not be read, and nothing was done yet.
+            null // What plays could not be read, and nothing was done yet.
         }
+    }
+
+    /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
+    private suspend fun exactly(task: Task, started: Long, away: Boolean): TurnOutcome? {
+        val exact = exact(task.input.text, task.answersQuestion, task.afterCutShort, away) ?: return null
+        // The model isn't needed for it.
+        dropEarly("not_needed")
         return onThePhone(task) {
-            if (step != null) {
-                val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args).result
-                finish(task, classify(task), result.message, started)
-            } else {
-                val plan = Workflow("Window arrangement", checkNotNull(steps))
-                val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
-                val status = when {
-                    result.completed -> TurnStatus.COMPLETED
-                    task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
-                    else -> TurnStatus.NOT_DONE
+            when (exact) {
+                is Exact.OfTool -> {
+                    val result = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).result
+                    finish(task, classify(task), listOfNotNull(result.message, result.question).joinToString(" "), started)
                 }
-                finish(task, status, result.message, started)
+
+                is Exact.OfTheDay -> {
+                    val made = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args)
+                    val result = made.result
+                    if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), result.message, started)
+                    val which = Clarification(result.message, result.clarification, exact.step.tool, stale = false, onPhone = made.onPhone)
+                    pendingClarification = which
+                    metrics.count(Counter.CLARIFICATIONS_ASKED)
+                    finish(task, TurnStatus.CLARIFICATION, "", started, which)
+                }
+
+                is Exact.Simple -> {
+                    val result = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).result
+                    finish(task, classify(task), result.message, started)
+                }
+
+                is Exact.Windows -> {
+                    val plan = Workflow("Window arrangement", exact.steps)
+                    val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
+                    val status = when {
+                        result.completed -> TurnStatus.COMPLETED
+                        task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
+                        else -> TurnStatus.NOT_DONE
+                    }
+                    finish(task, status, result.message, started)
+                }
             }
         }
     }
@@ -1101,17 +1235,17 @@ class AssistantSession(
         return outcome
     }
 
-    private suspend fun exactStep(task: Task): LocalCommands.Step? {
+    private suspend fun exactStep(text: String, afterCutShort: Boolean): LocalCommands.Step? {
         fun LocalCommands.Step?.known() = this?.takeIf { registry[it.tool] != null }
-        LocalCommands.exactScreen(task.input.text, dashboard?.editor?.namedScreens.orEmpty()).known()?.let { return it }
+        LocalCommands.exactScreen(text, dashboard?.editor?.namedScreens.orEmpty()).known()?.let { return it }
         val around = LocalCommands.Around(
             chosen = selectionContext.selected != null || selectionContext.recentSets.isNotEmpty(),
-            cutShort = task.afterCutShort,
+            cutShort = afterCutShort,
             // With nothing to go on with, which app should play is not said.
             player = { action -> player != null && (action != "play" || player.current() != null) },
             app = ::isMediaApp,
         )
-        return LocalCommands.exact(task.input.text, around).known()
+        return LocalCommands.exact(text, around).known()
     }
 
     /** Exactly one installed app has this whole name, the resolver takes it for that one too, and it is seen to play media. */
@@ -1266,9 +1400,13 @@ class AssistantSession(
     }
 
     private fun trimHistory() {
-        while (history.size > limits.maxHistoryMessages) {
-            history.removeAt(0)
-            while (history.isNotEmpty() && history.first() !is ModelMessage.User) history.removeAt(0)
+        trimmed(history)
+    }
+
+    private fun trimmed(messages: MutableList<ModelMessage>): List<ModelMessage> = messages.apply {
+        while (size > limits.maxHistoryMessages) {
+            removeAt(0)
+            while (isNotEmpty() && first() !is ModelMessage.User) removeAt(0)
         }
     }
 
@@ -1278,116 +1416,106 @@ class AssistantSession(
 
     private class Ended(val failure: TurnFailure?)
 
+    /** Everything a request says, whenever it is sent: the same is kept from the provider in each. */
+    private fun request(offered: ToolScope.Offered, messages: List<ModelMessage>, answerOnly: Boolean = false) = ModelRequest(
+        system = PromptBuilder.system(settings, offered.off, answerOnly),
+        messages = messages,
+        tools = offered.tools,
+        settings = settings,
+        context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, onPhone::keeps),
+        answerOnly = answerOnly,
+        preferences = Disclosure.preferences(memory.view()),
+    )
+
+    /** For [task], or for none yet. */
+    private fun send(request: ModelRequest, task: Task?): Underway {
+        val underway = Underway(request, clock, metrics)
+        if (task != null) underway.wanted = { isCurrent(task) }
+        underway.job = taskScope.launch {
+            try {
+                metrics.count(Counter.PROVIDER_REQUESTS)
+                provider.respond(request, underway)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A provider client that throws (a bad URL, a parser bug) must not escape the session and leave
+                // Talk busy: the round ends as a typed internal failure. Only the class name is kept.
+                journal.failed("model", e, task?.turnId)
+                if (underway.wanted()) underway.emit(ModelEvent.Failure(FailureKind.INTERNAL, e.javaClass.simpleName))
+            }
+            underway.events.trySend(null)
+        }
+        return underway
+    }
+
     private suspend fun ask(task: Task, answerOnly: Boolean = false): Response {
-        val offered = toolScope.offered(selectionContext)
-        val request = ModelRequest(
-            system = PromptBuilder.system(settings, offered.off, answerOnly),
-            messages = history.toList(),
-            tools = offered.tools,
-            settings = settings,
-            context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, onPhone::keeps),
-            answerOnly = answerOnly,
-            preferences = Disclosure.preferences(memory.view()),
-        )
+        val request = request(toolScope.offered(selectionContext), history.toList(), answerOnly)
         task.errand.given = lazy { Provenance(request, registry) }
         val streamReply = !Refusals.any(task.executions) && !task.requestsPage && task.executions.none { it.onPhone }
         val number = ++requests
         task.requests++
         task.errand.request = number
+        val underway = (if (early != null) takeEarly(task, request) else null) ?: send(request, task)
+        task.underway = underway
         journal.note(Noted.REQUEST, task.turnId, number) { mapOf("sent" to request) }
-        val channel = Channel<ModelEvent?>(Channel.UNLIMITED)
-        var open = true
-        val started = clock.nowMillis()
-        var firstMs: Long? = null
-        var tokens: ModelUsage? = null
+        val started = underway.startedAtMs
         var detail: String? = null
-        val sink = object : ModelSink {
-            private var reported = false
-            override fun usage(usage: ModelUsage) {
-                if (!reported) metrics.usage(usage)
-                tokens = usage
-                reported = true
-            }
-            override fun emit(event: ModelEvent) {
-                if (open && isCurrent(task)) channel.trySend(event)
-                else metrics.count(Counter.LATE_PROVIDER_EVENTS_DROPPED)
-            }
-        }
         val text = StringBuilder()
         val calls = ArrayList<ToolCallRequest>()
         var noted = false
         fun over(failure: TurnFailure?) {
             noted = true
             journal.note(Noted.ANSWER, task.turnId, number) {
+                val tokens = underway.usage
                 mapOf(
                     "status" to if (task.cancelCause != null) "cancelled" else if (failure == null) "ok" else "failed", "cause" to task.cancelCause,
                     "failure" to failure?.kind, "http_status" to failure?.httpStatus, "detail" to detail, "text" to text.toString(), "calls" to calls.toList(),
-                    "first_ms" to firstMs, "took_ms" to clock.nowMillis() - started,
+                    "first_ms" to underway.firstAtMs?.let { it - started }, "took_ms" to (underway.endedAtMs ?: clock.nowMillis()) - started,
                     "prompt_tokens" to tokens?.promptTokens, "completion_tokens" to tokens?.completionTokens, "cached_tokens" to tokens?.cachedTokens,
                 )
             }
         }
         return try {
-            coroutineScope {
-                val job = launch {
-                    try {
-                        metrics.count(Counter.PROVIDER_REQUESTS)
-                        provider.respond(request, sink)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // A provider client that throws (a bad URL, a parser bug) must not escape the session and leave
-                        // Talk busy: the round ends as a typed internal failure. Only the class name is kept.
-                        journal.failed("model", e, task.turnId)
-                        if (open && isCurrent(task)) {
-                            channel.trySend(ModelEvent.Failure(FailureKind.INTERNAL, e.javaClass.simpleName))
+            val ended = withTimeoutOrNull(limits.providerTimeoutMs) {
+                var failure: TurnFailure? = null
+                var first = true
+                loop@ while (true) {
+                    val e = underway.events.receive()
+                    if (first && e != null) {
+                        metrics.record(Histogram.PROVIDER_FIRST_EVENT_MS, (underway.firstAtMs ?: clock.nowMillis()) - started)
+                        first = false
+                    }
+                    when (e) {
+                        null -> {
+                            // The provider returned without an end of turn or a failure: not an answer.
+                            failure = TurnFailure(FailureKind.INTERNAL)
+                            break@loop
+                        }
+
+                        is ModelEvent.TextDelta -> {
+                            if (text.isEmpty()) firstText(task)
+                            text.append(e.text)
+                            if (streamReply) replyText(e.text)
+                        }
+
+                        is ModelEvent.ToolCall -> calls += ToolCallRequest(e.id, e.name, e.argumentsJson, e.signature)
+                        ModelEvent.EndOfTurn -> break@loop
+                        is ModelEvent.Failure -> {
+                            detail = e.detail
+                            failure = TurnFailure(e.kind, e.httpStatus)
+                            break@loop
                         }
                     }
-                    channel.trySend(null)
                 }
-                val ended = withTimeoutOrNull(limits.providerTimeoutMs) {
-                    var failure: TurnFailure? = null
-                    var first = true
-                    loop@ while (true) {
-                        val e = channel.receive()
-                        if (first && e != null) {
-                            firstMs = clock.nowMillis() - started
-                            metrics.record(Histogram.PROVIDER_FIRST_EVENT_MS, clock.nowMillis() - started)
-                            first = false
-                        }
-                        when (e) {
-                            null -> {
-                                // The provider returned without an end of turn or a failure: not an answer.
-                                failure = TurnFailure(FailureKind.INTERNAL)
-                                break@loop
-                            }
-
-                            is ModelEvent.TextDelta -> {
-                                if (text.isEmpty()) firstText(task)
-                                text.append(e.text)
-                                if (streamReply) replyText(e.text)
-                            }
-
-                            is ModelEvent.ToolCall -> calls += ToolCallRequest(e.id, e.name, e.argumentsJson, e.signature)
-                            ModelEvent.EndOfTurn -> break@loop
-                            is ModelEvent.Failure -> {
-                                detail = e.detail
-                                failure = TurnFailure(e.kind, e.httpStatus)
-                                break@loop
-                            }
-                        }
-                    }
-                    Ended(failure)
-                }
-                open = false
-                job.cancel()
-                metrics.record(Histogram.PROVIDER_ROUND_MS, clock.nowMillis() - started)
-                if (ended?.failure?.kind == FailureKind.RATE_LIMITED) metrics.count(Counter.PROVIDER_RATE_LIMITS)
-                val failure = if (ended == null) TurnFailure(FailureKind.TIMEOUT) else ended.failure
-                over(failure)
-                Response(text.toString(), calls, failure)
+                Ended(failure)
             }
+            metrics.record(Histogram.PROVIDER_ROUND_MS, (underway.endedAtMs ?: clock.nowMillis()) - started)
+            if (ended?.failure?.kind == FailureKind.RATE_LIMITED) refused()
+            val failure = if (ended == null) TurnFailure(FailureKind.TIMEOUT) else ended.failure
+            over(failure)
+            Response(text.toString(), calls, failure)
         } finally {
+            underway.end()
             // The turn was cut short.
             if (!noted) over(null)
         }

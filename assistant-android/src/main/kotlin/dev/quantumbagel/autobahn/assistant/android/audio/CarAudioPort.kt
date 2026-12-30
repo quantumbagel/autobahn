@@ -220,6 +220,8 @@ class CarAudioPort(
 
             override fun onHearing(words: String) = deliver(t) { AudioEvent.Hearing(words) }
 
+            override fun onQuiet(now: Boolean) = deliver(t) { AudioEvent.Quiet(now) }
+
             override fun onResult(text: String, others: List<String>) =
                 deliver(t) { heard(r); AudioEvent.SpeechEnded(text, others) }
 

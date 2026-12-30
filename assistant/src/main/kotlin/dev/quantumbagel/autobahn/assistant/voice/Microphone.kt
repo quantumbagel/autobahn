@@ -58,6 +58,12 @@ sealed interface AudioEvent {
     /** What the recognizer takes the words for so far. It may still change its mind. No generated toString: nobody keeps it. */
     class Hearing(val words: String) : AudioEvent
 
+    /**
+     * Whether nobody has made a sound for a moment ([now]), from a port that can tell. The capture goes on: people pause in the middle
+     * of a sentence.
+     */
+    data class Quiet(val now: Boolean) : AudioEvent
+
     /** End of speech with the recognised words. [others] is what else it could have been, the likeliest first. */
     data class SpeechEnded(val transcript: String, val others: List<String> = emptyList()) : AudioEvent
 
@@ -130,8 +136,25 @@ class Microphone(
 
     private val hearingNow = MutableStateFlow<String?>(null)
 
-    /** The words so far while the person speaks, to be shown and nothing else. Null as soon as the microphone closes. */
+    /** The words so far while the person speaks, to be shown. Null as soon as the microphone closes. */
     val hearing: StateFlow<String?> = hearingNow.asStateFlow()
+
+    private val settledNow = MutableStateFlow(false)
+
+    /**
+     * The person seems to be done: [hearing] hasn't changed for a moment, and it is quiet where the port can tell. The microphone is
+     * still open, and they may go on. Never while a waiting question is answered.
+     */
+    val settled: StateFlow<Boolean> = settledNow.asStateFlow()
+    private var settling: Job? = null
+    private var changedAtMs = 0L
+
+    /** Null: this port doesn't say. */
+    private var quiet: Boolean? = null
+
+    /** Goes up with every capture that is asked for. */
+    var captures: Long = 0
+        private set
 
     /** True while this machine has asked the port to capture and not yet closed it. */
     var captureOpen: Boolean = false
@@ -200,6 +223,12 @@ class Microphone(
 
     /** Called with a finished utterance, the recognizer's first choice first; the session turns it into a speech turn. */
     var onUtterance: (List<String>) -> Unit = {}
+
+    /**
+     * Called with the words once they are [settled], and with null when they turn out not to be all, or the capture ends without a request.
+     * They aren't final: nothing may be done, said or kept because of them. [onUtterance] comes for the same words later.
+     */
+    var onSettled: (String?) -> Unit = {}
 
     /** Called when a reply ended early, whoever ended it, with the reply and how many of its characters were heard. */
     var onCutShort: (reply: String, heard: Int) -> Unit = { _, _ -> }
@@ -332,9 +361,17 @@ class Microphone(
             }
 
             AudioEvent.SpeechStarted -> if (state.value == MicState.LISTENING) move(MicState.HEARING_SPEECH)
-            is AudioEvent.Hearing -> if (capturing(state.value) && event.words.isNotBlank()) hearingNow.value = event.words
+            is AudioEvent.Hearing -> if (capturing(state.value) && event.words.isNotBlank()) hears(event.words)
+            // It can come before the recognizer says that it is ready.
+            is AudioEvent.Quiet -> if (captureOpen) {
+                quiet = event.now
+                settle()
+            }
+
             is AudioEvent.SpeechEnded -> if (capturing(state.value)) {
                 closeCapture()
+                // What becomes of the words is up to the request that they start now.
+                if (!answering && event.transcript.isNotBlank()) settledNow.value = false
                 if (answering) {
                     // Also without words, so that whoever answered hears that the question still waits.
                     move(MicState.THINKING)
@@ -373,6 +410,36 @@ class Microphone(
                 release(MicState.ERROR)
                 if (wasCapturing) onInterrupt(CancelCause.PERMISSION_LOST)
             }
+        }
+    }
+
+    private fun hears(words: String) {
+        val more = !SameWords.same(words, hearingNow.value.orEmpty())
+        hearingNow.value = words
+        if (!more) return
+        unsettle()
+        changedAtMs = clock.nowMillis()
+        settle()
+    }
+
+    /** Waits until the words have stood still for long enough, which is longer where nothing but the words tells that somebody is done. */
+    private fun settle() {
+        settling?.cancel()
+        val words = hearingNow.value
+        if (words == null || answering || settledNow.value || quiet == false) return
+        settling = scope?.launch {
+            delay((if (quiet == true) STILL_MS else STILL_UNHEARD_MS) - (clock.nowMillis() - changedAtMs))
+            settledNow.value = true
+            onSettled(words)
+        }
+    }
+
+    private fun unsettle() {
+        settling?.cancel()
+        settling = null
+        if (settledNow.value) {
+            settledNow.value = false
+            onSettled(null)
         }
     }
 
@@ -492,7 +559,11 @@ class Microphone(
             delay(ANSWER_MS)
             release(resting)
         } else null
-        if (!capturing(to)) hearingNow.value = null
+        if (!capturing(to)) {
+            unsettle()
+            quiet = null
+            hearingNow.value = null
+        }
         if (to != MicState.THINKING) endCompany()
         else if (spokenRequest && !questionOpen && company == null) company = scope?.launch { fillTheWait() }
     }
@@ -536,6 +607,7 @@ class Microphone(
 
     private fun startRequest(byQuestion: Boolean = false) {
         openedByQuestion = byQuestion
+        captures++
         if (!byQuestion) openings = 0
         talkAtMs = clock.nowMillis()
         move(MicState.REQUESTING)
@@ -599,6 +671,12 @@ class Microphone(
 
     companion object {
         const val SILENT_MS: Long = 1_500
+
+        /** Words that stood still for this long, in silence, may be all. The recognizer's last word comes a little after the sound of it. */
+        const val STILL_MS: Long = 300
+
+        /** The same where the port can't tell silence. Recognizers hold a word back for up to 0.4 s in the middle of a sentence. */
+        const val STILL_UNHEARD_MS: Long = 700
         const val SOUND_MS: Long = 9_000
         const val WORD_EVERY_MS: Long = 30_000
 

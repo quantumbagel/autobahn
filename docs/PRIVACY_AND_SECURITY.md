@@ -301,7 +301,7 @@ and to whom.
 | --- | --- | --- | --- |
 | None (default) | Nothing to do | Home, screens, the car screen. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists. | Nothing. |
 | Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Typed conversation and the data tools | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages). |
-| Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider. |
+| Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Speech in, spoken replies | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the task provider, [sometimes a moment before you are done](#words-sent-early). |
 | Listen after a question (on) | Voice → **Listen after a question**; turn it off there | After the assistant has asked you something aloud, the microphone opens once by itself for the answer, with Talk's sound and sign, while Talk is open on a screen | As for Android speech. It closes after 8 s of silence. It never opens for anything else, such as an announcement, or after a reconnect. |
 | Timers, reminders, lists and notes | Nothing to turn on. "Remind me at five to call Sam" | They ring, are read out and are kept, also without a network and with the assistant off | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Private data**. What is due is said by a voice on the phone. |
 | Media notification access | **Use notification access**, then allow **Autobahn media** in Android | Playback state and play/pause | Nothing by itself. The media listener does not read notification content. |
@@ -475,7 +475,7 @@ refused, and it is released.
 
 **Names for the recognizer.** On Android 13 and later, the phone's own on-device recognizer is told up to 50 names you may say: your open apps,
 saved layouts and saved places, and the apps in those layouts. An installed recognition service never gets them, because it may use its own
-servers. The words Talk shows while you speak are neither stored nor sent.
+servers. The words Talk shows while you speak are not stored, except in a [recording](#recordings-of-the-assistant) you turned on.
 
 **Tested so far.** [Tablet checks](evidence/assistant-tablet-2026-12-25.md) used synthetic speech for Google requests.
 Separate local microphone checks discarded all samples. Of the services at their makers' own addresses only Gemini has been used live,
@@ -675,6 +675,14 @@ Every refusal ends the session with a typed protocol error. The exported USB att
 attach for an accessory Android lists, and never replaces the accessory of a live session. Sensor-channel loss and
 car-data silence are reported and used when working out the [driving state](#driving-state-in-plain-language). All of
 this has been observed only in JVM tests and on an emulator against the simulated head unit.
+
+### Words sent early
+
+To answer sooner, Autobahn sends your request once you seem to be done, about a second before the recognizer is sure. If you then go
+on or correct yourself, your AI service has already had the first words, which it wouldn't have got otherwise. That happens at most twice for one
+request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, with the same things
+left out. Commands the phone carries out itself, workflow commands and answers to a question aren't sent early, and nothing is for a minute after your
+service refused a request because of its limit.
 
 ### Recordings of the assistant
 
