@@ -59,9 +59,8 @@ def unpack(data, folder):
 
 def as_app(serial, command):
     """[command] in the app's own folder. Only a debuggable build lets anybody in."""
-    done = subprocess.run(
-        ["adb", "-s", serial, "exec-out", "run-as", PACKAGE, "sh", "-c", f"'{command}'"], capture_output=True, timeout=120
-    )
+    # As one string: with several, some versions of adb quote each of them once more.
+    done = subprocess.run(["adb", "-s", serial, "exec-out", f"run-as {PACKAGE} sh -c '{command}'"], capture_output=True, timeout=120)
     if done.returncode or done.stdout.startswith(b"run-as:"):
         raise RuntimeError((done.stderr or done.stdout).decode(errors="replace").strip() or "The device didn't answer. Is it a debug build?")
     return done.stdout
