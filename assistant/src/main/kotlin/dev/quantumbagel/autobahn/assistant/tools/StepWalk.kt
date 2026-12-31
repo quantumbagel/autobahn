@@ -157,6 +157,18 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             }
 
             is AppStep.Wait -> find(step.name, scrolls = false)
+            is AppStep.Hold -> on(step.name) { node, screen -> use(UiActionKind.HOLD, node, null, screen, step.said, anyway = true) }
+            is AppStep.Set -> {
+                var slider: UiNode? = null
+                if (!within(GIVE_UP_MS) { slider(look(), step.name).also { slider = it } != null }) halt(Walked.Stop.NOT_THERE)
+                if (!use(UiActionKind.SET, slider, "${step.percent}", last!!, step.said, anyway = true)) halt(Walked.Stop.REFUSED)
+            }
+            is AppStep.Drag -> {
+                fun shows(screen: AppScreen, name: AppName) = screen.nodes.any { !it.behind && name.fits(it) in 0..1 }
+                var meant = step.readings.first()
+                if (step.readings.size > 1) within(GIVE_UP_MS) { look().let { s -> step.readings.firstOrNull { shows(s, it.first) && shows(s, it.second) } }?.also { meant = it } != null }
+                drag(meant.first, meant.second, step.said)
+            }
             is AppStep.None -> {
                 look()
                 halt(Walked.Stop.NO_STEP)
@@ -198,6 +210,31 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             }
         }
         halt(Walked.Stop.REFUSED)
+    }
+
+    /** Both have to be there at once: a list doesn't scroll under a finger that nobody moves. */
+    private suspend fun drag(name: AppName, onto: AppName, said: String) = on(name) { node, _ ->
+        val (to, screen) = find(onto, scrolls = false)
+        screen.nodes.any { it.id == node.id && it.label == node.label } && use(UiActionKind.DRAG, node, to.id, screen, said, anyway = true)
+    }
+
+    /** Does [act] on the control called [name], once more when it changed between being found and that. */
+    private suspend fun on(name: AppName, act: suspend (UiNode, AppScreen) -> Boolean) {
+        repeat(3) {
+            val (node, screen) = find(name)
+            if (act(node, screen)) return
+        }
+        halt(Walked.Stop.REFUSED)
+    }
+
+    /** The slider called [name]. Many have no name of their own, and it stands before them. */
+    private fun slider(screen: AppScreen, name: AppName): UiNode? {
+        val nodes = screen.nodes.filter { !it.behind }
+        val all = nodes.filter { it.role == InAppActions.SLIDER }
+        all.filter { name.fits(it) != null }.minByOrNull { name.fits(it)!! }?.let { return it }
+        val text = nodes.indexOfFirst { name.fits(it) in 0..1 }.takeIf { it >= 0 } ?: return null
+        // Another text between them would be another one's name.
+        return nodes.drop(text + 1).takeWhile { it.role == InAppActions.SLIDER || it.label == null }.firstOrNull { it.role == InAppActions.SLIDER }
     }
 
     /** A page can push a browser's address bar out of sight, and nothing on it brings it back. False where it can't be opened. */
@@ -627,6 +664,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         /** Only a page with a player has these. */
         private val PLAYER = listOf("Video player", "Pause", "Pause video", "Skip ad", "Skip ads", "Minimize", "Enter fullscreen", "Videoplayer", "Pausieren", "Werbung überspringen", "Lecteur vidéo", "Reproductor de video", "Omitir anuncio")
         private val BESIDE_SEARCH = Regex("voice|sprach|vocal|\\bvoz\\b|vocale|spraak|\\bmic|clear|löschen|effacer|borrar|cancella|limpar|wissen", RegexOption.IGNORE_CASE)
+        /** What only the steps of a list can say. */
+        val ONLY_AS_STEPS = setOf(UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH, UiActionKind.HOLD, UiActionKind.SET, UiActionKind.DRAG)
         private val MAY_BE_REFUSED = setOf(UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH)
 
         /** How long to wait for a change before looking again. Players and some apps that draw themselves tell of none. */

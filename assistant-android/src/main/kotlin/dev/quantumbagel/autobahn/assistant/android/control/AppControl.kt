@@ -75,7 +75,10 @@ enum class NodeAction {
 
     /** Enter on the keyboard, in the focused text field. */
     SUBMIT,
-    SCROLL_FORWARD, SCROLL_BACKWARD,
+    SCROLL_FORWARD, SCROLL_BACKWARD, LONG_CLICK,
+
+    /** A slider, to the value that the text is. */
+    SET_PROGRESS,
 }
 
 /** A rectangle in the pixels of the display it is on. */
@@ -106,6 +109,9 @@ interface A11yNode {
     val isPassword: Boolean
     val inputType: Int
     val clickable: Boolean
+
+    /** It says that it takes a long press. */
+    val longClickable: Boolean get() = false
 
     /** It can have the focus of a keyboard or a remote control. */
     val focusable: Boolean get() = false
@@ -563,7 +569,7 @@ class AssistedAppControl(
         if (sensitivity(node, label(node)) != null) return ActOutcome.Refused("that control is off limits")
         if (!node.enabled) return ActOutcome.Refused("that control is disabled")
         val seen = inspected?.nodes?.get(id)
-        if (action.kind == UiActionKind.CLICK && seen != null) {
+        if ((action.kind == UiActionKind.CLICK || action.kind == UiActionKind.HOLD) && seen != null) {
             if (!node.clickable && seen.within != null) return ActOutcome.Refused("that text is a part of a button. Press the button")
             // What it does was judged by what stands around it, and in the same place there can be another dialog by now.
             if (seen.consequence != null || seen.around != null || seen.dialog) {
@@ -628,6 +634,21 @@ class AssistedAppControl(
                 own(binding, action) { node.perform(a, null) }
             }
 
+            UiActionKind.HOLD -> if (node.longClickable) own(binding, action) { node.perform(NodeAction.LONG_CLICK, null) } else byFinger(binding, action, found, print.windowId, node, null)
+
+            UiActionKind.SET -> {
+                val part = action.text?.toFloatOrNull()?.takeIf { it in 0f..100f } ?: return ActOutcome.Refused("how far?")
+                val span = node.span?.takeIf { it.settable && it.max > it.min } ?: return ActOutcome.Refused("that is no slider that can be set")
+                own(binding, action) { node.perform(NodeAction.SET_PROGRESS, "${span.min + (span.max - span.min) * part / 100}") }
+            }
+
+            UiActionKind.DRAG -> {
+                val onto = inspected?.prints?.get(action.text) ?: return ActOutcome.Refused("where to?")
+                val to = find(found, onto) ?: return ActOutcome.Stale
+                if (sensitivity(to, label(to)) != null) return ActOutcome.Refused("that control is off limits")
+                byFinger(binding, action, found, print.windowId, node, freePlace(found, onto.windowId, to) ?: return ActOutcome.Refused("where it goes is covered or off the screen"))
+            }
+
             UiActionKind.BACK, UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH -> ActOutcome.Refused("unreachable")
         }
     }
@@ -665,6 +686,14 @@ class AssistedAppControl(
         val hosted = found.place.hosted ?: return ActOutcome.Refused("that control cannot be clicked")
         val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
         return own(binding, action) { hosting.tap(hosted, at.first, at.second) }
+    }
+
+    /** A long press on [node], let go at [to] if that is given. */
+    private suspend fun byFinger(binding: PaneBinding, action: UiAction, found: Found, windowId: Int, node: A11yNode, to: Pair<Float, Float>?): ActOutcome {
+        val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("that can't be done here")
+        if (label(node)?.let { PAYS.matches(it) } == true) return ActOutcome.Refused("that one is yours to press")
+        val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
+        return own(binding, action) { hosting.hold(hosted, at, to) }
     }
 
     /** Where in [node] a tap reaches it and nothing else, the middle first. The window's display is the app's alone, so its pixels are the window's. */

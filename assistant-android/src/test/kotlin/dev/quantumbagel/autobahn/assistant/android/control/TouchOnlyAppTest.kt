@@ -47,10 +47,12 @@ class TouchOnlyAppTest {
         override val takesText get() = focused
         override val childCount get() = children.size
         var typed: String? = null
+        override var span: Span? = null
         override fun child(index: Int): A11yNode = children[index]
         override fun perform(action: NodeAction, text: String?): Boolean {
             if (action == NodeAction.SET_TEXT && focused) typed = text
             if (action == NodeAction.CLICK && takes) does?.invoke()
+            if (action == NodeAction.SET_PROGRESS) span = span?.copy(now = text!!.toFloat())
             return takes
         }
     }
@@ -70,9 +72,11 @@ class TouchOnlyAppTest {
     private val pane = PaneId("p1")
 
     private val searched = ArrayList<String>()
+    private val held = ArrayList<Pair<Pair<Float, Float>, Pair<Float, Float>?>>()
 
     private inner class Hosting(override val touches: Boolean) : AppPaneHosting {
         override suspend fun search(window: HostedWindow, words: String) = searched.add(words)
+        override suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>?) = held.add(at to to)
         override fun embedded() = EmbeddedPanes.Available
         override fun window(pane: PaneId) = HostedWindow(1, 1, displayId = 7)
         override suspend fun enter(window: HostedWindow) = true.also { entered++ }
@@ -249,6 +253,23 @@ class TouchOnlyAppTest {
         look()
         listed = false
         assertTrue(reach() is ControlAvailability.Available)
+    }
+
+    @Test
+    fun aSliderIsSetOnItsOwnScaleAndALongPressOrADragGoesInAsAFinger() = runTest {
+        val slider = N("android.widget.SeekBar", "Volume", Box(0, 0, 100, 100)).also { it.span = Span(-10f, 10f, 0f, settable = true) }
+        windows = screen(slider, clickable("Night Ferry", box = Box(100, 0, 200, 100)), clickable("Queue", box = Box(0, 200, 200, 300)), clickable("Off", box = Box(900, 900, 950, 950)))
+        val seen = look()
+        suspend fun act(kind: UiActionKind, on: String, text: String? = null) = control.act(binding, UiAction(kind, seen.the(on).id, text, anyway = true))
+        assertEquals(ActOutcome.Done, act(UiActionKind.SET, "Volume", "75"))
+        assertEquals(5f, slider.span!!.now)
+        assertTrue(act(UiActionKind.SET, "Volume", "120") is ActOutcome.Refused)
+        assertTrue(act(UiActionKind.SET, "Queue", "10") is ActOutcome.Refused)
+        assertEquals(ActOutcome.Done, act(UiActionKind.HOLD, "Night Ferry"))
+        assertEquals(ActOutcome.Done, act(UiActionKind.DRAG, "Night Ferry", seen.the("Queue").id))
+        assertTrue("a place outside the window", act(UiActionKind.DRAG, "Night Ferry", seen.the("Off").id) is ActOutcome.Refused)
+        assertEquals(listOf((150f to 50f) to null, (150f to 50f) to (100f to 250f)), held)
+        assertEquals(emptyList<Any>(), taps)
     }
 
     @Test

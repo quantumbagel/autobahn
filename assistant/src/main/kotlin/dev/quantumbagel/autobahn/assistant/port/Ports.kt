@@ -376,6 +376,15 @@ enum class UiActionKind {
     SUBMIT,
     SCROLL_FORWARD, SCROLL_BACKWARD, BACK,
 
+    /** A long press. */
+    HOLD,
+
+    /** A slider, to so much of its way as the text says, 0 to 100. */
+    SET,
+
+    /** Pressed, held and let go on another control: the one whose id the text is. */
+    DRAG,
+
     /** Opens a browser's address bar, also where a page has pushed it out of sight. On no control. */
     ADDRESS_BAR,
 

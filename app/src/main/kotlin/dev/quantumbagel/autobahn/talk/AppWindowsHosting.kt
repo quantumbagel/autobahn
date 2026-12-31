@@ -65,6 +65,8 @@ class AppWindowsHosting(
 
     override suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean = on() && hand?.tap(window, x, y) == true
 
+    override suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>?): Boolean = on() && hand?.hold(window, at, to) == true
+
     override suspend fun enter(window: HostedWindow): Boolean = on() && hand?.enter(window) == true
 
     override suspend fun addressBar(window: HostedWindow): Boolean = on() && hand?.addressBar(window) == true
@@ -89,6 +91,8 @@ class AppWindowsHosting(
 /** What Autobahn itself can press in a window, the way a finger's touch goes in. */
 interface WindowHand {
     suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean
+
+    suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>?): Boolean
 
     suspend fun enter(window: HostedWindow): Boolean
 

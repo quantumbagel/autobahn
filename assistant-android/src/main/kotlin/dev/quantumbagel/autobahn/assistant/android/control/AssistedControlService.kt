@@ -170,6 +170,7 @@ class AssistedControlService : AccessibilityService() {
         // Where AndroidX keeps it; the platform has had no getter of its own for most of its life.
         override val roleDescription: String?
             get() = n.extras?.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString()
+        override val longClickable: Boolean get() = n.isLongClickable
         override val enabled: Boolean get() = n.isEnabled
         override val visible: Boolean get() = n.isVisibleToUser
         override val childCount: Int get() = n.childCount
@@ -179,6 +180,13 @@ class AssistedControlService : AccessibilityService() {
         override fun perform(action: NodeAction, text: String?): Boolean = when (action) {
             NodeAction.CLICK -> n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             NodeAction.SUBMIT -> submit()
+            NodeAction.LONG_CLICK -> n.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+            NodeAction.SET_PROGRESS -> text?.toFloatOrNull()?.let { value ->
+                n.performAction(
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                    Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value) },
+                )
+            } == true
             NodeAction.SCROLL_FORWARD -> n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             NodeAction.SCROLL_BACKWARD -> n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
             NodeAction.SET_TEXT -> n.performAction(

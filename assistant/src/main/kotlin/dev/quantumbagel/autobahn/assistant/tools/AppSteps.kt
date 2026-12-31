@@ -15,6 +15,15 @@ internal sealed interface AppStep {
     /** [into]: the field by its name; null for the one that is there. */
     data class Type(override val said: String, val text: String, val into: AppName?) : AppStep
     data class Enter(override val said: String) : AppStep
+
+    /** A long press. */
+    data class Hold(override val said: String, val name: AppName) : AppStep
+
+    /** A slider, to [percent] of its way. */
+    data class Set(override val said: String, val name: AppName, val percent: Int) : AppStep
+
+    /** From one control onto another. "Add to queue to Bin" can be read in more than one way, and the screen says which one is meant. */
+    data class Drag(override val said: String, val readings: List<Pair<AppName, AppName>>) : AppStep
     data class Back(override val said: String) : AppStep
 
     /** Until [to] shows, or one page [down] or up. */
@@ -41,6 +50,10 @@ internal sealed interface AppStep {
         private const val LONGEST_PAUSE_S = 10L
         private val QUOTES = "\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb".toCharArray()
         private fun verb(words: String) = Regex("(?:$words)[: ]\\s*(.+)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val HOLD = verb("long[- ]?(?:press|tap|click)(?: on)?|(?:press|tap|click|touch) and hold|hold(?: down)?")
+        private val SET = Regex("(?:set|turn|put|move|drag|slide) (?:the )?(.+?)(?: slider)? to (\\d{1,3})\\s?(?:%|percent)", RegexOption.IGNORE_CASE)
+        private val DRAG = verb("drag")
+        private val ONTO = Regex(" (?:on)?to ", RegexOption.IGNORE_CASE)
         private val TAP = verb("tap(?: on)?|press|click(?: on)?|open|choose|select|pick|go to|visit|navigate to")
 
         /** "Go to example.com" is typing it into the address bar. */
@@ -70,6 +83,12 @@ internal sealed interface AppStep {
                 return if (at.first in 0f..1f && at.second in 0f..1f && called.any(Char::isLetterOrDigit)) Place(said, at.first, at.second, called) else null
             }
             PAUSE.matchEntire(s)?.let { return Pause(said, it.groupValues[1].toLong().coerceAtMost(LONGEST_PAUSE_S) * 1_000) }
+            SET.matchEntire(s)?.let { m -> return m.groupValues[2].toInt().takeIf { it <= 100 }?.let { Set(said, AppName(m.groupValues[1].trim(*QUOTES)), it) } }
+            rest(DRAG)?.let { all ->
+                val readings = ONTO.findAll(all).map { AppName(all.take(it.range.first).trim(*QUOTES)) to AppName(all.drop(it.range.last + 1).trim(*QUOTES)) }.toList()
+                return if (readings.isEmpty()) null else Drag(said, readings)
+            }
+            rest(HOLD)?.let { return Hold(said, AppName(it.trim(*QUOTES))) }
             return when {
                 ENTER.matches(s) -> Enter(said)
                 BACK.matches(s) -> Back(said)

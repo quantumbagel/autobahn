@@ -28,6 +28,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tools.AppChoice
 import dev.quantumbagel.autobahn.assistant.tools.AppName
+import dev.quantumbagel.autobahn.assistant.tools.AppStep
 import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
@@ -109,6 +110,37 @@ class AppStepsTest {
         r.control.ui("com.example.reelhouse")!!.screen = "home"
         val out = r.ask("play Skylark season 1 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 1 episode 2", then = "plays"), say("ok"))
         assertEquals(out.last.message, "S1:E2 - Low Water, Skylark", r.media.playback("com.example.reelhouse").title)
+    }
+
+    @Test
+    fun aLongPressASliderAndADragAreStepsAndAskByWhatTheyDo() = runTest {
+        val r = apps("reelhouse", "chatterbox")
+        fun node(id: String, role: String, label: String?) = UiNode(id, role, label, if (role == "button") setOf(UiActionKind.CLICK) else emptySet())
+        fun put(app: String, vararg nodes: UiNode) = r.control.ui("com.example.$app")!!.let { it.screens[it.screen] = it.screens.getValue(it.screen) + nodes }
+        fun did() = r.control.acts.map { (_, a) -> listOf(a.kind, a.nodeId, a.text) }.also { r.control.acts.clear() }
+        put(
+            "reelhouse", node("t1", "text", "Brightness"), node("s1", "slider", null), node("t2", "text", "Volume"), node("s2", "slider", null), node("t3", "text", "Bass"),
+            node("n", "button", "Night Ferry"), node("q", "button", "Queue"), node("d", "button", "Delete"), node("p", "button", "Slide to pay"),
+        )
+        r.ask("sort my films", use("Reelhouse", "press and hold Night Ferry", "set the volume to 40%", "drag Night Ferry to Queue"), say("ok"))
+        assertEquals(listOf(listOf(UiActionKind.HOLD, "n", null), listOf(UiActionKind.SET, "s2", "40"), listOf(UiActionKind.DRAG, "n", "q")), did())
+        assertEquals(emptyList<Any>(), r.confirmations.asked)
+        val out = r.ask("more bass", use("Reelhouse", "set Bass to 80%"), say("It has no slider for that."))
+        assertEquals("the slider before it is another one's", "not_there" to emptyList<Any>(), out.last.fact("stopped") to did())
+
+        r.ask("tidy up", use("Reelhouse", "drag Night Ferry to Delete"), say("ok"))
+        r.ask("go on", use("Reelhouse", "drag Slide to pay to Queue"), say("ok"))
+        put("chatterbox", node("f", InAppActions.MESSAGE_FIELD, "Message"), node("m", "button", "Voice message"))
+        r.ask("go on in ChatterBox", use("ChatterBox", "hold Voice message"), say("ok"))
+        assertEquals(
+            listOf(
+                ConsequenceKind.DELETE_CONTENT to "Drag \"Night Ferry\" onto \"Delete\" in Reelhouse.", ConsequenceKind.SPEND_MONEY to "Drag \"Slide to pay\" onto \"Queue\" in Reelhouse.",
+                ConsequenceKind.SEND_MESSAGE to "Hold \"Voice message\" in ChatterBox.",
+            ),
+            r.confirmations.asked.map { it.kind to it.whatWillHappen },
+        )
+        assertEquals("nobody said yes", emptyList<Any>(), did())
+        assertEquals(listOf(AppStep.None("set Volume to 400%"), 30), listOf(AppStep.of("set Volume to 400%"), (AppStep.of("drag the volume slider to 30 percent") as AppStep.Set).percent))
     }
 
     /** Many apps let others search in them. That skips the way to their own search, and a player that lies over it. */

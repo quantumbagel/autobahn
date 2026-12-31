@@ -63,6 +63,9 @@ interface AppPaneHosting {
      */
     suspend fun tap(window: HostedWindow, x: Float, y: Float): Boolean = false
 
+    /** As [tap], but the finger stays down for a long press at [at], and is let go at [to] where that is given. */
+    suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>? = null): Boolean = false
+
     /** The Enter key in the field of [window] that has the focus. False as for [tap]. */
     suspend fun enter(window: HostedWindow): Boolean = false
 

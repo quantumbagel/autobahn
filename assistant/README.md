@@ -164,6 +164,8 @@ The defaults suit a new tool. Say these when they don't:
 - **A list of steps is no way round anything.** Each press meets the same checks and questions as a single one, right before it happens. A touch, Stop or a "no" ends the list.
 - **What asks inside an app:** sending, calling, buying, deleting, and changes to an account, by the words on a control and around it. In chats, shops, ride and money apps unknown buttons ask too, unless `cautiousInApps` is off, as in
   [the beta](../DECISIONS.md#superseded-choices). A yes is for what stood there: the page is read again after it.
+- **`hold X`, `set X to 40%`, `drag X to Y`** only by the names of controls. A slider without a name goes by the text right before it. A long press is judged like a press, but holding a chat's microphone counts as sending. A drag is judged by what is dragged and by
+  what it is let go on.
 - **A search from outside first.** `play X` hands the app the title (`UiActionKind.SEARCH`), which skips the way to its own search. An app that offers none says so at once. One that shows neither the words nor a
   result within 2 s is used the normal way, and `SearchDoors` remembers that until it has another version.
 - **The limits are a request's own.** A run goes on with the next request, because something typed may still wait to be sent, but time, steps and the report start anew.

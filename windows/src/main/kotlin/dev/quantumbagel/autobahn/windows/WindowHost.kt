@@ -856,18 +856,33 @@ class WindowHost private constructor(private val appContext: Context) {
      * One press at [x], [y] of the app's own screen, by Autobahn and not by a finger. It takes the way a finger's touch takes, from the
      * lane on, so the companion checks it like one. False, and nothing is sent, when that attempt takes no touches now. Main thread.
      */
-    suspend fun tap(paneId: Int, generation: Int, x: Float, y: Float): Boolean {
+    suspend fun tap(paneId: Int, generation: Int, x: Float, y: Float): Boolean = finger(paneId, generation, x to y, null, TAP_MS)
+
+    /** A long press at [at], let go at [to] where that is given. As [tap]. */
+    suspend fun hold(paneId: Int, generation: Int, at: Pair<Float, Float>, to: Pair<Float, Float>? = null): Boolean = finger(paneId, generation, at, to, HOLD_MS)
+
+    private suspend fun finger(paneId: Int, generation: Int, from: Pair<Float, Float>, to: Pair<Float, Float>?, staysMs: Long): Boolean {
         checkMain()
         val session = pressable(paneId, generation) ?: return false
         val began = SystemClock.uptimeMillis()
         val finger = intArrayOf(0)
-        val at = floatArrayOf(x, y, 1f, 0.1f)
-        session.touch(android.view.MotionEvent.ACTION_DOWN, began, began, finger, at)
+        val at = floatArrayOf(from.first, from.second, 1f, 0.1f)
+        session.touch(android.view.MotionEvent.ACTION_DOWN, began, began, finger, at.copyOf())
         // As for a finger: the keyboard's focus follows, after the down on the same lane.
         session.focus()
         var end = android.view.MotionEvent.ACTION_CANCEL
         try {
-            delay(TAP_MS)
+            delay(staysMs)
+            if (to != null) {
+                for (i in 1..DRAG_MOVES) {
+                    at[0] = from.first + (to.first - from.first) * i / DRAG_MOVES
+                    at[1] = from.second + (to.second - from.second) * i / DRAG_MOVES
+                    session.touch(android.view.MotionEvent.ACTION_MOVE, began, SystemClock.uptimeMillis(), finger, at.copyOf())
+                    delay(DRAG_MOVE_MS)
+                }
+                // Let go in motion it would be thrown, and what makes room for it needs a moment.
+                delay(DRAG_RESTS_MS)
+            }
             end = android.view.MotionEvent.ACTION_UP
         } finally {
             session.touch(end, began, SystemClock.uptimeMillis(), finger, at)
@@ -997,6 +1012,12 @@ class WindowHost private constructor(private val appContext: Context) {
 
         /** How long [tap] stays down: long enough for a press to be seen, short of a long one. */
         private const val TAP_MS = 70L
+
+        /** More than the 400 to 500 ms after which Android calls a press long. */
+        private const val HOLD_MS = 700L
+        private const val DRAG_MOVES = 20
+        private const val DRAG_MOVE_MS = 20L
+        private const val DRAG_RESTS_MS = 250L
         private const val READY_GRACE_MS = 300L
         private const val READY_POLL_MS = 100L
         private const val READY_TIMEOUT_MS = 10_000L

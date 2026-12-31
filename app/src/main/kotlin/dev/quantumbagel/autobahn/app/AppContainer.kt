@@ -631,6 +631,10 @@ class AppContainer(
                 appInteraction.allowed() && windows.tap(window.number, window.generation, x, y)
             }
 
+            override suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>?) = withContext(Dispatchers.Main.immediate) {
+                appInteraction.allowed() && windows.hold(window.number, window.generation, at, to)
+            }
+
             override suspend fun enter(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
                 appInteraction.allowed() && windows.enter(window.number, window.generation)
             }

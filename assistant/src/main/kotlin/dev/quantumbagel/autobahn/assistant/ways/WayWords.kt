@@ -177,6 +177,8 @@ internal object WayWords {
         is AppStep.Back -> "back"
         // A place in a picture is that picture's, and waiting is for that day's network.
         is AppStep.Place, is AppStep.Pause, is AppStep.None -> null
+        // Rare, and they change something.
+        is AppStep.Hold, is AppStep.Set, is AppStep.Drag -> null
     }
 
     private val SHOWS = Regex("(?:it )?shows? (.+)", RegexOption.IGNORE_CASE)

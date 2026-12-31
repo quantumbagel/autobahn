@@ -158,8 +158,13 @@ object InAppActions {
             MESSAGE_FIELD -> ConsequenceKind.SEND_MESSAGE
             else -> ConsequenceKind.SUBMIT_IN_APP
         }
-        UiActionKind.CLICK -> if (node == null) null else click(node, exchange, scene)
+        // A drag is judged by what it is let go on: a bin, a person.
+        UiActionKind.CLICK, UiActionKind.SET, UiActionKind.DRAG -> if (node == null) null else click(node, exchange, scene)
+        // Held, the microphone in a chat records, and sends when it is let go.
+        UiActionKind.HOLD -> if (node == null) null else if (scene.conversation && RECORDS.containsMatchIn("${node.label} ${node.name}")) ConsequenceKind.SEND_MESSAGE else click(node, exchange, scene)
     }
+
+    private val RECORDS = Regex("\\bmic|voice|record|aufnahme|aufnehmen|sprachnachricht|vocal|enregistr|\\bvoz\\b|grabar|registra|gravar|opnemen|spraak", RegexOption.IGNORE_CASE)
 
     private fun click(node: UiNode, exchange: Exchange, scene: StepScene): ConsequenceKind? {
         consequenceOf(node)?.let { return it }

@@ -156,7 +156,7 @@ class AppActionTool(
     override val description =
         "Use an app in its window, for what no other tool does. Not for starting a route, pausing or skipping, or moving windows. If it isn't open, open its window first, in the same answer. " +
                 "Give the whole way in steps at once, also through screens you haven't seen, as a person would say it: \"tap Search\", \"type Skylark\" (in a search or address bar Enter follows by itself), \"tap Season 2\", " +
-                "\"scroll to Reviews\", \"wait for Results\", \"back\", \"enter\". \"play Skylark season 2 episode 2\" is a whole way in any media app: it searches, opens and starts it. " +
+                "\"scroll to Reviews\", \"wait for Results\", \"back\", \"enter\", \"hold Skylark\" for a long press, \"set Volume to 40%\" for a slider, \"drag Skylark to Queue\". \"play Skylark season 2 episode 2\" is a whole way in any media app: it searches, opens and starts it. " +
                 "Code finds each control by its name as soon as it shows, and stops where none fits. Then plan the rest from the screen you get, again in one call. " +
                 "Something without a name goes by its id: \"tap #0.2.1\". What you get back is the screen after the last step: answer from it, don't look again. Send something only when asked to. " +
                 "If the app says that it can't, don't try again: tell the person what it says. " +
@@ -171,7 +171,7 @@ class AppActionTool(
         Param("pane", ParamType.STRING, "Instead of app: its window.", required = false, ref = RefKind.PANE, offered = false),
         Param("op", ParamType.STRING, "The step.", required = false, allowed = listOf("inspect", "act", "finish"), offered = false),
         Param("node", ParamType.STRING, "For act: the control's id.", required = false, offered = false),
-        Param("action", ParamType.STRING, "For act.", required = false, allowed = (UiActionKind.entries - UiActionKind.ADDRESS_BAR - UiActionKind.SEARCH).map { it.name.lowercase() }, offered = false),
+        Param("action", ParamType.STRING, "For act.", required = false, allowed = (UiActionKind.entries - StepWalk.ONLY_AS_STEPS).map { it.name.lowercase() }, offered = false),
         Param("text", ParamType.STRING, "For type.", required = false, offered = false),
         Param("enter", ParamType.BOOLEAN, "For type: false leaves out the Enter that follows in a field that looks something up.", required = false, offered = false),
     )
@@ -836,14 +836,16 @@ class AppActionTool(
             risky = SensitiveApps.risky(r.binding.packageName, appName(r)),
             cautious = cautious,
         )
-        val does = InAppActions.classify(kind, node, ctx.exchange, scene) ?: return null
+        val onto = if (kind == UiActionKind.DRAG) screen.nodes.firstOrNull { it.id == text } ?: return null else null
+        // A drag also by what is dragged: "Slide to pay" pays wherever it is let go.
+        val does = InAppActions.classify(kind, onto ?: node, ctx.exchange, scene) ?: onto?.let { node?.let(InAppActions::consequenceOf) } ?: return null
         val said = ctx.exchange.said.joinToString(" ")
         val unknown = does == ConsequenceKind.UNCLASSIFIED_APP_ACTION
         val maySend = unknown || does == ConsequenceKind.SEND_MESSAGE || does == ConsequenceKind.SUBMIT_IN_APP || does == ConsequenceKind.PLACE_CALL
         val going = if (maySend) Outgoing.of(screen, node, does, empty, r.typed) else null
         // A button without a name, and Enter in a form, may send. Only what says so does.
         val sure = does != ConsequenceKind.SEND_MESSAGE || kind == UiActionKind.SUBMIT || InAppActions.sends(node)
-        val step = whatWillHappen(r, kind, node)
+        val step = whatWillHappen(r, kind, node, text, onto)
         val wanted = ctx.exchange.wants(does) || ctx.exchange.names(node?.label) || maySend && r.waiting && ctx.exchange.dictated(r.typed)
         return Consequence(
             does, going?.words(if (sure) does else ConsequenceKind.SUBMIT_IN_APP, step, appName(r)) ?: step, app,
@@ -869,15 +871,19 @@ class AppActionTool(
         host.editor.live.layout.content(r.binding.pane)?.let { host.label(it) } ?: r.binding.packageName
 
     /** Exactly the step that will be taken, in words: the verb, the control by its label, the app by its name, and what it is about. */
-    private fun whatWillHappen(r: Run, kind: UiActionKind, node: UiNode?): String {
+    private fun whatWillHappen(r: Run, kind: UiActionKind, node: UiNode?, text: String?, onto: UiNode?): String {
         val app = appName(r)
         val label = node?.label?.takeIf { it.any(Char::isLetterOrDigit) }
-        val control = label?.let { "\"$it\"" } ?: node?.name?.let { "the \"$it\" ${node.role.replace('_', ' ')}" }
-            ?: node?.let { "a ${it.role.replace('_', ' ')} without a name" } ?: "the app"
+        val control = called(node)
         if (kind == UiActionKind.SUBMIT) return "Press Enter in $control in $app."
+        if (kind == UiActionKind.SET) return "Set $control in $app to $text %."
+        if (kind == UiActionKind.DRAG) return "Drag $control onto ${called(onto)} in $app."
         val about = node?.around?.takeIf { InAppActions.saysLittle(label) }?.let { " It says: \"${it.take(ABOUT_CHARS)}\"." }.orEmpty()
-        return "Tap $control in $app.$about"
+        return "${if (kind == UiActionKind.HOLD) "Hold" else "Tap"} $control in $app.$about"
     }
+
+    private fun called(node: UiNode?): String = node?.label?.takeIf { it.any(Char::isLetterOrDigit) }?.let { "\"$it\"" }
+        ?: node?.name?.let { "the \"$it\" ${node.role.replace('_', ' ')}" } ?: node?.let { "a ${it.role.replace('_', ' ')} without a name" } ?: "the app"
 
     /** An app that left its window, or never came up in it, is started there again: that is what using it takes. */
     private suspend fun startedAgain(pane: PaneId): Boolean = host.apps()?.takeIf { pane in it.failed() }?.retry(pane) != null
