@@ -10,9 +10,6 @@ import dev.quantumbagel.autobahn.assistant.people.Names
 internal object PeopleWords {
     val PRONOUNS = setOf("he", "she", "they", "him", "her", "them", "it", "that", "this", "me", "us", "you")
 
-    private fun words(vararg alternatives: String) =
-        Regex("(?<![\\p{L}\\p{N}])(${alternatives.joinToString("|")})(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-
     // "Read my messages" asks for something else.
     private val READ = words(
         "as read", "mark ([\\p{L}']+ ){1,4}read", "als gelesen", "comme lue?s?", "como leíd[oa]s?", "come lett[oaie]", "como lid[oa]s?", "als gelezen",

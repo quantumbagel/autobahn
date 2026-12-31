@@ -31,10 +31,9 @@ import android.widget.TextView
 import java.util.Locale
 
 /**
- * The probe's whole UI, built in code so the same panel can live in an Activity window or inside a
- * SurfaceControlViewHost owned by the probe's own service.
+ * The probe's whole UI, built in code and the same in both activities.
  *
- * It shows, and publishes to [ProbeStateStore] and logcat, everything an experiment needs to know
+ * It shows, and publishes to [ProbeStateStore] and logcat, everything a device test needs to know
  * without a screenshot: tap count, last touch, window bounds in px and dp, density, display id,
  * restored-state marker, IME focus and the last audio route.
  */
@@ -199,20 +198,6 @@ class ProbePanel(
             restored = true
             restoredFromCount = count
         }
-    }
-
-    /** A programmatic tap, used only by the state-restoration experiment; real touch goes through [installTouch]. */
-    fun tapInternally() {
-        count++
-        lastAction = "internal"
-        refresh()
-    }
-
-    /** Asks for focus in the EditText and for the soft keyboard, as any app would. */
-    fun requestEditFocus() {
-        edit.requestFocus()
-        context.getSystemService(InputMethodManager::class.java)?.showSoftInput(edit, 0)
-        refresh()
     }
 
     /**

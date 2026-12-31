@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.probe
 
-import android.app.Activity
 import android.os.Bundle
 import android.util.Log
 import java.lang.ref.WeakReference
@@ -11,14 +10,13 @@ import java.util.concurrent.ConcurrentHashMap
 const val PROBE_TAG = "AutobahnProbe"
 
 /**
- * What the probe believes about itself, per surface ("embeddable", "plain", "scvh", "media").
+ * What the probe believes about itself, per surface ("embeddable", "plain").
  *
- * The lab reads this through [ProbeStateProvider] so that no experiment needs a screenshot to find out
+ * Device tests read this through [ProbeStateProvider] so that none needs a screenshot to find out
  * what a probe surface is showing. Values are copies; callers never see a live Bundle.
  */
 object ProbeStateStore {
     private val states = ConcurrentHashMap<String, Bundle>()
-    private val activities = ConcurrentHashMap<String, WeakReference<Activity>>()
     private val panels = ConcurrentHashMap<String, WeakReference<ProbePanel>>()
 
     fun publish(variant: String, state: Bundle) {
@@ -28,18 +26,6 @@ object ProbeStateStore {
     }
 
     fun read(variant: String): Bundle? = states[variant]?.let { Bundle(it) }
-
-    fun variants(): List<String> = states.keys.sorted()
-
-    fun clear() {
-        states.clear()
-    }
-
-    fun register(variant: String, activity: Activity) {
-        activities[variant] = WeakReference(activity)
-    }
-
-    fun activity(variant: String): Activity? = activities[variant]?.get()
 
     fun registerPanel(variant: String, panel: ProbePanel) {
         panels[variant] = WeakReference(panel)

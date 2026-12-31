@@ -27,13 +27,12 @@ graph TD
     assistant --> vehicle
     assistantAndroid --> assistant
     probe[":probe"]
-    labs[":labs"]
 ```
 
 - `:core`, `:vehicle`, `:link` and `:assistant` are plain Kotlin/JVM. Android classes aren't on their classpath, so
   importing one is a compile error. `:headunit-sim` is Kotlin/JVM too.
 - `:core` and `:vehicle` don't depend on each other. `:car` never depends on `:app`, `:core`, `:vehicle` or
-  `:assistant`; `:assistant-android` never on `:app`, `:car`, `:link` or `:labs`; `:windows` on none of them.
+  `:assistant`; `:assistant-android` never on `:app`, `:car` or `:link`; `:windows` on none of them.
 - Where modules have to meet, the one that can see both writes a small adapter. Only `:app` sees all of them, so most of
   the glue lives there:
   - `carlink/` feeds the car link into the driving monitor and per-car preferences.
@@ -45,8 +44,7 @@ graph TD
   - `profiles/` exports and imports backups.
   - `extensions/` holds `Extensions.ALL`, which is folded into the signal and tool registries (see
     [EXTENDING.md](EXTENDING.md)).
-- `:probe` and `:labs` have no project dependencies; `:labs` talks to `:probe` over IPC at run time. They're experiment
-  tools and don't ship in the product APK.
+- `:probe` has no project dependencies. It's a test app of its own and doesn't ship in the product APK.
 - `:app` uses `:car`, `:assistant-android` and `:windows`. The assistant starts off. App windows is required, so Home
   waits until the companion is running. Connecting to a real car needs a projection identity, either imported or created
   on the phone; a self-made one only works with receivers that accept it.
@@ -187,4 +185,4 @@ grants and confirmations in `:assistant`, and the target policy in `:windows`.
   builds don't contain it.
 - `:assistant`'s fakes, test rig and benchmark runner are test fixtures (`src/testFixtures`), used by its own tests and
   `:assistant-android`'s. Release builds don't contain them.
-- `:probe` and `:labs` don't ship in the product APK.
+- `:probe` doesn't ship in the product APK.

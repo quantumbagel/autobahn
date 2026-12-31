@@ -66,7 +66,7 @@ object WirelessProjection {
         if (Build.VERSION.SDK_INT >= 37) add(permission.ACCESS_LOCAL_NETWORK)
     }.toTypedArray()
 
-    internal fun permitted(context: Context) = requiredPermissions().all {
+    fun permitted(context: Context) = requiredPermissions().all {
         ContextCompat.checkSelfPermission(context, it) == PERMISSION_GRANTED
     }
 

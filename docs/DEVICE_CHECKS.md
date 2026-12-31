@@ -7,7 +7,7 @@ What automated tests can't show. Start with one of the two walks. They go throug
 **Walks:** [an hour with a tablet](#an-hour-with-a-tablet) · [an hour with a car](#an-hour-with-a-car)
 
 **More, by topic:** [Phone](#phone) · [Car over USB](#car-over-usb) · [Car over wireless](#car-over-wireless) · [Gear reports](#gear-reports) · [Home and app windows](#home-and-app-windows) ·
-[Automations](#automations) · [Assistant and voice](#assistant-and-voice) · [Android without App windows](#android-without-app-windows)
+[Automations](#automations) · [Assistant and voice](#assistant-and-voice)
 
 **Write down** for each step: worked, didn't, or looked wrong, and what you saw. Once at the top: the build, the Android version and the device. Never credentials, names, numbers or what a message said. Put the
 results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minutes are a plan and not measured.
@@ -481,29 +481,3 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 4. **Record what happens** for ten minutes, with an app it operates. Touch that app while it works. Then `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did
    itself counts as one. Say a made-up password and open a page to pay on: neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the
    middle of a turn: the file ends there and can be read.
-
-## Android without App windows
-
-This covers what Android allows without App windows. Repeat on at least two stock retail phone families (for example one Pixel-class and one other-OEM skin) and on Android 10, 13,
-15 and 16 or later where available, with the real targets installed: a clock, Google Maps or Organic Maps, Amazon Music, Moonfin
-(`org.moonfin.androidtv`).
-
-Highest value first:
-
-1. `E2/own-display-presence` and `E2/clock/*`: does the "first window is refused" result hold on retail builds, and on Android 10 to 12?
-2. `E2c-scvh/direct-default-display`: a real finger on a real touchscreen over the cooperating pane; then keyboard in the pane.
-3. `E3/amazon-music`, `E3/moonfin`: does the real app accept our `MediaBrowser`, and does `search` return results with playback left alone?
-4. `E4/*` for each installed target on phone and tablet: does the system split, and how does the device vendor treat `FLAG_ACTIVITY_LAUNCH_ADJACENT`?
-5. `E5`: Android's widget approval dialog and what the bound widget does when tapped.
-6. Lock-screen behaviour of everything (not tested even on the emulator), voice operation, process-death restoration.
-
-**How.** `:labs` is not part of the app. Its test package holds `LabsRunnerActivity`, which runs the suite as a normal app but
-has no launcher icon, so starting it takes `adb`:
-
-1. Build and install `:probe` and the `:labs` test APK ([Reproducing](COMPATIBILITY.md#reproducing)), both from the same checkout: the probe's
-   control permission is `signature` level, so they need the same key. Install the real target apps from their store.
-2. Unlock the phone and run
-   `adb shell am start -n dev.quantumbagel.autobahn.labs.test/dev.quantumbagel.autobahn.labs.LabsRunnerActivity`. Leave it alone
-   for about two minutes, and tap the large blue counter panel once when it fills the screen.
-3. Pull `labs-ordinary.json` from that package's external files directory (`files/labs/`). Keep it with the Android version,
-   build fingerprint and device model.

@@ -4,7 +4,7 @@
 
 This is an Android library, package `dev.quantumbagel.autobahn.assistant.android`. It depends on `:assistant` (and
 through it `:core` and `:vehicle`), AndroidX activity/core/lifecycle, Compose Material 3 and `androidx.media`, and never
-on `:app`, `:car`, `:link` or `:labs`. [What has been tested](../docs/TESTED.md) is tracked in one place. To check it:
+on `:app`, `:car` or `:link`. [What has been tested](../docs/TESTED.md) is tracked in one place. To check it:
 
 ```sh
 ./gradlew --offline :assistant-android:testDebugUnitTest :assistant-android:lintDebug :assistant-android:assembleDebug :assistant-android:assembleRelease

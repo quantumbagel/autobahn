@@ -24,7 +24,6 @@ abstract class ProbeActivityBase : Activity() {
         panel.extras["lifecycle"] = "created"
         panel.extras["configChanges"] = "0"
         setContentView(panel.root)
-        ProbeStateStore.register(variant, this)
         panel.refresh()
     }
 

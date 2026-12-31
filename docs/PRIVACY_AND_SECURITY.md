@@ -234,8 +234,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 | App windows | Nothing | The companion keeps no data and records nothing. |
 
 Autobahn writes outside app-private storage only when you export a **backup**, pick a folder for automatic backups or
-**share a layout**. (Developer experiments, `:labs` and the instrumented tests, write result files to the test app's own
-external files directory.) A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored. Backup files you exported stay where you put
+**share a layout**. (The instrumented tests write result files to the test app's own external files directory.) A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored. Backup files you exported stay where you put
 them.
 
 ### Profile export: what is in it and what is not
@@ -755,7 +754,7 @@ can be if you pause in it. Nothing is sent early for a minute after your service
 - **App windows**: counters (refused calls, stale events, events dropped) and typed failures with a sentence. The
   companion logs under two fixed tags. It names the package of the app a pane started and of the app on top, never which
   of its screens. Apps holding `READ_LOGS` and bug reports can read that log. No screenshot or pixel of an app is saved.
-- **`:labs` and instrumented-test result files** (developer): device model, build fingerprint, Android version and the
+- **Instrumented-test result files** (developer): device model, build fingerprint, Android version and the
   package names of installed launcher apps and media services. Check such a file before attaching it to a report.
 
 ## Driving state, in plain language

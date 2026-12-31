@@ -60,7 +60,7 @@ build is a development build and says dev (1).
 
 The script checks the APK before publishing the release files. To check an existing APK, run `tools/release.py --verify <apk>`.
 
-- It has no class from the developer tools, the car bench, the simulated head unit, `:probe` or `:labs`.
+- It has no class from the developer tools, the car bench, the simulated head unit or `:probe`.
 - It isn't debuggable or test-only, and has Autobahn's application ID and the version you asked for.
 - It exports exactly what's in `tools/release-exported.txt`, each component with the permission that guards it.
 - It has the license of every library in it, and no license of one that is gone ([where they are](../THIRD_PARTY_NOTICES.md#in-the-app)). This reads the dependency list of the last

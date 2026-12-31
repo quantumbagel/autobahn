@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.day.DayWords
 import dev.quantumbagel.autobahn.assistant.port.Forecast
 import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.HerePort
@@ -224,7 +225,7 @@ class WeatherTool(
         val large = if (span.words == "today") Fact(words.degrees(now.temperature), WeatherWords.sky(now.code))
         else Fact(words.lowHigh(span), span.words.replaceFirstChar { it.uppercase() })
         val more = if (span.several) span.days.map { d ->
-            Fact("${words.degrees(d.low)} / ${words.degrees(d.high)}", "${WeatherWords.name(d.date.dayOfWeek)}, ${WeatherWords.sky(d.code).lowercase()}${chance(d.rainChance)}")
+            Fact("${words.degrees(d.low)} / ${words.degrees(d.high)}", "${DayWords.name(d.date.dayOfWeek)}, ${WeatherWords.sky(d.code).lowercase()}${chance(d.rainChance)}")
         } else {
             val coming = span.hours.filter { it.atMs > now.atMs }
             // Few enough to read at a glance, evenly over the time.

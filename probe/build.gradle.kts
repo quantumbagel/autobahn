@@ -33,15 +33,3 @@ android {
         warningsAsErrors = false
     }
 }
-
-dependencies {
-    // MediaBrowserServiceCompat: the platform MediaBrowserService has no search entry point.
-    implementation(libs.androidx.media)
-    // Pins androidx.core to the cached version instead of the older one androidx.media asks for.
-    implementation(libs.androidx.core.ktx)
-    constraints {
-        implementation(libs.androidx.collection) {
-            because("Use the cached collection version for offline builds")
-        }
-    }
-}

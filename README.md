@@ -153,7 +153,6 @@ responses. It doesn't measure the model itself.
 | [`:assistant-android`](assistant-android/README.md) | Providers, speech, credentials, Talk and its settings                    |
 | [`:windows`](windows/README.md)                     | App windows and its companion                                            |
 | [`:probe`](probe/README.md)                         | Separate test app with observable windows, media and notifications       |
-| [`:labs`](labs/README.md)                           | Window-hosting experiments using the probe, not the product runtime      |
 
 ## Repository layout
 

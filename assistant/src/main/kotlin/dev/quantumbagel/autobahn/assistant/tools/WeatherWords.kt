@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
+import dev.quantumbagel.autobahn.assistant.day.DayWords
 import dev.quantumbagel.autobahn.assistant.port.Forecast
 import dev.quantumbagel.autobahn.assistant.port.WeatherDay
 import dev.quantumbagel.autobahn.assistant.port.WeatherHour
@@ -10,8 +11,6 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** What was asked about the weather. */
@@ -40,7 +39,7 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
     fun on(date: LocalDate): WeatherSpan? = when (date) {
         today -> span("today")
         today.plusDays(1) -> span("tomorrow")
-        else -> day(date, "on ${name(date.dayOfWeek)}")
+        else -> day(date, "on ${DayWords.name(date.dayOfWeek)}")
     }
 
     /** Null for a day that the forecast doesn't reach. */
@@ -58,7 +57,7 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
 
         "week" -> WeatherSpan("this week", emptyList(), forecast.days.take(7))
         else -> DayOfWeek.entries.firstOrNull { it.name.lowercase() == whenWords }?.let { d ->
-            forecast.days.firstOrNull { it.date.dayOfWeek == d }?.let { day(it.date, if (it.date == today) "today" else "on ${name(d)}") }
+            forecast.days.firstOrNull { it.date.dayOfWeek == d }?.let { day(it.date, if (it.date == today) "today" else "on ${DayWords.name(d)}") }
         }
     }?.takeIf { it.hours.isNotEmpty() || it.days.isNotEmpty() }
 
@@ -84,7 +83,7 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
             if (wet.isEmpty()) return span.days.maxOf { it.rainChance ?: 0 }.let { most ->
                 if (most >= MAYBE && !snow) "Probably not$where: at most $most % on any day." else "No, no $noun$where ${span.words}."
             }
-            return "Yes$where, ${wet.joinToString(" and ") { "on ${name(it.date.dayOfWeek)}" }}."
+            return "Yes$where, ${wet.joinToString(" and ") { "on ${DayWords.name(it.date.dayOfWeek)}" }}."
         }
         val hours = span.hours
         val first = hours.indexOfFirst { wet(it) && counts(it.code) }
@@ -143,9 +142,9 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
 
     private fun days(span: WeatherSpan, where: String, sky: Boolean): String {
         if (span.days.size <= 2) return span.days.joinToString(" ") { d ->
-            "${name(d.date.dayOfWeek)}${where.takeIf { d == span.days.first() }.orEmpty()} ${degrees(d.low)} to ${degrees(d.high)}${if (sky) ", ${sky(d.code).lowercase()}" else ""}."
+            "${DayWords.name(d.date.dayOfWeek)}${where.takeIf { d == span.days.first() }.orEmpty()} ${degrees(d.low)} to ${degrees(d.high)}${if (sky) ", ${sky(d.code).lowercase()}" else ""}."
         }
-        val wet = span.days.filter(::wet).map { if (it.date == today) "today" else "on ${name(it.date.dayOfWeek)}" }
+        val wet = span.days.filter(::wet).map { if (it.date == today) "today" else "on ${DayWords.name(it.date.dayOfWeek)}" }
         val rain = if (!sky) "" else if (wet.isEmpty()) " It stays dry." else " Rain or snow ${wet.joinToString(" and ")}."
         return "${span.words.replaceFirstChar { it.uppercase() }}$where ${lowHigh(span)}.$rain"
     }
@@ -169,7 +168,7 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
         return when (at.toLocalDate()) {
             today -> clock(ms)
             today.plusDays(1) -> "tomorrow at ${clock(ms)}"
-            else -> "${name(at.dayOfWeek)} at ${clock(ms)}"
+            else -> "${DayWords.name(at.dayOfWeek)} at ${clock(ms)}"
         }
     }
 
@@ -203,8 +202,6 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
 
         /** The WMO's codes for what falls. */
         private val WET = (51..67) + (71..77) + (80..86) + (95..99)
-
-        fun name(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
         fun wet(h: WeatherHour): Boolean = (h.rainChance ?: if (h.rainMm >= 0.1) 100 else 0) >= LIKELY
 

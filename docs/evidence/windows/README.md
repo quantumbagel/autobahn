@@ -3,7 +3,7 @@
 # Window-hosting runs
 
 The [feasibility experiments](emulator-api37-20261217/README.md) compare ordinary launches with instrumentation.
-They use [`:labs`](../../../labs/README.md), not the production companion. To read those JSON files without modifying
+They use `:labs`, a module that is only in the git history now, not the production companion. To read those JSON files without modifying
 them, run this from the repository root:
 
 ```sh

@@ -3,8 +3,8 @@
 # Full local verification of every module, then the secret scan:
 #   - JVM tests:            :core :vehicle :link :headunit-sim :assistant
 #   - Android unit tests:   :app :car :assistant-android :windows (JVM, no device)
-#   - lint:                 every Android module (:app :car :assistant-android :windows :probe :labs)
-#   - debug assembly:       :app :probe :labs
+#   - lint:                 every Android module (:app :car :assistant-android :windows :probe)
+#   - debug assembly:       :app :probe
 #   - device tests:         compiled, so that they don't fall behind the code; not run
 #   - release assembly:     :app, and the :car, :assistant-android and :windows libraries
 #   - API levels:           tools/api-level-check.py on the debug and release APKs of :app (compiled DEX against minSdk)
@@ -44,14 +44,6 @@
 #     ./gradlew :assistant-android:assembleDebugAndroidTest
 #     adb install -r -t assistant-android/build/outputs/apk/androidTest/debug/assistant-android-debug-androidTest.apk
 #     adb shell am instrument -w -r dev.quantumbagel.autobahn.assistant.android.test/androidx.test.runner.AndroidJUnitRunner
-#
-#   :labs (window-feasibility experiments; needs :probe, signed with the same debug key; with the default only the
-#     probe is used, -e allowLabsThirdParty true also launches/browses your real apps: not on a device you use)
-#     ./gradlew :probe:assembleDebug :labs:assembleDebugAndroidTest
-#     adb install -r probe/build/outputs/apk/debug/probe-debug.apk
-#     adb install -r -t labs/build/outputs/apk/androidTest/debug/labs-debug-androidTest.apk
-#     adb shell am instrument -w \
-#         dev.quantumbagel.autobahn.labs.test/androidx.test.runner.AndroidJUnitRunner
 #
 #   :windows (App windows mode; needs :probe and, except where noted, the companion started first, see below)
 #     ./gradlew :probe:assembleDebug :windows:assembleDebugAndroidTest
@@ -140,8 +132,8 @@ cd "$(dirname "$0")/.."
   compileDebugAndroidTestKotlin \
     :core:test :vehicle:test :link:test :headunit-sim:test :assistant:test \
     :app:testDebugUnitTest :car:testDebugUnitTest :assistant-android:testDebugUnitTest :windows:testDebugUnitTest \
-    :app:lintDebug :car:lintDebug :assistant-android:lintDebug :windows:lintDebug :probe:lintDebug :labs:lintDebug \
-    :app:assembleDebug :probe:assembleDebug :labs:assembleDebug \
+    :app:lintDebug :car:lintDebug :assistant-android:lintDebug :windows:lintDebug :probe:lintDebug \
+    :app:assembleDebug :probe:assembleDebug \
     :app:assembleRelease :car:assembleRelease :assistant-android:assembleRelease :windows:assembleRelease
 
 # Lint's NewApi never inspects the plain Kotlin/JVM modules, yet their classes ship in these APKs: read the compiled DEX.

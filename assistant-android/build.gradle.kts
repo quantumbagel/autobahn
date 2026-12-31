@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // :assistant-android implements :assistant's ports on stock Android (credentials, HTTP, speech, package/media/
 // navigation/accessibility adapters) and provides the Compose building blocks for Talk and assistant settings.
-// It depends on :assistant (and through it :core and :vehicle); never on :app, :car, :link or :labs.
-// The library plugin comes from the AGP already on the root build's classpath, as in :labs.
+// It depends on :assistant (and through it :core and :vehicle); never on :app, :car or :link.
+// The library plugin comes from the AGP already on the root build's classpath.
 plugins {
     id("com.android.library")
     alias(libs.plugins.kotlin.compose)

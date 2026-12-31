@@ -12,7 +12,7 @@ import java.text.Normalizer
 
 private fun plain(text: String): String = text.replace('\u2019', '\'')
 
-private fun words(vararg alternatives: String): Regex =
+internal fun words(vararg alternatives: String): Regex =
     Regex("(?<![\\p{L}\\p{N}])(${alternatives.joinToString("|")})(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
 
 /** Whether words are the person's own: the one comparison behind every "did they say that". */

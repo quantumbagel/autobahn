@@ -22,7 +22,7 @@ What the environment says goes first. Passwords go to apksigner through its envi
 never to Gradle, and are not printed.
 
 --verify checks an APK that exists, signed or not (tools/check.sh does it with the unsigned one):
-  - no class of the developer tools, the car bench, the simulated head unit, the probe or the labs
+  - no class of the developer tools, the car bench, the simulated head unit or the probe
   - not debuggable, not test-only, Autobahn's own application id
   - exactly the exported components of tools/release-exported.txt, each with the permission that guards it
   - the license of every library of the release build, and the text of each (app/src/main/assets/licenses/index.txt)
@@ -58,7 +58,7 @@ DEPENDENCIES = os.path.join(ROOT, "app/build/outputs/sdk-dependencies/release/sd
 # Packages that are only for development. test_release.py checks that every debug-only package is among them.
 FORBIDDEN = tuple(
     "L" + APPLICATION_ID.replace(".", "/") + "/" + part + "/"
-    for part in ("developer", "car/bench", "headunit", "link/testing", "probe", "labs")
+    for part in ("developer", "car/bench", "headunit", "link/testing", "probe")
 )
 KEY_FILES = (".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".pk8", ".p8", ".bks", ".der", ".crt", ".cer")
 

@@ -20,7 +20,7 @@ runs:
 
 - all JVM tests, and the Android unit tests of `:app :car :assistant-android :windows`
 - lint for every Android module; unused `:app` resources fail debug lint
-- debug assembly of `:app`, `:probe` and `:labs`, and release assembly of `:app`, `:car`, `:assistant-android` and `:windows`
+- debug assembly of `:app` and `:probe`, and release assembly of `:app`, `:car`, `:assistant-android` and `:windows`
 - the API level check on both `:app` APKs, and `tools/release.py --verify` on the unsigned release APK
 - the tooling tests, the local documentation links, and `tools/secret-scan.py --all` over tracked and non-ignored
   untracked files
@@ -33,7 +33,7 @@ minSdk or absent from Android, unless `tools/api-level-allowlist.txt` lists it w
 `python3 tools/api-level-check.py` (`--self-test` needs no build). Fix findings in the source. Only allowlist a call after
 you've read the code and seen the guard.
 
-**Release contents.** The release APK can't contain any developer, bench, simulator, probe or labs class, and must export
+**Release contents.** The release APK can't contain any developer, bench, simulator or probe class, and must export
 exactly what is in `tools/release-exported.txt`. If you change that list, explain why in
 [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md). Signed releases are covered in
 [docs/RELEASE.md](docs/RELEASE.md).

@@ -3,8 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Guards the probe's state provider and embed service. Signature level: only apps signed with the same
-        key as the probe (the lab, built from this repository) can use them.
+        Guards the probe's state provider. Signature level: only apps signed with the same key as the probe
+        (the device tests, built from this repository) can use it.
     -->
     <permission
         android:name="dev.quantumbagel.autobahn.probe.permission.CONTROL"
@@ -50,21 +50,6 @@
             android:authorities="dev.quantumbagel.autobahn.probe.state"
             android:exported="true"
             android:permission="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
-
-        <!-- Cooperating route: renders the probe panel into a SurfaceControlViewHost it owns. -->
-        <service
-            android:name=".EmbedService"
-            android:exported="true"
-            android:permission="dev.quantumbagel.autobahn.probe.permission.CONTROL" />
-
-        <!-- Control case for media browsing. Accepts any caller, on purpose. -->
-        <service
-            android:name=".ProbeMediaService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
-            </intent-filter>
-        </service>
     </application>
 
 </manifest>

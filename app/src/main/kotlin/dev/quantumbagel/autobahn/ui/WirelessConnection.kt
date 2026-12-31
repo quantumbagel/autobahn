@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -32,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
@@ -321,10 +319,6 @@ internal fun WirelessSetup(
                 !WirelessProjection.state.value.active
     }
 
-    fun permitted(): Boolean = WirelessProjection.requiredPermissions().all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
-
     /** What stands in the way of [next] now, named; null when wireless can start. */
     fun blocked(next: WirelessPicker): WirelessPicker.Problem? = WirelessProjection.obstacle(context)?.let { obstacle ->
         WirelessPicker.Problem(
@@ -340,7 +334,7 @@ internal fun WirelessSetup(
     /** Goes to [next] once wireless may be used, asking Android first when it may not yet. */
     fun begin(next: WirelessPicker) {
         if (picker.value != null || !allowed()) return
-        if (permitted()) {
+        if (WirelessProjection.permitted(context)) {
             picker.value = blocked(next) ?: next
         } else {
             // Keep coarse and precise location together on versions that require both.
@@ -380,7 +374,7 @@ internal fun WirelessSetup(
             KnownCarRows(cars, onConnect = { begin(WirelessPicker.Known(it)) }, onForget = null)
         } else {
             WirelessStart(
-                cars, tried?.value, retry, problem, main, permitted(), onBegin = ::begin,
+                cars, tried?.value, retry, problem, main, WirelessProjection.permitted(context), onBegin = ::begin,
                 onForget = { car -> scope.launch(Dispatchers.IO) { known.forget(car.address) } },
             )
         }

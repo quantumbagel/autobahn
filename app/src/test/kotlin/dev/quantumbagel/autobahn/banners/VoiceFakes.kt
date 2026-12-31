@@ -9,9 +9,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.MicPermission
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmChunk
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSynthesizer
-import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
-import dev.quantumbagel.autobahn.assistant.android.audio.SpeechInput
-import dev.quantumbagel.autobahn.assistant.android.audio.SpeechInputListener
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSounds
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
@@ -127,29 +124,6 @@ internal class FakeSounds : TalkSounds {
     fun over() {
         playing?.complete()
     }
-}
-
-/** A recognizer the test speaks into. */
-internal class FakeSpeech(override var mode: RecognitionMode = RecognitionMode.ON_DEVICE) : SpeechInput {
-    var starts = 0
-    var cancels = 0
-    var finished = 0
-    var listener: SpeechInputListener? = null
-
-    override fun start(listener: SpeechInputListener) {
-        starts++
-        this.listener = listener
-    }
-
-    override fun finish() {
-        finished++
-    }
-
-    override fun cancel() {
-        cancels++
-    }
-
-    val open get() = starts > cancels
 }
 
 internal class FakePermission(var granted: Boolean = true, var answer: MicAnswer = MicAnswer.GRANTED) : MicPermission {

@@ -126,7 +126,7 @@ The assistant uses the accessibility service to read and operate an app in its w
 
 - **Android or a phone maker.** Autobahn would need one of the permissions or roles above, which takes a partnership or a
   custom system image. We don't support either as a way to install it.
-- **The other app.** It could ship a `SurfaceControlViewHost` provider like the probe's `EmbedService`. Setting
+- **The other app.** It could draw into a `SurfaceControlViewHost`, as our probe did for the experiments. Setting
   `allowEmbedded` isn't enough. Moonfin (GPL-3.0, Flutter), Organic Maps and AOSP Clock (both Apache-2.0) are open source and
   could take such a change. Amazon Music, Google Maps and Google Clock are closed.
 - **Activity Embedding**, on the phone's screen only. The other app has to opt in, or you'd have to make Autobahn your
@@ -142,13 +142,15 @@ The assistant uses the accessibility service to read and operate an app in its w
   anything, so this says nothing about the lock screen.
 - Injecting touch from an instrumented test fails with `IllegalArgumentException` instead of `SecurityException`. No public API
   can aim an event at another display, because `MotionEvent` has no public `setDisplayId`.
-- The platform's `MediaBrowserService` has no search. Only `androidx.media` and Media3 do, so `:probe` and `:labs` depend on
-  `androidx.media`.
+- The platform's `MediaBrowserService` has no search. Only `androidx.media` and Media3 do.
 - `ActivityInfo.resizeMode` isn't public, so our app census records it as unavailable.
 
 Also not tried without App windows: the lock screen, voice, restoring an app after its process ends, reboots, hosting Car App
 Library apps, Companion Device Manager association and `prepareFromSearch`.
-[DEVICE_CHECKS.md](DEVICE_CHECKS.md#android-without-app-windows) has the steps for repeating all of this on a real phone.
+
+The experiments were a module of their own, `:labs`, which is gone since Autobahn requires App windows. Its code is in the
+git history up to 31 December 2026, and its [results](evidence/windows/emulator-api37-20261217/README.md), with the commands,
+are kept.
 
 ## Car startup timing
 
@@ -168,20 +170,6 @@ a new process.
 | compact | serial | warm | 116 / 152 | 172 / 205 | 255 |
 | compact | concurrent | cold | 304 / 373 | 362 / 443 | 445 |
 | compact | concurrent | warm | 110 / 134 | 168 / 192 | 198 |
-
-## Reproducing
-
-These commands repeat the experiments without App windows:
-
-```sh
-./gradlew --offline :probe:assembleDebug :labs:assembleDebugAndroidTest
-adb install probe/build/outputs/apk/debug/probe-debug.apk
-adb install -t labs/build/outputs/apk/androidTest/debug/labs-debug-androidTest.apk
-adb shell am instrument -w dev.quantumbagel.autobahn.labs.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-The [evidence README](evidence/windows/emulator-api37-20261217/README.md) has the full commands and the device description.
-`python3 docs/evidence/windows/summarize.py <result.json>` prints one line per experiment.
 
 [T]: evidence/windows/tab-s11-api37-20261220/README.md
 [L]: evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks
