@@ -68,7 +68,7 @@
 
         <!--
           Autobahn as the home app: the same activity, listed by Android only after the person turned it on in
-          Settings → Dashboard, which enables this and then shows Android's own question.
+          Settings → Display, which enables this and then shows Android's own question.
         -->
         <activity-alias
             android:name=".HomeActivity"

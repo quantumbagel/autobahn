@@ -288,6 +288,9 @@ simulation or parked.
   credentials, app grants, choices of when to ask or what the AI service gets, car permissions, recordings or automation approvals move to another phone.
 - **No backup and no shared layouts, 2026-12-31.** A layout, a place or a rule is made again in a minute. Android's own copy to a new phone carries layouts, places, timers, lists and
   display settings, and nothing goes to a cloud. A file that also holds something that must stay, such as the assistant's settings or the automations with their approval, stays whole.
+- **One report, and the person shares it, 2026-12-31.** It is a text they read whole and can change, with what a list of tried cars and phones needs. So it names the phone's model and the car's make, model, year and head
+  unit without a switch for that, because without them it helps nobody. It never holds names, messages, places, addresses, keys, a car's id or Bluetooth addresses, and a test holds that. Nothing is sent by itself.
+- **The app says what leaves the phone, to whom and when, and the document says the rest, 2026-12-31.** What is stored and what each permission is for isn't repeated in the app: Android asks for each permission where it is needed.
 - Original work is GPL-3.0-or-later. Keep third-party licenses, notices and provenance. Don't commit real car
   captures, even redacted, or ship anything we don't have the rights to.
 - Don't rewrite published history. Don't install, remove, configure or erase anything on a personal device without

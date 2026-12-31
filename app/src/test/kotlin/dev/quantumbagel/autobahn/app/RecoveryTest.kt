@@ -3,15 +3,32 @@
 
 package dev.quantumbagel.autobahn.app
 
+import dev.quantumbagel.autobahn.car.history.CarName
+import dev.quantumbagel.autobahn.car.history.ConnectionRecord
+import dev.quantumbagel.autobahn.car.history.Reached
+import dev.quantumbagel.autobahn.car.history.Transport
+import dev.quantumbagel.autobahn.car.service.Phase
+import dev.quantumbagel.autobahn.car.service.ProjectionState
 import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
+import dev.quantumbagel.autobahn.link.message.HeadUnitIdentity
+import dev.quantumbagel.autobahn.link.message.ServiceDescriptor
+import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
+import dev.quantumbagel.autobahn.link.state.DiagnosisCode
+import dev.quantumbagel.autobahn.link.state.LinkState
+import dev.quantumbagel.autobahn.link.timeline.Mark
+import dev.quantumbagel.autobahn.link.wire.ProtoWriter
+import dev.quantumbagel.autobahn.link.wire.toBlob
 import dev.quantumbagel.autobahn.prefs.SettingsPage
+import dev.quantumbagel.autobahn.windows.LostReason
+import dev.quantumbagel.autobahn.windows.ModeState
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -25,7 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** What Autobahn keeps of a crash, when it starts safely, and which tile it stops. */
+/** What Autobahn keeps and tells of a crash, when it starts safely, and which tile it stops. */
 class RecoveryTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -79,8 +96,42 @@ class RecoveryTest {
         val file = dir.resolve("crashes")
         Files.write(file, ("nonsense\n12\tother\t1\t\ta\tb\n" + Files.readAllBytes(file).decodeToString()).toByteArray())
         assertEquals(CrashLog.KEPT, log.read().size)
-        assertTrue(log.clear())
-        assertEquals(emptyList<CrashRecord>(), log.read())
+    }
+
+    /** It is read before it is shared, but nobody should have to find these in it. */
+    @Test
+    fun theReportHasWhatHelpsAndNothingOfThePersonOrOfThisOneCar() {
+        val recovery = start()
+        recovery.crashed(failure("Sam wrote: meet me at 12 Elm Street, key sk-ant-123"))
+        val file = dir.resolve("crashes")
+        Files.write(file, Files.readAllBytes(file) + "1\tended\t1\tcalled Sam|a.B\tElm Street 12|a.B.c:1\n".toByteArray())
+        // A car can say anything about itself, and its list has its Bluetooth address and a name.
+        val bluetooth = ProtoWriter.encode { message(6) { string(1, "A1:B2:C3:D4:E5:F6") }; string(15, "Sam's car") }
+        val services = ServiceDiscoveryResponse(listOf(ServiceDescriptor(8, otherFields = bluetooth.toBlob())))
+        val identity = HeadUnitIdentity("Acme", "Roadster 1ACME23B4C5678901", "2026", "Unit", "SH-0 A1:B2:C3:D4:E5:F6", "555-010-9999", displayName = "Sam's car")
+        fun attempt(transport: Transport, code: DiagnosisCode, vararg marks: Mark) = ConnectionRecord(
+            startedAt = now, transport = transport, reached = Reached.SERVICES, durationMs = 900, code = code, services = services,
+            car = CarName("Acme", "Roadster 1ACME23B4C5678901 A1:B2:C3:D4:E5:F6", "2026", "Unit SH-0 a1b2c3d4e5f6 555-010-9999 sam@example.org"),
+            marks = marks.map { it to 900L },
+        )
+        val text = ProblemReport.text(
+            ReportFacts(
+                phone = "Maker Phone 9", android = "17 (API 37)", appVersion = "0.1.0", safeStart = false, overWireless = false,
+                projection = ProjectionState(Phase.PROJECTING, LinkState.Streaming(videoFocused = true), carIdentity = identity, timeline = listOf(Mark.FIRST_FRAME_ACKNOWLEDGED to 900L)),
+                windows = ModeState.Lost(LostReason.HandshakeFailed("said by Sam")), failures = recovery.log.read(),
+                exits = listOf(ProcessExit(now, 7, ExitKind.LOW_MEMORY)),
+                connections = listOf(attempt(Transport.WIRELESS, DiagnosisCode.NEGOTIATION_STALLED, Mark.CODEC_CONFIG_ACKNOWLEDGED), attempt(Transport.USB, DiagnosisCode.STOPPED_BY_USER, Mark.FIRST_FRAME_ACKNOWLEDGED)),
+            ),
+            ZoneOffset.UTC,
+        )
+        for (line in listOf(
+            "Phone: Maker Phone 9, Android 17 (API 37)", "Autobahn: 0.1.0",
+            "Car now: Acme Roadster 2026, head unit Unit SH-0, cable: picture, PROJECTING",
+            "  Acme Roadster 2026, head unit Unit SH-0, wireless: no picture, last error L08 NEGOTIATION_STALLED",
+            "  Acme Roadster 2026, head unit Unit SH-0, cable: picture", "  8: other fields 6 15", "  1970-01-01 00:16:40 LOW_MEMORY",
+            "    java.lang.IllegalStateException from java.lang.IllegalArgumentException",
+        )) assertTrue("$line in\n$text", line in text.lines())
+        for (never in listOf("Sam", "sam@", "Elm", "sk-ant", "1ACME", "A1:B2", "a1b2", "555", "meet")) assertFalse("$never in\n$text", text.contains(never, ignoreCase = true))
     }
 
     @Test

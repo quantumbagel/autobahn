@@ -79,7 +79,7 @@ private fun SafeStartNotice(startNormally: () -> Unit) {
     }
 }
 
-/** Health shows the full explanation. Disabled pages just say why they're unavailable. */
+/** Home shows the full explanation. Disabled pages just say why they're unavailable. */
 @Composable
 fun SafeStartPage(startNormally: () -> Unit, message: Int = R.string.safe_start_page) {
     val muted = LocalPalette.current.onSurfaceMuted.toColor()

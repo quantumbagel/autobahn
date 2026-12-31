@@ -6,13 +6,6 @@
     <string name="need_location">Weather and places near you</string>
     <string name="need_location_why">Needs your approximate location, only when you ask for something that depends on it.</string>
 
-    <!-- Settings, Privacy and security. -->
-    <string name="info_perm_location_title">Location</string>
-    <string name="info_perm_location">Asked for the weather and places near you, and, precisely, to remember where you parked. Autobahn looks only when you ask or when you park, never in the background, and keeps nothing but the last parking spot.</string>
-    <string name="info_leaves_weather_title">When you ask about the weather</string>
-    <string name="info_leaves_weather">Open-Meteo gets the town, or a position to about a kilometer. In the US, the National Weather Service gets the position too, for warnings. They learn that Autobahn asks, not who you are.</string>
-    <string name="info_leaves_places_title">When you look for places</string>
-    <string name="info_leaves_places">Without a places service of your own, OpenFreeMap learns which squares of the map, about 2 km wide, lie around you or the town you named. Private.coffee gets the numbers of the places found, for their opening hours. They learn that Autobahn asks, not who you are. You can turn this off in Settings, Assistant, Search.</string>
     <!-- Settings, About. The licences ask for these words. -->
     <string name="about_places">Places from OpenFreeMap (https://openfreemap.org), \u00a9 OpenMapTiles (https://www.openmaptiles.org), \u00a9 OpenStreetMap contributors (https://www.openstreetmap.org/copyright), under the Open Database License. Opening hours through Private.coffee (https://overpass.private.coffee).</string>
     <string name="about_weather">Weather data by Open-Meteo.com (https://open-meteo.com), town names by GeoNames (https://www.geonames.org), both under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Autobahn rounds and sums up the data. Warnings by the US National Weather Service.</string>

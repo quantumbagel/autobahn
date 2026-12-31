@@ -104,7 +104,8 @@ internal class AttemptRecorder(
     companion object {
         fun nameOf(i: HeadUnitIdentity): CarName? {
             fun clean(s: String?) = s?.filterNot(Char::isISOControl)?.trim()?.take(HeadUnitIdentity.MAX_PART)?.ifEmpty { null }
-            return CarName(clean(i.make), clean(i.model), clean(i.year)).takeIf { it.text.isNotEmpty() }
+            val headUnit = clean(listOfNotNull(clean(i.headUnitMake), clean(i.headUnitModel)).joinToString(" "))
+            return CarName(clean(i.make), clean(i.model), clean(i.year), headUnit).takeIf { it != CarName(null, null, null) }
         }
 
         /** A wireless setup that ended before a link existed: stopped by the person, or failed in [failure]. */

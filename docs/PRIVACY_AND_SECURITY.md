@@ -3,7 +3,7 @@
 # Privacy and security
 
 What Autobahn can access, stores and sends, taken from the source, the merged release manifest and the module READMEs.
-[What has been tested](TESTED.md) is tracked in one place. The app has a shorter version under **Settings → Privacy & security**.
+[What has been tested](TESTED.md) is tracked in one place. The app says the most important part under **Settings → About → What leaves this phone**.
 
 With the assistant off (the default) and no car setup or session, nothing leaves the device, with one exception: if you
 dictate a message reply, Android's speech recognition may send the audio to its own servers. There is no account, no
@@ -54,7 +54,7 @@ location, storage or camera permission, none to read text messages or the call l
 - **The media listener and the accessibility service** (`:assistant-android`), both declared disabled. The listener reads the playback state of other apps' media sessions and can play or pause them; the accessibility service is for assisted
   control. A press on their card in Autobahn enables the component, so that Android lists it. Android's switch then turns it on, and off again.
 - **The notifications listener** (`:app`, not exported), also declared disabled: see [notification access](#notification-access-alerts-calls-and-the-next-turn).
-- **Autobahn as the home app** (`:app`): an activity alias, declared disabled. The switch in Settings → Dashboard enables it and opens Android's own chooser; only Android can make Autobahn the home app.
+- **Autobahn as the home app** (`:app`): an activity alias, declared disabled. The switch in Settings → Display enables it and opens Android's own chooser; only Android can make Autobahn the home app.
 - **The charging job** (`:app`, not exported): only while **Open Autobahn when charging starts** is on. It learns only that the device is charging.
 - **Timers and reminders** (`:app`, none of it exported): `DayReceiver`, `ClockReceiver` (declared disabled) and `RingService`, which runs while something rings.
 - **The place sharing activity** (`:app`, `PlaceShareActivity`, exported): another app can hand Autobahn text or a `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request. Nothing is kept or
@@ -137,7 +137,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Forget this car** removes it. Never exported, logged or shared |
 | Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and forget them in Settings → Car |
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
-| The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask |
+| The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model, year and head unit | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Part of the [report](#the-report) |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
 | Whether Autobahn opens when charging starts | Preferences `autobahn-mounted` | |
 | Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
@@ -151,7 +151,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text |
 | Your timers and reminders | `files/day/time.json` | What you called them and when they are due. A reminder that comes once goes a day after it was told |
 | Your lists and notes | `files/day/lists.json` | Settings → Reminders and lists shows and removes all of it, and shares a list as text with an app you choose |
-| The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health shows the whole text before you copy or share it. **Clear problems** deletes the list |
+| The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Part of the [report](#the-report) |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start |
 | Where you parked last, and whether to remember it | Preferences `parking` | One spot. Turning **Remember where I parked** off deletes it |
 | The map app you chose for routes; the app that played music last, and whether to resume it | Preferences `map-app`, `music` | Package names and a switch |
@@ -311,6 +311,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 
 - Autobahn bundles no key and chooses no service for you. The setup says of each what it costs and what happens to your data, by the services' own pages on 30 December 2026. Your provider may charge you and has its own retention and training policies.
 - Requests use HTTPS (plain HTTP only to loopback, in debug builds). Autobahn never switches to another provider by itself.
+- **Answers are read aloud by the phone's speech engine,** in the voice chosen there or in Settings → Assistant → Voice. If that is a network voice, the engine's own service gets the words. **Hear it** never uses such a voice.
 - **No sound goes from Autobahn to an internet service.** The microphone's sound goes only to Android's speech recognition on this phone. The installed recognition service may use its own servers.
 - **Autobahn's own requests go to Google only if** you chose Gemini chat as your provider, entered a Google address yourself, or chose Google Places for places.
 
@@ -463,6 +464,16 @@ The link treats everything from that peer as untrusted and [limits it](../link/R
 exported USB attach activity acts only on Android's own attach for an accessory Android lists, and never replaces the accessory of a live session. All of this has been observed only in JVM tests and on an emulator against the simulated head unit.
 
 ## What diagnostics contain
+
+### The report
+
+**Settings → About → Report a problem** is one text. You read all of it, change or delete what you like, and share or copy it. Nothing is sent by itself, and Autobahn doesn't learn whether you did.
+
+- **It has** the phone's maker and model, the Android and Autobahn versions, and whether App windows is on. For each car: its make, model, year and head unit as the car says them, cable or wireless, whether a picture came, and the last error. For each of the
+  last 20 connections: when, how long, and how it ended. For the last one that failed also timings, what the car offered, and ids and sizes of messages. Then the last problems with the lines of code, and when Android closed Autobahn.
+- **It never has** names, messages, places, addresses, keys, the car's id or Bluetooth addresses. A car says its make and model in its own words, so words that look like an id, an address or a number are left out. What you write into it is up to you.
+
+### The rest
 
 - **Startup timeline** (`:link`): mark names and millisecond offsets only.
 - **Link diagnosis**: one of sixteen stable codes (L01 to L16) with a sentence, and counts.

@@ -24,7 +24,7 @@ In the [main package](src/main/kotlin/dev/quantumbagel/autobahn/car/):
 | `output` | Encoder planner and probe, load reduction, `MediaCodec` H.264, the video pump, private `VirtualDisplay`, `Presentation`, redraw policy |
 | `input` | Car touches → `MotionEvent`s dispatched into **our own** views (no injection), keys → Back dispatcher, `onHome`, `onTalk` |
 | `audio` | Reply PCM to the car's media sink; the car microphone as a `Flow` |
-| `history` | The last 20 attempts on disk, and the text to share |
+| `history` | The last 20 attempts on disk, and what the report says about them |
 | `service` | `CarProjectionHost` (one link, per-session parts, ordered teardown), `CarProjectionService` (foreground service and Stop) |
 | `src/debug/.../bench` | In-process bench: simulator + real session, output and input. Not in release builds |
 
@@ -83,8 +83,8 @@ A failure must never leave a frozen picture on a session that looks healthy.
 ## Connection history
 
 `AttemptRecorder` writes one `ConnectionRecord` per attempt to `noBackupFilesDir/car-history/attempts.bin` (newest 20). It holds numbers, fixed words
-and the codec's name. The car's make, model and year are stored beside that and appear in `ConnectionReport.text` only with `includeCar`. The report is
-written line by line, so a new field isn't shared until someone adds a line for it. The bench and tests record nothing.
+and the codec's name, and beside that what the car calls itself and its head unit. `ConnectionReport` has a line for each car, a line for each attempt, and everything about the last one that failed. It is
+written line by line, so a new field isn't shared until someone adds a line for it. Words in a car's names that could be a VIN, an address or a number are left out. The bench and tests record nothing.
 
 ## Waiting for the car's screen (video focus)
 

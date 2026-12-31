@@ -60,7 +60,7 @@ build is a development build and says dev (1).
 ## Reading a crash report
 
 R8 shrinks the release: it drops what nothing uses and moves the rest around, also from one method into another. Names stay as they are, so a
-report from Settings, Health says roughly where something went wrong. `mapping.txt.gz` of that version says it exactly, to the line, with
+report from Settings, About says roughly where something went wrong. `mapping.txt.gz` of that version says it exactly, to the line, with
 `retrace` from Android's command-line tools:
 
 ```sh

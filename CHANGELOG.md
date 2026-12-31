@@ -39,6 +39,8 @@ It works with an AI provider you choose, and a key you get there. Most providers
 
 **You stay in charge.** It asks before it sends, calls, buys or deletes something. You choose which private data your provider gets, which apps the assistant may use, and what it asks about.
 
+**If something goes wrong,** Settings, About has **Report a problem**: one text that you read, change and share yourself. Nothing is sent by itself.
+
 ### What you need
 
 Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to turn on App windows. The assistant and the car display are optional.

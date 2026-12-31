@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Settings. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <string name="settings_title">Settings</string>
     <string name="settings_details">Details</string>
     <string name="settings_hide_details">Hide details</string>
@@ -43,58 +43,16 @@
     <string name="apps_state_needs_restart">Turn it on again</string>
     <string name="apps_state_unsupported">Not supported</string>
 
-    <!-- The tools on the Health page. -->
-    <string name="settings_preview">Preview at car sizes</string>
+    <!-- About, in debug builds only. -->
     <string name="settings_developer">Developer tools</string>
     <string name="developer_absent">Developer tools are only in debug builds.</string>
-    <!-- "dpi" is a unit symbol, not a counted noun, so it does not change with the number. -->
-    <string name="preview_dimensions" tools:ignore="PluralsCandidate">%1$d × %2$d px at %3$d dpi, %4$s × %5$s dp</string>
-    <string name="preview_fits">Fits this display.</string>
+
+    <!-- The displays a layout can be made for. -->
     <string name="profile_this_device">This device</string>
     <string name="profile_wide_car">Wide car</string>
     <string name="profile_compact_car">Compact car</string>
     <string name="profile_tablet">Tablet</string>
     <string name="profile_portrait_phone">Portrait phone</string>
-
-    <!-- Privacy. -->
-    <string name="privacy_stored_title">Stored on this device</string>
-    <string name="privacy_stored_layouts_title">Layouts</string>
-    <string name="privacy_stored_layouts">Your layouts, button position and theme, with up to 50 earlier versions for Undo and one backup copy.</string>
-    <string name="privacy_stored_certificate_title">Certificate</string>
-    <string name="privacy_stored_certificate">If you add one, it\'s encrypted with a key that never leaves this device.</string>
-    <string name="privacy_stored_car_title">Your cars</string>
-    <string name="privacy_stored_assistant_title">Assistant</string>
-    <string name="privacy_stored_assistant">Only if you set it up. Conversations aren\'t stored unless you turn on Record what happens. Sound never is.</string>
-    <string name="privacy_stored_assistant_more">Kept: its settings, your provider key (encrypted with a key that never leaves this device), what you chose it should remember, what you call people and how often you reached them with it, and your automations with when each ran.</string>
-    <string name="privacy_stored_places_title">Places</string>
-    <string name="privacy_stored_places">Places and addresses you share with Autobahn, tell the assistant or go to. Where you parked, only if you turn that on.</string>
-    <string name="privacy_stored_windows_title">App windows</string>
-    <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>
-    <string name="privacy_stored_windows_more">Once you turn it on with Shizuku or a computer, its helper runs as the debugging (shell) user until you turn it off or restart the phone. It starts again when you open Autobahn while Shizuku is running, unless you turned it off.</string>
-    <string name="privacy_leaves_title">Leaves this device</string>
-    <string name="privacy_leaves_offline">No account, analytics or cloud backup. If you set up a new phone from this one, Android can copy your layouts, places, timers, lists and display settings to it. Home and the car display work offline.</string>
-    <string name="privacy_leaves_car_title">With a car connected</string>
-    <string name="privacy_leaves_car">The car gets the dashboard picture and assistant replies over USB or, if you choose wireless, over Wi-Fi.</string>
-    <string name="privacy_leaves_car_more">The car sends back touches, keys, its microphone, and its speed, gear, parking brake and night readings.</string>
-    <string name="privacy_leaves_assistant_title">With the assistant on</string>
-    <string name="privacy_leaves_assistant">Your words, your layout, what you chose to keep and what a request needs go to the provider you entered.</string>
-    <string name="privacy_leaves_assistant_more">Under Assistant, Privacy, you choose what your provider never gets. What an app shows goes there only if you share that app\'s screen, with some apps as a picture. Searches go to the search and places services you entered, and searches for music to the app that plays it.</string>
-    <string name="privacy_perm_fgs_title">Connected device service</string>
-    <string name="privacy_perm_fgs">Keeps your car connection running and shows a notification with Stop. Only while a car is connected.</string>
-    <string name="privacy_perm_network_title">Change network state</string>
-    <string name="privacy_perm_network">Used for the connected device service and to request a temporary Wi-Fi connection to your car.</string>
-    <string name="privacy_perm_wake_title">Keep awake</string>
-    <string name="privacy_perm_wake">Keeps the phone running while a car is connected, so the picture and touches don\'t stop. Released when the car disconnects.</string>
-    <string name="privacy_perm_battery_title">Battery limits (optional)</string>
-    <string name="privacy_perm_battery">Lets Setup ask Android to keep Autobahn running in the background. Asked only when you tap Allow there. You can undo it in Android\'s battery settings.</string>
-    <string name="privacy_perm_notifications_title">Notifications (optional)</string>
-    <string name="privacy_perm_notifications">Shows the car connection notification with Stop. Without it, the connection still works and Stop stays in the app.</string>
-    <string name="privacy_perm_usb_title">USB</string>
-    <string name="privacy_perm_usb">Nothing in advance. Android asks when you plug in your car.</string>
-    <string name="privacy_perm_internet_title">Internet</string>
-    <string name="privacy_perm_internet">Used for the local wireless connection to your car and for the assistant once you turn it on and set up a provider.</string>
-    <string name="privacy_perm_mic_title">Microphone</string>
-    <string name="privacy_perm_debug_title">Debug builds only</string>
 
     <!-- About. -->
     <string name="about_version">Version %1$s</string>
@@ -105,5 +63,4 @@
     <string name="settings_licenses">Licenses</string>
     <string name="licenses_libraries">Libraries</string>
     <string name="about_data_title">Weather and places data</string>
-
 </resources>

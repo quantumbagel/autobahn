@@ -120,7 +120,7 @@ import kotlinx.coroutines.withContext
  * projecting.
  */
 @Composable
-fun CarScreenContent(container: AppContainer, onOpenAppWindows: () -> Unit) {
+fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWindows: () -> Unit) {
     val context = LocalContext.current
     val source by container.carSources.collectAsState()
     val projection by source.state.collectAsState()
@@ -234,7 +234,7 @@ fun CarScreenContent(container: AppContainer, onOpenAppWindows: () -> Unit) {
             ConnectionFacts(container, source.label, wirelessStatus, projection, status, gear, usb?.lines)
         }
     }
-    RecentConnections(container)
+    RecentConnections(onReport)
     Body(stringResource(R.string.car_setup_untested), muted = true)
 }
 

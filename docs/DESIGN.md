@@ -24,7 +24,7 @@ Autobahn is a desktop for a car screen. It should look like part of the car.
 | The time → notifications | Notifications, what is wrong with the connection, Exit | Settings, switches |
 | Apps → sets and apps | Every set and every app | Notifications, developer tools |
 | A panel along the top | What comes by itself: a call, a question about the route, a timer or reminder that is due, with both answers | Anything that can wait |
-| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, health | A copy of what the windows show, a page for one row, a row that repeats another |
+| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, the report | A copy of what the windows show, a page for one row, a row that repeats another |
 
 - **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
 - **One step at a time.** Back undoes one level, and what lies on top goes first: Talk before the apps under it. Escape on a keyboard does the same, but never leaves Autobahn. A tap that closes a page doesn't reach what's under it.
@@ -175,8 +175,8 @@ step, and Home says once that something failed.
 After two failed starts in a row, Home opens in **Safe start**: a window that says what happened, that your saved layouts and settings are safe, and how to go back. It leaves
 out app windows, the assistant and automations. It lasts until you choose Start normally or update Autobahn.
 
-Settings → Health shows what's connected, what's held back for a warm phone or low memory, recorded problems, and why Autobahn closed before. You can read the whole report before
-you copy or share it.
+Settings → About → **Report a problem** is one text with the phone, the cars that were tried, the connections, recorded problems and why Autobahn closed before. The person reads it, writes what happened, changes what
+they like and shares it. No page lists these things.
 
 **A window whose app can't run** says why in one line. A layout keeps the window of an app that isn't installed, with Install and Close. An app that asks for a permission first, or
 doesn't let itself be shown, is offered on the phone, with Try again. On the car display there is only Close, or Try again and Close. An app that asks later goes on behind the question,
@@ -238,7 +238,7 @@ Write interface text the way you'd say it to someone in the car.
 - Sentence case, contractions, active voice. No em dashes or semicolons, and few colons.
 - Don't say "Autobahn" in the interface unless the sentence is about the app itself.
 - No implementation words: pane, screen document, link, provisioning, companion, identity, capability, endpoint, session, head unit, gate. No status codes or exception text outside
-  Health and the Details rows.
+  the report and the Details rows.
 - An error says what happened and the one thing to do next. Say it once, in one place.
 - Keep what matters for privacy, security, cost, permissions and safety. Put it where the decision is made, in plain words, with the detail one tap away.
 

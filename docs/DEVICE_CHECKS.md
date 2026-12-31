@@ -75,7 +75,7 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 
 ### 7. The simulated car (5 minutes)
 
-Settings → Health → Developer tools → **Simulated head unit**, **Connect compact**, and once **Connect without touch**, which has a knob.
+Settings → About → Developer tools → **Simulated head unit**, **Connect compact**, and once **Connect without touch**, which has a knob.
 
 1. Open Talk on the car display. The examples fit whole and nothing scrolls. With the knob, no press lands on something you can't see, and what is lit can be read.
 2. Ask for something that needs a yes. The card is only as big as the question, and the answers are in sight, also with the largest letters. Is there still enough of the app behind it to drive by?
@@ -96,7 +96,7 @@ Settings → Health → Developer tools → **Simulated head unit**, **Connect c
 ### 1. Plugging in (10 minutes)
 
 1. Open Settings → Car display and note what its checks say. Plug in. Which app opens, and what do you have to press? Choose Autobahn, **Always**.
-2. Is there a picture? If not, note the code and go to [Car over USB](#car-over-usb).
+2. Is there a picture? If not, keep what Settings → About → **Report a problem** says, and go to [Car over USB](#car-over-usb).
 3. The phone asks whether this car may be used while the phone is locked. Did you find that question? Say yes.
 
 ### 2. Picture, touch and keys (5 minutes)

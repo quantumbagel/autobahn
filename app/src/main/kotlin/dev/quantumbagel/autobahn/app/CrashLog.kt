@@ -66,9 +66,6 @@ class CrashLog(private val file: Path, private val files: StoreFiles = StoreFile
     @Synchronized
     fun add(record: CrashRecord): Boolean = write((listOf(record) + read()).take(KEPT))
 
-    @Synchronized
-    fun clear(): Boolean = write(emptyList())
-
     private fun write(records: List<CrashRecord>): Boolean = try {
         files.replace(file, records.joinToString("") { line(it) + "\n" }.encodeToByteArray())
         true

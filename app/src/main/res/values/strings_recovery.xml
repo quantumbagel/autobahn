@@ -10,7 +10,4 @@
     <string name="safe_start_page">Not available in safe start.</string>
     <string name="safe_start_assistant">The assistant is off in safe start.</string>
     <string name="safe_start_not_stored">Couldn\'t start normally. Free some storage on your phone and try again.</string>
-
-    <string name="privacy_stored_health_title">Problems</string>
-    <string name="privacy_stored_health">For each failure, the time, the kind of error and where it happened in Autobahn\'s own code. Never what was on screen, and nothing is sent.</string>
 </resources>

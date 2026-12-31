@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.quantumbagel.autobahn.settings
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.app.ExitReasons
+import dev.quantumbagel.autobahn.app.ProblemReport
+import dev.quantumbagel.autobahn.app.ReportFacts
+import dev.quantumbagel.autobahn.car.history.ConnectionHistory
+import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
+import dev.quantumbagel.autobahn.theme.Dash
+import dev.quantumbagel.autobahn.ui.Body
+import dev.quantumbagel.autobahn.ui.PrimaryButton
+import dev.quantumbagel.autobahn.ui.SecondaryButton
+import dev.quantumbagel.autobahn.ui.appVersion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** What helps to find a fault, as one text that the person reads whole and can change. Only Share and Copy take it anywhere. */
+@Composable
+internal fun ReportPage(container: AppContainer) {
+    val context = LocalContext.current
+    val report = rememberTextFieldState()
+    // As it was when the page was opened, with what the person made of it since.
+    var written by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (written) return@LaunchedEffect
+        val text = ProblemReport.text(facts(context, container))
+        report.edit {
+            replace(0, length, text)
+            placeCursorBeforeCharAt(text.indexOf(ProblemReport.WHAT_HAPPENED) + ProblemReport.WHAT_HAPPENED.length)
+        }
+        written = true
+    }
+    var note by remember { mutableStateOf<Int?>(null) }
+    val name = stringResource(R.string.report_text)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.space6, vertical = Dash.space2)) {
+        // With the keyboard open on a phone held sideways there is only room to write.
+        val roomy = maxHeight >= 280.dp
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
+            if (roomy) Body(stringResource(R.string.report_note), muted = true)
+            OutlinedTextField(
+                report, Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = name }, enabled = written,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control,
+            )
+            if (roomy) {
+                note?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                    SecondaryButton(
+                        stringResource(R.string.report_copy), { note = copy(context, report.text.toString()) }, Modifier.weight(1f), enabled = written,
+                    )
+                    PrimaryButton(
+                        stringResource(R.string.report_share), { note = share(context, report.text.toString()) }, Modifier.weight(1f), enabled = written,
+                        icon = R.drawable.ic_share,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun facts(context: Context, container: AppContainer): ReportFacts {
+    val history = ConnectionHistory.of(context)
+    val (failures, exits) = withContext(Dispatchers.IO) {
+        history.load()
+        container.recovery.log.read() to (if (ExitReasons.available) ExitReasons.recent(context, EXITS) else null)
+    }
+    val source = container.carSources.value
+    return ReportFacts(
+        phone = "${Build.MANUFACTURER} ${Build.MODEL}", android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        appVersion = appVersion(context), safeStart = container.safeStart, windows = container.windows.mode.value,
+        projection = source.state.value, overWireless = WirelessProjection.state.value.active, failures = failures, exits = exits, connections = history.records.value,
+        load = container.carLoad.value, carData = source.sensorStatus.value,
+    )
+}
+
+/** What to say afterwards: from Android 13 on it shows itself what was copied. It refuses a text that is too long by throwing. */
+@StringRes
+private fun copy(context: Context, text: String): Int? = try {
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.report_text), text))
+    R.string.report_copied.takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU }
+} catch (_: RuntimeException) {
+    R.string.report_too_long
+}
+
+@StringRes
+private fun share(context: Context, text: String): Int? = try {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.report_text)).putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    null
+} catch (_: ActivityNotFoundException) {
+    R.string.report_no_app
+} catch (_: RuntimeException) {
+    R.string.report_too_long
+}
+
+private const val EXITS = 10

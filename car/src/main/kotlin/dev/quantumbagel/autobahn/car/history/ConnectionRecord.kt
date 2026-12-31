@@ -60,9 +60,8 @@ data class PictureFacts(
 /** One step down or up for heat or memory, [atMs] from the start, and what was held back from then on. */
 data class LoadFact(val atMs: Long, val reason: LoadReason, val step: LoadStep, val memoryLow: Boolean)
 
-/** What the car calls itself. Kept apart: it is stored for the person and shared only when they ask for it. */
-data class CarName(val make: String?, val model: String?, val year: String?) {
-    val text: String get() = listOfNotNull(make, model, year).joinToString(" ")
+/** What the car calls itself and its head unit, in its own words. Never the name somebody gave it, or anything that tells it from another of its kind. */
+data class CarName(val make: String?, val model: String?, val year: String?, val headUnit: String? = null) {
     override fun toString(): String = "CarName(redacted)"
 }
 
@@ -102,6 +101,9 @@ data class ConnectionRecord(
 ) {
     /** Not a failure: the person or the car ended it, or the cable was pulled. */
     val expectedEnd: Boolean get() = code?.failure == false && pictureProblem == null && wirelessProblem == null
+
+    /** The car confirmed a picture. [PictureFacts.confirmed] can count what comes before the first one. */
+    val hadPicture: Boolean get() = marks.any { it.first == Mark.FIRST_FRAME_ACKNOWLEDGED }
 
     internal fun encode(): ByteArray = ProtoWriter.encode {
         varint(1, startedAt)
@@ -160,6 +162,7 @@ data class ConnectionRecord(
                 c.make?.let { string(1, it) }
                 c.model?.let { string(2, it) }
                 c.year?.let { string(3, it) }
+                c.headUnit?.let { string(4, it) }
             }
         }
     }
@@ -217,7 +220,7 @@ data class ConnectionRecord(
                 firstMessages = f.messages(18, ::traced),
                 messagesBetween = f.long(19) ?: 0,
                 lastMessages = f.messages(20, ::traced),
-                car = f.message(21) { b -> Fields(b).let { CarName(it.string(1), it.string(2), it.string(3)) } },
+                car = f.message(21) { b -> Fields(b).let { CarName(it.string(1), it.string(2), it.string(3), it.string(4)) } },
                 load = f.messages(23) { b ->
                     Fields(b).let { l ->
                         val reason = named<LoadReason>(l.string(2)) ?: return@let null

@@ -1,38 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Privacy and About, beside the older ones in strings_settings.xml. Keep in step with docs/PRIVACY_AND_SECURITY.md. -->
+<!-- Settings, About, What leaves this phone. Every sentence is what the code does: keep in step with it and with docs/PRIVACY_AND_SECURITY.md. -->
 <resources>
-    <string name="info_leaves_summary">With the assistant off and no car connected, Autobahn sends nothing by itself. What you share, reply or navigate to goes to the app you choose.</string>
-    <string name="info_leaves_speech_title">When you speak</string>
-    <string name="info_leaves_speech">Your phone\'s speech service turns your words into text, on the phone when possible. It may use its own servers, even when the assistant is off.</string>
-    <string name="info_leaves_speech_more">Talk says where your words are recognized. With a car connected, the car\'s microphone is used, and the phone\'s never takes over by itself.</string>
-
-    <string name="info_stored_settings_title">Settings</string>
-    <string name="info_stored_settings">Where you use Autobahn, how each app opens, which apps may show alerts, and the app that last played music, never what it played.</string>
-    <string name="info_stored_cars">Each car\'s name or display size, its picture settings, layout, theme and how it reports its gear.</string>
-    <string name="info_stored_cars_wireless">For cars used without a cable, also their Bluetooth address and name, until you tap Forget.</string>
-    <string name="info_stored_connections_title">Recent connections</string>
-    <string name="info_stored_connections">The last 20 tries: times, codes and the car\'s make, model and year. You can clear them in Settings, Car.</string>
-
-    <!-- What Android or Autobahn asks about first. -->
-    <string name="info_asked">Access you choose</string>
-    <string name="info_perm_mic">Asked the first time you talk or say a reply. Autobahn doesn\'t keep recordings.</string>
-    <string name="info_perm_calendar_title">Calendar</string>
-    <string name="info_perm_calendar">Asked before you need it in the car, or the first time you ask about your calendar on the phone. Read only when you ask. Autobahn keeps no copy.</string>
-    <string name="info_perm_quiet_title">Do Not Disturb</string>
-    <string name="info_perm_quiet">Only for turning it on and off by voice. You allow it in Android\'s settings.</string>
-    <string name="info_perm_wireless_title">Wireless car connection</string>
-    <string name="info_perm_wireless">Uses Bluetooth and Wi-Fi. Android may ask for nearby devices or, on Android 12 and earlier, precise location. Connecting doesn\'t read where you are.</string>
-    <string name="info_perm_files_title">Files</string>
-    <string name="info_perm_files">A file you pick is read once. Autobahn never asks for all your files.</string>
-    <string name="info_perm_people_title">Contacts, calls and text messages</string>
-    <string name="info_perm_people">Only for the assistant, when you ask it to call or write to somebody. Each is allowed separately. Contacts are compared on the phone and not kept. It can\'t read your text messages or call log.</string>
-
-    <!-- What Android grants at install. -->
-    <string name="info_granted">Granted without asking</string>
-    <string name="info_perm_state_title">Network state</string>
-    <string name="info_perm_state">Whether Wi-Fi and a network are there.</string>
-    <string name="info_perm_debug">Internet access is also used for the simulated car (127.0.0.1). The music test asks to capture playback each time.</string>
-    <string name="info_delete">Uninstalling deletes everything kept in the app.</string>
-
+    <string name="privacy_title">What leaves this phone</string>
+    <string name="privacy_intro">Nothing by itself, until you connect a car or turn on the assistant. There\'s no account, no ads, no analytics and no cloud backup.</string>
+    <string name="privacy_car_title">To your car</string>
+    <string name="privacy_car">While it\'s connected, by cable or Wi-Fi, it gets the dashboard\'s picture and what is read aloud.</string>
+    <string name="privacy_speech_title">To your phone\'s speech service</string>
+    <string name="privacy_speech">It turns what you say into text, also when you only dictate a reply, and reads answers aloud. It works on the phone where it can, and may use its own servers.</string>
+    <string name="privacy_ai_title">To your AI service</string>
+    <string name="privacy_ai">With the assistant on: what you say or type, which apps are open, your layouts\' names, what you asked it to remember, and what a request needs, such as a message you ask about or the screen of an app it uses for you. In Settings, Assistant, you choose which private data and which apps\' screens it gets.</string>
+    <string name="privacy_search_title">When it searches the web</string>
+    <string name="privacy_search">The search goes to your AI service, or to the search service you set up. A website it reads for you sees your internet address, as with any browser.</string>
+    <string name="privacy_weather_title">When you ask about the weather or places</string>
+    <string name="privacy_weather">Open-Meteo gets the town, or where you are or are going, to about a kilometer. In the US, the National Weather Service gets the position too. For places, OpenFreeMap learns which squares of the map you need, about 2 km wide, and Private.coffee which places were found. If you set up another places service, it gets your search and about where you are.</string>
+    <string name="privacy_apps_title">To the apps you use</string>
+    <string name="privacy_apps">Routes go to your map app, replies to the app the message came from, texts and calls to your carrier, and events to your calendar\'s account.</string>
+    <string name="privacy_new_phone_title">To a new phone</string>
+    <string name="privacy_new_phone">When you set one up from this one, Android can copy your layouts, saved places, timers, reminders, lists and display settings. Never keys, your certificate, permissions, recordings, automations or the assistant\'s memory.</string>
+    <string name="privacy_shared_title">When you share it</string>
+    <string name="privacy_shared">Problem reports, and recordings of the assistant if you turned them on, stay here until you share them.</string>
+    <string name="privacy_stays">Everything else stays on this phone. Uninstalling deletes it.</string>
+    <string name="privacy_document">All the details</string>
+    <string name="privacy_document_detail">What is stored, what each permission is for, and how it\'s protected. Opens GitHub.</string>
+    <string name="privacy_no_browser">No app on this phone opens web pages. The address is %1$s</string>
 </resources>

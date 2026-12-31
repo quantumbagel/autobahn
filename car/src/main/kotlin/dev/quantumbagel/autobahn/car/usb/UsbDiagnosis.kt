@@ -57,7 +57,7 @@ data class Explanation(val code: String, val title: String, val sentence: String
  */
 object UsbExplainer {
     private const val REPORT =
-        "If it keeps happening, share the report under Recent connections. It contains no personal data."
+        "If it keeps happening, use Report a problem under Recent connections."
 
     /** [otherHandlers]: labels of other installed apps that declare the accessory intent (package visibility permitting). */
     fun explain(

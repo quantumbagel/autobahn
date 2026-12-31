@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, About, Report a problem. The recent connections lead there too. The report itself is in English. -->
+<resources>
+    <string name="report_title">Report a problem</string>
+    <string name="report_note">Say what happened, and change what you like. It has no names, messages, places or addresses. Nothing is sent until you share it.</string>
+    <string name="report_text">Autobahn report</string>
+    <string name="report_copy">Copy</string>
+    <string name="report_share">Share</string>
+    <string name="report_copied">Copied.</string>
+    <string name="report_no_app">No app on this phone can receive it. Copy it instead.</string>
+    <string name="report_too_long">This is too long to copy or share. Delete some of it and try again.</string>
+</resources>

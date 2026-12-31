@@ -180,7 +180,7 @@ internal class OwnAutobahn(
             OwnPage.APP_WINDOWS -> SettingsPage.APP_WINDOWS
             OwnPage.CAR_DISPLAY -> SettingsPage.CAR_SCREEN
             OwnPage.AUTOMATIONS -> SettingsPage.AUTOMATIONS
-            OwnPage.HEALTH -> SettingsPage.HEALTH
+            OwnPage.REPORT_A_PROBLEM -> SettingsPage.REPORT
             OwnPage.PRIVACY -> SettingsPage.PRIVACY
             OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS,
             OwnPage.READY_FOR_THE_CAR, OwnPage.SEARCH, OwnPage.WHAT_CAN_I_SAY -> SettingsPage.ASSISTANT

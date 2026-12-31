@@ -189,5 +189,5 @@
     <string name="car_details_fine">OK</string>
     <string name="car_details_not_checked">Not checked</string>
     <string name="car_details_startup">Startup: %1$s</string>
-    <string name="car_sim_detail">Simulated car: Settings &gt; Health &gt; Developer tools</string>
+    <string name="car_sim_detail">Simulated car: Settings &gt; About &gt; Developer tools</string>
 </resources>

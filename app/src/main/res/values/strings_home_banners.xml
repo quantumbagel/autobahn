@@ -14,11 +14,7 @@
     <string name="home_banner_not_here">Couldn’t open this here. It’s in your notifications.</string>
     <string name="home_banner_dismiss">Dismiss</string>
     <string name="home_banner_dismiss_both">Dismiss on both screens</string>
-    <string name="home_banner_limits">Android grants broad access. Autobahn shows messages, email, social updates, events, reminders, alarms, missed calls and other alerts you allow. When your phone is locked, only the car display shows them. Secret alerts stay hidden. Recent ones stay in memory for this session, never on disk.</string>
 
-
-    <string name="home_banner_media_title">Media notification access (optional)</string>
-    <string name="home_banner_media_detail">Only lets Autobahn show and control what’s playing. It doesn’t read notifications. Not needed if you allow Autobahn notifications.</string>
     <string name="home_banner_center">Notifications</string>
     <string name="home_banner_empty">No recent notifications</string>
     <string name="home_banner_set_up">Set up notifications</string>

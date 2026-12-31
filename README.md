@@ -134,7 +134,7 @@ Release builds are unsigned. See [the release guide](docs/RELEASE.md) for signin
 
 ## Developer tools
 
-In a debug build, open **Settings → Health → Developer tools**:
+In a debug build, open **Settings → About → Developer tools**:
 
 - **Simulated drive** starts parked, drives, stops at a light, parks again and disconnects. Automations don't run during it
   unless you turn that on.

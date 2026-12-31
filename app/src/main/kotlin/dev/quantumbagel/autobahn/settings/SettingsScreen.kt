@@ -125,7 +125,7 @@ fun SettingsScreen(
                     // A top-level page is the list level beside the list, so only a sub-page has a back arrow there.
                     CompositionLocalProvider(LocalPageBesideList provides twoPane) {
                         PageFor(
-                            shown, ui, container, palette, onOpen,
+                            shown, ui, container, onOpen,
                             if (!twoPane || shown.parent != null) onBack else null,
                             onRunSetup, appPackage,
                             onApp = { packageName ->
@@ -162,11 +162,10 @@ internal object SettingsLabels {
         SettingsPage.DAY -> R.string.day_title
         SettingsPage.AUTOMATIONS -> R.string.settings_automations
         SettingsPage.AUTOMATION_EDITOR -> R.string.automation_editor_title
-        SettingsPage.PRIVACY -> R.string.settings_page_privacy
-        SettingsPage.HEALTH -> R.string.settings_health
-        SettingsPage.PREVIEW -> R.string.settings_preview
-        SettingsPage.DEVELOPER -> R.string.settings_developer
         SettingsPage.ABOUT -> R.string.settings_about
+        SettingsPage.PRIVACY -> R.string.privacy_title
+        SettingsPage.REPORT -> R.string.report_title
+        SettingsPage.DEVELOPER -> R.string.settings_developer
         SettingsPage.LICENSES, SettingsPage.LICENSE -> R.string.settings_licenses
     }
 
@@ -316,7 +315,6 @@ private fun PageFor(
     page: SettingsPage,
     ui: HomeUiState,
     container: AppContainer,
-    palette: Palette,
     onOpen: (SettingsPage) -> Unit,
     onBack: (() -> Unit)?,
     onRunSetup: () -> Unit,
@@ -357,7 +355,7 @@ private fun PageFor(
         }
 
         SettingsPage.CAR_SCREEN -> scrolling {
-            CarScreenContent(container) { onOpen(SettingsPage.APP_WINDOWS) }
+            CarScreenContent(container, onReport = { onOpen(SettingsPage.REPORT) }) { onOpen(SettingsPage.APP_WINDOWS) }
             MusicSettings(container.musicPreferences)
             val context = LocalContext.current
             ParkingSettings(container.parking, container.locationAccess) { SetupDevice(context).appInfo() }
@@ -378,19 +376,13 @@ private fun PageFor(
             AutomationEditorPage(container, ui.namedScreens) { onOpen(SettingsPage.AUTOMATIONS) }
         }
 
-        SettingsPage.PRIVACY -> scrolling { PrivacyPage(container.developer != null) }
-        SettingsPage.HEALTH -> scrolling { HealthPage(container, onOpen) }
-        SettingsPage.PREVIEW -> scrolling { PreviewPage(ui, container, palette) }
         SettingsPage.DEVELOPER -> scrolling {
             container.developer?.SettingsPage() ?: Body(stringResource(R.string.developer_absent), muted = true)
         }
 
-        SettingsPage.ABOUT -> scrolling {
-            SettingsGroup {
-                for (d in listOf(SettingsPage.PRIVACY, SettingsPage.HEALTH)) SettingRow(stringResource(SettingsLabels.title(d))) { onOpen(d) }
-            }
-            AboutPage(onLicenses = { onOpen(SettingsPage.LICENSES) })
-        }
+        SettingsPage.ABOUT -> scrolling { AboutPage(container.developer != null, onOpen) }
+        SettingsPage.PRIVACY -> scrolling { PrivacyPage() }
+        SettingsPage.REPORT -> PlainPage(title, onBack) { ReportPage(container) }
         SettingsPage.LICENSES -> scrolling { LicensesPage(onLicense) }
         SettingsPage.LICENSE ->
             if (license == null) LaunchedEffect(Unit) { onOpen(SettingsPage.LICENSES) } else LicensePage(license, onBack)

@@ -15,7 +15,7 @@ enum class SettingsPage {
     APPS, APP,
     AUTOMATIONS, AUTOMATION_EDITOR,
     DAY,
-    ABOUT, PRIVACY, HEALTH, PREVIEW, DEVELOPER, LICENSES, LICENSE;
+    ABOUT, PRIVACY, REPORT, LICENSES, LICENSE, DEVELOPER;
 
     /** The page this one opens from, or null for a row of the settings list. */
     val parent: SettingsPage?
@@ -24,8 +24,7 @@ enum class SettingsPage {
             LAYOUTS -> DISPLAY
             APP -> APPS
             AUTOMATION_EDITOR -> AUTOMATIONS
-            PREVIEW, DEVELOPER -> HEALTH
-            PRIVACY, HEALTH, LICENSES -> ABOUT
+            PRIVACY, REPORT, LICENSES, DEVELOPER -> ABOUT
             LICENSE -> LICENSES
             else -> null
         }
