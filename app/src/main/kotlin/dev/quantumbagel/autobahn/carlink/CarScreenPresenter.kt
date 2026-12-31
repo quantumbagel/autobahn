@@ -1,37 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.carlink
 
-import dev.quantumbagel.autobahn.car.identity.IdentityStatus
-import dev.quantumbagel.autobahn.car.identity.VaultMetadata
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
 import dev.quantumbagel.autobahn.link.state.LinkState
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /**
  * The diagnosis line: a stable code (`L05`), a short title when `:car` gives one, its sentence and what to do. The
- * Car page shows the sentence and the actions in its status, and the code only under its connection details.
+ * Car page shows the sentence and the actions in its status, and the code only among a car's technical details.
  */
 data class DiagnosisLine(val code: String, val title: String?, val sentence: String, val actions: List<String>)
-
-/** How the identity is described: the kind decides the wording and colour, [facts] are shown as they are. */
-enum class IdentityKind { NONE, READY, EXPIRING_SOON, EXPIRED, NOT_YET_VALID, UNREADABLE }
-
-data class IdentityFacts(
-    val subject: String,
-    val issuer: String,
-    val validFrom: String,
-    val validUntil: String,
-    val fingerprint: String,
-    val daysLeft: Long?,
-    val format: String,
-    val madeHere: Boolean = false,
-)
-
-data class IdentityView(val kind: IdentityKind, val explanation: String, val facts: IdentityFacts?)
 
 /** The one headline of the Car page's status: one state for one fact. */
 enum class CarHeadline {
@@ -56,7 +34,7 @@ data class CarStatusView(
     val reconnected: Boolean = false,
 )
 
-/** Turns `:car`'s state and identity status into what the Car screen page shows. Pure. */
+/** Turns `:car`'s state into what the Car screen page shows. Pure. */
 object CarScreenPresenter {
     /**
      * The status block. The action follows the link alone, as the two buttons it replaces did: Disconnect while a
@@ -104,41 +82,5 @@ object CarScreenPresenter {
             else -> null
         } ?: return null
         return DiagnosisLine(hint.code.code, null, hint.sentence, emptyList())
-    }
-
-    fun identity(status: IdentityStatus, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()):
-            IdentityView = when (status) {
-        IdentityStatus.None -> IdentityView(IdentityKind.NONE, status.explanation, null)
-        is IdentityStatus.Ready -> IdentityView(
-            if (status.expiringSoon) IdentityKind.EXPIRING_SOON else IdentityKind.READY,
-            status.explanation,
-            facts(status.metadata, status.daysUntilExpiry, zone, locale),
-        )
-
-        is IdentityStatus.Expired ->
-            IdentityView(IdentityKind.EXPIRED, status.explanation, facts(status.metadata, 0, zone, locale))
-
-        is IdentityStatus.NotYetValid ->
-            IdentityView(IdentityKind.NOT_YET_VALID, status.explanation, facts(status.metadata, null, zone, locale))
-
-        is IdentityStatus.Unreadable -> IdentityView(
-            IdentityKind.UNREADABLE,
-            status.explanation,
-            status.metadata?.let { facts(it, null, zone, locale) },
-        )
-    }
-
-    private fun facts(m: VaultMetadata, daysLeft: Long?, zone: ZoneId, locale: Locale): IdentityFacts {
-        val f = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(zone)
-        return IdentityFacts(
-            subject = m.subject,
-            issuer = m.issuer,
-            validFrom = f.format(m.notBefore),
-            validUntil = f.format(m.notAfter),
-            fingerprint = m.sha256Fingerprint,
-            daysLeft = daysLeft,
-            format = m.format,
-            madeHere = m.madeHere,
-        )
     }
 }

@@ -129,11 +129,11 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | --- | --- | --- |
 | Screens: layout, edge, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | |
 | Your first-launch choice | Preferences `autobahn-prefs` | One value |
-| Per car: its current layout and Undo history, the saved screen and theme mode last used, and the default screen it opens with | `screens/cars/<digest>/` and preferences | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it |
-| Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it. Never exported, logged or shared |
+| Per car: its current layout and Undo history, and the saved screen and theme mode last used | `screens/cars/<digest>/` and preferences | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car display removes what this row and the next five keep about it |
+| Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it, under **Other wireless options** or with the car. Never exported, logged or shared |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared |
-| Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Reset picture and touch** removes it. Never exported, logged or shared |
-| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and remove them in Settings → Dashboard |
+| Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Forget this car** removes it. Never exported, logged or shared |
+| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and forget them in Settings → Car display |
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
@@ -342,10 +342,10 @@ request. The answer to those words is thrown away: nothing of it is shown, said,
 
 **Projection identity.** This repository does not contain, bundle or download an Android Auto projection certificate or private key. You can add one on the Car display page in two ways:
 
-- **Create one on this phone** makes your own self-signed certificate, for receivers that accept one. It uses a new RSA-2048 key and a fixed neutral subject that names nobody and cannot be changed. You can export only the certificate, without its key.
+- **Create one on this phone** makes your own self-signed certificate, for receivers that accept one. It uses a new RSA-2048 key and a fixed neutral subject that names nobody and cannot be changed. Neither it nor its key can be taken out of the app.
 - Import one you are authorized to use: a PKCS#12 file, or a PEM certificate and key, picked with Android's file picker (256 KiB cap).
 
-Autobahn validates the identity before keeping anything, then encrypts it with AES-256-GCM under a non-exportable Android Keystore key and atomically replaces any previous one. The page shows only metadata. Removing it deletes the file and the key and checks that both are gone. Each
+Autobahn validates the identity before keeping anything, then encrypts it with AES-256-GCM under a non-exportable Android Keystore key and atomically replaces any previous one. The page shows only whether it works and until when it is valid. Removing it deletes the file and the key and checks that both are gone. Each
 session re-imports and validates the identity, and destroys its copy when it ends.
 
 **The tradeoff:** the Keystore key needs no user authentication and no unlocked device, because the USB link has to start while the phone is locked. Code running as this app can therefore use the identity, though not extract the key.
@@ -410,8 +410,7 @@ With App windows off, the phone shows its setup until you turn it on again, and 
 
 As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone: **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. A new phone asks again.
 
-**What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them. Apps in windows stop with the lock and come back when you unlock the phone. **Unlock your phone each time you connect** makes
-one car stricter.
+**What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them. Apps in windows stop with the lock and come back when you unlock the phone.
 
 **With a cable your phone stays on and unlocked** for the whole drive, whatever you answered, so that your apps go on in the car. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen off: the apps in the car stop then. Or choose **Off** under **Keep
 screen on** in Settings, Dashboard. Without a cable or a charger the phone locks itself as always.
@@ -442,7 +441,7 @@ Autobahn stores one number computed from these, not the certificate or the addre
 
 - **Whoever has both your phone and a car you allowed can use the dashboard, the assistant and your messages there,** without your PIN: a passenger, a valet, or somebody who takes the car with the phone in it. Turn the switch off, press Stop, use Lockdown or take the phone with you.
 - **Over a cable, somebody could imitate your car.** They need the private key from its head unit, or from another one if the maker gave many the same, and have to state your car's names and Bluetooth address. With the head unit itself, taken out of the car, they need nothing else. We don't
-  know how many makers share keys: no real car was examined. Receivers built from published software may use a key that is public; don't allow such a one, or have it ask for an unlock each time. Over wireless they would also need your car's Bluetooth pairing.
+  know how many makers share keys: no real car was examined. Receivers built from published software may use a key that is public; don't allow such a one. Over wireless they would also need your car's Bluetooth pairing.
 - **Without Autobahn's helper, Lockdown isn't noticed.** No app runs in the car then, but in an allowed car the dashboard, the assistant and messages stay usable. If the helper ends after it reported Lockdown, the car stays closed until you unlock the phone, unless Autobahn itself was started
   again.
 - A compromised Autobahn could claim that you trust a car.

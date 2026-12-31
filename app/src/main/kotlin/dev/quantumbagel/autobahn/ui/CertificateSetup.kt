@@ -50,7 +50,6 @@ import dev.quantumbagel.autobahn.car.identity.IdentityMaterial
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.identity.IdentityVault
 import dev.quantumbagel.autobahn.car.identity.ImportOutcome
-import dev.quantumbagel.autobahn.carlink.CarScreenPresenter
 import dev.quantumbagel.autobahn.link.secure.IdentityProblem
 import dev.quantumbagel.autobahn.onboarding.CertificateNote
 import dev.quantumbagel.autobahn.onboarding.CertificateWords
@@ -66,12 +65,11 @@ import kotlinx.coroutines.withContext
 private enum class ImportWay { PKCS12, PEM }
 
 /**
- * The certificate a car connection needs: one row with its state, and under it the ways to get or replace one, its
- * details and a quiet Remove. A certificate that is ready keeps all of that folded. A warning about it does not fold
- * away. Never shows the key itself, only what identifies the certificate. Emits its rows into the caller's column.
- * Used by the Car settings page and by first-launch setup.
+ * The certificate a car connection needs: one row with its state and until when it is valid, and under it the ways to get
+ * or replace one and a quiet Remove. A certificate that is ready keeps all of that folded. A warning about it does not fold
+ * away. Emits its rows into the caller's column. Used by the Car settings page and by first-launch setup.
  *
- * [compact] (setup): the state and the import only; the details and Remove stay on the Car settings page.
+ * [compact] (setup): the state and the import only; Remove stays on the Car settings page.
  * [needed]: open without a press while there is no usable certificate. [refused]: the car just turned this one down, so
  * replacing it is what to do next. [onStored] is called once another one is stored.
  */
@@ -92,7 +90,6 @@ fun CertificateSetup(
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var way by remember { mutableStateOf<ImportWay?>(null) }
-    var details by rememberSaveable { mutableStateOf(false) }
     // Null until the person opens or closes it: then the state decides.
     var opened by rememberSaveable(refused) { mutableStateOf<Boolean?>(null) }
     var pkcs12 by remember { mutableStateOf<Uri?>(null) }
@@ -120,20 +117,6 @@ fun CertificateSetup(
         certs = null
         key = null
         passphrase.wipe()
-    }
-
-    // The certificate alone, for the receiver that should accept it. The key has no way out of the vault.
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-pem-file")) { uri ->
-        if (uri != null) scope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                try {
-                    v.publicCertificate()?.let { pem -> resolver.openOutputStream(uri)?.use { it.write(pem) } } != null
-                } catch (_: java.io.IOException) {
-                    false
-                }
-            }
-            note = CertificateNote(saved, if (saved) R.string.certificate_own_exported else R.string.certificate_own_not_exported)
-        }
     }
 
     /** Imports what [read] gives; [wipe] runs after the attempt, whatever its outcome. */
@@ -180,15 +163,13 @@ fun CertificateSetup(
             note = result
             busy = false
             if (result.ok) {
-                // A receiver has to be given this one, so on the Car page its export stays in view.
-                opened = if (compact) null else true
+                opened = null
                 onStored()
             }
         }
     }
 
     val replacing = status !is IdentityStatus.None
-    val stored = CarScreenPresenter.identity(status).facts
     val ready = status is IdentityStatus.Ready
     val open = opened ?: (busy || refused || (needed && !ready))
     CertificateRow(status, needed, open) {
@@ -200,7 +181,7 @@ fun CertificateSetup(
     if (open) Folded {
         if (importing && !busy) BackHandler { cancelImport() }
         if (!compact && !ready) Body(stringResource(R.string.car_certificate_lead))
-        if (ready && stored?.madeHere == true) Body(stringResource(R.string.certificate_own_ready), muted = true)
+        if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Body(stringResource(R.string.certificate_own_ready), muted = true)
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -267,42 +248,15 @@ fun CertificateSetup(
         }
         if (!compact || importing) Body(stringResource(R.string.certificate_kept), muted = true)
 
-        if (!compact) {
-            if (stored?.madeHere == true && ready && !busy) {
-                ListRow(
-                    title = stringResource(R.string.certificate_own_export),
-                    detail = stringResource(R.string.certificate_own_export_detail),
-                    icon = R.drawable.ic_backup,
-                    onClick = { export.launch("phone-certificate.pem") },
+        if (!compact && replacing && !busy) {
+            TextButton(
+                onClick = { confirmRemove = true },
+                modifier = Modifier.heightIn(min = Dash.TARGET),
+            ) {
+                Text(
+                    stringResource(R.string.car_identity_remove),
+                    color = LocalPalette.current.onSurfaceMuted.toColor()
                 )
-            }
-            if (stored != null) {
-                FoldRow(stringResource(R.string.certificate_details), details, { details = it }, icon = R.drawable.ic_info)
-                if (details) {
-                    Column(
-                        Modifier.padding(horizontal = Dash.space4),
-                        verticalArrangement = Arrangement.spacedBy(Dash.space1),
-                    ) {
-                        if (stored.madeHere) Body(stringResource(R.string.certificate_own_made_here))
-                        Body(stringResource(R.string.identity_subject, stored.subject))
-                        Body(stringResource(R.string.identity_issuer, stored.issuer))
-                        Body(stringResource(R.string.identity_validity, stored.validFrom, stored.validUntil))
-                        stored.daysLeft?.let { Body(stringResource(R.string.identity_days_left, it)) }
-                        Body(stringResource(R.string.identity_fingerprint, stored.fingerprint), muted = true)
-                        Body(stringResource(R.string.identity_format, stored.format), muted = true)
-                    }
-                }
-            }
-            if (replacing && !busy) {
-                TextButton(
-                    onClick = { confirmRemove = true },
-                    modifier = Modifier.heightIn(min = Dash.TARGET),
-                ) {
-                    Text(
-                        stringResource(R.string.car_identity_remove),
-                        color = LocalPalette.current.onSurfaceMuted.toColor()
-                    )
-                }
             }
         }
     }
@@ -418,13 +372,14 @@ private fun FileRow(@StringRes title: Int, chosen: Boolean, onPick: () -> Unit) 
     )
 }
 
-/** The certificate and its state in a word, which opens the rest. A warning stands below it whether open or not. */
+/** The certificate, until when it is valid and its state in a word, which opens the rest. A warning stands below it whether open or not. */
 @Composable
 private fun CertificateRow(status: IdentityStatus, needed: Boolean, open: Boolean, onOpen: (Boolean) -> Unit) {
     val line = CertificateWords.line(status)
     val palette = LocalPalette.current
     val calm = if (status is IdentityStatus.Ready) !status.expiringSoon else status == IdentityStatus.None && !needed
-    FoldRow(stringResource(R.string.car_identity_title), open, onOpen, icon = R.drawable.ic_key, state = {
+    val until = CertificateWords.validUntil(status)?.let { stringResource(R.string.certificate_valid_until, it) }
+    FoldRow(stringResource(R.string.car_identity_title), open, onOpen, detail = until, icon = R.drawable.ic_key, state = {
         Text(
             stringResource(line.state), style = MaterialTheme.typography.labelLarge,
             color = (if (calm) palette.onSurfaceMuted else palette.warning).toColor(),

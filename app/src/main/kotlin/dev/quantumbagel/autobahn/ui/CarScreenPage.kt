@@ -13,15 +13,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,15 +26,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -54,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,35 +76,30 @@ import dev.quantumbagel.autobahn.car.wireless.KnownCar
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
-import dev.quantumbagel.autobahn.carlink.CarDefaultRow
-import dev.quantumbagel.autobahn.carlink.CarDefaultScreens
 import dev.quantumbagel.autobahn.carlink.CarHeadline
 import dev.quantumbagel.autobahn.carlink.CarKeysFor
-import dev.quantumbagel.autobahn.carlink.CarLabel
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarPictures
+import dev.quantumbagel.autobahn.carlink.CarProfiles
 import dev.quantumbagel.autobahn.carlink.CarScreenPresenter
 import dev.quantumbagel.autobahn.carlink.CarStatus
+import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.screen.formatDp
+import dev.quantumbagel.autobahn.display.KnownCarDisplay
 import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.drive.CarDataPresenter
-import dev.quantumbagel.autobahn.drive.CarOffer
 import dev.quantumbagel.autobahn.drive.GearDeliveryView
-import dev.quantumbagel.autobahn.home.HomeUiState
+import dev.quantumbagel.autobahn.home.CarScreenIntent
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.render.DashboardState
-import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.settings.SettingsGroup
-import dev.quantumbagel.autobahn.settings.SwitchRow
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
@@ -115,19 +109,18 @@ import dev.quantumbagel.autobahn.vehicle.policy.LearnedDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.ui.appWindowsStateWord
-import dev.quantumbagel.autobahn.windows.wire.Capability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The Car page, shared by Settings and the first-launch "Car screen" path. The connection first: one headline, one step
- * and one main action, or Stop. Then one row each for the certificate, the connection's details and every car, with what
+ * and one main action, or Stop. Then one row each for the certificate, every car and the recent connections, with what
  * is needed seldom folded behind it. What needs attention is never behind a row. The phone stays usable here while
  * projecting.
  */
 @Composable
-fun CarScreenContent(container: AppContainer, ui: HomeUiState, palette: Palette, onOpenAppWindows: () -> Unit) {
+fun CarScreenContent(container: AppContainer, onOpenAppWindows: () -> Unit) {
     val context = LocalContext.current
     val source by container.carSources.collectAsState()
     val projection by source.state.collectAsState()
@@ -234,17 +227,15 @@ fun CarScreenContent(container: AppContainer, ui: HomeUiState, palette: Palette,
     CertificateSetup(container, needed = carOn || connecting, refused = refused, onStored = { replaced = true })
 
     val appWindows by container.windows.mode.collectAsState()
-    val windowsOn = appWindows is ModeState.On
-    if (!windowsOn) AppWindowsRow(appWindows, onOpenAppWindows)
+    if (appWindows !is ModeState.On) AppWindowsRow(appWindows, onOpenAppWindows)
 
-    val showCar = describesThisCar(wireless.active, phase, status.phase)
-    ConnectionDetails(container, source.label, wirelessStatus, projection, status, gear, usb?.lines) {
-        if (showCar) CarPreview(container, status, palette)
-        if (windowsOn) AppWindowsRow(appWindows, onOpenAppWindows)
+    if (describesThisCar(wireless.active, phase, status.phase)) {
+        YourCars(container, status, projection, gear, overWireless = wireless.active) {
+            ConnectionFacts(container, source.label, wirelessStatus, projection, status, gear, usb?.lines)
+        }
     }
+    RecentConnections(container)
     Body(stringResource(R.string.car_setup_untested), muted = true)
-
-    if (showCar) YourCars(container, status, projection, ui.namedScreens, gear, overWireless = wireless.active)
 }
 
 /** Whether a certificate that can be used now is stored; null while that is still being read. */
@@ -438,7 +429,7 @@ private fun ConnectionHelp(lines: List<PreflightLine>, more: List<String>, onFin
 private fun AppWindowsRow(mode: ModeState, onOpen: () -> Unit) {
     ListRow(
         title = stringResource(R.string.car_app_windows_title),
-        detail = if (mode is ModeState.On) null else stringResource(R.string.car_app_windows_detail),
+        detail = stringResource(R.string.car_app_windows_detail),
         icon = R.drawable.ic_window,
         onClick = onOpen,
         trailing = {
@@ -450,31 +441,6 @@ private fun AppWindowsRow(mode: ModeState, onOpen: () -> Unit) {
             )
         },
     )
-}
-
-/** The car display as it looks now. */
-@Composable
-private fun CarPreview(container: AppContainer, status: CarStatus, palette: Palette) {
-    val car = status.profile ?: return
-    val onCar by container.controller.carState.collectAsState()
-    val layout = onCar.document ?: return
-    SectionTitle(stringResource(R.string.car_preview_title))
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio((car.widthDp / car.heightDp).toFloat())
-            .clip(Dash.control)
-            .border(1.dp, palette.outline.toColor(), Dash.control),
-    ) {
-        DeskSurface(
-            state = DashboardState(layout, palette),
-            profile = car,
-            environment = container.environment,
-            onIntent = {},
-            modifier = Modifier.fillMaxSize(),
-            interactive = false,
-        )
-    }
 }
 
 /** A row that opens what is needed seldom under itself, and says whether it is open. [state] stands before the mark. */
@@ -515,90 +481,139 @@ internal fun Folded(content: @Composable ColumnScope.() -> Unit) {
 /** The cars shown before "Show all" while none is connected. */
 private const val SHORT_CARS = 3
 
-/** The row of a car nothing is remembered for yet. */
-private const val UNLISTED = ""
+/**
+ * One car on the page. [key] is null while it has given no name and shown no picture, [display] while it isn't known. Its
+ * session is on while it is [connected].
+ */
+private class CarRow(val key: String?, val name: String?, val display: DisplayProfile?, val connected: Boolean) {
+    /** What is set for it may be about other cars too, which nothing tells apart. */
+    val unnamed: Boolean get() = key == null || CarProfiles.isPicture(key)
+}
 
 /**
- * Every car something is remembered for, the connected one first, each behind one row with what is set for it: the layout
- * it opens with and, for the car the phone heard from last, its picture, touch, Park detection and what it shares. Hidden
- * until a car has connected.
+ * Every car that has connected, the one of now first, each behind one row: whether it may be used behind the phone's lock,
+ * the four-corner check, Forget and, for the car the phone heard from last, what helps when something is wrong with it,
+ * ending in [facts]. Hidden until a car has connected.
  */
 @Composable
 private fun YourCars(
-    container: AppContainer, status: CarStatus, projection: ProjectionState, named: List<String>,
-    gear: MutableState<GearDeliveryView?>, overWireless: Boolean,
+    container: AppContainer, status: CarStatus, projection: ProjectionState, gear: MutableState<GearDeliveryView?>,
+    overWireless: Boolean, facts: @Composable () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val connected = connectedKey(status)
-    // A car without a name is known by its picture alone, which is gone once it left.
-    var last by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(connected) { if (connected != null) last = connected }
     var version by remember { mutableIntStateOf(0) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var all by rememberSaveable { mutableStateOf(false) }
-    val rows by produceState<List<CarDefaultRow>?>(null, connected, status.carName, named, version) {
-        value = withContext(Dispatchers.IO) {
-            CarDefaultScreens.rows(container.carPreferences.all(), connected, status.carName, named)
-        }
+    val read by produceState<List<KnownCarDisplay>?>(null, connected, status.carName, version) {
+        value = withContext(Dispatchers.IO) { container.carDisplays.cars() }
     }
-    val list = rows ?: return
-    val here = CarKeysFor.of(projection.carIdentity) ?: connected ?: last
-    val heard = status.phase != CarLinkPhase.NONE || CarPictures.key(projection.carIdentity, projection.pictureOffer) != null
-    val unlisted = heard && list.none { it.key == here }
-    if (list.isEmpty() && !unlisted) return
+    val known = read ?: return
+    // A car without a name is known by its picture alone, which is gone once it left.
+    val here = CarKeysFor.of(projection.carIdentity) ?: connected ?: container.carDisplays.latest
+    val inSession = status.phase != CarLinkPhase.NONE
+    val heard = inSession || CarPictures.key(projection.carIdentity, projection.pictureOffer) != null &&
+            container.carDisplays.forgottenSession != projection.generation
+    val rows = buildList {
+        if (inSession || heard && known.none { it.key == here }) {
+            add(CarRow(here, projection.carIdentity?.describe(), status.profile, inSession))
+        }
+        known.filter { !inSession || it.key != here }.forEach { add(CarRow(it.key, it.name, it.display, connected = false)) }
+    }
+    if (rows.isEmpty()) return
     // The four-corner check covers the car display, so while it runs its Stop is not behind a closed row.
     val checking by container.carPictures.checking.collectAsState()
     val checked = checking && projection.phase == Phase.PROJECTING
-    val settings: @Composable () -> Unit = {
-        CarPictureSection(container, touchHint(projection, overWireless))
-        if (status.phase != CarLinkPhase.NONE) ParkDetection(container, gear, connected = status.phase == CarLinkPhase.CONNECTED)
-        CarOffers(container, status)
-    }
 
     SectionTitle(stringResource(R.string.car_your_car_title))
-    if (unlisted) {
-        val shown = open == UNLISTED || checked
-        FoldRow(
-            projection.carIdentity?.describe() ?: stringResource(R.string.car_unknown_vehicle), shown,
-            { open = if (it) UNLISTED else null },
-            detail = if (status.phase != CarLinkPhase.NONE) stringResource(R.string.car_connected_now) else null,
-            icon = R.drawable.ic_car,
-        )
-        if (shown) Folded {
-            if (CarKeysFor.of(projection.carIdentity) == null) Body(stringResource(R.string.picture_unnamed), muted = true)
-            CarLockSwitches(container, here, connected = status.phase != CarLinkPhase.NONE)
-            settings()
-        }
-    }
-    val short = if (connected != null || unlisted) 1 else SHORT_CARS
+    val short = if (inSession) 1 else SHORT_CARS
     // A button to show one more car would take the room of that car.
-    val cut = !all && list.size > short + 1
-    (if (cut) list.take(short) else list).forEach { row ->
-        val shown = open == row.key || (checked && row.key == here)
-        FoldRow(carTitle(row), shown, { open = if (it) row.key else null }, detail = carDetail(row), icon = R.drawable.ic_car)
-        if (shown) Folded {
-            if (CarDefaultScreens.label(row.key) !is CarLabel.Named) Body(stringResource(R.string.picture_unnamed), muted = true)
-            SectionTitle(stringResource(R.string.car_opens_with))
-            if (named.isEmpty()) {
-                Body(stringResource(R.string.car_default_no_layouts), muted = true)
-            } else {
-                SettingsGroup(Modifier.selectableGroup()) {
-                    (listOf<String?>(null) + named).forEach { option ->
-                        ChoiceRow(option ?: stringResource(R.string.car_default_last), selected = row.chosen == option) {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { container.carPreferences.setDefaultScreen(row.key, option) }
-                                version++
-                            }
-                        }
-                    }
+    val cut = !all && rows.size > short + 1
+    (if (cut) rows.take(short) else rows).forEach { row ->
+        val heardLast = row.key == here
+        val id = row.key.orEmpty()
+        val shown = open == id || checked && heardLast
+        key(id) {
+            FoldRow(
+                carTitle(row), shown, { open = if (it) id else null },
+                detail = if (row.connected) stringResource(R.string.car_connected_now) else null, icon = R.drawable.ic_car,
+            )
+            if (shown) Folded {
+                if (row.unnamed) Body(stringResource(R.string.picture_unnamed), muted = true)
+                CarLockSwitches(container, row.key, connected = row.connected)
+                if (heardLast) CornerCheckRow(container, touchHint(projection, overWireless))
+                // A safe start leaves saved layouts alone, so it can't remove a car's either.
+                if (!container.safeStart) ForgetCar(container, row, projection.takeIf { heardLast }) {
+                    open = null
+                    version++
                 }
+                if (heardLast) Troubleshooting(container, gear, connected = status.phase == CarLinkPhase.CONNECTED, facts)
             }
-            CarLockSwitches(container, row.key, connected = row.key == here && status.phase != CarLinkPhase.NONE)
-            if (row.key == here) settings()
         }
     }
     if (cut) {
-        SecondaryButton(stringResource(R.string.history_all, list.size), { all = true }, Modifier.fillMaxWidth())
+        SecondaryButton(stringResource(R.string.history_all, rows.size), { all = true }, Modifier.fillMaxWidth())
+    }
+}
+
+/** What Autobahn keeps about a car goes at once, after a question. Not while it is connected: it uses all of that. */
+@Composable
+private fun ForgetCar(container: AppContainer, row: CarRow, heard: ProjectionState?, onForgotten: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by rememberSaveable(row.connected) { mutableStateOf(false) }
+    ListRow(
+        title = stringResource(R.string.car_forget),
+        detail = if (row.connected) stringResource(R.string.car_forget_connected) else null,
+        icon = R.drawable.ic_trash,
+        enabled = !row.connected,
+        onClick = { asking = true },
+    )
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.known_car_forget_title, carTitle(row))) },
+        text = { Text(stringResource(R.string.car_forget_body)) },
+        confirmButton = {
+            TextButton(onClick = {
+                asking = false
+                scope.launch {
+                    withContext(Dispatchers.IO) { forget(container, context.applicationContext, row, heard) }
+                    onForgotten()
+                }
+            }) { Text(stringResource(R.string.known_car_forget_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** [heard]: the last session, if it was this car's. */
+private fun forget(container: AppContainer, context: Context, row: CarRow, heard: ProjectionState?) {
+    // First whether it may be used behind the lock: that must not stay if something after it fails.
+    container.carsWhileLocked.forget(row.key.takeUnless { row.unnamed })
+    row.key?.let { key ->
+        container.controller.onIntent(CarScreenIntent.Forget(key))
+        container.carPreferences.forget(key)
+        if (!row.unnamed) container.gearSettings.forgetCar(key)
+    }
+    val picture = if (row.unnamed) heard?.let { CarPictures.key(it.carIdentity, it.pictureOffer) } else row.key
+    picture?.let(container.carPictures::reset)
+    row.name?.let(WirelessProjection.known(context)::forgetNamed)
+    container.carDisplays.forget(row.key, heard?.generation)
+}
+
+/** What only helps when something is wrong with this car, all behind one row. */
+@Composable
+private fun Troubleshooting(
+    container: AppContainer, gear: MutableState<GearDeliveryView?>, connected: Boolean, facts: @Composable () -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FoldRow(
+        stringResource(R.string.car_trouble_title), open, { open = it },
+        detail = stringResource(R.string.car_trouble_detail), icon = R.drawable.ic_info,
+    )
+    if (open) Folded {
+        CarPictureSettings(container)
+        gear.value?.let { ParkSettings(container, gear, it, connected) }
+        facts()
     }
 }
 
@@ -610,47 +625,15 @@ private fun touchHint(projection: ProjectionState, overWireless: Boolean): Strin
     return if (overWireless) stringResource(R.string.projection_touch) else hint.sentence
 }
 
-/** Only what is not the usual: that it is connected, a layout chosen for it, or a chosen one that is gone. */
 @Composable
-private fun carDetail(row: CarDefaultRow): String? {
-    val chosen = row.chosen
-    val missing = row.missing
-    return when {
-        missing != null -> stringResource(R.string.car_default_missing, missing)
-        chosen != null -> stringResource(if (row.connected) R.string.car_default_layout_connected else R.string.car_default_layout, chosen)
-        row.connected -> stringResource(R.string.car_connected_now)
-        else -> null
-    }
-}
-
-@Composable
-private fun carTitle(row: CarDefaultRow): String {
-    if (row.connected) return row.name ?: stringResource(R.string.car_unknown_vehicle)
-    return when (val l = CarDefaultScreens.label(row.key)) {
-        is CarLabel.Named -> l.text
-        is CarLabel.UnnamedDisplay -> stringResource(R.string.car_unknown_vehicle_display, l.widthPx, l.heightPx)
-        CarLabel.Unnamed -> stringResource(R.string.car_unknown_vehicle)
-    }
-}
-
-/** Park detection behind a row with the last gear reported, which is not a claim that the car is parked now. */
-@Composable
-private fun ParkDetection(container: AppContainer, gear: MutableState<GearDeliveryView?>, connected: Boolean) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val v = gear.value
-    val last = v?.explanation?.lastReport?.let { stringResource(gearLabel(it)) } ?: stringResource(R.string.gear_none_yet)
-    FoldRow(
-        stringResource(R.string.gear_title), open, { open = it },
-        detail = if (v == null) stringResource(R.string.gear_loading) else stringResource(R.string.gear_last_value, last),
-        icon = R.drawable.ic_speed,
-    )
-    if (open && v != null) Folded { ParkSettings(container, gear, v, connected) }
-}
+private fun carTitle(row: CarRow): String = row.name
+    ?: row.display?.let { stringResource(R.string.car_unknown_vehicle_display, it.widthPx, it.heightPx) }
+    ?: stringResource(R.string.car_unknown_vehicle)
 
 /**
  * How this car's Park is recognised, and the per-car setting: the last gear reported with why Park is or is not kept
  * (or, first, a lost sensor channel or a quiet car), Automatic or the two ways a car can report its gear, Reset
- * detection, and the movement-data limit. `:vehicle`'s own full sentences are under Connection details.
+ * detection, and the movement-data limit. `:vehicle`'s own full sentences are among the technical details.
  */
 @Composable
 private fun ParkSettings(container: AppContainer, gear: MutableState<GearDeliveryView?>, v: GearDeliveryView, connected: Boolean) {
@@ -669,6 +652,7 @@ private fun ParkSettings(container: AppContainer, gear: MutableState<GearDeliver
     // A lost sensor channel or a quiet car says more than the hold: it is the reason, with what follows from it. A
     // dropped link resets those, and the connection's own status says enough.
     val problem = if (connected) carDataProblem(g) else null
+    SectionTitle(stringResource(R.string.gear_title))
     StatusRow(
         stringResource(R.string.gear_last),
         g.lastReport?.let { stringResource(gearLabel(it)) } ?: stringResource(R.string.gear_none_yet),
@@ -705,21 +689,6 @@ private fun ParkSettings(container: AppContainer, gear: MutableState<GearDeliver
         style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.warning.toColor(),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-}
-
-/** What the connected car shares, behind one row: automations have nothing else to go by. */
-@Composable
-private fun CarOffers(container: AppContainer, status: CarStatus) {
-    val source by container.carSources.collectAsState()
-    val offers by source.sensorStatus.collectAsState()
-    if (status.phase != CarLinkPhase.CONNECTED || offers.isEmpty()) return
-    var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(stringResource(R.string.car_offers_title), open, { open = it }, icon = R.drawable.ic_info)
-    if (open) Folded {
-        CarOffer.of(offers).forEach { o ->
-            Body(stringResource(R.string.car_offer_line, stringResource(o.label), stringResource(o.state)), muted = !o.available)
-        }
-    }
 }
 
 /** The limits offered for the movement-data rule (the default among them); a stored value outside them is shown too. */
@@ -776,34 +745,10 @@ private fun MovementDataRule(withinMs: Long, onChange: (Long?) -> Unit) {
 }
 
 /**
- * Everything a person reporting a problem needs, collapsed behind one row: the connection and its state, the last
- * diagnosis with its code, the car display and the key it is remembered under, `:vehicle`'s own sentences about Park,
- * what the car is sending, every pre-flight check with its code, the startup marks, and in debug builds where the
- * simulated car is. [more] follows the history.
+ * The connection and its state, the last diagnosis with its code, the car display and the key it is remembered under,
+ * `:vehicle`'s own sentences about Park, what the car is sending, every pre-flight check with its code, the startup marks,
+ * and in debug builds where the simulated car is.
  */
-@Composable
-private fun ConnectionDetails(
-    container: AppContainer,
-    sourceLabel: String,
-    wireless: WirelessStatus?,
-    projection: ProjectionState,
-    status: CarStatus,
-    gear: MutableState<GearDeliveryView?>,
-    preflight: List<PreflightLine>?,
-    more: @Composable () -> Unit,
-) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(
-        stringResource(R.string.car_details_title), open, { open = it },
-        detail = stringResource(R.string.car_details_hint), icon = R.drawable.ic_info,
-    )
-    if (open) Folded {
-        ConnectionHistorySection(container)
-        more()
-        ConnectionFacts(container, sourceLabel, wireless, projection, status, gear, preflight)
-    }
-}
-
 @Composable
 private fun ConnectionFacts(
     container: AppContainer,
@@ -814,7 +759,7 @@ private fun ConnectionFacts(
     gear: MutableState<GearDeliveryView?>,
     preflight: List<PreflightLine>?,
 ) {
-    SectionTitle(stringResource(R.string.car_details_now))
+    SectionTitle(stringResource(R.string.car_details_title))
     val label = if (wireless != null) stringResource(R.string.car_source_wireless) else sourceLabel
     Body(stringResource(R.string.car_details_source, label), muted = true)
     if (wireless != null && wireless.milestones.isNotEmpty()) {

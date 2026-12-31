@@ -8,6 +8,8 @@
     <!-- State and any next step or warning. -->
     <string name="certificate_state_none">Not set up</string>
     <string name="certificate_state_ready">Ready</string>
+    <!-- Under the title of the row, also once that day has passed. %1$s: a date -->
+    <string name="certificate_valid_until">Valid until %1$s</string>
     <string name="identity_expiring">Expires soon</string>
     <plurals name="certificate_expiring_detail">
         <item quantity="one">It expires tomorrow. Import a new one soon.</item>
@@ -53,15 +55,6 @@
     <string name="certificate_unsupported_key">This kind of key isn\'t supported.</string>
     <string name="certificate_not_saved">The certificate couldn\'t be saved. Try again.</string>
     <string name="car_identity_read_failed">That file couldn\'t be read.</string>
-
-    <!-- Details. -->
-    <string name="certificate_details">Details</string>
-    <string name="identity_subject">Subject: %1$s</string>
-    <string name="identity_issuer">Issuer: %1$s</string>
-    <string name="identity_validity">Valid from %1$s to %2$s</string>
-    <string name="identity_days_left">Days left: %1$d</string>
-    <string name="identity_fingerprint">SHA-256: %1$s</string>
-    <string name="identity_format">Format: %1$s</string>
 
     <!-- Removing. -->
     <string name="car_identity_remove">Remove certificate</string>

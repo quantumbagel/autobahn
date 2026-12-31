@@ -8,8 +8,6 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.home.CarScreenIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.home.OnDisplay
-import dev.quantumbagel.autobahn.home.SystemEdit
 import dev.quantumbagel.autobahn.link.message.HeadUnitIdentity
 import dev.quantumbagel.autobahn.vehicle.policy.CarGearRecord
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryStore
@@ -39,15 +37,15 @@ data class CarStatus(
     val carKey: String? = null,
     val carName: String? = null,
     val identity: HeadUnitIdentity? = null,
-    /** A car that just connected does not show the layout it opens with yet ([awaitOpened]). */
+    /** A car that just connected does not show its layout yet ([awaitOpened]). */
     val opening: Boolean = false,
 ) {
     val projecting: Boolean get() = phase == CarLinkPhase.CONNECTED && profile != null
 }
 
 /**
- * Waits for a car that is just connecting to show the layout it opens with, so that what is meant for its display neither
- * lands on the phone nor is replaced by that layout. A car whose picture never comes is not waited for longer than this.
+ * Waits for a car that is just connecting to show its layout, so that what is meant for its display doesn't land on the
+ * phone. A car whose picture never comes is not waited for longer than this.
  */
 suspend fun StateFlow<CarStatus>.awaitOpened() {
     if (value.opening) withTimeoutOrNull(OPENS_WITHIN_MS) { first { !it.opening } }
@@ -61,9 +59,8 @@ private const val OPENS_WITHIN_MS = 10_000L
  * picture's host), has Home open that car's own current layout when its picture appears and put it away when the session is
  * over, and remembers what the car shows.
  *
- * **Opening.** The car's layout is as it was the last time, also after a dropped link. A layout the person chose for the car
- * to open with comes first, once per session: after that whatever is picked on the car stays. A car without a layout of its
- * own starts with what it showed last ([CarPreference.lastScreen]).
+ * **Opening.** The car's layout is as it was left, also after a dropped link. A car without a layout of its own starts with
+ * what it showed last ([CarPreference.lastScreen]).
  *
  * All work runs in [scope] (the editor's worker), one coroutine at a time; the bridge is only touched from there. A
  * message or a state that cannot be handled is reported and the next one is handled as usual ([launchKept]).
@@ -83,9 +80,8 @@ class CarCoordinator(
     private val status = MutableStateFlow(CarStatus())
     private val carProfile = MutableStateFlow<DisplayProfile?>(null)
 
-    /** The car whose layout Home was asked to open, and whether it has shown what it is to open with. */
+    /** The car whose layout Home was asked to open. */
     private var opened: CarScreenIntent.Connected? = null
-    private var settled = false
 
     val state: StateFlow<CarStatus> = status.asStateFlow()
 
@@ -166,13 +162,8 @@ class CarCoordinator(
         val before = opened
         if (before?.key == key && before.display == profile) return
         val known = preferences.get(key)
-        val next = CarScreenIntent.Connected(
-            key, profile, listOfNotNull(known?.defaultScreen, known?.lastScreen), known?.themeMode,
-        )
-        if (before?.key != key) {
-            settled = false
-            status.value = status.value.copy(opening = true)
-        }
+        val next = CarScreenIntent.Connected(key, profile, listOfNotNull(known?.lastScreen), known?.themeMode)
+        if (before?.key != key) status.value = status.value.copy(opening = true)
         opened = next
         send(next)
     }
@@ -181,16 +172,7 @@ class CarCoordinator(
         val open = opened ?: return
         val doc = car.document
         if (doc == null || car.carKey != open.key) return
-        if (!settled) {
-            settled = true
-            val chosen = preferences.opensWith(open.key, doc, car.namedScreens)
-            if (chosen != null) return send(OnDisplay(open.display, SystemEdit(chosen) { shown() }))
-            shown()
-        }
+        if (status.value.opening) status.value = status.value.copy(opening = false)
         preferences.remember(open.key, doc)
-    }
-
-    private fun shown() {
-        status.value = status.value.copy(opening = false)
     }
 }

@@ -5,20 +5,15 @@
     <string name="certificate_own_create">Create one on this phone</string>
     <string name="certificate_own_limits">Production cars will probably refuse one made here.</string>
     <string name="certificate_own_title">Create a certificate?</string>
-    <string name="certificate_own_warning">Production cars will probably refuse this certificate. It\'s for receivers that accept your own.</string>
+    <string name="certificate_own_warning">Production cars will probably refuse this certificate. It\'s for receivers that accept any.</string>
     <string name="certificate_own_replaces_imported">This replaces your imported certificate. To restore it, you need its file.</string>
-    <string name="certificate_own_replaces_own">This replaces the one you made before. Receivers that accept the old one need the new one.</string>
+    <string name="certificate_own_replaces_own">This replaces the one you made before.</string>
     <string name="certificate_own_confirm">Create</string>
     <string name="certificate_own_replace">Replace and create</string>
     <string name="certificate_own_creating">Creating the certificate…</string>
     <string name="certificate_own_created">Certificate created.</string>
     <string name="certificate_own_failed">Couldn\'t create the certificate. Nothing was replaced.</string>
-    <string name="certificate_own_ready">Made on this phone, for receivers that accept your own.</string>
-    <string name="certificate_own_made_here">Made on this phone</string>
-    <string name="certificate_own_export">Export for your receiver</string>
-    <string name="certificate_own_export_detail">Saves the certificate only. Its key stays on this phone.</string>
-    <string name="certificate_own_exported">Certificate file saved.</string>
-    <string name="certificate_own_not_exported">The file couldn\'t be saved. Try another place.</string>
+    <string name="certificate_own_ready">Made on this phone, for receivers that accept any.</string>
     <string name="certificate_key_old_format">This key file is in an older format. Convert it to PKCS#8, or import a .p12 file instead.</string>
     <string name="certificate_key_encrypted">This key file has a password. Import a .p12 file with its password instead.</string>
 </resources>

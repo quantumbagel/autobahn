@@ -16,6 +16,4 @@ class LazyCarPreferenceStore(open: () -> CarPreferenceStore) : CarPreferenceStor
     override fun put(key: String, preference: CarPreference) = store.put(key, preference)
 
     override fun remove(key: String) = store.remove(key)
-
-    override fun keys(): Set<String> = store.keys()
 }

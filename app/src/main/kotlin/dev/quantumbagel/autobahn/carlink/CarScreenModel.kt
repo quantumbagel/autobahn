@@ -31,7 +31,12 @@ object CarProfiles {
      * the picture, so cars with the same picture size and density share preferences.
      */
     fun preferenceKey(profile: DisplayProfile): String =
-        "picture:${profile.widthPx}x${profile.heightPx}@${profile.densityDpi}"
+        "$PICTURE${profile.widthPx}x${profile.heightPx}@${profile.densityDpi}"
+
+    /** Whether [key] is one of those: it can stand for several cars. */
+    fun isPicture(key: String): Boolean = key.startsWith(PICTURE)
+
+    private const val PICTURE = "picture:"
 
     private const val DEFAULT_DPI = 160
 }

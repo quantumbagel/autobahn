@@ -41,6 +41,7 @@ import dev.quantumbagel.autobahn.carlink.CarProfiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.KeepsScreenOn
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.ShellIntent
@@ -133,7 +134,7 @@ fun CarDashboard(container: AppContainer) {
                     val notice = ui.notice?.takeUnless { frame.workspace.center }
                     CarNotice(
                         notice?.let { noticeMessage(it) }, notice?.id, onEnd = { send(ShellIntent.DismissNotice(it)) },
-                        onUndo = if (notice?.offerUndo == true) ({ send(notice.undo) }) else null,
+                        onUndo = if (notice?.offerUndo == true) ({ send(EditIntent.Undo) }) else null,
                     )
                 }
                 RoadOverlay(container)

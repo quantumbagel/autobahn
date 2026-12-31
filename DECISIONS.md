@@ -65,7 +65,7 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it; renaming and removing one is left to Talk.
   A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. The last eight
   places gone to are kept, because automations offer them.
-- Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets unless an opening layout is configured. Keep missing apps in saved layouts and offer a
+- Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car opens as it was left; an automation can switch its layout when it connects. Keep missing apps in saved layouts and offer a
   repair; don't silently change the layout.
 - **An app asked for by voice, or opened to show something, gets a window it can be used in,** else a set of its own. A tap still puts it beside the others.
 - **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked,
@@ -325,7 +325,7 @@ shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residua
 - **Until a new car was seen with the phone unlocked, it shows and says nothing** but "Unlock your phone". That is what protects a stolen phone from a receiver somebody brought along.
 - **A car is known only if everything matches:** the certificate whose key its head unit proves to hold, its make, model, year and head unit, the Bluetooth address it states and, over wireless, the paired Bluetooth device. Software
   versions don't count, because an update would make it a stranger. The vehicle id that some cars send stays unread. A car without a certificate can only be allowed with an unlock at each connection, since anybody can repeat names.
-- **Stricter, per car:** "Unlock your phone each time you connect", off by default.
+- **No stricter switch per car, 2026-12-31.** CarPlay has none either. Whoever wants the unlock at each connection says "Don't allow".
 - **The companion decides,** and closes by default: only for windows Autobahn marks as the car's, only while its car display exists, and not while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy
   lock, too many wrong tries). Then every car is closed as a whole until the phone is really unlocked, also if the companion ends or the car is plugged in again.
 - **With a cable the phone doesn't lock itself.** "Keep screen on: While charging" is the default, so the apps in the car go on for the whole drive. The price: whoever holds the phone can use it; in a pocket, touches count. The car's
@@ -336,6 +336,7 @@ shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residua
   after 50 connections and 610 displays, two of them never forgotten.** Restarting the phone cures it, disconnecting the car doesn't, and the Emergency button is on the PIN screen that can't be reached. A phone must never get stuck
   behind its lock because of us. *To offer it, windows would have to keep two displays each and change between them, so that none goes away during a drive.* Behind the lock no ordinary display is made, because Android puts its lock
   screen on it.
+- **One Forget for a car, 2026-12-31:** its layout, settings, wireless button and this answer go together, so a car that was sold or rented is a new one again. Not while it is connected.
 - **The phone stays locked.** System screens such as Settings and permission questions still wait for it.
 - **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would outlast Autobahn. See [how it works](windows/README.md#while-the-phone-is-locked).
 - Needs calls that Android has since version 15; only 17 has been tried.

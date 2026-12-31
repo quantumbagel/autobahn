@@ -238,15 +238,14 @@ class CarWhileLockedTest {
     }
 
     @Test
-    fun aCarMayNeedThePhoneUnlockedEachTimeAndAWirelessDropIsNoNewTime() = runTest {
+    fun aCarWithoutACertificateNeedsThePhoneUnlockedEachTimeAndAWirelessDropIsNoNewTime() = runTest {
         val rig = Rig(this)
         rig.wireless = true
-        val paired = mine.copy(paired = "02:00:00:00:00:0B")
+        val unproven = mine.copy(certificate = null)
+        val paired = unproven.copy(paired = "02:00:00:00:00:0B")
         rig.plugIn(1, paired)
         rig.unlock { rig.cars.answer(rig.now.mark!!, true) }
-        rig.cars.change(rig.cars.ruleFor(rig.now.mark!!)!!.copy(eachTime = true))
-        runCurrent()
-        assertEquals(listOf(CarMay.STOP_WITH_THE_LOCK, CarMay.GO_ON, CarMay.GO_ON_ONCE_UNLOCKED), rig.told())
+        assertEquals(listOf(CarMay.STOP_WITH_THE_LOCK, CarMay.GO_ON_ONCE_UNLOCKED), rig.told())
 
         rig.now(state(LinkState.Reconnecting(1, 1_000, dropped), 1, paired, SurfacePhase.RELEASED))
         rig.now(state(LinkState.Opening(1, dropped), 1, null, SurfacePhase.RELEASED))
@@ -254,15 +253,15 @@ class CarWhileLockedTest {
         assertEquals("the paired car came back", emptyList<CarMay?>() to true, rig.told() to rig.now.open)
         rig.now(state(LinkState.Reconnecting(1, 1_000, dropped), 2, paired, SurfacePhase.RELEASED))
         rig.now(state(LinkState.Opening(1, dropped), 2, null, SurfacePhase.RELEASED))
-        rig.now(state(LinkState.Streaming(true, attempt = 1), 3, paired.copy(certificate = "certificate B")))
+        rig.now(state(LinkState.Streaming(true, attempt = 1), 3, paired.copy(bluetooth = "02:00:00:00:00:0D")))
         assertEquals("another one came instead", listOf(null, CarMay.STOP_WITH_THE_LOCK) to false, rig.told() to rig.now.open)
 
         rig.unplug()
         rig.wireless = false
-        assertEquals(Leave.EACH_TIME to false, rig.plugIn(4, mine).let { it.leave to it.open })
+        assertEquals(Leave.EACH_TIME to false, rig.plugIn(4, unproven).let { it.leave to it.open })
         rig.unlock()
         assertEquals(true, rig.now.open)
-        assertEquals("the cable was pulled for a moment", false, rig.plugIn(5, mine).open)
+        assertEquals("the cable was pulled for a moment", false, rig.plugIn(5, unproven).open)
 
         // Known by all there is of it: paired over Bluetooth with somebody else it is a new car, however alike the rest.
         rig.unplug()
@@ -288,6 +287,10 @@ class CarWhileLockedTest {
         assertEquals("over a cable nobody can tell which it is", Leave.NO, rig.cars.leaveFor(mark(shared)))
         val read = Rig(this, rig.store).cars
         assertEquals("after a restart", Leave.YES to Leave.NO, read.leaveFor(his) to read.leaveFor(hers))
+
+        // Forgotten on the Car display page, where both are one row.
+        read.forget(his.key)
+        for (cars in listOf(read, Rig(this, rig.store).cars)) assertEquals(Leave.ASK to Leave.ASK, cars.leaveFor(his) to cars.leaveFor(hers))
     }
 
     @Test

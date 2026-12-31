@@ -40,6 +40,7 @@ import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.KeepsScreenOn
 import dev.quantumbagel.autobahn.home.AppLaunchGuard
 import dev.quantumbagel.autobahn.home.AppLauncher
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.Notice
 import dev.quantumbagel.autobahn.home.NoticeKind
@@ -150,7 +151,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                 Route.Home -> if (onCompanion) {
                     PersonalTextSize(theme) {
                         CarCompanion(
-                            container, ui, companion,
+                            container, companion,
                             onOpenSettings = { route = Route.Settings() },
                             onStopSimulated = container.developer?.stopSimulated,
                         )
@@ -227,7 +228,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
             duration = if (notice.kind.name.startsWith("REJECTED") || notice.offerUndo || notice.kind == NoticeKind.MESSAGE)
                 SnackbarDuration.Long else SnackbarDuration.Short,
         )
-        if (result == SnackbarResult.ActionPerformed) controller.onIntent(notice.undo)
+        if (result == SnackbarResult.ActionPerformed) controller.onIntent(EditIntent.Undo)
         controller.onIntent(ShellIntent.DismissNotice(notice.id))
     }
 
@@ -325,7 +326,6 @@ private fun noticeText(notice: Notice): String {
         NoticeKind.CHANGED -> stringResource(R.string.notice_changed)
         NoticeKind.SAVED_AS -> stringResource(R.string.notice_saved_as, subject)
         NoticeKind.SWITCHED -> stringResource(R.string.notice_switched, subject)
-        NoticeKind.SWITCH_REFUSED -> stringResource(R.string.notice_switch_refused, subject, detail.orEmpty())
         NoticeKind.RESET -> stringResource(R.string.notice_reset)
         NoticeKind.RENAMED -> stringResource(R.string.notice_renamed, subject)
         NoticeKind.DELETED -> stringResource(R.string.notice_deleted, subject)

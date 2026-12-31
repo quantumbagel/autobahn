@@ -101,7 +101,7 @@ Settings → Health → Developer tools → **Simulated head unit**, **Connect c
 
 ### 2. Picture, touch and keys (5 minutes)
 
-1. The car's row in the list of cars → **Picture and touch** → **Check the four corners**. Is the white frame whole?
+1. The car's row under **Your cars** → **Check the four corners**. Is the white frame whole?
 2. Tap in an app, drag a line between two windows, go to another set. Then the same with the car's knob and keys, if it has them. Did you miss Back or Last set?
 3. Can you read everything from the driver's seat, by day and at night?
 
@@ -160,7 +160,7 @@ buttons around the microphone in the largest letters. Then call the phone with T
      `USER_PRESENT` in `adb shell dumpsys activity broadcasts history`.
    - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. In a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the companion: does it stay
      closed until the phone is unlocked?
-   - Unplug while locked and dark, plug in again without unlocking: an allowed car works at once. With **Unlock your phone each time you connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key
+   - Unplug while locked and dark, plug in again without unlocking: an allowed car works at once. With a car that isn't allowed, and with one that isn't known, the car display shows only "Unlock your phone", and Talk's key
      does nothing. (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
    - Restart the phone: nothing before the first unlock, then as before.
    - After an hour of this, and after a long drive: does a swipe on the phone's lock screen still open the PIN screen, with one clock? An earlier build got
@@ -194,11 +194,11 @@ buttons around the microphone in the largest letters. Then call the phone with T
 
 Steps:
 
-1. Stock settings, Android Auto installed: open the Car screen page first and record the pre-flight (Connection details,
-   Checks); plug in; record which app opens, every prompt, the code shown.
+1. Stock settings, Android Auto installed: open the Car screen page first and record what "Connection help" names;
+   plug in; record which app opens, every prompt, the code shown.
 2. Choose Autobahn (Always): record the explanation code and marks; without a certificate the car accepts, expect L06 or L05.
 3. With a certificate the car accepts: does a picture appear, after the car's own screen if it starts there? Car page, the
-   car's row, **Picture and touch**, **Check the four corners**: is the white frame whole, and what does the check say? A
+   car's row, **Check the four corners**: is the white frame whole, and what does the check say? A
    car without a touchscreen shows only the frame. Then taps in an app; Back; Home (press Apps if the car has no
    Home key); is Back on the edge needed, and is Last set missed ([open question](../DECISIONS.md#14-back-in-the-car)); Talk (a press with no release must act once; a second press two seconds later acts
    again).
@@ -234,7 +234,7 @@ Turn on App windows first. Stay in Park with the phone unlocked and USB unplugge
    to the tablet's Bluetooth device class or hands-free profile. The picker reports Android's cached view of the
    **car**, not the reverse. Select the car even if it is under **Other paired devices**, and approve its Wi-Fi if
    prompted.
-3. In **Connection details**, note the last stage or error code, not device names, addresses or credentials.
+3. In **Recent connections**, note the last stage or error code, not device names, addresses or credentials.
    If the dashboard appears, try a counter tap and Back.
 4. Tap **Stop car display**. Check that projection ends and stays off until you select the car again. Retry with
    **Connect to** and the car's name. Also stop during setup, where the button says **Cancel connection**. Stop before

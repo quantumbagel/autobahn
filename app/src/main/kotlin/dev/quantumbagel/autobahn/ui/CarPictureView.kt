@@ -29,7 +29,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -262,99 +261,87 @@ private fun checkTitle(check: CornerCheck): Int = when (check.outcome) {
     }
 }
 
-/**
- * This car's picture and touch settings on the phone, from the moment the car has said what it offers, behind one row.
- * Only what can make a difference in this car is offered. [touchHint]: what `:car` says while no touch has come back.
- */
+/** Starts and stops the four-corner check on the car display. [touchHint]: what `:car` says while no touch has come back. */
 @Composable
-internal fun CarPictureSection(container: AppContainer, touchHint: String? = null) {
+internal fun CornerCheckRow(container: AppContainer, touchHint: String?) {
+    val pictures = container.carPictures
+    val current by pictureCar(container)
+    val car = current ?: return
+    val checking by pictures.checking.collectAsState()
+    if (touchHint != null) Body(touchHint, muted = true)
+    if (checking && car.showing) {
+        ListRow(
+            stringResource(R.string.picture_check_stop),
+            detail = stringResource(if (car.hasTouch) R.string.picture_check_running else R.string.picture_check_look),
+            icon = R.drawable.ic_close,
+            onClick = pictures::endCheck,
+        )
+    } else {
+        ListRow(
+            stringResource(R.string.picture_check),
+            detail = stringResource(
+                when {
+                    !car.showing -> R.string.picture_check_unavailable
+                    car.hasTouch -> R.string.picture_check_detail
+                    else -> R.string.picture_check_look
+                },
+            ),
+            icon = R.drawable.ic_fullscreen,
+            enabled = car.showing,
+            onClick = pictures::startCheck,
+        )
+    }
+}
+
+/** This car's picture and touch, set by hand. Only what can make a difference in it is offered. */
+@Composable
+internal fun CarPictureSettings(container: AppContainer) {
     val pictures = container.carPictures
     val current by pictureCar(container)
     val car = current ?: return
     val stored by correction(pictures, car.key)
     val set = stored ?: return
-    val checking by pictures.checking.collectAsState()
+    val offer = car.offer ?: return
     val scope = rememberCoroutineScope()
     fun change(edit: (PictureCorrection) -> PictureCorrection) {
         scope.launch(Dispatchers.IO) { pictures.change(car.key, edit) }
     }
 
-    val running = checking && car.showing
-    var opened by rememberSaveable { mutableStateOf(false) }
-    // A check that runs keeps its Stop in view.
-    val open = opened || running
-    FoldRow(
-        stringResource(R.string.picture_title), open, { opened = it },
-        detail = stringResource(if (set.isEmpty) R.string.picture_hint else R.string.picture_adjusted),
-        icon = R.drawable.ic_fullscreen,
-    )
-    if (!open) return
-    Folded {
-        if (touchHint != null) Body(touchHint, muted = true)
-        if (running) {
-            ListRow(
-                stringResource(R.string.picture_check_stop),
-                detail = stringResource(if (car.hasTouch) R.string.picture_check_running else R.string.picture_check_look),
-                icon = R.drawable.ic_close,
-                onClick = pictures::endCheck,
-            )
-        } else {
-            ListRow(
-                stringResource(R.string.picture_check),
-                detail = stringResource(
-                    when {
-                        !car.showing -> R.string.picture_check_unavailable
-                        car.hasTouch -> R.string.picture_check_detail
-                        else -> R.string.picture_check_look
-                    },
-                ),
-                icon = R.drawable.ic_fullscreen,
-                enabled = car.showing,
-                onClick = pictures::startCheck,
-            )
+    if (offer.hasMargins) {
+        SectionTitle(stringResource(R.string.picture_touch))
+        SettingsGroup(Modifier.selectableGroup()) {
+            val frame = set.touchConvention == TouchConvention.FULL_FRAME
+            ChoiceRow(
+                stringResource(R.string.picture_touch_shown), selected = !frame,
+                detail = stringResource(R.string.picture_touch_shown_detail),
+            ) { change { it.copy(touchConvention = null) } }
+            ChoiceRow(
+                stringResource(R.string.picture_touch_frame), selected = frame,
+                detail = stringResource(R.string.picture_touch_frame_detail),
+            ) { change { it.copy(touchConvention = TouchConvention.FULL_FRAME) } }
         }
-        val offer = car.offer
-        if (offer?.hasMargins == true) {
-            SettingsGroup(Modifier.selectableGroup()) {
-                val frame = set.touchConvention == TouchConvention.FULL_FRAME
-                ChoiceRow(
-                    stringResource(R.string.picture_touch_shown), selected = !frame,
-                    detail = stringResource(R.string.picture_touch_shown_detail),
-                ) { change { it.copy(touchConvention = null) } }
-                ChoiceRow(
-                    stringResource(R.string.picture_touch_frame), selected = frame,
-                    detail = stringResource(R.string.picture_touch_frame_detail),
-                ) { change { it.copy(touchConvention = TouchConvention.FULL_FRAME) } }
-            }
-        }
-        val sizes = offer?.sizes.orEmpty().takeIf { it.size > 1 }.orEmpty()
-        if (sizes.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.picture_size))
-            SettingsGroup(Modifier.selectableGroup()) {
-                ChoiceRow(
-                    stringResource(R.string.picture_size_auto), selected = set.preferredFrame !in sizes,
-                    detail = stringResource(R.string.picture_size_auto_detail),
-                ) { change { it.copy(preferredFrame = null) } }
-                sizes.forEach { size ->
-                    ChoiceRow(
-                        stringResource(R.string.picture_size_value, size.width, size.height),
-                        selected = set.preferredFrame == size,
-                    ) { change { it.copy(preferredFrame = size) } }
-                }
-            }
-        }
-        val shiftable = offer?.hasOddMargin == true
-        if (shiftable) SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.picture_shift), checked = set.marginSplit == MarginSplit.CEIL_FIRST,
-                detail = stringResource(R.string.picture_shift_detail),
-            ) { on -> change { it.copy(marginSplit = if (on) MarginSplit.CEIL_FIRST else null) } }
-        }
-        if (sizes.isNotEmpty() || shiftable) Body(stringResource(R.string.picture_next_time), muted = true)
-        if (!set.isEmpty) ListRow(
-            stringResource(R.string.picture_reset),
-            icon = R.drawable.ic_undo,
-            onClick = { change { PictureCorrection() } },
-        )
     }
+    val sizes = offer.sizes.takeIf { it.size > 1 }.orEmpty()
+    if (sizes.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.picture_size))
+        SettingsGroup(Modifier.selectableGroup()) {
+            ChoiceRow(
+                stringResource(R.string.picture_size_auto), selected = set.preferredFrame !in sizes,
+                detail = stringResource(R.string.picture_size_auto_detail),
+            ) { change { it.copy(preferredFrame = null) } }
+            sizes.forEach { size ->
+                ChoiceRow(
+                    stringResource(R.string.picture_size_value, size.width, size.height),
+                    selected = set.preferredFrame == size,
+                ) { change { it.copy(preferredFrame = size) } }
+            }
+        }
+    }
+    if (offer.hasOddMargin) SettingsGroup {
+        SwitchRow(
+            stringResource(R.string.picture_shift), checked = set.marginSplit == MarginSplit.CEIL_FIRST,
+            detail = stringResource(R.string.picture_shift_detail),
+        ) { on -> change { it.copy(marginSplit = if (on) MarginSplit.CEIL_FIRST else null) } }
+    }
+    if (sizes.isNotEmpty() || offer.hasOddMargin) Body(stringResource(R.string.picture_next_time), muted = true)
 }

@@ -533,7 +533,7 @@ class CarProjectionService : Service() {
 
             is LinkState.Reconnecting -> getString(R.string.car_status_reconnecting)
             is LinkState.Stopping -> getString(R.string.car_status_stopping)
-            // What happened, in words; the code is for the app's connection details, not the notification.
+            // What happened, in words; the code is for the app's report, not the notification.
             is LinkState.Ended -> host?.state?.value?.explanation?.sentence ?: link.diagnosis.sentence
         }
         val b = NotificationCompat.Builder(this, CHANNEL_ID)

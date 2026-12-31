@@ -187,14 +187,16 @@ under a bar with Back and, on the phone, Open on phone.
 The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts and the look are shared, but a car keeps
 its own day or night until you choose on the phone again.
 
-- **A car opens as you left it.** A layout chosen for it comes first, once per session. A new car starts with those of the phone's sets that have room on its display.
+- **A car opens as you left it.** A new car starts with those of the phone's sets that have room on its display.
 - **Answer where you were asked.** A page or notice belongs to the display it was opened on.
 - **The assistant changes the display Talk was opened on**, and no other. An automation runs on the car's display while one is connected, else on the phone's.
 - **An app is live on one display at a time**, on the car's while there is one. The phone's window says where it is.
-- **A layout must fit its own display.** If it gets too small for a car that connected before, Home says so once and still makes the change.
+- **A layout must fit its own display,** and no other.
 
-While a car display runs, Home on the phone becomes a page about the car (`CarCompanion`). Its preview never shows content or says which app is in a window. Stop stays below the
-scrolling part. Never put Connect where Stop was.
+While a car display runs, Home on the phone becomes a page about the car (`CarCompanion`): how the connection is, Stop, Settings and the phone's own dashboard. The phone is away in the car, so nothing is arranged there. Stop
+stays below the scrolling part. Never put Connect where Stop was.
+
+**The Car display page** has the connection first, then the certificate, one row per car and the recent connections. What only helps when something is wrong with a car is folded under **Troubleshooting** at the end of its row.
 
 **Units** are one setting: Automatic from the phone's region, Metric, US or UK. Speeds are whole numbers and everything else has at most one decimal. A rule made in miles is read back
 in miles.

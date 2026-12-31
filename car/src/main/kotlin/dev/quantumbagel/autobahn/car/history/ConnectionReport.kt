@@ -12,7 +12,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * The text a person copies or shares about their connections. It is put together only from [ConnectionRecord]'s typed
+ * What the report a person copies or shares says about their connections. It is put together only from [ConnectionRecord]'s typed
  * fields, line by line below, so what is not written here cannot get out: no names, addresses, serial numbers, network
  * data, certificate contents, places or app content. The one text of the car's, its make, model and year, needs
  * `includeCar`. English on purpose: it is for whoever helps, and matches the code.
@@ -20,21 +20,6 @@ import java.time.format.DateTimeFormatter
 object ConnectionReport {
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-    fun text(
-        records: List<ConnectionRecord>, includeCar: Boolean, appVersion: String, androidApi: Int,
-        zone: ZoneId = ZoneId.systemDefault(),
-    ): String = lines(records, includeCar, appVersion, androidApi, zone).joinToString("\n", postfix = "\n")
-
-    fun lines(
-        records: List<ConnectionRecord>, includeCar: Boolean, appVersion: String, androidApi: Int,
-        zone: ZoneId = ZoneId.systemDefault(),
-    ): List<String> = buildList {
-        add("Autobahn connection report")
-        add("App ${appVersion.filter { it.isLetterOrDigit() || it in ".-+" }}, Android API $androidApi")
-        addAll(attempts(records, includeCar, zone))
-    }
-
-    /** Only the attempts, for a report that says more than this one. */
     fun attempts(records: List<ConnectionRecord>, includeCar: Boolean, zone: ZoneId = ZoneId.systemDefault()): List<String> = buildList {
         records.forEachIndexed { i, r ->
             add("")

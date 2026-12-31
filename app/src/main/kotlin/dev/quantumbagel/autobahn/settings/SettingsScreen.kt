@@ -382,7 +382,7 @@ private fun PageFor(
         }
 
         SettingsPage.CAR_SCREEN -> scrolling {
-            CarScreenContent(container, ui, palette) { onOpen(SettingsPage.APP_WINDOWS) }
+            CarScreenContent(container) { onOpen(SettingsPage.APP_WINDOWS) }
             MusicSettings(container.musicPreferences)
             val context = LocalContext.current
             ParkingSettings(container.parking, container.locationAccess) { SetupDevice(context).appInfo() }

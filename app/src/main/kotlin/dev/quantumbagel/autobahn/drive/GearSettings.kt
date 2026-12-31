@@ -88,4 +88,7 @@ class GearSettings(private val monitor: DrivingMonitor) {
         monitor.refresh()
         return done
     }
+
+    /** Everything about the car goes: what was learned and what was chosen. */
+    fun forgetCar(carKey: String): Boolean = monitor.gearDelivery.forgetCar(carKey)
 }

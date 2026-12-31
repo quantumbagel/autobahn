@@ -38,8 +38,7 @@ class KnownCars internal constructor(private val store: Store, private val now: 
     @Synchronized
     fun remember(address: String, name: String) {
         load()
-        val clean = name.filterNot(Char::isISOControl).trim().take(MAX_NAME)
-        store.write(address, "${now()}|$clean")
+        store.write(address, "${now()}|${clean(name)}")
         _cars.value.filter { it.address != address }.drop(LIMIT - 1).forEach { store.write(it.address, null) }
         load()
     }
@@ -49,6 +48,16 @@ class KnownCars internal constructor(private val store: Store, private val now: 
         store.write(address, null)
         load()
     }
+
+    /** Every car called [name]. Two of a kind differ in nothing else that people see. */
+    @Synchronized
+    fun forgetNamed(name: String) {
+        load()
+        _cars.value.filter { it.name == clean(name) }.forEach { store.write(it.address, null) }
+        load()
+    }
+
+    private fun clean(name: String) = name.filterNot(Char::isISOControl).trim().take(MAX_NAME)
 
     private fun decode(address: String, value: String): KnownCar? {
         val at = value.substringBefore('|', "").toLongOrNull() ?: return null

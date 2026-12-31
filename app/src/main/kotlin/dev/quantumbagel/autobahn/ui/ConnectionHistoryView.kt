@@ -48,7 +48,6 @@ import dev.quantumbagel.autobahn.app.HealthFacts
 import dev.quantumbagel.autobahn.app.HealthReport
 import dev.quantumbagel.autobahn.car.history.ConnectionHistory
 import dev.quantumbagel.autobahn.car.history.ConnectionRecord
-import dev.quantumbagel.autobahn.car.history.ConnectionReport
 import dev.quantumbagel.autobahn.car.history.Transport
 import dev.quantumbagel.autobahn.car.output.OutputProblem
 import dev.quantumbagel.autobahn.car.service.Phase
@@ -80,26 +79,29 @@ internal fun setupOutcome(r: ConnectionRecord): Int? {
 }
 
 /**
- * The latest attempts to connect. One can be copied or shared by itself, all of them as part of the one report about
- * Autobahn ([healthReport]), each after seeing exactly what goes out.
+ * The latest attempts to connect, behind one row once there was one. They are shared as part of the one report about
+ * Autobahn ([healthReport]), after seeing exactly what goes out.
  */
 @Composable
-internal fun ConnectionHistorySection(container: AppContainer) {
+internal fun RecentConnections(container: AppContainer) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val history = remember(context) { ConnectionHistory.of(context) }
     LaunchedEffect(history) { withContext(Dispatchers.IO) { history.load() } }
     val records by history.records.collectAsState()
+    if (records.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    FoldRow(stringResource(R.string.history_title), open, { open = it }, icon = R.drawable.ic_cable)
+    if (open) Folded { Connections(container, history, records) }
+}
+
+@Composable
+private fun Connections(container: AppContainer, history: ConnectionHistory, records: List<ConnectionRecord>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var all by rememberSaveable { mutableStateOf(false) }
-    var one by remember { mutableStateOf<ConnectionRecord?>(null) }
     var report by remember { mutableStateOf(false) }
     val facts = rememberHealthFacts(container)
 
-    SectionTitle(stringResource(R.string.history_title))
-    if (records.isEmpty()) {
-        Body(stringResource(R.string.history_empty), muted = true)
-        return
-    }
     (if (all) records else records.take(SHORT_LIST)).forEach { r ->
         ListRow(
             title = stringResource(
@@ -111,7 +113,6 @@ internal fun ConnectionHistorySection(container: AppContainer) {
             ),
             detail = outcome(r),
             icon = if (r.transport == Transport.USB) R.drawable.ic_cable else R.drawable.ic_car,
-            onClick = { one = r },
         )
     }
     if (!all && records.size > SHORT_LIST) {
@@ -122,11 +123,6 @@ internal fun ConnectionHistorySection(container: AppContainer) {
         stringResource(R.string.history_clear), { scope.launch(Dispatchers.IO) { history.clear() } }, Modifier.fillMaxWidth(),
         icon = R.drawable.ic_trash,
     )
-    one?.let { r ->
-        ReportPreview(mayNameCar = r.car != null, onClose = { one = null }) { includeCar ->
-            ConnectionReport.lines(listOf(r), includeCar, appVersion(context), Build.VERSION.SDK_INT)
-        }
-    }
     if (report && facts != null) {
         ReportPreview(mayNameCar = records.any { it.car != null }, onClose = { report = false }) { includeCar ->
             healthReport(context, facts, records, includeCar)

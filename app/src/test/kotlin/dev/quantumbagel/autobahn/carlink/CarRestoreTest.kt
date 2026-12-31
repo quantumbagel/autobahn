@@ -209,15 +209,14 @@ class CarRestoreTest {
     }
 
     @Test
-    fun theLayoutChosenForTheCarComesFirstOncePerSessionAndThePhoneStaysAsItWas() = runTest {
+    fun whatWasPickedStaysAfterADropAndOnTheNextDriveAndThePhoneStaysAsItWas() = runTest {
         val r = rig()
-        r.store.put(key, CarPreference(lastScreen = "Apps", defaultScreen = "Work"))
         r.f.send(EditIntent.SwitchTo("Apps"))
         runCurrent()
         val phone = r.f.state.document!!
         r.connect(acme)
-        assertEquals("Work", r.f.onCar.document!!.activeScreen)
-        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.SwitchTo("Apps")))
+        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.SwitchTo("Work")))
         runCurrent()
 
         // The link drops and comes back: the same session goes on with what was picked.
@@ -227,9 +226,8 @@ class CarRestoreTest {
         r.projection.value = r.projection.value.copy(link = LinkState.Streaming(true), generation = 2)
         r.coordinator.onCarProfile(DisplayProfiles.WIDE_CAR)
         runCurrent()
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals("Work", r.f.onCar.document!!.activeScreen)
 
-        // The next drive opens with the chosen one again.
         r.release()
         assertNull(r.f.onCar.document)
         r.connectAgain(acme)
@@ -238,7 +236,7 @@ class CarRestoreTest {
     }
 
     @Test
-    fun withoutAChoiceTheCarIsAsItWasLeftAlsoWithChangesNobodySaved() = runTest {
+    fun theCarIsAsItWasLeftAlsoWithChangesNobodySaved() = runTest {
         val r = rig()
         r.connect(acme)
         r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.ChooseContent(PaneId("p1"), PaneContent.Tile("clock"))))

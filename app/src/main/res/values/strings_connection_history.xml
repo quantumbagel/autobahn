@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The last attempts to connect to a car, under Connection details. -->
+<!-- The last attempts to connect to a car, and the report. -->
 <resources>
     <string name="history_title">Recent connections</string>
-    <string name="history_empty">None yet.</string>
     <string name="history_usb">%1$s, USB</string>
     <string name="history_wireless">%1$s, wireless</string>
     <string name="history_ended">Lasted %1$s. %2$s</string>
@@ -19,5 +18,5 @@
     <string name="history_share">Share</string>
     <string name="history_copied">Copied.</string>
     <string name="history_no_app">No app on this phone can receive it. Copy it instead.</string>
-    <string name="history_too_long">This is too long to copy or share. Open one connection and try again.</string>
+    <string name="history_too_long">This is too long to copy or share. Clear this list, connect once more and try again.</string>
 </resources>

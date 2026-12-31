@@ -65,9 +65,7 @@ import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.car.service.CarAudioFormats
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarCoordinator
-import dev.quantumbagel.autobahn.carlink.CarDefaultScreens
 import dev.quantumbagel.autobahn.carlink.CarKeyIntents
-import dev.quantumbagel.autobahn.carlink.CarLabel
 import dev.quantumbagel.autobahn.carlink.CarLinkBridge
 import dev.quantumbagel.autobahn.carlink.CarLinkListener
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
@@ -696,7 +694,7 @@ class AppContainer(
     /** What this build can show, live; the edit pipeline and the automations' hosting choice both ask it. */
     val capability: AppCapabilityCheck = AppCapabilityCheck(installed, messages, appWindowsHosting::on)
 
-    /** The displays of the cars that have connected, to say when a layout gets too small for one. Read on first use, on the editor's worker. */
+    /** The cars that have connected. Read on first use, off the main thread. */
     val carDisplays: CarDisplays = CarDisplays {
         SharedPreferencesCarDisplayStore(
             context.getSharedPreferences(SharedPreferencesCarDisplayStore.FILE, Context.MODE_PRIVATE),
@@ -836,7 +834,7 @@ class AppContainer(
     }
 
     /**
-     * What is remembered per car (screen, default screen, theme mode). Building it opens nothing: the preferences file
+     * What is remembered per car (screen, theme mode). Building it opens nothing: the preferences file
      * is opened by the first read, on the worker that reads it (the car link), never on Main at start.
      */
     val carPreferences: CarPreferences = CarPreferences(

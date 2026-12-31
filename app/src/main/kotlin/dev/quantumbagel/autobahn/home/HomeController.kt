@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.edit.DisplayScreens
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
-import dev.quantumbagel.autobahn.core.edit.Stage
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
@@ -84,8 +83,7 @@ import kotlinx.coroutines.launch
  * requests against the device's one [monitor] and preference.
  *
  * **Two displays.** The phone and the connected car have a current layout each ([DisplayScreens]), and a sheet, edit mode
- * and notice each. An intent is about the display it came from ([OnDisplay] for the car's). Two things on the phone are
- * about the car's layout all the same: edit mode while it arranges for the connected car, and [ForCar].
+ * and notice each. An intent is about the display it came from ([OnDisplay] for the car's).
  *
  * Startup order ([start]): read the saved screens from [openStore] and publish them, then start
  * [optionalServices]. Nothing optional, no vehicle data and no provider is on that path.
@@ -308,7 +306,7 @@ class HomeController(
 
     /**
      * Opens the layout of the car that connected, or goes on with it after a dropped link or a change of size. The phone's
-     * is not touched. A car that never had a layout of its own starts with the saved one it is to open with, else with the
+     * is not touched. A car that never had a layout of its own starts with the saved one it showed last, else with the
      * phone's where that fits its display.
      */
     private fun openCar(to: CarScreenIntent.Connected) {
@@ -423,7 +421,6 @@ class HomeController(
                 // A display change or another wrapper inside would leak past the restore, so those are refused.
                 val inner = intent.intent
                 if (inner is OnDisplay || inner is ShellIntent.ProfileChanged) return
-                if (inner is ForCar) return
                 // Without its layout the car display draws nothing that could be touched.
                 val shown = car ?: return
                 fromCar = true
@@ -432,11 +429,6 @@ class HomeController(
                 } finally {
                     fromCar = false
                 }
-            }
-
-            is ForCar -> {
-                val shown = car ?: return declined(CAR_GONE)
-                withDisplay(shown.display) { handle(shown.editor, intent.edit) }
             }
 
             is CarScreenIntent.Connected -> openCar(intent)
@@ -537,14 +529,6 @@ class HomeController(
 
             is SurfaceIntent.RailTapped -> railTapped(editor, intent.item)
             is SurfaceIntent.PaneTapped -> paneTapped(editor, intent)
-            is SystemEdit -> {
-                val r = edit(editor, intent.edit, success = null, subject(intent.edit), source = EditSource.SYSTEM, announceRejection = false)
-                // Nobody asked for this switch just now, so without a word the car would simply show another layout.
-                if (r is EditResult.Rejected && intent.edit is EditIntent.SwitchTo && r.stage != Stage.DRIVING) {
-                    notice(Notice(nextId(), NoticeKind.SWITCH_REFUSED, subject(intent.edit), r.reason))
-                }
-                intent.onResult?.invoke(r)
-            }
 
             is EditIntent -> {
                 // The other display may have taken the name since the last frame.
@@ -713,17 +697,15 @@ class HomeController(
         intent: EditIntent,
         success: NoticeKind?,
         subject: String? = null,
-        source: EditSource = EditSource.TOUCH,
-        announceRejection: Boolean = true,
     ): EditResult {
         val car = carKeyOf(editor)
         val before = editor.live
-        val result = screens.submit(car, translator.request(intent, before.revision, source))
+        val result = screens.submit(car, translator.request(intent, before.revision, EditSource.TOUCH))
         if (result is EditResult.Committed) {
             edited(editor, before, intent is ArrangeIntent && intent !is EditIntent.TakeBack && intent !is EditIntent.VisitSet)
         }
         when (result) {
-            is EditResult.Rejected -> if (announceRejection) {
+            is EditResult.Rejected -> {
                 // A repeated reason is said once (the same kind with the same sentence).
                 val n = RejectionPresenter.present(nextId(), result)
                 val last = here.value.notice
@@ -740,8 +722,6 @@ class HomeController(
                 if (success != null) notice(
                     Notice(
                         nextId(), success, subject, offerUndo = success.undoable && screens.undoAvailable(car),
-                        // Said on the phone about the car's layout, Undo is about that layout too.
-                        undo = if (car != null && !fromCar) ForCar(EditIntent.Undo) else EditIntent.Undo,
                         revision = editor.live.revision,
                     ),
                 )
@@ -922,7 +902,6 @@ class HomeController(
         const val UNDO_MILLIS: Long = 8_000
 
         // Whole sentences, as `:core` and `:vehicle` word theirs.
-        internal const val CAR_GONE = "Your car display isn't connected."
         internal const val UNLOCK_PHONE = "Unlock your phone to open this app here."
         internal const val APP_WINDOWS_OFF = "App windows is off. Start it on your phone."
     }

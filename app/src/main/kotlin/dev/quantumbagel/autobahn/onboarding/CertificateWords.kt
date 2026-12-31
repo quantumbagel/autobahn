@@ -10,6 +10,10 @@ import dev.quantumbagel.autobahn.car.identity.RemoveOutcome
 import dev.quantumbagel.autobahn.car.identity.UnreadableReason
 import dev.quantumbagel.autobahn.link.secure.IdentityProblem
 import dev.quantumbagel.autobahn.link.secure.KeyFile
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * The certificate's state and any next step or warning. [detailPlural] (with [count]) is used instead of [detail] where
@@ -27,8 +31,8 @@ data class CertificateLine(
 data class CertificateNote(val ok: Boolean, @StringRes val text: Int)
 
 /**
- * Plain words for `:car`'s typed certificate results. `:car` and `:link` keep their own detailed sentences for logs
- * and the Details area; these are what a person reads.
+ * Plain words for `:car`'s typed certificate results. `:car` and `:link` keep their own detailed sentences for logs;
+ * these are what a person reads.
  */
 object CertificateWords {
     fun line(status: IdentityStatus): CertificateLine = when (status) {
@@ -54,6 +58,16 @@ object CertificateWords {
             CertificateLine(R.string.identity_not_yet_valid, R.string.certificate_not_yet_valid_detail, false)
 
         is IdentityStatus.Unreadable -> CertificateLine(R.string.identity_unreadable, unreadable(status.reason), false)
+    }
+
+    /** The day a certificate that works, or did, ends; null where there is something else to say first. */
+    fun validUntil(status: IdentityStatus, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String? {
+        val stored = when (status) {
+            is IdentityStatus.Ready -> status.metadata
+            is IdentityStatus.Expired -> status.metadata
+            else -> return null
+        }
+        return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(zone).format(stored.notAfter)
     }
 
     fun imported(outcome: ImportOutcome): CertificateNote = when (outcome) {

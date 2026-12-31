@@ -51,7 +51,7 @@ enum class Leave {
     /** Everything, from the moment it is connected. */
     YES,
 
-    /** The same, from the first time the phone is unlocked after it connected. */
+    /** The same, from the first time the phone is unlocked after it connected: nothing proves yet that it is this car. */
     EACH_TIME,
 
     /** Its apps stop with the lock. */
@@ -65,8 +65,6 @@ enum class Leave {
 data class CarRule(
     val id: String,
     val allowed: Boolean,
-    /** Stricter: the phone has to be unlocked once each time this car connects. */
-    val eachTime: Boolean = false,
     val paired: String? = null,
     val key: String? = null,
     val name: String? = null,
@@ -125,7 +123,7 @@ class CarsWhileLocked(
     }
 
     /** The answer for [mark]'s car. Of several that fit, the strictest. */
-    fun ruleFor(mark: CarMark): CarRule? = rulesFor(mark).minWithOrNull(compareBy({ it.allowed }, { !it.eachTime }))
+    fun ruleFor(mark: CarMark): CarRule? = rulesFor(mark).minByOrNull { it.allowed }
 
     /** What [mark]'s car may do now. Null while nothing is loaded. */
     fun leaveFor(mark: CarMark): Leave? {
@@ -136,7 +134,7 @@ class CarsWhileLocked(
             rule == null -> Leave.ASK
             !rule.allowed -> Leave.NO
             // The other half of what a wireless car is known by isn't remembered yet: see [phoneOpened].
-            rule.eachTime || !mark.certified || (mark.paired != null && rule.paired == null) -> Leave.EACH_TIME
+            !mark.certified || (mark.paired != null && rule.paired == null) -> Leave.EACH_TIME
             else -> Leave.YES
         }
     }
@@ -161,13 +159,21 @@ class CarsWhileLocked(
     @Synchronized
     fun answer(mark: CarMark, allowed: Boolean) {
         load()
-        put(CarRule(mark.id ?: return, allowed, false, mark.paired, mark.key, mark.name))
+        put(CarRule(mark.id ?: return, allowed, mark.paired, mark.key, mark.name))
     }
 
     /** A switch of a car that is on the list. */
     @Synchronized
     fun change(rule: CarRule) {
         if (known.value?.rules?.any { it.entry == rule.entry } == true) put(rule, at = rule.lastUsedAt)
+    }
+
+    /** The cars called [key] are asked about again. Null: all that gave no name, since nothing tells which of them it was. */
+    @Synchronized
+    fun forget(key: String?) {
+        load()
+        val (gone, rules) = known.value!!.rules.partition { it.key == key }
+        if (gone.isNotEmpty()) write(gone.associate { it.entry to null }, Known(rules))
     }
 
     private fun put(rule: CarRule, was: CarRule? = null, at: Long = now()) {
@@ -191,13 +197,13 @@ class CarsWhileLocked(
     }
 
     private fun encode(r: CarRule) =
-        listOf(r.lastUsedAt, r.allowed, r.eachTime, r.paired.orEmpty(), r.name.orEmpty().replace(SPLIT, ' ').take(MAX_NAME), r.key.orEmpty()).joinToString("$SPLIT")
+        listOf(r.lastUsedAt, r.allowed, r.paired.orEmpty(), r.name.orEmpty().replace(SPLIT, ' ').take(MAX_NAME), r.key.orEmpty()).joinToString("$SPLIT")
 
     private fun decode(entry: String, text: String): CarRule? {
-        val p = text.split(SPLIT, limit = 6).takeIf { it.size == 6 } ?: return null
+        val p = text.split(SPLIT, limit = 5).takeIf { it.size == 5 } ?: return null
         return CarRule(
-            entry.substringBefore('+'), allowed = p[1].toBooleanStrictOrNull() ?: return null, eachTime = p[2].toBooleanStrictOrNull() ?: return null,
-            paired = p[3].ifEmpty { null }, key = p[5].ifEmpty { null }, name = p[4].ifEmpty { null }, lastUsedAt = p[0].toLongOrNull() ?: return null,
+            entry.substringBefore('+'), allowed = p[1].toBooleanStrictOrNull() ?: return null,
+            paired = p[2].ifEmpty { null }, key = p[4].ifEmpty { null }, name = p[3].ifEmpty { null }, lastUsedAt = p[0].toLongOrNull() ?: return null,
         )
     }
 

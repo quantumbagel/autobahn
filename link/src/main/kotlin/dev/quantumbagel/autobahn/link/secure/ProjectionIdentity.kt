@@ -111,9 +111,6 @@ class ProjectionIdentity internal constructor(
 
     internal fun chain(): List<X509Certificate> = chainCopy
 
-    /** The device certificate alone, as PEM: what a receiver is given to accept it. It holds no secret. */
-    fun certificatePem(): ByteArray = Pem.encode(Pem.LABEL_CERTIFICATE, chainCopy.first().encoded)
-
     internal fun privateKey(): PrivateKey = key ?: throw IllegalStateException("this identity was destroyed")
 
     /** Drops the private key. Afterwards a session cannot start with this identity. Idempotent. */

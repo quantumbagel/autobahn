@@ -52,7 +52,7 @@ data class PreflightFacts(
  * One finding: a code of the L01-L03 family when something stands in the way (null: nothing wrong), a few words saying
  * what it is, and one or two sentences with what to do (blank when the title says it all). [known] is false when
  * Autobahn could not look (the finding then says so, and is neither a problem nor an all-clear). The code is kept
- * apart from the words: the app shows it only under its connection details.
+ * apart from the words: the app shows it only among a car's technical details.
  */
 data class PreflightLine(val code: String?, val title: String, val sentence: String, val known: Boolean = true) {
     /** Something stands in the way of a connection, and the sentence says what to do. */

@@ -137,15 +137,6 @@ class IdentityVault(
         return import(IdentityMaterial.Pem(made.certificatePem, made.privateKeyPem), madeHere = true)
     }
 
-    /** The stored device certificate as PEM, without its key, to give to a receiver; null when none can be read. */
-    fun publicCertificate(): ByteArray? = (loadForSession() as? IdentityLookup.Ok)?.identity?.let {
-        try {
-            it.certificatePem()
-        } finally {
-            it.destroy()
-        }
-    }
-
     @Synchronized
     private fun import(material: IdentityMaterial, madeHere: Boolean): ImportOutcome {
         try {

@@ -183,8 +183,7 @@ like a different one. The text identifies the car: nothing in `:car` logs it, an
 
 `IdentityDocuments` reads a PKCS#12 file or a PEM certificate and key (256 KiB cap). `vault.import()` validates first, then seals with AES-256-GCM (Keystore key,
 non-exportable) into `noBackupFilesDir/car-identity/`, atomically replacing any old identity. All input arrays are wiped. `vault.status` exposes only metadata.
-`vault.remove()` deletes file and key and verifies both. `vault.create()` makes a self-signed certificate (`:link`'s `SelfMadeIdentity`), and
-`vault.publicCertificate()` gives the certificate as PEM, never the key.
+`vault.remove()` deletes file and key and verifies both. `vault.create()` makes a self-signed certificate (`:link`'s `SelfMadeIdentity`).
 
 **Tradeoff:** the key needs no user authentication or unlocked device, because the USB link must start while the phone is locked. Anyone running code as this app can use
 the key, but not extract it. Each session re-imports and validates the identity, and destroys it when it ends. No identity is ever bundled or downloaded.

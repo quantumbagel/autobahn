@@ -11,12 +11,10 @@
     <string name="window_not_installed">%1$s isn\'t installed</string>
     <string name="window_install">Install</string>
     <string name="window_no_store">No app store found to install %1$s.</string>
-    <string name="notice_switch_refused">Couldn\'t open %1$s. %2$s</string>
 
     <!-- What the car reports, by name. -->
     <string name="signal_speed">Speed</string>
     <string name="signal_gear">Gear</string>
-    <string name="value_unknown">Unknown</string>
     <string name="trip_distance">Trip</string>
     <string name="trip_odometer">Odometer</string>
     <string name="signal_parking_brake">Parking brake</string>
@@ -37,9 +35,4 @@
     <string name="units_us_detail">mph, miles, °F</string>
     <string name="units_uk">UK</string>
     <string name="units_uk_detail">mph, miles, °C</string>
-
-    <string name="known_displays">Cars that have connected</string>
-    <string name="known_displays_detail">Autobahn warns you when a layout gets too small for one of these cars. Removing a car also deletes its own layout.</string>
-    <string name="known_displays_size">%1$s × %2$s dp</string>
-    <string name="known_displays_forget">Remove %1$s</string>
 </resources>

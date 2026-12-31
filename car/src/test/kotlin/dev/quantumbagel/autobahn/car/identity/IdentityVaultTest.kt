@@ -132,17 +132,6 @@ class IdentityVaultTest {
     }
 
     @Test
-    fun onlyThePublicCertificateCanBeExported() {
-        val v = vault()
-        assertNull(v.publicCertificate())
-        v.create()
-        val text = String(v.publicCertificate()!!)
-        val blocks = dev.quantumbagel.autobahn.link.secure.Pem.decode(text.toByteArray())
-        assertEquals(listOf("CERTIFICATE"), blocks.map { it.label })
-        assertEquals(okFingerprint(v), IdentityImporter.fingerprint(IdentityImporter.parseCertificate(blocks.single().der)))
-    }
-
-    @Test
     fun aVaultWrittenBeforeThereWasAChoiceIsAnImportedOne() {
         val v = vault()
         v.import(pem(generate()))

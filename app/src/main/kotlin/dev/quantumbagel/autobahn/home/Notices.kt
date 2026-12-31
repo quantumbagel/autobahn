@@ -25,9 +25,6 @@ enum class NoticeKind(val undoable: Boolean = false) {
     SAVED_AS(undoable = true),
     SWITCHED(undoable = true),
 
-    /** A car's own layout could not be opened on connecting; the detail is the reason. */
-    SWITCH_REFUSED,
-
     RESET(undoable = true),
 
     /** A saved screen got a new name (not an undo step in `:core`). */
@@ -63,8 +60,6 @@ data class Notice(
     val subject: String? = null,
     val detail: String? = null,
     val offerUndo: Boolean = false,
-    /** What the notice's Undo does. */
-    val undo: HomeIntent = EditIntent.Undo,
     /** The layout's revision after the change this is about; null when it is about something else. */
     val revision: Long? = null,
 )

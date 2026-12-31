@@ -8,12 +8,6 @@ import dev.quantumbagel.autobahn.car.service.ProjectionState
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.carlink.CarScreenPresenter
-import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
-import dev.quantumbagel.autobahn.core.screen.NamedScreen
-import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLayout
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 
@@ -21,9 +15,6 @@ import dev.quantumbagel.autobahn.link.state.LinkState
 internal enum class CompanionLink { NONE, CONNECTING, WAITING, CONNECTED, RECONNECTING, STOPPING }
 
 internal enum class CompanionTransport { USB, WIRELESS, SIMULATED }
-
-/** The controls that are not always on the companion. Settings and Phone dashboard are. */
-internal enum class CompanionAction { SWITCH_LAYOUT, FIND_CAR, STOP }
 
 /** [wirelessActive]: wireless setup owns the connection before the projection itself has a live link. */
 internal fun companionLink(phase: Phase, wirelessActive: Boolean): CompanionLink = when (phase) {
@@ -33,24 +24,6 @@ internal fun companionLink(phase: Phase, wirelessActive: Boolean): CompanionLink
     Phase.PROJECTING -> CompanionLink.CONNECTED
     Phase.RECONNECTING -> CompanionLink.RECONNECTING
     Phase.STOPPING -> CompanionLink.STOPPING
-}
-
-/**
- * What the page offers. [hasLayout]: the car's picture and the saved screens are both known. Edit layout is there also while
- * the car display edits: the tap then says so. [stoppable] is false only for a simulated session nobody gave a way to stop:
- * a Stop that does nothing is worse than none.
- */
-internal fun companionActions(
-    link: CompanionLink,
-    hasLayout: Boolean,
-    carMode: Boolean,
-    stoppable: Boolean,
-): Set<CompanionAction> = buildSet {
-    if (link != CompanionLink.NONE && stoppable) add(CompanionAction.STOP)
-    if (hasLayout && (link == CompanionLink.CONNECTED || link == CompanionLink.WAITING)) {
-        add(CompanionAction.SWITCH_LAYOUT)
-    }
-    if (link == CompanionLink.NONE && carMode) add(CompanionAction.FIND_CAR)
 }
 
 /** The parts of [ProjectionState] the page shows. The full state changes four times a second while projecting. */
@@ -145,49 +118,3 @@ internal fun companionWords(
     phase == Phase.ASKING_PERMISSION -> CompanionWords(R.string.car_companion_allow, R.string.car_companion_allow_wait)
     else -> CompanionWords(companionStatus(link, phase, transport))
 }
-
-/**
- * One window of a preview, as fractions of the window area. It cannot say which app it is.
- */
-internal data class WindowShape(
-    val x: Float,
-    val y: Float,
-    val width: Float,
-    val height: Float,
-    val empty: Boolean,
-)
-
-/** Where the windows are on one display, without the rail: rectangles only, never content, names or pictures. */
-internal data class LayoutGeometry(val ratio: Float, val windows: List<WindowShape>)
-
-/** Null when the display has no room for windows. */
-internal fun SolvedLayout.geometry(): LayoutGeometry? {
-    val area = contentDp
-    if (area.width <= 0.0 || area.height <= 0.0) return null
-    return LayoutGeometry(
-        ratio = (area.width / area.height).toFloat(),
-        windows = panes.map { pane ->
-            val b = pane.boundsDp
-            WindowShape(
-                x = ((b.x - area.x) / area.width).toFloat(),
-                y = ((b.y - area.y) / area.height).toFloat(),
-                width = (b.width / area.width).toFloat(),
-                height = (b.height / area.height).toFloat(),
-                empty = pane.content == PaneContent.Empty,
-            )
-        },
-    )
-}
-
-/**
- * The layouts to choose from, in their saved order so a choice does not move when it is picked. A live layout that is
- * not a saved one comes first, without a name.
- */
-internal fun companionLayouts(document: ScreenDocument, saved: List<NamedScreen>): List<SavedChoice> {
-    val active = document.activeScreen?.let { name -> saved.firstOrNull { ScreenNames.same(it.name, name) } }
-    val rows = saved.map { SavedChoice(it.name, if (it == active) document.layout else it.layout, it == active) }
-    return if (active == null) listOf(SavedChoice(null, document.layout, true)) + rows else rows
-}
-
-/** [name] is null for what is on screen without having been saved. [current]: it is on screen. */
-internal data class SavedChoice(val name: String?, val layout: ScreenLayout, val current: Boolean)

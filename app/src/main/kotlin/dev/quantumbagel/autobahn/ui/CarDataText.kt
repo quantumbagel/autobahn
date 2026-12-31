@@ -8,7 +8,7 @@ import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.vehicle.policy.GearHoldCode
 
 /**
- * One [CarDataLine] in plain words, for the Car page. `:vehicle`'s full sentences stay there under Connection details.
+ * One [CarDataLine] in plain words, for the Car page. `:vehicle`'s full sentences stay among a car's technical details.
  */
 @Composable
 fun carDataText(line: CarDataLine): String = when (line) {
@@ -30,7 +30,7 @@ fun ageText(ms: Long): String = when {
     else -> stringResource(R.string.age_hours, (ms / 3_600_000).toInt())
 }
 
-/** Why Park is or is not being kept, in a few words; `:vehicle`'s full sentence is under Connection details. */
+/** Why Park is or is not being kept, in a few words; `:vehicle`'s full sentence is among the technical details. */
 internal fun holdText(code: GearHoldCode): Int = when (code) {
     GearHoldCode.FRESH -> R.string.gear_hold_fresh
     GearHoldCode.HELD -> R.string.gear_hold_held

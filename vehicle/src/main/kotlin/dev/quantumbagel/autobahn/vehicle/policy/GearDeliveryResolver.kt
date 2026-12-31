@@ -272,6 +272,9 @@ class GearDeliveryResolver(
             store.read(carKey).copy(learned = null, because = null, contrary = 0, history = emptyList())
         )
 
+    /** Forgets everything about [carKey], also what the person chose. False when it could not be saved. */
+    fun forgetCar(carKey: String): Boolean = record(carKey).isDefault || store.write(carKey, CarGearRecord())
+
     /**
      * How [carKey] is treated now. [observed] is what the live gear stream has shown this session ([GearLearner]);
      * [explicit] is a setting from a profile (used when there is no per-car setting).

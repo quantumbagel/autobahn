@@ -250,28 +250,6 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun theCompanionPageChangesTheCarsLayoutAndItsUndoIsAboutThatOne() = runTest {
-        val f = home()
-        f.send(EditIntent.SaveAs("Work"), EditIntent.ChooseContent(p1, PaneContent.Empty), EditIntent.SaveAs("Bare"))
-        f.send(ForCar(EditIntent.SwitchTo("Work")))
-        runCurrent()
-        assertEquals(HomeController.CAR_GONE, f.state.notice!!.detail)
-
-        f.connectCar()
-        f.send(ForCar(EditIntent.SwitchTo("Work")))
-        runCurrent()
-        assertEquals("Work", f.onCar.document!!.activeScreen)
-        assertEquals("Bare", f.state.document!!.activeScreen)
-        val notice = f.state.notice!!
-        assertEquals("said where it was asked", NoticeKind.SWITCHED, notice.kind)
-        assertNull(f.onCar.notice)
-        f.send(notice.undo)
-        runCurrent()
-        assertEquals("Bare", f.onCar.document!!.activeScreen)
-        assertEquals("Bare", f.state.document!!.activeScreen)
-    }
-
-    @Test
     fun theThemeIsForBothAndACarsDayOrNightDoesNotReachThePhone() = runTest {
         val f = home()
         val theme = f.state.document!!.theme

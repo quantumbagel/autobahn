@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,10 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,14 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -58,8 +49,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.R
@@ -69,29 +58,19 @@ import dev.quantumbagel.autobahn.car.wireless.WirelessProblem
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
-import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.ForCar
-import dev.quantumbagel.autobahn.home.HomeIntent
-import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * The phone's Home while a car display runs: what the car shows, the layouts to switch between, and Stop. It is not a
- * second dashboard. The previews are the solver's rectangles for the car's own display, never its content. Without a car it
- * says why the last connection failed and offers the ways to connect.
+ * The phone's Home while a car display runs: how the connection is, Stop, and the ways to Settings and to the phone's own
+ * dashboard. Without a car it says why the last connection failed and offers the ways to connect.
  *
  * Stop is outside the scrolling part, and nothing else ever takes its place. Nothing here depends on whether the car is
  * moving.
- *
- * A wide, short window (a phone held sideways) has the preview on the left, sized to the room above Stop, and what can
- * be done with it on the right. Any other window has one column.
  *
  * Call it inside `AutobahnTheme` where [CarCompanionState.visible] is true. [onStopSimulated] ends a simulated session,
  * which `CarProjection` does not own; without it the page has no Stop for one.
@@ -99,7 +78,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun CarCompanion(
     container: AppContainer,
-    ui: HomeUiState,
     state: CarCompanionState,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -111,6 +89,7 @@ fun CarCompanion(
     val session by remember(projection) { derivedStateOf { companionSession(projection.value) } }
     val wireless by WirelessProjection.state.collectAsStateWithLifecycle()
     val status by container.car.state.collectAsStateWithLifecycle()
+    val cable by CarProjection.cableOffered.collectAsStateWithLifecycle()
 
     val transport = when {
         source.simulated -> CompanionTransport.SIMULATED
@@ -118,76 +97,16 @@ fun CarCompanion(
         else -> CompanionTransport.USB
     }
     val link = companionLink(session.phase, transport == CompanionTransport.WIRELESS)
-    val onCar by container.controller.carState.collectAsStateWithLifecycle()
-    // The page is about the car's layout.
-    val document = onCar.document
-    val profile = status.profile.takeIf { link != CompanionLink.NONE && link != CompanionLink.STOPPING && document != null }
-    val carMode = container.prefs.startChoice != StartChoice.THIS_DEVICE
-    val actions = companionActions(
-        link,
-        hasLayout = profile != null && document != null,
-        carMode = carMode,
-        stoppable = transport != CompanionTransport.SIMULATED || onStopSimulated != null,
-    )
-
+    // A Stop that does nothing is worse than none.
+    val stoppable = link != CompanionLink.NONE && (transport != CompanionTransport.SIMULATED || onStopSimulated != null)
     val stop = rememberStopCheck(link)
     val title = stringResource(R.string.car_companion_title)
-    val car = status.carName ?: stringResource(R.string.car_companion_your_car)
-    val shown = if (document == null || profile == null) null else Shown(
-        name = remember(document, ui.savedScreens) {
-            companionLayouts(document, ui.savedScreens).first { it.current }.name
-        },
-        geometry = remember(document, profile) { container.solver.solve(document, profile).geometry() },
-    )
-
-    val forCar: (HomeIntent) -> Unit = { container.controller.onIntent(if (it is EditIntent) ForCar(it) else it) }
-    val layoutWords: @Composable (Boolean) -> Unit = { short ->
-        if (shown != null) FigureWords(
-            shown.name ?: stringResource(R.string.car_companion_unsaved),
-            short,
-        )
-    }
-    val rows = if (profile != null && document != null && CompanionAction.SWITCH_LAYOUT in actions) {
-        remember(document, ui.savedScreens, profile) {
-            companionLayouts(document, ui.savedScreens).map { row ->
-                val alone = document.copy(layout = row.layout, fullscreen = null)
-                row to container.solver.solve(alone, profile).geometry()
-            }.takeIf { it.size > 1 }.orEmpty()
-        }
-    } else emptyList()
-    val choices: @Composable (Dp?) -> Unit = { cards ->
-        if (rows.isNotEmpty()) LayoutChoices(rows, cards) { name ->
-            forCar(EditIntent.SwitchTo(name))
-        }
-    }
     val words = companionWords(link, session.phase, transport, wireless)
-    val cable by CarProjection.cableOffered.collectAsStateWithLifecycle()
     val lines = listOfNotNull(words.step, R.string.car_touch_off.takeIf { session.touchOff }).map { stringResource(it) }
     val find: () -> Unit = {
         val idle = !container.carSources.value.state.value.link.isLive && !WirelessProjection.state.value.active
         // A start Android refuses comes back as the session's reason.
         if (idle && CarProjection.carModeAllowed()) CarProjection.lookForCar(context)
-    }
-    val notice: (@Composable () -> Unit)? = when {
-        link == CompanionLink.NONE ->
-            ({ NoCar(container, session, wireless, carMode, find.takeIf { CompanionAction.FIND_CAR in actions }) })
-
-        cable -> ({
-            Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                if (lines.isNotEmpty()) Notice(lines)
-                CableOffer()
-            }
-        })
-        lines.isNotEmpty() -> ({ Notice(lines) })
-        else -> null
-    }
-    val dashboard: @Composable () -> Unit = {
-        ListRow(
-            title = stringResource(R.string.car_companion_phone_dashboard),
-            icon = R.drawable.ic_phone,
-            onClick = { state.showDashboard() },
-            trailing = { OpensPage() },
-        )
     }
 
     BoxWithConstraints(
@@ -197,80 +116,46 @@ fun CarCompanion(
             .safeDrawingPadding()
             .semantics { paneTitle = title },
     ) {
-        val text = LocalDensity.current.fontScale
         // From the window alone, so Stop keeps its place and size while the session changes what is above it.
-        val wide = companionWide(maxWidth.value, maxHeight.value, text)
-        val short = wide || maxHeight < SHORT
-        val page = Modifier
-            .widthIn(max = if (wide) WIDE_PAGE else Dash.pageWidth)
-            .fillMaxWidth()
-            .padding(horizontal = MARGIN)
-        val contentWidth = (minOf(maxWidth, WIDE_PAGE) - MARGIN * 2).value
+        val short = maxHeight < SHORT
+        val page = Modifier.widthIn(max = Dash.pageWidth).fillMaxWidth().padding(horizontal = Dash.space6)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val viewport = maxHeight.value
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    page.padding(
+                        top = if (short) Dash.space3 else Dash.space6,
+                        bottom = if (short) Dash.space3 else Dash.space4,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(if (short) Dash.space3 else Dash.space6),
                 ) {
-                    Column(
-                        page.padding(
-                            top = if (short) SHORT_GAP else Dash.space6,
-                            bottom = if (short) SHORT_GAP else Dash.space4,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(if (short) SHORT_GAP else Dash.space6),
-                    ) {
-                        Header(
-                            title = status.carName.takeIf { link != CompanionLink.NONE } ?: title,
-                            status = stringResource(words.status),
-                            live = link == CompanionLink.CONNECTED,
-                            microphoneOpen = session.microphoneOpen,
-                            short = short,
-                            onOpenSettings = onOpenSettings,
-                        )
-                        val geometry = shown?.geometry
-                        val picture: @Composable (Dp) -> Unit = { height ->
-                            if (geometry != null) Figure(shown.name, car, geometry, height)
-                        }
-                        if (wide) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP)) {
-                                val plan = geometry?.let { widePlan(contentWidth, viewport, it.ratio, text) }
-                                if (plan != null) {
-                                    // A dp of slack: rounding to pixels must not make the height the tighter limit.
-                                    Box(Modifier.width(plan.previewWidth.dp)) { picture((plan.previewHeight + 1f).dp) }
-                                } else if (notice != null) {
-                                    Box(Modifier.weight(1f)) { notice() }
-                                }
-                                Column(
-                                    Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SHORT_GAP),
-                                ) {
-                                    val room = wideRoom(viewport, text)
-                                    val cards = geometry != null && plan != null && cardsFit(
-                                        room,
-                                        plan.sideWidth, geometry.ratio, rows.size, text,
-                                    )
-                                    layoutWords(true)
-                                    if (geometry != null) notice?.invoke()
-                                    choices(if (cards) WIDE_CARD_PICTURE.dp else null)
-                                    dashboard()
-                                }
-                            }
-                        } else {
-                            if (shown != null) Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                                // Without the height for both, the name and Edit come before the preview.
-                                if (short) layoutWords(true)
-                                picture((viewport * 0.8f).coerceIn(MIN_PREVIEW_HEIGHT, PREVIEW_HEIGHT).dp)
-                                if (!short) layoutWords(false)
-                            }
-                            choices(if (short) null else CARD_PICTURE)
-                            notice?.invoke()
-                            dashboard()
-                        }
+                    Header(
+                        title = status.carName.takeIf { link != CompanionLink.NONE } ?: title,
+                        status = stringResource(words.status),
+                        live = link == CompanionLink.CONNECTED,
+                        microphoneOpen = session.microphoneOpen,
+                        short = short,
+                        onOpenSettings = onOpenSettings,
+                    )
+                    if (link == CompanionLink.NONE) {
+                        NoCar(container, session, wireless, container.prefs.startChoice != StartChoice.THIS_DEVICE, find)
                     }
+                    if (lines.isNotEmpty()) Notice(lines)
+                    if (cable && link != CompanionLink.NONE) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) { CableOffer() }
+                    }
+                    ListRow(
+                        title = stringResource(R.string.car_companion_phone_dashboard),
+                        icon = R.drawable.ic_phone,
+                        onClick = { state.showDashboard() },
+                        trailing = { OpensPage() },
+                    )
                 }
             }
 
-            if (CompanionAction.STOP in actions) Dock(
+            if (stoppable) Dock(
                 page, short,
                 text = stringResource(
                     when {
@@ -292,77 +177,8 @@ fun CarCompanion(
     }
 }
 
-/** The layout on the car. No [name]: not a saved one. */
-private class Shown(val name: String?, val geometry: LayoutGeometry?)
-
-private val MARGIN = Dash.space6
-private val COLUMN_GAP = Dash.space6
-private val SHORT_GAP = Dash.space3
-
 /** Below this height the page gives up spacing before it gives up what is in sight. */
 private val SHORT = 480.dp
-
-/** The widest the two columns get, margins included. */
-private val WIDE_PAGE = 1280.dp
-private const val PREVIEW_HEIGHT = 320f
-private const val MIN_PREVIEW_WIDTH = 220f
-private const val MIN_PREVIEW_HEIGHT = 104f
-
-/** Edit beside the layout's name. With large text it goes below, so the column stops growing at [SIDE_TEXT]. */
-private const val MIN_SIDE = 300f
-private const val SIDE_TEXT = 1.4f
-
-/** From here on two layouts side by side have room for their names; the preview gets the rest. */
-private const val FULL_SIDE = 420f
-
-/** The preview's frame around the windows, both sides. */
-private val FRAME = Dash.space1.value * 2
-
-/** The most a layout's picture is high on its card, in one column and beside the preview. */
-private val CARD_PICTURE = 96.dp
-private const val WIDE_CARD_PICTURE = 80f
-
-private fun minSide(text: Float): Float = MIN_SIDE * text.coerceIn(1f, SIDE_TEXT)
-
-/** Whether a window of this size (dp, without the system bars) has the preview beside the rest instead of above it. */
-internal fun companionWide(width: Float, height: Float, text: Float): Boolean =
-    height <= width * 0.75f && width >= MARGIN.value * 2 + MIN_PREVIEW_WIDTH + COLUMN_GAP.value + minSide(text)
-
-/** The two columns in dp. */
-internal data class WidePlan(val previewWidth: Float, val previewHeight: Float, val sideWidth: Float)
-
-/** The wide header: Settings' target, or the name over the status when text is larger than that. */
-internal fun wideHeader(text: Float): Float = maxOf(Dash.TARGET.value, 52f * text)
-
-/** The height left for the columns in the [viewport] above Stop. */
-internal fun wideRoom(viewport: Float, text: Float): Float = viewport - wideHeader(text) - SHORT_GAP.value * 3
-
-/**
- * The largest preview of [ratio] that is whole in the [viewport] above Stop, under the header, and leaves the other
- * column the room its actions need. [width] is the page without its margins.
- */
-internal fun widePlan(width: Float, viewport: Float, ratio: Float, text: Float): WidePlan {
-    val room = width - COLUMN_GAP.value
-    val least = minSide(text)
-    val side = (room * 0.48f).coerceIn(least, maxOf(least, FULL_SIDE))
-    val height = wideRoom(viewport, text).coerceAtLeast(MIN_PREVIEW_HEIGHT)
-    val preview = minOf(room - side, (height - FRAME) * ratio + FRAME)
-    return WidePlan(preview, (preview - FRAME) / ratio + FRAME, room - preview)
-}
-
-/**
- * Whether [count] layouts as cards, two to a line with the picture over the name, leave the current name with Edit and
- * Phone dashboard in the [room] too, in a column [side] wide. Otherwise each is one line high.
- */
-internal fun cardsFit(room: Float, side: Float, ratio: Float, count: Int, text: Float): Boolean {
-    if (text > LARGE_TEXT) return false
-    val gap = SHORT_GAP.value
-    val picture = minOf(WIDE_CARD_PICTURE, ((side - gap) / 2 - Dash.space2.value * 2) / ratio + FRAME)
-    // Two lines of name: a long one must not push Phone dashboard under Stop.
-    val card = picture + Dash.space2.value * 3 + 40f * text
-    val lines = (count + 1) / 2
-    return 2 * Dash.TARGET.value + gap + lines * (card + gap) <= room
-}
 
 /**
  * Notices a Stop that did not end the session, from the session's real state, also one asked for elsewhere (the
@@ -464,14 +280,14 @@ private fun Header(
     }
 }
 
-/** Without a car: what went wrong with its first step, and the ways to connect. [onFind] null: cars are ignored. */
+/** Without a car: what went wrong with its first step, and the ways to connect. Without [carMode] cars are ignored. */
 @Composable
 private fun NoCar(
     container: AppContainer,
     session: CompanionSession,
     wireless: WirelessStatus,
     carMode: Boolean,
-    onFind: (() -> Unit)?,
+    onFind: () -> Unit,
 ) {
     val lines = if (!carMode) listOf(stringResource(R.string.car_mode_off_detail))
     else listOfNotNull(wirelessFailure(wireless, session) ?: session.reason, session.fixes.firstOrNull())
@@ -481,7 +297,7 @@ private fun NoCar(
             WirelessFixButton(wireless.problem)
             WirelessSetup(container, remember(wireless) { mutableStateOf(null) }, retry = false, knownOnly = true)
         }
-        if (onFind != null) PrimaryButton(
+        if (carMode) PrimaryButton(
             stringResource(R.string.car_find), onFind, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable,
         )
     }
@@ -495,225 +311,6 @@ private fun wirelessFailure(wireless: WirelessStatus, session: CompanionSession)
     val detail = wirelessDetail(wireless, session.phase)?.let { stringResource(it) } ?: return null
     return if (wireless.problem != WirelessProblem.TIMEOUT) detail
     else stringResource(R.string.projection_timeout, detail)
-}
-
-@Composable
-private fun layoutDescription(name: String?, car: String): String =
-    if (name == null) stringResource(R.string.car_companion_current_for, car)
-    else stringResource(R.string.car_companion_layout_for, name, car)
-
-/** The layout's windows, each with its kind: "App" for any app, or that it is empty. */
-@Composable
-private fun Figure(name: String?, car: String, geometry: LayoutGeometry, maxHeight: Dp) {
-    val kinds = geometry.windows.map { stringResource(if (it.empty) R.string.pane_empty else R.string.car_companion_app) }
-    val description = layoutDescription(name, car) + ": " + kinds.joinToString(", ")
-    Box(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-        contentAlignment = Alignment.TopCenter,
-    ) { GeometryPreview(geometry, kinds, maxHeight, corner = Dash.windowCorner, frame = Dash.space1, mark = 32.dp) }
-}
-
-@Composable
-private fun FigureWords(name: String, short: Boolean) = Text(
-    name, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.titleLarge,
-    color = LocalPalette.current.onSurface.toColor(), maxLines = if (short) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
-)
-
-/** From here on side-by-side labels would be cut off, so they stack. */
-private const val LARGE_TEXT = 1.3f
-
-/**
- * Each layout as a card with a picture up to [cards] high over its name. Null: one line high, with the picture beside
- * the name where both have room.
- */
-@Composable
-private fun LayoutChoices(
-    choices: List<Pair<SavedChoice, LayoutGeometry?>>,
-    cards: Dp?,
-    onSwitch: (String) -> Unit,
-) {
-    val label = stringResource(R.string.car_companion_choose)
-    val large = LocalDensity.current.fontScale > LARGE_TEXT
-    BoxWithConstraints(Modifier.selectableGroup().semantics { contentDescription = label }) {
-        val columns = if (large) 1 else 2
-        val pictures = cards != null || large || maxWidth >= COMPACT_PAIR
-        Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-            choices.chunked(columns).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                    line.forEach { (row, geometry) ->
-                        LayoutChoice(
-                            row.name, row.current, geometry.takeIf { pictures }, cards, Modifier.weight(1f),
-                        ) {
-                            if (!row.current) row.name?.let(onSwitch)
-                        }
-                    }
-                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-/** Two one-line layouts side by side need this much for their pictures, or their names are cut off. */
-private val COMPACT_PAIR = 360.dp
-
-@Composable
-private fun LayoutChoice(
-    name: String?,
-    selected: Boolean,
-    geometry: LayoutGeometry?,
-    cards: Dp?,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val shownName = name ?: stringResource(R.string.car_companion_unsaved)
-    val card = modifier
-        .clip(Dash.control)
-        .background(palette.surfaceRaised.toColor())
-        .then(if (selected) Modifier.border(2.dp, palette.accent.toColor(), Dash.control) else Modifier)
-        .selectable(selected, role = Role.RadioButton, onClick = onClick)
-        .semantics { contentDescription = shownName }
-        .heightIn(min = Dash.TARGET)
-        .padding(Dash.space2)
-    val picture: @Composable (Modifier, Dp) -> Unit = { m, height ->
-        if (geometry != null) Box(m, contentAlignment = Alignment.Center) {
-            GeometryPreview(geometry, null, height, corner = 8.dp, frame = 2.dp, mark = 16.dp)
-        }
-    }
-    val label: @Composable (Modifier) -> Unit = { m ->
-        Row(
-            m.padding(horizontal = Dash.space1).heightIn(min = 24.dp).clearAndSetSemantics { },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                shownName,
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.onSurface.toColor(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                Icon(
-                    painterResource(R.drawable.ic_check), contentDescription = null,
-                    tint = palette.accent.toColor(), modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-    if (cards == null) {
-        Row(
-            card, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dash.space1),
-        ) {
-            picture(Modifier.width(64.dp), 40.dp)
-            label(Modifier.weight(1f))
-        }
-    } else {
-        Column(card, verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
-            picture(Modifier.fillMaxWidth(), cards)
-            label(Modifier)
-        }
-    }
-}
-
-/**
- * The preview's colours. The windows' fill is close to what is around it in every palette, so [edge] draws each one's
- * outline: it stands out from both in day, night and high contrast.
- */
-internal data class PreviewTones(val field: Int, val window: Int, val empty: Int, val edge: Int)
-
-internal fun previewTones(p: Palette): PreviewTones =
-    PreviewTones(field = p.background, window = p.surfaceRaised, empty = p.surface, edge = p.onSurfaceMuted)
-
-/**
- * [geometry] as plain rectangles in its display's proportions, as large as fits under [maxHeight]. [kinds] says what
- * each window is; null draws marks only. An empty window has the page's own tone and no mark.
- */
-@Composable
-private fun GeometryPreview(
-    geometry: LayoutGeometry,
-    kinds: List<String>?,
-    maxHeight: Dp,
-    corner: Dp,
-    frame: Dp,
-    mark: Dp,
-) {
-    val tones = previewTones(LocalPalette.current)
-    val window = RoundedCornerShape(corner / 2)
-    Layout(
-        content = {
-            geometry.windows.forEachIndexed { i, w ->
-                Box(
-                    Modifier
-                        .clip(window)
-                        .background((if (w.empty) tones.empty else tones.window).toColor())
-                        .border(1.dp, tones.edge.toColor(), window),
-                ) { WindowKind(w, kinds?.get(i), mark) }
-            }
-        },
-        modifier = Modifier
-            .heightIn(max = maxHeight)
-            .clip(RoundedCornerShape(corner))
-            .background(tones.field.toColor())
-            .padding(frame)
-            .aspectRatio(geometry.ratio)
-            .clearAndSetSemantics { },
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val placeables = measurables.mapIndexed { i, m ->
-            val w = geometry.windows[i]
-            m.measure(
-                Constraints.fixed(
-                    (w.width * width).roundToInt().coerceAtLeast(0),
-                    (w.height * height).roundToInt().coerceAtLeast(0),
-                ),
-            )
-        }
-        layout(width, height) {
-            // Not placeRelative: the car display is not mirrored for right-to-left languages.
-            placeables.forEachIndexed { i, p ->
-                val w = geometry.windows[i]
-                p.place((w.x * width).roundToInt(), (w.y * height).roundToInt())
-            }
-        }
-    }
-}
-
-/** A window's mark over its [kind]. The mark never outgrows the window; a name that does not fit whole is left out. */
-@Composable
-private fun WindowKind(window: WindowShape, kind: String?, mark: Dp) {
-    val palette = LocalPalette.current
-    val ink = (if (window.empty) palette.onSurfaceMuted else palette.onSurface).toColor()
-    Layout(
-        content = {
-            Text(
-                kind.orEmpty(), style = MaterialTheme.typography.labelMedium, color = ink,
-                maxLines = 1, softWrap = false,
-            )
-            if (!window.empty) Icon(
-                painterResource(R.drawable.ic_apps),
-                contentDescription = null, tint = ink,
-            )
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val gap = Dash.space1.roundToPx()
-        val side = minOf(mark.roundToPx(), minOf(width, height) / 2)
-        val icon = measurables.getOrNull(1)?.measure(Constraints.fixed(side, side))
-        val text = measurables[0].measure(Constraints())
-        val above = if (icon == null) 0 else icon.height + gap
-        val named = kind != null && text.width + 2 * gap <= width && above + text.height + 2 * gap <= height
-        val top = (height - above - text.height) / 2
-        layout(width, height) {
-            icon?.place((width - icon.width) / 2, if (named) top else (height - icon.height) / 2)
-            if (named) text.place((width - text.width) / 2, top + above)
-        }
-    }
 }
 
 @Composable

@@ -193,8 +193,10 @@ internal fun rememberHealthFacts(container: AppContainer, looks: Int = 0): Healt
     val mode by container.windows.mode.collectAsState()
     val car by container.car.state.collectAsState()
     val load by container.carLoad.collectAsState()
+    val source by container.carSources.collectAsState()
+    val carData by source.sensorStatus.collectAsState()
     return kept?.let { (failures, exits) ->
-        HealthFacts(container.safeStart, failures, exits, mode, car.phase, load)
+        HealthFacts(container.safeStart, failures, exits, mode, car.phase, load, carData)
     }
 }
 

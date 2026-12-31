@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.carlink.CarRule
 import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.DisplayPreferences
@@ -131,30 +130,18 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
     if (mark != null) {
         if (mark.id == null) return Body(stringResource(R.string.car_locked_nameless), muted = true)
         val rule = cars.ruleFor(mark)
-        if (rule != null) Switches(container, rule, certified = mark.certified) else SettingsGroup {
-            AllowRow(now.leave == Leave.EACH_TIME) { cars.answer(mark, it) }
-        }
+        SettingsGroup { AllowRow(rule?.allowed == true) { if (rule == null) cars.answer(mark, it) else cars.change(rule.copy(allowed = it)) } }
+        if (rule?.allowed == true && !mark.certified) Body(stringResource(R.string.car_locked_unproven), muted = true)
         return
     }
     val rules = known.rules.filter { it.key != null && it.key == key }
     // The same names twice: two cars of a kind, or one whose certificate changed. Only when it was here tells them apart.
-    for (rule in rules) Switches(container, rule, dated = rules.size > 1)
-}
-
-@Composable
-private fun Switches(container: AppContainer, rule: CarRule, certified: Boolean = true, dated: Boolean = false) {
-    val cars = container.carsWhileLocked
-    val context = LocalContext.current
-    if (dated) Body(
-        stringResource(R.string.car_locked_last_used, DateUtils.formatDateTime(context, rule.lastUsedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)),
-        muted = true,
-    )
-    SettingsGroup {
-        AllowRow(rule.allowed) { cars.change(rule.copy(allowed = it)) }
-        if (rule.allowed) SwitchRow(
-            stringResource(R.string.car_locked_each), rule.eachTime || !certified, enabled = certified,
-            detail = if (certified) null else stringResource(R.string.car_locked_unproven),
-        ) { cars.change(rule.copy(eachTime = it)) }
+    for (rule in rules) {
+        if (rules.size > 1) {
+            val at = DateUtils.formatDateTime(LocalContext.current, rule.lastUsedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+            Body(stringResource(R.string.car_locked_last_used, at), muted = true)
+        }
+        SettingsGroup { AllowRow(rule.allowed) { cars.change(rule.copy(allowed = it)) } }
     }
 }
 

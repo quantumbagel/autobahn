@@ -97,12 +97,6 @@ sealed interface ShellIntent : HomeIntent {
  */
 data class OnDisplay(val display: DisplayProfile, val intent: HomeIntent) : HomeIntent
 
-/**
- * [edit] of the connected car's layout, asked for on the phone (the companion page). What there is to say about it is said
- * on the phone; declined when no car is connected.
- */
-data class ForCar(val edit: EditIntent) : HomeIntent
-
 /** The connected car's own display: its current layout opens with it, and is kept when it goes. The phone's stays as it is. */
 sealed interface CarScreenIntent : HomeIntent {
     /**
@@ -122,16 +116,6 @@ sealed interface CarScreenIntent : HomeIntent {
     /** The person removed the car [key] in Settings: its current layout goes too. Not while that car is connected. */
     data class Forget(val key: String) : CarScreenIntent
 }
-
-/**
- * An edit the app makes on its own (source SYSTEM): the layout a car is to open with. It shows no notice either
- * way (the caller decides what a refusal means: a restore the driving check refuses waits for Park); [onResult] gets
- * the editor's answer on the editor's worker.
- */
-data class SystemEdit(
-    val edit: EditIntent,
-    val onResult: ((dev.quantumbagel.autobahn.core.edit.EditResult) -> Unit)? = null,
-) : HomeIntent
 
 /** Intents that become exactly one [dev.quantumbagel.autobahn.core.edit.EditRequest] ([IntentTranslator]). */
 sealed interface EditIntent : HomeIntent {

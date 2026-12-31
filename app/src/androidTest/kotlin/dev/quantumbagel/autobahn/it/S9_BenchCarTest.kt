@@ -12,8 +12,9 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
+import dev.quantumbagel.autobahn.home.CarScreenIntent
 import dev.quantumbagel.autobahn.home.EditIntent
-
+import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.prefs.StartChoice
@@ -35,8 +36,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Scenario 9, on `:car`'s in-process bench (simulated head unit, in-memory link) with the real dashboard: the per-car
- * default screen at connect, parked and while the simulated car drives; and the sensor channel closing.
+ * Scenario 9, on `:car`'s in-process bench (simulated head unit, in-memory link) with the real dashboard: the car's
+ * own layout at connect, parked and while the simulated car drives; and the sensor channel closing.
  * A simulated receiver on an emulator, not a car.
  */
 @RunWith(AndroidJUnit4::class)
@@ -59,12 +60,19 @@ class S9_BenchCarTest {
     }
 
     /**
-     * Forgets what is remembered for the bench's car (its screen, theme and default), so connecting it restores
+     * Forgets what is remembered for the bench's car (its layout, screen and theme), so connecting it restores
      * nothing that an earlier test left behind.
      */
     private fun forgetBenchCar() {
         val key = CarKeysFor.of(HeadUnitProfile.WIDE.identity)!!
-        Device.container.carPreferences.put(key, dev.quantumbagel.autobahn.carlink.CarPreference())
+        c.onIntent(CarScreenIntent.Forget(key))
+        Device.container.carPreferences.forget(key)
+    }
+
+    /** Goes to a saved layout on the car display, as a press there does. */
+    private fun showOnCar(layout: String) {
+        c.onIntent(OnDisplay(Device.container.car.state.value.profile!!, EditIntent.SwitchTo(layout)))
+        Device.await("$layout on the car", 10_000) { Device.onCar.document?.activeScreen == layout }
     }
 
     private fun connect(): SimulatedHeadUnit {
@@ -92,7 +100,7 @@ class S9_BenchCarTest {
     private val driving = SensorBatch(speedE3 = listOf(14_000), gear = listOf(SensorBatch.GEAR_DRIVE))
 
     @Test
-    fun t1_theCarsDefaultScreenComesBackAtConnectAndOneThatNeedsParkWaitsForIt() {
+    fun t1_theCarsOwnLayoutComesBackAtConnectAlsoWhileItDrives() {
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
@@ -112,32 +120,24 @@ class S9_BenchCarTest {
             )
         }
 
-        // Learn this bench car's key, then choose its default screen (the Car screen page's per-car choice).
         connect()
-        Device.await("the car identified itself", 10_000) { Device.container.car.state.value.carKey != null }
-        val status = Device.container.car.state.value
-        val key = CarKeysFor.preferences(status.identity, status.profile!!)
-        observe(name, "bench car preference key", key)
+        showOnCar("Bench start")
         stopBench()
-        Device.container.carPreferences.setDefaultScreen(key, "Bench start")
         Device.await("phone screen") { Device.home.document!!.activeScreen == "Phone" }
 
-        // Connect: which screen the car shows is a display choice, restored at once.
+        // Connect: which layout the car shows is a display choice, restored at once.
         connect()
-        Device.await(
-            "the car's default screen at connect",
-            10_000
-        ) { Device.onCar.document?.activeScreen == "Bench start" }
+        Device.await("the car's own layout at connect", 10_000) { Device.onCar.document?.activeScreen == "Bench start" }
         assertEquals("the phone keeps its own", "Phone", Device.home.document!!.activeScreen)
         observe(
             name,
             "connect: active screen / decision",
             "${Device.onCar.document?.activeScreen} / ${monitor.decision.value}"
         )
-        stopBench()
 
-        // Another default screen, connecting while the simulated car drives.
-        Device.container.carPreferences.setDefaultScreen(key, "Bench driving")
+        // Left with another one, and connecting while the simulated car drives.
+        showOnCar("Bench driving")
+        stopBench()
         Device.await("phone screen again") { Device.home.document!!.activeScreen == "Phone" }
         val sim = connect()
         val feed = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -154,7 +154,6 @@ class S9_BenchCarTest {
         assertEquals("Phone", Device.home.document!!.activeScreen)
         feed.cancel()
         stopBench()
-        Device.container.carPreferences.setDefaultScreen(key, null)
         scenario.close()
     }
 

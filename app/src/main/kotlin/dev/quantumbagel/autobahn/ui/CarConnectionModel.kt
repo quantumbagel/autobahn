@@ -97,7 +97,7 @@ internal fun endedAsExpected(state: ProjectionState): Boolean {
 
 /**
  * The picture is up and the car never turned touch on. Having seen no touch yet is not a fault: a drive can pass
- * without one. That hint is under Picture and touch and in the connection details.
+ * without one. That hint is at the car's four-corner check and among its technical details.
  */
 internal fun touchIsOff(state: ProjectionState): Boolean = state.phase == Phase.PROJECTING &&
         (state.link as? LinkState.Streaming)?.hint?.cause?.what == Cause.What.INPUT_NOT_BOUND

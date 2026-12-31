@@ -30,11 +30,14 @@ class SharedPreferencesCarDisplayStore(private val prefs: SharedPreferences) : C
 }
 
 /** One car that has connected: its per-car [key], and its display under the name the car gave itself. */
-data class KnownCarDisplay(val key: String, val display: DisplayProfile)
+data class KnownCarDisplay(val key: String, val display: DisplayProfile) {
+    /** Null: it gave none. */
+    val name: String? get() = display.name.takeUnless { it == CarProfiles.NAME }
+}
 
 /**
- * The display of every car that has connected, as it was the last time. These are displays the person really has, so a
- * layout must keep fitting them after the car is gone. A simulated car is nobody's. [open] runs on the first use.
+ * Every car that has connected, with its display as it was the last time: the list of cars on the Car display page. A
+ * simulated car is nobody's. [open] runs on the first use.
  */
 class CarDisplays(open: () -> CarDisplayStore) {
     private val store by lazy(open)
@@ -43,23 +46,35 @@ class CarDisplays(open: () -> CarDisplayStore) {
     @Synchronized
     fun cars(): List<KnownCarDisplay> = known.map { (key, display) -> KnownCarDisplay(key, display) }.sortedBy { it.display.name }
 
-    fun all(): List<DisplayProfile> = cars().map { it.display }
+    /** The car whose picture was up last since Autobahn started, also a simulated one. */
+    @Volatile
+    var latest: String? = null
+        private set
 
     @Synchronized
     fun follow(car: CarStatus) {
         val picture = car.profile ?: return
-        if (!car.projecting || car.simulated) return
+        if (!car.projecting) return
         val key = CarKeysFor.preferences(car.identity, picture)
+        latest = key
+        if (car.simulated) return
         val display = picture.copy(name = car.carName?.takeIf { it.isNotBlank() } ?: known[key]?.name ?: CarProfiles.NAME)
         if (known[key] == display) return
         known[key] = display
         store.put(key, write(display))
     }
 
-    /** The car is not the person's any more: layouts need not fit it. It is known again if it connects. */
+    /** The session of a car that was forgotten after it. What it said of itself is still there and must not bring it back. */
+    @Volatile
+    var forgottenSession: Int? = null
+        private set
+
+    /** The car is not the person's any more. It is known again if it connects. [session]: the last one, if it was this car's. */
     @Synchronized
-    fun forget(key: String) {
-        if (known.remove(key) != null) store.put(key, null)
+    fun forget(key: String?, session: Int?) {
+        if (session != null) forgottenSession = session
+        if (latest == key) latest = null
+        if (key != null && known.remove(key) != null) store.put(key, null)
     }
 
     private fun write(d: DisplayProfile) =

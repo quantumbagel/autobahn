@@ -20,12 +20,6 @@
 
     <string name="settings_banners_privacy">Off by default. Needs separate notification access, turned on in Settings, Notifications. Optional message previews appear on both your phone and the car display.</string>
 
-    <!-- Removing a car from Dashboard. %1$s: the car's name. -->
-    <string name="known_displays_connected">Connected now. Disconnect to remove it.</string>
-    <string name="known_displays_forget_title">Remove %1$s?</string>
-    <string name="known_displays_forget_body">This deletes the layout it had on its own display. Your saved layouts stay. You can\'t undo this.</string>
-    <string name="known_displays_forget_confirm">Remove</string>
-
     <!-- Appearance and Rail position after two failed starts. -->
     <string name="settings_safe_start_temporary">In safe start, changes here last only until you start normally.</string>
 

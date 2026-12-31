@@ -45,8 +45,8 @@ sealed interface UsbObservation {
 
 /**
  * A user-facing explanation: [title] says what happened in a few words, [sentence] in one plain sentence, [actions]
- * what to do, each one short sentence. [code] is kept apart from the words: the app shows it only under its
- * connection details.
+ * what to do, each one short sentence. [code] is kept apart from the words: the app shows it only in Recent connections
+ * and among a car's technical details.
  */
 data class Explanation(val code: String, val title: String, val sentence: String, val actions: List<String>)
 
@@ -57,7 +57,7 @@ data class Explanation(val code: String, val title: String, val sentence: String
  */
 object UsbExplainer {
     private const val REPORT =
-        "If it keeps happening, report it with Connection details. They contain no personal data."
+        "If it keeps happening, share the report under Recent connections. It contains no personal data."
 
     /** [otherHandlers]: labels of other installed apps that declare the accessory intent (package visibility permitting). */
     fun explain(
@@ -154,8 +154,8 @@ object UsbExplainer {
             OutputProblem.Kind.ENCODER_STOPPED, OutputProblem.Kind.SCREEN_FAILED -> "The picture stopped"
             else -> "This phone couldn't make the picture"
         }
-        val report = "If it keeps happening, report it with Connection details. They name the video encoder" +
-                "${p.encoder?.let { " ($it)" } ?: ""} and contain no personal data."
+        val report = "If it keeps happening, share the report under Recent connections. It names the video encoder" +
+                "${p.encoder?.let { " ($it)" } ?: ""} and contains no personal data."
         val sentence = when (p.kind) {
             OutputProblem.Kind.NO_BASELINE_ENCODER ->
                 "None of this phone's video encoders can make the format your car asked for (H.264 Baseline)."

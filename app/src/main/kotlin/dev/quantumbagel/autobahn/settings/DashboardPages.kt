@@ -10,18 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,13 +29,10 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.formatDp
-import dev.quantumbagel.autobahn.display.CarDisplays
 import dev.quantumbagel.autobahn.display.ChromeSettings
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.display.KeepScreenOnSetting
-import dev.quantumbagel.autobahn.display.KnownCarDisplay
 import dev.quantumbagel.autobahn.display.UnitChoice
-import dev.quantumbagel.autobahn.home.CarScreenIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.mounted.MountedSection
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -51,13 +43,8 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
-import dev.quantumbagel.autobahn.ui.IconAction
-import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The layouts, the rail and the units, then what is about this device and not the dashboard: each of those is one row with
@@ -86,13 +73,6 @@ internal fun DashboardPage(ui: HomeUiState, container: AppContainer, onOpen: (Se
         }
     }
     UnitSettings(display)
-    // A safe start leaves saved layouts alone, so it cannot remove a car's either.
-    if (!container.safeStart) {
-        val onCar by container.controller.carState.collectAsState()
-        KnownCars(container.carDisplays, connected = onCar.carKey) {
-            container.controller.onIntent(CarScreenIntent.Forget(it))
-        }
-    }
 
     SectionTitle(stringResource(R.string.start_device))
     FoldGroup(
@@ -172,64 +152,6 @@ private fun UnitSettings(display: DisplayPreferences) {
             ) { display.setUnits(choice) }
         }
     }
-}
-
-/** The car that may be removed: the one [asked] about, while it is known and does not run on this layout right now. */
-internal fun removableCar(cars: List<KnownCarDisplay>, asked: String?, connected: String?): KnownCarDisplay? =
-    cars.firstOrNull { it.key == asked && it.key != connected }
-
-/**
- * The cars whose displays every layout must fit, each with a way to stop that. It deletes the car's own layout for good, so
- * it asks first, and not for the [connected] car, which is using it. Nothing before a car has connected.
- */
-@Composable
-private fun KnownCars(displays: CarDisplays, connected: String?, onForget: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var cars by remember { mutableStateOf(emptyList<KnownCarDisplay>()) }
-    var asked by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(displays, connected) {
-        // A car that connected meanwhile is not asked about again when it leaves.
-        if (asked == connected) asked = null
-        cars = withContext(Dispatchers.IO) { displays.cars() }
-    }
-    if (cars.isEmpty()) return
-    SectionTitle(stringResource(R.string.known_displays))
-    SettingsGroup {
-        cars.forEach { car ->
-            ListRow(
-                title = car.display.name,
-                detail = if (car.key == connected) stringResource(R.string.known_displays_connected) else stringResource(
-                    R.string.known_displays_size, formatDp(car.display.widthDp), formatDp(car.display.heightDp),
-                ),
-                icon = R.drawable.ic_car,
-                trailing = if (car.key == connected) null else {
-                    {
-                        IconAction(
-                            R.drawable.ic_trash, stringResource(R.string.known_displays_forget, car.display.name),
-                        ) { asked = car.key }
-                    }
-                },
-            )
-        }
-    }
-    Body(stringResource(R.string.known_displays_detail), muted = true)
-
-    val car = removableCar(cars, asked, connected) ?: return
-    AlertDialog(
-        onDismissRequest = { asked = null },
-        title = { Text(stringResource(R.string.known_displays_forget_title, car.display.name)) },
-        text = { Text(stringResource(R.string.known_displays_forget_body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                asked = null
-                onForget(car.key)
-                scope.launch {
-                    cars = withContext(Dispatchers.IO) { displays.forget(car.key); displays.cars() }
-                }
-            }) { Text(stringResource(R.string.known_displays_forget_confirm)) }
-        },
-        dismissButton = { TextButton(onClick = { asked = null }) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 /**

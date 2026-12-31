@@ -5,6 +5,8 @@ import dev.quantumbagel.autobahn.car.history.ConnectionRecord
 import dev.quantumbagel.autobahn.car.history.ConnectionReport
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
+import dev.quantumbagel.autobahn.link.message.SensorType
+import dev.quantumbagel.autobahn.link.session.SensorChannelEvent
 import dev.quantumbagel.autobahn.windows.LostReason
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.label
@@ -23,6 +25,8 @@ data class HealthFacts(
     val car: CarLinkPhase,
     /** What is held back now because the phone is warm or short of memory. */
     val load: Load = Load(),
+    /** The latest word on each kind of the car's data, in this or the last session of this run. */
+    val carData: Map<Int, SensorChannelEvent> = emptyMap(),
 )
 
 /**
@@ -46,6 +50,9 @@ object HealthReport {
         add("Safe start: ${if (facts.safeStart) "yes" else "no"}")
         add("App windows: ${windows(facts.windows)}")
         add("Car: ${facts.car}")
+        if (facts.carData.isNotEmpty()) {
+            add("Car data: " + SensorType.REQUEST_ORDER.joinToString { "${kind(it)} ${answer(facts.carData[it])}" })
+        }
         if (facts.load != Load()) add("Current limits: ${facts.load.step}${if (facts.load.memoryLow) ", low memory" else ""}")
         add("")
         when {
@@ -66,6 +73,24 @@ object HealthReport {
         add("")
         add(if (connections.isEmpty()) "Connections: none recorded" else "Connections:")
         addAll(ConnectionReport.attempts(connections, includeCar, zone))
+    }
+
+    private fun kind(type: Int): String = when (type) {
+        SensorType.DRIVING_STATUS -> "driving status"
+        SensorType.SPEED -> "speed"
+        SensorType.GEAR -> "gear"
+        SensorType.PARKING_BRAKE -> "parking brake"
+        SensorType.NIGHT_MODE -> "night"
+        SensorType.FUEL -> "fuel"
+        SensorType.ODOMETER -> "odometer"
+        SensorType.ENVIRONMENT -> "environment"
+        else -> "type $type"
+    }
+
+    private fun answer(event: SensorChannelEvent?): String = when (event) {
+        is SensorChannelEvent.Started -> "yes"
+        is SensorChannelEvent.Unavailable -> event.reason.name.lowercase().replace('_', ' ')
+        null -> "not answered"
     }
 
     private fun version(text: String) = text.filter { it.isLetterOrDigit() || it in ".-+() " }
