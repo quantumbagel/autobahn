@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.assistant.tools.AppName
 import dev.quantumbagel.autobahn.assistant.tools.AppStep
 import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -290,6 +291,125 @@ class AppStepsTest {
             assertEquals("$role ${out.last.message}", "Night Ferry", r.media.playback("com.example.reelhouse").title)
             assertEquals("Playlist - Night Ferry - 3 songs", (out.last.dataFacts["picked"] as JsonPrimitive).content)
             assertTrue("$role ${out.last.facts["step_ms"]}", (out.last.facts["step_ms"] as JsonArray).sumOf { (it as JsonPrimitive).content.toInt() } < 10_000)
+        }
+    }
+
+    /** What the same app showed on an emulator, asked from outside: its search bar with the words first, the results later, and over them a small player of the video before. */
+    private val results = """{ "apps": [ { "package": "com.example.reelhouse", "available": true, "start": "watching", "back": {},
+        "screens": {
+          "watching": [ { "id": "0.0", "role": "button", "label": "Video player", "actions": ["click"] } ],
+          "asked": [ BAR ],
+          "suggestions": [ { "id": "0.1.0", "role": "row", "label": "tram videos", "actions": ["click"], "to": { "click": "watching" } } ],
+          "results": [ BAR, SMALL,
+            { "id": "0.3.0", "role": "row", "label": "tram videos, 2 million views - play Short", "actions": ["click"], "to": { "click": "page" } },
+            { "id": "0.3.0.0.1", "role": "text", "label": "tram videos", "actions": [], "to": { "click": "page" } },
+            { "id": "0.2", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "more" } },
+            { "id": "0.2.0.0", "role": "button", "label": "Tram videos in Zurich - 48 minutes - play video", "actions": ["click"], "to": { "click": "page" }, "plays": "Tram videos in Zurich" },
+            { "id": "0.2.0.0.0", "role": "button", "label": "Action menu", "actions": ["click"] },
+            { "id": "0.2.0.1", "role": "row", "label": "Matching chapter", "actions": ["click"] },
+            { "id": "0.2.1.0", "role": "button", "label": "Sponsored - Pick what you want", "actions": ["click"] }
+          ],
+          "more": [ BAR, SMALL,
+            { "id": "0.2", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "end" } },
+            { "id": "0.2.0.0", "role": "button", "label": "Sponsored - Pick what you want", "actions": ["click"] },
+            { "id": "0.2.1.0", "role": "list", "actions": ["scroll_forward"] }, { "id": "0.2.1.0.1", "role": "row", "label": "A phone", "actions": ["click"] }
+          ],
+          "end": [ BAR, SMALL,
+            { "id": "0.2", "role": "list", "actions": ["scroll_backward"] },
+            { "id": "0.2.0.0", "role": "button", "label": "Tram facts for kids - 4 minutes - play video", "actions": ["click"], "to": { "click": "page" }, "plays": "Tram facts for kids" }
+          ],
+          "page": [ { "id": "0.0", "role": "button", "label": "Video player", "actions": ["click"] } ]
+        } } ] }"""
+        .replace("BAR", """{ "id": "0.1.1", "role": "search", "label": "tram videos", "actions": ["click"], "to": { "click": "suggestions" } }""")
+        .replace("SMALL", """{ "id": "0.0.0", "role": "button", "label": "Play video", "actions": ["click"], "plays": "Night Ferry" }, { "id": "0.0.1", "role": "button", "label": "Close minimized player", "actions": ["click"] }""")
+
+    private fun TestScope.videos(app: String = results): AssistantRig {
+        val real = corpus()
+        return rig(screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = slow, corpus = RigCorpus(real.web, real.places, real.apps, real.media, app)).also { r ->
+            r.control.slowMs = 400
+            r.grant("com.example.reelhouse", Grant.CONTROL, Grant.SHARE_SCREEN)
+            val ui = r.control.ui("com.example.reelhouse")!!
+            ui.searchedFromOutside = "asked"
+            // The results take their time.
+            r.control.onInspect = { if (ui.screen == "asked") backgroundScope.launch { delay(900); if (ui.screen == "asked") ui.screen = "results" } }
+            r.media.app("com.example.reelhouse")!!.playback = PlaybackState(PlaybackStatus.PAUSED, title = "Night Ferry")
+        }
+    }
+
+    @Test
+    fun neitherTheSearchBarNorTheVideoBeforeIsTakenForAResult() = runTest {
+        val r = videos()
+        val out = r.ask("play tram videos in Reelhouse", use("Reelhouse", "play tram videos", then = "plays"), say("ok"))
+        assertEquals(out.last.message, listOf(null, "0.2.0.0"), r.pressed)
+        assertEquals("Tram videos in Zurich", r.media.playback("com.example.reelhouse").title)
+
+        // "The trailer of X" is a way to say it, and no title.
+        val said = videos(results.replace(""""label": "tram videos"""", """"label": "a video about tram of the Zurich""""))
+        said.ask("play a video about the trams of Zurich in Reelhouse", use("Reelhouse", "play a video about tram of the Zurich", then = "plays"), say("ok"))
+        assertEquals("Tram videos in Zurich", said.media.playback("com.example.reelhouse").title)
+
+        // The video takes so long to open that a "Play" on the page would be tried.
+        val late = videos()
+        late.control.beforeAct = { _, action -> if (action.nodeId == "0.2.0.0") late.control.slowMs = 3_800 }
+        late.ask("play tram videos in Reelhouse", use("Reelhouse", "play tram videos", then = "plays"), say("ok"))
+        assertEquals(listOf(null, "0.2.0.0") to "Tram videos in Zurich", late.pressed to late.media.playback("com.example.reelhouse").title)
+
+        // It doesn't open at all, and nothing says that the other "Play" is a small player's.
+        val other = videos(results.replace("Close minimized player", "Close").replace(""", "to": { "click": "page" }, "plays": "Tram videos in Zurich"""", ""))
+        val told = other.ask("play tram videos in Reelhouse", use("Reelhouse", "play tram videos", then = "plays"), say("It didn't start."))
+        assertEquals("the video before goes on, and that isn't it", "Night Ferry" to "not_playing", other.media.playback("com.example.reelhouse").title to told.last.fact("stopped"))
+    }
+
+    /** YouTube fills its list anew while its results come in, and then neither a list nor a result is the one that was seen a moment ago. */
+    @Test
+    fun aListThatChangesWhileItIsScrolledIsNotGivenUp() = runTest {
+        val missed = HashSet<UiActionKind>()
+        for ((words, step) in listOf("play tram facts in Reelhouse" to "play tram facts", "open the second one in Reelhouse" to "tap the second result")) {
+            missed.clear()
+            val r = videos(results.replace(""""label": "tram videos"""", """"label": "tram facts""""))
+            if (step.startsWith("tap")) r.control.ui("com.example.reelhouse")!!.screen = "results"
+            r.control.beforeAct = { _, action -> if (action.kind != UiActionKind.SEARCH && missed.add(action.kind)) r.control.staleActs = 1 }
+            val out = r.ask(words, use("Reelhouse", step), say("ok"))
+            assertEquals("$words: ${out.last.message}", "Tram facts for kids", r.media.playback("com.example.reelhouse").title)
+        }
+    }
+
+    @Test
+    fun theSecondResultIsCountedInTheListAcrossItsPagesWithoutTheAdvertisements() = runTest {
+        val r = videos()
+        var began = currentTime
+        val search = r.ask("search Reelhouse for tram videos", use("Reelhouse", "tap Search", "type tram videos", then = "shows search results for tram videos"), say("ok"))
+        assertEquals("the app searches, and nothing is typed", listOf(UiActionKind.SEARCH), r.control.acts.map { it.second.kind })
+        assertEquals("true" to "2", search.last.fact("then_holds") to search.last.fact("done"))
+        assertTrue("the results are there: ${search.last.items}", "Zurich" in search.last.items.toString())
+        assertTrue("${currentTime - began}", currentTime - began < 4_500 + 2 * 1_200)
+        r.control.acts.clear()
+        began = currentTime
+        val out = r.ask("open the second one", use("Reelhouse", "tap the second result"), say("ok"))
+        assertEquals(out.last.message, listOf(UiActionKind.SCROLL_FORWARD to "0.2", UiActionKind.SCROLL_FORWARD to "0.2", UiActionKind.CLICK to "0.2.0.0"), r.control.acts.map { it.second.kind to it.second.nodeId })
+        assertEquals("Tram facts for kids", r.media.playback("com.example.reelhouse").title)
+        assertEquals(listOf(AppStep.Nth("open result 3", 3), AppStep.Nth("play the 2nd video", 2)), listOf("open result 3", "play the 2nd video").map(AppStep::of))
+        assertTrue("a name", AppStep.of("play Song 2") is AppStep.Play && AppStep.of("tap Episode 2") is AppStep.Tap && AppStep.of("play the second season") is AppStep.Play)
+        r.control.ui("com.example.reelhouse")!!.screen = "results"
+        r.control.slowMs = 0
+        assertEquals("an app that doesn't tell of its changes", "Tram facts for kids", r.ask("open the second one", use("Reelhouse", "tap the second result"), say("ok")).last.dataFacts["picked"].let { (it as JsonPrimitive).content.substringBefore(" -") })
+        val none = r.ask("open the ninth one", use("Reelhouse", "tap the ninth result"), say("There are only two."))
+        assertEquals("not_there", none.last.fact("stopped"))
+    }
+
+    /** An encyclopedia's page has a search field too, and it stands first in the tree. */
+    @Test
+    fun whatIsTypedAfterTheAddressBarWasNamedGoesThereAndNotIntoThePagesOwnSearch() = runTest {
+        for ((first, into) in listOf(listOf("tap Search or type URL") to "0.9", listOf("tap the address bar") to "0.9", listOf("tap #0.9") to "0.9", listOf("tap the address bar", "tap Trams") to "0.0.1")) {
+            val r = apps("surfer")
+            val ui = r.control.ui("com.example.surfer")!!
+            ui.screens[ui.screen] = listOf(
+                UiNode("0.0.1", InAppActions.SEARCH_FIELD, "Search", setOf(UiActionKind.TYPE, UiActionKind.SUBMIT), web = true),
+                UiNode("0.0.2", "tab", "Trams", setOf(UiActionKind.CLICK), web = true),
+                UiNode("0.9", InAppActions.ADDRESS_FIELD, "trams.example.test", setOf(UiActionKind.TYPE, UiActionKind.SUBMIT)),
+            )
+            r.ask("search the web for tram museums in Surfer Browser", use("Surfer Browser", *first.toTypedArray(), "type tram museums"), say("ok"))
+            assertEquals("$first", listOf(into to "tram museums"), r.control.acts.filter { it.second.kind == UiActionKind.TYPE }.map { it.second.nodeId to it.second.text })
         }
     }
 

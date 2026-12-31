@@ -156,7 +156,7 @@ class AppActionTool(
     override val description =
         "Use an app in its window, for what no other tool does. Not for starting a route, pausing or skipping, or moving windows. If it isn't open, open its window first, in the same answer. " +
                 "Give the whole way in steps at once, also through screens you haven't seen, as a person would say it: \"tap Search\", \"type Skylark\" (in a search or address bar Enter follows by itself), \"tap Season 2\", " +
-                "\"scroll to Reviews\", \"wait for Results\", \"back\", \"enter\", \"hold Skylark\" for a long press, \"set Volume to 40%\" for a slider, \"drag Skylark to Queue\". \"play Skylark season 2 episode 2\" is a whole way in any media app: it searches, opens and starts it. " +
+                "\"scroll to Reviews\", \"wait for Results\", \"back\", \"enter\", \"hold Skylark\" for a long press, \"set Volume to 40%\" for a slider, \"drag Skylark to Queue\", \"tap the second result\" to count through a list, without its ads. \"play Skylark season 2 episode 2\" is a whole way in any media app: it searches, opens and starts it. " +
                 "Code finds each control by its name as soon as it shows, and stops where none fits. Then plan the rest from the screen you get, again in one call. " +
                 "Something without a name goes by its id: \"tap #0.2.1\". What you get back is the screen after the last step: answer from it, don't look again. Send something only when asked to. " +
                 "If the app says that it can't, don't try again: tell the person what it says. " +
@@ -203,7 +203,7 @@ class AppActionTool(
         val app = fact("pane")?.let { host.editor.live.layout.content(PaneId(it)) }?.let { host.label(it) } ?: return result.message
         val steps = (result.facts["steps"] as? JsonArray).orEmpty()
         val title = (result.dataFacts["title"] as? JsonPrimitive)?.contentOrNull
-        val shows = title?.let { " It shows \"$it\" now." }.orEmpty()
+        val shows = title?.takeIf { it != app }?.let { " It shows \"$it\" now." }.orEmpty()
         return when (val end = fact("ended")) {
             null -> when {
                 steps.isEmpty() -> ""
@@ -211,6 +211,7 @@ class AppActionTool(
                 result.dataFacts["playing"] != null -> "Playing \"${(result.dataFacts["playing"] as? JsonPrimitive)?.contentOrNull}\" in $app."
                 fact("sent") == "true" -> title?.let { "Sent to $it in $app." } ?: "Sent in $app."
                 fact("sent") == "false" -> "I pressed Send in $app, but I don't see the message there."
+                result.dataFacts["searched"] != null -> "Here is what $app has for \"${(result.dataFacts["searched"] as? JsonPrimitive)?.contentOrNull}\"."
                 else -> "I used $app.$shows"
             }
             RunEnd.FINISHED.name.lowercase() -> when {
@@ -583,7 +584,8 @@ class AppActionTool(
         ).filterValues { it != JsonNull }
         val data = listOfNotNull(
             walked.playing?.let { "playing" to JsonPrimitive(it) }, steps.getOrNull(walked.done.size)?.let { "not_done" to JsonPrimitive(it.said) },
-            walked.picked?.let { "picked" to JsonPrimitive(it) }, trail.did.takeIf { it.size > walked.done.size }?.let { "so_far" to toJson(it.takeLast(MOST_SO_FAR)) },
+            walked.picked?.let { "picked" to JsonPrimitive(it) }, walked.searched?.let { "searched" to JsonPrimitive(it) },
+            trail.did.takeIf { it.size > walked.done.size }?.let { "so_far" to toJson(it.takeLast(MOST_SO_FAR)) },
         ).toMap()
         if (walked.ended != null && moved()) return steps(said, args, ctx, again = true)
         walked.ended?.let { e -> return e.copy(facts = e.facts + facts, dataFacts = e.dataFacts + data) }

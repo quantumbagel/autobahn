@@ -121,6 +121,15 @@ class KnownWaysTest {
         assertEquals("that is no address", before + 1, asked)
     }
 
+    @Test
+    fun aSearchThatIsKnownSaysWhatItLookedUp() = runTest {
+        val r = apps("reelhouse")
+        r.ask("search Reelhouse for Low Tide", use("Reelhouse", "tap Search", "type Low Tide"), say("ok"))
+        r.control.ui("com.example.reelhouse")!!.screen = "home"
+        assertEquals(listOf("search {app} {1}"), ways().map { it.first })
+        assertEquals("Here is what Reelhouse has for \"Skylark\"." to 2, r.ask("search Reelhouse for Skylark").reply to asked)
+    }
+
     /** On the results page "Skylark" is the series. On the home page the card to go on with another episode is called that too. */
     @Test
     fun aWayThatBeganWhereTheAppHappenedToBeIsNotKept() = runTest {
@@ -174,6 +183,8 @@ class KnownWaysTest {
             "play Skylark in Moon Player but don't start it yet", "play Skylark in Moon Player and tell me who is in it", "open Moon Player and play Skylark and open Maps",
             "don't play Skylark in Moon Player", "play Skylark in Moon Player after this", "who plays in Skylark in Moon Player", "Moon Player",
         )) assertEquals(words, null, steps(words))
+        val search = Way("a", 1, "search {app} {1}", listOf("tap Search", "type \"{1}\""))
+        assertEquals("type \"tram videos\"", WayWords.fill(search, "Moon Player", "Can you search Moon Player for tram videos please")?.first?.last())
         val tap = Way("a", 1, "open {1} in {app}", listOf("tap {1}"))
         assertEquals(listOf("tap downloads"), WayWords.fill(tap, "Moon Player", "open the downloads in Moon Player")?.first)
         assertEquals("the model may think about that", null, WayWords.fill(tap, "Moon Player", "open delete account in Moon Player"))

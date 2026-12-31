@@ -49,6 +49,8 @@ internal class Walked(
     val done: List<Took>, val stop: Stop?, val candidates: List<String>, val screen: AppScreen?, val ended: ToolResult?, val goal: Boolean?, val playing: String?,
     /** Several had the name of what was to be played, and this one was taken. */
     val picked: String? = null,
+    /** What was looked up, if the last step did that. */
+    val searched: String? = null,
     /** Nothing in the app changed after the last press, so nobody can say that it did anything. */
     val unseen: Boolean = false,
 ) {
@@ -96,6 +98,9 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     /** The field to press Enter in, if what was typed there brings nothing by itself. */
     private var enters: UiNode? = null
 
+    /** The control that was to be used last was another one by then. */
+    private var stale = false
+
     /** The last press, while it may still be that the app took no notice of it. */
     private var unheard: UiNode? = null
 
@@ -113,13 +118,25 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     private class Halt(val why: Walked.Stop?) : Exception(null, null, false, false)
 
     suspend fun go(steps: List<AppStep>, goal: AppGoal?): Walked {
+        var vain = false
         val why = try {
-            for (step in steps) {
+            while (done.size < steps.size) {
+                val step = steps[done.size]
                 val began = clock.nowMillis()
                 if (began - startedAt - hands.waitedMs > MOST_MS) halt(Walked.Stop.TOO_LONG)
+                val search = searchIn(steps.drop(done.size))
+                if (search != null && !vain) {
+                    val shows = searchedFor(search.first, step.said)
+                    if (shows != true) vain = shows == false
+                    else {
+                        steps.subList(done.size, done.size + search.second).map { Walked.Took(it.said, clock.nowMillis() - began) }.let { done += it }
+                        continue
+                    }
+                }
                 take(step)
                 done += Walked.Took(step.said, clock.nowMillis() - began)
             }
+            if (vain) hands.searchLedNowhere()
             null
         } catch (h: Halt) {
             if (h.why == null) return Walked(done, null, emptyList(), last, hands.over(), null, null)
@@ -131,6 +148,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         val screen = if (why != null) last else if (met == true && aim is AppGoal.Plays) hands.look() else rest()
         return Walked(
             done, why, candidates, screen, if (screen == null) hands.over() else null, met, hands.playing()?.takeIf(::isNew)?.title, picked,
+            searched = lastText.takeIf { why == null && typed },
             unseen = why == null && met != true && pressedOn != null && screen == pressedOn,
         )
     }
@@ -142,7 +160,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     private suspend fun take(step: AppStep) {
         when (step) {
             is AppStep.Tap -> tap(step.name, step.said)
-            is AppStep.Type -> type(step.text, step.into, step.said)
+            is AppStep.Nth -> nth(step)
+            is AppStep.Type -> type(step.text, step.into ?: aimed, step.said).also { aimed = null }
             is AppStep.Enter -> {
                 val screen = look()
                 val field = fields(screen).let { all -> all.firstOrNull { it.label?.trim() == lastText } ?: all.singleOrNull() } ?: halt(Walked.Stop.NO_FIELD)
@@ -193,16 +212,21 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
     // ------------------------------------------------------------------ single steps
 
-    private suspend fun tap(name: AppName, said: String, first: Boolean = false) {
+    private suspend fun tap(name: AppName, said: String, first: Boolean = false, near: Boolean = false) {
         // Typing presses a field by itself where that is needed, so there is nothing to do yet. Only what a field is for counts here: what
         // stands in it is what was typed, and that is often the name of the next thing to tap.
-        if (fields(look()).any(name::isField)) return
+        aimed = null
+        if (fields(look()).any { name.isField(it) || name.id == it.id }) {
+            // A page in a browser can have a search of its own, which isn't meant then.
+            aimed = name
+            return
+        }
         if (name.isFieldName && !name.isAddressBar) look().let { now -> opener(now)?.let { if (use(UiActionKind.CLICK, it, null, now, said)) return } }
         if (name.isAddressBar && opensAddressBar(said) && within(GIVE_UP_MS) { fields(look()).any(name::isField) }) return
         // Once more when the control changed between being found and being pressed.
         repeat(3) {
             // Whatever is called "Play all" plays it all, also when it stands there twice.
-            val (node, screen) = find(listOf(name), first = first || STARTS.any { it.equals(name.said.trim(), ignoreCase = true) })
+            val (node, screen) = find(listOf(name), first = first || STARTS.any { it.equals(name.said.trim(), ignoreCase = true) }, near = near)
             if (use(UiActionKind.CLICK, node, null, screen, said, anyway = UiActionKind.CLICK !in node.actions)) {
                 tapped = name
                 result = node
@@ -243,6 +267,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         return screen.nodes.any { it.web } && use(UiActionKind.ADDRESS_BAR, null, null, screen, said)
     }
 
+    /** The field that a step named, for the text of the next one. */
+    private var aimed: AppName? = null
     private var lastText: String? = null
 
     /** A place in the picture was pressed. */
@@ -309,15 +335,14 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         val there = here && if (season != null) open.nodes.any { !it.behind && pressed(it) && season.fits(it) in 0..1 } else start(open) != null
         val waits = whole && played?.status != PlaybackStatus.PLAYING && NameWords.of(played?.title).containsAll(NameWords.of(step.title)) && start(open) != null
         if (!there && !waits) {
-            val asked = use(UiActionKind.SEARCH, null, step.title, open, step.said)
-            val shows = asked && showsWhatItWasAskedFor(open, step.title)
-            if (!shows) {
+            val shows = searchedFor(step.title, step.said)
+            if (shows != true) {
                 openSearch(look(), step.said)
                 type(step.title, null, step.said)
             }
             // A search that finds several of that name puts what is meant most often first.
-            tap(title, step.said, first = true)
-            if (asked && !shows) hands.searchLedNowhere()
+            tap(title, step.said, first = true, near = whole)
+            if (shows == false) hands.searchLedNowhere()
         }
         if (season != null) {
             // A series with one season often doesn't name it.
@@ -330,7 +355,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         val began = clock.nowMillis()
         var pressedPlay = false
         val tried = hashSetOf(result?.label)
-        while (hands.playing()?.let(::isNew) != true) {
+        while (hands.playing()?.let { isNew(it) && !goesOn(it, step.title) } != true) {
             val now = look()
             val start = start(now)?.takeIf { s -> !pressedPlay && (before?.nodes?.none { it.id == s.id && it.label == s.label } != false || clock.nowMillis() - began > PLAYS_BY_ITSELF_MS) }
             if (start != null) {
@@ -342,7 +367,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                 val gone = result?.let { r -> now.nodes.none { it.id == r.id && it.label == r.label } } != false
                 val patience = if (gone && !now.loading) LOOKS_MS else UNANSWERED_MS
                 val next = if (clock.nowMillis() - usedAt < patience || tried.size > MOST_RESULTS || plays(now) && before?.let(::plays) != true) null
-                else AppChoice.all(now, title, ::pressed).firstOrNull { it.label !in tried && !opensSearch(it) && it.role != InAppActions.SEARCH }
+                else AppChoice.all(now, title, ::pressed).firstOrNull { it.label !in tried && !isShort(it, now, title) && !opensSearch(it) && it.role != InAppActions.SEARCH }
                 if (next != null) {
                     tried += next.label
                     result = next
@@ -357,11 +382,89 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         if (isWhat(wanted) == false) halt(Walked.Stop.PLAYS_OTHER)
     }
 
-    /** Whether the app, on [open] before, shows [text] now: over its results, or in one of them. How long those take doesn't matter then. */
-    private suspend fun showsWhatItWasAskedFor(open: AppScreen, text: String): Boolean {
+    /** What played before only goes on, and isn't called [title]. A small player over the results has a "Play" too. */
+    private fun goesOn(now: PlaybackState, title: String): Boolean = now.title != null && now.title == played?.title && !NameWords.of(now.title).containsAll(NameWords.of(title))
+
+    /** The words that the first of [steps] look up in the app's search, and how many of them do nothing but that. */
+    private fun searchIn(steps: List<AppStep>): Pair<String, Int>? {
+        val opens = (steps[0] as? AppStep.Tap)?.name?.let { it.isFieldName && !it.isAddressBar } == true
+        val type = steps.getOrNull(if (opens) 1 else 0) as? AppStep.Type ?: return null
+        if (type.into?.let { !it.isFieldName || it.isAddressBar } ?: (!opens || SpokenAddress.of(type.text) != null)) return null
+        val n = if (opens) 2 else 1
+        return type.text to if (steps.getOrNull(n) is AppStep.Enter) n + 1 else n
+    }
+
+    /**
+     * Has the app itself search for [text]. True once it shows the words, over its results or in one of them: how long those take doesn't matter then.
+     * False when it showed nothing for them, and null when it takes no such search.
+     */
+    private suspend fun searchedFor(text: String, said: String): Boolean? {
+        val open = look()
+        if (!use(UiActionKind.SEARCH, null, text, open, said)) return null
         val words = NameWords.of(text)
         val old = open.nodes.map { it.id to it.label }.toSet()
+        lastText = text.trim()
         return within(ANSWERS_MS) { look().nodes.any { !it.behind && (it.id to it.label) !in old && NameWords.of(it.label).containsAll(words) } }
+    }
+
+    /** Counts through the page's list, from where it is, and presses the entry it comes to. A page of results often shows one or two at a time. */
+    private suspend fun nth(step: AppStep.Nth) {
+        val seen = LinkedHashSet<String>()
+        var quietSince = clock.nowMillis()
+        var pages = 0
+        var missed = 0
+        while (true) {
+            val screen = look()
+            if (!screen.loading && clock.nowMillis() - quietSince >= SETTLED_MS) {
+                val (list, entries) = entries(screen) ?: (null to emptyList())
+                for (e in entries) if (seen.add(e.label!!) && seen.size == step.n) {
+                    result = e
+                    picked = e.label
+                    if (use(UiActionKind.CLICK, e, null, screen, step.said)) return
+                    if (!stale || ++missed > MOST_MISSES) halt(Walked.Stop.REFUSED)
+                    // Found again, it is counted again.
+                    seen -= e.label
+                    break
+                }
+                if (stale) stale = false
+                else if (list != null && UiActionKind.SCROLL_FORWARD in list.actions && pages < MOST_PAGES) {
+                    pages++
+                    if (!use(UiActionKind.SCROLL_FORWARD, list, null, screen, step.said)) {
+                        if (!stale || ++missed > MOST_MISSES) halt(Walked.Stop.NOT_THERE)
+                        continue
+                    }
+                    // Not every app says that it changed.
+                    if (!hands.changed(FIRST_MS) && look() == screen) halt(Walked.Stop.NOT_THERE)
+                    quietSince = clock.nowMillis()
+                    continue
+                }
+                if (clock.nowMillis() - quietSince > GIVE_UP_MS) halt(Walked.Stop.NOT_THERE)
+            }
+            if (hands.changed(TICK_MS)) quietSince = clock.nowMillis()
+            if (clock.nowMillis() - startedAt - hands.waitedMs > MOST_MS) halt(Walked.Stop.TOO_LONG)
+        }
+    }
+
+    /** The first result that has all the words of [name] that say something. "The trailer of Low Tide" is called "Low Tide | Official Trailer" there. */
+    private fun nearest(screen: AppScreen, name: AppName): UiNode? {
+        val wanted = NameWords.of(name.said).filter { it !in LITTLE }.ifEmpty { return null }
+        return entries(screen)?.second?.firstOrNull { !isShort(it, screen, name) && NameWords.of(it.label).containsAll(wanted) }
+    }
+
+    /** In a clip of a few seconds that repeats itself, for a phone held upright. Its player tells nobody that it plays. Only for whoever asks for one. */
+    private fun isShort(node: UiNode, screen: AppScreen, wanted: AppName): Boolean = !wanted.mentions("short") && !wanted.mentions("shorts") &&
+            screen.nodes.any { (it.id == node.id || node.id.startsWith(it.id + ".")) && it.label?.let(SHORT::containsMatchIn) == true }
+
+    /** The list that has most entries, and those: what stands first in each, without advertisements and without rows that scroll by themselves. */
+    private fun entries(screen: AppScreen): Pair<UiNode, List<UiNode>>? {
+        val front = screen.nodes.filter { !it.behind }
+        val lists = front.filter { UiActionKind.SCROLL_FORWARD in it.actions || UiActionKind.SCROLL_BACKWARD in it.actions }
+            .associateWith { list -> front.filter { it.id.startsWith(list.id + ".") }.groupBy { it.id.removePrefix(list.id + ".").substringBefore('.') }.values }
+        fun first(all: List<UiNode>): UiNode? = all.firstOrNull { pressed(it) && UiActionKind.CLICK in it.actions && it.label != null }
+            ?.takeUnless { InAppWords.isAd(it.label) || InAppWords.isAd(it.around) || all.any(lists::containsKey) }
+        // A list in an entry of another is that entry's. Around one alone there can be pages to swipe through.
+        return lists.filterKeys { inner -> lists.none { (outer, all) -> inner.id.startsWith(outer.id + ".") && all.size > 1 } }
+            .map { (list, all) -> list to all.mapNotNull(::first) }.maxByOrNull { it.second.size }
     }
 
     /** Opens the app's search from [open]. A player often lies over everything else and has none, so it is left first. */
@@ -391,14 +494,19 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
     /** The button that starts what a page is about. */
     private fun start(screen: AppScreen): UiNode? =
-        screen.nodes.firstOrNull { n -> !n.behind && UiActionKind.CLICK in n.actions && STARTS.any { AppName(it).fits(n)?.let { f -> f <= 1 } == true } }
+        screen.nodes.firstOrNull { n -> !n.behind && UiActionKind.CLICK in n.actions && !isSmallPlayers(n, screen) && STARTS.any { AppName(it).fits(n)?.let { f -> f <= 1 } == true } }
+
+    /** A small player of what was on before lies over the page. What closes it stands beside its buttons. */
+    private fun isSmallPlayers(node: UiNode, screen: AppScreen): Boolean = node.id.substringBeforeLast('.', "").let { row ->
+        row.isNotEmpty() && screen.nodes.any { it.id != node.id && it.id.substringBeforeLast('.', "") == row && SMALL.containsMatchIn(it.label ?: it.name.orEmpty()) }
+    }
 
     // ------------------------------------------------------------------ finding
 
     private suspend fun find(name: AppName, scrolls: Boolean = true) = find(listOf(name), scrolls)
 
     /** The control that one of [names] means, once it is there. */
-    private suspend fun find(names: List<AppName>, scrolls: Boolean = true, first: Boolean = false): Pair<UiNode, AppScreen> {
+    private suspend fun find(names: List<AppName>, scrolls: Boolean = true, first: Boolean = false, near: Boolean = false): Pair<UiNode, AppScreen> {
         val began = clock.nowMillis()
         var quietSince = began
         var moved = before == null
@@ -412,8 +520,9 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             val quiet = now - quietSince
             var there = false
             for (name in names) {
-                val new = if (typed) AppChoice.of(screen, name) { pressed(it) && !isOld(it) } else AppChoice.None
-                when (val choice = if (new != AppChoice.None) new else AppChoice.of(screen, name, ::pressed)) {
+                fun can(n: UiNode) = pressed(n) && !(near && isShort(n, screen, name))
+                val new = if (typed) AppChoice.of(screen, name) { can(it) && !isOld(it) } else AppChoice.None
+                when (val choice = if (new != AppChoice.None) new else AppChoice.of(screen, name, ::can)) {
                     is AppChoice.One -> {
                         val trusted = !isOld(choice.node) || when {
                             // Results come from far away, and until then something of the same name can stand on the page before them.
@@ -438,6 +547,10 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
                     AppChoice.None -> if (screen.notice && quiet >= SETTLED_MS) halt(Walked.Stop.NOTICE)
                 }
+            }
+            if (near && !there && !screen.loading && quiet >= LOOKS_MS) nearest(screen, names.first())?.let {
+                picked = it.label
+                return it to screen
             }
             if (now - began > MOST_FOR_ONE_MS) halt(Walked.Stop.NOT_THERE)
             val field = enters
@@ -480,7 +593,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                     // Until it moves, the list is the same, and would be scrolled past what is wanted.
                     hands.changed(FIRST_MS)
                     quietSince = clock.nowMillis()
-                } else lists.done(node, way)
+                } else if (stale) lists.again(node, way) else lists.done(node, way)
             }
             if (hands.changed(TICK_MS)) {
                 moved = true
@@ -507,6 +620,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         private var ended = false
         private var last: Pair<String, AppScreen>? = null
         private val done = HashSet<String>()
+        private val missed = HashMap<String, Int>()
         var pages = 0
             private set
 
@@ -543,6 +657,13 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         fun done(node: UiNode, way: UiActionKind) {
             done += "$way ${node.id}"
         }
+
+        /** The list was being filled anew just then, and hasn't moved. */
+        fun again(node: UiNode, way: UiActionKind) {
+            last = null
+            pages--
+            if (missed.merge("$way ${node.id}", 1, Int::plus)!! > MOST_MISSES) done(node, way)
+        }
     }
 
     /**
@@ -556,7 +677,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     }
 
     /** Anything but a field: what stands in one is what was typed. */
-    private fun pressed(node: UiNode) = UiActionKind.TYPE !in node.actions
+    /** Something to press by its name. The search itself shows what was looked up, and is none of its results. */
+    private fun pressed(node: UiNode) = UiActionKind.TYPE !in node.actions && !(node.role == InAppActions.SEARCH && lastText != null && node.label?.trim().equals(lastText, ignoreCase = true))
 
     private fun fields(screen: AppScreen) = screen.nodes.filter { !it.behind && UiActionKind.TYPE in it.actions && it.sensitive == null }
 
@@ -570,6 +692,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     /** False: the control was another one by then, and has to be looked for again. */
     private suspend fun use(kind: UiActionKind, node: UiNode?, text: String?, screen: AppScreen, said: String, anyway: Boolean = false): Boolean {
         val used = hands.use(kind, node, text, screen, said, anyway)
+        stale = used == AppHands.Used.STALE
         if (used == AppHands.Used.DONE) {
             unheard = node?.takeIf { kind == UiActionKind.CLICK && it != unheard && (InAppActions.mayRepeat(it) || opensSearch(it) && InAppActions.consequenceOf(it) == null) }
             enters = null
@@ -595,6 +718,11 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     private suspend fun rest(): AppScreen? {
         // What the last step leads to has to begin first.
         if (before != null && hands.look() == before) hands.changed(FIRST_MS)
+        // An app that was asked for something shows an empty page at once, and the results a moment later.
+        if (typed && lastText != null) {
+            val old = before?.nodes?.map { it.id to it.label }?.toSet().orEmpty()
+            within(RESULTS_MS) { hands.look()?.let { s -> !s.loading && s.nodes.any { !it.behind && pressed(it) && it.label != null && (it.id to it.label) !in old } } != false }
+        }
         val began = clock.nowMillis()
         hands.look() ?: return null
         while (hands.changed(SETTLED_MS) && clock.nowMillis() - began < RESTS_MS) hands.look() ?: return null
@@ -610,7 +738,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         AppGoal.Sent -> hands.sent
         is AppGoal.Plays -> if (hands.playing().let { it == null || it.status == PlaybackStatus.UNKNOWN }) null else plays(STARTS_MS).let { if (it) isWhat(goal.what) else false }
         // Often it is a description ("shows NASA's website"), and that nothing is called so proves nothing.
-        is AppGoal.Shows -> within(GIVE_UP_MS) { hands.look()?.let { s -> s.nodes.any { goal.name.fits(it) != null } || s.title?.let { t -> goal.name.fits(UiNode("", "", t, emptySet())) } != null } == true }.takeIf { it }
+        // "Shows results for tram videos" is so once the page has the words that were looked up.
+        is AppGoal.Shows -> if (lastText?.let { t -> goal.name.mentions(t) && hands.look()?.nodes?.any { !it.behind && it.label?.trim().equals(t, ignoreCase = true) } == true } == true) true else within(GIVE_UP_MS) { hands.look()?.let { s -> s.nodes.any { goal.name.fits(it) != null } || s.title?.let { t -> goal.name.fits(UiNode("", "", t, emptySet())) } != null } == true }.takeIf { it }
         is AppGoal.Gone -> within(GIVE_UP_MS) { hands.look()?.nodes?.none { goal.name.fits(it) != null } == true }
     }
 
@@ -663,6 +792,11 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
         /** Only a page with a player has these. */
         private val PLAYER = listOf("Video player", "Pause", "Pause video", "Skip ad", "Skip ads", "Minimize", "Enter fullscreen", "Videoplayer", "Pausieren", "Werbung überspringen", "Lecteur vidéo", "Reproductor de video", "Omitir anuncio")
+        /** Say little about what something is called. */
+        private val LITTLE = """the a an of for to from by about in on at and with some any my video videos clip clips movie film song music show der die das ein eine von vom zu uber fur mit und
+            le la les un une de du des sur et el los las una del sobre y il lo gli i di su e o os as um uma do da het een van over en""".trim().split(Regex("\\s+")).toSet()
+        private val SHORT = Regex("\\b(?:play|lire|regarder|reproducir|guarda|reproduzir) (?:le |el |lo |o )?Short$|\\bShort (?:abspielen|wiedergeben|ansehen|afspelen)$")
+        private val SMALL = Regex("\\bmini", RegexOption.IGNORE_CASE)
         private val BESIDE_SEARCH = Regex("voice|sprach|vocal|\\bvoz\\b|vocale|spraak|\\bmic|clear|löschen|effacer|borrar|cancella|limpar|wissen", RegexOption.IGNORE_CASE)
         /** What only the steps of a list can say. */
         val ONLY_AS_STEPS = setOf(UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH, UiActionKind.HOLD, UiActionKind.SET, UiActionKind.DRAG)
@@ -718,6 +852,9 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         /** A page can move for ever (a carousel, a player), so the end doesn't wait for more than this. */
         private const val RESTS_MS = 1_000L
         private const val MOST_PAGES = 8
+
+        /** So often a control may have changed between being seen and being used. */
+        private const val MOST_MISSES = 3
         private const val MOST_FOR_ONE_MS = 15_000L
 
         /** One call ends before the person wonders, and says how far it came. */

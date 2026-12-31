@@ -534,6 +534,7 @@ a second press could count twice (sending, switches, "Next").
 - A text field that takes text only with the focus is tapped first. A search field without an Enter of its own gets the
   keyboard's Enter key (`AppPaneHosting.enter`). Ctrl and L (`addressBar`) go only to a browser. A title to look up (`search`) goes to the
   app itself, if it [takes one from other apps](../windows/README.md#the-interface-iwindowscompanionaidl-call-by-call).
+- A list can be filled anew between being read and being used. A child that is gone by then counts as gone (Android throws for it), and the walk looks again. A long name keeps its end, where many apps say what a press does.
 - A slider is set by Android's own action for it, on the slider's own scale. A long press uses the control's own action if it has one. Otherwise, and for a drag, a finger goes in at free places of both controls (`AppPaneHosting.hold`).
 - An app that draws its buttons itself is seen as a picture (`AppPaneHosting.picture`), and `touch` presses a place in it. Neither happens while something else is in front on that display, such as the
   Play Store's page for paying, or while Android reports a password or payment field. The app takes the picture from its own window's surface, once it stands still or after 1.8 s (`WindowPictures`).

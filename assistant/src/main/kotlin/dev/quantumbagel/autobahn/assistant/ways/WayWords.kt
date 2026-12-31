@@ -40,6 +40,7 @@ internal object WayWords {
     )
 
     private val FOR = words("for nach por per")
+    private val DOES = setOf("play", "open", "search", "show")
     private val TO_ME = words("me mir moi")
 
     /** Names of what most apps have, for a step whose words the person didn't say: "tap Search". */
@@ -115,6 +116,8 @@ internal object WayWords {
         val parts = ArrayList<Part>()
         /** [text] as a gap, or as it is where only known words are in it. */
         fun gap(text: String): String? {
+            // "Search Reelhouse for ..." says what to do. It isn't the name of the button that does it.
+            if (read(text).singleOrNull()?.means in DOES) return text
             span(said, text)?.takeIf { it.first > app.last || it.last < app.first }?.let { at ->
                 if (parts.none { it.at == at }) parts += Part(text, false, at)
                 return "<${at.first}>"
@@ -178,7 +181,7 @@ internal object WayWords {
         // A place in a picture is that picture's, and waiting is for that day's network.
         is AppStep.Place, is AppStep.Pause, is AppStep.None -> null
         // Rare, and they change something.
-        is AppStep.Hold, is AppStep.Set, is AppStep.Drag -> null
+        is AppStep.Hold, is AppStep.Set, is AppStep.Drag, is AppStep.Nth -> null
     }
 
     private val SHOWS = Regex("(?:it )?shows? (.+)", RegexOption.IGNORE_CASE)
@@ -238,7 +241,7 @@ internal object WayWords {
         // What is skipped before it: an article can belong to a title, and so can a "for", but not in "search for".
         fun skips(w: Word) = w.plain in FILLERS && w.means == null && !(text && w.plain in ARTICLES)
         var i = at
-        while (text && i < said.size - 1 && (said[i].plain in TO_ME || said[i].plain in FOR && pattern.getOrNull(p - 1) == "search")) i++
+        while (text && i < said.size - 1 && (said[i].plain in TO_ME || said[i].plain in FOR && pattern.take(p).lastOrNull { !it.startsWith("{") } == "search")) i++
         while (i <= said.size) {
             if (i < said.size) tryHere(pattern, p, part, text, said, i, app, gaps)?.let { return it }
             if (i >= said.size || !skips(said[i])) return null
@@ -276,6 +279,7 @@ internal object WayWords {
     /** Whether nothing but known words and gaps is in [way]: asked again when it is read, so that a file can hold nothing else either. */
     fun clean(way: Way): Boolean {
         val known = MEANS.values.toSet()
+        if (way.said.split(' ').none { it in DOES }) return false
         fun plain(text: String) = GAP.replace(text, " ").replace("\"", " ").trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         return way.steps.isNotEmpty() && plain(way.said.replace(APP, " ")).all { it in known } &&
                 (way.steps + listOfNotNull(way.then)).all { s -> plain(s).all { it.lowercase() in EVERYWHERE || it.lowercase() in STEP_WORDS } }

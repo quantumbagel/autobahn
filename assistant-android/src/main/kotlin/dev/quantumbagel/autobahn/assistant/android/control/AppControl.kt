@@ -1007,7 +1007,8 @@ class AssistedAppControl(
         val parts = id.split('.').map { it.toIntOrNull() ?: return null }
         if (parts.firstOrNull() != 0) return null
         var node = root
-        for (i in parts.drop(1)) node = node.child(i) ?: return null
+        // A list that was filled anew can have fewer by now, and Android throws for one that isn't there.
+        for (i in parts.drop(1)) node = (if (i in 0 until node.childCount) node.child(i) else null) ?: return null
         return node
     }
 
@@ -1059,7 +1060,11 @@ class AssistedAppControl(
     private fun label(node: A11yNode): String? =
         (listOf(node.text, node.contentDescription, node.hint).firstOrNull { !it.isNullOrBlank() }
             ?: if (node.clickable && !node.editable) texts(node).joinToString(InAppActions.ROW_PARTS) else null)
-            ?.trim()?.takeIf { it.isNotEmpty() }?.take(bounds.maxLabel)
+            ?.trim()?.takeIf { it.isNotEmpty() }?.let(::cut)
+
+    /** What a control does often stands at the end of a long name: "... - play video". */
+    private fun cut(text: String): String =
+        if (text.length <= bounds.maxLabel) text else text.take(bounds.maxLabel - LABEL_END - 1).trimEnd() + "\u2026" + text.takeLast(LABEL_END)
 
     /**
      * [label] as an inspection lists it. `app_action` sees by it whether a text field took what was entered, so a field that
@@ -1106,6 +1111,8 @@ class AssistedAppControl(
     }
 
     companion object {
+        private const val LABEL_END = 24
+
         const val MECHANISM: String = "assisted control (accessibility service the person enabled)"
 
         /** `android.view.Display.DEFAULT_DISPLAY`. */

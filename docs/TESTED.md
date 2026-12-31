@@ -155,8 +155,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   Several faults it found were fixed after it. The tasks concerned were run again, the whole benchmark wasn't.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a Mac (20 of 20). No finger of Autobahn's has dragged anything on a device.
-- **A search handed to an app** (companion 1.10.0) has only run against a pretend app and stand-ins. Not tried: whether real apps take it and stay in their window. The old way is used if not.
-- **Ways through apps that are known** have only run in automated tests with pretend apps and scripted models. No device has taken one, and nobody has looked at their part of the Memory page.
+- **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle] (2026-12-30), without an account. YouTube takes a search handed to it and stays in its window, and a way that is known needs no model. "A video about ..." still
+  ended in a Short, and the last fixes for that have only run in automated tests. No phone or tablet has done any of it.
+- **Ways through apps that are known** were taken in YouTube on that emulator. Nobody has looked at their part of the Memory page.
 - **Web search.** On 2026-12-30 a real Tavily key, real sites and real models through that proxy were used with the assistant's own code on a Mac, with stand-ins for the
   windows and the display. The later rounds, 24 questions, ran with `claude-haiku-5-5`: last results, all results of a day, a game that hasn't begun, news, a page to read, a company that
   doesn't exist, and questions in Chinese and German. The first rounds had cards that were missing, a raw list instead of an answer, and pages in the wrong language. In the last two rounds
@@ -182,4 +183,5 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [tvoice]: evidence/assistant/tab-s11-api37-20261230-voice/README.md
 [tplaces]: evidence/assistant/tab-s11-api37-20261230-places/README.md
 [epeople]: evidence/assistant/emulator-api37-20261230-people/README.md
+[egoogle]: evidence/assistant/emulator-api37-20261230-google/README.md
 [tsteps]: evidence/assistant/tab-s11-api37-20261230-steps/README.md

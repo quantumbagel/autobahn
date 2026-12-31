@@ -175,7 +175,12 @@ class AssistedControlService : AccessibilityService() {
         override val visible: Boolean get() = n.isVisibleToUser
         override val childCount: Int get() = n.childCount
 
-        override fun child(index: Int): A11yNode? = n.getChild(index)?.let(::Node)
+        // The app can take one away between counting and asking.
+        override fun child(index: Int): A11yNode? = try {
+            n.getChild(index)?.let(::Node)
+        } catch (_: IndexOutOfBoundsException) {
+            null
+        }
 
         override fun perform(action: NodeAction, text: String?): Boolean = when (action) {
             NodeAction.CLICK -> n.performAction(AccessibilityNodeInfo.ACTION_CLICK)

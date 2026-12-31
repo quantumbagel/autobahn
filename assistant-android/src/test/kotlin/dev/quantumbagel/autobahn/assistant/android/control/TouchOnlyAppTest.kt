@@ -272,6 +272,18 @@ class TouchOnlyAppTest {
         assertEquals(emptyList<Any>(), taps)
     }
 
+    /** YouTube fills its list anew while its results come in. Asked for a child that is gone, Android throws. */
+    @Test
+    fun aControlWhoseListIsShorterByNowIsGoneAndALongNameKeepsItsEnd() = runTest {
+        val long = "The bridge over the bay and how it was built, told by those who were there and by those who came after, 453 thousand views - play Short"
+        windows = screen(clickable("Queue", box = Box(0, 0, 200, 100)), clickable(long, box = Box(0, 100, 200, 200)))
+        val seen = look()
+        val short = seen.nodes.first { it.label!!.startsWith("The bridge over the bay") }
+        assertTrue(short.label, short.label!!.endsWith("play Short") && short.label!!.length <= 100)
+        windows = screen(clickable("Queue", box = Box(0, 0, 200, 100)))
+        assertEquals(ActOutcome.Stale, click(short))
+    }
+
     @Test
     fun whereNoTouchCanBeSentNothingIsOffered() = runTest {
         hosting = Hosting(touches = false)
