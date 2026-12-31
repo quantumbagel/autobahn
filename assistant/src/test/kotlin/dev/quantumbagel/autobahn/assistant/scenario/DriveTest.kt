@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.DayHours
@@ -39,6 +40,9 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
+import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
+import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -86,6 +90,10 @@ class DriveTest {
         assertTrue(unclear.reply, unclear.reply.startsWith("A route is running in Waymark Maps, but Waymark Maps doesn't tell Autobahn when you arrive."))
         r.route.look = RouteLook.Unseen
         assertTrue(r.ask("next turn").reply.contains("Show the next turn"))
+
+        r.savedPlaces.kept += listOf("Home", "Work", "Gym", "School", "Riverside", "Harbor Cafe", "Library").map { SavedPlace(it) }
+        val places = r.ask("What places have I saved?")
+        assertTrue(places.reply, places.reply.startsWith("7 saved places: Home, Work, Gym, School, Riverside and 2 more."))
         assertTrue("no model was asked", model.requests.isEmpty())
     }
 
@@ -275,6 +283,16 @@ class DriveTest {
         r.savedPlaces.recent += SavedPlace("Harbor Cafe")
         r.ask("Clear my recent places.", call("place_keep", "action" to "clear_recent"))
         assertTrue(r.savedPlaces.recent.isEmpty() && r.savedPlaces.kept.size == 2)
+
+        // "This place" is where they are, unless a place was found. A song is none, whatever points at it.
+        r.here.here = Here.At(39.96, -83.0, 20.0, 0)
+        r.session.end()
+        r.grant("com.example.tunes", Grant.CONTROL)
+        assertEquals(1, r.ask("What is Heathens?", call("media_search", "app" to "Tunes", "query" to "Heathens")).exec("media_search").result.items.size)
+        r.ask("Save this place as Dock.", save("Dock", "this place"))
+        assertEquals(39.96 to "Dock", r.savedPlaces.kept.last().let { it.latitude to it.name })
+        assertEquals(TurnStatus.CLARIFICATION, r.ask("Save that as Pier.", save("Pier", "that one")).status)
+        assertEquals(3, r.savedPlaces.kept.size)
     }
 
     @Test
@@ -407,6 +425,11 @@ class DriveTest {
         assertTrue(told("How's the weather?").endsWith("At your destination: 12\u00b0 now, rain from about 03:00."))
         r.weather.available = false
         assertEquals("I couldn't get the weather. No connection.", told("How's the weather?"))
+        // The car knows how cold it is, but not whether it rains.
+        r.park()
+        r.reading(Signals.OUTSIDE_TEMP, SignalValue.Numeric(4.0, SignalUnit.CELSIUS))
+        assertTrue(told("How cold is it?", "about" to "temperature").startsWith("It's 4 °C outside, as your car measures it."))
+        assertEquals("I couldn't get the weather. No connection.", told("Will it rain?", "about" to "rain"))
     }
 
     @Test

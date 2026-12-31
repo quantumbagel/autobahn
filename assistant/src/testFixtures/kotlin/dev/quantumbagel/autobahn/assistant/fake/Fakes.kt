@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.Avoid
@@ -182,6 +183,9 @@ class FakeWindowApps : WindowApps {
     val down = HashSet<PaneId>()
     var comesUp = true
 
+    /** What Back does in the app of that window. */
+    var onBack: (PaneId) -> Unit = {}
+
     override fun failed(): Set<PaneId> = down.toSet()
 
     override suspend fun retry(pane: PaneId): PaneObservation {
@@ -191,7 +195,11 @@ class FakeWindowApps : WindowApps {
         return PaneObservation.Appeared
     }
 
-    override fun back(pane: PaneId): Boolean = (pane !in down).also { if (it) pressed += "back $pane" }
+    override fun back(pane: PaneId): Boolean = (pane !in down).also {
+        if (!it) return@also
+        pressed += "back $pane"
+        onBack(pane)
+    }
 }
 
 class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {
@@ -200,6 +208,9 @@ class FakeAppCatalog(apps: List<InstalledApp>) : AppCatalogPort {
     override fun installed(): List<InstalledApp> = all.toList()
 
     var versions: Map<String, Long> = emptyMap()
+    var usual: (AppKind) -> String? = { null }
+
+    override fun usual(kind: AppKind): String? = usual.invoke(kind)
 
     override fun version(packageName: String): Long = versions[packageName] ?: 1
 
@@ -290,6 +301,8 @@ class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatal
             app.playback.status == PlaybackStatus.PLAYING,
         )
     }
+
+    override fun last(): String? = last
 
     override suspend fun perform(action: MediaAction): PlayerAnswer {
         if (!access) return PlayerAnswer.NeedsAccess
@@ -650,6 +663,12 @@ class FakeAppControl(
         }
         done += does
         return ActOutcome.Done
+    }
+
+    /** The key at the edge of the window, which needs no permission for the app. */
+    fun back(pane: PaneId) {
+        val ui = panePackage(pane)?.let(byPackage::get) ?: return
+        ui.transitions["${ui.screen}/-/back"]?.let { ui.screen = it }
     }
 
     /** As the real one: until the change came and nothing followed for a while, or until none can be expected any more. */

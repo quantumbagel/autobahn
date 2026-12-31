@@ -159,8 +159,8 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(SAVE, RENAME, FORGET, CLEAR_RECENT)),
         Param("name", ParamType.STRING, "home, work, or what the person calls the place. Not for clear_recent.", required = false),
         Param(
-            "place", ParamType.STRING, "For save: a found place, the address as the person said it, $HERE for where they are, or $DESTINATION for where the route goes.",
-            required = false, ref = RefKind.ITEM, orName = true,
+            "place", ParamType.STRING, "For save: a found place, the address as the person said it, $HERE for where they are (\"this place\", if none was found), or $DESTINATION for where the route goes.",
+            required = false, ref = RefKind.ITEM, orName = true, only = { it.isPlace },
         ),
         Param("new_name", ParamType.STRING, "For rename.", required = false),
     )
@@ -217,12 +217,15 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
     private suspend fun save(args: ToolArgs, ctx: ToolContext, facts: Map<String, JsonElement>): ToolResult {
         val item = args.item("place")?.item
         val said = args.string("place")
-        val where = said?.lowercase()?.takeIf { item == null }
+        // "This place", with none found or chosen, is the one they are at.
+        val where = said?.lowercase()?.takeIf { item == null }?.let { if (ReferenceResolver.saysThis(it)) HERE else it }
         val name = args.string("name") ?: item?.let(ReferenceResolver::label)
             ?: return ctx.result(this, ResultStatus.NEEDS_CLARIFICATION, "What should the place be called?", facts = facts)
         var what: String? = null
         val to = when {
-            item != null -> item.destination() ?: return ctx.result(this, ResultStatus.REJECTED, "Nothing was saved. ${item.nowhere()}", facts = facts)
+            item?.nowhere() != null -> return ctx.result(this, ResultStatus.REJECTED, "Nothing was saved. ${item.nowhere()}", facts = facts)
+            item?.isPlace == true -> item.destination()!!
+            // Also for a song or a message, which is what "that" pointed at.
             where == null -> return ctx.result(this, ResultStatus.NEEDS_CLARIFICATION, "What is the address of $name?", facts = facts, outsideWords = true)
             where == HERE -> when (val now = here.look(ctx, precise = true)) {
                 is Here.At -> NavDestination(null, name, null, now.latitude, now.longitude).also { what = "where you are now as $name" }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.fake
 
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
@@ -278,7 +279,7 @@ class AssistantRig(
     val here = FakeHere()
     val parked = FakeParkedCar()
     val weather = FakeWeather(clock)
-    val player = FakePlayer(media, apps)
+    val player = FakePlayer(media, apps).also { p -> apps.usual = { kind -> if (kind == AppKind.MUSIC) p.last() else if (kind == AppKind.MAPS) route.app()?.packageName else null } }
     val control = FakeAppControl(
         FixtureCorpus.appUis(corpus.appUis),
         embedded = { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED },
@@ -287,6 +288,7 @@ class AssistantRig(
     }.also { c ->
         c.clock = clock
         c.onPlay = { app, title -> media.app(app)?.playback = PlaybackState(PlaybackStatus.PLAYING, title = title) }
+        windowApps.onBack = c::back
     }
     val calendar = FakeCalendar()
     val phone = FakePhoneControls()

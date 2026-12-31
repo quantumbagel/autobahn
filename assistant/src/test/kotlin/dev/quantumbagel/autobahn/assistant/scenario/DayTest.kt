@@ -306,6 +306,11 @@ class DayTest {
             "tonight at eight" to "2026-12-30T20:00", "tonight at twelve" to "2026-12-31T00:00", "on friday at 8" to "2027-01-01T08:00", "wednesday at 9 am" to "2027-01-06T09:00",
             "at noon" to "2026-12-31T12:00", "eight o'clock tomorrow" to "2026-12-31T08:00", "the day after tomorrow at 7" to "2027-01-01T07:00",
         )) assertEquals(words, expected, at(words))
+        // Nobody is woken at seven in the evening unless they say so, but from a nap at three.
+        for ((words, expected) in mapOf(
+            "at seven" to "2026-12-31T07:00", "at half past six" to "2026-12-31T06:30", "at seven this evening" to "2026-12-30T19:00", "at 19:00" to "2026-12-30T19:00", "at three" to "2026-12-30T15:00",
+        )) assertEquals(words, expected, (SpokenTime.moment(words, now, waking = true) as SpokenWhen.At).at.toString())
+        assertEquals(SpokenWhen.Every(LocalTime.of(5, 0), (1..5).toList()), SpokenTime.moment("every weekday at five", now, waking = true))
         assertEquals(SpokenWhen.Past, SpokenTime.moment("this morning at eight", now))
         assertEquals(SpokenWhen.Every(LocalTime.of(8, 0), (1..5).toList()), SpokenTime.moment("every weekday at eight", now))
         assertEquals(SpokenWhen.Every(LocalTime.of(17, 0), listOf(5)), SpokenTime.moment("every Friday at five", now))

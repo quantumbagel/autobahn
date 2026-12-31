@@ -120,12 +120,24 @@ interface PlacesPort {
 
 // ---------------------------------------------------------------- installed apps
 
+/** What an app is for, as somebody asks for "my music apps". The names are the words for it. */
+enum class AppKind {
+    /** Whatever plays sound: songs, podcasts, radio, books. */
+    MUSIC, VIDEO, MAPS, GAMES, NEWS, PHOTOS, SOCIAL;
+
+    companion object {
+        /** The kind that is called [text], one or many: "game", "Games". */
+        fun called(text: String): AppKind? = text.trim().lowercase().removeSuffix("s").let { t -> entries.firstOrNull { it.name.lowercase().removeSuffix("s") == t } }
+    }
+}
+
 /**
  * An installed app and what Autobahn can honestly do with it on this device.
  *
  * @param hostingModes the ways it can appear in a pane here (often only [HostingMode.SHORTCUT] on stock Android).
  * @param mediaBrowsable whether its media library accepted Autobahn as a browsing client.
  * @param controlMechanism how its UI could be operated (for example a consented accessibility service), or null.
+ * @param kind null where neither the app nor what it can do tells.
  */
 data class InstalledApp(
     val packageName: String,
@@ -133,6 +145,7 @@ data class InstalledApp(
     val hostingModes: Set<HostingMode>,
     val mediaBrowsable: Boolean,
     val controlMechanism: String?,
+    val kind: AppKind? = null,
 )
 
 interface AppCatalogPort {
@@ -140,6 +153,9 @@ interface AppCatalogPort {
 
     /** The version of [packageName] that is installed. 0 where that isn't known. */
     fun version(packageName: String): Long = 0
+
+    /** The package of the app of that kind that the person uses, such as the one that played last. Null where nothing tells. */
+    fun usual(kind: AppKind): String? = null
 }
 
 // ---------------------------------------------------------------- media
@@ -217,6 +233,9 @@ interface MediaCatalogPort {
 interface PlayerPort {
     /** Null while no player is active, or its state may not be read. */
     suspend fun current(): Player?
+
+    /** The package of the app that played last, also long after it stopped. Null when that isn't known. */
+    fun last(): String? = null
 
     suspend fun perform(action: MediaAction): PlayerAnswer
 }

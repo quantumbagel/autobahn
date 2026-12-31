@@ -169,6 +169,37 @@ class WindowsAndSetsTest {
      * right" was read as if nothing had moved.
      */
     @Test
+    fun anAppIsPutNextToOneThatIsntOnScreenYetAndBothGoAgainWithOneUndo() = runTest {
+        fun beside(app: String, other: String, side: String? = null) = call("window_place", *listOfNotNull("app" to app, "beside" to other, side?.let { "side" to it }).toTypedArray())
+        fun AssistantRig.order() = dashboard.view().shownPanes.sortedBy { it.boundsDp.x }.map { it.label }
+
+        // Neither is open: what is on screen stays as it is, in its own set.
+        val r = windows("notes")
+        assertEquals("BigMusic and Waymark Maps are side by side.", r.ask(beside("Music", "Maps")).message)
+        assertEquals(listOf(setOf("notes"), setOf("waymark", "bigmusic")), r.sets)
+        assertEquals(listOf("Waymark Maps", "BigMusic"), r.order())
+        r.ask(call("undo"), "undo that")
+        assertEquals(listOf(setOf("notes")), r.sets)
+        assertTrue("nor is either left open", r.resting.isEmpty())
+
+        // One is on screen, and the other is put away: that one comes to it. No app here has "video" in its name.
+        val here = windows("reelhouse", "waymark")
+        here.ask(call("window_change", "action" to "put_away", "window" to "Waymark Maps"))
+        here.ask(beside("my video app", "Maps", "left"))
+        assertEquals(listOf("Reelhouse", "Waymark Maps"), here.order())
+
+        // In another set: there.
+        val there = windows("podcatch")
+        there.ask(call("sets", "action" to "new", "apps" to "Waymark Maps"))
+        there.ask(call("sets", "action" to "go", "set" to "last"))
+        there.ask(beside("Tunes", "Waymark Maps"))
+        assertEquals(listOf(setOf("podcatch"), setOf("waymark", "tunes")), there.sets)
+        there.ask(call("undo"), "undo that")
+        assertEquals(setOf("podcatch"), there.shown)
+        assertEquals(listOf(setOf("podcatch"), setOf("waymark")), there.sets)
+    }
+
+    @Test
     fun anAppThatIsAskedForGetsAWindowItCanBeUsedInAndTheAnswerSaysWhatChanged() = runTest {
         val upright = DisplayProfile("Tablet, upright", 1504, 2260, 320)
         val phone = DisplayProfiles.PORTRAIT_PHONE
@@ -348,6 +379,12 @@ class WindowsAndSetsTest {
         assertEquals("Tried again. Every window appeared.", r.ask(call("window_app", "action" to "retry")).message)
         assertEquals(listOf("back $tunes", "retry $tunes", "retry $tunes"), r.windowApps.pressed)
         assertTrue("nobody was asked to allow the app", r.confirmations.asked.isEmpty())
+
+        // "This app", with none touched, is the one that was just used for them.
+        assertEquals("Which window?", r.ask(call("window_app", "action" to "back"), "go back in this app").message)
+        r.ask(call("app_action", "app" to "Tunes", "steps" to JsonArray(listOf(JsonPrimitive("tap Library")))), "open the library in Tunes")
+        assertEquals("Went back in Tunes.", r.ask(call("window_app", "action" to "back"), "go back in this app").message)
+        assertEquals("home", r.control.ui("com.example.tunes")!!.screen)
     }
 
     @Test

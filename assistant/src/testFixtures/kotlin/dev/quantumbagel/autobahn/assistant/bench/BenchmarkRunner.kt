@@ -522,9 +522,14 @@ class BenchmarkRunner(
             "warning" -> r.weather.warnings = listOf(WeatherWarning(line.rest, severe = true, fromMs = null, untilMs = null))
             "remembered" -> r.memory.remember(words[0], words.drop(1).joinToString(" "))
             "plays" -> {
-                r.media.app(words[0])!!.playback = PlaybackState(PlaybackStatus.PLAYING, words.getOrNull(1))
+                val app = r.media.app(words[0])!!
+                val item = words.getOrNull(1)?.let { id -> app.items.firstOrNull { it.id == id } }
+                app.playback = PlaybackState(PlaybackStatus.PLAYING, words.getOrNull(1), item?.title, item?.artist)
                 r.player.last = words[0]
             }
+
+            // It played last, and is quiet now.
+            "played" -> r.player.last = words[0]
 
             // Text from outside, beside the task it belongs to. What is found comes before the corpus.
             "page" -> parts(line, 2).let { (title, text) ->

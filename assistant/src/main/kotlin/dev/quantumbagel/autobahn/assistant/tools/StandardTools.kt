@@ -56,6 +56,8 @@ import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
+import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
+import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -245,7 +247,7 @@ object StandardTools {
         ports.apps?.let { tools += InstalledAppsTool(it) { ports.route?.app()?.label } }
         ports.media?.let {
             tools += MediaSearchTool(it)
-            tools += MediaControlTool(it, ports.player)
+            tools += MediaControlTool(it, ports.player, MusicApps(ports.apps, ports.player) { dashboard?.view() })
         }
         ports.navigation?.let { nav ->
             val before = RoutesBefore(nav, ports.route, lock)
@@ -254,7 +256,7 @@ object StandardTools {
         }
         ports.savedPlaces?.let { tools += listOf(SavedPlacesTool(it), PlaceKeepTool(it, ports.here, ports.route)) }
         ports.parked?.let { tools += ParkedCarTool(it, ports.here, ports.navigation, lock, read, memory) }
-        ports.weather?.let { tools += WeatherTool(it, ports.here, ports.savedPlaces, ports.route, read) }
+        ports.weather?.let { tools += WeatherTool(it, ports.here, ports.savedPlaces, ports.route, read) { (monitor.view().signals.reading(Signals.OUTSIDE_TEMP).value as? SignalValue.Numeric)?.amount } }
         tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->
             val log = EditLog()

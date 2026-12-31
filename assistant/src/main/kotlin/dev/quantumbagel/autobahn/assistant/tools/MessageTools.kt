@@ -303,11 +303,11 @@ class MessageReplyTool internal constructor(private val port: MessagesPort, priv
     override val plain = PlainWords("The reply was handed to the app.", "sending the reply")
     override val outsideText = OutsideText.MESSAGE
     override val description =
-        "Reply in a conversation that has a new message. Autobahn shows the person who gets it and the text, and they can change it. Write the text as the person would, in their words and language: \"tell her I'm late\" is \"I'm late\"."
+        "Reply to a new message. If the person doesn't say to whom, don't ask: Autobahn knows whose message is new. It shows them who gets it and the text, and they can change it. Write the text as the person would, in their words and language: \"tell her I'm late\" is \"I'm late\"."
     override val params = listOf(
         Param("text", ParamType.STRING, "The reply."),
         Param(
-            "to", ParamType.STRING, "Whose conversation. Leave it out only for the one in \"reading\", if the person named nobody.", required = false,
+            "to", ParamType.STRING, "Whose conversation. Leave it out if the person named nobody (\"tell her\").", required = false,
             ref = RefKind.ITEM, orName = true,
         ),
     )

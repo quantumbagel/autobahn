@@ -172,7 +172,9 @@ internal object LocalDay {
     private fun alarm(said: String, day: Day, sure: Boolean): LocalCommands.Step? {
         val words = WAKE.of(said)?.let { (a, b) -> a + b } ?: return null
         val now = day.now().local
-        val at = SpokenTime.moment(words, now) ?: SpokenTime.moment("at $words", now)
+        // An alarm can be for anything, and the next one that comes is right for it.
+        val waking = said.startsWith("wake", ignoreCase = true)
+        val at = SpokenTime.moment(words, now, waking) ?: SpokenTime.moment("at $words", now, waking)
         return when (at) {
             is SpokenWhen.At, is SpokenWhen.Every -> step("wake_alarm", *whenArgs(at)!!)
             // A clock app counts in minutes.

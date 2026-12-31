@@ -311,6 +311,9 @@ class AppActionTool(
     /** The active run's binding, for tests and the UI. */
     val activeBinding: PaneBinding? get() = run?.takeIf { it.ended == null && !it.resting }?.binding
 
+    /** Where this tool worked last, also in an earlier request. */
+    internal val lastWindow: PaneId? get() = run?.binding?.pane
+
     override fun onCancelled(cause: CancelCause) {
         val end = when (cause) {
             CancelCause.STOP, CancelCause.END, CancelCause.TALK_BARGE_IN -> RunEnd.STOPPED

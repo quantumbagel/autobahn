@@ -143,6 +143,8 @@ internal class WorkflowRecorder {
 
         val replace = args.pane("instead_of")
         val beside = args.pane("beside")
+        // Two windows in one step, which no kept step is.
+        if (args.content("beside") != null) return null
         val step = when {
             replace != null -> {
                 // It would then be in two windows, and no later reference to it could be told apart.

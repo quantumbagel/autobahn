@@ -57,6 +57,9 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 4. The game: ask for one of its pages by name. Does the tap land on the button? Again with the game on the simulated car display. It must ask before anything that costs money.
 5. With two apps on the screen, ask for a third. Does it get a window that can be used?
 6. Put the media app in a set of its own, go to another set, end the app in Android's App info, and ask for something in it. Does it start again?
+7. "Which music apps do I have?", "Which games do I have?" Is anything missing or wrong there? Only real apps show whether they say what they are.
+8. "Play some jazz" with nothing playing: in the app that played last, without a question. Again with that app closed, and after a restart of the phone.
+9. Close the map and the music, then "Put Music next to Maps", then "undo that".
 
 ### 5. Timers and reminders (5 minutes)
 

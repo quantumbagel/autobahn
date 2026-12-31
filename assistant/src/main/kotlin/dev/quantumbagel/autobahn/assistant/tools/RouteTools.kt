@@ -61,6 +61,10 @@ internal fun ResultItem.destination(): NavDestination? {
     return NavDestination(id, ReferenceResolver.label(this), text("address"), text("latitude")?.toDoubleOrNull(), text("longitude")?.toDoubleOrNull())
 }
 
+/** It is somewhere, and no song or message. */
+internal val ResultItem.isPlace: Boolean
+    get() = kind == SAVED_PLACE || eventPlace() is EventPlace.There || "address" in fields || "latitude" in fields
+
 /** Where the person is. Android may ask them first whether Autobahn may know, which takes none of the tool's time. */
 internal suspend fun HerePort?.look(ctx: ToolContext, precise: Boolean): Here =
     if (this == null) Here.Unknown(NotHere.NO_FIX) else ctx.whileAsked { now(precise) }

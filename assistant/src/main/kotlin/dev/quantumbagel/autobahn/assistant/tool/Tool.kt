@@ -38,6 +38,9 @@ enum class RefKind(val accepts: String) {
 
     /** A window on screen, or any other app that is open: in another set, or put away. */
     OPEN("a window id, the name of any open app, 'focused', 'that one', 'the other side', 'left', 'right', 'top' or 'bottom'"),
+
+    /** A window on screen, or an app that gets one for it: [Resolved.Pane] or [Resolved.Content]. */
+    NEIGHBOR("a window id, any app's name, 'focused', 'that one', 'left', 'right', 'top' or 'bottom'"),
     CONTENT("an app's name, 'app:<package>' or 'that one'"),
 
     /** The same, several of them. */
@@ -63,6 +66,11 @@ data class Param(
      * tool as they are ([ToolArgs.string]), instead of a question which one was meant.
      */
     val orName: Boolean = false,
+    /**
+     * With [orName]: the only things that "this" can mean here. Where nothing of the kind was found or chosen, it reaches the tool as it
+     * is, too: it can be about something that no list has.
+     */
+    val only: ((ResultItem) -> Boolean)? = null,
     /** False: understood, but not offered to a model. Saved workflows call a tool with it. */
     val offered: Boolean = true,
 )
@@ -300,6 +308,8 @@ data class Assessment(
     /** The call works from what is on the app's screen, so asking to allow the app asks to share that too. */
     val readsScreen: Boolean = false,
     val driving: Capability? = null,
+    /** The person named no app and code told which one they mean, such as their player for "play some jazz". It counts as if they had named it. */
+    val meant: Boolean = false,
     val consequence: Consequence? = null,
     /**
      * Why this call of a [Sensitivity.CONSEQUENTIAL] tool has no [consequence]: the person asked for exactly this, or there

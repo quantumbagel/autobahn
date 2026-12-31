@@ -92,6 +92,7 @@ import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.CallsPort
 import dev.quantumbagel.autobahn.assistant.port.ContactsPort
 import dev.quantumbagel.autobahn.assistant.port.MessagesPort
@@ -889,6 +890,13 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             platform.packages(), deps.displayMode, media, { control },
             { pkg, g -> perms.granted(pkg, g) }, platform.ownPackage, deps.clock,
             hosting = deps.appPaneHosting, versionOf = platform::appVersion,
+            usual = { kind ->
+                when (kind) {
+                    AppKind.MUSIC -> deps.player?.last()
+                    AppKind.MAPS -> deps.route?.app()?.packageName
+                    else -> null
+                }
+            },
         )
         catalogRef = catalog
         val ports = StandardPorts(

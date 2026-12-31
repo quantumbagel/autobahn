@@ -3,9 +3,13 @@ package dev.quantumbagel.autobahn.assistant.android.ports
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.core.net.toUri
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.core.Clock
@@ -26,6 +30,7 @@ data class PackageEntry(
     val label: String,
     val launchable: Boolean,
     val mediaBrowserService: Boolean,
+    val kind: AppKind? = null,
 )
 
 interface PackageSource {
@@ -52,6 +57,7 @@ data class AppCapabilities(
     val shareGranted: Boolean,
     /** Set when the host's App windows mode exists but cannot run this app in a pane now. */
     val appWindows: AppWindowsHint? = null,
+    val kind: AppKind? = null,
 ) {
     fun toInstalledApp(): InstalledApp = InstalledApp(
         packageName = packageName,
@@ -59,6 +65,7 @@ data class AppCapabilities(
         hostingModes = hostingModes,
         mediaBrowsable = mediaBrowsing == MediaBrowsing.ACCEPTED,
         controlMechanism = (control as? ControlAvailability.Available)?.mechanism,
+        kind = kind,
     )
 }
 
@@ -85,6 +92,7 @@ class AndroidAppCatalog(
     private val cacheMs: Long = 30_000,
     private val hosting: AppPaneHosting = AppPaneHosting.NONE,
     private val versionOf: (String) -> Long = { 0 },
+    private val usual: (AppKind) -> String? = { null },
 ) : AppCatalogPort {
     private var cached: List<PackageEntry>? = null
     private var cachedAt = 0L
@@ -93,6 +101,8 @@ class AndroidAppCatalog(
 
     /** Read now: an update in the middle of a drive counts at once. */
     override fun version(packageName: String): Long = versionOf(packageName)
+
+    override fun usual(kind: AppKind): String? = usual.invoke(kind)
 
     fun capabilities(): List<AppCapabilities> = entries().map { capabilitiesOf(it) }
 
@@ -121,7 +131,7 @@ class AndroidAppCatalog(
         }
         return AppCapabilities(
             e.packageName, e.label, modes, browsing, control().availability(e.packageName),
-            grant(e.packageName, Grant.CONTROL), grant(e.packageName, Grant.SHARE_SCREEN), hint,
+            grant(e.packageName, Grant.CONTROL), grant(e.packageName, Grant.SHARE_SCREEN), hint, e.kind,
         )
     }
 
@@ -147,13 +157,50 @@ class AndroidAppCatalog(
 /** One activity or service a `PackageManager` query found: its package and its label. */
 data class ResolvedComponent(val packageName: String, val label: String)
 
-/** The two `PackageManager` queries the catalog makes; [AndroidPackageSource] runs them on the platform. */
+/** What the catalog asks `PackageManager`; [AndroidPackageSource] runs it on the platform. */
 interface PackageQueries {
     /** `queryIntentActivities(ACTION_MAIN + CATEGORY_LAUNCHER, flags)`. */
     fun launcherActivities(flags: Int): List<ResolvedComponent>
 
     /** `queryIntentServices(MediaBrowserService, 0)`. */
     fun mediaBrowserServices(): List<ResolvedComponent>
+
+    /** What those are for of which that can be told. */
+    fun kinds(packageNames: Collection<String>): Map<String, AppKind> = emptyMap()
+}
+
+/** What apps are for: what each, or the store it came from, says. If neither does, what it can do: show a map, or play for others. */
+class AppKindLookup(private val packages: PackageManager) {
+    /** Without those that aren't there, or don't tell. Many at once cost hardly more than one. */
+    fun of(packageNames: Collection<String>): Map<String, AppKind> {
+        val maps by lazy { opening(Intent(Intent.ACTION_VIEW, "geo:0,0?q=0,0".toUri())) }
+        val music by lazy {
+            opening(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)) +
+                    packages.queryIntentServices(Intent(AndroidPackageSource.MEDIA_BROWSER_SERVICE), 0).map { it.serviceInfo.packageName }
+        }
+        return packageNames.mapNotNull { name ->
+            val kind = when (category(name)) {
+                ApplicationInfo.CATEGORY_AUDIO -> AppKind.MUSIC
+                ApplicationInfo.CATEGORY_VIDEO -> AppKind.VIDEO
+                ApplicationInfo.CATEGORY_MAPS -> AppKind.MAPS
+                ApplicationInfo.CATEGORY_GAME -> AppKind.GAMES
+                ApplicationInfo.CATEGORY_NEWS -> AppKind.NEWS
+                ApplicationInfo.CATEGORY_IMAGE -> AppKind.PHOTOS
+                ApplicationInfo.CATEGORY_SOCIAL -> AppKind.SOCIAL
+                ApplicationInfo.CATEGORY_UNDEFINED -> if (name in maps) AppKind.MAPS else if (name in music) AppKind.MUSIC else null
+                else -> null
+            }
+            kind?.let { name to it }
+        }.toMap()
+    }
+
+    private fun category(packageName: String): Int? = try {
+        packages.getApplicationInfo(packageName, 0).category
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    private fun opening(intent: Intent): Set<String> = packages.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
 }
 
 /**
@@ -164,6 +211,15 @@ interface PackageQueries {
  * and so hid most apps (F-04). A host that keeps that list itself passes it as `launcherApps`, so there is only one.
  */
 class AndroidPackageSource(private val queries: PackageQueries) : PackageSource {
+    /** Looked up once for each app: only another version could say something else. */
+    private val kinds = HashMap<String, AppKind?>()
+
+    private fun kindsOf(packageNames: Set<String>): Map<String, AppKind?> {
+        val new = packageNames - kinds.keys
+        if (new.isNotEmpty()) queries.kinds(new).let { told -> new.forEach { kinds[it] = told[it] } }
+        return kinds
+    }
+
     constructor(context: Context, launcherApps: (() -> List<ResolvedComponent>)? = null) :
             this(if (launcherApps == null) PlatformQueries(context) else SharedQueries(launcherApps, PlatformQueries(context)))
 
@@ -175,7 +231,8 @@ class AndroidPackageSource(private val queries: PackageQueries) : PackageSource 
         browsers.forEach { labels.getOrPut(it.packageName) { it.label } }
         val launchable = launcher.map { it.packageName }.toSet()
         val media = browsers.map { it.packageName }.toSet()
-        return labels.map { (pkg, label) -> PackageEntry(pkg, label, pkg in launchable, pkg in media) }
+        val kinds = kindsOf(labels.keys)
+        return labels.map { (pkg, label) -> PackageEntry(pkg, label, pkg in launchable, pkg in media, kinds[pkg]) }
     }
 
     /** The host's own list of launchable apps, and the platform for the rest. */
@@ -185,6 +242,10 @@ class AndroidPackageSource(private val queries: PackageQueries) : PackageSource 
     }
 
     private class PlatformQueries(private val context: Context) : PackageQueries {
+        private val kinds = AppKindLookup(context.packageManager)
+
+        override fun kinds(packageNames: Collection<String>): Map<String, AppKind> = kinds.of(packageNames)
+
         override fun launcherActivities(flags: Int): List<ResolvedComponent> {
             val pm = context.packageManager
             return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), flags)

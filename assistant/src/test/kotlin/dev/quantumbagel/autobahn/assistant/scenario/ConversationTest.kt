@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.scenario
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
@@ -25,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
@@ -316,6 +318,32 @@ class ConversationTest {
 
     /** Asked what plays, a model that had no way to look pressed play. */
     @Test
+    fun withoutAnAppItPlaysWhereTheyListenAndAsksOnlyWhereNothingTells() = runTest {
+        val provider = ScriptedProvider()
+        val some = step(call("media_control", "action" to "play", "item" to "heathens", "any" to true))
+        suspend fun AssistantRig.ask(vararg more: ScriptStep) = provider.enqueue(some, *more).let { session.submit(UserInput.Typed("play some heathens")) }
+        fun fresh(vararg screen: String) = rig(provider = provider, screen = screen.toList().ifEmpty { listOf("tile:clock") })
+                .also { r -> r.media.app("com.example.tunes")!!.items += MediaItem("live", "Heathens tonight", "Somebody Else", MediaKind.TRACK) }
+
+        val last = fresh()
+        last.player.last = "com.example.tunes"
+        assertEquals("Playing \"Heathens\" in Tunes.", last.ask(say("ok")).exec("media_control").result.message)
+        provider.enqueue(step(call("media_control", "app" to "Tunes", "action" to "play", "item" to "chlorine")), say("ok"))
+        last.session.submit(UserInput.Typed("play chlorine"))
+        assertTrue("their player for what they asked for is no question, also where the model names it", last.confirmations.asked.isEmpty())
+        assertEquals("the only one on screen", "com.example.tunes", fresh("app:com.example.tunes", "app:com.example.waymark").ask(say("ok")).fact("media_control", "app"))
+
+        // Where it plays nothing by name, the model goes on in the same app.
+        val closed = fresh()
+        closed.player.last = "com.example.bigmusic"
+        assertEquals("I can't play something by name in BigMusic from here.", closed.ask(say("ok")).reply)
+
+        val unclear = fresh().ask()
+        assertEquals("In which app?", unclear.clarification!!.question)
+        assertEquals(listOf("Tunes", "BigMusic", "PodCatch"), unclear.clarification.candidates.map { it.label })
+    }
+
+    @Test
     fun askingWhatPlaysChangesNothingAndNeedsNoModel() = runTest {
         val r = rig(provider = ScriptedProvider())
         r.session.localFirst = true
@@ -413,6 +441,13 @@ class ConversationTest {
         assertEquals("an exact name comes first", "app:com.example.number1.application", some.items.first().id)
         val last = r.session.submit(UserInput.Typed("and app 149?")).exec("installed_apps").result
         assertEquals("app:com.example.number149.application", last.items.single().id)
+
+        // What they are for is not what they are called.
+        r.apps.install(InstalledApp("com.example.tunes", "Tunes", setOf(HostingMode.EMBEDDED), false, null, AppKind.MUSIC))
+        for (args in listOf("kind" to "music", "query" to "music")) {
+            provider.enqueue(step(call("installed_apps", args)), say("Tunes."))
+            assertEquals("Tunes", r.session.submit(UserInput.Typed("which music apps do I have?")).exec("installed_apps").result.card!!.let { (it.shape as Card.Rows).rows.single().title })
+        }
     }
 
     @Test
@@ -428,5 +463,8 @@ class ConversationTest {
         val range = r.session.submit(UserInput.Typed("how far can I go?")).exec("vehicle_reading").result
         assertEquals(ResultStatus.UNSUPPORTED, range.status)
         assertEquals("Autobahn can't read the fuel range from cars yet.", range.message)
+        r.kept = emptySet()
+        val cold = all.copy(items = all.items.filter { it.id == "outside_temp" })
+        assertEquals("Your car doesn't tell the outside temperature right now.", r.registry["vehicle_reading"]!!.told(cold))
     }
 }

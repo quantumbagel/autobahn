@@ -1133,10 +1133,11 @@ class AssistantSession(
         if (!asked) metrics.count(Counter.LOCAL_TURNS)
         val said = ArrayList<String>()
         for ((i, step) in steps.steps.withIndex()) {
-            val result = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args, i).result
+            val made = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args, i)
+            val result = made.result
             // Without the model nobody can take "the second one" for an answer, so the names are said.
             val names = result.clarification.takeIf { result.status == ResultStatus.NEEDS_CLARIFICATION }.orEmpty()
-            said += result.message + if (names.isEmpty()) "" else " Say it again with the name: ${names.take(5).joinToString(", ") { it.label }}."
+            said += made.said(question = false) + if (names.isEmpty()) "" else " Say it again with the name: ${names.take(5).joinToString(", ") { it.label }}."
             if (!result.status.succeeded) break
         }
         val allDone = task.executions.all { it.result.status.succeeded }
@@ -1157,6 +1158,13 @@ class AssistantSession(
         if (!isCurrent(task)) throw CancellationException("local task stopped")
         return tools.run(task.errand, by, task.errand.withIds(round, listOf(ToolCallRequest("", name, args.toString()))).single())
             .also { toolScope.used(it.definition) }
+    }
+
+    /** All of an answer that no model makes: for somebody who drives, what stands on the card alone is no answer. */
+    private fun ToolExecution.said(question: Boolean = true): String {
+        val words = definition?.told(result)?.ifBlank { null } ?: result.message
+        val asks = result.question ?: return words
+        return if (question) "${words.removeSuffix(asks).trim()} $asks" else words.removeSuffix(asks).trim()
     }
 
     private fun ofTheDay(text: String, sure: Boolean): LocalCommands.Step? =
@@ -1205,25 +1213,19 @@ class AssistantSession(
         dropEarly("not_needed")
         return onThePhone(task) {
             when (exact) {
-                is Exact.OfTool -> {
-                    val result = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).result
-                    finish(task, classify(task), listOfNotNull(result.message, result.question).joinToString(" "), started)
-                }
+                is Exact.OfTool -> finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).said(), started)
 
                 is Exact.OfTheDay -> {
                     val made = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args)
                     val result = made.result
-                    if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), result.message, started)
+                    if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), made.said(), started)
                     val which = Clarification(result.message, result.clarification, exact.step.tool, stale = false, onPhone = made.onPhone)
                     pendingClarification = which
                     metrics.count(Counter.CLARIFICATIONS_ASKED)
                     finish(task, TurnStatus.CLARIFICATION, "", started, which)
                 }
 
-                is Exact.Simple -> {
-                    val result = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).result
-                    finish(task, classify(task), result.message, started)
-                }
+                is Exact.Simple -> finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).said(), started)
 
                 is Exact.Windows -> {
                     val plan = Workflow("Window arrangement", exact.steps)
@@ -1323,8 +1325,7 @@ class AssistantSession(
         history += ModelMessage.User(button.text, button.mode)
         trimHistory()
         return onThePhone(task) {
-            val result = localCall(task, Asker.LOCAL_COMMAND, button.action.tool, button.action.args).result
-            finish(task, classify(task), result.message, started)
+            finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, button.action.tool, button.action.args).said(), started)
         }
     }
 

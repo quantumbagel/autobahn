@@ -65,7 +65,7 @@ Rules that go through all of it:
 - **A message goes out as it was last shown.** Put a `Draft` in the consequence and name its argument (`Draft.param`); the session runs the call with the text the user ended with.
 - **"Without playing"** (`PlayIntent.forbidden`) is watched over by the session (`PlaybackWatch`), whichever tool runs.
 
-**Allowing an app.** Naming an app in a request allows it (`Gate.named`). The question (`ConsequenceKind.ALLOW_APP`) comes for an app nobody named, one about money or passwords (`SensitiveApps`, by its name, so it misses some), one that was turned
+**Allowing an app.** Naming an app in a request allows it (`Gate.named`), and so does asking for something only their own player can be meant for (`Assessment.meant`). The question (`ConsequenceKind.ALLOW_APP`) comes for an app nobody named, one about money or passwords (`SensitiveApps`, by its name, so it misses some), one that was turned
 off again, and for whoever wants every question. A yes saves both grants. Password, payment and permission controls are never used.
 
 ## Which tools a request declares
@@ -125,7 +125,7 @@ The defaults suit a new tool. Say these when they don't:
 | `holds` | messages for a message, the calendar for an event, else nothing | results can hold [a kind of private data](#what-stays-on-the-phone) |
 | `wordsOut` | nothing leaves | an argument goes to a service. **Only you can know this** |
 | `plain` | "Done: trip cost." | always better: what it did, without a name from outside |
-| `told` | the message, and up to five names a reading tool found | the answer isn't in those names. If the user keeps the data on the phone, this is all they hear |
+| `told` | the message, and up to five names a reading tool found | the answer isn't in those names. If the phone answers by itself, or the user keeps the data on it, this is all they hear |
 | `lacks` | its `availability` | it is there although what people say for it doesn't work yet |
 | `changed` | true unless it only reads | a call can succeed and change nothing |
 | `laterStepsNeedIt` | false | later calls of one response work on what it leaves, as with windows |
@@ -140,6 +140,8 @@ The defaults suit a new tool. Say these when they don't:
 
 ### Windows and sets
 
+- **An app needs no window to be named.** "Put Music next to Maps" (`RefKind.NEIGHBOR`) brings the one that isn't on screen to the one that is. If neither is, both go to the set that has one of them, or get a set of their own.
+- **"Music", "Maps" and "my video app" are names for a kind** (`AppKind`) where no app is called that. Of several it is the one on screen, else the one the person uses (`AppCatalogPort.usual`), else it asks.
 - **An app that is asked for can be used.** Without a place it goes where a tap puts it, if that is at least as large as a small phone (280 × 426 dp upright, 426 × 320 dp on its side). Otherwise it gets a set of its own (`DashboardHost.asked`, `:core`'s `SetPlans.asked`).
   A place the person named is kept, however small, or refused.
 - **A result says what changed:** `changes` has each window that moved, with before and after, and `outcome` is `changed` or `unchanged`. Without that, models read "nothing to observe" as "nothing moved".
@@ -178,11 +180,12 @@ The defaults suit a new tool. Say these when they don't:
 ### Music, places and routes
 
 - **Music by name.** Code decides what fits (`NamedMedia`) and plays only what is called exactly that, or the only thing that fits. Then it compares what the app says it plays. Fill in `PlaybackState.title` in a port: ids often differ from those of the library.
+- **Without an app's name** something to play goes where they listen (`MusicApps`): what plays or played last, else the only one on screen, installed or open. It asks only if none of that tells. For "some jazz" (`any`), the first that fits will do.
 - **A route never loses its end.** A map app takes a stop only as part of a whole new route, so `route_change` needs the destination, or asks. `RouteEnd.Told` is told as "it still shows one". `RoutesBefore` gives the route from before back.
 - **`HerePort` is asked only when a request needs a position,** and `NotHere` says why there is none.
 - **A saved address is no preference** (`Addresses`): preferences go out with every request.
 - **Unknown hours** are said to be unknown, and don't win a comparison.
-- **`weather` makes its answer in code** (`WeatherWords`), and tells a severe warning whatever was asked.
+- **`weather` makes its answer in code** (`WeatherWords`), and tells a severe warning whatever was asked. Where it can't get any, it still says how cold it is if the car measures that.
 
 ### Messages, calls and contacts
 
@@ -199,6 +202,7 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 
 - **A change is on the disk before it counts,** and a file that can't be read is moved aside (`KeptFile`). What *ends* something counts even if it can't be saved.
 - **A timer is a length, "at five" a time of the calendar** (`Deadline`, `Due`), so changing the clock or the time zone moves only the second.
+- **"Wake me at seven" is in the morning** (`SpokenTime.moment` with `waking`). For everything else the next seven o'clock counts.
 - **`Day.timersCard` and `Day.remindersCard`** have all of them, so that a surface can put a new one in the place of an old one.
 - **An entry remembers whether the user said it.** If not, reading it back counts as a stranger's text.
 
@@ -229,6 +233,7 @@ names, grants and questions work as usual. For a minute after a failure it doesn
 
 With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, saved layouts, playback, timers and lists, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
 fit exactly one thing, nothing that might answer a question or refer to something chosen. Everything else goes to the model whole. If a local command fails, the model isn't asked to repeat it. The history gets a sentence of `PlainResults` that names nothing.
+**The answer is said whole** (`Tool.told`): somebody who drives doesn't read the card.
 [Request counts](../docs/ASSISTANT_EFFICIENCY.md) show what that saves.
 
 ### Ways that are known

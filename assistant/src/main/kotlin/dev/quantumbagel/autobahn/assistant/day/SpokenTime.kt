@@ -25,6 +25,7 @@ sealed interface SpokenWhen {
 /**
  * Times and lengths of time in plain English, read by code. What doesn't fit whole is not understood: nothing here guesses at a part of
  * it. An hour that could be in either half of the day is the next one that comes, or the one by day if it repeats, and whoever uses it says which.
+ * People are woken in the morning: at seven is then the next seven in the morning.
  */
 object SpokenTime {
     private val SMALL = listOf(
@@ -161,8 +162,8 @@ object SpokenTime {
         "the", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "noon", "midnight",
     )
 
-    /** [text] as a moment, a repeating one or an event of the car, seen from [now]. */
-    fun moment(text: String, now: LocalDateTime): SpokenWhen? {
+    /** [text] as a moment, a repeating one or an event of the car, seen from [now]. [waking]: it is when somebody wants to get up. */
+    fun moment(text: String, now: LocalDateTime, waking: Boolean = false): SpokenWhen? {
         val t = plain(text)
         WHEN.matchEntire(t)?.let { m ->
             val event = EVENTS.firstOrNull { it.second.matches(m.groupValues[2]) }?.first
@@ -188,7 +189,8 @@ object SpokenTime {
         if (!FILLER.matches(rest) || every == null && day == null && part == null && time == null) return null
         // "five" by itself is no time of day.
         if (time != null && t == time.value && time.groupValues[7].isNotEmpty() && time.groupValues.drop(8).all { it.isEmpty() }) return null
-        val hours = if (time == null) listOf(part?.usual ?: MORNING_AT) else hours(time, part) ?: return null
+        val hours = (if (time == null) listOf(part?.usual ?: MORNING_AT) else hours(time, part) ?: return null)
+            .let { all -> all.filter { waking && it.hour in WAKING }.ifEmpty { all } }
 
         if (every != null) {
             if (day != null) return null
@@ -260,6 +262,9 @@ object SpokenTime {
     }
 
     private val MORNING_AT = LocalTime.of(9, 0)
+
+    /** From four on. Before that, and at noon, it is a nap, and the next one that comes. */
+    private val WAKING = 4..11
 
     /** Longer than anything here may be, and far from what a number can hold. */
     private const val MOST = 1e13

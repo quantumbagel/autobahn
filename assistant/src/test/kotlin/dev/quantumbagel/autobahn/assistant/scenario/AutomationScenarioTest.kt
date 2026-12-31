@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.UserInput
@@ -114,6 +115,8 @@ class AutomationScenarioTest {
         assertTrue("they asked for it, and it can be deleted again", r.confirmations.asked.isEmpty())
         assertEquals("The automation is on. When you park: Open Moonfin in a new window.", proposed.message)
         assertEquals(ResultStatus.OK, proposed.status)
+        val told = provider.requests.last().messages.filterIsInstance<ModelMessage.ToolOutput>().single().content.toString()
+        assertFalse("the model isn't told that it waits for a yes: $told", "Not approved" in told || "until" in told)
         val rule = r.engine.rules().single()
         assertTrue(rule.isApproved)
         assertEquals("com.example.moonfin", rule.actions.single().parameters["package"])
@@ -456,5 +459,10 @@ class AutomationScenarioTest {
         r.asking = r.asking.with(AskingPreset.EVERYTHING)
         assertEquals(ResultStatus.DECLINED, ask("Make it 7:45.", "rule" to "Morning", "time" to "07:45").status)
         assertEquals("a no leaves it as it was", made, rule().copy(revision = made.revision, approval = made.approval))
+
+        // There is only one to point at.
+        provider.enqueue(step(call("automation_change", "rule" to "that automation", "change" to "pause")), say("Paused."))
+        r.session.submit(UserInput.Speech("Pause that automation."))
+        assertTrue(rule().paused)
     }
 }

@@ -22,6 +22,10 @@ class LastMusic(private val store: LastPlayerStore) {
         return kept
     }
 
+    /** The same as far as it was read already, for whoever can't wait for a file. */
+    @Synchronized
+    fun known(): String? = kept
+
     /** A player that plays now, or for want of any the first one that is paused. */
     @Synchronized
     fun note(now: List<Pair<String, Playback>>) {

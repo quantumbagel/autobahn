@@ -198,6 +198,8 @@ without `QUERY_ALL_PACKAGES`.
 - Launcher activities come from the host's own list when it passes `AssistantDeps.launcherApps`, as Autobahn does, and
   are read again after `onPackagesChanged()`. Otherwise they're queried as Home's picker does:
   `queryIntentActivities(MAIN+LAUNCHER, 0)`. Don't add `MATCH_DEFAULT_ONLY`; it hides most apps.
+- **What an app is for** (`AppKindLookup`) is its category, which it or its store declares. Without one, an app that opens `geo:` links is a map, and one that takes
+  `CATEGORY_APP_MUSIC` or has a media browser service plays music. Sharing a layout goes by the same rule.
 - Hosting is read at every call: `EMBEDDED` only while `AssistantDeps.appPaneHosting` says App windows are available,
   split screen in local mode if the host offers it, a shortcut always, and never `MIRROR`.
 - `installed_apps` says once whether App windows is `on`, `off` or `unsupported` (`app_windows`). While it's off or unsupported,

@@ -5,11 +5,9 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.service.media.MediaBrowserService
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
@@ -19,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.assistant.android.ports.AppKindLookup
+import dev.quantumbagel.autobahn.assistant.port.AppKind as KindOfApp
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.LaunchableApps
 import kotlinx.coroutines.Dispatchers
@@ -99,26 +99,17 @@ class LayoutImportActivity : ComponentActivity() {
     }
 }
 
-/** By what the app says it is, else by what it can do: open a map location, or play for a media browser. */
+/** Maps and music, as the assistant tells them, too. */
 class AndroidAppKinds(private val context: Context, private val launchable: LaunchableApps) : AppKinds {
     private val packages: PackageManager get() = context.packageManager
     private val location = Intent(Intent.ACTION_VIEW, "geo:0,0?q=0,0".toUri())
 
-    override fun kindOf(packageName: String): AppKind? {
-        val declared = try {
-            packages.getApplicationInfo(packageName, 0).category
-        } catch (e: PackageManager.NameNotFoundException) {
-            return null
-        }
-        return when {
-            declared == ApplicationInfo.CATEGORY_MAPS -> AppKind.MAPS
-            declared == ApplicationInfo.CATEGORY_AUDIO -> AppKind.MUSIC
-            declared != ApplicationInfo.CATEGORY_UNDEFINED -> null
-            packages.queryIntentActivities(Intent(location).setPackage(packageName), 0).isNotEmpty() -> AppKind.MAPS
-            packages.queryIntentServices(
-                Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(packageName), 0,
-            ).isNotEmpty() -> AppKind.MUSIC
+    override fun kindOf(packageName: String): AppKind? = kinds(listOf(packageName))[packageName]
 
+    private fun kinds(packageNames: List<String>): Map<String, AppKind?> = AppKindLookup(packages).of(packageNames).mapValues { (_, kind) ->
+        when (kind) {
+            KindOfApp.MAPS -> AppKind.MAPS
+            KindOfApp.MUSIC -> AppKind.MUSIC
             else -> null
         }
     }
@@ -127,7 +118,9 @@ class AndroidAppKinds(private val context: Context, private val launchable: Laun
         val usual = if (kind == AppKind.MAPS) {
             packages.resolveActivity(location, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         } else null
-        return launchable.list().filter { kindOf(it.packageName) == kind }
+        val all = launchable.list()
+        val kinds = kinds(all.map { it.packageName })
+        return all.filter { kinds[it.packageName] == kind }
             .sortedWith(compareBy({ it.packageName != usual }, { it.label.lowercase() }))
     }
 }

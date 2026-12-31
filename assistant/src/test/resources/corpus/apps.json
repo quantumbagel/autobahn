@@ -1,16 +1,16 @@
 {
   "apps": [
-    { "package": "com.example.tunes", "label": "Tunes", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
-    { "package": "com.example.bigmusic", "label": "BigMusic", "modes": ["system_split", "shortcut"], "media_browsable": false },
-    { "package": "com.example.moonfin", "label": "Moonfin", "modes": ["system_split", "shortcut"], "media_browsable": true },
-    { "package": "com.example.podcatch", "label": "PodCatch", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
-    { "package": "com.example.waymark", "label": "Waymark Maps", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
-    { "package": "com.example.chatterbox", "label": "ChatterBox", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
+    { "package": "com.example.tunes", "label": "Tunes", "kind": "music", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
+    { "package": "com.example.bigmusic", "label": "BigMusic", "kind": "music", "modes": ["system_split", "shortcut"], "media_browsable": false },
+    { "package": "com.example.moonfin", "label": "Moonfin", "kind": "video", "modes": ["system_split", "shortcut"], "media_browsable": true },
+    { "package": "com.example.podcatch", "label": "PodCatch", "kind": "music", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
+    { "package": "com.example.waymark", "label": "Waymark Maps", "kind": "maps", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
+    { "package": "com.example.chatterbox", "label": "ChatterBox", "kind": "social", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
     { "package": "com.example.shopfast", "label": "ShopFast", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
     { "package": "com.example.probe", "label": "Autobahn Probe", "modes": ["embedded", "system_split", "shortcut"], "media_browsable": true, "control": "cooperating app" },
     { "package": "com.example.notes", "label": "Notely", "modes": ["shortcut"], "media_browsable": false },
     { "package": "com.example.surfer", "label": "Surfer Browser", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" },
-    { "package": "com.example.reelhouse", "label": "Reelhouse", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
-    { "package": "com.example.prism", "label": "Prism Run", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" }
+    { "package": "com.example.reelhouse", "label": "Reelhouse", "kind": "video", "modes": ["system_split", "shortcut"], "media_browsable": true, "control": "accessibility (user-enabled)" },
+    { "package": "com.example.prism", "label": "Prism Run", "kind": "games", "modes": ["system_split", "shortcut"], "media_browsable": false, "control": "accessibility (user-enabled)" }
   ]
 }

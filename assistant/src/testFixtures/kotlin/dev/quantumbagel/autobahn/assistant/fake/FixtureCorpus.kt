@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
 import dev.quantumbagel.autobahn.assistant.json.objOrNull
 import dev.quantumbagel.autobahn.assistant.json.str
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.DayHours
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
@@ -35,7 +36,7 @@ import java.time.DayOfWeek
  * - web: `{"pages": [{"title", "url", "snippet", "published_ms"?}]}`
  * - places: `{"places": [{"id", "name", "address", "lat"?, "lon"?, "category"?, "source", "hours"?}]}` where `hours`
  *   maps a weekday to `"closed"` or a list of `["HH:MM", "HH:MM"]` intervals; a missing weekday is unknown.
- * - apps: `{"apps": [{"package", "label", "modes": [...], "media_browsable", "control"?}]}`
+ * - apps: `{"apps": [{"package", "label", "modes": [...], "media_browsable", "control"?, "kind"?}]}`
  * - media: `{"catalogs": [{"package", "searchable", "reason"?, "playback"?, "items": [{"id", "title", "artist"?, "kind"}]}]}`
  * - app UIs: `{"apps": [{"package", "available", "reason"?, "start", "screens": {"name": [node...]}}]}` where a node
  *   is `{"id", "role", "label"?, "actions": [...], "sensitive"?, "consequence"?, "web"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
@@ -85,6 +86,7 @@ object FixtureCorpus {
                 .map { m -> HostingMode.valueOf((m as JsonPrimitive).content.uppercase()) }.toSet(),
             mediaBrowsable = o.bool("media_browsable") ?: false,
             controlMechanism = o.str("control"),
+            kind = o.str("kind")?.let { AppKind.valueOf(it.uppercase()) },
         )
     }
 

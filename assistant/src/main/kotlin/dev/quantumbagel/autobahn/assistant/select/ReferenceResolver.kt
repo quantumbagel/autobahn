@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.dashboard.PaneView
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
 import dev.quantumbagel.autobahn.assistant.dashboard.SetView
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
+import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
@@ -49,7 +50,8 @@ sealed interface Resolution {
  * - panes: `focused`, `current`, `other side`/`opposite`/`other pane` (the sibling in a two-pane split),
  *   `left`/`start`, `right`/`end`, `top`, `bottom`, pane ids, `tile:<id>`, `app:<package>`, tile and app names;
  *
- * - sets: `last` (the one that was on screen before), `next`, `previous`, a number, an app in it.
+ * - sets: `last` (the one that was on screen before), `next`, `previous`, a number, an app in it;
+ * - apps also by what they are for ("Maps", "my video app"), where none has that in its name ([AppKind]).
  *
  * An app that is put away or in another set is reached only by its name: focus, ordinals, positions and "the other side" are about what is
  * on screen, and it is never offered as a choice.
@@ -70,6 +72,7 @@ class ReferenceResolver(
             RefKind.PAGE -> page(n, text)
             RefKind.PANE -> pane(n, text, anchor)
             RefKind.OPEN -> pane(n, text, anchor, anywhere = true)
+            RefKind.NEIGHBOR -> neighbor(n, text, anchor)
             RefKind.CONTENT -> content(n, text)
             RefKind.CONTENTS -> contents(text)
             RefKind.APP -> app(n, text, anchor)
@@ -112,11 +115,16 @@ class ReferenceResolver(
 
     /**
      * Whether [text] is about something that was found or chosen: a word such as "that one", an id, or the name of something in the
-     * present list. If not, it can only be the name of something else. "22" is a song where no list has that many.
+     * present list. If not, it can only be the name of something else. "22" is a song where no list has that many. [only]: what
+     * "this" can mean, where that isn't just anything ([dev.quantumbagel.autobahn.assistant.tool.Param.only]).
      */
-    fun pointsAtItem(text: String): Boolean {
+    fun pointsAtItem(text: String, only: ((ResultItem) -> Boolean)? = null): Boolean {
         val n = normalize(text)
         val listed = selection.activeSet?.items.orEmpty()
+        if (only != null && n in THIS_WORDS) {
+            val chosen = (selection.selected as? Selection.Item)?.let { selection.set(it.resultId)?.item(it.itemId) }
+            return if (chosen != null) only(chosen) else listed.any(only)
+        }
         if (n in SELECTION_WORDS || n in OTHER_WORDS || selection.findItem(text.trim()) != null) return true
         ordinal(n)?.let { return n.none(Char::isDigit) || it in listed.indices }
         return n.isNotEmpty() && listed.any { normalize(label(it)).contains(n) }
@@ -258,7 +266,7 @@ class ReferenceResolver(
                 pane.content is PaneContent.App && pane.label.endsWith(')') &&
                         normalize(pane.label.substringBeforeLast(" (", "")) == n && n.isNotBlank()
             }
-        }
+        }.ifEmpty { if (unseen(v, n) == null) ofKind(n, v.shownPanes) { it.content } else emptyList() }
         if (matches.isEmpty()) unseen(v, n)?.let { (app, where) ->
             return if (anywhere) Resolution.Ok(Resolved.Pane(app.id)) else Resolution.Invalid("${app.label} isn't on screen. $where", outsideWords = true)
         }
@@ -277,7 +285,16 @@ class ReferenceResolver(
         val all = (away + others).filter { (app, _) -> v.shownPanes.none { it.id == app.id } }.distinctBy { it.first.id }
         fun by(matches: (OpenApp) -> Boolean) = all.filter { matches(it.first) }.takeIf { it.isNotEmpty() }
         return (by { it.descriptor == n || it.descriptor.substringAfter(':') == n } ?: by { normalize(it.label) == n }
-            ?: by { normalize(it.label).contains(n) })?.singleOrNull()
+            ?: by { normalize(it.label).contains(n) } ?: ofKind(n, all) { it.first.content }.takeIf { it.isNotEmpty() })?.singleOrNull()
+    }
+
+    /** What stands on screen, else the app of that name, which then comes there too. */
+    private fun neighbor(n: String, raw: String, anchor: PaneId?): Resolution {
+        val here = pane(n, raw, anchor)
+        if (here is Resolution.Ok || here is Resolution.NeedsClarification && here.stale) return here
+        val there = content(n, raw)
+        val shown = ((there as? Resolution.Ok)?.value as? Resolved.Content)?.existingPane?.takeIf { id -> view()?.shownPanes?.any { it.id == id } == true }
+        return if (there is Resolution.Invalid) here else if (shown != null) Resolution.Ok(Resolved.Pane(shown)) else there
     }
 
     private fun ScreenView.everythingOpen(): List<OpenApp> = (sets.flatMap { it.apps } + putAway).distinctBy { it.id }
@@ -488,7 +505,20 @@ class ReferenceResolver(
     private fun findApps(text: String): List<InstalledApp> {
         val all = apps?.installed().orEmpty()
         val exact = all.filter { normalize(it.label) == text || it.packageName.lowercase() == text }
-        return exact.ifEmpty { all.filter { normalize(it.label).contains(text) } }
+        return exact.ifEmpty { all.filter { normalize(it.label).contains(text) } }.ifEmpty {
+            // Nobody's app has to be called "Music" for "open Music" to mean something. Of several it is the one they look at, or use.
+            val kind = AppKind.called(text) ?: return emptyList()
+            val those = all.filter { it.kind == kind }
+            val shown = view()?.panes?.filter { it.visible }.orEmpty().mapNotNull { (it.content as? PaneContent.App)?.packageName }
+            those.singleOrNull { it.packageName in shown }?.let(::listOf) ?: those.filter { it.packageName == apps?.usual(kind) }.ifEmpty { those }
+        }
+    }
+
+    /** Those of [among] whose app is of the kind that [text] names. */
+    private fun <T> ofKind(text: String, among: List<T>, content: (T) -> PaneContent): List<T> {
+        val kind = AppKind.called(text) ?: return emptyList()
+        val those = apps?.installed().orEmpty().filter { it.kind == kind }.map { it.packageName }
+        return among.filter { (content(it) as? PaneContent.App)?.packageName in those }
     }
 
     private fun candidates(items: List<ResultItem>) = items.map { Candidate(it.id, label(it)) }
@@ -513,6 +543,7 @@ class ReferenceResolver(
 
         private val SELECTION_WORDS =
             setOf("that", "that one", "it", "this", "this one", "selected", "selection", "same")
+        private val THIS_WORDS = setOf("this", "this one")
         private val OTHER_WORDS = setOf("other", "other one", "another one")
         private val FOCUS_WORDS = setOf("focused", "focus", "current", "active", "focused pane", "current pane")
         private val OPPOSITE_WORDS = setOf("other side", "opposite", "opposite side", "other pane", "other half")
@@ -551,6 +582,9 @@ class ReferenceResolver(
                 s.removeSuffix(" one")
             return Normalizer.normalize(s.trim(), Normalizer.Form.NFC)
         }
+
+        /** "This place", which can also be the one where somebody is. "That one" can't. */
+        fun saysThis(text: String): Boolean = normalize(text) in THIS_WORDS
 
         /** The one of [all] that "the second one" or "the last one" means; null when [text] says nothing like that. */
         fun <T : Any> nth(text: String, all: List<T>): T? = ordinal(normalize(text))?.let { if (it == LAST) all.lastOrNull() else all.getOrNull(it) }

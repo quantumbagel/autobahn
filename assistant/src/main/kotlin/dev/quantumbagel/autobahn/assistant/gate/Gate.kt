@@ -297,13 +297,14 @@ class Gate(
     private fun refusal(reason: String) = blocked(GateStage.APP_PERMISSION, ResultStatus.NOT_PERMITTED, reason)
 
     /** Whoever names an app in the request lets it be used, unless they'd rather be asked, or took it back, or it is about money or keys. */
-    private fun named(app: String, said: String?): Boolean {
+    private fun named(app: String, said: String?, meant: Boolean): Boolean {
         val name = appName(app)
         val choices = runCatching { asking.choices() }.getOrNull() ?: return false
-        return said != null && !choices.everything && ConsequenceKind.ALLOW_APP !in choices.byKind && !SensitiveApps.matches(app, name) && PersonWords.named(name, said)
+        return said != null && !choices.everything && ConsequenceKind.ALLOW_APP !in choices.byKind && !SensitiveApps.matches(app, name) &&
+                (meant || PersonWords.named(name, said))
     }
 
-    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long, said: String?): GateVerdict.Blocked? {
+    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long, said: String?, meant: Boolean): GateVerdict.Blocked? {
         if (synchronized(refused) { app in refused }) {
             return refusal("You haven't allowed that app. You can in Assistant settings, Apps.")
         }
@@ -315,7 +316,7 @@ class Gate(
             "Let the assistant search and control $name?"
         }
         val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && unread
-        val byName = !withdrawn && named(app, said)
+        val byName = !withdrawn && named(app, said, meant)
         val answer = if (byName) ConfirmationAnswer.APPROVED else ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
         if (answer.end != End.APPROVED) {
             if (answer.end != End.DECLINED) return refusal(notDone(answer))
@@ -385,7 +386,7 @@ class Gate(
         // Local replay never asks to regain a revoked grant or to share anything with a model.
         notAllowed(assessment)?.let { app ->
             if (by == Asker.WORKFLOW) return refusal("This workflow needs permission to control the app. Nothing was done there.")
-            allow(tool, app, assessment.readsScreen, task, said)?.let { return it }
+            allow(tool, app, assessment.readsScreen, task, said, assessment.meant)?.let { return it }
         }
         if (by != Asker.WORKFLOW) {
             assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }

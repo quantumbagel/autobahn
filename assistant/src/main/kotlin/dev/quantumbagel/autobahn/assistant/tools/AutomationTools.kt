@@ -106,10 +106,12 @@ private fun findRule(host: AutomationHost, text: String?, ctx: ToolContext): Rul
     rules.firstOrNull { it.id == t }?.let { return RuleRef.Found(it) }
     val byName = rules.filter { it.name.equals(t, ignoreCase = true) }
     if (byName.size == 1) return RuleRef.Found(byName.single())
-    if (ReferenceResolver.normalize(t) in setOf("that", "that one", "it", "this", "this one")) {
+    if (ReferenceResolver.normalize(t).removeSuffix(" automation") in setOf("that", "that one", "it", "this", "this one", "automation")) {
         val s = ctx.selection.selected as? Selection.Item
         val item = s?.let { ctx.selection.set(it.resultId)?.item(it.itemId) }
         if (item?.kind == "automation") rules.firstOrNull { it.id == item.id }?.let { return RuleRef.Found(it) }
+        // With only one there is nothing else to point at.
+        rules.singleOrNull()?.let { return RuleRef.Found(it) }
     }
     val partial = rules.filter { it.name.contains(t, ignoreCase = true) }
     return when {
@@ -449,7 +451,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             "trigger" to JsonPrimitive(d.preview.trigger),
             "limits" to JsonPrimitive(d.preview.limits),
         ),
-        dataFacts = mapOf("preview" to JsonPrimitive(d.preview.text())),
         outsideWords = true,
     ).copy(undo = undo)
 

@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.car.input.MediaKey
 import dev.quantumbagel.autobahn.carlink.CarMediaKeys
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
+import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.Place
@@ -72,7 +73,9 @@ internal class KeptPlaces(
 }
 
 /** The player the wheel's playback keys and the automations press, for the assistant's "pause" and "next". */
-internal class KeysPlayer(private val keys: () -> CarMediaKeys) : PlayerPort {
+internal class KeysPlayer(private val played: LastMusic, private val keys: () -> CarMediaKeys) : PlayerPort {
+    override fun last(): String? = played.known()
+
     override suspend fun current(): Player? =
         keys().current()?.let { Player(it.packageName, it.appLabel, it.playback == Playback.PLAYING) }
 

@@ -59,7 +59,7 @@ internal object LocalCommands {
 
     private fun place(what: String, beside: String, side: String) = one(
         "window_place", "app" to what, "beside" to beside, "side" to side,
-        names = listOf(RefKind.CONTENT to what, RefKind.PANE to beside),
+        names = listOf(RefKind.CONTENT to what, RefKind.NEIGHBOR to beside),
     )
 
     /** [action] of the window called [name], or of the one in use. */

@@ -195,7 +195,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
   played. Resume binds that app's media library service for up to half a minute and asks it to play, or sends one media
   play key through Android, which picks the player. **Resume music when the car connects** (off by default) does this
   once per connection. It checks the kinds of audio outputs in use, whether anything is playing and whether there is a
-  call, and stores none of it.
+  call, and stores none of it. The assistant plays "some jazz" in that app, too.
 
 ## What is stored on the device, and where
 
@@ -362,7 +362,7 @@ The weather services and the open map services also learn which app asks: `User-
 Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2, squares of the map for an hour), never in a file, so the same question isn't sent twice.
 
 **App control and screen sharing.** Each app has two switches in Settings → Assistant → **Apps**, **May use this app** and **Share its screen with your
-provider**, both off until the app is allowed. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a request allows it**, without a question: both switches turn on and stay
+provider**, both off until the app is allowed. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a request allows it**, without a question, and "play some jazz" allows the app you listen with: both switches turn on and stay
 on, so what the assistant reads on that app's screen goes to your AI service, now and in later requests. For an app you didn't name, and for apps about money or
 passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. That's why it also asks when an app you only named shows a page with a password or
 payment field, before anything from that page goes out. If you say no, it does not ask again in that

@@ -218,7 +218,7 @@ simulation or parked.
   Code on the phone picks the groups from the person's words; no second model is asked. A wrong guess costs one request and never a
   refusal: the model can fetch a group, and every tool still runs when it is called. What is off is told with where to turn it on.
 - **Naming an app is permission to use it, and to read its screen.** Decided 2026-12-30 by the owner, after half of all questions in a test were "may I use this app?". Only dangerous things ask.
-  Apps about money or passwords, an app nobody named and one the person turned off still do. The price: what is read there goes to the provider without a word about it at that moment.
+  Apps about money or passwords, an app nobody named and one the person turned off still do. The player that code finds for "play some jazz" counts as named: harmless things just happen. The price: what is read there goes to the provider without a word about it at that moment.
 - **The model plans the way through an app, and code goes it.** Since 2026-12-30. A request costs one to two seconds whatever the model, so one for every tap can't be quick. Controls are named as a person
   would, because the model hasn't seen the pages yet. Code judges each real control right before it is pressed, so a list is no way round a question.
 - **An unknown button asks where it could do harm, and only there.** Since 2026-12-30, after a review found 19 ways past the first rules. Media apps, browsers and maps stay without questions. In chats, shops, ride and money apps

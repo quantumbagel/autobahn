@@ -51,6 +51,7 @@ import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.openPanes
+import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -419,7 +420,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         "Open an app, or move its window. Give only the app unless the person says where: it is then shown where it is open, or gets a good place."
     override val params = listOf(
         Param("app", ParamType.STRING, "The app.", ref = RefKind.CONTENT),
-        Param("beside", ParamType.STRING, "The window to put it next to.", required = false, ref = RefKind.PANE),
+        Param("beside", ParamType.STRING, "What to put it next to. An app that isn't open is opened for it.", required = false, ref = RefKind.NEIGHBOR),
         Param("side", ParamType.STRING, "The side of that window (default right). Without beside, a side of the display.", required = false, allowed = SIDES.keys.toList()),
         Param("instead_of", ParamType.STRING, "A window whose place it takes.", required = false, ref = RefKind.PANE),
     )
@@ -434,13 +435,15 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val facts = mapOf("app" to JsonPrimitive(descriptor))
         val side = SIDES[args.string("side")?.lowercase()]
         val beside = args.pane("beside")
+        val other = args.content("beside")?.let { host.asOpen(it.content) }
         val instead = args.pane("instead_of")
         val shown = app.existingPane?.let(v::pane)?.takeIf { !it.minimized }
         val open = (v.sets.flatMap { it.apps } + v.putAway).any { it.descriptor == descriptor }
         fun name(id: PaneId) = v.pane(id)?.label ?: "that window"
         return when {
             instead != null -> edit(ctx, args, EditOp.ReplaceContent(instead, content), facts, Said("$label took the place of ${name(instead)}"))
-            beside != null && beside == shown?.id -> ctx.result(this, ResultStatus.REJECTED, "A window can't go beside itself.", facts = facts)
+            beside != null && beside == shown?.id || other == content -> ctx.result(this, ResultStatus.REJECTED, "A window can't go beside itself.", facts = facts)
+            other != null -> together(ctx, args, content, other, shown != null, side, facts)
             beside != null -> edit(
                 ctx, args, if (shown != null) EditOp.MovePane(shown.id, beside, side ?: Side.END) else EditOp.AddPane(content, beside, side ?: Side.END),
                 facts, Said("$label ${if (shown != null) "moved" else "is open"} beside ${name(beside)}"),
@@ -478,6 +481,34 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
             }
         }
     }
+
+    /**
+     * [content] beside [other], which isn't on screen. If [content] is ([shown]), [other] comes to it. Else both are shown in the set that has one
+     * of them, or in one of their own, so that what is on screen stays as it is.
+     */
+    private suspend fun together(
+        ctx: ToolContext, args: ToolArgs, content: PaneContent, other: PaneContent, shown: Boolean, side: Side?, facts: Map<String, JsonElement>,
+    ): ToolResult {
+        val on = side ?: Side.END
+        val opposite = Side.entries.first { it.axis == on.axis && it != on }
+        val (label, name) = host.label(content) to host.label(other)
+        fun put(new: PaneContent, at: PaneContent, side: Side) = { doc: ScreenDocument -> EditOp.AddPane(new, doc.paneIdFor(at), side).takeIf { doc.paneIdFor(new) !in doc.layout.ids } }
+        val doc = host.editor.live
+        val said = Said(if (on.axis == Axis.ROW) "$label and $name are side by side" else "$label is ${if (on.before) "above" else "below"} $name")
+        // Without a place to give it one: minimized by an earlier version, it has its own.
+        if (shown) return edit(ctx, args, put(other, content, opposite)(doc) ?: EditOp.RestorePane(doc.paneIdFor(other)), facts, said)
+        fun setOf(app: PaneContent) = doc.sets.others.firstOrNull { doc.paneIdFor(app) in it.layout.ids }?.let { EditOp.VisitSet(it.id) }
+        val there = setOf(other)
+        val here = if (there == null) setOf(content) else null
+        val then = listOf(
+            if (here != null) put(other, content, opposite) else put(content, other, on),
+            // Both were there already.
+            { now: ScreenDocument -> EditOp.MovePane(now.paneIdFor(content), now.paneIdFor(other), on).takeIf { side != null && there != null && doc.has(there.set, content) } },
+        )
+        return edit(ctx, args, there ?: here ?: EditOp.NewSet(other), facts, said, then = then)
+    }
+
+    private fun ScreenDocument.has(set: Int, app: PaneContent) = sets.others.any { it.id == set && paneIdFor(app) in it.layout.ids }
 
     private fun ScreenView.outermost(side: Side): PaneView? = panes.filter { it.visible }.minByOrNull {
         when (side) {
@@ -695,7 +726,9 @@ class WindowAppTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val v = host.view()
         val action = args.string("action")!!.lowercase()
         if (action == "retry") return retry(ctx, args, v)
-        val id = args.pane("window") ?: v.focused ?: v.shownPanes.singleOrNull()?.id
+        // "This app" is the one they touched, or that was just used for them. A step back in the wrong one does no harm, and is told.
+        val used = ctx.tools.firstNotNullOfOrNull { (it as? AppActionTool)?.lastWindow }?.takeIf { id -> v.shownPanes.any { it.id == id } }
+        val id = args.pane("window") ?: v.focused ?: v.shownPanes.singleOrNull()?.id ?: used
             ?: return ctx.ask("Which window?", v.shownPanes.map { Candidate(it.id.value, it.label) })
         val label = v.pane(id)?.label ?: "That window"
         val apps = host.apps() ?: return ctx.no(ResultStatus.UNAVAILABLE, "That isn't possible here.")

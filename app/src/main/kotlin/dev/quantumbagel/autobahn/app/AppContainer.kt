@@ -1194,7 +1194,7 @@ class AppContainer(
             route = routes,
             here = here,
             parked = parking,
-            player = KeysPlayer { mediaKeys },
+            player = KeysPlayer(lastMusic) { mediaKeys },
             permissions = { permissions },
             phoneControls = PhoneControls(
                 context,

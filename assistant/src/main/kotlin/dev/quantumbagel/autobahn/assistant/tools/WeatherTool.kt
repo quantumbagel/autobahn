@@ -60,6 +60,8 @@ class WeatherTool(
     private val places: SavedPlacesPort?,
     private val route: RoutePort?,
     private val units: () -> Units,
+    /** What the car measures outside, in °C. Null where it doesn't tell. */
+    private val outside: () -> Double? = { null },
 ) : Tool {
     override val name = "weather"
     override val group = WEATHER
@@ -98,6 +100,15 @@ class WeatherTool(
         val whenWords = args.string("when")?.lowercase() ?: "today"
         val topic = WeatherTopic.entries.firstOrNull { it.name.equals(args.string("about"), ignoreCase = true) } ?: WeatherTopic.GENERAL
         val at = args.item("at")?.item
+        /** Whoever only wants to know how cold it is has that from their car, and [why] there is no more. */
+        fun byCar(why: String): ToolResult? {
+            val degrees = outside().takeIf { at == null && args.string("place") == null && whenWords in NOW && topic in BY_CAR } ?: return null
+            val shown = "${units().number(degrees, SignalUnit.CELSIUS)} ${units().symbol(SignalUnit.CELSIUS)}"
+            return ctx.result(
+                this, ResultStatus.OK, "It's $shown outside, as your car measures it. More than that isn't known: $why",
+                facts = mapOf("temperature" to JsonPrimitive(shown), "when" to JsonPrimitive("now")), outsideWords = false,
+            )
+        }
         // One of the person's own places is known by its name.
         val asked = if (at?.kind == SAVED_PLACE) ReferenceResolver.label(at) else args.string("place")
         val trip = route?.trip()
@@ -108,14 +119,14 @@ class WeatherTool(
                 // Nobody can see where the person is, but it is known where they are going.
                 val goal = if (asked == null && at == null && trip != null) destination(trip) else null
                 if (goal != null) instead = " This is for your destination, because ${where.words.replaceFirstChar { it.lowercase() }}"
-                goal ?: return ctx.result(
+                goal ?: return (if (where.outside) null else byCar(where.words)) ?: ctx.result(
                     this, where.status, where.words + if (asked == null && at == null) " Or name a town." else "", verified = false, unverifiedReason = where.words, outsideWords = where.outside,
                 )
             }
         }
         val forecast = when (val f = port.forecast(place.spot)) {
             is WeatherAnswer.Found -> f.value
-            is WeatherAnswer.Unavailable -> return ctx.result(
+            is WeatherAnswer.Unavailable -> return byCar(sentenceOf(f.reason)) ?: ctx.result(
                 this, ResultStatus.UNAVAILABLE, "I couldn't get the weather. ${sentenceOf(f.reason)}", verified = false, unverifiedReason = sentenceOf(f.reason),
             )
         }
@@ -254,6 +265,8 @@ class WeatherTool(
     private companion object {
         const val DESTINATION = "destination"
         val WHEN = listOf("now", "today", "tonight", "tomorrow", "weekend", "week") + DayOfWeek.entries.map { it.name.lowercase() }
+        val NOW = setOf("now", "today")
+        val BY_CAR = setOf(WeatherTopic.GENERAL, WeatherTopic.TEMPERATURE)
         val ON_THE_WAY = setOf(WeatherTopic.GENERAL, WeatherTopic.RAIN, WeatherTopic.SNOW)
         const val HOUR_MS = 3_600_000L
         const val MOST_HOURS = 12

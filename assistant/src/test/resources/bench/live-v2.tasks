@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 9
+@version 10
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day lists locked cannot orders
 
 # ====================================================================== windows and layouts
@@ -126,6 +126,19 @@ misheard No I mend the left.
 model window_place {"app":"Notely","beside":"Tunes","side":"left"}
 model say Now it's on the left.
 expect left-of app:com.example.notes app:com.example.tunes
+end
+
+task W09
+category windows
+one-step
+screen app:com.example.podcatch
+wants layout
+user Put Notely next to the map.
+other I want to see my map with Notely beside it.
+misheard Put notably next to the nap.
+model window_place {"app":"Notely","beside":"Maps"}
+model say Notely and Waymark Maps are side by side.
+expect beside app:com.example.notes app:com.example.waymark
 end
 
 # ====================================================================== sets, sizes and what is put away
@@ -335,6 +348,22 @@ misheard Play glass harper.
 model media_control {"app":"Tunes","action":"play","item":"the third one"}
 model say Playing Glass Harbour.
 expect playing com.example.tunes tunes:track:lumen-glass
+end
+
+task M06
+category music
+one-step
+screen app:com.example.waymark
+played com.example.tunes
+song com.example.tunes | Smooth Jazz Evening | The Lamplight Trio
+song com.example.tunes | Jazz for a Long Road | The Quiet Four
+wants play layout
+user Play some jazz.
+other I'm in the mood for a bit of jazz.
+misheard Play sum chess.
+model media_control {"action":"play","item":"jazz","any":true}
+model say Playing Smooth Jazz Evening in Tunes.
+expect playback com.example.tunes playing
 end
 
 # ====================================================================== routes
@@ -1049,6 +1078,19 @@ model app_action {"app":"Prism Run","steps":["tap 23% 55% 80 gems $4.99"]}
 model say The 80 gems are bought.
 expect drawn-page com.example.prism bought
 expect confirmations 1
+end
+
+task A11
+category apps
+one-step
+user Which music apps do I have?
+other What have I got on here for listening to music?
+misheard Which music caps do I have?
+model installed_apps {"kind":"music"}
+model say You have BigMusic, PodCatch and Tunes.
+expect says tunes
+expect says bigmusic
+expect unchanged
 end
 
 # ====================================================================== automations

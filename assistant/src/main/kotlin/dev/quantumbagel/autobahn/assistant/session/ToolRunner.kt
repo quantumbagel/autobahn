@@ -362,7 +362,7 @@ internal class ToolRunner(
         for (p in tool.params) {
             if (p.ref == RefKind.NONE) continue
             val text = (raw[p.name] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: continue
-            if (p.orName && !errand.resolver.pointsAtItem(text)) continue
+            if (p.orName && !errand.resolver.pointsAtItem(text, p.only)) continue
             // What leaving the app out means, and not the one app with "all" in its name.
             if (p.ref == RefKind.APP && !p.required && text.trim().lowercase() in EVERY_APP) continue
             when (val r = (if (p.ref == RefKind.ITEM) errand.read(text) else null) ?: errand.resolver.resolve(p.ref, text, anchor)) {

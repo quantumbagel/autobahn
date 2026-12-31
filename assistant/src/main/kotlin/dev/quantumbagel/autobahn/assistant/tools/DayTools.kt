@@ -90,13 +90,13 @@ abstract class DayTool(protected val day: Day) : Tool, TakesBack {
     protected fun from(said: Boolean): OutsideText? = if (said) null else OutsideText.OTHER
 
     /** A moment the model or a command names: a date and time, a time of day for the next one that comes, or plain words. */
-    protected fun moment(text: String): LocalDateTime? {
+    protected fun moment(text: String, waking: Boolean = false): LocalDateTime? {
         val now = day.now()
         val t = text.trim()
         runCatching { LocalDateTime.parse(t.replace(' ', 'T')) }.getOrNull()?.let { return it }
         runCatching { OffsetDateTime.parse(t) }.getOrNull()?.let { return now.local(it.toInstant().toEpochMilli()) }
         time(t)?.let { time -> return now.local.with(time).withNano(0).let { if (it.isAfter(now.local)) it else it.plusDays(1) } }
-        return (SpokenTime.moment(t, now.local) as? SpokenWhen.At)?.at
+        return (SpokenTime.moment(t, now.local, waking) as? SpokenWhen.At)?.at
     }
 
     protected fun time(text: String): LocalTime? = runCatching { LocalTime.parse(text.trim().padStart(5, '0')) }.getOrNull()
@@ -456,7 +456,7 @@ class WakeTool(day: Day) : DayTool(day) {
     override val group = ToolGroup.TIME
     override val sayings = Sayings(Topic.TIME, "Wake me at seven")
     override val plain = PlainWords("The alarm was asked for.", "the alarm")
-    override val description = "An alarm to wake the person up, set in the phone's own clock app. It takes the next time that comes, or days of the week."
+    override val description = "An alarm to wake the person up, set in the phone's own clock app. \"Wake me at seven\" is seven in the morning, whatever time it is now."
     override val params = listOf(
         Param("at", ParamType.STRING, "The time, such as 07:00."),
         Param("days", ParamType.STRING, "To repeat it: every_day, weekdays, weekends, or days such as mon,wed.", required = false),
@@ -470,7 +470,7 @@ class WakeTool(day: Day) : DayTool(day) {
     override val repeatable = false
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = trying(ctx) {
-        val at = moment(args.string("at")!!) ?: return ctx.result(this, ResultStatus.REJECTED, "Say a time, such as seven in the morning.")
+        val at = moment(args.string("at")!!, waking = true) ?: return ctx.result(this, ResultStatus.REJECTED, "Say a time, such as seven in the morning.")
         val days = args.string("days")?.let { weekdays(it) ?: return ctx.result(this, ResultStatus.REJECTED, "Say the days, such as weekdays or Monday.") }
         val now = day.now()
         if (!at.isAfter(now.local)) throw DayRefusal("That time has already passed.")
