@@ -49,11 +49,15 @@ class SearchServicesTest {
               {"type":"web_search_result","url":"https://scores.example.test/1","title":"Gulls edge Otters","encrypted_content":"x","page_age":"December 29, 2026"},
               {"type":"web_search_result","url":"javascript:alert(1)","title":"No","encrypted_content":"x"}]},
             {"type":"text","text":"The Gulls won 99-0.","citations":[{"type":"web_search_result_location","url":"https://scores.example.test/1","title":"Gulls edge Otters",
-              "encrypted_index":"y","cited_text":"Gulls beat Otters 24-17 on Tuesday."}]}],"stop_reason":"end_turn"}""",
+              "encrypted_index":"y","cited_text":"Gulls beat Otters 24-17 on Tuesday."},{"type":"web_search_result_location","url":"https://scores.example.test/1",
+              "title":"Gulls edge Otters","encrypted_index":"z","cited_text":"Before that the Terns beat the Otters 103-9..."}]}],"stop_reason":"end_turn"}""",
         )
         val found = services(SearchMode.SERVICE).web.search("gulls otters", 5, SearchScope(news = true, days = 2, site = "example.test")) as WebSearchResponse.Results
         assertEquals("what was quoted comes first", listOf("https://scores.example.test/1", "https://a.example.test/"), found.hits.map { it.url })
-        assertEquals("the page's words, never the model's", "Gulls beat Otters 24-17 on Tuesday.", found.hits.first().snippet)
+        assertEquals(
+            "the page's words, never the model's, and no number that was cut off",
+            "Gulls beat Otters 24-17 on Tuesday. \u2026 Before that the Terns beat the Otters \u2026", found.hits.first().snippet,
+        )
         assertEquals(WebTimes.parse("2026-12-29"), found.hits.first().publishedAtMs)
 
         val request = http.requests.single()

@@ -42,8 +42,9 @@ private fun question(query: String, limit: Int, scope: SearchScope, clock: Clock
         scope.days?.let { "Only what was published in the last $it days." },
         scope.country?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(Locale.ENGLISH) }?.let { "Prefer pages from $it." },
         scope.language?.let { "Prefer pages in ${Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH)}." },
-        "Then take the results that fit best, at most $limit. For each, quote the one or two sentences of the page that say the most about it, " +
-                "word for word and with every score, number and date in them, and cite the page. Add nothing of your own.",
+        // Asked to quote, a model writes for up to 17 s. What counts is what it cites, and that follows from what it says.
+        "Then take the results that fit best, at most $limit. For each, write one short line that says what it has on that, with the scores, numbers " +
+                "and dates, and cite the page. Nothing else.",
     ).joinToString("\n")
 }
 
@@ -112,7 +113,7 @@ internal class ClaudeSearch(http: HttpPort, private val model: () -> String, key
                     else -> Unit
                 }
 
-                "text" -> o.arrOrEmpty("citations").forEach { c -> (c as? JsonObject)?.let { finds.page(it.str("url"), it.str("title"), it.str("cited_text")) } }
+                "text" -> o.arrOrEmpty("citations").forEach { c -> (c as? JsonObject)?.let { finds.page(it.str("url"), it.str("title"), whole(it.str("cited_text"))) } }
             }
         }
         return when {
@@ -123,6 +124,10 @@ internal class ClaudeSearch(http: HttpPort, private val model: () -> String, key
             else -> WebSearchResponse.Unavailable("Claude answered without searching")
         }
     }
+
+    /** It gives the first 150 characters of a passage and then "...", also in the middle of a number: "103-9..." isn't a score of 103-9. */
+    private fun whole(cited: String?): String? = if (cited?.endsWith("...") != true) cited else
+        cited.removeSuffix("...").dropLastWhile { !it.isWhitespace() }.trimEnd().ifEmpty { null }?.plus(" \u2026")
 
     /** "April 30, 2025", or "3 days ago". */
     private fun age(text: String?, now: Long): Long? = WebTimes.parse(text) ?: text?.let(AGO::matchEntire)?.let { m ->

@@ -160,7 +160,7 @@ provider, marked as outside text.
 | --- | --- | --- |
 | [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | Basic depth, up to 10 results, no generated answer. With fewer than three pages in the person's language it searches once more in all of them | Title, URL, a bounded snippet, the date if known |
 | [Tavily Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) | One address, for a page the phone got no text from. Only while Tavily is the chosen search | The page's text and date |
-| [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | The Messages API, the saved model, `web_search_20250305` with one use | Title, URL, page age, and the sentences it cites. Not what the model writes |
+| [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | The Messages API, the saved model, `web_search_20250305` with one use | Title, URL, page age, and the first 150 characters of each passage it cites. Not what the model writes |
 | [OpenRouter's search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) (beta) | The saved model, `openrouter:web_search` with the Exa engine, one use | Title, URL and excerpts. Not what the model writes, and no dates |
 | [Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) | One page of at most 20 | The field mask: ID, name, address, Maps link and [regular opening periods](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places#OpeningHours) |
 
@@ -169,8 +169,8 @@ redirects. An error never repeats the service's own text.
 
 **Searching with the key of the AI service** (`ports/ServiceSearch.kt`) is a request of its own, with nothing of the conversation. The
 model's own sentences are thrown away, so a snippet always has the page's words, and [scores and numbers can be
-checked](../assistant/README.md#searching-reading-and-showing-the-web) against it. Read in the services' documentation on 30 December 2026,
-and never tried with a live service:
+checked](../assistant/README.md#searching-reading-and-showing-the-web) against it. Read in the services' documentation on 30 December 2026.
+Claude's was tried through a proxy the day after, OpenRouter's never:
 
 | Service | Works | Cost, besides the tokens |
 | --- | --- | --- |
