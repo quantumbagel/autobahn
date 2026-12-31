@@ -141,6 +141,13 @@ fun DeskSurface(
     // Fewer apps or smaller letters: there may be nothing left where it was scrolled to.
     if (run.grid && !strip.listing) LaunchedEffect(run) { if (strip.rows.target > run.tall) strip.rows.to(run.tall) }
 
+    // The last one was closed in the list of open apps, which has no button to all apps any more.
+    if (strip.listing && apps.all.none { it.open }) LaunchedEffect(strip) {
+        strip.listing = false
+        strip.rows.set(0.0)
+        strip.run.set(0.0)
+    }
+
     LaunchedEffect(desk, still) {
         desk.glides.scale = if (still) 0f else coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         desk.glides.run()
