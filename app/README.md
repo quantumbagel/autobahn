@@ -57,7 +57,7 @@ the car may be used now: `CarNow.open`. Every session over a cable is a new stay
 open the car display shows only `CarLocked`. `CarDashboard` isn't composed then, so no car display exists for the rest of the app: no
 Talk, no messages, no sound. The one answer there was for all cars before is tied to a car only while the phone is unlocked.
 
-It tells `:windows`' companion of every car and goes by its word. A trusted car shows nothing until the companion has answered, for 3 s at most. Its apps go on only with `AppPrefs.appsWhileLocked`, off by default; without it the companion is told to stop them, as in every other car. What Android wants beyond a lock
+It tells `:windows`' companion of every car and goes by its word. A trusted car shows nothing until the companion has answered, for 3 s at most. Its apps stop with the lock as in every other car: that they may go on is built (`apps` of `CarWhileLocked`) but [not offered](../DECISIONS.md#4-locked-phones). What Android wants beyond a lock
 closes every car, and is remembered until the phone is unlocked (`barred`), whatever becomes of the companion or the cable. A car that is open stays open when the companion starts
 or ends.
 
@@ -142,7 +142,7 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 - **A use of its own.** `BannerAccess.assistant` is a fourth switch of the one listener, on the Notifications page and on **Ready for the car**. It shows nothing by itself, and reads although summaries are off.
 - **Looked at when asked** (`Shade`). Nothing is kept: each request, and each reply, goes through the notifications as they are then. That is also why messages that came before Autobahn started count.
 - **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not secret, not from an app that is muted here. Of a conversation, what came since the user's own last message.
-- **Locked.** In a car session the phone's lock makes no difference to the assistant. The page keeps its own rules: what it shows then is a setting, and its Reply by touch needs the phone unlocked or a car that is allowed (`CarNow.trusted`). Opening a message on the car display needs apps to go on there.
+- **Locked.** In a car session the phone's lock makes no difference to the assistant. The page keeps its own rules: what it shows then is a setting, and its Reply by touch needs the phone unlocked or a car that is allowed (`CarNow.trusted`). Opening a message on the car display needs the phone unlocked.
 - **Calls** use the buttons of the call's notification if **Show calls on the car display** is on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
   or Android's sound mode, before it says what happened.
 - **Android's own phone app** has no call style, gives a lasting notification no kind, and over the lock doesn't even ask for the screen while it rings. `callState` then goes by the sound mode, and only for the default phone app. Its

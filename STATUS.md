@@ -55,12 +55,14 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 | Apps in windows, sets, lines | Partly | Yes | Amazon Music, Moonfin, Google Maps, Clock, Calculator | Many other apps ([list](docs/COMPATIBILITY.md)) |
 | Layouts, backup, import | Yes | Yes, before the present look | | |
 | Car picture, touch, sound, knob | Yes, except the knob | Simulated car | Simulated car, 1080p at 30 and 60 fps | **A real car**, over a cable or wireless |
-| Apps going on while the phone is locked | The rules | Yes, real PIN | | A phone. Android 15 and 16. See [the lock screen](#known-defects-and-gaps) |
+| A car that is allowed while the phone is locked | The rules | Yes, real PIN | | A phone. Android 15 and 16. [Apps stop there](#known-defects-and-gaps) |
 | Park detection | Yes | Simulated drive | | A real car's signals |
 
 Only Android 17 has been tried.
 
 ## Release blockers
+
+0.1.0 is a beta. Before it goes out, 2 and 5 have to be done. The others stay open in it, and the people who install it are told.
 
 1. **Projection identity:** a production car needs a certificate and key it accepts, and we don't have a pair we can ship.
    The self-signed certificate the app can make only suits receivers that accept it, and none has been tried.
@@ -71,16 +73,12 @@ Only Android 17 has been tried.
 4. **App stores:** we don't know whether they'd accept accessibility control or a companion started through developer
    tools. Autobahn can't be used without the companion because an ordinary app can't have third-party windows
    ([why](docs/COMPATIBILITY.md)).
-5. **Where some protocol numbers come from:** part of the car link's ids and values go back to tables taken out of Google's Desktop Head Unit, whose terms forbid that. We copied no code, but the owner
-   has to decide whether the numbers can ship ([which ones, and the way out](link/PROVENANCE.md#open-items)). The licenses of everything else are checked, and the app shows them ([notices](THIRD_PARTY_NOTICES.md#in-the-app)).
-6. **Security contact:** there's no private channel for reports.
-7. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap and Private.coffee before many people use the weather and the places without a key.
+5. **Security contact:** there's no private channel for reports.
+6. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap and Private.coffee before many people use the weather and the places without a key.
 
 ## Known defects and gaps
 
-- **The phone's lock screen can get stuck** until a restart if apps go on in the car while the phone is locked. The cause is in Android 17. It is rare, but [came back](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck)
-  in the last runs. The switch for it is off by default.
-- **Apps in the car stop when the phone locks.** With a cable it doesn't lock itself. It does when its screen is turned off by hand, and with a wireless car and no charger.
+- **Apps in the car stop when the phone locks.** Letting them go on got the phone [stuck behind its lock screen](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck), so it isn't offered. With a cable it doesn't lock itself. It does when its screen is turned off by hand, and with a wireless car and no charger.
 - **The accessibility service** can be on but not connected after an update of Autobahn. With App windows on, Autobahn repairs it by itself. Otherwise it says to turn it off and on.
 - `CredentialVault` seals keys without associated data, so someone with write access to the app's private files could swap
   them. Fixing it needs a format change and a migration.

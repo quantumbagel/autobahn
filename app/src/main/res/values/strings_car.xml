@@ -41,9 +41,7 @@
 
     <!-- Whether a car may be used while the phone is locked: asked once per car, then a switch on its row -->
     <string name="car_locked_question">Allow this car while your phone is locked?</string>
-    <string name="car_locked_means">Apps, the assistant, messages and calls then work in the car without unlocking your phone. Anyone in the car can use them.</string>
-    <!-- The same on a phone whose Android stops apps with the lock: 12 to 14 -->
-    <string name="car_locked_means_without_apps">The assistant, messages and calls then work in the car without unlocking your phone. Apps still stop while it\'s locked. Anyone in the car can use them.</string>
+    <string name="car_locked_means">The assistant, messages and calls then work in the car without unlocking your phone. Apps still stop while it\'s locked. Anyone in the car can use them.</string>
     <string name="car_locked_after_no">Not allowed. Unlock your phone once each time you connect, and this car works.</string>
     <!-- In the car setup -->
     <string name="car_locked_first">When a car connects for the first time, unlock your phone once. Autobahn then asks if that car can be used while your phone is locked.</string>
@@ -52,14 +50,10 @@
     <!-- The notification with that question, while Autobahn isn't in front -->
     <string name="car_locked_question_open">Tap to answer.</string>
     <string name="car_locked_setting">Allow this car while your phone is locked</string>
-    <string name="car_locked_detail">Anyone in the car can then use your apps, messages and calls.</string>
-    <string name="car_locked_detail_without_apps">Anyone in the car can then use your messages and calls. Apps still stop while it\'s locked.</string>
+    <string name="car_locked_detail">Anyone in the car can then use your messages and calls. Apps still stop while it\'s locked.</string>
     <string name="car_locked_detail_off">Unlock your phone once each time you connect. Apps stop while it\'s locked.</string>
     <string name="car_locked_each">Unlock your phone each time you connect</string>
-    <!-- One switch for all allowed cars. It names what can go wrong, because it is off for that. -->
-    <string name="car_locked_apps">Keep apps open in the car while your phone is locked</string>
-    <string name="car_locked_apps_detail">In cars you allowed. It\'s off at first because it can jam Android\'s lock screen: you see two clocks and can\'t swipe up to enter your PIN until you restart your phone. That\'s rare.</string>
-    <!-- Below that. The phone charges on the cable, and "Keep screen on: While charging" holds. -->
+    <!-- Below the car's switches. The phone charges on the cable, and "Keep screen on: While charging" holds. -->
     <string name="car_apps_on_cable">With a cable, your phone\'s screen stays on, so your apps keep running in the car. They stop when you turn it off.</string>
     <string name="car_locked_unproven">This car has no certificate to know it by, so this stays on.</string>
     <string name="car_locked_nameless">This car says nothing to know it by. Unlock your phone each time you connect.</string>

@@ -646,10 +646,7 @@ As with CarPlay, each car has its own switch. The first time a car connects, unl
 **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. It isn't part of a backup.
 
 **What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them.
-Apps in windows still stop with the lock, unless you turn on **Keep apps open in the car while your phone is locked**. It's off at first, because it can jam Android's lock
-screen until you restart the phone. With it, anyone in an allowed car can open and use any app: maps and music, but also email, photos and accounts that are signed in. Only an app that asks for a PIN, a fingerprint
-or its own password keeps that protection. Android tells apps that the phone is locked, as it is. Keys that Android gives out only on an unlocked phone
-stay unavailable. **Unlock your phone each time you connect** makes one car stricter.
+Apps in windows stop with the lock and come back when you unlock the phone. **Unlock your phone each time you connect** makes one car stricter.
 
 **With a cable your phone stays on and unlocked** for the whole drive, whatever you answered, so that your apps go on in the car. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen
 off: the apps in the car stop then. Or choose **Off** under **Keep screen on** in Settings, Dashboard. Without a cable or a charger the phone locks itself as always.
@@ -671,6 +668,8 @@ screen or nothing. A route goes to a map in the car or nowhere, never unseen to 
 
 Autobahn stores one number computed from these, not the certificate or the addresses. A car that shows no certificate can be allowed, but needs an
 unlock each time it connects.
+
+The companion can let apps go on behind the lock, but Autobahn never asks it to in this version. What is said below about apps, their windows and touches there is about that.
 
 **What was closed,** thinking of somebody who wants to abuse it:
 

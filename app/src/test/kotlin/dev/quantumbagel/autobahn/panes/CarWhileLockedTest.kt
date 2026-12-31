@@ -25,7 +25,6 @@ import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.places.AppWindow
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.ShownWindows
-import dev.quantumbagel.autobahn.prefs.InMemoryAppPrefs
 import dev.quantumbagel.autobahn.windows.WindowHost
 import dev.quantumbagel.autobahn.windows.wire.CarMay
 import dev.quantumbagel.autobahn.windows.wire.LockBar
@@ -38,7 +37,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,7 +66,7 @@ class CarWhileLockedTest {
         private val told = ArrayList<CarMay?>()
         private var may: CarMay? = null
         private var begun = false
-        /** Turned on: most of what is tried here is about apps that go on. */
+        /** Not offered now, but most of what is tried here is about apps that go on. */
         val apps = MutableStateFlow(true)
         val follower = CarWhileLocked(cars, car, { wireless }, { open }, helper, apps) {
             told += it
@@ -125,17 +123,16 @@ class CarWhileLockedTest {
         }
     }
 
-    /** Off unless the person turns it on: then no window changes its display, which can leave the phone stuck behind its lock screen. */
+    /** What people have: no window changes its display then, which can leave the phone stuck behind its lock screen. */
     @Test
-    fun withoutTheSwitchForAppsAnAllowedCarWorksAndOnlyItsAppsStop() = runTest {
-        assertFalse(InMemoryAppPrefs().appsWhileLocked)
+    fun whereAppsDontGoOnAnAllowedCarWorksAndOnlyItsAppsStop() = runTest {
         val rig = Rig(this)
         rig.apps.value = false
         rig.cars.answer(mark(mine), true)
         assertEquals(Leave.YES to true, rig.plugIn(1).let { it.leave to it.open })
         assertEquals(listOf(CarMay.STOP_WITH_THE_LOCK), rig.told())
         assertTrue("its messages can be answered all the same", rig.now.trusted)
-        // Turned on meanwhile, and off again.
+        // They may meanwhile, and no longer.
         rig.apps.value = true
         runCurrent()
         assertEquals(true, rig.now.open)

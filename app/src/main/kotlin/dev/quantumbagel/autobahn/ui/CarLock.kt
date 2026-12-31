@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
-import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -41,8 +40,6 @@ import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.windows.ModeState
-import dev.quantumbagel.autobahn.windows.wire.Capability
 
 /**
  * All that the car display shows until this car may be used ([CarNow.open]). [CarDashboard] isn't there meanwhile, so for the rest
@@ -77,39 +74,12 @@ internal fun CarLocked(now: CarNow) {
     }
 }
 
-/** Apps go on behind the lock in an allowed car. */
-@Composable
-private fun appsGoOn(container: AppContainer): Boolean {
-    val answer by container.prefs.answer.collectAsState()
-    return answer?.appsWhileLocked == true && appsCanGoOn(container)
-}
-
-/** The one switch for apps, below the cars. Off at first, and it says why. */
-@Composable
-internal fun AppsWhileLocked(container: AppContainer) {
-    val answer by container.prefs.answer.collectAsState()
-    val on = answer?.appsWhileLocked ?: return
-    val known by container.carsWhileLocked.state.collectAsState()
-    if (!appsCanGoOn(container) || !on && known?.rules.orEmpty().none { it.allowed }) return
-    SettingsGroup {
-        SwitchRow(stringResource(R.string.car_locked_apps), on, detail = stringResource(R.string.car_locked_apps_detail)) { container.prefs.appsWhileLocked = it }
-    }
-}
-
-/** Android here lets apps go on behind the lock, as far as the companion has said. */
-@Composable
-private fun appsCanGoOn(container: AppContainer): Boolean {
-    val mode by container.windows.mode.collectAsState()
-    return (mode as? ModeState.On)?.let { Capability.WHILE_LOCKED in it.capabilities } ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
-}
-
 /** Asks about the car that is connected, once, over whatever the phone shows. Put off, it comes again with the next connection. */
 @Composable
 internal fun AskAboutCar(container: AppContainer) {
     val now by container.carWhileLocked.state.collectAsState()
     val putOff by container.carWhileLocked.putOff.collectAsState()
     val mark = now.mark?.takeIf { now.leave == Leave.ASK && now.open == true && now.stay != putOff } ?: return
-    val apps = appsGoOn(container)
     val afterNo = stringResource(R.string.car_locked_after_no)
     AlertDialog(
         onDismissRequest = container.carWhileLocked::putOff,
@@ -117,7 +87,7 @@ internal fun AskAboutCar(container: AppContainer) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
                 mark.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-                Text(stringResource(if (apps) R.string.car_locked_means else R.string.car_locked_means_without_apps))
+                Text(stringResource(R.string.car_locked_means))
             }
         },
         confirmButton = { TextButton({ container.carsWhileLocked.answer(mark, true) }) { Text(stringResource(R.string.car_locked_allow)) } },
@@ -141,15 +111,15 @@ internal fun FirstCarWhileLocked(container: AppContainer) {
 @Composable
 internal fun CarLockSwitches(container: AppContainer, key: String?, connected: Boolean) {
     CarLockAnswers(container, key, connected)
-    AppsOnACable(container)
+    AppsOnACable()
 }
 
-/** What keeps the apps in a car going, where nothing else does. */
+/** What keeps the apps in a car going. */
 @Composable
-private fun AppsOnACable(container: AppContainer) {
+private fun AppsOnACable() {
     val context = LocalContext.current
     val chrome by remember(context) { DisplayPreferences.get(context) }.chrome.collectAsState()
-    if (KeepScreenOn.of(chrome.keepScreenOn) != KeepScreenOn.OFF && !appsGoOn(container)) Body(stringResource(R.string.car_apps_on_cable), muted = true)
+    if (KeepScreenOn.of(chrome.keepScreenOn) != KeepScreenOn.OFF) Body(stringResource(R.string.car_apps_on_cable), muted = true)
 }
 
 @Composable
@@ -162,7 +132,7 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
         if (mark.id == null) return Body(stringResource(R.string.car_locked_nameless), muted = true)
         val rule = cars.ruleFor(mark)
         if (rule != null) Switches(container, rule, certified = mark.certified) else SettingsGroup {
-            AllowRow(now.leave == Leave.EACH_TIME, appsGoOn(container)) { cars.answer(mark, it) }
+            AllowRow(now.leave == Leave.EACH_TIME) { cars.answer(mark, it) }
         }
         return
     }
@@ -170,7 +140,7 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
     // The same names twice: two cars of a kind, or one whose certificate changed. Only when it was here tells them apart.
     for (rule in rules) Switches(container, rule, dated = rules.size > 1)
     if (rules.isEmpty() && key != null) known.earlier[key]?.let { allowed ->
-        SettingsGroup { AllowRow(allowed, appsGoOn(container)) { cars.carryOver(it, setOf(key)) } }
+        SettingsGroup { AllowRow(allowed) { cars.carryOver(it, setOf(key)) } }
     }
 }
 
@@ -183,7 +153,7 @@ private fun Switches(container: AppContainer, rule: CarRule, certified: Boolean 
         muted = true,
     )
     SettingsGroup {
-        AllowRow(rule.allowed, appsGoOn(container)) { cars.change(rule.copy(allowed = it)) }
+        AllowRow(rule.allowed) { cars.change(rule.copy(allowed = it)) }
         if (rule.allowed) SwitchRow(
             stringResource(R.string.car_locked_each), rule.eachTime || !certified, enabled = certified,
             detail = if (certified) null else stringResource(R.string.car_locked_unproven),
@@ -192,14 +162,8 @@ private fun Switches(container: AppContainer, rule: CarRule, certified: Boolean 
 }
 
 @Composable
-private fun AllowRow(allowed: Boolean, apps: Boolean, onChange: (Boolean) -> Unit) = SwitchRow(
+private fun AllowRow(allowed: Boolean, onChange: (Boolean) -> Unit) = SwitchRow(
     stringResource(R.string.car_locked_setting), allowed,
-    detail = stringResource(
-        when {
-            !allowed -> R.string.car_locked_detail_off
-            apps -> R.string.car_locked_detail
-            else -> R.string.car_locked_detail_without_apps
-        },
-    ),
+    detail = stringResource(if (allowed) R.string.car_locked_detail else R.string.car_locked_detail_off),
     onChange = onChange,
 )

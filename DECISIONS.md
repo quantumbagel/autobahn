@@ -294,6 +294,9 @@ simulation or parked.
 
 ## Privacy and release
 
+- **The car link's numbers ship as they are, 2026-12-31.** Some ids and values go back to tables taken out of Google's Desktop Head Unit, whose terms forbid that. We copied no code, and other open projects publish the
+  same numbers, but that clears nothing, and no lawyer has looked at it. Leaving them out would have cost the wireless connection. [Which ones, and the way out](link/PROVENANCE.md#open-items).
+- **0.1.0 is a beta.** What the assistant doesn't ask about yet inside apps, and what no phone or car has shown, is said in [STATUS.md](STATUS.md) and in the changelog, and doesn't hold it up.
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
   out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never put
   credentials, app grants, choices of when to ask or what the AI service gets, or automation approvals into portable backups. A shared layout is not a full backup.
@@ -356,11 +359,12 @@ one switch for all cars and needed one unlock at every connection. The same day 
 - **Messages follow "Allow", apps don't.** In an allowed car a message can be read and answered behind the lock. Opening one needs its app, so that asks for the unlock.
 - **Behind the lock no ordinary display is made.** Android puts its lock screen on such a display. A window that may not go on loses its picture and its touches at
   once, on the display it has, and is closed or waits for the phone.
-- **Apps go on behind the lock only with a switch of their own, off by default.** It is the one thing that makes windows change their display, and Android 17's SystemUI can keep such a
-  display in mind for good and then lay a lock screen over the phone's own, which no swipe opens until a restart. Displays now go one at a time, while nothing else
-  changes on any display. That made it rare on the emulator, not impossible: about 1 display in 480 is never forgotten, and [the phone got stuck once more](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck).
-  A phone must never get stuck behind its lock because of us, so the switch says what can happen. *To turn it on by default, windows would have to keep two displays each and change between them, so that none goes away during a drive.*
-- **From the one switch:** a yes or no stays with the cars Autobahn had seen, a yes with the unlock at each connection it had then. Apps are off there too. New cars are asked about.
+- **Apps don't go on behind the lock in 0.1.0.** They can, and a switch for it was there, off by default. It is the one thing that makes windows change their display, and Android 17's SystemUI can keep such a display
+  in mind for good and then lay a lock screen over the phone's own, which no swipe opens. **About one display in 480 is never forgotten. The phone [got stuck once more](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck)
+  after 50 connections and 610 displays, two of them never forgotten.** Restarting the phone cures it, disconnecting the car doesn't, and the Emergency button is on the PIN screen that can't be reached. By the time
+  Autobahn could notice, the next lock can already get stuck. A phone must never get stuck behind its lock because of us. *To offer it, windows would have to keep two displays each and change between them, so that
+  none goes away during a drive.*
+- **From the one switch:** a yes or no stays with the cars Autobahn had seen, a yes with the unlock at each connection it had then. New cars are asked about.
 - **The phone stays locked.** System screens such as Settings and permission questions still wait for it.
 - **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would
   outlast Autobahn. We use the display flags, a display that is replaced when the phone's screen goes off, and a virtual

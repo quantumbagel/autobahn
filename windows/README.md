@@ -623,8 +623,8 @@ It looks once a second, and at once when the phone locks or opens or the car dis
   a moment. Android 17's SystemUI misses that a display went away if another comes, goes or changes in the same few milliseconds, and never forgets it then. When the phone
   locks it makes a lock screen for every display it knows. One for a display that is gone lands on the phone's own screen, over the real one, and takes every touch:
   two clocks, and no swipe opens the PIN screen. **Restarting the phone cures that**; screen off and on doesn't. It happened when panes changed their display, never in a
-  build where they didn't. It can still happen, when SystemUI is busy enough: about 1 display in 480 on the emulator, and once the phone got stuck. So Autobahn has apps go on behind the lock only if the person turns
-  that on. SystemUI also crashed over displays that were gone after 6 to 20 ms.
+  build where they didn't. It can still happen, when SystemUI is busy enough: about 1 display in 480 on the emulator, and once the phone got stuck. So Autobahn doesn't offer that apps go on behind the lock.
+  SystemUI also crashed over displays that were gone after 6 to 20 ms.
   [How it was found and measured](../docs/evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened).
   After 10 s without stillness a display goes anyway, and if the companion is killed all of them go at once.
 

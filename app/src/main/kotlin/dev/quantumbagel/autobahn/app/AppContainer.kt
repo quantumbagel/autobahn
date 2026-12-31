@@ -586,7 +586,8 @@ class AppContainer(
             carsWhileLocked, carSources.flatMapLatest { it.state }, overWireless = { WirelessProjection.state.value.active },
             phoneOpen = { guard?.isDeviceLocked == false },
             helper = combine(windows.mode, windows.lockWord) { mode, word -> HelperSays(mode is ModeState.On, word) },
-            apps = prefs.answer.map { it?.appsWhileLocked == true }.distinctUntilChanged(),
+            // Not offered: with it a phone can get stuck behind its lock screen (DECISIONS.md, "Locked phones").
+            apps = flowOf(false),
         ) { may -> if (may == null) windows.carConnected(null) else windows.carConnected(CarScreen.DISPLAY_NAME, may) }
     }
 

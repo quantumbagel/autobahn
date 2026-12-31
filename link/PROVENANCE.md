@@ -140,8 +140,8 @@ don't copy from them without checking that a file may also be used under later v
   | The scales of odometer and temperature, the meaning of the microphone's answer, "unsolicited" in audio focus (2), density field 9 | Reading and showing values | None |
   | Wireless setup: fields of the version messages and of the start response, status codes, ids 8 to 10 | Wireless setup | None that is independent. They are in OpenCarDev's and AARE's tables, not in galdocs, and nobody says where they are from. Ids 1 to 7 and the network fields are in WirelessAndroidAutoDongle (MIT) |
 
-  Whether bare numbers needed to talk to a car may be used although their source may not be copied is a legal question. **The owner has to decide it**, and may want advice.
-  The smallest way out without it: leave out what is only read and ignored, leave wireless setup out of the release or keep to what the MIT project has, and take the rest from the service list and the messages of a real car, beginning with the frame rate.
+  Whether bare numbers needed to talk to a car may be used although their source may not be copied is a legal question. **The owner decided on 2026-12-31 that they ship, wireless setup included,** knowing this list and
+  that no lawyer has looked at it. The smallest way out, should that change: leave out what is only read and ignored, leave wireless setup out of the release or keep to what the MIT project has, and take the rest from the service list and the messages of a real car, beginning with the frame rate.
 
 ## Where the driver sits (service discovery field 6), 2026-12-24
 

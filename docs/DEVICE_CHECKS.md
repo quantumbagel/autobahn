@@ -155,7 +155,7 @@ buttons around the microphone in the largest letters. Then call the phone with T
    (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
    and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
 3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on.
-   Then with the simulated car allowed while your phone is locked, **Keep apps open in the car while your phone is locked** turned on (it is off at first), and Clock's
+   Then with the simulated car allowed while your phone is locked, in a build that lets apps go on there (`apps = flowOf(true)` in `AppContainer.carWhileLocked`; 0.1.0 doesn't), and Clock's
    stopwatch and a map in the car's windows:
    - Screen off, then on at the lock screen: both go on, and take a tap, a drag and two fingers. How long do they stand still, and is
      anything black? Does the phone show only its lock screen, stay dark while you touch the car, and get warm?

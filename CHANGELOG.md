@@ -48,5 +48,5 @@ Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
 - Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
 - Talk in the car needs Android 13. Without a network, only simple commands in English work.
-- Apps can stay open in the car while your phone is locked, from Android 15 on. That's off at first, because it can jam your phone's lock screen until you restart it.
+- When your phone locks, the apps in the car stop until you unlock it, also maps. With a cable it doesn't lock itself.
 - Weather warnings are for the US only. Many places have no opening hours.

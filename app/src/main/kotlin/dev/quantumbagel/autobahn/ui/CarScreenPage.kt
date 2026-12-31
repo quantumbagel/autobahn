@@ -600,7 +600,6 @@ private fun YourCars(
     if (cut) {
         SecondaryButton(stringResource(R.string.history_all, list.size), { all = true }, Modifier.fillMaxWidth())
     }
-    AppsWhileLocked(container)
 }
 
 /** What `:car` says while the picture is up and no touch has come back; null otherwise. */

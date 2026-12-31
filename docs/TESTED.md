@@ -138,7 +138,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   nothing ran until the first unlock ([record][ecars]). That is one emulator with Android 17 and a simulated car. On Android 15 and 16 it may behave
   differently, and before 15 apps stop with the lock. **No real car's certificate, names or Bluetooth address have been looked at**, so nobody
   knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate. With the build for 0.1.0 [60 sessions ended behind the lock][erelease]
-  and every swipe opened the PIN screen. Apps go on behind the lock only with a switch that is off by default: with it, the phone got
+  and every swipe opened the PIN screen. Apps stop with the lock. That they may go on is built but isn't offered: with it, the phone got
   [stuck behind its lock screen](evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck) until a restart. The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the whole live benchmark, 353 runs for each model, ran with
   the three in the table, through a proxy and not at their makers' own address. Only the models were real there, not the apps. That Gemini model has had a part of it.

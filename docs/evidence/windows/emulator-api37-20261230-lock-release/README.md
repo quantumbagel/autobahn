@@ -4,7 +4,7 @@
 
 **Emulator (Android 17, API 37, arm64, userdebug), simulated car, not hardware.** Autobahn's debug build of `ab58be92`, the fix below on `c964e133`. A real PIN, typed on the lock screen and
 removed afterwards. Four windows in the car, and from the opened-behind-the-lock runs on a fifth app in another set. "The switch" is **Keep apps open in the car while your phone is
-locked**, off by default. Output in [runs.txt](runs.txt), scripts in [commands.txt](commands.txt). Stills of the car's picture were looked at and aren't kept.
+locked**, off by default. It was left out of 0.1.0 because of this run. Output in [runs.txt](runs.txt), scripts in [commands.txt](commands.txt). Stills of the car's picture were looked at and aren't kept.
 
 It follows [the runs that found out why no swipe opened the lock screen](../emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened), and does what was left out there.
 
