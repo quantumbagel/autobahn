@@ -68,7 +68,8 @@ class BannerListenerService : NotificationListenerService() {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_USER_BACKGROUND)
         }
-        ContextCompat.registerReceiver(this, lock, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // As in PhoneLockWatch: USER_PRESENT comes from SystemUI, and only Android may send any of these.
+        ContextCompat.registerReceiver(this, lock, filter, ContextCompat.RECEIVER_EXPORTED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             modeListener = AudioManager.OnModeChangedListener { soundModeChanged() }.also { sound?.addOnModeChangedListener(mainExecutor, it) }
         }

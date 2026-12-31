@@ -169,6 +169,8 @@ buttons around the microphone in the largest letters. Then call the phone with T
    - Sixty sessions in an allowed car that end behind the lock, and windows opened behind the lock. The emulator didn't get to these with the last build.
    - Lockdown in a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the
      companion: does it stay closed until the phone is unlocked?
+   - Turn the screen on, wait 15 s on the lock screen, then unlock: do the car's windows show their apps again at once? Before 2026-12-30 they kept saying "Unlock your phone" until the screen went off
+     and on: Android left Autobahn out of the word that the phone is unlocked (`USER_PRESENT`, from SystemUI). Look for Autobahn under it in `adb shell dumpsys activity broadcasts history`.
    - Lockdown, unlock, screen off at once: do the windows in the car stay alive, or go black?
    - After an hour of this, and after a long drive: does a swipe on the phone's lock screen still open the PIN screen, with one clock? On the emulator an earlier build got
      [stuck there](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) until a restart. With no car connected and no window open,

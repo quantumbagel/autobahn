@@ -111,7 +111,8 @@ class PhoneLockWatch(
                         addAction(Intent.ACTION_SCREEN_ON)
                         addAction(Intent.ACTION_USER_PRESENT)
                     }
-                    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                    // USER_PRESENT comes from SystemUI, which a receiver that isn't exported never hears. Only Android may send any of these.
+                    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
                     awaitClose { context.unregisterReceiver(receiver) }
                 }.conflate(),
                 carGoesOn = carGoesOn,
