@@ -203,6 +203,7 @@ Outside the modules:
 - [STATUS.md](STATUS.md): what works, how we know, what nobody has seen yet, release blockers and known defects
 - [What's been tested](docs/TESTED.md), with numbers and records, and [checks to run on a real device](docs/DEVICE_CHECKS.md)
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [ROADMAP.md](ROADMAP.md): what comes next
 - [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits, versions and evidence
 - [AGENTS.md](AGENTS.md): guidance for coding agents on preserving coverage and avoiding redundant tests
 - [Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [extending Autobahn](docs/EXTENDING.md)
