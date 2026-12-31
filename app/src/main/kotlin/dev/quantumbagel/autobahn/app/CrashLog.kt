@@ -8,7 +8,8 @@ import java.nio.file.Path
 
 /**
  * One failure as it is kept: when, in which version, the kinds of the exceptions (outermost first) and where in
- * Autobahn's own code. Never an exception's message, which can quote what the app was showing, and never another
+ * Autobahn's code. That includes the libraries in it, because a release has some of Autobahn's code in their classes, where
+ * R8 put it (docs/RELEASE.md). Never an exception's message, which can quote what the app was showing, and never another
  * app's or the system's frames. [ended]: the process ended with it; otherwise Autobahn carried on.
  */
 data class CrashRecord(
@@ -20,21 +21,32 @@ data class CrashRecord(
 ) {
     companion object {
         private const val OWN = "dev.quantumbagel.autobahn."
+        private val LIBRARIES = listOf("androidx.", "android.support.", "kotlin.", "kotlinx.", "rikka.", "moe.shizuku.")
+
+        /** Of Autobahn's own, and as many of the libraries', so that those of a long way through Compose push none of ours out. */
         private const val MAX_FRAMES = 12
         private const val MAX_KINDS = 4
 
         fun of(e: Throwable, atMillis: Long, version: String, ended: Boolean): CrashRecord {
             val chain = generateSequence(e) { it.cause }.take(MAX_KINDS).toList()
             // The cause is where it went wrong; what wrapped it is only on the way.
-            val frames = chain.asReversed().firstNotNullOfOrNull { t -> ownFrames(t).takeIf { it.isNotEmpty() } }.orEmpty()
-            return CrashRecord(atMillis, version, ended, chain.map { it.javaClass.name }, frames)
+            val stacks = chain.asReversed().map(::frames)
+            val frames = stacks.firstOrNull { s -> s.any(::own) } ?: stacks.firstOrNull { it.isNotEmpty() }.orEmpty()
+            return CrashRecord(
+                atMillis, version, ended, chain.map { it.javaClass.name },
+                frames.map { "${it.className.removePrefix(OWN)}.${it.methodName}:${it.lineNumber}" },
+            )
         }
 
-        private fun ownFrames(t: Throwable): List<String> = t.stackTrace.asSequence()
-            .filter { it.className.startsWith(OWN) }
-            .take(MAX_FRAMES)
-            .map { "${it.className.removePrefix(OWN)}.${it.methodName}:${it.lineNumber}" }
-            .toList()
+        private fun own(f: StackTraceElement) = f.className.startsWith(OWN)
+
+        private fun frames(t: Throwable): List<StackTraceElement> {
+            var own = 0
+            var others = 0
+            return t.stackTrace.filter { f ->
+                if (own(f)) own++ < MAX_FRAMES else LIBRARIES.any { f.className.startsWith(it) } && others++ < MAX_FRAMES
+            }
+        }
     }
 }
 

@@ -8,7 +8,7 @@ author's desktop JVM offered. This tool checks the compiled DEX instead, after D
 call D8 rewrote is no longer a platform reference and is not reported.
 
 Usage:
-  api-level-check.py [APK ...] [--min-sdk N] [--allowlist FILE] [--include-libraries] [--show-refs REGEX]
+  api-level-check.py [APK ...] [--mapping FILE] [--min-sdk N] [--allowlist FILE] [--include-libraries] [--show-refs REGEX]
   api-level-check.py --self-test
 
 Defaults: APK = app/build/outputs/apk/debug/app-debug.apk and app/build/outputs/apk/release/app-release-unsigned.apk;
@@ -33,6 +33,11 @@ counted; --include-libraries lists them. A call site can be listed in tools/api-
 `*` and `?` match in any part. The tool does not prove guards: add an entry only after reading the guard in the source.
 An entry that matches nothing is an error, so the list cannot rot.
 
+An APK that R8 shrank is read with its mapping.txt (the default one of the release build, or --mapping), which has to be the
+one of that build: R8 moves code into other methods and puts calls to newer API into classes of its own
+(...$$ExternalSyntheticApiModelOutline0). Every finding is said of the method in the source that the call comes from, so the
+same allowlist holds for both APKs.
+
 Not seen by a DEX scan: reflection (Class.forName, getMethod, ...), hidden API reached by string name, types that only
 appear in method signatures, and runtime behavior. Exit status: 0 clean, 1 findings or stale allowlist entries, 2 the
 tool could not run.
@@ -56,6 +61,7 @@ DEFAULT_APKS = (
     "app/build/outputs/apk/debug/app-debug.apk",
     "app/build/outputs/apk/release/app-release-unsigned.apk",
 )
+DEFAULT_MAPPING = os.path.join(ROOT, "app/build/outputs/mapping/release/mapping.txt")
 DEFAULT_ALLOWLIST = os.path.join(ROOT, "tools", "api-level-allowlist.txt")
 DEFAULT_MIN_SDK = 29
 
@@ -601,24 +607,51 @@ class DexScan:
 
     def __init__(self):
         self.sites = {}  # (caller class bytes, caller method bytes, kind, ref) -> Res
+        self.places = {}  # the same key -> {line in the method, or None}; only with [lines]
         self.platform_sites = 0
         self.invoke_custom = 0
         self.method_handles = 0
 
 
-def scan_code(lines, classifier, hier, scan):
-    """Phase B over `dexdump -d` output: classify every method/field/type reference at its call site."""
+def scan_code(lines, classifier, hier, scan, outlined=None, places=False):
+    """Phase B over `dexdump -d` output: classify every method/field/type reference at its call site.
+
+    [places]: also note the lines of each site, which an R8 mapping leads back from. [outlined]: what R8 moved into
+    classes of its own, {(class, method:proto): {(kind, ref): Res}}; a call to one counts as what is in it."""
     inh = hier.inherits_platform
     platform = PLATFORM_PREFIXES
     classify = classifier.classify
     sites = scan.sites
     cur_class = b""
     cur_method = b""
+    waiting = []  # (address, key) of this method, until its line table was read
+    table = []  # (address, line)
+
+    def found(key, res, address):
+        sites[key] = res
+        if places:
+            waiting.append((address, key))
+
+    def flush():
+        for address, key in waiting:
+            # Without a table R8 numbers the instructions themselves.
+            line = address
+            if table:
+                before = [n for at, n in table if at <= address]
+                line = before[-1] if before else table[0][1]
+            scan.places.setdefault(key, set()).add(line)
+        del waiting[:], table[:]
+
     for line in lines:
         if line[0:1] == b" ":
             if line.startswith(b"      name "):
+                flush()
                 cur_method = _quoted(line)
+            elif places and line.startswith(b"        0x") and b" line=" in line:
+                at, _, number = line.strip().partition(b" line=")
+                table.append((int(at, 16), int(number)))
             elif line.startswith(b"  Class descriptor"):
+                flush()
                 cur_class = _quoted(line)
             elif line.startswith(b"          L") and b"; -> 0x" in line:
                 # an exception handler's catch type, from the `catches` table
@@ -627,7 +660,7 @@ def scan_code(lines, classifier, hier, scan):
                     res = classify("t", ref)
                     scan.platform_sites += 1
                     if res.level is not None or res.show:
-                        sites[(cur_class, cur_method, "t", ref)] = res
+                        found((cur_class, cur_method, "t", ref), res, int(line[line.index(b"-> 0x") + 5 :], 16))
             continue
         at = line.rfind(b" // ")
         if at < 0:
@@ -668,12 +701,98 @@ def scan_code(lines, classifier, hier, scan):
             if kind == "t":
                 continue
             owner = ref[: ref.find(b";") + 1]
+            if outlined and kind == "m" and OUTLINE in owner:
+                for (k, r), res in outlined.get((owner, ref[len(owner) + 1 :]), {}).items():
+                    found((cur_class, cur_method, k, r), res, int(line[bar + 1 : bar + 5], 16))
+                continue
             if owner not in inh:
                 continue
         res = classify(kind, ref)
         scan.platform_sites += 1
         if res.level is not None or res.show:
-            sites[(cur_class, cur_method, kind, ref)] = res
+            found((cur_class, cur_method, kind, ref), res, int(line[bar + 1 : bar + 5], 16))
+    flush()
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# What R8 did to an APK
+
+OUTLINE = b"ExternalSyntheticApiModelOutline"
+_MAPPED = re.compile(r"^    (?:(\d+):(\d+):)?\S+ (?:(\S+)\.)?([^\s.(]+)\(\S*\)(?::\d+)?(?::\d+)? -> (\S+)$")
+
+
+def r8_marker(dex):
+    """The mapping id of the R8 run that wrote this DEX, "" if it has none, or None when R8 was not there."""
+    at = dex.find(b"~~R8{")
+    if at < 0:
+        return None
+    found = re.search(rb'"pg-map-id":"([0-9a-f]+)"', dex[at : dex.index(b"}", at)])
+    return found.group(1).decode() if found else ""
+
+
+def scan_outlines(lines, classifier):
+    """{(class, method:proto): {(kind, ref): Res}} of the classes R8 made for calls to newer API."""
+    found = {}
+    inside = False
+    where = None
+    block = []
+
+    def flush():
+        if where is not None and block:
+            scan = DexScan()
+            scan_code(block, classifier, Hierarchy(), scan)
+            found[where] = {(k, r): res for (_c, _m, k, r), res in scan.sites.items()}
+
+    cur = name = None
+    for line in lines:
+        if line.startswith(b"  Class descriptor"):
+            flush()
+            where, block = None, []
+            cur = _quoted(line)
+            inside = OUTLINE in cur
+        elif inside:
+            if line.startswith(b"      name "):
+                flush()
+                name, where, block = _quoted(line), None, []
+            elif line.startswith(b"      type ") and name is not None:
+                where, name = (cur, name + b":" + _quoted(line)), None
+            elif where is not None:
+                block.append(line)
+    flush()
+    return found
+
+
+class Mapping:
+    """The parts of an R8 mapping.txt that say where the code of [classes] (names as in the APK) came from."""
+
+    def __init__(self, lines, classes):
+        self.id = None
+        self.names = {}  # name in the APK -> name in the source
+        self.methods = {}  # (class, method) in the APK -> [(first line, last line, source class, source method)]
+        original = residual = None
+        for line in lines:
+            if line[:1] == "#":
+                if line.startswith("# pg_map_id: "):
+                    self.id = line.split()[-1]
+            elif line[:1] != " ":
+                original, _, residual = line.rstrip()[:-1].partition(" -> ")
+                if residual in classes:
+                    self.names[residual] = original
+                else:
+                    residual = None
+            elif residual is not None:
+                m = _MAPPED.match(line.rstrip())
+                if m:
+                    first, last, owner, method, to = m.groups()
+                    lines_of = (int(first), int(last)) if first else (0, 1 << 30)
+                    self.methods.setdefault((residual, to), []).append(lines_of + (owner or original, method))
+
+    def source(self, caller, method, line):
+        """The (class, method) of the source that has the code at [line]: the innermost one, if R8 inlined it."""
+        for first, last, owner, name in self.methods.get((caller, method), ()):
+            if first <= line <= last:
+                return owner, name
+        return self.names.get(caller, caller), method
 
 
 class Finding:
@@ -847,7 +966,7 @@ class ApkResult:
 
 
 def analyze_apk(
-    apk, db, dexdump, aapt2, min_sdk, allowlist, library_prefixes, show_rx, verbose
+    apk, db, dexdump, aapt2, min_sdk, allowlist, library_prefixes, show_rx, verbose, mapping=None
 ):
     started = time.time()
     result = ApkResult(apk)
@@ -875,20 +994,38 @@ def analyze_apk(
                 run_dexdump(dexdump, os.path.join(tmp, n), False), hier, n
             )
         hier.finish()
+        # Every DEX file names the run that wrote it, and a mapping of another run would lead to the wrong method.
+        runs = set()
+        for n in names:
+            with open(os.path.join(tmp, n), "rb") as f:
+                runs.add(r8_marker(f.read()))
+        runs.discard(None)
+        shrunk = bool(runs)
+        if shrunk and not (mapping and os.path.isfile(mapping)):
+            raise ToolError("%s was shrunk by R8: pass its mapping.txt with --mapping" % apk)
         result.classes = len(hier.supers)
         result.dex_versions = hier.dex_versions
         classifier = Classifier(db, hier, result.min_level, show_rx)
-        raw = []  # (caller bytes, method bytes, Res, dex name)
+        raw = []  # (caller, method, Res, dex name)
+        placed = []  # the same, with the caller's line, for an APK that R8 shrank
+        outlined = {}
+        if shrunk:
+            for n in names:
+                outlined.update(scan_outlines(run_dexdump(dexdump, os.path.join(tmp, n), True), classifier))
         for n in names:
             scan = DexScan()
             scan_code(
-                run_dexdump(dexdump, os.path.join(tmp, n), True), classifier, hier, scan
+                run_dexdump(dexdump, os.path.join(tmp, n), True), classifier, hier, scan, outlined, shrunk
             )
             result.platform_sites += scan.platform_sites
             result.invoke_custom += scan.invoke_custom
             result.method_handles += scan.method_handles
-            for (caller, method, _kind, _ref), res in scan.sites.items():
-                raw.append((caller, method, res, n))
+            for key, res in scan.sites.items():
+                caller, method = dotted(key[0]), key[1].decode("utf-8", "replace")
+                if not shrunk:
+                    raw.append((caller, method, res, n))
+                elif OUTLINE not in key[0]:
+                    placed += [(caller, method, line, res, n) for line in scan.places[key]]
             if verbose:
                 print(
                     "  %s %s: %d platform call sites, %d reportable"
@@ -902,19 +1039,24 @@ def analyze_apk(
                     continue
                 res = classifier.classify("t", parent)
                 if res.level is not None or res.show:
-                    raw.append((desc, b"<class>", res, hier.dex_of.get(desc, "?")))
+                    raw.append((dotted(desc), "<class>", res, hier.dex_of.get(desc, "?")))
+        if shrunk:
+            with open(mapping, encoding="utf-8") as f:
+                source = Mapping(f, {p[0] for p in placed} | {r[0] for r in raw})
+            if runs != {source.id}:
+                raise ToolError("%s is not the mapping of %s: build both again" % (mapping, apk))
+            raw = [(source.names.get(c, c), m, res, n) for c, m, res, n in raw]
+            raw += [source.source(c, m, line) + (res, n) for c, m, line, res, n in placed]
         result.distinct_refs = sum(len(m) for m in classifier.memo.values())
     seen = set()
-    for caller_b, method_b, res, dex in raw:
-        caller = dotted(caller_b)
-        method = method_b.decode("utf-8", "replace")
+    for caller, method, res, dex in raw:
         key = (caller, method, res.display)
         if key in seen:
             continue
         seen.add(key)
-        finding = Finding(
-            res, caller, method, result.name, dex, is_library(caller, library_prefixes)
-        )
+        # A platform method that R8 wrote out where it was called is R8's code, as D8's support classes are.
+        library = is_library(caller, library_prefixes) or (shrunk and is_library(caller, ("java.", "javax.")))
+        finding = Finding(res, caller, method, result.name, dex, library)
         if res.level is None:
             result.shown.append(finding)
         elif finding.library:
@@ -1042,6 +1184,11 @@ def main(argv=None):
         help="APKs to check (default: the debug and release APKs of :app)",
     )
     parser.add_argument(
+        "--mapping",
+        default=DEFAULT_MAPPING,
+        help="R8's mapping.txt of an APK it shrank (default: the one of :app's release build)",
+    )
+    parser.add_argument(
         "--min-sdk",
         type=int,
         help="minSdk (default: from the APK manifest, else %d)" % DEFAULT_MIN_SDK,
@@ -1136,6 +1283,7 @@ def main(argv=None):
                 prefixes,
                 show_rx,
                 args.verbose,
+                args.mapping,
             )
             for a in apks
         ]
@@ -1306,6 +1454,47 @@ Class #2            -
       type          : '()V'
       code          -
 1a0200: 7110 0100 0500                         |0000: invoke-static {v5}, Ljava/nio/file/Files;.readString:(Ljava/nio/file/Path;)Ljava/lang/String; // method@0001
+"""
+
+
+# What R8 makes of two source methods: Merged.run has Guarded.read inside, and calls something newer through an outline.
+SYNTH_SHRUNK = b"""Processing 'x.dex'...
+Class #0            -
+  Class descriptor  : 'Ldev/app/Merged;'
+  Superclass        : 'Ljava/lang/Object;'
+  Direct methods    -
+    #0              : (in Ldev/app/Merged;)
+      name          : 'run'
+      type          : '()V'
+      code          -
+1a0200: 7110 0100 0500                         |0000: invoke-static {v5}, Ljava/nio/file/Files;.readString:(Ljava/nio/file/Path;)Ljava/lang/String; // method@0001
+1a0206: 7110 0200 0500                         |0003: invoke-static {v5}, Ldev/app/A$$ExternalSyntheticApiModelOutline0;.m:(Ljava/lang/String;)Z // method@0002
+      catches       : (none)
+      positions     :
+        0x0000 line=1
+        0x0003 line=7
+      locals        :
+Class #1            -
+  Class descriptor  : 'Ldev/app/A$$ExternalSyntheticApiModelOutline0;'
+  Superclass        : 'Ljava/lang/Object;'
+  Direct methods    -
+    #0              : (in Ldev/app/A$$ExternalSyntheticApiModelOutline0;)
+      name          : 'm'
+      type          : '(Ljava/lang/String;)Z'
+      code          -
+1a0300: 6e10 0200 0500                         |0000: invoke-virtual {v5}, Ljava/lang/String;.isBlank:()Z // method@0003
+"""
+
+SYNTH_MAPPING = """# compiler: R8
+# pg_map_id: 0abc
+dev.app.Other -> dev.app.Other:
+    1:9:void not():1:1 -> run
+dev.app.Main -> dev.app.Merged:
+# {"id":"sourceFile","fileName":"Main.kt"}
+    java.lang.String value -> value
+    1:4:java.lang.String dev.app.Guarded.read(java.nio.file.Path):10:10 -> run
+    1:4:void start():20 -> run
+    5:9:boolean start$lambda$0(java.lang.String):31:31 -> run
 """
 
 
@@ -1531,6 +1720,30 @@ def self_test():
         sorted(["classes10.dex", "classes2.dex", "classes.dex"], key=natural_dex_key),
         ["classes.dex", "classes2.dex", "classes10.dex"],
     )
+
+    # an APK that R8 shrank: every call is said of the method in the source
+    shrunk = SYNTH_SHRUNK.splitlines(True)
+    outlined = scan_outlines(shrunk, classifier)
+    scan = DexScan()
+    scan_code(shrunk, classifier, Hierarchy(), scan, outlined, True)
+    source = Mapping(SYNTH_MAPPING.splitlines(True), {"dev.app.Merged"})
+    check("mapping id", source.id, "0abc")
+    check(
+        "calls lead back through inlining and an outline",
+        {
+            source.source(dotted(c), m.decode(), line) + (scan.sites[c, m, k, r].display,)
+            for (c, m, k, r), places in scan.places.items()
+            for line in places
+            if OUTLINE not in c
+        },
+        {
+            ("dev.app.Guarded", "read", "java.nio.file.Files.readString(Ljava/nio/file/Path;)Ljava/lang/String;"),
+            ("dev.app.Main", "start$lambda$0", "java.lang.String.isBlank()Z"),
+        },
+    )
+    check("a line that isn't mapped", source.source("dev.app.Merged", "run", 99), ("dev.app.Main", "run"))
+    check("R8's mark", r8_marker(b'..~~R8{"min-api":29,"pg-map-id":"0abc","r8-mode":"full"}..'), "0abc")
+    check("D8 leaves another", r8_marker(b'..~~D8{"min-api":29}..'), None)
 
     if failures:
         print("api-level-check self-test: FAILED", file=sys.stderr)

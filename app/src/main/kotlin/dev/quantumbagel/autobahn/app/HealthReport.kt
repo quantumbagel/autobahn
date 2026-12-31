@@ -27,7 +27,7 @@ data class HealthFacts(
 
 /**
  * The one text a person copies or shares about Autobahn: how it is doing, then their connections ([ConnectionReport]).
- * Put together line by line from typed fields; the few that were kept as text (class names, Autobahn's own frames) are
+ * Put together line by line from typed fields; the few that were kept as text (class names, the frames of its code) are
  * let through only in the form those have. What a component said about itself in free text is left out.
  * English on purpose, like the connection report: it is for whoever helps.
  */

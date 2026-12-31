@@ -279,6 +279,9 @@ simulation or parked.
 
 ## Performance and evidence
 
+- **The release is shrunk by R8, with names left as they are, 2026-12-31.** 37 MB became 9. Shorter names would save 0.7 MB more, but the crash log, the check for developer
+  code and anybody who reads a report need the real ones. R8 does merge small classes, ours with a library's too, so the crash log keeps the libraries' frames as well; keeping ours apart would have cost
+  another 0.7 MB. [What needs a rule](docs/RELEASE.md#reading-a-crash-report).
 - Reference displays: 1744 × 720 at 240 dpi, 800 × 480 dp, tablets and portrait phones. Keep the Amazon Music
   480 / 478 dp regression case. Target p95 under 3 s cold and 1.5 s warm from version request to usable Home over 30
   sessions of each kind on the same hardware, and touch feedback within 100 ms. A splash screen doesn't count.

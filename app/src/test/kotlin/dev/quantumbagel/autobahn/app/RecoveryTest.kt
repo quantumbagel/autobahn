@@ -57,6 +57,19 @@ class RecoveryTest {
         assertFalse(text.contains("Elm") || text.contains("outer"))
     }
 
+    /** In a release R8 puts some of our code into a library's class, and a way through Compose can be long. */
+    @Test
+    fun theLibrariesFramesAreKeptTooAndPushNoneOfOursOut() {
+        fun at(c: String, line: Int) = StackTraceElement(c, "run", null, line)
+        val e = IllegalStateException().apply {
+            stackTrace = (List(40) { at("androidx.compose.Layout", it) } + at("dev.quantumbagel.autobahn.ui.Home", 7) + at("android.os.Looper", 8)).toTypedArray()
+        }
+        val frames = CrashRecord.of(e, now, "1", ended = true).frames
+        assertEquals("androidx.compose.Layout.run:0", frames.first())
+        assertEquals("ui.Home.run:7", frames.last())
+        assertEquals(13, frames.size)
+    }
+
     @Test
     fun onlyTheLastFailuresAreKeptAndABrokenLineLosesOnlyItself() {
         val log = CrashLog(dir.resolve("crashes"))

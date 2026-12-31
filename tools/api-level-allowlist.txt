@@ -83,8 +83,8 @@ dev.quantumbagel.autobahn.app.ExitReasons#read -> android.app.ApplicationExitInf
 
 # :assistant-android, control/AssistedControlService.kt, Host: windows() takes the branch only under
 # `Build.VERSION.SDK_INT >= Build.VERSION_CODES.R`, displayOf() returns before the call when SDK_INT < R (API 30).
-dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Host#listed -> dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService.getWindowsOnAllDisplays()Landroid/util/SparseArray;  # AssistedControlService.kt Host.windows: SDK_INT >= R branch
-dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Host#displayOf -> dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService.getWindowsOnAllDisplays()Landroid/util/SparseArray;  # AssistedControlService.kt Host.displayOf: returns when SDK_INT < R
+dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Host#listed -> *.getWindowsOnAllDisplays()Landroid/util/SparseArray;  # AssistedControlService.kt Host.windows: SDK_INT >= R branch
+dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Host#displayOf -> *.getWindowsOnAllDisplays()Landroid/util/SparseArray;  # AssistedControlService.kt Host.displayOf: returns when SDK_INT < R
 # The same file, Node: submittable short-circuits on `Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&`, submit() returns
 # false first when SDK_INT < R (API 30).
 dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService$Node#getSubmittable -> android.view.accessibility.AccessibilityNodeInfo$AccessibilityAction.ACTION_IME_ENTER  # AssistedControlService.kt Node.submittable: SDK_INT >= R &&

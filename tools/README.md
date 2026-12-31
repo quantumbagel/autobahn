@@ -14,7 +14,7 @@ It stops at the first failure. It **does not** run device tests.
 | Script | What it checks |
 | --- | --- |
 | [check-docs.py](check-docs.py) | Local Markdown links and headings in tracked and non-ignored untracked files, without network access |
-| [api-level-check.py](api-level-check.py) | Both app APKs' compiled DEX against the minimum Android API, including code from JVM modules. [Exceptions](api-level-allowlist.txt) need a verified runtime guard. |
+| [api-level-check.py](api-level-check.py) | Both app APKs' compiled DEX against the minimum Android API, including code from JVM modules. It reads the shrunk release with R8's `mapping.txt`. [Exceptions](api-level-allowlist.txt) need a verified runtime guard. |
 | [release.py](release.py) | `--verify` checks the release APK for development code and for the license of every library in it, and compares exported components with [release-exported.txt](release-exported.txt). See [Release](../docs/RELEASE.md) for signing. |
 | [secret-scan.py](secret-scan.py) | `--all` scans tracked and non-ignored untracked files; `--staged` checks the proposed commit. Review [exceptions](secret-scan-allowlist.txt) rather than exempting real secrets. |
 

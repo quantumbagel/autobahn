@@ -27,9 +27,12 @@ android {
 
     buildTypes {
         release {
-            // Minification stays off for now. No signing config: tools/release.py signs the finished APK, so neither
-            // Gradle nor this repository ever sees the key or its passwords.
-            isMinifyEnabled = false
+            // R8 drops what nothing uses. What it can't see for itself is in the rules.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // No signing config: tools/release.py signs the finished APK, so neither Gradle nor this repository ever sees
+            // the key or its passwords.
         }
     }
 
@@ -42,11 +45,21 @@ android {
         compose = true
     }
 
+    packaging {
+        // For kotlin-reflect and a coroutine debugger, which aren't here, and licenses that assets/licenses has already.
+        resources.excludes += listOf("kotlin/**", "DebugProbesKt.bin", "META-INF/androidx/**/LICENSE.txt")
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = false
         error += "UnusedResources"
     }
+}
+
+composeCompiler {
+    // Compose's own map for obfuscated names, which needs a tool that isn't in the offline cache. Names stay readable here.
+    includeComposeMappingFile = false
 }
 
 dependencies {

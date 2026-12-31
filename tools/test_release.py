@@ -94,6 +94,18 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(release.ToolError):
             list(release.dex_classes(b"PK\x03\x04"))
 
+    def test_development_code_is_found_where_r8_put_it(self):
+        ours = "dev.quantumbagel.autobahn."
+        clean = [
+            ours + "MainActivity -> " + ours + "MainActivity:\n",
+            ours + "developer.Panel -> R8$$REMOVED$$CLASS$$0:\n",
+            "    1:2:void onCreate(" + ours + "developer.Panel):5:5 -> onCreate\n",
+        ]
+        self.assertEqual(release.forbidden_code(clean), [])
+        inlined = "    3:4:void " + ours + "developer.Panel.open(int):9:9 -> onCreate\n"
+        merged = ours + "car.bench.CarBench -> " + ours + "MainActivity$1:\n"
+        self.assertEqual(release.forbidden_code(clean + [inlined, merged]), [inlined.strip(), merged.strip()])
+
     def test_every_package_that_only_debug_builds_have_is_a_development_package(self):
         def packages(*parts):
             top = os.path.join(release.ROOT, *parts, "kotlin")

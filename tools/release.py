@@ -4,11 +4,11 @@
 
 Usage:
   tools/release.py VERSION [--version-code N] [--since REF] [--offline]
-  tools/release.py --verify APK
+  tools/release.py --verify APK [--mapping FILE]
 
 VERSION is MAJOR.MINOR.PATCH. The version code follows from it (1.2.3 is 1002003) unless --version-code says another.
-The result is build/release/VERSION/ with the signed APK, SHA256SUMS and CHANGELOG.md (one line per commit since the
-last vX.Y.Z tag, or since REF). Nothing is written there unless every check passed, and a version that is already there
+The result is build/release/VERSION/ with the signed APK, SHA256SUMS, CHANGELOG.md (one line per commit since the
+last vX.Y.Z tag, or since REF) and mapping.txt.gz, which leads from the lines in a crash report back to the source. Nothing is written there unless every check passed, and a version that is already there
 is not built again. The script makes no tag, pushes nothing and uploads nothing.
 
 The key is never made, guessed or stored here. Say where it is in the environment:
@@ -22,7 +22,8 @@ What the environment says goes first. Passwords go to apksigner through its envi
 never to Gradle, and are not printed.
 
 --verify checks an APK that exists, signed or not (tools/check.sh does it with the unsigned one):
-  - no class of the developer tools, the car bench, the simulated head unit or the probe
+  - no class of the developer tools, the car bench, the simulated head unit or the probe, nor code of one that R8 put
+    into another class (its mapping.txt says so; --mapping, or the one of the last :app:assembleRelease)
   - not debuggable, not test-only, Autobahn's own application id
   - exactly the exported components of tools/release-exported.txt, each with the permission that guards it
   - the license of every library of the release build, and the text of each (app/src/main/assets/licenses/index.txt)
@@ -35,6 +36,7 @@ Exit status: 0 done, 1 a check failed, 2 the tool could not run.
 import argparse
 import collections
 import datetime
+import gzip
 import hashlib
 import importlib.util
 import os
@@ -54,6 +56,8 @@ PROPERTIES = "keystore.properties"
 LICENSES = "assets/licenses/"
 # The Android Gradle Plugin writes what the release APK was built from here, with every :app:assembleRelease.
 DEPENDENCIES = os.path.join(ROOT, "app/build/outputs/sdk-dependencies/release/sdkDependencies.txt")
+
+MAPPING = os.path.join(ROOT, "app/build/outputs/mapping/release/mapping.txt")
 
 # Packages that are only for development. test_release.py checks that every debug-only package is among them.
 FORBIDDEN = tuple(
@@ -210,6 +214,19 @@ def forbidden_classes(classes):
     return sorted(c for c in classes if c.startswith(FORBIDDEN))
 
 
+def forbidden_code(lines):
+    """Where R8's mapping says that code of a development class went, as its lines: a class, or a method in another one."""
+    inside = tuple(p[1:].replace("/", ".") for p in FORBIDDEN)
+    found = []
+    for line in lines:
+        # "source name -> name in the APK:" for a class, "1:3:type source.Class.method(types):7 -> name" for a method of
+        # another one. The types are names too, but no code.
+        name = line.partition("(")[0].split(" ")[-1] if line.startswith(" ") else line
+        if name.startswith(inside) and not line.rstrip().endswith("R8$$REMOVED$$CLASS$$0:"):
+            found.append(line.strip())
+    return found
+
+
 Manifest = collections.namedtuple("Manifest", "package code name debuggable test_only exported")
 _ELEMENT = re.compile(r"^( *)E: ([\w-]+)")
 _ATTRIBUTE = re.compile(r"^ *A: (?:http://schemas\.android\.com/apk/res/android:)?(\w+)(?:\(0x[0-9a-f]+\))?=(.*)$")
@@ -308,16 +325,19 @@ def certificate(output):
     return (min(digests) if digests else None), problems
 
 
-def verify(apk, version=None, code=None, must_be_signed=False):
+def verify(apk, version=None, code=None, must_be_signed=False, mapping=MAPPING):
     """(what was found out, problems)"""
     if not os.path.isfile(apk):
         raise ToolError("no such APK: %s" % apk)
     facts, problems = [], []
     count = 0
+    runs = set()
     with zipfile.ZipFile(apk) as z:
         for name in z.namelist():
             if re.fullmatch(r"classes\d*\.dex", name):
-                classes = list(dex_classes(z.read(name)))
+                data = z.read(name)
+                runs.add(_sdk().r8_marker(data))
+                classes = list(dex_classes(data))
                 count += len(classes)
                 found = forbidden_classes(classes)
                 if found:
@@ -328,6 +348,18 @@ def verify(apk, version=None, code=None, must_be_signed=False):
     if count == 0:
         problems.append("it has no classes")
     facts.append("%d classes" % count)
+    runs.discard(None)
+    if runs:
+        if not os.path.isfile(mapping):
+            raise ToolError("R8 shrank this APK: say with --mapping where its mapping.txt is")
+        with open(mapping, encoding="utf-8") as f:
+            head = [next(f, "") for _ in range(20)]
+            if runs != {line.split()[-1] for line in head if line.startswith("# pg_map_id: ")}:
+                raise ToolError("%s is not of the build that made this APK" % mapping)
+            found = forbidden_code(f)
+        if found:
+            problems.append("it has code of development classes in %d places, such as %s" % (len(found), found[0]))
+        facts.append("shrunk by R8, with its mapping")
 
     if not os.path.isfile(DEPENDENCIES):
         raise ToolError("no list of what is in the APK: build it with ./gradlew :app:assembleRelease")
@@ -434,6 +466,8 @@ def release(args):
         finished = os.path.join(work, "finished")
         os.mkdir(finished)
         shutil.move(apk, finished)
+        with open(MAPPING, "rb") as f, gzip.open(os.path.join(finished, "mapping.txt.gz"), "wb") as z:
+            shutil.copyfileobj(f, z)
         with open(os.path.join(finished, "SHA256SUMS"), "w", encoding="utf-8") as f:
             f.write("%s  %s\n" % (sha256(os.path.join(finished, name)), name))
         date = datetime.date.today().isoformat()
@@ -452,11 +486,12 @@ def main(argv):
     parser.add_argument("--since", help="the changelog starts after this commit or tag")
     parser.add_argument("--offline", action="store_true", help="build from the local Gradle cache")
     parser.add_argument("--verify", metavar="APK", help="only check this APK")
+    parser.add_argument("--mapping", metavar="FILE", default=MAPPING, help="with --verify: R8's mapping.txt of that APK")
     args = parser.parse_args(argv)
     try:
         if args.verify:
             print(args.verify)
-            return report(*verify(args.verify))
+            return report(*verify(args.verify, mapping=args.mapping))
         if not args.version:
             parser.error("say which version, or --verify APK")
         return release(args)

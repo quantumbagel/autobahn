@@ -93,6 +93,9 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   the tests were rewritten for it and compile, but **only S19 has been run**, and it failed on the emulator because its swipe is too short to dismiss a message.
 - **The new shell** (2026-12-29) has been walked through on the emulator, by `tools/ui.py` and by hand, and on the tablet over `adb`, with recordings kept locally. The black windows of up to a second when apps come back are gone, but for one frame in
   one of ten films of waking.
+- **The shrunk release** ran on the emulator (2026-12-31), by hand and by script: first start, the helper started by `adb` and through Shizuku, two apps side by side, typed requests to a stand-in for the model over
+  https, a timer, an automation that ran when it got dark, and all of it still there after a crash, a stop and an update. Android bound the accessibility service and both notification listeners. With the simulated
+  car built in, shrunk by the same rules, the session, the picture, the sensors, the knob, keys and touch worked. No phone, no tablet and no real model has run it, and nothing was spoken.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator an allowed car worked within a second of being plugged in behind a PIN, with the phone's screen off. The same car with another certificate showed only "Unlock your phone", and asked once the phone was unlocked. Lockdown ended
   it in about a second, and it stayed so after plugging in again ([record][ecars]). With the build for 0.1.0 [60 sessions ended behind the lock][erelease] and every swipe opened the PIN screen. That apps may go on is built but isn't offered: with it,
