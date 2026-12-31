@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.journal.Recording
 import dev.quantumbagel.autobahn.assistant.android.journal.RecordingProblem
 import dev.quantumbagel.autobahn.assistant.android.journal.Recordings
-import dev.quantumbagel.autobahn.assistant.android.ports.AppCapabilities
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointCheck
@@ -39,7 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, SAYINGS, READY, VOICE, PROVIDER, SEARCH, ASKING, APPS, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, SAYINGS, READY, VOICE, PROVIDER, SEARCH, ASKING, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, PLACES }
 
@@ -98,7 +97,6 @@ data class AssistantSettingsUiState(
     val recognition: RecognitionMode = RecognitionMode.UNAVAILABLE,
     /** Read only for the page "What can I say?"; empty on every other, and while no session runs. */
     val sayings: List<TopicSayings> = emptyList(),
-    val apps: List<AppCapabilities> = emptyList(),
     val mediaAccess: Boolean = false,
     val assistedControl: ServiceState = ServiceState.OFF,
     val restrictedSettingsLikely: Boolean = false,
@@ -219,7 +217,6 @@ class SettingsController(
     private val screens: SystemScreens,
     private val scope: CoroutineScope,
     private val tester: suspend () -> ConnectionTestResult,
-    private val apps: () -> List<AppCapabilities>,
     private val permissions: () -> AppPermissions?,
     private val voices: () -> List<String> = { emptyList() },
     /** Null while nobody may ask. */
@@ -287,7 +284,6 @@ class SettingsController(
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
                 }
-                if (intent.page == SettingsPage.APPS) refreshApps()
                 if (intent.page == SettingsPage.VOICE) scope.launch {
                     val offered = languages()
                     mutable.update { it.copy(speechLanguages = offered) }
@@ -368,7 +364,6 @@ class SettingsController(
                 }
                 if (intent.grant == Grant.CONTROL) store.setGrant(intent.packageName, Grant.CONFIRMED, intent.on, permissions())
                 store.setGrant(intent.packageName, intent.grant, intent.on, permissions())
-                refreshApps()
                 refresh()
                 onChanged(store.state.value)
             }
@@ -404,8 +399,6 @@ class SettingsController(
 
     /** Re-reads everything that can change outside this screen (Android's switches after returning, vaults). */
     fun refresh() = mutable.update { snapshot(it) }
-
-    private fun refreshApps() = mutable.update { it.copy(apps = runCatching(apps).getOrDefault(emptyList())) }
 
     private fun change(f: (AssistantSettings) -> AssistantSettings) {
         store.update(f)

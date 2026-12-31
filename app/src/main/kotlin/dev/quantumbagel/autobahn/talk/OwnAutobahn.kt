@@ -6,7 +6,6 @@ import android.os.PowerManager
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
-import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
@@ -22,7 +21,6 @@ import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.carlink.loadLine
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
-import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.display.KeepScreenOn
 import dev.quantumbagel.autobahn.display.UnitChoice
@@ -118,20 +116,11 @@ internal class OwnAutobahn(
 
     // ------------------------------------------------------------------ alerts
 
-    override suspend fun alerts(packageName: String): AlertChoice = when (display.profile(packageName).alerts) {
-        AppAlerts.BANNER -> AlertChoice.SHOW
-        AppAlerts.SILENT -> AlertChoice.SILENT
-        AppAlerts.MUTED -> AlertChoice.MUTE
-    }
+    override suspend fun muted(packageName: String): Boolean = display.profile(packageName).muted
 
-    override suspend fun setAlerts(packageName: String, choice: AlertChoice) {
-        val alerts = when (choice) {
-            AlertChoice.SHOW -> AppAlerts.BANNER
-            AlertChoice.SILENT -> AppAlerts.SILENT
-            AlertChoice.MUTE -> AppAlerts.MUTED
-        }
-        display.updateProfile(packageName) { it.copy(alerts = alerts) }
-        withContext(Dispatchers.Main.immediate) { homeBanners.applyAlerts { display.profile(it).alerts } }
+    override suspend fun mute(packageName: String, on: Boolean) {
+        display.mute(packageName, on)
+        withContext(Dispatchers.Main.immediate) { homeBanners.mute { display.profile(it).muted } }
     }
 
     override val onlyCalls: Boolean get() = homeBanners.onlyCalls
@@ -144,7 +133,7 @@ internal class OwnAutobahn(
         else -> null
     }
 
-    override suspend fun callsOff(): String? = context.getString(R.string.own_calls_off).takeUnless { access.calls && access.granted }
+    override suspend fun callsOff(): String? = context.getString(R.string.own_calls_off).takeUnless { access.on }
 
     // ------------------------------------------------------------------ the connection
 
@@ -181,7 +170,6 @@ internal class OwnAutobahn(
             OwnPage.PROVIDER_AND_KEY -> AssistantPage.PROVIDER
             OwnPage.WHEN_TO_ASK -> AssistantPage.ASKING
             OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS -> AssistantPage.PRIVACY
-            OwnPage.APP_PERMISSIONS -> AssistantPage.APPS
             OwnPage.READY_FOR_THE_CAR -> AssistantPage.READY
             OwnPage.SEARCH -> AssistantPage.SEARCH
             OwnPage.WHAT_CAN_I_SAY -> AssistantPage.SAYINGS
@@ -196,11 +184,10 @@ internal class OwnAutobahn(
             OwnPage.APPS -> SettingsPage.APPS
             OwnPage.APP_WINDOWS -> SettingsPage.APP_WINDOWS
             OwnPage.CAR_DISPLAY -> SettingsPage.CAR_SCREEN
-            OwnPage.NOTIFICATIONS -> SettingsPage.NOTIFICATIONS
             OwnPage.AUTOMATIONS -> SettingsPage.AUTOMATIONS
             OwnPage.HEALTH -> SettingsPage.HEALTH
             OwnPage.PRIVACY -> SettingsPage.PRIVACY
-            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS, OwnPage.APP_PERMISSIONS,
+            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS,
             OwnPage.READY_FOR_THE_CAR, OwnPage.SEARCH, OwnPage.WHAT_CAN_I_SAY -> SettingsPage.ASSISTANT
         }
         pages.open(wanted)

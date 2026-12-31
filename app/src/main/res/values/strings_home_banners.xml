@@ -14,30 +14,8 @@
     <string name="home_banner_not_here">Couldn’t open this here. It’s in your notifications.</string>
     <string name="home_banner_dismiss">Dismiss</string>
     <string name="home_banner_dismiss_both">Dismiss on both screens</string>
-    <string name="home_banner_title">Notifications</string>
     <string name="home_banner_limits">Android grants broad access. Autobahn shows messages, email, social updates, events, reminders, alarms, missed calls and other alerts you allow. When your phone is locked, only the car display shows them. Secret alerts stay hidden. Recent ones stay in memory for this session, never on disk.</string>
-    <string name="home_banner_modes">Shown, silent or muted</string>
-    <string name="home_banner_by_app">Alerts by app</string>
-    <string name="home_banner_actions_detail">“Hear it” uses an offline voice. Voice replies use your phone’s speech recognition, which may use the internet.</string>
-        <!-- Under How notifications work. -->
-        <string name="home_banner_replies_about">“Hear it” reads a message aloud, through your car when connected. If the app supports replies, use voice or a quick reply on either display, or type on your phone. You review each reply before sending.</string>
-        <string name="home_banner_calls_about">You can answer or decline a call if your phone app supports it. Calls interrupt Talk and readouts. Their audio stays on your phone or car Bluetooth.</string>
-    <string name="home_banner_enable">Show notifications in Autobahn</string>
 
-    <string name="home_banner_summary">The app’s icon shows under the time. Press the time to read them.</string>
-    <string name="home_banner_help">How notifications work</string>
-    <string name="home_banner_about">An app’s icon stays under the time until you have seen its notification. Press the time for the recent ones, or pull the icon out to open the app beside your windows. Clearing them here doesn’t clear Android notifications. Turning notifications off here also resets what they show.</string>
-    <string name="home_banner_needs_access">Android’s access covers all your notifications. Turn on Autobahn notifications, not Autobahn media.</string>
-    <string name="home_banner_access">Notification access</string>
-    <string name="home_banner_granted">Allowed</string>
-    <string name="home_banner_manage">Allow in Android</string>
-    <string name="home_banner_unavailable">Couldn’t open the setting. In Android settings, find Notification access, then Autobahn notifications.</string>
-    <string name="home_banner_shown">What they show</string>
-    <string name="home_banner_previews">Show sender and message</string>
-    <string name="home_banner_preview_detail">On your phone and the car display. Passengers can see it.</string>
-    <string name="home_banner_private">Include private messages</string>
-    <string name="home_banner_private_detail">Many messaging apps show no text without this. Passengers may see codes.</string>
-    <string name="home_banner_revoke">To remove it, turn it off in Android first.</string>
 
     <string name="home_banner_media_title">Media notification access (optional)</string>
     <string name="home_banner_media_detail">Only lets Autobahn show and control what’s playing. It doesn’t read notifications. Not needed if you allow Autobahn notifications.</string>
@@ -50,16 +28,10 @@
     <string name="home_banner_days">%1$d d ago</string>
     <string name="home_banner_group">%1$d in this conversation</string>
     <string name="home_banner_options">Notification options</string>
-    <string name="home_banner_open_heading">Open</string>
-    <string name="home_banner_its_window">Open in its window</string>
-    <string name="home_banner_on_car">Open on car display</string>
-    <string name="home_banner_left">Left</string>
-    <string name="home_banner_right">Right</string>
-    <string name="home_banner_fullscreen">Full screen</string>
-    <string name="home_banner_phone">Phone</string>
+    <string name="home_banner_open_button">Open</string>
     <string name="home_banner_mute">Mute %1$s</string>
     <string name="home_banner_muted">%1$s muted.</string>
-    <string name="home_banner_muted_where">%1$s muted. Change it in Settings → Notifications.</string>
+    <string name="home_banner_muted_where">%1$s muted. Change it in Settings → Apps.</string>
     <string name="home_banner_stop">Stop</string>
     <string name="home_banner_reply">Reply</string>
     <string name="home_banner_reply_voice">Reply by voice</string>

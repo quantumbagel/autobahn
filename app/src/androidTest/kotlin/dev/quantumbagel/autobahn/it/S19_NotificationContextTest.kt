@@ -9,6 +9,7 @@ import android.view.Display
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.banners.bannerSummary
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.banners.openNotification
@@ -34,14 +35,14 @@ class S19_NotificationContextTest {
             )
             val fixture = Notification.Builder(context, "fixture")
                 .setContentTitle("Sam").setContentText("Meet at six").setContentIntent(action).build()
-            val summary = fixture.bannerSummary()
+            val summary = fixture.bannerSummary("(code hidden)")
             assertEquals("Sam: Meet at six", summary)
             val source = Device.activity(scenario)
             var launches = 0
             fun show(answers: List<String> = emptyList()): Rect {
                 Device.onMain {
                     homeBanners.clear() // Or the same post again would be no news.
-                    homeBanners.post("synthetic", context.packageName, true, open = { display ->
+                    homeBanners.post("synthetic", context.packageName, BannerDetail.TEXT, open = { display ->
                         launches++
                         openNotification(context, context.packageName, fixture.contentIntent, display)
                     }, readReply = { if (answers.isEmpty()) null else ({ false }) }, readChoices = { answers }) { summary }
@@ -58,12 +59,14 @@ class S19_NotificationContextTest {
                 show(answers)
                 Device.scrollToAndTap(source, Device.string(R.string.home_banner_reply))
                 Device.scrollTo(source, answers.last())
-                // A press on the row opens the app in a window. Its options have the phone's own screen as well.
-                val row = show()
-                Device.longPress(row.exactCenterX(), row.exactCenterY())
+                // A press on the row gives its display to the claimed action, which is the phone's own while no window has the app.
+                show()
                 val monitor = Device.instrumentation.addMonitor(MainActivity::class.java.name, null, false)
                 try {
-                    Device.scrollToAndTap(source, Device.string(R.string.home_banner_phone))
+                    Device.onMain {
+                        val claim = checkNotNull(homeBanners.consume(homeBanners.history.value.single(), fromHistory = true))
+                        checkNotNull(claim.open)(Display.DEFAULT_DISPLAY)
+                    }
                     val target = checkNotNull(Device.instrumentation.waitForMonitorWithTimeout(monitor, 4_000))
                     try {
                         Device.await("its window is attached") { Device.onMain { target.window.decorView.display != null } }

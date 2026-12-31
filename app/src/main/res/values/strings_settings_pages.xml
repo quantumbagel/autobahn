@@ -9,7 +9,6 @@
     <string name="settings_page_dashboard">Dashboard</string>
     <string name="settings_page_apps">Apps</string>
     <string name="settings_page_car">Car display</string>
-    <string name="settings_page_notifications">Notifications</string>
     <string name="settings_page_privacy">Privacy &amp; security</string>
 
     <string name="settings_rail_position">Button position</string>
@@ -18,7 +17,7 @@
     <!-- Read by screen readers in place of the drawing. %1$s: Left, Right, Top or Bottom. -->
     <string name="settings_miniature">Dashboard preview. Button position: %1$s</string>
 
-    <string name="settings_banners_privacy">Off by default. Needs separate notification access, turned on in Settings, Notifications. Optional message previews appear on both your phone and the car display.</string>
+    <string name="settings_banners_privacy">Off by default. One yes in Settings, Apps, and Android’s own, cover alerts, calls, your next turn, messages for the assistant, and what’s playing. Autobahn doesn’t save what they say.</string>
 
     <!-- Appearance and Rail position after two failed starts. -->
     <string name="settings_safe_start_temporary">In safe start, changes here last only until you start normally.</string>

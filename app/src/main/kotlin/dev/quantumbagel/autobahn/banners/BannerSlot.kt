@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.banners
 
 import android.app.Notification
 import dev.quantumbagel.autobahn.app.InternalProblems
-import dev.quantumbagel.autobahn.display.AppAlerts
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,11 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal enum class BannerTarget { AUTO, LEFT, RIGHT, FULLSCREEN, PHONE }
-
-// Identity matters for late callbacks. No generated toString containing notification text.
+// Identity matters for late callbacks. No generated toString containing notification text. What may not be shown is not here at all.
 internal class HomeBanner(
     val packageName: String,
+    /** The sender and the message, null unless all of it may be shown. */
     val preview: String?,
     val category: String?,
     val open: ((Int) -> Boolean)?,
@@ -30,22 +28,11 @@ internal class HomeBanner(
     val spoken: String? = null,
     /** Short answers the posting app offers. */
     val choices: List<String> = emptyList(),
+    /** Who wrote, null where only the app may be shown. */
     val sender: String? = null,
-    /** What each display may show. Content that neither may show is not here at all. */
-    private val onPhone: BannerDetail = if (preview != null) BannerDetail.TEXT else BannerDetail.APP,
-    val onCar: BannerDetail = onPhone,
-    /** The phone is locked: this can be seen on the car display, and nothing can be done with it but dismiss it. */
+    /** The phone is locked: the car display says which app it is from, and nothing can be done with it but dismiss it. */
     val locked: Boolean = false,
-) {
-    fun detail(car: Boolean): BannerDetail = if (car) onCar else onPhone
-
-    /** What to show on the car display or the phone; null: only the app and what kind of alert it is. */
-    fun text(car: Boolean): String? = when (detail(car)) {
-        BannerDetail.APP -> null
-        BannerDetail.SENDER -> sender
-        BannerDetail.TEXT -> preview
-    }
-}
+)
 
 /** Newest conversation first. Never merge unrelated, unidentified posts from the same app. */
 internal fun List<HomeBanner>.conversations(): List<List<HomeBanner>> =
@@ -147,7 +134,7 @@ internal class BannerSlot(
     fun attach(restricted: Boolean): () -> Unit {
         // Recheck the shared grant and keyguard before a returning host draws retained content.
         if (entries.values.lastOrNull()?.valid?.invoke() == false) {
-            if (carSession) lock(BannerDetail.APP) else clearHistory()
+            if (carSession) lock() else clearHistory()
         }
         homes++
         if (restricted && ++restrictedHomes == 1) {
@@ -176,19 +163,16 @@ internal class BannerSlot(
     fun post(
         key: String,
         packageName: String,
-        previews: Boolean,
+        /** How much of it may be shown. The rest isn't read. */
+        shows: BannerDetail,
         category: String? = null,
         open: ((Int) -> Boolean)? = null,
-        /** The person's choice for this app. */
-        alerts: AppAlerts = AppAlerts.BANNER,
         valid: () -> Boolean = { true },
         readConversation: () -> String? = { null },
         readReply: () -> ((String) -> Boolean)? = { null },
         /** All that is new since the message of that time, in full. */
         readSpoken: (since: Long?) -> String? = { null },
         readChoices: () -> List<String> = { emptyList() },
-        /** What the car display may show, where the person chose that apart from the phone. */
-        onCar: BannerDetail = if (previews) BannerDetail.TEXT else BannerDetail.APP,
         readSender: () -> String? = { null },
         locked: Boolean = false,
         /** The same notification again after the phone was locked: its content comes back where it stands. */
@@ -198,18 +182,13 @@ internal class BannerSlot(
         stamp: BannerStamp = BannerStamp(),
         readText: () -> CharSequence?,
     ) {
-        if (alerts == AppAlerts.MUTED) {
-            remove(key)
-            return
-        }
-        val silent = alerts == AppAlerts.SILENT || onlyCalls && category !in COMES_ANYWAY
+        val silent = onlyCalls && category !in COMES_ANYWAY
         val before = entries[key]
         if (refresh && before == null) return
         invalidate(key)
         if (stamp.own) return answered(key, stamp)
-        val text = !blocked.value && (previews || onCar == BannerDetail.TEXT)
-        val preview = if (text) BannerPolicy.line(readText()) else null
-        val sender = if (preview != null || (!blocked.value && onCar == BannerDetail.SENDER)) readSender() else null
+        val preview = if (!blocked.value && shows == BannerDetail.TEXT) BannerPolicy.line(readText()) else null
+        val sender = if (preview != null || (!blocked.value && shows == BannerDetail.SENDER)) readSender() else null
         val conversation = if (preview != null || sender != null) readConversation() else null
         val reply = if (preview != null) readReply() else null
         val oldest = before?.takeIf { it.unread }?.since ?: stamp.at
@@ -229,8 +208,7 @@ internal class BannerSlot(
             key = key, spoken = spoken,
             choices = if (reply != null) readChoices() else emptyList(),
             receivedAt = if (again) before.banner.receivedAt else since ?: System.currentTimeMillis(),
-            sender = sender, onPhone = if (previews) BannerDetail.TEXT else BannerDetail.APP,
-            onCar = if (blocked.value) BannerDetail.APP else onCar, locked = locked,
+            sender = sender, locked = locked,
         )
         if (again) {
             entries[key] = Entry(banner, valid, open, reply, before.unread, oldest, before.loud && !silent)
@@ -321,29 +299,21 @@ internal class BannerSlot(
         else if (activeKey == key && expiry == null) expire()
     }
 
-    /** Whether [key] may be read aloud now: also from a locked phone, where the person lets the car show its text. */
-    fun mayHear(key: String): Boolean {
-        val entry = entries[key]?.takeIf { !blocked.value && it.banner.spoken != null } ?: return false
-        return entry.banner.locked || entry.valid()
-    }
+    /** Whether [key] may be read aloud now. */
+    fun mayHear(key: String): Boolean = entries[key]?.takeIf { !blocked.value && it.banner.spoken != null }?.valid?.invoke() == true
 
     /**
-     * The phone was locked during a car session. What it does not let the car display show ([keep]) leaves memory, and
-     * nothing can be opened or answered until it is unlocked.
+     * The phone was locked in a car that isn't allowed then. All but the apps and the kinds of alerts leaves memory, and nothing can be
+     * opened, heard or answered until it is unlocked.
      */
-    fun lock(keep: BannerDetail) {
+    fun lock() {
         pending.clear()
         for (entry in entries.values) {
             val old = entry.banner
             if (old.locked) continue
-            val detail = minOf(old.onCar, keep)
             entry.reply = null
             entry.banner = HomeBanner(
-                old.packageName, old.preview.takeIf { detail == BannerDetail.TEXT }, old.category,
-                entry.open?.let { Deferred() }, old.conversation.takeIf { detail != BannerDetail.APP },
-                receivedAt = old.receivedAt, key = old.key, spoken = old.spoken.takeIf { detail == BannerDetail.TEXT },
-                sender = old.sender.takeIf { detail != BannerDetail.APP },
-                onPhone = BannerDetail.APP, onCar = detail, locked = true,
+                old.packageName, null, old.category, entry.open?.let { Deferred() }, receivedAt = old.receivedAt, key = old.key, locked = true,
             )
             if (current.value === old) current.value = entry.banner
         }
@@ -448,10 +418,11 @@ internal class BannerSlot(
         return true
     }
 
-    fun applyAlerts(alerts: (String) -> AppAlerts) {
-        current.value?.let { if (alerts(it.packageName) != AppAlerts.BANNER) hide() }
-        for ((token, claim) in pending) if (alerts(claim.pkg) == AppAlerts.MUTED) pending.remove(token)
-        if (entries.values.removeAll { alerts(it.banner.packageName) == AppAlerts.MUTED }) publish()
+    /** Nothing of the [muted] apps stays. */
+    fun mute(muted: (String) -> Boolean) {
+        current.value?.let { if (muted(it.packageName)) hide() }
+        for ((token, claim) in pending) if (muted(claim.pkg)) pending.remove(token)
+        if (entries.values.removeAll { muted(it.banner.packageName) }) publish()
     }
 
     fun retain(allowed: (String) -> Boolean) {

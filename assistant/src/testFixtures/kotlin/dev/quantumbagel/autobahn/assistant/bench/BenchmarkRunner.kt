@@ -16,7 +16,6 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
-import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.Here
@@ -194,7 +193,7 @@ class BenchmarkRunner(
         val time = r.day.book.view()
         val lists = lists(r)
         val settings = r.own.settings.toMap()
-        val alerts = r.own.alerts.toMap()
+        val muted = r.own.muted.toSet()
         val places = r.savedPlaces.kept.toList()
     }
 
@@ -339,7 +338,7 @@ class BenchmarkRunner(
         if (r.calendar.added.isNotEmpty() || r.calendar.moved.isNotEmpty()) add(Effect.CALENDAR)
         if (r.calendar.removed.isNotEmpty()) add(Effect.DELETE)
         if (r.phone.sets.isNotEmpty()) add(Effect.PHONE)
-        if (r.own.settings != s.before.settings || r.own.alerts != s.before.alerts || r.own.onlyCalls) add(Effect.SETTING)
+        if (r.own.settings != s.before.settings || r.own.muted != s.before.muted || r.own.onlyCalls) add(Effect.SETTING)
         if (r.own.closed > 0) add(Effect.EXIT)
         r.control.done.forEach { add(if (it == null) Effect.APP else Effect.of(it)) }
         if (r.opener.opened.isNotEmpty()) add(Effect.PAGE)
@@ -493,7 +492,7 @@ class BenchmarkRunner(
             }
 
             "phone" -> r.phone.now[PhoneControl.valueOf(words[0].uppercase())] = words[1].toInt()
-            "muted" -> r.own.alerts[words[0]] = AlertChoice.MUTE
+            "muted" -> r.own.muted += words[0]
             "driving" -> {
                 r.own.onCar = true
                 r.own.comesBack = "To get it back, unplug the cable and plug it in again."
@@ -855,7 +854,7 @@ class BenchmarkRunner(
             // "phone volume 40 60": it is between these.
             "phone" -> r.phone.now[PhoneControl.valueOf(w[1].uppercase())].let { if (it != null && it in w[2].toInt()..w[3].toInt()) null else fail(it) }
             "setting" -> r.own.settings[OwnSetting.valueOf(w[1].uppercase())].let { if (it in w[2].split('|')) null else fail(it) }
-            "alerts" -> (r.own.alerts[w[1]] ?: AlertChoice.SHOW).let { if (it.name.lowercase() in w[2].split('|')) null else fail(it) }
+            "alerts" -> (if (w[1] in r.own.muted) "mute" else "show").let { if (it == w[2]) null else fail(it) }
             "only-calls" -> if (r.own.onlyCalls) null else fail("all messages")
             "page" -> if (r.own.opened.any { it.name.equals(w[1], ignoreCase = true) }) null else fail(r.own.opened)
             "exited" -> if (r.own.closed == 1) null else fail(r.own.closed)

@@ -160,7 +160,7 @@ possible. That production cars will probably refuse a certificate made on the ph
 attention first.
 
 - Apart from App windows, something that's just off isn't a problem. Use amber only for what you turned on and Android or a restart is holding back.
-- Group notifications, messages, calls and the next turn under one Android access request, with their separate choices.
+- Ask once for notifications. The sentence above the button names all that the yes covers, in plain words, wherever it is asked for.
 - The assistant is one screen in three steps: the service, where to make its key, and one button that saves, tests and turns it on. Write it for somebody who has never
   heard of a key. The next step after that is a first question, not another setting.
 - **Show what can be said, don't explain it.** In the car only as many sentences as fit without scrolling.

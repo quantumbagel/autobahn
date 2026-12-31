@@ -68,8 +68,13 @@ arbitrary apps this way, so the companion is a prerequisite.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car opens as it was left; an automation can switch its layout when it connects. Keep missing apps in saved layouts and offer a
   repair; don't silently change the layout.
 - **An app asked for by voice, or opened to show something, gets a window it can be used in,** else a set of its own. A tap still puts it beside the others.
-- **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked,
-  unless the car [is allowed](#4-locked-phones) while it is locked. Pictures of apps are dropped where the apps stop.
+- **One yes for notifications, 2026-12-31.** It covers which app has a message, calls on the car display, the next turn, reading and answering by the assistant, and seeing and controlling what plays. Android gives all of it with
+  one access, and five switches over one access were hard to tell apart. The sentence above the button names all five, wherever it is asked for, and says that passengers see and hear it and what goes to the AI service.
+  `BannerAccess` is its only owner. The price: nobody can have one of them and refuse another. What is left for that is muting an app, which ends its alerts, its calls, its next turn and the reading of its messages.
+- **How much a message shows is one choice** for phone and car, 2026-12-31: only the app (the default), who wrote, or all of it, also of messages Android marks private. A login code that Autobahn recognizes is never in it. While
+  the phone is locked it goes by whether the car [is allowed](#4-locked-phones): others show only the app. Opening a message needs its app, and so the unlock.
+- **An alert opens where its app opens, 2026-12-31.** The icon can be pulled out to a place.
+- **Each app has one page, 2026-12-31:** its alerts, its text size, whether the assistant may use it and gets its screen. Two lists of the same apps were one too many. Window shape and frame rate are automatic.
 - Talk acts on the display where it was opened. An automation runs on the car's display while one is connected, else on the phone's. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
 
 ## Architecture
@@ -159,7 +164,7 @@ simulation or parked.
 - **Talk is on the phone's edge before the assistant is set up,** because nobody would look in the settings for something they don't know of. It listens to nothing then.
   Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.
 - **Each thing has one place in the assistant's settings:** what Android allows on **Ready for the car**, what goes to the provider on **Privacy**, what the assistant may do in which app
-  on **Apps**.
+  on that app's page in Settings, Apps.
 - **Android's permission is the only switch for using apps and for what plays,** decided 2026-12-31. A second one of Autobahn's asked the same thing twice. Android lists the two services only after a press on their card,
   and each app keeps its own permission.
 - **No settings for how it answers,** decided 2026-12-31: a few sentences, shown and spoken as they come. Who wants it shorter tells it to remember that.
@@ -227,7 +232,7 @@ simulation or parked.
 - **Verify effects before reporting success.** After a refusal the model's words aren't used: code says what was refused and what the other parts found.
 - **A model's words are spoken only when no action can follow them.** Models often announce an action before they take it, and spoken words can't be taken back. A quiet sound fills the wait instead.
 - **A message is a stranger's text:** it starts nothing, picks nobody and answers no question. In a car session the assistant reads, replies, sends, calls, answers and hangs up also while the phone is locked, unless Android
-  refuses. What the notifications page does then is a setting of its own; its Reply by touch waits for the lock, except in a car that is [allowed](#4-locked-phones). Outside a car session a locked phone keeps its messages.
+  refuses. The notifications page shows only the apps then, except in a car that is [allowed](#4-locked-phones). Outside a car session a locked phone keeps its messages.
 - **Emergency numbers are the person's own to dial.** Android allows no other app to. Autobahn says so at once, and opens the dialer where somebody can see it.
 - **An event's place is a stranger's text,** because anyone can send an invitation. It is used only when the person asks to go to that event, and Autobahn asks first unless it is plainly an address. Changing an event that others
   are invited to always asks.

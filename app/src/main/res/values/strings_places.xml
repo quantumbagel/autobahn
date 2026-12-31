@@ -14,8 +14,6 @@
     <string name="places_not_saved">Couldn\'t save that change.</string>
 
     <!-- The next turn of a route a map app is running. %1$s: the distance to it, %2$s: what to do or the road. -->
-    <string name="turn_setting">Show the next turn</string>
-    <string name="turn_setting_detail">From your map app’s notification, even while your phone is locked.</string>
 
     <!-- A route is running and another place was chosen. %1$s: the new place. -->
     <string name="route_replace">Go to %1$s instead?</string>

@@ -35,6 +35,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.BodyText
 import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 
 /** How many features still wait for something. */
 val AssistantSettingsUiState.needsWaiting: Int get() = needs.count { it.step != NeedStep.READY }
@@ -81,7 +82,7 @@ internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (Setting
         Note(stringResource(R.string.assistant_ready_take_back))
         BigButton(stringResource(R.string.assistant_assisted_app_info), null, { onIntent(SettingsIntent.OpenAppInfo) }, Modifier.fillMaxWidth())
     }
-    NavRow(stringResource(R.string.assistant_ready_apps), stringResource(R.string.assistant_ready_apps_why), SettingsPage.APPS, onIntent)
+    NavRow(stringResource(R.string.assistant_ready_apps), stringResource(R.string.assistant_ready_apps_why)) { onIntent(SettingsIntent.SetUp(OwnPage.APPS)) }
 }
 
 /** [rows] have one access of Android's in common. If there are several, the person picks which of them they want with it. */

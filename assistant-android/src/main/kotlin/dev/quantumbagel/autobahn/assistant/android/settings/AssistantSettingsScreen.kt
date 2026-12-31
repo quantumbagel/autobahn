@@ -61,7 +61,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
-import dev.quantumbagel.autobahn.assistant.android.ports.AppCapabilities
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointProblem
@@ -75,9 +74,6 @@ import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
 import dev.quantumbagel.autobahn.assistant.android.ui.labelLines
 import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
-import dev.quantumbagel.autobahn.assistant.gate.Asking
-import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
-import dev.quantumbagel.autobahn.assistant.gate.Grant
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -85,7 +81,8 @@ import java.util.Locale
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * Each thing has one place: what Android allows is on Ready for the car, what goes where on Privacy, what it may do in which app on Apps.
+ * Each thing has one place: what Android allows is on Ready for the car, what goes where on Privacy. What it may do in which app is on the
+ * app's own page, among the host's settings.
  * [onTry] opens Talk with a sentence in its text field, or with none for a first question; null where there is no Talk to go to.
  * The main page lists them in the order of [SETTINGS_ORDER]. Each page says what is sent where once, at the control it concerns.
  */
@@ -114,7 +111,6 @@ fun AssistantSettingsScreen(
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
             SettingsPage.ASKING -> R.string.assistant_asking_title
-            SettingsPage.APPS -> R.string.assistant_settings_apps
             SettingsPage.SEARCH -> R.string.assistant_settings_search
             SettingsPage.MEMORY -> R.string.assistant_settings_memory
             SettingsPage.PRIVACY -> R.string.assistant_settings_privacy
@@ -131,7 +127,6 @@ fun AssistantSettingsScreen(
             }
 
             SettingsPage.ASKING -> AskingPage(state, onIntent)
-            SettingsPage.APPS -> AppsPage(state, onIntent)
             SettingsPage.SEARCH -> SearchPage(state, onIntent)
             SettingsPage.MEMORY -> MemoryPage(state, onIntent)
             SettingsPage.PRIVACY -> PrivacyPage(state, onIntent)
@@ -141,7 +136,7 @@ fun AssistantSettingsScreen(
 
 /** The main page's rows: first what it is good for and what it takes to work, then what it may do, then who gets to know what, and what it knows. */
 private val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING, SettingsPage.APPS,
+    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING,
     SettingsPage.PRIVACY, SettingsPage.MEMORY,
 )
 
@@ -541,9 +536,6 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
 
         SettingsPage.ASKING -> PageRow(stringResource(R.string.assistant_asking_title), stringResource(s.asking.label()))
 
-        SettingsPage.APPS ->
-            PageRow(stringResource(R.string.assistant_settings_apps), stringResource(R.string.assistant_settings_apps_detail))
-
         SettingsPage.PRIVACY ->
             PageRow(stringResource(R.string.assistant_settings_privacy), privacySummary(state), warning = state.recordingProblem != null)
     }
@@ -696,63 +688,6 @@ private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent
                 }
             )
         )
-    }
-}
-
-/** What the assistant may do in which app: first whether Android lets it use any, then each app. */
-@Composable
-private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    val s = state.settings
-    Note(stringResource(R.string.assistant_assisted_body))
-    if (state.assistedControl == ServiceState.OFF || state.assistedControl == ServiceState.STUCK) NavRow(
-        stringResource(R.string.assistant_ready_title), stringResource(R.string.assistant_ui_access_waiting), SettingsPage.READY, onIntent, warning = true,
-    )
-    Section(stringResource(R.string.assistant_ready_apps))
-    val everyApp = s.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER
-    Note(stringResource(if (everyApp) R.string.assistant_asking_apps_note else R.string.assistant_apps_intro))
-    AppList(state) { AppBlock(it, onIntent) }
-}
-
-/** Every app that can be opened as a [row], with a field to find one. Parts of Android that only play something are no apps to a person. */
-@Composable
-private fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabilities) -> Unit) {
-    val apps = state.apps.filter { it.hostingModes.isNotEmpty() || it.controlGranted || it.shareGranted }
-    if (apps.isEmpty()) return Note(stringResource(R.string.assistant_apps_none))
-    var query by remember { mutableStateOf("") }
-    OutlinedTextField(
-        value = query, onValueChange = { query = it }, singleLine = true,
-        label = { Text(stringResource(R.string.assistant_ui_apps_find)) }, modifier = Modifier.fillMaxWidth(),
-    )
-    // Allowed apps come first, but none moves away under the finger that allows or stops it.
-    val packages = apps.map { it.packageName }
-    val order = remember(packages) {
-        apps.sortedByDescending { it.controlGranted || it.shareGranted }.map { it.packageName }
-    }
-    val wanted = query.trim()
-    val shown = order.mapNotNull { name -> apps.firstOrNull { it.packageName == name } }
-        .filter { it.label.contains(wanted, ignoreCase = true) || it.packageName.contains(wanted, ignoreCase = true) }
-    if (shown.isEmpty()) Note(stringResource(R.string.assistant_ui_apps_no_match))
-    shown.forEach { app -> key(app.packageName) { row(app) } }
-}
-
-@Composable
-private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) = Disclosure(
-    app.label,
-    stringResource(
-        when {
-            app.controlGranted && app.shareGranted -> R.string.assistant_ui_apps_both
-            app.controlGranted -> R.string.assistant_ui_apps_control
-            app.shareGranted -> R.string.assistant_ui_apps_share
-            else -> R.string.assistant_state_off
-        }
-    ),
-) {
-    // One yes, as the question for a new app is one. Sharing the screen can be taken back by itself.
-    SwitchRow(stringResource(R.string.assistant_apps_control), stringResource(R.string.assistant_apps_control_detail), app.controlGranted) { on ->
-        listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(app.packageName, it, on)) }
-    }
-    if (app.controlGranted || app.shareGranted) SwitchRow(stringResource(R.string.assistant_apps_share), stringResource(R.string.assistant_apps_share_detail), app.shareGranted) {
-        onIntent(SettingsIntent.SetGrant(app.packageName, Grant.SHARE_SCREEN, it))
     }
 }
 

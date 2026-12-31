@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.json.obj
-import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
@@ -53,10 +52,10 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
     private enum class ByHand(val page: OwnPage) {
         APPS_WHILE_PHONE_LOCKED(OwnPage.CAR_DISPLAY),
         APP_WINDOWS(OwnPage.APP_WINDOWS),
-        SHOWING_MESSAGES_AND_CALLS(OwnPage.NOTIFICATIONS),
+        SHOWING_MESSAGES_AND_CALLS(OwnPage.APPS),
         WHEN_TO_ASK(OwnPage.WHEN_TO_ASK),
         PRIVATE_DATA(OwnPage.PRIVATE_DATA),
-        APP_PERMISSIONS(OwnPage.APP_PERMISSIONS),
+        APP_PERMISSIONS(OwnPage.APPS),
         ANDROID_PERMISSIONS(OwnPage.READY_FOR_THE_CAR),
         PROVIDER_AND_KEY(OwnPage.PROVIDER_AND_KEY),
     }
@@ -87,7 +86,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         Param(
             "value", ParamType.STRING,
             "For set: ${OwnSetting.entries.joinToString("; ") { "${it.name.lowercase()}: ${it.values.joinToString(", ")}" }}; sizes also bigger or smaller. " +
-                    "For alerts: show, silent, mute, or only_calls for all apps.",
+                    "For alerts: show, mute, or only_calls for all apps.",
             required = false,
         ),
         Param("app", ParamType.STRING, "For alerts: whose. Without it, everyone's.", required = false, ref = RefKind.APP),
@@ -232,9 +231,9 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         if (app == null) {
             val only = when (said) {
                 // All of them at once: calls are what nobody means by that.
-                "only_calls", "calls_only", "silent", "mute" -> true
-                "show" -> false
-                else -> return ctx.no(ResultStatus.REJECTED, "Whose messages, and should they show, stay silent or be muted?")
+                "only_calls", "calls_only", MUTE -> true
+                SHOW -> false
+                else -> return ctx.no(ResultStatus.REJECTED, "Whose messages, and should they show or be muted?")
             }
             if (own.onlyCalls == only) return ctx.no(ResultStatus.EMPTY, if (only) "Only calls come up already." else messagesShow(own, "Messages come up already."))
             own.showOnlyCalls(only)
@@ -243,20 +242,20 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             else "Only calls come up $until. Messages wait in the list behind the time." + own.callsOff()?.let { " $it" }.orEmpty()
             return ctx.result(this, ResultStatus.OK, words, facts = facts + ("only_calls" to JsonPrimitive(only))).copy(undo = "$ONLY_CALLS:$ALL:${!only}")
         }
-        val choice = AlertChoice.entries.firstOrNull { it.name.equals(said, ignoreCase = true) }
-            ?: return ctx.no(ResultStatus.REJECTED, "Should they show, stay silent or be muted?")
-        val before = own.alerts(app.packageName)
-        if (before != choice) own.setAlerts(app.packageName, choice)
-        if (own.alerts(app.packageName) != choice) return ctx.no(ResultStatus.ERROR, "That couldn't be changed. Try it in ${OwnPage.NOTIFICATIONS.where}.")
-        val words = when (choice) {
-            AlertChoice.SHOW -> messagesShow(own, "Messages from ${app.label} come up here.")
-            AlertChoice.SILENT -> "Messages from ${app.label} wait in the list and don't come up."
-            AlertChoice.MUTE -> "${app.label} is muted in Autobahn. To take that back, ask me to show its messages again."
+        val mute = when (said) {
+            MUTE -> true
+            SHOW -> false
+            else -> return ctx.no(ResultStatus.REJECTED, "Should they show or be muted?")
         }
-        if (before == choice) return ctx.result(this, ResultStatus.EMPTY, words, outsideWords = true)
+        val before = own.muted(app.packageName)
+        if (before != mute) own.mute(app.packageName, mute)
+        if (own.muted(app.packageName) != mute) return ctx.no(ResultStatus.ERROR, "That couldn't be changed. Try it in ${OwnPage.APPS.where}.")
+        val words = if (mute) "${app.label} is muted in Autobahn. To take that back, ask me to show its messages again."
+        else messagesShow(own, "Messages from ${app.label} come up here.")
+        if (before == mute) return ctx.result(this, ResultStatus.EMPTY, words, outsideWords = true)
         return ctx.result(
             this, ResultStatus.OK, words, outsideWords = true,
-            facts = facts + mapOf("now" to JsonPrimitive(choice.name.lowercase()), WAS to JsonPrimitive(before.name.lowercase())),
+            facts = facts + mapOf("now" to JsonPrimitive(if (mute) MUTE else SHOW), WAS to JsonPrimitive(if (before) MUTE else SHOW)),
         ).copy(undo = "$ALERTS:${app.packageName}:$before")
     }
 
@@ -328,9 +327,8 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             }
 
             else -> {
-                val choice = AlertChoice.valueOf(was)
-                own.setAlerts(of, choice)
-                if (own.alerts(of) == choice) TakenBack(true, "That app's messages are as they were.") else stays
+                own.mute(of, was == "true")
+                if (own.muted(of) == (was == "true")) TakenBack(true, "That app's messages are as they were.") else stays
             }
         }
     }
@@ -353,6 +351,8 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
                     "(?:how|what) can you help(?: me)?(?: with)?|what do you understand",
         )
         private const val ONLY_CALLS = "only_calls"
+        private const val SHOW = "show"
+        private const val MUTE = "mute"
         private const val ALL = "all"
         private const val AUTOMATIC = "automatic"
         private val UNITS = mapOf("us" to "miles and Fahrenheit", "uk" to "miles and Celsius", "kilometers" to "kilometers and Celsius")

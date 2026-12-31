@@ -11,28 +11,26 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.UserManager
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.core.content.edit
+import dev.quantumbagel.autobahn.R
 
-/** The manifest-disabled component is the opt-in. A package-wide grant could be for media alone. */
+/**
+ * The one consent to the phone's notifications, and its only owner. One yes covers all that [ASKS] names: who has a message, calls, the
+ * next turn, messages for the assistant, and seeing and controlling what plays, which Android gives with the same access. Whoever asks for
+ * it shows [ASKS] above the button, and the button calls [allow].
+ *
+ * The component is off in the manifest, and turning it on is the yes. A grant for the whole package could be for media alone.
+ */
 internal class BannerAccess(private val context: Context) {
     private val component = ComponentName(context, BannerListenerService::class.java)
     private val preferences get() = context.getSharedPreferences("home_banners", Context.MODE_PRIVATE)
 
-    /** Whether Android may bind the listener at all: some use of it below is on. */
-    val listening: Boolean
+    /** The person said yes in Autobahn. */
+    val enabled: Boolean
         get() = context.packageManager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-    /** Banners. Before there were other uses, the enabled component alone meant this one. */
-    val enabled: Boolean get() = listening && preferences.getBoolean(BANNERS, true)
-
-    /** The caller card, with a consent of its own. */
-    val calls: Boolean get() = listening && preferences.getBoolean(CALLS, false)
-
-    /** The next turn of a running route, with a consent of its own. */
-    val turns: Boolean get() = listening && preferences.getBoolean(TURNS, false)
-
-    /** Reading, answering and marking messages when the person asks the assistant to, with a consent of its own. It shows none by itself. */
-    val assistant: Boolean get() = listening && preferences.getBoolean(ASSISTANT, false)
+    /** Android lets it look, too. */
     val granted: Boolean
         get() = try {
             context.getSystemService(NotificationManager::class.java)
@@ -40,98 +38,50 @@ internal class BannerAccess(private val context: Context) {
         } catch (_: SecurityException) {
             false
         }
-    val previews: Boolean get() = preferences.getBoolean("previews", false)
-    val includePrivate: Boolean get() = preferences.getBoolean("private_previews", false)
 
-    /** What the car display shows, apart from the phone. */
-    val onCar: CarBanners
-        get() = CarBanners.entries.firstOrNull { it.name == preferences.getString(ON_CAR, null) } ?: CarBanners.SAME
+    /** All that the consent covers works. */
+    val on: Boolean get() = enabled && granted
 
-    /** Whether the car display goes on showing [onCar] while the phone is locked, not only the app. It does until it is turned off. */
-    val onCarLocked: Boolean get() = onCarSays && preferences.getBoolean(ON_CAR_LOCKED, true)
+    /** How much of a message the displays show. Only the app, until the person chooses more. */
+    var shows: BannerDetail
+        get() = BannerDetail.entries.firstOrNull { it.name == preferences.getString(SHOWS, null) } ?: BannerDetail.APP
+        set(value) {
+            homeBanners.clearHistory()
+            preferences.edit { putString(SHOWS, value.name) }
+        }
 
-    /** The car display says more than which app: by its own choice, or because the phone does. */
-    val onCarSays: Boolean get() = onCar.names || (onCar == CarBanners.SAME && previews)
-
-    /** All that may stay in memory and on the car display while the phone is locked. */
-    val lockedDetail: BannerDetail get() = if (onCarLocked) onCar.detail ?: BannerDetail.TEXT else BannerDetail.APP
-
-    /** Apps the person let in although their alerts do not say what kind they are. */
-    val allowedApps: Set<String> get() = preferences.getStringSet(ALLOWED, null).orEmpty().toSet()
-
-    fun allowApp(packageName: String, value: Boolean) = preferences.edit {
-        putStringSet(ALLOWED, if (value) allowedApps + packageName else allowedApps - packageName)
-    }
-
-    fun reach(): BannerReach = reach(enabled)
-
-    /** The same for another [use] of the listener. */
-    fun reach(use: Boolean): BannerReach {
+    fun reach(): BannerReach {
         val guard = context.getSystemService(KeyguardManager::class.java) ?: return BannerReach.NONE
         return BannerPolicy.reach(
-            use, granted,
+            enabled, granted,
             started = context.getSystemService(UserManager::class.java)?.isUserUnlocked == true,
             unlocked = !guard.isKeyguardLocked && !guard.isDeviceLocked &&
                     context.getSystemService(PowerManager::class.java)?.isInteractive == true,
             carSession = homeBanners.carSession,
             // The phone's own screen shows none of it meanwhile: it is dark, or shows its lock.
-            carGoesOn = homeBanners.carGoesOn && preferences.getBoolean(ON_CAR_LOCKED, true),
+            carGoesOn = homeBanners.carGoesOn,
         )
     }
 
-    fun canReceive(): Boolean = reach() == BannerReach.OPEN
-
-    fun enable(value: Boolean) {
-        if (!value) {
-            showPreviews(false)
-            showOnCar(CarBanners.SAME)
-        }
-        use(BANNERS, value)
+    /** The yes, from the button under [ASKS]. Opens Android's switch unless that is on. False: this phone has no such page. */
+    fun allow(): Boolean {
+        use(true)
+        return granted || openAndroidSettings()
     }
 
-    fun showCalls(value: Boolean) = use(CALLS, value)
-
-    fun showTurns(value: Boolean) = use(TURNS, value)
-
-    fun forAssistant(value: Boolean) = use(ASSISTANT, value)
-
-    /** Turns one use on or off. The listener is on while any of them is. */
-    private fun use(name: String, value: Boolean) {
-        val now = mapOf(BANNERS to enabled, CALLS to calls, TURNS to turns, ASSISTANT to assistant) + (name to value)
-        // Each is written out: the component being on must not turn another one on with it.
-        preferences.edit { for ((use, on) in now) putBoolean(use, on) }
-        context.packageManager.setComponentEnabledSetting(
-            component,
-            if (now.values.any { it }) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-            PackageManager.DONT_KILL_APP,
-        )
+    /** Ends all of it. The next yes starts with only the app again. */
+    fun turnOff() {
+        preferences.edit { remove(SHOWS) }
+        use(false)
     }
 
-    fun showPreviews(value: Boolean) {
-        homeBanners.clearHistory()
-        preferences.edit {
-            putBoolean("previews", value)
-            if (!value && !onCar.names) remove("private_previews")
-        }
-    }
+    private fun use(on: Boolean) = context.packageManager.setComponentEnabledSetting(
+        component,
+        if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+        PackageManager.DONT_KILL_APP,
+    )
 
-    fun showOnCar(value: CarBanners) {
-        homeBanners.clearHistory()
-        preferences.edit {
-            putString(ON_CAR, value.name)
-            if (!value.names && !previews) remove("private_previews")
-        }
-    }
-
-    fun showOnCarLocked(value: Boolean) = preferences.edit { putBoolean(ON_CAR_LOCKED, value) }
-
-    fun showPrivate(value: Boolean) {
-        homeBanners.clearHistory()
-        preferences.edit { putBoolean("private_previews", (previews || onCar.names) && value) }
-    }
-
-    fun openAndroidSettings(): Boolean {
+    private fun openAndroidSettings(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
@@ -149,13 +99,10 @@ internal class BannerAccess(private val context: Context) {
         false
     }
 
-    private companion object {
-        const val BANNERS = "banners"
-        const val CALLS = "calls"
-        const val TURNS = "turns"
-        const val ASSISTANT = "assistant"
-        const val ON_CAR = "car"
-        const val ON_CAR_LOCKED = "car_locked"
-        const val ALLOWED = "allowed_apps"
+    companion object {
+        /** What the yes covers, in plain words. It stands above every button that asks for it. */
+        @StringRes
+        val ASKS: Int = R.string.notifications_consent
+        private const val SHOWS = "shows"
     }
 }

@@ -135,11 +135,11 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 `ShadeMessages` and `AssistantCalls` give the assistant what [its tools](../assistant/README.md#messages-calls-and-contacts) need. Both use the owners a touch uses: `directReply`, `PhoneCalls` and
 `BannerSlot`.
 
-- **A use of its own.** `BannerAccess.assistant` is a fourth switch of the one listener, on the Notifications page and on **Ready for the car**. It shows nothing by itself, and reads although summaries are off.
+- **One consent.** `BannerAccess` is the only owner of the yes to notifications, for alerts, calls, the next turn, these messages and what plays. Whoever asks for it shows `BannerAccess.ASKS` above the button and calls `allow()`. How much of a message the displays show (`shows`) makes no difference to the assistant.
 - **Looked at when asked** (`Shade`). Nothing is kept: each request, and each reply, goes through the notifications as they are then. That is also why messages that came before Autobahn started count.
 - **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not secret, not from an app that is muted here. Of a conversation, what came since the user's own last message.
-- **Locked.** In a car session the phone's lock makes no difference to the assistant. The page keeps its own rules: what it shows then is a setting, and its Reply by touch needs the phone unlocked or a car that is allowed (`CarNow.trusted`). Opening a message on the car display needs the phone unlocked.
-- **Calls** use the buttons of the call's notification if **Show calls on the car display** is on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
+- **Locked.** In a car session the phone's lock makes no difference to the assistant. The page behind the time shows only the apps then, unless the car is allowed (`CarNow.trusted`): there it goes on as before, with Reply by touch. Opening a message on the car display needs the phone unlocked.
+- **Calls** use the buttons of the call's notification if notifications are on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
   or Android's sound mode, before it says what happened.
 - **Android's own phone app** has no call style, gives a lasting notification no kind, and over the lock doesn't even ask for the screen while it rings. `callState` then goes by the sound mode, and only for the default phone app. Its
   Answer, Decline and Hang up go through `AndroidTelecom`. A missed call it tells only by its channel (`missedCall`). Telecom's own media session, for a headset's button, is no music (`AndroidMediaSessions`).
@@ -164,4 +164,4 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
   the phone: without a window for the app it says so.
 - Android can accept the link without showing the right screen, or show it on another display. If an app withdraws its
   notification while it starts, open the app by hand.
-- Summaries and private text have separate switches. Replying is a separate action each time.
+- One choice says how much a message shows. `BannerPolicy.withoutCode` takes login codes out of every text before it is shown or read aloud. Replying is a separate action each time.

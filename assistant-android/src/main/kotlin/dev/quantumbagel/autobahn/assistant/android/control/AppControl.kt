@@ -52,19 +52,6 @@ object ControlReasons {
         "it's open on your car display now. Ask me from there, or close it there first"
 }
 
-/** The default [AppControlPort]: control is unavailable, with the reason. Nothing is inspected or touched. */
-class UnavailableAppControl(private val reason: String = ControlReasons.SERVICE_NOT_ENABLED) : AppControlPort {
-    override val off: String get() = reason
-
-    override fun availability(packageName: String): ControlAvailability = ControlAvailability.Unavailable(reason)
-
-    override fun windowToken(pane: PaneId): String? = null
-
-    override suspend fun inspect(binding: PaneBinding, find: String?): AppScreen? = null
-
-    override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome = ActOutcome.Refused(reason)
-}
-
 // ---------------------------------------------------------------- the accessibility model, as plain interfaces
 
 enum class NodeAction {

@@ -17,8 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.banners.BannerDetail
-import dev.quantumbagel.autobahn.banners.BannerTarget
 import dev.quantumbagel.autobahn.banners.HomeBanner
 import dev.quantumbagel.autobahn.banners.MessageReader
 import dev.quantumbagel.autobahn.banners.Spoken
@@ -27,48 +25,20 @@ import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.theme.Dash
 
-/** Whether this can be answered from the [car] display or the phone: only where it says who wrote, or what. */
-internal fun HomeBanner.answerable(car: Boolean): Boolean = canReply && text(car) != null
-
-/** A way to open an alert, in the words of the display it is offered on. */
-internal enum class OpenChoice(val target: BannerTarget, @param:StringRes val label: Int) {
-    LEFT(BannerTarget.LEFT, R.string.home_banner_left),
-    RIGHT(BannerTarget.RIGHT, R.string.home_banner_right),
-    FULLSCREEN(BannerTarget.FULLSCREEN, R.string.home_banner_fullscreen),
-    PHONE(BannerTarget.PHONE, R.string.home_banner_phone),
-    ITS_WINDOW(BannerTarget.AUTO, R.string.home_banner_its_window),
-    ON_CAR(BannerTarget.AUTO, R.string.home_banner_on_car),
-    ON_PHONE(BannerTarget.PHONE, R.string.workspace_phone),
-    OUTSIDE(BannerTarget.PHONE, R.string.workspace_external),
-}
-
 /**
- * Only choices that differ. An app with a window ([hasWindow]) opens there whatever side is asked for. While the car
- * display runs the apps ([appsOnCar]), a window for the phone's alert would be on the car's. The [car] display opens
- * nothing on the phone, which is put away there: without App windows there is no choice at all.
+ * Whether an alert opens on the phone's own screen and not in its app's window: without App windows, and while the [car] display runs the
+ * apps ([appsOnCar]), so that the phone never puts a message on the car's. The car display opens nothing on the phone, which is put away.
  */
-internal fun openChoices(car: Boolean, appsOnCar: Boolean, windowsOn: Boolean, hasWindow: Boolean): List<OpenChoice> {
-    return when {
-        car -> if (windowsOn) listOf(OpenChoice.ITS_WINDOW) else emptyList()
-        !windowsOn -> listOf(OpenChoice.OUTSIDE)
-        appsOnCar -> listOf(OpenChoice.ON_PHONE, OpenChoice.ON_CAR)
-        hasWindow -> listOf(OpenChoice.ITS_WINDOW, OpenChoice.OUTSIDE)
-        else -> listOf(OpenChoice.LEFT, OpenChoice.RIGHT, OpenChoice.FULLSCREEN, OpenChoice.PHONE)
-    }
-}
-
-/** Where a tap opens an alert: on the display that was tapped, so the phone never puts a message on the car's. */
-internal fun tapTarget(car: Boolean, appsOnCar: Boolean): BannerTarget =
-    if (!car && appsOnCar) BannerTarget.PHONE else BannerTarget.AUTO
+internal fun opensOnPhone(car: Boolean, appsOnCar: Boolean, windowsOn: Boolean): Boolean = !car && (appsOnCar || !windowsOn)
 
 /**
- * What can be done with [item], or with [replying] the answer to it. [handed] gets the name of the app that took one,
- * [muted] that of the app that is silent now and a way to take that back.
+ * What can be done with [item], or with [replying] the answer to it. [open] is null where there is nothing to open it in. [handed] gets
+ * the name of the app that took an answer, [muted] that of the app that is silent now and a way to take that back.
  */
 @Composable
 internal fun BannerActions(
-    item: HomeBanner, messages: SpokenMessages, allowed: () -> Boolean, replying: Boolean, choices: List<OpenChoice>,
-    reply: () -> Unit, open: (BannerTarget) -> Unit, handed: (String) -> Unit, muted: (String, () -> Unit) -> Unit,
+    item: HomeBanner, messages: SpokenMessages, allowed: () -> Boolean, replying: Boolean,
+    reply: () -> Unit, open: (() -> Unit)?, handed: (String) -> Unit, muted: (String, () -> Unit) -> Unit,
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -85,45 +55,28 @@ internal fun BannerActions(
             return@Column
         }
         val hear = reader.offers(item)
-        val answer = item.answerable(LocalDashSurface.current == DashSurface.CAR)
-        if (hear || answer) {
+        if (hear || item.canReply) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                 if (hear) HearButton(item, reader, allowed, Modifier.weight(1f))
-                if (answer) ReplyButton({ if (allowed() && homeBanners.canAct(item)) reply() }, Modifier.weight(1f))
+                if (item.canReply) ReplyButton({ if (allowed() && homeBanners.canAct(item)) reply() }, Modifier.weight(1f))
             }
         }
         reader.problem(item)?.let { Body(it, muted = true) }
         when {
             item.locked -> Body(stringResource(R.string.message_unlock_first), muted = true)
-            item.open == null || choices.isEmpty() -> Body(stringResource(R.string.desktop_notification_no_action), muted = true)
-            else -> OpenChoices(choices, open)
+            item.open == null || open == null -> Body(stringResource(R.string.desktop_notification_no_action), muted = true)
+            else -> SecondaryButton(stringResource(R.string.home_banner_open_button), open, Modifier.fillMaxWidth())
         }
         // A locked phone changes no settings.
         if (!item.locked) SecondaryButton(stringResource(R.string.home_banner_mute, app.label), {
             if (allowed() && homeBanners.canAct(item)) {
                 val preferences = DisplayPreferences.get(context)
-                val before = preferences.profile(item.packageName).alerts
                 preferences.mute(item.packageName)
-                homeBanners.applyAlerts { preferences.profile(it).alerts }
+                homeBanners.mute { preferences.profile(it).muted }
                 close()
-                muted(app.label) { preferences.updateProfile(item.packageName) { it.copy(alerts = before) } }
+                muted(app.label) { preferences.mute(item.packageName, false) }
             }
         }, Modifier.fillMaxWidth())
-    }
-}
-
-/** Sides are short words under one heading; a choice that says all of it has a line of its own. */
-@Composable
-private fun OpenChoices(choices: List<OpenChoice>, open: (BannerTarget) -> Unit) {
-    if (choices.size <= 2) {
-        for (choice in choices) SecondaryButton(stringResource(choice.label), { open(choice.target) }, Modifier.fillMaxWidth())
-        return
-    }
-    Body(stringResource(R.string.home_banner_open_heading), muted = true)
-    for (pair in choices.chunked(2)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-            for (choice in pair) SecondaryButton(stringResource(choice.label), { open(choice.target) }, Modifier.weight(1f))
-        }
     }
 }
 
@@ -165,10 +118,10 @@ internal fun HearIcon(item: HomeBanner, reader: MessageReader, allowed: () -> Bo
     ) { if (reading) reader.stop() else reader.read(item, allowed) }
 }
 
-/** Whether [item] can be heard from this display, or stopped. */
+/** Whether [item] can be heard, or stopped. */
 @Composable
 internal fun MessageReader.offers(item: HomeBanner): Boolean =
-    (item.spoken != null && item.detail(LocalDashSurface.current == DashSurface.CAR) == BannerDetail.TEXT) || reads(item)
+    item.spoken != null || reads(item)
 
 @Composable
 private fun MessageReader.reads(item: HomeBanner): Boolean {

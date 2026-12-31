@@ -37,24 +37,18 @@ enum class UnitChoice(private val system: UnitSystem?) {
     }
 }
 
-/** SILENT is notification centre only; MUTED excludes both the centre and banners. */
-internal enum class AppAlerts { BANNER, SILENT, MUTED }
+/** How large text and controls of an app are in its window, against what suits the display. */
+internal enum class AppSize(val factor: Float) { SMALLER(0.8f), AUTOMATIC(1f), LARGER(1.25f) }
 
-internal enum class AppOrientation { AUTO, PORTRAIT, LANDSCAPE }
-
+/** What the person chose for one app. What the assistant may do with it is with the assistant's settings. */
 @Serializable
 internal data class AppProfile(
-    val alerts: AppAlerts = AppAlerts.BANNER,
-    val densityDpi: Int? = null,
-    val orientation: AppOrientation = AppOrientation.AUTO,
-    val preferredFps: Int? = null,
-) {
-    // Match PaneDisplayParams without throwing away other preferences for an invalid density.
-    fun validated(): AppProfile = copy(
-        densityDpi = densityDpi?.takeIf { it in 72..960 },
-        preferredFps = preferredFps?.takeIf { it == 30 || it == 60 },
-    )
-}
+    /** Nothing of it shows: no alert, call or next turn. The assistant doesn't read its messages either. */
+    val muted: Boolean = false,
+    /** Also its alerts that don't say what kind they are. */
+    val everyAlert: Boolean = false,
+    val size: AppSize = AppSize.AUTOMATIC,
+)
 
 /** One record per package, so an unreadable record or a reset never affects another app. */
 internal class DisplayPreferences(
@@ -80,7 +74,7 @@ internal class DisplayPreferences(
         for ((key, value) in initial) {
             if (!key.startsWith(PROFILE)) continue
             val name = key.removePrefix(PROFILE)
-            val profile = decode<AppProfile>(value)?.validated() ?: continue
+            val profile = decode<AppProfile>(value) ?: continue
             if (name.isNotBlank() && profile != AppProfile()) put(name, profile)
         }
     })
@@ -111,7 +105,7 @@ internal class DisplayPreferences(
     fun updateProfile(packageName: String, change: (AppProfile) -> AppProfile) {
         if (packageName.isBlank()) return
         val current = profile(packageName)
-        val next = change(current).validated()
+        val next = change(current)
         if (current == next) return
         if (next == AppProfile()) {
             write(PROFILE + packageName, null)
@@ -122,9 +116,7 @@ internal class DisplayPreferences(
         }
     }
 
-    fun mute(packageName: String) = updateProfile(packageName) { it.copy(alerts = AppAlerts.MUTED) }
-
-    fun resetProfile(packageName: String) = updateProfile(packageName) { AppProfile() }
+    fun mute(packageName: String, muted: Boolean = true) = updateProfile(packageName) { it.copy(muted = muted) }
 
     internal companion object {
         const val FILE = "display"

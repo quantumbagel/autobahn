@@ -45,7 +45,6 @@ import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
-import dev.quantumbagel.autobahn.assistant.android.ports.MediaAcceptance
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
 import dev.quantumbagel.autobahn.assistant.android.ports.ResolvedComponent
@@ -86,7 +85,6 @@ import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
-import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.CallsPort
 import dev.quantumbagel.autobahn.assistant.port.ContactsPort
@@ -434,7 +432,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         scope = this.scope,
         tester = ::testConnection,
         checkSearch = ::checkSearch,
-        apps = { catalog()?.capabilities().orEmpty() },
         permissions = { permissions },
         voices = { if (live != null) platform.voices() else emptyList() },
         // Asking makes a recognizer, and there is none while the assistant is off.
@@ -717,19 +714,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
 
     private var catalogRef: AndroidAppCatalog? = null
 
-    private fun catalog(): AndroidAppCatalog? {
-        val l = live
-        catalogRef?.let { return it }
-        val acceptance = l?.media ?: MediaAcceptance { null }
-        val control: AppControlPort =
-            l?.control ?: dev.quantumbagel.autobahn.assistant.android.control.UnavailableAppControl()
-        return AndroidAppCatalog(
-            platform.packages(), deps.displayMode, acceptance, { control },
-            { pkg, g -> store.state.value.granted(pkg, g) }, platform.ownPackage, deps.clock,
-            hosting = deps.appPaneHosting,
-        ).also { if (l != null) catalogRef = it }
-    }
-
     private fun startLive(): Live? {
         val editor = deps.editor() ?: return null
         // Grants are read from and written to the settings store by AppPermissions itself.
@@ -798,7 +782,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         platform.listenAccessibility { event -> confinedPoster.post { control.onEvent(event) } }
         val catalog = AndroidAppCatalog(
             platform.packages(), deps.displayMode, media, { control },
-            { pkg, g -> perms.granted(pkg, g) }, platform.ownPackage, deps.clock,
+            platform.ownPackage, deps.clock,
             hosting = deps.appPaneHosting, versionOf = platform::appVersion,
             usual = { kind ->
                 when (kind) {

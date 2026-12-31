@@ -158,7 +158,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                     }
                 } else CompositionLocalProvider(
                     LocalEdgeHost provides EdgeHost(
-                        openNotifications = { route = Route.Settings(SettingsPage.NOTIFICATIONS) },
+                        openNotifications = { route = Route.Settings(SettingsPage.APPS) },
                         stopSimulated = container.developer?.stopSimulated,
                     ),
                 ) {

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -42,7 +41,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.carlink.paneFps
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.display.AppOrientation
+import dev.quantumbagel.autobahn.display.AppSize
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.render.AppPaneRenderer
@@ -137,17 +136,8 @@ class WindowsAppPanes(
     ) {
         val frame = LocalWorkspace.current
         val load = frame?.workspace?.load?.collectAsState()?.value ?: Load()
-        val prefs = frame?.prefs?.profiles?.collectAsState()?.value?.get(render.packageName)
-        val dpi = AppPanePresenter.densityDpi(
-            prefs?.densityDpi ?: pane.densityDpi,
-            profile.densityDpi,
-            LocalDensity.current.density
-        )
-        val shape = when (prefs?.orientation) {
-            AppOrientation.LANDSCAPE -> Modifier.aspectRatio(4f / 3f)
-            AppOrientation.PORTRAIT -> Modifier.aspectRatio(3f / 4f)
-            else -> Modifier.fillMaxSize()
-        }
+        val size = frame?.prefs?.profiles?.collectAsState()?.value?.get(render.packageName)?.size ?: AppSize.AUTOMATIC
+        val dpi = AppPanePresenter.densityDpi(pane.densityDpi, profile.densityDpi, LocalDensity.current.density * size.factor)
         key(render.number) {
             val controller = rememberAppPaneController()
             val views = LocalResizeViews.current
@@ -210,7 +200,7 @@ class WindowsAppPanes(
                     target = PaneTarget(render.packageName, label = render.label),
                     // A page on the phone, which is put away in the car.
                     onOpenGuide = { if (!car) turnOn.details() },
-                    modifier = shape
+                    modifier = Modifier.fillMaxSize()
                         // Watches, never consumes: the app still gets the touch.
                         .pointerInput(pane.id) {
                             awaitEachGesture {
@@ -222,7 +212,7 @@ class WindowsAppPanes(
                         render.show == AppPaneShow.LIVE && !render.transforming && interactionGate()
                     },
                     elsewhereLabel = render.elsewhereLabel,
-                    displayParams = PaneDisplayParams(densityDpi = dpi, preferredFps = paneFps(prefs?.preferredFps, load)),
+                    displayParams = PaneDisplayParams(densityDpi = dpi, preferredFps = paneFps(load)),
                     controller = controller,
                     look = paneLook(),
                     cover = words,

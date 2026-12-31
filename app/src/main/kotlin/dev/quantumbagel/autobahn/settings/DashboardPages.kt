@@ -154,26 +154,6 @@ private fun UnitSettings(display: DisplayPreferences) {
     }
 }
 
-/**
- * Apps: how each one is shown, and App windows with its state in a word (opening `:windows`' own page). [restricted]: apps are not set up while driving.
- */
-@Composable
-internal fun AppsPage(container: AppContainer, restricted: Boolean, onOpen: (SettingsPage) -> Unit) {
-    val mode by container.windows.mode.collectAsState()
-    SettingsGroup {
-        SettingRow(
-            stringResource(R.string.display_app_profiles),
-            detail = stringResource(if (restricted) R.string.display_profiles_park else R.string.display_profiles_detail),
-            enabled = !restricted,
-        ) { onOpen(SettingsPage.APP_PROFILES) }
-        SettingRow(
-            stringResource(R.string.settings_app_windows),
-            value = stringResource(SettingsLabels.appWindowsState(mode)),
-            detail = stringResource(R.string.apps_windows_detail),
-        ) { onOpen(SettingsPage.APP_WINDOWS) }
-    }
-}
-
 /** Each `:core` display preset, drawn by the same renderer, with exact sizes and the layout's fit problems there. */
 @Composable
 internal fun PreviewPage(ui: HomeUiState, container: AppContainer, palette: Palette) {

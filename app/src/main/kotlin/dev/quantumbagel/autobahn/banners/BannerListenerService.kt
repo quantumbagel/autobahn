@@ -23,7 +23,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.collectKept
 import dev.quantumbagel.autobahn.app.launchKept
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidTelecom
-import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.places.RouteNotice
 import dev.quantumbagel.autobahn.places.RouteNotices
@@ -75,7 +74,9 @@ class BannerListenerService : NotificationListenerService() {
         }
         scope.launchKept {
             preferences.profiles.collectKept {
-                homeBanners.applyAlerts { pkg -> preferences.profile(pkg).alerts }
+                homeBanners.mute(::muted)
+                if (routeAhead.running.value?.let(::muted) == true) routeAhead.clear()
+                if (listOfNotNull(phoneCalls.ringing.value?.packageName, phoneCalls.going.value?.packageName).any(::muted)) phoneCalls.clear()
             }
         }
     }
@@ -95,11 +96,14 @@ class BannerListenerService : NotificationListenerService() {
     /** Brings what is listed in line with the lock and the grant: gone, only the app's name, or whole again. */
     private fun follow() {
         try {
-            if (access.reach(access.calls) == BannerReach.NONE) phoneCalls.clear()
-            if (access.reach(access.turns) == BannerReach.NONE) routeAhead.clear()
             when (access.reach()) {
-                BannerReach.NONE -> homeBanners.clearHistory()
-                BannerReach.LOCKED -> homeBanners.lock(access.lockedDetail)
+                BannerReach.NONE -> {
+                    phoneCalls.clear()
+                    routeAhead.clear()
+                    homeBanners.clearHistory()
+                }
+
+                BannerReach.LOCKED -> homeBanners.lock()
                 BannerReach.OPEN -> {
                     val keys = homeBanners.lockedKeys.takeIf { it.isNotEmpty() && connected } ?: return
                     val ranking = currentRanking
@@ -174,9 +178,8 @@ class BannerListenerService : NotificationListenerService() {
     private fun offerCall(sbn: StatusBarNotification, rankingMap: RankingMap) {
         val notification = sbn.notification
         val rank = Ranking()
-        val told = access.reach(access.calls) != BannerReach.NONE &&
-                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() &&
-                preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED
+        val told = access.reach() != BannerReach.NONE &&
+                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() && !muted(sbn.packageName)
         val fromDialer = sbn.packageName == dialer()
         val state = if (told) notification.callState(fromDialer, sound?.mode ?: AudioManager.MODE_NORMAL) else null
         val phone = telecom.takeIf { fromDialer && it.controls }
@@ -204,7 +207,7 @@ class BannerListenerService : NotificationListenerService() {
         val pkg = sbn.packageName
         if (!RouteNotices.known(pkg)) return
         val notification = sbn.notification
-        val shown = access.reach(access.turns) != BannerReach.NONE && sbn.user == Process.myUserHandle() &&
+        val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !muted(pkg) &&
                 personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
                 notification.visibility != Notification.VISIBILITY_SECRET
         if (!shown) return routeAhead.end(sbn.key)
@@ -230,8 +233,7 @@ class BannerListenerService : NotificationListenerService() {
         }
         val locked = reach == BannerReach.LOCKED
         val pkg = sbn.packageName
-        val alerts = preferences.profile(pkg).alerts
-        if (alerts == AppAlerts.MUTED) {
+        if (muted(pkg)) {
             homeBanners.remove(sbn.key)
             return
         }
@@ -247,47 +249,33 @@ class BannerListenerService : NotificationListenerService() {
             allowed = allowed,
         )
         // A missed call from the phone app counts, also from one that does not name the kind.
-        if (!accepted(pkg in access.allowedApps || pkg == dialer()) || !rankingMap.allows(sbn.key)) {
+        if (!accepted(preferences.profile(pkg).everyAlert || pkg == dialer()) || !rankingMap.allows(sbn.key)) {
             if (accepted(allowed = true) && rankingMap.allows(sbn.key)) homeBanners.leaveOut(pkg)
             homeBanners.remove(sbn.key)
             return
         }
-        val preview =
-            !locked && BannerPolicy.allowsPreview(notification.visibility, access.previews, access.includePrivate)
-        val onCar = BannerPolicy.onCar(access.onCar, notification.visibility, access.previews, access.includePrivate)
+        val shows = if (locked) BannerDetail.APP else access.shows
         val context = applicationContext
         val permission = access
-        val profiles = preferences
-        val visibility = notification.visibility
+        val hidden = context.getString(R.string.message_code_hidden)
         val content = notification.contentIntent?.takeIf { it.canOpen(pkg) }
         val answer by lazy(LazyThreadSafetyMode.NONE) { notification.directReply(context, pkg) }
         homeBanners.post(
-            sbn.key, pkg, preview, notification.category,
+            sbn.key, pkg, shows, notification.category,
             open = content?.let { token ->
                 { display -> openNotification(context, pkg, token, display) }
             },
-            alerts = alerts,
-            valid = {
-                runCatching {
-                    permission.canReceive() && profiles.profile(pkg).alerts != AppAlerts.MUTED &&
-                            (!preview || BannerPolicy.allowsPreview(
-                                visibility,
-                                permission.previews,
-                                permission.includePrivate
-                            ))
-                }.getOrDefault(false)
-            },
+            valid = { runCatching { permission.reach() == BannerReach.OPEN && !muted(pkg) && permission.shows >= shows }.getOrDefault(false) },
             readConversation = { notification.conversationId() },
             readReply = { answer?.send.takeUnless { locked } },
             readChoices = { answer?.choices.orEmpty() },
-            readSpoken = { notification.spokenMessage(context.getString(R.string.message_rest_on_phone), it) },
-            onCar = if (locked) minOf(onCar, access.lockedDetail) else onCar,
-            readSender = { notification.heading(notification.latestMessage()) },
+            readSpoken = { notification.spokenMessage(context.getString(R.string.message_rest_on_phone), hidden, it) },
+            readSender = { notification.heading(notification.latestMessage(), hidden) },
             locked = locked,
             refresh = refresh,
             since = since,
             stamp = notification.stamp(),
-        ) { notification.bannerSummary() }
+        ) { notification.bannerSummary(hidden) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -305,6 +293,9 @@ class BannerListenerService : NotificationListenerService() {
             homeBanners.clearHistory()
         }
     }
+
+    /** The person wants nothing of this app: no alert, no call, no next turn. */
+    private fun muted(pkg: String) = preferences.profile(pkg).muted
 
     private fun dialer(): String? = getSystemService(TelecomManager::class.java)?.defaultDialerPackage
 
@@ -348,14 +339,25 @@ internal fun Notification.stamp(): BannerStamp {
     )
 }
 
-private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?): String? {
-    val sender = BannerPolicy.line(latest?.person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
+/** All that a notification says, to tell from it whether a number in one of its texts is a login code. */
+private fun Notification.everything(): String = listOf(
+    extras.getCharSequence(Notification.EXTRA_TITLE), extras.getCharSequence(Notification.EXTRA_TEXT),
+    extras.getCharSequence(Notification.EXTRA_BIG_TEXT), extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
+    extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+).plus(extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty()).plus(style()?.messages.orEmpty().map { it.text })
+    .filterNotNull().joinToString("\n")
+
+private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?, hidden: String): String? {
+    val title = latest?.person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE)
+    val sender = BannerPolicy.line(BannerPolicy.withoutCode(title, hidden), 48)
     val group = BannerPolicy.line(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), 32)
     return if (group != null && sender != null && group != sender) "$group · $sender" else sender ?: group
 }
 
-/** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. */
-internal fun Notification.spokenMessage(rest: String, since: Long? = null): String? {
+/** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. [hidden] stands for a login code. */
+internal fun Notification.spokenMessage(rest: String, hidden: String, since: Long? = null): String? {
+    val around = everything()
+    fun say(text: CharSequence?) = BannerPolicy.withoutCode(text, hidden, around)
     val style = style()
     val latest = style?.messages?.lastOrNull()
     val unheard = style?.messages.orEmpty().filter { since != null && it.timestamp >= since && !style!!.wroteMyself(it) }
@@ -365,7 +367,7 @@ internal fun Notification.spokenMessage(rest: String, since: Long? = null): Stri
         // One writer is named once, several each time it changes.
         val text = unheard.withIndex().joinToString("\n") { (i, message) ->
             val named = people.distinct().size > 1 && (i == 0 || people[i] != people[i - 1])
-            (if (named) "${people[i]}: " else "") + (message.text ?: "")
+            (if (named) "${people[i]}: " else "") + (say(message.text) ?: "")
         }
         return BannerPolicy.spoken(group ?: people.distinct().singleOrNull(), text, rest)
     }
@@ -375,19 +377,21 @@ internal fun Notification.spokenMessage(rest: String, since: Long? = null): Stri
         extras.getCharSequence(Notification.EXTRA_TEXT),
         extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
     ).firstOrNull { !it.isNullOrBlank() }
-    return BannerPolicy.spoken(heading(latest), body, rest)
+    return BannerPolicy.spoken(heading(latest, hidden), say(body), rest)
 }
 
-internal fun Notification.bannerSummary(): String? {
+internal fun Notification.bannerSummary(hidden: String): String? {
     val latest = latestMessage()
+    val around = everything()
+    fun say(text: CharSequence?) = BannerPolicy.withoutCode(text, hidden, around)
     return BannerPolicy.summary(
-        heading(latest),
-        latest?.text,
-        extras.getCharSequence(Notification.EXTRA_TEXT),
-        extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
-        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
-        extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
-        extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
+        heading(latest, hidden),
+        say(latest?.text),
+        say(extras.getCharSequence(Notification.EXTRA_TEXT)),
+        say(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)),
+        say(extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull()),
+        say(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)),
+        say(extras.getCharSequence(Notification.EXTRA_SUB_TEXT)),
     )
 }
 

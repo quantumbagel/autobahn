@@ -8,7 +8,6 @@ import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -67,9 +66,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
 import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
-import dev.quantumbagel.autobahn.assistant.android.settings.rememberPermissionQuestions
 import dev.quantumbagel.autobahn.banners.BannerAccess
-import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.prefs.StartChoice
@@ -87,8 +84,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Setup: every part Autobahn needs or can use, each with its state in words and one button for the next step
- * ([SetupPlan]). What reads notifications shares a card, because Android gives that access once. It looks again whenever
- * the person comes back from Android's settings.
+ * ([SetupPlan]). It looks again whenever the person comes back from Android's settings.
  */
 @Composable
 fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgain: () -> Unit) {
@@ -119,10 +115,6 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             // Android's access is all it takes. Who came back without it wanted it, and is told what is in the way.
             music = AccessFact(assistant.mediaAccess || SetupItem.MUSIC in tried, assistant.mediaAccess),
             alerts = device.alerts.let { AccessFact(it.enabled, it.granted) },
-            messages = device.alerts.let { it.previews || it.onCar.detail == BannerDetail.TEXT },
-            calls = device.alerts.calls,
-            turns = device.alerts.turns,
-            microphone = device.microphone,
             assistantWaits = assistant.needsWaiting > 0,
             assistantStuck = assistant.assistedControl == ServiceState.STUCK,
             assistantReady = assistant.settings.provider.target() != null &&
@@ -137,20 +129,11 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
         )
     }
     val askNotifications = rememberNotificationPermission { looks++ }
-    val askMicrophone = rememberPermissionQuestions { refused ->
-        if (refused.isNotEmpty()) device.appInfo()
-        looks++
-    }
     var unavailable by remember { mutableStateOf<SetupItem?>(null) }
 
     fun act(item: SetupItem, action: SetupAction) {
         fun settings(intent: SettingsIntent) = container.assistant.runtime.onSettingsIntent(intent)
 
-        /** Turns one use on. Android is only asked for what it has not allowed yet. */
-        fun read(use: BannerAccess.() -> Unit) {
-            device.alerts.use()
-            if (!device.alerts.granted && !device.alerts.openAndroidSettings()) unavailable = item
-        }
         unavailable = null
         when (action) {
             SetupAction.OPEN_CAR -> onOpen(SettingsPage.CAR_SCREEN)
@@ -160,18 +143,10 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             }
 
             SetupAction.TURN_ON_MUSIC, SetupAction.MUSIC_SWITCH -> settings(SettingsIntent.OpenNotificationAccess)
-            SetupAction.TURN_ON_ALERTS -> read { enable(true) }
-            SetupAction.TURN_ON_MESSAGES -> read {
-                enable(true)
-                showPreviews(true)
-            }
-
-            SetupAction.TURN_ON_CALLS -> read { showCalls(true) }
-            SetupAction.TURN_ON_TURNS -> read { showTurns(true) }
-            SetupAction.ALERTS_SWITCH -> if (!device.alerts.openAndroidSettings()) unavailable = item
+            SetupAction.TURN_ON_ALERTS, SetupAction.ALERTS_SWITCH -> if (!device.alerts.allow()) unavailable = item
             SetupAction.ALLOW_RESTRICTED -> {
                 // Next time the switch itself again: Android has let go of it by then, or says so once more.
-                tried = tried - (if (item in SetupItem.READ_NOTIFICATIONS) SetupItem.READ_NOTIFICATIONS else setOf(item))
+                tried = tried - item
                 if (!device.appInfo()) unavailable = item
             }
 
@@ -184,7 +159,6 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
 
             SetupAction.ALLOW_BATTERY -> if (!device.askBattery()) unavailable = item
             SetupAction.ALLOW_BACKGROUND -> if (!device.appInfo()) unavailable = item
-            SetupAction.ALLOW_MICROPHONE -> askMicrophone(listOf(Manifest.permission.RECORD_AUDIO))
             SetupAction.ALLOW_NOTIFICATIONS -> if (!askNotifications() && !device.notificationSettings()) unavailable = item
         }
         if (action in SWITCHES) opened = item
@@ -203,10 +177,10 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
         when (section.mark) {
             SetupMark.NEEDS_YOU -> Unit // The count above heads this section.
             SetupMark.OPTIONAL -> SectionTitle(stringResource(R.string.setup_optional_features))
-            SetupMark.READY -> CompletedToggle(section.cards.size, showCompleted) { showCompleted = it }
+            SetupMark.READY -> CompletedToggle(section.rows.size, showCompleted) { showCompleted = it }
         }
-        for (card in section.visibleCards(showCompleted)) key(card.rows.first().item) {
-            SetupCardView(card, unavailable = card.rows.any { it.item == unavailable }, onAction = ::act)
+        for (row in section.visible(showCompleted)) key(row.item) {
+            SetupCardView(row, unavailable = row.item == unavailable) { act(row.item, it) }
         }
     }
     SetupButton(stringResource(R.string.setup_run_again), Modifier.padding(top = Dash.space4), onClick = onRunAgain)
@@ -215,7 +189,6 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
 
 private val SWITCHES = setOf(
     SetupAction.TURN_ON_MUSIC, SetupAction.MUSIC_SWITCH, SetupAction.TURN_ON_ALERTS, SetupAction.ALERTS_SWITCH,
-    SetupAction.TURN_ON_MESSAGES, SetupAction.TURN_ON_CALLS, SetupAction.TURN_ON_TURNS,
 )
 
 @Composable
@@ -255,12 +228,10 @@ private fun SetupButton(text: String, modifier: Modifier = Modifier, onCard: Boo
 }
 
 @Composable
-private fun SetupCardView(card: SetupCard, unavailable: Boolean, onAction: (SetupItem, SetupAction) -> Unit) {
+private fun SetupCardView(row: SetupRow, unavailable: Boolean, onAction: (SetupAction) -> Unit) {
     val palette = LocalPalette.current
-    // What the head of the card is about: its only row, or what all its rows wait for.
-    val lead = card.access ?: card.rows.singleOrNull()
-    val title = stringResource(if (card.grouped) R.string.setup_reading else card.rows.first().item.title)
-    val unwritten = if (lead?.isOff == true) stringResource(lead.state) else null
+    val title = stringResource(row.item.title)
+    val unwritten = if (row.isOff) stringResource(row.state) else null
     Column(
         Modifier.fillMaxWidth().clip(Dash.control).background(palette.surfaceRaised.toColor()).padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space2),
@@ -270,34 +241,19 @@ private fun SetupCardView(card: SetupCard, unavailable: Boolean, onAction: (Setu
             horizontalArrangement = Arrangement.spacedBy(Dash.space3), verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painterResource(card.rows.first().item.icon), contentDescription = null, tint = palette.onSurface.toColor(),
+                painterResource(row.item.icon), contentDescription = null, tint = palette.onSurface.toColor(),
                 modifier = Modifier.size(24.dp),
             )
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor())
-                if (lead != null) StateWords(lead)
+                StateWords(row)
             }
         }
-        lead?.detail?.let { Body(stringResource(it), muted = true) }
-        if (card.grouped) Body(stringResource(R.string.setup_reading_detail), muted = true)
+        // All that the yes covers stands above its button each time, also when Android is asked again.
+        val asks = BannerAccess.ASKS.takeIf { row.item == SetupItem.ALERTS && row.action != null }
+        for (text in listOfNotNull(asks, row.detail).distinct()) Body(stringResource(text), muted = true)
         if (unavailable) Body(stringResource(R.string.setup_no_screen))
-        if (lead?.action != null) ActionButton(lead.action, title) { onAction(lead.item, lead.action) }
-        if (card.grouped) for (row in card.rows) key(row.item) { UseOfNotifications(row) { onAction(row.item, it) } }
-    }
-}
-
-/** One use of notifications, with a consent of its own: what it shows is said before the button that turns it on. */
-@Composable
-private fun UseOfNotifications(row: SetupRow, onAction: (SetupAction) -> Unit) {
-    val title = stringResource(row.item.title)
-    val unwritten = if (row.isOff) stringResource(row.state) else null
-    Column(Modifier.padding(top = Dash.space2), verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
-        Column(Modifier.fillMaxWidth().readAsOne(unwritten)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = LocalPalette.current.onSurface.toColor())
-            StateWords(row)
-            row.detail?.let { Body(stringResource(it), muted = true) }
-        }
-        row.action?.let { ActionButton(it, title) { onAction(it) } }
+        row.action?.let { action -> ActionButton(action, title) { onAction(action) } }
     }
 }
 
@@ -328,9 +284,6 @@ private fun ActionButton(action: SetupAction, about: String, onClick: () -> Unit
 /** Android's side of the Setup page. Each question is asked anew. */
 internal class SetupDevice(private val context: Context) {
     val alerts = BannerAccess(context)
-
-    val microphone: Boolean
-        get() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     val batteryFree: Boolean
         get() = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) != false

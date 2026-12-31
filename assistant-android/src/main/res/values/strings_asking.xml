@@ -48,7 +48,4 @@
     <string name="assistant_asking_steps_every">Every step</string>
     <string name="assistant_asking_steps_once">Once per task</string>
     <string name="assistant_asking_steps_once_detail">One yes covers more steps like it in the same app, until the task is done.</string>
-
-    <!-- Apps, while new ones are not asked about -->
-    <string name="assistant_asking_apps_note">You chose not to be asked about new apps, so each one is allowed when it’s first used. If you turn one off, the assistant asks about it again.</string>
 </resources>

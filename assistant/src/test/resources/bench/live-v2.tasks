@@ -1386,7 +1386,7 @@ other I don't want to see any more messages from ChatterBox.
 misheard Mute chatter blocks.
 model autobahn {"action":"alerts","app":"ChatterBox","value":"mute"}
 model say ChatterBox is muted.
-expect alerts com.example.chatterbox mute|silent
+expect alerts com.example.chatterbox mute
 end
 
 task B02

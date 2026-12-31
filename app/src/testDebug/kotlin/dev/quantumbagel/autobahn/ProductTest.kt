@@ -10,7 +10,7 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpResponse
 import dev.quantumbagel.autobahn.banners.BannerSlot
-import dev.quantumbagel.autobahn.banners.BannerTarget
+import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.car.CarProjectionConfig
 import dev.quantumbagel.autobahn.car.service.LinkSignals
 import dev.quantumbagel.autobahn.car.service.ProjectionState
@@ -66,7 +66,7 @@ import dev.quantumbagel.autobahn.panes.WindowCovers
 import dev.quantumbagel.autobahn.panes.WindowSituation
 import dev.quantumbagel.autobahn.talk.RigPhone
 import dev.quantumbagel.autobahn.talk.TalkRig
-import dev.quantumbagel.autobahn.ui.openChoices
+import dev.quantumbagel.autobahn.ui.opensOnPhone
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.day.DayEvents
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
@@ -316,12 +316,10 @@ class ProductTest {
         assertEquals("App windows is off. Start it on your phone.", app.home.onCar.notice?.detail)
 
         // A notification that can't be opened in the car waits in the list. One that was opened leaves it.
-        for (on in listOf(true, false)) for (open in listOf(true, false)) {
-            assertTrue(openChoices(car = true, appsOnCar = true, windowsOn = on, hasWindow = open).none { it.target == BannerTarget.PHONE })
-        }
+        for (on in listOf(true, false)) assertFalse(opensOnPhone(car = true, appsOnCar = true, windowsOn = on))
         var opens = false
         val alerts = BannerSlot(backgroundScope).apply { attach(restricted = false) }
-        alerts.post("1", MUSIC, previews = true, open = { opens }) { "New song" }
+        alerts.post("1", MUSIC, BannerDetail.TEXT, open = { opens }) { "New song" }
         fun press() = alerts.consume(alerts.history.value.single(), fromHistory = true)!!.open!!(3)
         assertFalse(press())
         app.after(100)

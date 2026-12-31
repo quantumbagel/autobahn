@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.banners
 import android.app.Notification
 import android.media.AudioManager
 import androidx.core.app.NotificationCompat
-import dev.quantumbagel.autobahn.display.AppAlerts
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,8 +17,8 @@ class OnlyCallsTest {
     fun messagesAreListedAndDontPopUpWhileAlarmsStillDo() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
         slot.attach(restricted = false)
-        fun post(key: String, category: String, alerts: AppAlerts = AppAlerts.BANNER) =
-            slot.post(key, "com.example.$key", previews = true, category = category, alerts = alerts) { "Hello from $key" }
+        fun post(key: String, category: String) =
+            slot.post(key, "com.example.$key", BannerDetail.TEXT, category = category) { "Hello from $key" }
 
         post("chat", Notification.CATEGORY_MESSAGE)
         assertEquals("com.example.chat", slot.visible.value?.packageName)
@@ -32,8 +31,6 @@ class OnlyCallsTest {
         assertEquals("com.example.clock", slot.visible.value?.packageName)
 
         slot.onlyCalls = false
-        post("chess", Notification.CATEGORY_MESSAGE, AppAlerts.SILENT)
-        assertEquals("a silent app stays silent", "com.example.clock", slot.visible.value?.packageName)
         post("again", Notification.CATEGORY_MESSAGE)
         assertEquals("com.example.again", slot.visible.value?.packageName)
     }
@@ -45,7 +42,7 @@ class OnlyCallsTest {
         slot.attach(restricted = false)
         fun chat(text: String) {
             testScheduler.advanceTimeBy(3_600_000)
-            slot.post("chat", "com.example.chat", previews = true, category = Notification.CATEGORY_MESSAGE) { text }
+            slot.post("chat", "com.example.chat", BannerDetail.TEXT, category = Notification.CATEGORY_MESSAGE) { text }
         }
         slot.carSession = true
         slot.carGoesOn = true

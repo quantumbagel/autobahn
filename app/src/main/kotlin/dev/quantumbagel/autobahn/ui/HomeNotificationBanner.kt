@@ -71,7 +71,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerPolicy
-import dev.quantumbagel.autobahn.banners.BannerTarget
 import dev.quantumbagel.autobahn.banners.HomeBanner
 import dev.quantumbagel.autobahn.banners.MessageReader
 import dev.quantumbagel.autobahn.banners.conversations
@@ -92,7 +91,8 @@ internal fun BoxScope.HomeNotificationBanner(
     container: AppContainer,
     restricted: Boolean,
     workspace: Workspace,
-    launch: (HomeBanner, BannerTarget) -> Unit,
+    /** Opens it where its app opens. */
+    launch: (HomeBanner) -> Unit,
 ) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     if (lifecycle != Lifecycle.State.RESUMED) return
@@ -166,19 +166,16 @@ internal fun BoxScope.HomeNotificationBanner(
             say(lockedReply)
         }
     }
-    val ui by workspace.ui.collectAsState()
     val windows by container.windows.mode.collectAsState()
-    fun open(item: HomeBanner, target: BannerTarget) {
+    fun open(item: HomeBanner) {
         if (blocked || waits(item)) return
         // It would open in a window, and those stop with the lock, also in a car where messages can be answered.
         if (workspace.car && container.phoneLock.hidesApps(onCar = true)) return say(unlockFirst)
         val claim = homeBanners.consume(item, fromHistory = centerOpen || detail != null, allowed = allowed) ?: return
         closeDetail()
         if (centerOpen) closeCenter()
-        launch(claim, target)
+        launch(claim)
     }
-
-    fun tapped(item: HomeBanner) = open(item, tapTarget(workspace.car, ui.appsOnCar))
 
     fun options(item: HomeBanner, reply: Boolean = false) {
         if (!blocked && waits(item)) return
@@ -193,21 +190,17 @@ internal fun BoxScope.HomeNotificationBanner(
     }
 
     val shownDetail = detail.takeUnless { blocked }
-    val answering = replying && shownDetail?.answerable(workspace.car) == true
+    val answering = replying && shownDetail?.canReply == true
     val muted = stringResource(R.string.home_banner_muted)
     val mutedWhere = stringResource(R.string.home_banner_muted_where)
     val actions: @Composable (HomeBanner) -> Unit = { item ->
         BannerActions(
             item, messages, allowed, replying = answering,
-            choices = openChoices(
-                workspace.car, ui.appsOnCar, windowsOn = windows is ModeState.On,
-                hasWindow = workspace.window(item.packageName) != null,
-            ),
             reply = {
                 replying = true
                 fromOptions = true
             },
-            open = { open(item, it) }, handed = { app -> say(handed.format(app)) },
+            open = { open(item) }.takeIf { !workspace.car || windows is ModeState.On }, handed = { app -> say(handed.format(app)) },
             muted = { app, undo -> say(muted.format(app), elsewhere = mutedWhere.format(app), undo = undo) },
             close = { closeDetail() },
         )
@@ -234,7 +227,7 @@ internal fun BoxScope.HomeNotificationBanner(
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space2)) {
                 item { ConnectionLine(container) }
                 if (groups.isEmpty()) item { NoNotifications(access) }
-                notificationRows(groups, now, reader, allowed, open = { tapped(it) }, reply = { options(it, reply = true) }, options = { options(it) })
+                notificationRows(groups, now, reader, allowed, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
             }
             ExitButton(container)
         }
@@ -254,7 +247,7 @@ internal fun BoxScope.HomeNotificationBanner(
             Box(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = Dash.space2, vertical = Dash.space3)
                     .widthIn(max = if (LocalDashSurface.current == DashSurface.CAR) 560.dp else 420.dp),
-            ) { BannerRow(item, blocked, reader, allowed, open = { tapped(item) }, reply = { options(item, reply = true) }, options = { options(item) }) }
+            ) { BannerRow(item, blocked, reader, allowed, open = { open(item) }, reply = { options(item, reply = true) }, options = { options(item) }) }
         }
     }
 }
@@ -420,7 +413,7 @@ private fun BannerRow(
     val hear = !blocked && reader.offers(item)
     val problem = reader.problem(item)
     val car = LocalDashSurface.current == DashSurface.CAR
-    val answer = !blocked && item.answerable(car)
+    val answer = !blocked && item.canReply
     var drag by remember(item) { mutableFloatStateOf(0f) }
     Surface(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
@@ -468,13 +461,13 @@ private fun BannerRow(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                         Text(
-                            item.sender.takeIf { !blocked && item.text(car) != null } ?: app.label, Modifier.weight(1f),
+                            item.sender.takeUnless { blocked } ?: app.label, Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium, maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
                         )
                         Text(age, Modifier.padding(end = Dash.space2), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
                     }
                     Text(
-                        bannerText(item, blocked), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
+                        bannerText(item, blocked, who = null), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -509,10 +502,10 @@ internal fun bannerApp(pkg: String): BannerApp = key(pkg) {
     app
 }
 
-/** The preview or the sender where this display may show it, otherwise only what kind of notification it is. */
+/** The message or [who] wrote, as far as it may be shown, otherwise only what kind of notification it is. */
 @Composable
-private fun bannerText(item: HomeBanner, blocked: Boolean): String =
-    item.text(LocalDashSurface.current == DashSurface.CAR).takeUnless { blocked } ?: stringResource(
+private fun bannerText(item: HomeBanner, blocked: Boolean, who: String? = item.sender): String =
+    (item.preview ?: who).takeUnless { blocked } ?: stringResource(
         when (item.category) {
             Notification.CATEGORY_MESSAGE -> R.string.home_banner_message
             Notification.CATEGORY_EMAIL -> R.string.home_banner_email

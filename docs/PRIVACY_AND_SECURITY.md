@@ -69,21 +69,23 @@ location, storage or camera permission, none to read text messages or the call l
 
 ### Notification access: alerts, calls and the next turn
 
-Four switches share one listener: **Show notifications in Autobahn**, **Show calls on the car display**, **Show the next turn** and **Let the assistant read and answer messages**. All are off by default, and turning one on does not turn on the others.
-You also have to allow **Autobahn notifications** in Android's settings. That grant is broad: Android lets the listener read all your notifications. What Autobahn does with them depends on the switches. The listener is disabled when all four are off,
-but the Android grant stays until you revoke it. Now playing uses the same access, if your media switch is on.
+**One yes covers five things:** which app has a message for you, who's calling on the car display, your next turn, reading and answering messages by the assistant, and seeing and controlling what plays. It is off by default. The sentence above the button in
+Settings → Apps and in Setup names all of them. You also have to allow **Autobahn notifications** in Android's settings. That grant is broad: Android lets the listener read all your notifications.
+
+- **Turning off Show notifications ends all five** and disables the listener. The Android grant stays until you revoke it, which Android offers only while the listener is on. What plays stays, if you allowed **Autobahn media** by itself: that listener reads no notifications.
+- **To leave out one app,** turn off **Show its alerts** on its page in Settings → Apps. Then none of its alerts, calls or turns shows, and the assistant doesn't read its messages.
 
 **Notifications**
 
 - **When Android connects the listener,** Autobahn goes once through the notifications that are there, by the same rules, and lists them without a banner. After that it looks only at new ones.
-- **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email, social updates, events, reminders, alarms and missed calls. An app that does not say what kind of alert it sends is left out until you
-  turn it on under **Other apps**. Secret notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
-- **What is shown.** By default, the app and alert type. **Show sender and message** adds the sender or title and a bounded excerpt. **Include private messages** adds text that Android marks private, which can include sensitive codes. **On the car
-  display** is a separate choice. Passengers can see it.
+- **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email, social updates, events, reminders, alarms and missed calls. An alert that does not say what kind it is stays out until you
+  let it in on that app's page. Secret notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
+- **What is shown.** **How much a message shows** is one choice for the phone and the car display: **Only the app** (the default) with the type of alert, **Who wrote** adds the sender or title, **All of it** a bounded excerpt, also of messages Android marks
+  private. Passengers can see it. In place of a login code that Autobahn recognizes, it says "(code hidden)", on both displays and read aloud.
 - **What is kept.** Up to 40 current items in memory, until lock (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, for up to 200 notifications, the time
-  of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps are silent, muted or allowed is stored in private preferences.
-- **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and
-  alert type. Either way the phone shows nothing, and nothing can be opened or answered until you unlock, unless you [allowed this car](#apps-in-the-car-while-your-phone-is-locked).
+  of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps you muted is stored in private preferences.
+- **While the phone is locked** in a car session, a car you [allowed](#apps-in-the-car-while-your-phone-is-locked) goes on showing what you chose, so that text stays in memory, **passengers can read it**, and it can be answered there. Any other car shows
+  only the app and the type of alert, and the text leaves memory. The phone shows nothing, and nothing can be opened until you unlock.
 - **Opening one.** A tap checks interaction policy, access and lock state again, waits up to 30 seconds and runs only once. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so nothing can be opened there.
   **There is no fallback:** if it fails, Autobahn does not start the app another way.
 - **Dismissing one** clears it from both Autobahn displays, not from Android's notifications.
@@ -92,7 +94,7 @@ but the Android grant stays until you revoke it. Now playing uses the same acces
 
 - **Hear it** reads up to 1,000 characters of the unread messages through the installed Android speech engine, using a voice marked offline, and sends them to no AI service. While a car display runs, the engine writes the speech to a file in the app's
   cache, which goes to the car and is deleted at once. People nearby may hear it.
-- **Reply** requires Android 12+, a visible sender or message on that display and a single supported reply action. Saying one opens the microphone for one sentence, with the same visible sign as Talk: the car's while a car display runs, and never the
+- **Reply** requires Android 12+, **All of it** as your choice, and a single supported reply action. Saying one opens the microphone for one sentence, with the same visible sign as Talk: the car's while a car display runs, and never the
   phone's in its place. The audio goes to Android's speech recognition, on the phone where possible, otherwise to the installed recognition service, which may use its own servers. No AI service gets it.
 - **Sending.** A reply made here is sent only when you have reviewed it and tap Send, and not if the notification has since moved to another conversation. The posting app handles delivery. Autobahn does not save drafts.
 
@@ -165,7 +167,7 @@ When you set up a new phone from this one, Android can copy apps with their data
 - `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
 - `files/places/places.json`: saved places and the last eight you went to. A saved place can be your home address
 - `files/day/`: timers, reminders, lists and notes. They ring on the new phone once you have opened Autobahn there
-- `display` and `map-app`: units, Android's bars, keeping the screen on, how each app opens and its alerts, and your map app
+- `display` and `map-app`: units, Android's bars, keeping the screen on, each app's text size and alerts, and your map app
 
 **Everything else stays here:** the certificate and every key, the assistant's settings and memory, app permissions, what you chose in **When to ask** and **Privacy**, notification access, which cars may be used while the phone is locked, wireless cars,
 the parking spot, recordings, and automations, because their approval is in the same file. You set these up again on the new phone. Nothing goes to a cloud.
@@ -197,8 +199,8 @@ Nothing goes to a provider until you turn the assistant on or test the connectio
 | Listening after a question | With the assistant on, only after you asked it something by voice | As for Android speech. The microphone opens once by itself for the answer to a question the assistant asked aloud, with Talk's sound and sign, while Talk is open on a screen. It closes after 8 s of silence. It never opens for anything else |
 | Timers, reminders, lists and notes | Nothing to turn on | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Privacy** |
 | Media notification access | **Music** on Ready for the car or in Setup, then Android's switch. Allowing Autobahn's notifications covers it too | Nothing by itself. The media listener does not read notification content |
-| Notifications | **Show notifications in Autobahn**, then Android's switch | The car gets them as part of the dashboard picture. Your AI service gets nothing by this switch |
-| Messages for the assistant | **Let the assistant read and answer messages**, or **Messages** on Ready for the car, then the same Android access | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Privacy. A reply goes to the app that posted the message |
+| Notifications | The [one yes](#notification-access-alerts-calls-and-the-next-turn) in Settings → Apps or in Setup, then Android's switch | The car gets them as part of the dashboard picture. Your AI service gets nothing until you ask the assistant |
+| Messages for the assistant | The same yes, and the assistant on | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Privacy. A reply goes to the app that posted the message |
 | Contacts, calls, text messages | Their rows on Ready for the car | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier |
 | Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app |
 | Accessibility (assisted control) | **Using apps for you** on Ready for the car, then Android's accessibility switch | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request |
@@ -279,8 +281,8 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
   dictate.
 - **What is kept.** Nothing of a message, a call or a contact is written to disk. Until the conversation with the assistant ends, what was read stays in memory. On disk is only what you call somebody ("Mom") with that contact's name and Android's key for it, and how often you
   wrote to or called up to 100 contacts through Autobahn. **Forget everything** in Memory deletes both.
-- **While the phone is locked,** in a car session, the assistant does all of this as if it weren't: **anyone at the car's screen or microphone can have your messages read, and ask it to write or call.** To keep messages from being read then, turn off **Let the assistant read and
-  answer messages**. Outside a car session it does nothing with messages behind the lock.
+- **While the phone is locked,** in a car session, the assistant does all of this as if it weren't: **anyone at the car's screen or microphone can have your messages read, and ask it to write or call.** To keep messages from being read then, mute their app
+  in Settings → Apps, or turn off **Show notifications**. Outside a car session it does nothing with messages behind the lock.
 - **A message can't give orders.** It reaches the AI service marked as somebody else's text. If the service does what it says all the same, you are asked. A message can't answer that question, or teach Autobahn who "Mom" is.
 - **"Sent".** A reply is handed to the app that posted the message, and Autobahn says no more than that. For a text message it waits for the network's answer.
 
@@ -415,7 +417,7 @@ As with CarPlay, each car has its own switch. The first time a car connects, unl
 **With a cable your phone stays on and unlocked** for the whole drive, whatever you answered, so that your apps go on in the car. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen off: the apps in the car stop then. Or choose **Off** under **Keep
 screen on** in Settings, Dashboard. Without a cable or a charger the phone locks itself as always.
 
-**What a no means.** The car display shows only "Unlock your phone" until you do that once after connecting. After that the dashboard, the assistant and calls work, and apps stop whenever the phone locks.
+**What a no means.** The car display shows only "Unlock your phone" until you do that once after connecting. After that the dashboard, the assistant and calls work. Whenever the phone locks, apps stop and messages show only which app they are from.
 
 **What it doesn't change.** Autobahn never unlocks the phone, dismisses its lock or makes it weaker. The phone's own screen shows its lock screen or nothing. A route goes to a map in the car or nowhere, never unseen to the phone's own locked screen.
 

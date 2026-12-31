@@ -4,7 +4,7 @@ package dev.quantumbagel.autobahn.assistant.prompt
 import java.text.Normalizer
 
 /**
- * Takes login codes and one-time passwords out of a text before it goes to a provider. The rest of the text stays.
+ * Takes login codes and one-time passwords out of a text before it goes to a provider, or where passengers see it. The rest of the text stays.
  *
  * It looks for a word about a code or a password first, in the languages such messages come in, and then hides every number,
  * mix of letters and numbers and link of that message, because it can't tell which of them is the code. So an amount or a
@@ -14,8 +14,8 @@ import java.text.Normalizer
  * What people call a code between themselves (of a garage, a door, a parcel shop's voucher) stays, unless the message is about
  * logging in as well.
  */
-internal object LoginCodes {
-    const val HIDDEN = "[login code, only on the phone]"
+object LoginCodes {
+    const val HIDDEN: String = "[login code, only on the phone]"
 
     /**
      * [text] without codes. [around] is all that came with it, because a title can say what the number under it is. [alone]: a

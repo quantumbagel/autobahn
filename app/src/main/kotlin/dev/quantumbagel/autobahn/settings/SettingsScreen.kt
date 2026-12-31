@@ -57,7 +57,6 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.SafeStart
 import dev.quantumbagel.autobahn.app.SafeStartPage
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScreen
-import dev.quantumbagel.autobahn.display.AppProfileSettings
 import dev.quantumbagel.autobahn.day.DayPage
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
@@ -110,8 +109,8 @@ fun SettingsScreen(
     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(keyboardInsets())
     // Beside the list the first destination is shown at the list level, so the right side is never empty.
     val shown = page ?: SettingsPage.destinations.first().takeIf { twoPane }
-    // The package travels between two separately saved panes. Forget it when leaving App profiles.
-    var profilePackage by rememberSaveable(shown?.isAppProfilePage == true) { mutableStateOf<String?>(null) }
+    // The package travels between two separately saved panes. Forget it when leaving Apps.
+    var appPackage by rememberSaveable(shown == SettingsPage.APPS || shown == SettingsPage.APP) { mutableStateOf<String?>(null) }
     var license by rememberSaveable { mutableStateOf<String?>(null) }
     val sides = if (twoPane) WindowInsetsSides.End + WindowInsetsSides.Vertical
     else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
@@ -130,10 +129,10 @@ fun SettingsScreen(
                         PageFor(
                             shown, ui, container, palette, onOpen,
                             if (!twoPane || shown.parent != null) onBack else null,
-                            onRunSetup, profilePackage,
-                            onEditProfile = { packageName ->
-                                profilePackage = packageName
-                                onOpen(SettingsPage.APP_PROFILE_EDITOR)
+                            onRunSetup, appPackage,
+                            onApp = { packageName ->
+                                appPackage = packageName
+                                onOpen(SettingsPage.APP)
                             },
                             license = license,
                             onLicense = { name ->
@@ -169,12 +168,10 @@ internal object SettingsLabels {
         SettingsPage.LAYOUTS -> R.string.dashboard_layouts
         SettingsPage.APPS -> R.string.settings_page_apps
         SettingsPage.APP_WINDOWS -> R.string.settings_app_windows
-        SettingsPage.APP_PROFILES -> R.string.display_app_profiles
-        SettingsPage.APP_PROFILE_EDITOR -> R.string.app_profile_editor
+        SettingsPage.APP -> R.string.app_title
         SettingsPage.CAR_SCREEN -> R.string.settings_page_car
         SettingsPage.ASSISTANT -> R.string.settings_assistant
         SettingsPage.DAY -> R.string.day_title
-        SettingsPage.NOTIFICATIONS -> R.string.settings_page_notifications
         SettingsPage.AUTOMATIONS -> R.string.settings_automations
         SettingsPage.AUTOMATION_EDITOR -> R.string.automation_editor_title
         SettingsPage.PRIVACY -> R.string.settings_page_privacy
@@ -195,7 +192,6 @@ internal object SettingsLabels {
         SettingsPage.CAR_SCREEN -> R.drawable.ic_car
         SettingsPage.ASSISTANT -> R.drawable.ic_mic
         SettingsPage.DAY -> R.drawable.ic_clock
-        SettingsPage.NOTIFICATIONS -> R.drawable.ic_alerts
         SettingsPage.AUTOMATIONS -> R.drawable.ic_bolt
         SettingsPage.PRIVACY -> R.drawable.ic_shield
         SettingsPage.HEALTH -> R.drawable.ic_health
@@ -335,8 +331,8 @@ private fun PageFor(
     onOpen: (SettingsPage) -> Unit,
     onBack: (() -> Unit)?,
     onRunSetup: () -> Unit,
-    profilePackage: String?,
-    onEditProfile: (String) -> Unit,
+    appPackage: String?,
+    onApp: (String) -> Unit,
     license: String?,
     onLicense: (String) -> Unit,
     onHome: () -> Unit,
@@ -354,22 +350,10 @@ private fun PageFor(
         SettingsPage.RAIL_POSITION -> scrolling { RailPositionPage(ui, container, onIntent) }
         SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onHome, onIntent) }
 
-        SettingsPage.APPS -> scrolling { AppsPage(container, restricted = ui.drive.homeRestricted, onOpen) }
-
-        SettingsPage.APP_PROFILES, SettingsPage.APP_PROFILE_EDITOR -> when {
-            ui.drive.homeRestricted -> LaunchedEffect(Unit) { onOpen(SettingsPage.APPS) }
-            page == SettingsPage.APP_PROFILE_EDITOR && profilePackage == null ->
-                LaunchedEffect(Unit) { onOpen(SettingsPage.APP_PROFILES) }
-            else -> AppProfileSettings(
-                container.apps, container.images, title,
-                editing = profilePackage.takeIf { page == SettingsPage.APP_PROFILE_EDITOR },
-                onEdit = onEditProfile, onBack = checkNotNull(onBack),
-            )
-        }
-
-        SettingsPage.NOTIFICATIONS -> scrolling {
-            BannerSettings(onOpenApps = { onOpen(SettingsPage.APP_PROFILES) })
-        }
+        SettingsPage.APPS -> AppsPage(container, title, onOpen, onApp, onBack)
+        SettingsPage.APP ->
+            if (appPackage == null) LaunchedEffect(Unit) { onOpen(SettingsPage.APPS) }
+            else AppPage(container, title, appPackage, onOpen, checkNotNull(onBack))
 
         // `:windows`' own page: what the mode does, live state, the command for this install, how to turn it off.
         SettingsPage.APP_WINDOWS -> PlainPage(title, onBack) {

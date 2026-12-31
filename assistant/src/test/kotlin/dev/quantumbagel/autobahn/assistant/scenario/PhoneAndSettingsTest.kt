@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
-import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
@@ -78,9 +77,9 @@ class PhoneAndSettingsTest {
 
         val chat = "com.example.chatterbox"
         r.use("autobahn", "action" to "alerts", "app" to "ChatterBox", "value" to "mute")
-        assertEquals(AlertChoice.MUTE, r.own.alerts[chat])
+        assertEquals(setOf(chat), r.own.muted)
         r.use("undo")
-        assertEquals(AlertChoice.SHOW, r.own.alerts[chat])
+        assertEquals(emptySet<String>(), r.own.muted)
         r.own.messagesOff = "Messages are off."
         assertEquals("not \"they come up\" where they don't", "Messages are off.", r.use("autobahn", "action" to "alerts", "value" to "show").second)
         r.use("autobahn", "action" to "alerts", "app" to "all", "value" to "only_calls")
@@ -98,7 +97,7 @@ class PhoneAndSettingsTest {
         }
         assertEquals("It's open: Settings, Dashboard, Layouts.", r.use("autobahn", "action" to "open_page", "page" to "layouts").second)
         val page = r.registry["autobahn"]!!.params.single { it.name == "page" }.description
-        for ((old, now) in mapOf("record what happens" to "recordings", "media access" to "ready_for_the_car", "assisted control" to "ready_for_the_car")) {
+        for ((old, now) in mapOf("record what happens" to "recordings", "notifications" to "apps", "media access" to "ready_for_the_car", "assisted control" to "ready_for_the_car")) {
             assertTrue("$old is found by its old name: $page", Regex("$now is also: [^.]*$old").containsMatchIn(page))
         }
         r.own.onCar = true

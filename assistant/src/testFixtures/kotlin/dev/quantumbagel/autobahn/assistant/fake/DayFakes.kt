@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.fake
 
-import dev.quantumbagel.autobahn.assistant.port.AlertChoice
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
 import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
@@ -107,7 +106,7 @@ class FakeAutobahn : AutobahnPort {
         OwnSetting.TEXT_SIZE to "standard", OwnSetting.ICON_SIZE to "standard", OwnSetting.UNITS to "kilometers",
         OwnSetting.KEEP_SCREEN_ON to "off",
     )
-    val alerts = HashMap<String, AlertChoice>()
+    val muted = HashSet<String>()
     override var onlyCalls = false
     var messagesOff: String? = null
     var status = OwnStatus(connected = false, connection = "No car is connected.")
@@ -123,9 +122,9 @@ class FakeAutobahn : AutobahnPort {
         settings[setting] = value
     }
 
-    override suspend fun alerts(packageName: String) = alerts[packageName] ?: AlertChoice.SHOW
-    override suspend fun setAlerts(packageName: String, choice: AlertChoice) {
-        alerts[packageName] = choice
+    override suspend fun muted(packageName: String) = packageName in muted
+    override suspend fun mute(packageName: String, on: Boolean) {
+        if (on) muted += packageName else muted -= packageName
     }
 
     override suspend fun showOnlyCalls(on: Boolean) {

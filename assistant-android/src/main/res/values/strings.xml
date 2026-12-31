@@ -115,8 +115,6 @@
     <string name="assistant_settings_search">Search</string>
     <string name="assistant_settings_memory">Memory</string>
     <string name="assistant_settings_memory_detail">Saved preferences</string>
-    <string name="assistant_settings_apps">Apps</string>
-    <string name="assistant_settings_apps_detail">What the assistant may do in which app</string>
     <string name="assistant_settings_privacy">Privacy</string>
     <string name="assistant_state_off">Off</string>
 
@@ -159,14 +157,6 @@
     <string name="assistant_voice_default">Phone default</string>
     <string name="assistant_voice_none">Turn on the assistant to see more voices.</string>
 
-    <!-- Settings: apps. First what goes for all of them. -->
-    <string name="assistant_apps_intro">Name an app in a request, and it’s allowed. Otherwise the assistant asks the first time. It asks again about an app you turn off.</string>
-    <string name="assistant_apps_control">May use this app</string>
-    <string name="assistant_apps_control_detail">It taps, types and plays there. What it reads on the screen goes to your provider.</string>
-    <string name="assistant_apps_share">Share its screen with your provider</string>
-    <string name="assistant_apps_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
-    <string name="assistant_apps_none">No apps found.</string>
-
     <!-- Settings: search -->
     <string name="assistant_search_off">Off</string>
     <string name="assistant_search_probe">The test sends “%1$s” once to the saved service. Needs the assistant on. Charges may apply.</string>
@@ -179,10 +169,7 @@
     <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
     <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. If you ask for something near you or on your way, your own places service also gets where you are, to about a kilometer. Charges may apply to searches, opening hours and tests.</string>
 
-    <!-- Settings: apps, what plays -->
-
-    <!-- Settings: apps, using them. What it can do is said where it is turned on. -->
-    <string name="assistant_assisted_body">It taps, types and scrolls in the apps you allow, and stops when you touch the app. Passwords, payments and permission prompts are always left to you.</string>
+    <!-- Ready for the car: using apps. -->
     <string name="assistant_assisted_open">Open accessibility settings</string>
     <string name="assistant_assisted_app_info">Open App info</string>
 

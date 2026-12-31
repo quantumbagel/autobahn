@@ -5,8 +5,6 @@
     <!-- Settings, Assistant, Ready for the car: a row each. -->
     <string name="need_location">Weather and places near you</string>
     <string name="need_location_why">Needs your approximate location, only when you ask for something that depends on it.</string>
-    <string name="need_route">Your route</string>
-    <string name="need_route_why">Reads the next turn and your arrival from your map app. Passengers see the next turn too.</string>
 
     <!-- Settings, Privacy and security. -->
     <string name="info_perm_location_title">Location</string>

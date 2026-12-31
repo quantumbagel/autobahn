@@ -6,6 +6,8 @@
     <string name="message_stop">Stop reading</string>
     <!-- Spoken after a message that is too long to read in full. -->
     <string name="message_rest_on_phone">The rest is on your phone.</string>
+    <!-- In a message in place of a login code, seen and heard. -->
+    <string name="message_code_hidden">(code hidden)</string>
     <string name="message_no_voice">Your phone has no offline voice.</string>
     <string name="message_sound_busy">Another app is using audio.</string>
     <string name="message_car_refused">Couldn’t play it through your car.</string>
@@ -32,19 +34,6 @@
     <string name="message_unlock_first">Unlock your phone to open this.</string>
     <string name="message_locked_reply">Phone locked. Your reply wasn’t sent.</string>
 
-    <!-- Settings, Notifications: what the car display shows. -->
-    <string name="banner_car_title">On the car display</string>
-    <string name="banner_car_same">Same as your phone</string>
-    <string name="banner_car_app">App only</string>
-    <string name="banner_car_sender">Sender only</string>
-    <string name="banner_car_text">Sender and message</string>
-    <string name="banner_car_locked">Also show this while your phone is locked</string>
-    <string name="banner_car_locked_detail">Otherwise only the app and type of alert. To open or reply, unlock your phone. In a car you allowed, you can reply without that.</string>
-    <string name="banner_car_locked_app">While your phone is locked, only the app and type of alert are shown.</string>
-
-    <string name="banner_unsorted_title">Other apps</string>
-    <string name="banner_unsorted_detail">These apps don’t say what kind of alert they send. Turn on the ones you want to see.</string>
-    <string name="banner_unsorted_none">Apps that don’t identify the alert type appear here after their next alert.</string>
     <string name="banner_alarm">Alarm</string>
     <string name="banner_missed_call">Missed call</string>
 

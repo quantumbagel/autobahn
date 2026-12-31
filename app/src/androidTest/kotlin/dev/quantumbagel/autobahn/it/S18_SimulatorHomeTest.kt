@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.it
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
@@ -32,7 +33,7 @@ class S18_SimulatorHomeTest {
             val generic = Device.string(R.string.home_banner_new)
             val message = "Synthetic dashboard check"
             fun banner(previews: Boolean) = Device.onMain {
-                homeBanners.post("fixture", Probe.PACKAGE, previews = previews) { message }
+                homeBanners.post("fixture", Probe.PACKAGE, if (previews) BannerDetail.TEXT else BannerDetail.APP) { message }
             }
             Device.await("dashboard ready") { Device.home.ready && Device.onMain { homeBanners.hasHome } }
             assertEquals(CarLinkPhase.NONE, app.car.state.value.phase)

@@ -31,9 +31,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
 import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
-import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
-import dev.quantumbagel.autobahn.assistant.android.settings.SharedAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.voice.MicState
@@ -42,7 +40,7 @@ import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerReach
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
 import dev.quantumbagel.autobahn.banners.ShadeMessages
-import dev.quantumbagel.autobahn.banners.notificationNeeds
+import dev.quantumbagel.autobahn.banners.notificationNeed
 import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
@@ -152,6 +150,7 @@ import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.places.Parking
 import dev.quantumbagel.autobahn.places.ParkingWatch
 import dev.quantumbagel.autobahn.places.PlacesService
+import dev.quantumbagel.autobahn.places.RouteNotices
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
 import dev.quantumbagel.autobahn.places.SharedPreferencesParking
@@ -457,7 +456,8 @@ class AppContainer(
     private val routes: AppRoutes by lazy {
         AppRoutes(
             routeAhead, ::mapApps, mapChoice, usual = { maps -> routeWindows.taker(windowsForRoutes(), maps) ?: usualMap(maps) },
-            sees = { bannerAccess.reach(bannerAccess.turns) != BannerReach.NONE },
+            // A map app that is muted shows no route either.
+            sees = { bannerAccess.reach() != BannerReach.NONE && displayPreferences.profiles.value.none { (app, chosen) -> chosen.muted && RouteNotices.known(app) } },
             hand = { packageName, link ->
                 val window = windowsForRoutes().windows.firstOrNull { it.packageName == packageName && it.ready }
                 when {
@@ -499,25 +499,8 @@ class AppContainer(
         CarProjection.onInUse()
     }
 
-    /** What the route and the weather need for the car, on the page "Ready for the car". */
-    private val driveNeeds: List<CarNeed> by lazy {
-        listOf(
-            CarNeed("location", R.string.need_location, R.string.need_location_why, LocationAccess.ROUGH),
-            CarNeed("route", R.string.need_route, R.string.need_route_why, switch = object : AndroidSwitch {
-                override fun on() = bannerAccess.turns && bannerAccess.granted
-
-                override fun want() = bannerAccess.showTurns(true)
-
-                override fun open() {
-                    if (!bannerAccess.granted) bannerAccess.openAndroidSettings()
-                }
-
-                override val shared = SharedAccess.NOTIFICATIONS
-
-                override val restricted get() = assistant.runtime.settings.value.restrictedSettingsLikely
-            }),
-        )
-    }
+    /** What the weather needs for the car, on the page "Ready for the car". */
+    private val weatherNeed = CarNeed("location", R.string.need_location, R.string.need_location_why, LocationAccess.ROUGH)
 
     /** The map app Android would give a route to; else one that guides. */
     private fun usualMap(maps: List<MapApp>): MapApp? {
@@ -1076,8 +1059,8 @@ class AppContainer(
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
             day = { day.day },
-            needs = DayPermissions(context).needs() + notificationNeeds(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
-                    PhoneControls.need(context) + driveNeeds,
+            needs = DayPermissions(context).needs() + notificationNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
+                    PhoneControls.need(context) + weatherNeed,
             version = appVersion(context),
             journal = journal,
             openPage = { url, app -> pageWindows.open(url, app) },

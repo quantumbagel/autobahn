@@ -19,7 +19,6 @@ import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.port.MissedCall
 import dev.quantumbagel.autobahn.assistant.port.WaitingConversation
 import dev.quantumbagel.autobahn.assistant.port.WaitingLine
-import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +35,8 @@ internal object Shade {
  * The messages that wait in the phone's notifications, for the assistant. Each request looks at the notifications anew, so what came
  * before Autobahn started is there too, and nothing is kept. A reply goes out as the page's own does ([directReply]).
  *
- * It has a consent of its own ([BannerAccess.assistant]) and needs none of what a display may show. In a car session the phone's lock
- * makes no difference: the choice of what the car display shows while it is locked is about that page alone.
+ * How much of a message the displays show ([BannerAccess.shows]) makes no difference here, and in a car session the phone's lock doesn't
+ * either: a car that isn't allowed behind the lock shows and says nothing before the phone was unlocked with it once.
  */
 internal class ShadeMessages(
     private val context: Context,
@@ -47,8 +46,8 @@ internal class ShadeMessages(
 ) : MessagesPort {
     override val off: String?
         get() = when {
-            !access.assistant || !access.granted -> R.string.assistant_messages_off
-            access.reach(access.assistant) == BannerReach.NONE -> R.string.assistant_messages_locked
+            !access.on -> R.string.assistant_messages_off
+            access.reach() == BannerReach.NONE -> R.string.assistant_messages_locked
             Shade.look == null -> R.string.assistant_messages_not_yet
             else -> null
         }?.let(context::getString)
@@ -67,7 +66,7 @@ internal class ShadeMessages(
     private fun ours(sbn: StatusBarNotification): Boolean =
         sbn.packageName != context.packageName && sbn.notification.visibility != Notification.VISIBILITY_SECRET &&
                 sbn.notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) == 0 &&
-                preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED
+                !preferences.profile(sbn.packageName).muted
 
     private fun conversation(sbn: StatusBarNotification): WaitingConversation? {
         val n = sbn.notification
@@ -106,7 +105,7 @@ internal class ShadeMessages(
 
     override suspend fun mute(id: String): Boolean {
         val key = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } }?.sbn?.key ?: return false
-        return access.enabled && withContext(Dispatchers.Main.immediate) { slot.hush(key) }
+        return withContext(Dispatchers.Main.immediate) { slot.hush(key) }
     }
 
     override suspend fun heard(id: String) {
@@ -114,7 +113,7 @@ internal class ShadeMessages(
         withContext(Dispatchers.Main.immediate) { slot.heard(key) }
     }
 
-    /** The calls the phone app and others say were missed. It takes the same consent, and no access to the call log. */
+    /** The calls the phone app and others say were missed. It takes no access to the call log. */
     suspend fun missed(): List<MissedCall> = withContext(Dispatchers.IO) {
         if (off != null) return@withContext emptyList()
         val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
@@ -144,28 +143,22 @@ internal class ShadeMessages(
     }
 }
 
-/** Their rows on the page "Ready for the car". Each turns on one use of the notifications. */
-internal fun notificationNeeds(context: Context, restricted: () -> Boolean): List<CarNeed> {
+/** The card of the one consent, on the page "Ready for the car". */
+internal fun notificationNeed(context: Context, restricted: () -> Boolean): CarNeed {
     val access = BannerAccess(context)
-    fun use(on: () -> Boolean, want: () -> Unit) = object : AndroidSwitch {
-        override fun on() = on() && access.granted
+    return CarNeed(
+        "notifications", R.string.notifications_need, BannerAccess.ASKS,
+        switch = object : AndroidSwitch {
+            override fun on() = access.on
 
-        override fun want() = want()
+            override fun open() {
+                access.allow()
+            }
 
-        override fun open() {
-            if (!access.granted) access.openAndroidSettings()
-        }
+            override val shared = SharedAccess.NOTIFICATIONS
 
-        override val shared = SharedAccess.NOTIFICATIONS
-
-        override val restricted get() = restricted()
-    }
-    return listOf(
-        CarNeed(
-            "messages", R.string.assistant_messages_need, R.string.assistant_messages_need_why,
-            switch = use({ access.assistant }) { access.forAssistant(true) },
-        ),
-        CarNeed("callers", R.string.call_need, R.string.call_need_why, switch = use({ access.calls }) { access.showCalls(true) }),
+            override val restricted get() = restricted()
+        },
     )
 }
 

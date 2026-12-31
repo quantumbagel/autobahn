@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.banners.BannerTarget
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -148,7 +147,7 @@ internal fun workspaceFrame(
     val talkEnabled by (if (car) container.assistant.enabled else container.assistant.offered).collectAsState()
     DisposableEffect(ws) { onDispose { ws.reset() } }
     LaunchedEffect(talking, ui.sheetFor(car) != null) { if (talking || ui.sheetFor(car) != null) ws.center = false }
-    LaunchedEffect(profiles) { homeBanners.applyAlerts { prefs.profile(it).alerts } }
+    LaunchedEffect(profiles) { homeBanners.mute { prefs.profile(it).muted } }
     if (!car) BackHandler(enabled = !talking && ui.sheetFor(car) == null && (ws.center || ws.bannerDetail)) { ws.back() }
     return WorkspaceFrame(ws, prefs, talkEnabled) { ws.route(it, send) }
 }
@@ -158,17 +157,17 @@ internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceF
     val ws = frame.workspace
     val failed = stringResource(if (ws.car) R.string.home_banner_not_here else R.string.home_banner_open_failed)
 
-    HomeNotificationBanner(container, restricted, ws) { banner, target ->
+    HomeNotificationBanner(container, restricted, ws) { banner ->
         val pkg = banner.packageName
         val launch = banner.open ?: return@HomeNotificationBanner
         // Said on the display that was pressed, and the notification stays in the list. On no display it is not opened at all.
         fun openOn(display: Int) {
             if (!runCatching { launch(display) }.getOrDefault(false)) container.controller.tell(failed, ws.car)
         }
-        if (target == BannerTarget.PHONE || container.windows.mode.value !is ModeState.On) {
-            // The phone is put away in the car, so nothing opens on it from there.
-            openOn(if (ws.car) Display.INVALID_DISPLAY else Display.DEFAULT_DISPLAY)
-        } else {
+        val windowsOn = container.windows.mode.value is ModeState.On
+        if (opensOnPhone(ws.car, ws.ui.value.appsOnCar, windowsOn)) openOn(Display.DEFAULT_DISPLAY)
+        else if (!windowsOn) openOn(Display.INVALID_DISPLAY)
+        else {
             // The app gets its window first, then what the notification leads to opens in that. The action is spent on one attempt.
             val label = container.apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg
             frame.send(ShellIntent.OpenApp(pkg, label))

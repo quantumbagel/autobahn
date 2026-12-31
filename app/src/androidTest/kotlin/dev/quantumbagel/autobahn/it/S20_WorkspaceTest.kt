@@ -4,10 +4,11 @@ package dev.quantumbagel.autobahn.it
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.quantumbagel.autobahn.banners.BannerDetail
+import dev.quantumbagel.autobahn.banners.BannerStamp
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.OnDisplay
@@ -61,7 +62,7 @@ class S20_WorkspaceTest {
                     }
                 }
                 Device.onMain {
-                    homeBanners.post("trip-demo", Probe.PACKAGE, true, alerts = AppAlerts.SILENT) { "Trip message" }
+                    homeBanners.post("trip-demo", Probe.PACKAGE, BannerDetail.TEXT, stamp = BannerStamp(silent = true)) { "Trip message" }
                 }
                 assertEquals(1, homeBanners.unread.value)
                 assertEquals(before, Device.home.document!!.layout)
@@ -109,7 +110,7 @@ class S20_WorkspaceTest {
                 val leading = Device.edgeRect(activity, EdgePlace.NOW)
                 assertTrue("notifications occupy the leading place", leading.contains(status.centerX(), status.centerY()))
                 Device.onMain {
-                    homeBanners.post("page-demo", Probe.PACKAGE, true, alerts = AppAlerts.SILENT) { "Session message" }
+                    homeBanners.post("page-demo", Probe.PACKAGE, BannerDetail.TEXT, stamp = BannerStamp(silent = true)) { "Session message" }
                 }
                 assertNull(homeBanners.visible.value)
                 assertEquals(1, homeBanners.unread.value)

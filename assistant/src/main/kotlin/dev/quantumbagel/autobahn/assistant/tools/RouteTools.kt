@@ -86,7 +86,7 @@ private val ROUTE = ToolGroup(
 private val ROUTE_HOLDS = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.CALENDAR)
 
 private const val UNSEEN =
-    "I can't see the map app's route. You can let Autobahn see it on your phone, in Settings, Notifications, Show the next turn."
+    "I can't see the map app's route. You can let Autobahn see it on your phone, in Settings, Apps. Notifications have to be on there, and the map app's alerts too."
 
 private fun RouteLook.Running.unclear() = "A route is running in $app, but $app doesn't tell Autobahn"
 

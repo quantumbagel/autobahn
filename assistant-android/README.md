@@ -254,8 +254,7 @@ checks the hours itself too. Answer:
 ## What each setting and permission enables
 
 [Privacy and security](../docs/PRIVACY_AND_SECURITY.md#over-the-internet) says what each one sends, and to whom. With the assistant off there is no
-session, HTTP port, recognizer, speech engine, media connection or accessibility listener; only **Test connection** and the list of installed
-apps on the **Apps** page still do something.
+session, HTTP port, recognizer, speech engine, media connection or accessibility listener; only **Test connection** still does something.
 
 | Step | How | What it enables |
 | --- | --- | --- |
@@ -273,7 +272,7 @@ Register a `CarNeed` and it is on the page: in `ownNeeds` (`settings/CarNeeds.kt
 permissions, an `AndroidSwitch`, or both. Features with the same `SharedAccess` share a card. Don't ask for a permission because of something
 done in the car.
 
-**Apps** has the per-app switches for control and screen sharing, both off by default; turning on control turns on both.
+The per-app switches for control and screen sharing are on the app's own page among the host's settings (`SettingsIntent.SetGrant`), both off by default; turning on control turns on both.
 **When to ask** (`settings/AskingSettings.kt`) has eleven topics, each a switch or a few choices ([rules](../assistant/README.md#when-to-ask)); a choice that can't be read
 asks. **Privacy** (`settings/SharingSettings.kt`) has a switch for each kind of data a tool can bring in
 ([rules](../assistant/README.md#what-stays-on-the-phone)), and the recordings. A new kind of a built-in tool goes into

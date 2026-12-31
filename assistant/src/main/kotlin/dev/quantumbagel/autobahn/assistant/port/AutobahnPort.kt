@@ -23,10 +23,9 @@ enum class OwnPage(val where: String, val also: String? = null) {
     APPEARANCE("Settings, Appearance"),
     DASHBOARD("Settings, Dashboard"),
     LAYOUTS("Settings, Dashboard, Layouts"),
-    APPS("Settings, Apps"),
+    APPS("Settings, Apps", "notifications, one app's alerts and text size, which apps the assistant may use"),
     APP_WINDOWS("Settings, Apps, App windows"),
     CAR_DISPLAY("Settings, Car display"),
-    NOTIFICATIONS("Settings, Notifications"),
     AUTOMATIONS("Settings, Automations"),
     HEALTH("Settings, Health"),
     PRIVACY("Settings, Privacy & security"),
@@ -35,14 +34,10 @@ enum class OwnPage(val where: String, val also: String? = null) {
     WHEN_TO_ASK("Settings, Assistant, When to ask"),
     PRIVATE_DATA("Settings, Assistant, Privacy", "the assistant's privacy, what the provider gets"),
     RECORDINGS("Settings, Assistant, Privacy, Record what happens", "record what happens, recordings of the assistant"),
-    APP_PERMISSIONS("Settings, Assistant, Apps", "the assistant's apps"),
     READY_FOR_THE_CAR("Settings, Assistant, Ready for the car", "assisted control, using apps for you, media access"),
     SEARCH("Settings, Assistant, Search"),
     WHAT_CAN_I_SAY("Settings, Assistant, What can I say?"),
 }
-
-/** What a display shows of an app's notifications. */
-enum class AlertChoice { SHOW, SILENT, MUTE }
 
 /** How the connection and the phone are, each a sentence of Autobahn's own without a name or a technical word. */
 data class OwnStatus(
@@ -65,9 +60,10 @@ interface AutobahnPort {
     /** Returns once [settings] should have it. */
     suspend fun set(setting: OwnSetting, value: String)
 
-    suspend fun alerts(packageName: String): AlertChoice
+    /** Nothing of this app shows: no message, no call, no next turn. */
+    suspend fun muted(packageName: String): Boolean
 
-    suspend fun setAlerts(packageName: String, choice: AlertChoice)
+    suspend fun mute(packageName: String, on: Boolean)
 
     /** Only calls come up until the car is gone, or without one until it is taken back. The rest waits in the list. */
     val onlyCalls: Boolean

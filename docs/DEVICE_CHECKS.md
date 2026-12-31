@@ -33,8 +33,8 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 ### 2. The settings (10 minutes)
 
 1. Settings → Assistant → **Privacy** → **Record what happens**: turn it on for the rest of the hour. The main page says so.
-2. **Ready for the car.** What's missing comes first. On the card for music, your route and messages, uncheck messages, allow the rest and come back: only music and the route are on. Music has no box, because it comes with any of them. What is allowed is one line at the end.
-3. **Apps.** While Android doesn't let it use apps, a row leads to Ready for the car. Settings → Setup says that not everything is allowed yet, and leads there too. Allow it, then turn it off in Android's accessibility settings: the row is back.
+2. **Ready for the car.** What's missing comes first. On the card for notifications and music, uncheck notifications, allow the rest and come back: only music is on. Then allow notifications, too. What is allowed is one line at the end.
+3. **Settings → Apps.** Read the sentence above the button for notifications: is it clear what you say yes to? Allow it, and choose how much a message shows. Open an app, make its text larger and look at its window. Let the assistant use it: while Android doesn't allow that, a row leads to Setup.
 4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again. Open **Changing automations** and choose each of the three: the line on top of the page says "Custom", and with **Only for what matters** it goes back to that.
 5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now, the last one at its place on it.
 6. Set the largest letters in Android and look at the setup, these four pages and Talk once more. Is anything cut off?
@@ -289,8 +289,8 @@ screenshots or text.
 4. **Session cleanup.** Pause Home, lock, change user, disconnect and restart the process, one at a time. No old history or action
    should come back. Then lock the device or turn off notification access during a touch, a switch and a pending
    notification. Nothing should open late.
-5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, turn on **Show notifications in Autobahn**;
-   in Android's Notification access settings, allow **Autobahn notifications**. In the probe, tap **Post test message in 8
+5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, press **Allow in Android** in Settings → Apps;
+   in the list that opens, allow **Autobahn notifications**, and then choose **All of it**. In the probe, tap **Post test message in 8
    seconds**, return to Home, and open the notification within 60 s. The marker must say **Thread 42** and the display
    number of the intended window, or 0 for the phone. Repeat with the probe already on screen, in another set and
    closed. Then dismiss, repost, mute, turn off access and lock while it starts. Put the permissions and layout back
@@ -379,8 +379,8 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 
 ### Screens and settings
 
-1. **Ready for the car,** with a copy installed from a file and no permission given: a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one for music,
-   your route and messages. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
+1. **Ready for the car,** with a copy installed from a file and no permission given: a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one for notifications
+   and music. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
 2. **Privacy.** The service's name is right, also for a server of your own. With a Google address the note about the free tier is there, and in the setup too. Turn **Places and route** off and ask for a café: the card shows, the
    answer is read out, and "take me to the second one" goes there.
 3. **Every card on the phone,** and each assistant page on a phone on its side.
@@ -396,7 +396,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 
 ### Route, places, weather and parking
 
-1. **Map apps.** With Show the next turn on, try Google Maps, then Waze, OsmAnd and Organic Maps. Write down each app's notification in words of your own: its three lines and its buttons' labels, also in another language.
+1. **Map apps.** With notifications on, try Google Maps, then Waze, OsmAnd and Organic Maps. Write down each app's notification in words of your own: its three lines and its buttons' labels, also in another language.
    - "What's my next turn?", "When do we arrive?" and "How far is it?" match the map.
    - "Add a stop at" and a place you found: the reply names the stop and the destination, and Google Maps guides to the stop first, without a press.
    - Start a route by hand in the map app, then ask for a stop. It must ask where the route ends, and the route must go on meanwhile.

@@ -3,23 +3,17 @@ package dev.quantumbagel.autobahn.banners
 
 import android.app.Notification
 import android.app.NotificationManager
+import dev.quantumbagel.autobahn.assistant.prompt.LoginCodes
 
-/** What a display may show of a notification, least first. */
+/** How much of a message is shown, least first: only the app, who wrote, or all of it. The person's one choice, for phone and car. */
 internal enum class BannerDetail { APP, SENDER, TEXT }
-
-/** The person's choice for the car display; [SAME] follows the phone's. */
-internal enum class CarBanners(val detail: BannerDetail?) {
-    SAME(null), APP(BannerDetail.APP), SENDER(BannerDetail.SENDER), TEXT(BannerDetail.TEXT);
-
-    val names: Boolean get() = this == SENDER || this == TEXT
-}
 
 /** What may be done with notifications now. */
 internal enum class BannerReach {
     /** Nothing is kept: access is off or gone, or the phone is locked with no car display to show alerts on. */
     NONE,
 
-    /** The phone is locked during a car session: the car display says that something arrived, and from which app. */
+    /** The phone is locked in a car it wasn't allowed for: the car display says that something arrived, and from which app. */
     LOCKED,
     OPEN,
 }
@@ -73,12 +67,6 @@ internal object BannerPolicy {
         else -> BannerReach.NONE
     }
 
-    /** What the car display may show. A private notification still needs its own consent, whatever was chosen. */
-    fun onCar(choice: CarBanners, visibility: Int, previews: Boolean, includePrivate: Boolean): BannerDetail {
-        val wanted = choice.detail ?: if (previews) BannerDetail.TEXT else BannerDetail.APP
-        return if (allowsPreview(visibility, true, includePrivate)) wanted else BannerDetail.APP
-    }
-
     fun accepts(
         own: Boolean,
         sameUser: Boolean,
@@ -95,7 +83,7 @@ internal object BannerPolicy {
         if (category == Notification.CATEGORY_ALARM) {
             if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
         } else if (!clearable || flags and SKIP_FLAGS != 0) return false
-        // PRIVATE needs separate consent for text. SECRET must not appear at all.
+        // Most messages are PRIVATE, and how much of one is shown is the person's choice. SECRET must not appear at all.
         if (visibility != Notification.VISIBILITY_PUBLIC && visibility != Notification.VISIBILITY_PRIVATE) return false
         return when (category) {
             Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_SOCIAL,
@@ -124,9 +112,12 @@ internal object BannerPolicy {
     fun silent(group: String?, alertBehavior: Int): Boolean =
         group == "silent" && alertBehavior != Notification.GROUP_ALERT_ALL
 
-    fun allowsPreview(visibility: Int, optedIn: Boolean, includePrivate: Boolean = false): Boolean =
-        optedIn && (visibility == Notification.VISIBILITY_PUBLIC ||
-                (visibility == Notification.VISIBILITY_PRIVATE && includePrivate))
+    /**
+     * [text] with [hidden] in place of a login code: passengers see and hear it, however much the person lets it show. [around] is all that
+     * came with a message, because a title can say what the number under it is. A heading has none: a sender can be a number, too.
+     */
+    fun withoutCode(text: CharSequence?, hidden: String, around: String? = null): CharSequence? =
+        text?.toString()?.let { LoginCodes.hide(it, around ?: it, alone = around != null).replace(LoginCodes.HIDDEN, hidden) }
 
     /** Keep the sender or subject and the first useful body, without repeating the same title twice. */
     fun summary(title: CharSequence?, vararg bodies: CharSequence?): String? {

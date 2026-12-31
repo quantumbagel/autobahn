@@ -94,7 +94,7 @@ internal fun animationsOn(): Boolean = ValueAnimator.areAnimatorsEnabled()
 internal data class EdgeHost(
     /** Ends a simulated session, which `CarProjection` does not own; null hides Exit for one. */
     val stopSimulated: (() -> Unit)? = null,
-    /** Opens Settings, Notifications. Used on the phone only; null leaves the sentence that says where it is. */
+    /** Opens Settings, Apps. Used on the phone only; null leaves the sentence that says where it is. */
     val openNotifications: (() -> Unit)? = null,
 )
 

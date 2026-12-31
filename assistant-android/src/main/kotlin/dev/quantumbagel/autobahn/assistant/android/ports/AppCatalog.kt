@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.net.toUri
-import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.AppCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppKind
@@ -43,15 +42,13 @@ fun interface MediaAcceptance {
     fun accepted(packageName: String): Boolean?
 }
 
-/** Everything the settings screen shows about one app. */
+/** What Autobahn can do with one app. */
 data class AppCapabilities(
     val packageName: String,
     val label: String,
     val hostingModes: Set<HostingMode>,
     val mediaBrowsable: Boolean,
     val control: ControlAvailability,
-    val controlGranted: Boolean,
-    val shareGranted: Boolean,
     val kind: AppKind? = null,
 ) {
     fun toInstalledApp(): InstalledApp = InstalledApp(
@@ -80,7 +77,6 @@ class AndroidAppCatalog(
     private val displayMode: () -> DisplayMode,
     private val acceptance: MediaAcceptance,
     private val control: () -> AppControlPort,
-    private val grant: (String, Grant) -> Boolean,
     private val ownPackage: String,
     private val clock: Clock,
     private val cacheMs: Long = 30_000,
@@ -112,7 +108,7 @@ class AndroidAppCatalog(
         }
         return AppCapabilities(
             e.packageName, e.label, modes, e.mediaBrowserService && acceptance.accepted(e.packageName) == true,
-            control().availability(e.packageName), grant(e.packageName, Grant.CONTROL), grant(e.packageName, Grant.SHARE_SCREEN), e.kind,
+            control().availability(e.packageName), e.kind,
         )
     }
 

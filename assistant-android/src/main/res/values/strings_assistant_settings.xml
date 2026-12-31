@@ -12,7 +12,6 @@
     <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
     <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
     <string name="assistant_ui_search_needs_setup">needs setup</string>
-    <string name="assistant_ui_access_waiting">Android doesn’t let it use apps yet</string>
     <plurals name="assistant_ui_memory_summary">
         <item quantity="one">%1$d thing remembered</item>
         <item quantity="other">%1$d things remembered</item>
@@ -60,14 +59,6 @@
     <string name="assistant_ui_search_cost_openrouter">OpenRouter takes $7 for 1,000 searches, and the usual price for the text it reads. (December 2026)</string>
     <string name="assistant_ui_search_cost_tavily">Tavily gives you 1,000 searches a month for free, without a credit card. (December 2026)</string>
     <string name="assistant_ui_search_kept_key">Unused key: %1$s</string>
-
-    <!-- Apps -->
-    <string name="assistant_ui_apps_find">Find an app</string>
-    <string name="assistant_ui_apps_no_match">No matching apps.</string>
-    <string name="assistant_ui_apps_control">Allowed, but its screen isn’t shared</string>
-    <string name="assistant_ui_apps_share">Only its screen is shared</string>
-    <string name="assistant_ui_apps_both">Allowed</string>
-
 
     <!-- Memory -->
     <string name="assistant_ui_memory_sent">Your provider gets everything remembered here with each request.</string>

@@ -6,20 +6,19 @@ import kotlinx.coroutines.flow.first
 
 /**
  * The settings pages. A top-level destination ([parent] null) is one row of the settings list; a sub-page opens from
- * its [parent]'s page. The app profile editor sits one level deeper so Back returns to the filtered app list.
+ * its [parent]'s page.
  */
 enum class SettingsPage {
     SETUP,
-    APPEARANCE, DASHBOARD, RAIL_POSITION, LAYOUTS, APPS, APP_WINDOWS, APP_PROFILES, APP_PROFILE_EDITOR,
-    CAR_SCREEN, ASSISTANT, DAY, NOTIFICATIONS, AUTOMATIONS, AUTOMATION_EDITOR,
+    APPEARANCE, DASHBOARD, RAIL_POSITION, LAYOUTS, APPS, APP_WINDOWS, APP,
+    CAR_SCREEN, ASSISTANT, DAY, AUTOMATIONS, AUTOMATION_EDITOR,
     PRIVACY, HEALTH, PREVIEW, DEVELOPER, ABOUT, LICENSES, LICENSE;
 
     /** The page this one opens from, or null for a row of the settings list. */
     val parent: SettingsPage?
         get() = when (this) {
             RAIL_POSITION, LAYOUTS -> DASHBOARD
-            APP_WINDOWS, APP_PROFILES -> APPS
-            APP_PROFILE_EDITOR -> APP_PROFILES
+            APP_WINDOWS, APP -> APPS
             AUTOMATION_EDITOR -> AUTOMATIONS
             PREVIEW, DEVELOPER -> HEALTH
             LICENSES -> ABOUT
@@ -32,14 +31,12 @@ enum class SettingsPage {
         get() = when (destination) {
             SETUP -> SettingsSection.SETUP
             APPEARANCE, DASHBOARD, APPS -> SettingsSection.DASHBOARD
-            CAR_SCREEN, ASSISTANT, DAY, NOTIFICATIONS, AUTOMATIONS -> SettingsSection.CAR
+            CAR_SCREEN, ASSISTANT, DAY, AUTOMATIONS -> SettingsSection.CAR
             else -> SettingsSection.SYSTEM
         }
 
     /** The row of the settings list this page belongs to (itself for a top-level page). */
     val destination: SettingsPage get() = parent?.destination ?: this
-
-    internal val isAppProfilePage: Boolean get() = this == APP_PROFILES || this == APP_PROFILE_EDITOR
 
     companion object {
         /** The top-level destinations, in the order the list shows them. */
@@ -138,13 +135,11 @@ class Navigator(private val prefs: AppPrefs) {
         Route.Starting, Route.Home -> null
         Route.Choose -> if (again) Route.Settings(SettingsPage.SETUP) else null
         Route.CarSetup -> Route.Choose
-        // App profiles are opened from Apps even when the surrounding settings came from setup.
-        is Route.SetupPage -> if (route.page.isAppProfilePage) {
-            route.copy(page = checkNotNull(route.page.parent))
-        } else route.from
+        // An app's page is opened from Apps even when the surrounding settings came from setup.
+        is Route.SetupPage -> if (route.page == SettingsPage.APP) route.copy(page = SettingsPage.APPS) else route.from
         // Back to the first-launch question if settings opened before anything was chosen.
         is Route.Settings -> when {
-            route.page?.isAppProfilePage == true -> Route.Settings(route.page.parent)
+            route.page == SettingsPage.APP -> Route.Settings(SettingsPage.APPS)
             prefs.startChoice == null -> Route.Choose
             route.page == null -> Route.Home
             route.page.parent != null -> Route.Settings(route.page.parent)

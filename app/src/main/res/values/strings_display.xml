@@ -8,31 +8,4 @@
     <string name="display_bars_hidden">Hidden</string>
     <string name="display_bars_one_hidden">One hidden</string>
     <string name="display_bars_shown">Shown</string>
-
-    <string name="display_app_profiles">App defaults</string>
-    <string name="display_profiles_detail">How each app shows alerts and fits its window</string>
-    <string name="display_profiles_park">Park before changing app defaults.</string>
-    <string name="display_loading_apps">Looking for apps…</string>
-    <string name="display_no_apps">No apps found.</string>
-
-    <string name="display_window_options">Window options</string>
-    <string name="display_profile_limits">For an app that doesn\'t suit its window. Not every app follows these.</string>
-    <string name="display_alerts">Alerts</string>
-    <string name="display_banner">Shown</string>
-    <string name="display_silent">Silent</string>
-    <string name="display_muted">Muted</string>
-
-    <string name="display_orientation">Window shape</string>
-    <string name="display_auto">Auto</string>
-    <string name="display_portrait">Portrait</string>
-    <string name="display_landscape">Landscape</string>
-    <string name="display_rate">Frame rate (fps)</string>
-    <string name="display_rate_detail">A hint. The app or the display may use another rate.</string>
-    <string name="display_density">Text and control size (dpi)</string>
-    <string name="display_density_detail">Higher is larger, on this device and in the car. Auto suits each display.</string>
-    <string name="display_reset_profile">Reset to defaults</string>
-
-    <!-- What an app's row in App defaults says was changed. -->
-    <string name="display_changed_rate">%1$d fps</string>
-    <string name="display_changed_density">%1$d dpi</string>
 </resources>

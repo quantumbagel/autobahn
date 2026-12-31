@@ -89,7 +89,7 @@ class DriveTest {
         val unclear = r.ask("when will we get there?")
         assertTrue(unclear.reply, unclear.reply.startsWith("A route is running in Waymark Maps, but Waymark Maps doesn't tell Autobahn when you arrive."))
         r.route.look = RouteLook.Unseen
-        assertTrue(r.ask("next turn").reply.contains("Show the next turn"))
+        assertTrue(r.ask("next turn").reply.contains("in Settings, Apps."))
 
         r.savedPlaces.kept += listOf("Home", "Work", "Gym", "School", "Riverside", "Harbor Cafe", "Library").map { SavedPlace(it) }
         val places = r.ask("What places have I saved?")
