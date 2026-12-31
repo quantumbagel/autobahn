@@ -234,6 +234,7 @@ When steps in an app worked, `WayBook` keeps them, and the next request of the s
 
 - **Nothing private can be in it.** `WayWords` knows a fixed list of words. If a word of the sentence or of a step is neither on it nor a gap, nothing is learned. The same is checked when the file is read.
 - **Learned** when the model did it with one call, all steps worked, and none asked, or wrote anywhere but in a search or an address bar (`ToolResult.way`). A question the user turned off counts as asked. Places in pictures and ids of controls are never kept.
+  Nor is a way that began at something only the open page had, such as a result: it has to begin with `play`, a search, an address or a button that is everywhere ("Library").
 - **Taken** when the user names the app, its version is the same and all of the sentence is understood. A "but", a second request or "the last one" is for the model. A way that only plays something is good for every way to say that, in seven languages.
 - **The calls are ordinary ones,** with every check, and stand in the history as the model's would. If a step doesn't fit, the way is forgotten and the model goes on from the screen that is there.
 

@@ -110,7 +110,7 @@ internal object WayWords {
      */
     fun learn(words: String, label: String, steps: List<String>, then: String?): Learned? {
         val said = read(words)
-        if (said.size > MOST_WORDS) return null
+        if (said.size > MOST_WORDS || !beginsAnywhere(steps)) return null
         val app = span(said, label) ?: return null
         val parts = ArrayList<Part>()
         /** [text] as a gap, or as it is where only known words are in it. */
@@ -145,6 +145,16 @@ internal object WayWords {
         }
         fun named(text: String) = names.entries.fold(text) { t, (at, name) -> t.replace("<$at>", name) }
         return Learned(out.joinToString(" "), made.map(::named), goal?.let(::named))
+    }
+
+    /**
+     * Whether the first of [steps] is there wherever the app is. A result or an episode is only on the page that happened to be open, and what is called the
+     * same on another page can be something else.
+     */
+    private fun beginsAnywhere(steps: List<String>): Boolean = when (val first = steps.firstOrNull()?.let(AppStep::of)) {
+        is AppStep.Play, is AppStep.Type -> true
+        is AppStep.Tap -> read(first.name.said).let { w -> w.isNotEmpty() && w.all { it.plain in EVERYWHERE } }
+        else -> false
     }
 
     class Learned(val said: String, val steps: List<String>, val then: String?)
@@ -197,7 +207,8 @@ internal object WayWords {
             // "The Office" is a title, and "the library" is a button called Library.
             val gaps = found.mapValues { (name, value) -> if (steps.any { name in it && (it.startsWith("play ") || it.startsWith("type ")) }) value else bare(value) }
             if (gaps.any { (name, value) -> !fits(name, value, steps) }) continue
-            return steps.map { put(it, gaps) } to way.then?.let { put(it, gaps) }
+            val filled = steps.map { put(it, gaps) }
+            if (beginsAnywhere(filled)) return filled to way.then?.let { put(it, gaps) }
         }
         return null
     }

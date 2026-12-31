@@ -6,6 +6,8 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
@@ -117,6 +119,23 @@ class KnownWaysTest {
         val before = asked
         r.ask("open my mail in Surfer Browser", say("Which site is that?"))
         assertEquals("that is no address", before + 1, asked)
+    }
+
+    /** On the results page "Skylark" is the series. On the home page the card to go on with another episode is called that too. */
+    @Test
+    fun aWayThatBeganWhereTheAppHappenedToBeIsNotKept() = runTest {
+        val r = apps("reelhouse")
+        val ui = r.control.ui("com.example.reelhouse")!!
+        for (words in listOf("play Skylark season 2 episode 2 in Reelhouse", "open Skylark season 2 episode 2 in Reelhouse")) {
+            ui.screen = "results"
+            r.media.app("com.example.reelhouse")!!.playback = PlaybackState(PlaybackStatus.STOPPED)
+            r.ask(words, use("Reelhouse", "tap Skylark", "tap Season 2", "tap Episode 2", then = "plays"), say("ok"))
+            assertEquals("S2:E2 - Watch It Go, Skylark", r.plays())
+            assertEquals(words, emptyList<Any>(), ways())
+        }
+        ui.screen = "home"
+        r.ask("open Skylark in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark"), say("ok"))
+        assertEquals("from its search on it is the same everywhere", listOf("tap search", "type \"{1}\"", "tap {1}"), ways().single().second.map { it.replace("Search", "search") })
     }
 
     @Test
