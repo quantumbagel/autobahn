@@ -29,8 +29,10 @@
     <!-- Importing. -->
     <string name="certificate_import">Import certificate</string>
     <string name="certificate_import_another">Replace certificate</string>
-    <string name="certificate_way_p12">A .p12 or .pfx file with its password</string>
-    <string name="certificate_way_pem">Separate certificate and key files (PEM)</string>
+    <string name="certificate_way_p12">One file and its password</string>
+    <string name="certificate_way_pem">Two files</string>
+    <string name="certificate_way_p12_detail">.p12 or .pfx</string>
+    <string name="certificate_way_pem_detail">Certificate and key, PEM</string>
     <string name="certificate_file_chosen">File chosen</string>
     <string name="certificate_file_certificate">Certificate file</string>
     <string name="certificate_file_key">Key file</string>

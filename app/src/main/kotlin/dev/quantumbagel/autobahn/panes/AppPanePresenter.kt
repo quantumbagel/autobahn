@@ -36,9 +36,6 @@ enum class AppPaneShow {
     /** A static, labelled placeholder: the app runs on the other host (the car screen) and this one never showed it. */
     ELSEWHERE,
 
-    /** A static, labelled placeholder in the scaled settings preview: never a second live copy of the app. */
-    PREVIEW,
-
     /** A static placeholder for the moment before `:core`'s pane runtime has an attempt for the pane. */
     STARTING,
 }
@@ -76,13 +73,11 @@ object AppPanePresenter {
         packageName: String,
         label: String,
         ctx: AppPaneContext,
-        interactive: Boolean,
         boundHere: Boolean = false,
     ): AppPaneRender {
         val slot = ctx.slots[pane]
         val liveHere = ctx.liveHere && pane !in ctx.elsewhere
         val show = when {
-            !interactive -> AppPaneShow.PREVIEW
             !liveHere && !boundHere -> AppPaneShow.ELSEWHERE
             slot == null -> AppPaneShow.STARTING
             !ctx.modeOn -> AppPaneShow.OFF
@@ -97,7 +92,7 @@ object AppPanePresenter {
             generation = slot?.generation ?: 0,
             offerOpenOnPhone = show == AppPaneShow.OFF && ctx.onPhone,
             covered = slot?.covered?.takeIf { show == AppPaneShow.LIVE },
-            elsewhereLabel = ctx.elsewhereLabel.takeIf { ctx.onPhone && !liveHere && interactive },
+            elsewhereLabel = ctx.elsewhereLabel.takeIf { ctx.onPhone && !liveHere },
             failed = slot?.state == PaneState.FAILED,
             failure = slot?.failure,
             reason = slot?.reason,

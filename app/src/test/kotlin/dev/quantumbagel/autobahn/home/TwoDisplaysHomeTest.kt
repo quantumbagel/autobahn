@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.store.CarScreenStores
@@ -64,7 +63,7 @@ class TwoDisplaysHomeTest {
     }
 
     private fun HomeUiState.show(pane: PaneId, onPhone: Boolean): AppPaneShow =
-        AppPanePresenter.render(pane, "x", "X", appContext(onPhone), interactive = true).show
+        AppPanePresenter.render(pane, "x", "X", appContext(onPhone)).show
 
     @Test
     fun connectingAndDisconnectingLeavesThePhoneAsItWas() = runTest {

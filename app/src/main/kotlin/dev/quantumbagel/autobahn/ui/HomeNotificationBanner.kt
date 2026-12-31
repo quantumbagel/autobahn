@@ -460,7 +460,7 @@ private fun BannerRow(
                         Text(age, Modifier.padding(end = Dash.space2), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
                     }
                     Text(
-                        bannerText(item, who = null), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
+                        listText(item), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -493,6 +493,13 @@ internal fun bannerApp(pkg: String): BannerApp = key(pkg) {
         }
     }
     app
+}
+
+/** Under the name of who wrote it, which the text begins with everywhere else. */
+@Composable
+private fun listText(item: HomeBanner): String {
+    val text = bannerText(item, who = null)
+    return item.sender?.let { text.removePrefix("$it:").trim() }?.ifEmpty { null } ?: text
 }
 
 /** The message or [who] wrote, as far as it may be shown, otherwise only what kind of notification it is. */

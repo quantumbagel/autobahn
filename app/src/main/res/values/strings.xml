@@ -132,6 +132,8 @@
     <string name="desk_only">Only %1$s</string>
     <string name="desk_without">Without %1$s</string>
     <string name="desk_more">More %1$s</string>
+    <!-- The larger one, where two sizes give %1$s more room than the other window. -->
+    <string name="desk_mostly">Mostly %1$s</string>
     <string name="desk_less">Less %1$s</string>
     <string name="desk_even">Even</string>
     <string name="desk_here">On screen</string>

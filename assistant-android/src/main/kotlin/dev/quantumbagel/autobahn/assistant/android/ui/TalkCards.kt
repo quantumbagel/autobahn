@@ -471,7 +471,9 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
 }
 
 /** "Call Anna, mobile." is said with "Yes or no?" behind it. Above two buttons it is the question itself. What has more sentences stays as it is. */
-internal fun asked(what: String): String = if (what.endsWith('.') && ". " !in what) what.dropLast(1) + "?" else what
+internal fun asked(what: String): String = if (what.endsWith('.') && SENTENCE_END !in what) what.dropLast(1) + "?" else what
+
+private val SENTENCE_END = Regex("[.?!] ")
 
 /** No, Change where there is a message, and the affirmative answer, which sends [text]. [type]: Change on the phone. */
 @Composable

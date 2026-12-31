@@ -49,9 +49,11 @@ import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.arrange.Line
+import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlin.math.abs
@@ -60,10 +62,15 @@ import kotlin.math.ceil
 /** One place a line can stand, drawn as what you will have. [on]: it stands there now. */
 internal class SizeChoice(val word: String, val next: Standing, val windows: List<RectDp>, val on: Boolean)
 
-internal fun sizeChoices(rules: Arranger, standing: Standing, line: Line, words: (dev.quantumbagel.autobahn.core.arrange.Outcome) -> String, swap: String): List<SizeChoice> =
-    rules.rests(standing, line).map {
-        SizeChoice(words(it.outcome), it.next, rules.places(it.next).values.toList(), abs(it.at - line.at) < 1)
+internal fun sizeChoices(rules: Arranger, standing: Standing, line: Line, words: (outcome: Outcome, mostly: Boolean) -> String, swap: String): List<SizeChoice> {
+    val rests = rules.rests(standing, line).map { it to rules.places(it.next) }
+    fun room(outcome: Outcome.More, places: Map<PaneId, RectDp>) = outcome.of.sumOf { id -> places[id]?.let { it.width * it.height } ?: 0.0 }
+    return rests.map { (rest, places) ->
+        val outcome = rest.outcome
+        val mostly = outcome is Outcome.More && rests.any { (other, there) -> other.outcome == outcome && room(outcome, there) < room(outcome, places) }
+        SizeChoice(words(outcome, mostly), rest.next, places.values.toList(), abs(rest.at - line.at) < 1)
     } + listOfNotNull(line.ref?.let { rules.traded(standing, line) }?.takeIf(rules::fits)?.let { SizeChoice(swap, it, rules.places(it).values.toList(), false) })
+}
 
 /** Rows and columns with the largest drawings that still leave a finger's room and two lines of words. */
 private class Grid(val columns: Int, val cellWidth: Double, val cellHeight: Double, val scale: Double, val rows: Int)

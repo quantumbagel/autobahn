@@ -126,7 +126,7 @@ internal fun EdgeState.undoPlace(): EdgePlace = if (turn == null) EdgePlace.TURN
 
 @Composable
 internal fun DeskEdge(
-    edge: EdgeState, bounds: RectDp, vertical: Boolean, images: DashboardImages, enabled: Boolean, onPress: (EdgePlace) -> Unit, onUndo: () -> Unit,
+    edge: EdgeState, bounds: RectDp, vertical: Boolean, images: DashboardImages, onPress: (EdgePlace) -> Unit, onUndo: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Box(Modifier.layoutId(bounds).background(palette.background.toColor()))
@@ -134,12 +134,12 @@ internal fun DeskEdge(
     val undoAt = edge.undoPlace()
     for ((place, at) in places) {
         if (!edge.has(place) || (edge.undo && place == undoAt)) continue
-        Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, home = place == EdgePlace.APPS, pulls = edge.pulls(place) && !edge.open) { ink ->
+        Cell(at, place, vertical, label(edge, place), enabled = true, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, home = place == EdgePlace.APPS, pulls = edge.pulls(place) && !edge.open) { ink ->
             Said(edge, place, at, vertical, images, ink)
         }
     }
     val shown by animateFloatAsState(if (edge.undo) 1f else 0f, tween(180), label = "undo")
-    if (shown > 0.01f) Cell(places.getValue(undoAt), null, vertical, stringResource(R.string.action_undo), enabled && edge.undo, open = true, onUndo, shown) { ink ->
+    if (shown > 0.01f) Cell(places.getValue(undoAt), null, vertical, stringResource(R.string.action_undo), edge.undo, open = true, onUndo, shown) { ink ->
         Glyph(R.drawable.ic_undo, ink, grown(if (vertical) 26f else 22f))
     }
 }

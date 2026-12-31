@@ -325,7 +325,7 @@ private fun ImportChoices(
     val action = stringResource(if (replacing) R.string.car_identity_replace else R.string.car_identity_import)
     ListRow(
         title = stringResource(R.string.certificate_way_p12),
-        detail = if (way == ImportWay.PKCS12 && pkcs12Chosen) stringResource(R.string.certificate_file_chosen) else null,
+        detail = stringResource(if (way == ImportWay.PKCS12 && pkcs12Chosen) R.string.certificate_file_chosen else R.string.certificate_way_p12_detail),
         icon = R.drawable.ic_key,
         selected = way == ImportWay.PKCS12 && pkcs12Chosen,
         onClick = onPkcs12,
@@ -343,6 +343,7 @@ private fun ImportChoices(
     }
     ListRow(
         title = stringResource(R.string.certificate_way_pem),
+        detail = stringResource(R.string.certificate_way_pem_detail),
         icon = R.drawable.ic_key,
         selected = way == ImportWay.PEM,
         onClick = onPem,

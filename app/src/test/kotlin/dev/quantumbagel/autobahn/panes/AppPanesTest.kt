@@ -16,7 +16,6 @@ import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
-import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
@@ -125,7 +124,7 @@ class AppPanesTest {
         runCurrent()
         assertEquals(PaneState.FAILED, f.slot().state)
         val says = WindowCovers.of(
-            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), true, boundHere = true),
+            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), boundHere = true),
             WindowSituation(ModeState.On("test", emptySet())),
         )!!
         assertEquals(listOf(R.string.window_failed, CoverAction.TRY_AGAIN), listOf(says.message, says.action))
@@ -241,7 +240,7 @@ class AppPanesTest {
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
         val render =
-            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), true)
+            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true))
         assertEquals(f.slot().number, render.number)
         assertEquals(AppPaneShow.LIVE, render.show)
     }
@@ -251,8 +250,7 @@ class AppPanesTest {
     @Test
     fun howAnAppPaneIsDrawnInEachHostAndMode() {
         val slots = mapOf(clock to fakeSlot())
-        fun show(ctx: AppPaneContext, interactive: Boolean = true) =
-            AppPanePresenter.render(clock, music.packageName, "Music", ctx, interactive)
+        fun show(ctx: AppPaneContext) = AppPanePresenter.render(clock, music.packageName, "Music", ctx)
 
         val phone = AppPaneContext(slots, modeOn = true, liveHere = true, onPhone = true)
         assertEquals(AppPaneShow.LIVE, show(phone).show)
@@ -264,9 +262,8 @@ class AppPanesTest {
         assertTrue(off.offerOpenOnPhone)
         assertFalse(show(phone.copy(modeOn = false, onPhone = false)).offerOpenOnPhone)
 
-        // Never two live copies: the phone says the app is on the car; the preview is static.
+        // Never two live copies: the phone says the app is on the car.
         assertEquals(AppPaneShow.ELSEWHERE, show(phone.copy(liveHere = false)).show)
-        assertEquals(AppPaneShow.PREVIEW, show(phone, interactive = false).show)
         assertEquals(AppPaneShow.STARTING, show(phone.copy(slots = emptyMap())).show)
     }
 
@@ -274,14 +271,13 @@ class AppPanesTest {
     fun retainedAndNewPhonePanesNameTheSameReceiverWithoutStealingTheApp() {
         for (destination in listOf("Simulator", "Car")) {
             val phone = AppPaneContext(mapOf(clock to fakeSlot()), modeOn = true, elsewhereLabel = destination)
-            fun render(bound: Boolean, ctx: AppPaneContext = phone, interactive: Boolean = true) =
-                AppPanePresenter.render(clock, music.packageName, "Music", ctx, interactive, boundHere = bound)
+            fun render(bound: Boolean, ctx: AppPaneContext = phone) =
+                AppPanePresenter.render(clock, music.packageName, "Music", ctx, boundHere = bound)
 
             assertEquals(AppPaneShow.LIVE, render(true).show)
             assertEquals(AppPaneShow.ELSEWHERE, render(false).show)
             assertEquals(destination, render(true).elsewhereLabel)
             assertEquals(destination, render(false).elsewhereLabel)
-            assertEquals(null, render(false, interactive = false).elsewhereLabel)
             assertEquals(null, render(true, phone.copy(liveHere = true)).elsewhereLabel)
         }
     }
@@ -358,7 +354,7 @@ class AppPanesTest {
         }
         val render = AppPanePresenter.render(
             clock, "com.example.music", "Music",
-            AppPaneContext(f.state.appPanes, modeOn = true, liveHere = true), interactive = true,
+            AppPaneContext(f.state.appPanes, modeOn = true, liveHere = true),
         )
         assertEquals(reason, render.covered)
 
@@ -428,7 +424,7 @@ class AppPanesTest {
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
         fun shows(onPhone: Boolean, bound: Boolean = false) = AppPanePresenter.render(
-            clock, music.packageName, "Music", (if (onPhone) f.state else f.onCar).appContext(onPhone), true, boundHere = bound,
+            clock, music.packageName, "Music", (if (onPhone) f.state else f.onCar).appContext(onPhone), boundHere = bound,
         ).show
 
         val generation = f.slot().generation
@@ -521,7 +517,7 @@ class AppPanesTest {
     @Test
     fun aWindowOnTheCarSaysWhatTheLockHoldsBackThere() {
         val render = AppPanePresenter.render(
-            clock, music.packageName, "Music", AppPaneContext(mapOf(clock to fakeSlot()), modeOn = true, liveHere = true), true,
+            clock, music.packageName, "Music", AppPaneContext(mapOf(clock to fakeSlot()), modeOn = true, liveHere = true),
         )
         val on = dev.quantumbagel.autobahn.windows.ModeState.On("1", emptySet())
         fun says(r: AppPaneRender, goesOn: Boolean) = WindowCovers.of(

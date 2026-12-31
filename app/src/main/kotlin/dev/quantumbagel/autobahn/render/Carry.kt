@@ -113,8 +113,8 @@ internal class Carry(
     }
 }
 
-/** In words what a change comes down to. [name] is what a window is called. */
-internal fun Outcome.words(res: Resources, name: (PaneId) -> String): String {
+/** In words what a change comes down to. [name] is what a window is called. [mostly]: a smaller size is called "More" already. */
+internal fun Outcome.words(res: Resources, mostly: Boolean = false, name: (PaneId) -> String): String {
     fun all(ids: List<PaneId>) = if (ids.size == 2) res.getString(R.string.desk_both, name(ids[0]), name(ids[1])) else ids.joinToString { name(it) }
     return when (this) {
         is Outcome.Beside -> res.getString(
@@ -131,7 +131,7 @@ internal fun Outcome.words(res: Resources, name: (PaneId) -> String): String {
         is Outcome.Swap -> res.getString(R.string.desk_swap, name(with))
         is Outcome.Only -> res.getString(R.string.desk_only, all(left))
         is Outcome.Without -> res.getString(R.string.desk_without, all(gone))
-        is Outcome.More -> res.getString(R.string.desk_more, all(of))
+        is Outcome.More -> res.getString(if (mostly) R.string.desk_mostly else R.string.desk_more, all(of))
         is Outcome.Less -> res.getString(R.string.desk_less, name(of))
         Outcome.Even -> res.getString(R.string.desk_even)
         Outcome.Here -> res.getString(R.string.desk_here)

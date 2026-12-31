@@ -89,9 +89,8 @@ private enum class Hold { SETS, PULL, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED, 
  * the button once it is a drag. A cancelled gesture changes nothing.
  */
 @Composable
-internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
+internal fun Modifier.setHands(hands: Hands): Modifier {
     val now by rememberUpdatedState(hands)
-    if (!enabled) return this
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

@@ -357,7 +357,9 @@ class PlacesSearchTool(
             else h.intervals.sortedBy { it.opensMin }.joinToString(", ") { "${units().time(it.opensMin % 1_440)} to ${units().time(it.closesMin % 1_440)}" } + if (day == null) " today" else ""
         }
         val far = away?.words?.removePrefix("about ")
-        return Row(p.name, listOfNotNull(far, p.address.ifBlank { null }, hours).joinToString(" \u00b7 "), id, siteOf(p.sourceUrl))
+        // One line in the car, so what is asked most often comes before the address.
+        val known = p.hours?.on(day ?: today.weekday()) != null
+        return Row(p.name, listOfNotNull(far, hours.takeIf { known }, p.address.ifBlank { null }, hours.takeUnless { known }).joinToString(" \u00b7 "), id, siteOf(p.sourceUrl))
     }
 
     private fun item(p: PlaceRecord, day: DayOfWeek?, away: Away?): ResultItem {

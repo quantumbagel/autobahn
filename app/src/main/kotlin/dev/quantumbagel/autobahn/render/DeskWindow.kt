@@ -5,21 +5,16 @@ import android.graphics.Rect as PixelRect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,7 +40,6 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
@@ -103,7 +97,6 @@ internal fun DeskWindow(
     environment: DashboardEnvironment,
     desk: Desk,
     send: (SurfaceIntent) -> Unit,
-    interactive: Boolean,
     parked: Boolean,
     far: Far? = null,
     /** How the app looked when it was last seen, to stand for it while it wakes. Asked while drawing. */
@@ -114,7 +107,7 @@ internal fun DeskWindow(
     val app = kind?.let { k ->
         val generation = state.apps.slots[pane.id]?.generation
         AppPanePresenter.render(
-            pane.id, k.packageName, k.label, state.apps, interactive, boundHere = generation != null && bound.value == generation,
+            pane.id, k.packageName, k.label, state.apps, boundHere = generation != null && bound.value == generation,
         ).let { if (parked) it.withoutInput() else it }
     }
     val live = app != null && (app.show == AppPaneShow.LIVE || app.show == AppPaneShow.OFF)
@@ -169,7 +162,7 @@ internal fun DeskWindow(
                 }
             }
             .then(
-                if (parked || !interactive || far != null) Modifier.clearAndSetSemantics { }.outOfReach()
+                if (parked || far != null) Modifier.clearAndSetSemantics { }.outOfReach()
                 else Modifier.semantics {
                     contentDescription = title
                     isTraversalGroup = true
@@ -187,16 +180,8 @@ internal fun DeskWindow(
         Box(Modifier.fillMaxSize().padding(pane.surface.insetIn(pane.bounds))) {
             when {
                 live -> environment.appPanes.Content(app, pane, model.profile, send)
-                pane.kind is PaneKind.Tile -> TileWindow(pane, title, interactive && !parked && far == null, send) {
+                pane.kind is PaneKind.Tile -> TileWindow(pane, title, !parked && far == null, send) {
                     environment.tile(pane.kind.tileId)?.content?.invoke(pane.id)
-                }
-
-                // A picture of the desk says which app it is, as the set view does.
-                app != null && app.show != AppPaneShow.ELSEWHERE && app.show != AppPaneShow.STARTING -> Column(
-                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                ) {
-                    AppFace(kind.packageName, environment.images, 72.dp)
-                    Text(app.label, style = MaterialTheme.typography.headlineSmall, color = palette.onSurface.toColor(), textAlign = TextAlign.Center, maxLines = 2)
                 }
 
                 app != null -> ExplainedPane(

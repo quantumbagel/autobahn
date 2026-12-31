@@ -84,8 +84,6 @@ import kotlinx.coroutines.launch
  * The apps of the last set, those the edge brings back, and the ones that guide or play stay composed out of sight, so they go on and are
  * there at once. The others sleep: Android keeps them as it keeps any app in the background, and they come back behind their last picture. Apps are laid out once,
  * when something has been decided; until then their windows are only drawn elsewhere ([Desk]).
- *
- * Not [interactive], it is a picture: nothing in it can be pressed, focused or found by an accessibility service.
  */
 @Composable
 fun DeskSurface(
@@ -94,7 +92,6 @@ fun DeskSurface(
     environment: DashboardEnvironment,
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier,
-    interactive: Boolean = true,
     edge: EdgeState = EdgeState(),
     apps: DeskApps = DeskApps(),
     car: Boolean = false,
@@ -127,11 +124,11 @@ fun DeskSurface(
     }
     val current = doc.sets.current
     val standing = standings[current]
-    val send by rememberUpdatedState(if (interactive) onIntent else { _: HomeIntent -> })
+    val send by rememberUpdatedState(onIntent)
     val palette = state.palette
     val views = remember { mutableStateMapOf<PaneId, AppPaneController>() }
     val scope = rememberCoroutineScope()
-    val still = !interactive || !state.motionAllowed || !animationsOn()
+    val still = !state.motionAllowed || !animationsOn()
     val plan = remember(model) { FarPlan(model.content, model.rail.dock) }
     val bare = doc.layout.isBare
     // The strip learns of the first window a moment later than this.
@@ -160,7 +157,7 @@ fun DeskSurface(
         val visited = strip.current != current && desk.ready && !strip.atOnce
         strip.follow(sets.map { it.id }, current, !still)
         // Home with nothing open is the apps to open.
-        strip.empty(bare && interactive, animate = !still && desk.ready)
+        strip.empty(bare, animate = !still && desk.ready)
         // Another set stands as it stood. What moves is the strip.
         desk.settle(places, animate = !still && desk.ready && !visited) { id, r -> pull?.takeIf { it.id == id }?.rect ?: model.rail.beyond(r) }
         pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
@@ -179,7 +176,7 @@ fun DeskSurface(
 
     AutobahnTheme(palette) {
         BoxWithConstraints(
-            modifier.then(if (interactive) Modifier else Modifier.clearAndSetSemantics { }.outOfReach()).background(palette.background.toColor()),
+            modifier.background(palette.background.toColor()),
             contentAlignment = Alignment.Center,
         ) {
             val byWidth = maxWidth.value / model.widthDp.toFloat()
@@ -310,7 +307,7 @@ fun DeskSurface(
                     it.leaving = true
                     if (it.line.ref == line.ref) return
                 }
-                val choices = sizeChoices(rules, from, line, { it.words(resources, ::name) }, resources.getString(R.string.desk_swap_two))
+                val choices = sizeChoices(rules, from, line, { outcome, mostly -> outcome.words(resources, mostly, ::name) }, resources.getString(R.string.desk_swap_two))
                 val target = if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT
                 asked = Asked(line, sizesAt(choices.size, places.values, plan, target), choices, doc.revision)
             }
@@ -325,7 +322,7 @@ fun DeskSurface(
                 }
             }
 
-            if (interactive && !car) BackHandler(!covered && asked?.leaving == false) { asked?.leaving = true }
+            if (!car) BackHandler(!covered && asked?.leaving == false) { asked?.leaving = true }
 
             var carry by remember(desk) { mutableStateOf<Carry?>(null) }
             // From taking an app up until its windows stand still, the set on screen is a picture too.
@@ -361,7 +358,7 @@ fun DeskSurface(
                 send(plans.arrange(doc, next, mapOf(id to app.content), key))
             }
 
-            if (interactive && !car) BackHandler(!covered && strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
+            if (!car) BackHandler(!covered && strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
             if (byKnob != null && !strip.open) SideEffect { byKnob = null }
 
             fun drop(hand: Carry, cancelled: Boolean) {
@@ -410,20 +407,20 @@ fun DeskSurface(
                     if (lifted != null && !lifted.held && !lifted.moving) SideEffect { strip.lifted = null }
                     val away = strip.away
                     val asPicture = pictured || lifted != null
-                    Desktop(Modifier.fillMaxSize().setHands(hands, interactive)) {
+                    Desktop(Modifier.fillMaxSize().setHands(hands)) {
                         // What may be wanted next goes on out of sight, at the size it had.
                         val seen = remember(desk) { mutableMapOf<PaneId, PaneModel>() }
                         // A route and what plays go on, wherever their app is.
                         val busy = listOfNotNull(edge.turn?.packageName, edge.playing?.packageName)
-                        val parked = if (interactive) remember(model, standing, busy) {
+                        val parked = remember(model, standing, busy) {
                             model.panes.forEach { seen[it.id] = it }
                             val near = doc.openPanes.filter { it.content.key in busy }.map { it.id } + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() + standing?.back?.leaves().orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
                             environment.mapper.outOfSight(doc, profile, seen).filter { it.id in near }
-                        } else emptyList()
+                        }
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
-                                    pane, model, state, environment, desk, send, interactive, parked = pane in parked, last = { pictures[pane.id] },
+                                    pane, model, state, environment, desk, send, parked = pane in parked, last = { pictures[pane.id] },
                                     far = if (away) Far(strip, plan, covered = asPicture) else null,
                                 )
                             }
@@ -440,7 +437,7 @@ fun DeskSurface(
                         desk.run?.coming?.forEach { id ->
                             if (id !in places) key(id.value, "coming") { ComingWindow(id, content[id], desk, model.content, pictures[id], environment.images) }
                         }
-                        if (standing != null && interactive && !away) {
+                        if (standing != null && !away) {
                             val target = if (car) Dash.CAR_TARGET else LINE_TARGET
                             rules.lines(standing).forEach { line ->
                                 key(line.ref ?: "edge") {
@@ -471,64 +468,62 @@ fun DeskSurface(
                             }
                             Box(Modifier.layoutId(model.content).pointerInput(Unit) { detectTapGestures { see(false) } })
                         }
-                        if (interactive) {
-                            // It takes many frames' time to make, so it is made once, while nothing moves, and stays, out of sight while it is
-                            // closed. Then it follows what it shows only when nothing moves either.
-                            val version = remember(doc, apps, plan) { Any() }
-                            var calm by remember { mutableStateOf<Any?>(null) }
-                            if (calm !== version) LaunchedEffect(version) {
-                                snapshotFlow { strip.away || desk.run != null }.collectLatest { moves ->
-                                    if (moves) return@collectLatest
-                                    delay(CALM_MS)
-                                    calm = version
-                                }
+                        // It takes many frames' time to make, so it is made once, while nothing moves, and stays, out of sight while it is
+                        // closed. Then it follows what it shows only when nothing moves either.
+                        val version = remember(doc, apps, plan) { Any() }
+                        var calm by remember { mutableStateOf<Any?>(null) }
+                        if (calm !== version) LaunchedEffect(version) {
+                            snapshotFlow { strip.away || desk.run != null }.collectLatest { moves ->
+                                if (moves) return@collectLatest
+                                delay(CALM_MS)
+                                calm = version
                             }
-                            val shown = remember { Shown() }
-                            val seen = strip.seen
-                            if (seen || (calm === version && shown.version !== version)) {
-                                val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
-                                shown.version = version
-                                shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }) }
-                            }
-                            val latest by rememberUpdatedState(
-                                SetActions(
-                                    visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
-                                    closeSet = { send(EditIntent.CloseSet(it)) },
-                                    app = { if (!onOwn(it.key)) open(it.content) },
-                                    closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
-                                    newSet = {
-                                        byKnob?.let { return@SetActions put(it, null) }
-                                        strip.picking = !strip.picking
-                                        strip.listing = false
-                                    },
-                                    list = { open ->
-                                        strip.picking = false
-                                        strip.listing = open
-                                        strip.rows.set(0.0)
-                                        strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
-                                    },
-                                    sets = { strip.run.to(0.0) },
-                                    holdApp = { if (!it.own && !strip.bare) byKnob = it },
-                                    // Held on a set, it goes one place down, and from the last to the first.
-                                    holdSet = { key ->
-                                        val to = (strip.index(key) + 1) % strip.order.size
-                                        strip.reorder(key, to)
-                                        strip.show(key, plan)
-                                        send(EditIntent.MoveSet(key, to))
-                                    },
-                                ),
+                        }
+                        val shown = remember { Shown() }
+                        val visible = strip.seen
+                        if (visible || (calm === version && shown.version !== version)) {
+                            val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
+                            shown.version = version
+                            shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }) }
+                        }
+                        val latest by rememberUpdatedState(
+                            SetActions(
+                                visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
+                                closeSet = { send(EditIntent.CloseSet(it)) },
+                                app = { if (!onOwn(it.key)) open(it.content) },
+                                closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
+                                newSet = {
+                                    byKnob?.let { return@SetActions put(it, null) }
+                                    strip.picking = !strip.picking
+                                    strip.listing = false
+                                },
+                                list = { open ->
+                                    strip.picking = false
+                                    strip.listing = open
+                                    strip.rows.set(0.0)
+                                    strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
+                                },
+                                sets = { strip.run.to(0.0) },
+                                holdApp = { if (!it.own && !strip.bare) byKnob = it },
+                                // Held on a set, it goes one place down, and from the last to the first.
+                                holdSet = { key ->
+                                    val to = (strip.index(key) + 1) % strip.order.size
+                                    strip.reorder(key, to)
+                                    strip.show(key, plan)
+                                    send(EditIntent.MoveSet(key, to))
+                                },
+                            ),
+                        )
+                        val taken = byKnob
+                        val actions = remember(taken) { SetActions.of(taken) { latest } }
+                        shown.sets?.let {
+                            SetView(
+                                strip, it, environment.images, actions, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
+                                if (visible) Modifier else Modifier.clearAndSetSemantics { }.outOfReach().layout { measurable, constraints ->
+                                    val view = measurable.measure(constraints)
+                                    layout(view.width, view.height) { view.place(0, -2 * view.height) }
+                                },
                             )
-                            val taken = byKnob
-                            val actions = remember(taken) { SetActions.of(taken) { latest } }
-                            shown.sets?.let {
-                                SetView(
-                                    strip, it, environment.images, actions, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
-                                    if (seen) Modifier else Modifier.clearAndSetSemantics { }.outOfReach().layout { measurable, constraints ->
-                                        val view = measurable.measure(constraints)
-                                        layout(view.width, view.height) { view.place(0, -2 * view.height) }
-                                    },
-                                )
-                            }
                         }
                         pull?.let { out ->
                             if (!out.held && out.by.target == 0.0 && !out.by.moving) SideEffect { pull = null }
@@ -536,7 +531,7 @@ fun DeskSurface(
                         }
                         if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources) { if (it == hand.id) named(hand.content) else name(it) }, model.content)
                         DeskEdge(
-                            if (strip.open && !strip.bare) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images, interactive,
+                            if (strip.open && !strip.bare) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images,
                             onPress = { place ->
                                 when (place) {
                                     EdgePlace.APPS -> if (edge.open && (!strip.open || strip.bare)) onEdge(place) else see(!strip.open)
@@ -571,7 +566,7 @@ private fun wordsOf(aim: Aim?, res: android.content.res.Resources, name: (PaneId
     aim == null -> null
     aim.set == null -> res.getString(R.string.sets_new) to null
     aim.outcome == null -> res.getString(R.string.sets_already) to null
-    else -> aim.outcome.words(res, name) to aim.lack?.words(res, name)
+    else -> aim.outcome.words(res, name = name) to aim.lack?.words(res, name)
 }
 
 /** While [on], [step] with the time since the last frame. */

@@ -351,6 +351,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         }
     }
     val tight = run.view.width < 400 || LocalDensity.current.fontScale > 1.3f
+    val tab = TAB_DP * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val start = run.view.x
     // They keep clear of Sets, wherever the run is.
     fun Modifier.tabs() = graphicsLayer {
@@ -375,7 +376,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open
         Pressed(
-            RectDp(start + if (open) TAB_DP else 0.0, y, TAB_DP, HEAD_DP), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
+            RectDp(start + if (open) tab else 0.0, y, tab, HEAD_DP), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
             stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
         ) { Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1) }
     }

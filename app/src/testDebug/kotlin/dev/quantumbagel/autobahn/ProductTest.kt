@@ -290,7 +290,7 @@ class ProductTest {
         app.musicIs(HostState.Failed("gone"))
 
         // Whatever a window has to say instead of its app, it can be closed there.
-        val window = AppPanePresenter.render(PaneId("p1"), MUSIC, "Music", app.home.onCar.appContext(onPhone = false), true)
+        val window = AppPanePresenter.render(PaneId("p1"), MUSIC, "Music", app.home.onCar.appContext(onPhone = false))
         val says = listOf(
             window, window.copy(protected = true), window.copy(failed = false, protected = true),
             window.copy(failure = PaneFailure.PROTECTED), window.copy(failure = PaneFailure.ASKS_FIRST),
