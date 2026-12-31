@@ -5,7 +5,7 @@
     <string name="assistant_ready_title">Ready for the car</string>
     <!-- Offered once the assistant is set up, and at the end of the car setup. -->
     <string name="assistant_ready_offer">Get ready for the car</string>
-    <string name="assistant_ready_intro">Allow here what you want to use in the car. Then nothing there needs your phone.</string>
+    <string name="assistant_ready_intro">Allow here what you want to use in the car, and open each of your apps once on your phone, because many ask for something the first time. Then nothing there needs your phone.</string>
     <string name="assistant_ready_all">Everything here is allowed.</string>
     <plurals name="assistant_ready_waiting">
         <item quantity="one">%1$d thing isn’t allowed yet</item>

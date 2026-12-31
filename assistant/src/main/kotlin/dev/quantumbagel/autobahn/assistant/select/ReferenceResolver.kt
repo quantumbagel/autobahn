@@ -505,13 +505,19 @@ class ReferenceResolver(
     private fun findApps(text: String): List<InstalledApp> {
         val all = apps?.installed().orEmpty()
         val exact = all.filter { normalize(it.label) == text || it.packageName.lowercase() == text }
-        return exact.ifEmpty { all.filter { normalize(it.label).contains(text) } }.ifEmpty {
+        return exact.ifEmpty { all.filter { normalize(it.label).contains(text) } }.ifEmpty { all.filter { it.packageHas(text) } }.ifEmpty {
             // Nobody's app has to be called "Music" for "open Music" to mean something. Of several it is the one they look at, or use.
             val kind = AppKind.called(text) ?: return emptyList()
             val those = all.filter { it.kind == kind }
             val shown = view()?.panes?.filter { it.visible }.orEmpty().mapNotNull { (it.content as? PaneContent.App)?.packageName }
             those.singleOrNull { it.packageName in shown }?.let(::listOf) ?: those.filter { it.packageName == apps?.usual(kind) }.ifEmpty { those }
         }
+    }
+
+    /** "YouTube Music" is called "YT Music" under its icon, and by its full name in its package. One word alone would fit too many. */
+    private fun InstalledApp.packageHas(text: String): Boolean {
+        val words = text.split(' ').filter { it.isNotEmpty() }
+        return words.size > 1 && packageName.lowercase().split('.', '_').containsAll(words)
     }
 
     /** Those of [among] whose app is of the kind that [text] names. */

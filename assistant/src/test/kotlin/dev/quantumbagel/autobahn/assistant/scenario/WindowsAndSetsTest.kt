@@ -19,6 +19,7 @@ import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
 import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
+import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
@@ -197,6 +198,9 @@ class WindowsAndSetsTest {
         there.ask(call("undo"), "undo that")
         assertEquals(setOf("podcatch"), there.shown)
         assertEquals(listOf(setOf("podcatch"), setOf("waymark")), there.sets)
+
+        there.apps.install(InstalledApp("com.example.metube.music", "MT Music", setOf(HostingMode.SHORTCUT), false, null))
+        assertEquals("its full name is in its package only", "MT Music is open beside PodCatch.", there.ask(beside("MeTube Music", "PodCatch")).message)
     }
 
     @Test

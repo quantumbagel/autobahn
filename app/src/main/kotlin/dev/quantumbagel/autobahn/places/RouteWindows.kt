@@ -105,6 +105,7 @@ internal class RouteWindows(
     }
 
     private companion object {
-        const val READY_MS = 8_000L
+        /** A map app that starts for the first time took more than eight seconds. */
+        const val READY_MS = 15_000L
     }
 }
