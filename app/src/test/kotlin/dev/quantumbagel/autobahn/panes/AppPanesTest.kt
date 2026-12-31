@@ -27,6 +27,7 @@ import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
 import dev.quantumbagel.autobahn.vehicle.policy.ParkBasis
 import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
 import dev.quantumbagel.autobahn.home.AppPaneAction
+import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
@@ -86,7 +87,6 @@ class AppPanesTest {
         runCurrent()
         assertEquals(PaneState.INTERACTIVE, f.slot().state)
         assertEquals(EditOutcome.AllAppeared(f.lastRequestId(), setOf(clock)), editor.outcome(f.lastRequestId()))
-        assertNotEquals(NoticeKind.PANE_FAILED, f.state.notice?.kind)
     }
 
     @Test
@@ -121,7 +121,7 @@ class AppPanesTest {
     }
 
     @Test
-    fun theWrongAppOnTopFailsThePaneAndARetryCountsForTheEdit() = runTest {
+    fun theWrongAppOnTopFailsThePaneWhichIsTriedAgainInItsWindow() = runTest {
         val f = home()
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
@@ -129,19 +129,18 @@ class AppPanesTest {
         f.event(HostState.AppConfirmed(3, "com.other.launcher/.Home"))
         runCurrent()
         assertEquals(PaneState.FAILED, f.slot().state)
-        val notice = f.state.notice!!
-        assertEquals(NoticeKind.PANE_FAILED, notice.kind)
-        assertEquals("Music", notice.subject)
-        val recovery = notice.recovery!!
-        assertEquals(clock, recovery.pane)
+        val says = WindowCovers.of(
+            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), true, boundHere = true),
+            WindowSituation(ModeState.On("test", emptySet())),
+        )!!
+        assertEquals(listOf(R.string.window_failed, CoverAction.TRY_AGAIN), listOf(says.message, says.action))
 
-        // Retry: the same content, a new attempt; the outcome waits again.
+        // Retry: the same content, a new attempt.
         val firstGeneration = f.slot().generation
         f.send(SurfaceIntent.AppPaneButton(clock, AppPaneAction.RETRY))
         runCurrent()
         assertTrue(f.slot().generation > firstGeneration)
         assertEquals(PaneState.REQUESTED, f.slot().state)
-        assertTrue(f.controller.editor!!.outcome(recovery.requestId) is EditOutcome.Pending)
     }
 
     @Test
@@ -476,7 +475,7 @@ class AppPanesTest {
     }
 
     @Test
-    fun aRetryNoticeFromWindowsIsSaidOnceAndAFailedPaneCarriesItsTypedReason() = runTest {
+    fun aRetryNoticeFromWindowsGoesWhenThatFailsTooAndTheWindowHasTheTypedReason() = runTest {
         val f = home()
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
@@ -501,11 +500,8 @@ class AppPanesTest {
         )
         runCurrent()
         assertEquals(dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED, f.slot().failure)
-        val n = f.state.notice!!
-        assertEquals(NoticeKind.PANE_FAILED, n.kind)
-        assertEquals(dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED, n.recovery!!.failure)
-        assertEquals("it is read out, so the app has its name", "Music didn't get a display within 5 s", n.detail)
-        assertEquals(clock, n.recovery!!.pane)
+        assertEquals("it is read out, so the app has its name", "Music didn't get a display within 5 s", f.slot().reason)
+        assertNull("nobody says any more that it is being opened", f.state.notice)
     }
 
     /** What is out of sight behind the lock comes back with it. What goes on there can also really end there. */

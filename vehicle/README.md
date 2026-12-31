@@ -308,4 +308,7 @@ Safety-relevant signals can't stay fresh for more than 5 s. Set `onChange = true
 changes (night mode, fuel, outside temperature, odometer): the store then keeps the last value while the link is up and the
 sensor channel isn't lost. Speed, gear, parking brake and driving status can never be marked this way.
 
+In the app, add it to `StandardSignals`: the assistant's `vehicle_reading` and the automation editor then offer it under its label. `:assistant`'s `ExtensibilityTest`
+adds one and has it read, known and unknown.
+
 To feed a real source, call `DrivingMonitor.onSample`. Whoever wires the provider decides its `trusted` flag.

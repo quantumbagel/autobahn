@@ -219,7 +219,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val message = notice?.let { noticeMessage(it) }
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(notice?.id) {
-        if (notice == null || message == null || notice.kind == NoticeKind.PANE_FAILED) return@LaunchedEffect
+        if (notice == null || message == null) return@LaunchedEffect
         val result = snackbar.showSnackbar(
             message = message,
             actionLabel = if (notice.offerUndo) undoLabel else null,
@@ -330,7 +330,6 @@ private fun noticeText(notice: Notice): String {
         NoticeKind.RENAMED -> stringResource(R.string.notice_renamed, subject)
         NoticeKind.DELETED -> stringResource(R.string.notice_deleted, subject)
         NoticeKind.UNDONE -> stringResource(R.string.notice_undone)
-        NoticeKind.PANE_FAILED -> stringResource(R.string.notice_pane_failed, subject)
         NoticeKind.PANE_RETRYING -> stringResource(R.string.notice_pane_retrying, subject)
         NoticeKind.STORE_RECOVERED -> detail ?: stringResource(R.string.notice_store_recovered)
         NoticeKind.STORE_UNAVAILABLE -> stringResource(R.string.notice_store_unavailable)

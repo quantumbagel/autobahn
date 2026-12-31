@@ -254,15 +254,6 @@ class AppPaneTracker(
             due(key)
         }
 
-    /** Retry for [pane] under [requestId]: a new attempt (generation) of the same content. */
-    fun retry(requestId: String, pane: PaneId, on: AppDisplay = AppDisplay.PHONE): Boolean {
-        val slot = slot(pane, on) ?: return false
-        runtime.request(slot.pane, slot.content)
-        waiting[AppWindow(on, pane)] = requestId
-        rebuild()
-        return true
-    }
-
     /** The app in [pane] failed and stays so until it is tried again. */
     fun hasFailed(pane: PaneId, on: AppDisplay = AppDisplay.PHONE): Boolean = slot(pane, on)?.state == PaneState.FAILED
 

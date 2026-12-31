@@ -178,6 +178,7 @@ class AssistantRig(
     val dayFiles: MemoryFiles = MemoryFiles(),
     /** The ways through apps that worked. Null, as nearly everywhere here: every request goes to the model. */
     val ways: WayBook? = null,
+    val signals: SignalRegistry = SignalRegistry.standard(),
 ) {
     /** The phone is locked or its screen is off; null: apps can show. */
     var phoneAway: PhoneAway? = null
@@ -192,7 +193,6 @@ class AssistantRig(
     var offline = false
     val clock: Clock = Clock { now() }
     val vehicleClock: VehicleClock = VehicleClock { now() }
-    val signals: SignalRegistry = SignalRegistry.standard()
     val signalStore = SignalStore(signals, vehicleClock)
     val monitor = DrivingMonitor(signalStore, vehicleClock)
     val apps = FakeAppCatalog(FixtureCorpus.apps(corpus.apps))

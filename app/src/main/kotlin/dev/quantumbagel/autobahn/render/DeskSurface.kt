@@ -107,6 +107,8 @@ fun DeskSurface(
     onPage: (EdgePlace) -> Boolean = { false },
     /** The set view opened or closed, whoever did it. */
     onFar: (Boolean) -> Unit = {},
+    /** Talk, the notifications or a question lies over all of this, so Back is for that first. */
+    covered: Boolean = false,
     onUndo: () -> Unit = {},
     /** What stands under the apps while nothing is open. */
     way: HomeWay? = null,
@@ -324,7 +326,7 @@ fun DeskSurface(
                 }
             }
 
-            if (interactive && !car) BackHandler(asked?.leaving == false) { asked?.leaving = true }
+            if (interactive && !car) BackHandler(!covered && asked?.leaving == false) { asked?.leaving = true }
 
             var carry by remember(desk) { mutableStateOf<Carry?>(null) }
             // From taking an app up until its windows stand still, the set on screen is a picture too.
@@ -360,7 +362,7 @@ fun DeskSurface(
                 send(plans.arrange(doc, next, mapOf(id to app.content), key))
             }
 
-            if (interactive && !car) BackHandler(strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
+            if (interactive && !car) BackHandler(!covered && strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
             if (byKnob != null && !strip.open) SideEffect { byKnob = null }
 
             fun drop(hand: Carry, cancelled: Boolean) {
@@ -539,7 +541,7 @@ fun DeskSurface(
                             onPress = { place ->
                                 when (place) {
                                     EdgePlace.APPS -> if (edge.open && (!strip.open || strip.bare)) onEdge(place) else see(!strip.open)
-                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open && !strip.bare) see(false) else onEdge(place)
+                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open && !strip.bare && !covered) see(false) else onEdge(place)
                                     EdgePlace.TURN -> edge.turn?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) }
                                     EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, apps.names[it.packageName])) } ?: onEdge(place)
                                     EdgePlace.NOW, EdgePlace.TALK -> {

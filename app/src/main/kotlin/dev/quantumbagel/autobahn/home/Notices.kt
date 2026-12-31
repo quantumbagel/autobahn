@@ -43,10 +43,10 @@ enum class NoticeKind(val undoable: Boolean = false) {
     /** Storage could not be opened at all; changes last only until the app closes. */
     STORE_UNAVAILABLE,
 
-    /** The change was saved but an app pane did not appear; [Notice.recovery] says which. */
-    PANE_FAILED,
-
-    /** An app pane missed a stage's deadline and `:windows` is trying once more; the detail is its sentence. */
+    /**
+     * An app pane missed a stage's deadline and `:windows` is trying once more; the detail is its sentence. If that fails too, the
+     * window says so itself, with the reason and what can be done.
+     */
     PANE_RETRYING,
 
     /** An automation's own words, which the person wrote. */
@@ -56,16 +56,6 @@ enum class NoticeKind(val undoable: Boolean = false) {
     INTERNAL_PROBLEM,
 }
 
-/**
- * The saved change whose app pane did not appear (`:core`'s `EditOutcome.PaneFailed`), so that a retry in the window itself
- * counts for that change, with `:windows`' typed reason when the failure came from there.
- */
-data class PaneRecovery(
-    val requestId: String,
-    val pane: dev.quantumbagel.autobahn.core.screen.PaneId,
-    val failure: dev.quantumbagel.autobahn.windows.pane.PaneFailure? = null,
-)
-
 /** A message for the user. [subject] fills the title (a display or screen name); [detail] is a full sentence. */
 data class Notice(
     val id: Long,
@@ -73,7 +63,6 @@ data class Notice(
     val subject: String? = null,
     val detail: String? = null,
     val offerUndo: Boolean = false,
-    val recovery: PaneRecovery? = null,
     /** What the notice's Undo does. */
     val undo: HomeIntent = EditIntent.Undo,
     /** The layout's revision after the change this is about; null when it is about something else. */

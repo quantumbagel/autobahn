@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
 import dev.quantumbagel.autobahn.core.edit.DisplayScreens
-import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
@@ -54,7 +53,9 @@ import dev.quantumbagel.autobahn.talk.OutcomeReports
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
+import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
+import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import java.io.IOException
 import java.util.UUID
 import kotlin.math.floor
@@ -475,6 +476,11 @@ class HomeController(
 
             is AppPaneIntent.Event -> {
                 report(appPanes.onEvent(intent.event))
+                // Its window says that it didn't open, so nothing goes on saying that it is being opened.
+                if ((intent.event as? PaneEvent.StateChanged)?.state is HostState.Failed) {
+                    val app = appPanes.running(intent.event.paneId)?.label
+                    everywhere { it.copy(notice = it.notice?.takeIf { n -> n.kind != NoticeKind.PANE_RETRYING || n.subject != app }) }
+                }
                 publishApps()
             }
 
@@ -730,10 +736,7 @@ class HomeController(
                 result.affectedPanes.filter { OutcomeReports.drawnHere(editor.live.layout.content(it)) }
                     .forEach { editor.report(result.requestId, it, PaneObservation.Appeared) }
                 // App panes appear only when `:windows` shows their app: the outcome waits for the pane's reports.
-                if (awaitAppPanes(editor, result.requestId, result.affectedPanes)) watchOutcome(
-                    editor,
-                    result.requestId
-                )
+                awaitAppPanes(editor, result.requestId, result.affectedPanes)
                 if (success != null) notice(
                     Notice(
                         nextId(), success, subject, offerUndo = success.undoable && screens.undoAvailable(car),
@@ -788,27 +791,22 @@ class HomeController(
 
     private fun carKeyOf(editor: ScreenEditor): String? = car?.takeIf { it.editor === editor }?.key
 
-    /** The layout the edit [requestId] was made in. */
-    private fun layoutOf(requestId: String): ScreenEditor? =
-        listOfNotNull(editor, car?.editor).firstOrNull { it.outcome(requestId) != null }
-
     private fun report(reports: List<PaneReport>) =
         reports.forEach { editorOf(it.on)?.report(it.requestId, it.pane, it.observation) }
 
     /**
      * App panes among [panes] that [requestId] put on screen are reported for it as `:windows` shows them (the
-     * assistant's outcome watcher calls this too). Returns whether there were any. Call on the editor's worker. A window
+     * assistant's outcome watcher calls this too). Call on the editor's worker. A window
      * whose app cannot run here says so itself, so it has appeared and there is nothing to wait for.
      */
-    fun awaitAppPanes(editor: ScreenEditor, requestId: String, panes: Collection<PaneId>): Boolean {
+    fun awaitAppPanes(editor: ScreenEditor, requestId: String, panes: Collection<PaneId>) {
         val (apps, kept) = panes
             .filter { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED }
             .partition { capability.check(editor.live.layout.content(it)!!) == CapabilityVerdict.Supported }
         kept.forEach { editor.report(requestId, it, PaneObservation.Appeared) }
-        if (apps.isEmpty()) return false
+        if (apps.isEmpty()) return
         sync()
         report(appPanes.awaiting(requestId, apps, displayOf(editor)))
-        return true
     }
 
     /**
@@ -819,8 +817,6 @@ class HomeController(
     fun showAgain(editor: ScreenEditor, pane: PaneId) {
         val on = displayOf(editor)
         if (appPanes.slots(on)[pane]?.state == PaneState.INTERACTIVE || !appPanes.again(pane, on)) return
-        // What was said of the attempt before is over.
-        everywhere { it.copy(notice = it.notice?.takeIf { n -> n.recovery?.pane != pane || layoutOf(n.recovery.requestId) !== editor }) }
         publishApps()
     }
 
@@ -831,41 +827,10 @@ class HomeController(
         return true
     }
 
-    /** Saved, but an app did not appear. */
-    private fun watchOutcome(editor: ScreenEditor, requestId: String) {
-        val onCar = fromCar
-        scope.launch(worker) {
-            val outcome = editor.awaitOutcome(requestId) as? EditOutcome.PaneFailed ?: return@launch
-            val failure = outcome.failures.firstOrNull() ?: return@launch
-            val slot = appPanes.slots(displayOf(editor))[failure.pane]
-            say(
-                Notice(
-                    nextId(), NoticeKind.PANE_FAILED, subject = slot?.label, detail = failure.reason,
-                    recovery = PaneRecovery(requestId, failure.pane, slot?.failure),
-                ),
-                onCar,
-            )
-        }
-    }
-
-    /** Try again for the edit [requestId] that put the app in [pane]: its outcome is awaited once more. */
-    private fun retryFor(editor: ScreenEditor, requestId: String, pane: PaneId): Boolean {
-        if (editor.retry(requestId, pane) == null) return false
-        appPanes.retry(requestId, pane, displayOf(editor))
-        everywhere { it.copy(notice = it.notice?.takeIf { n -> n.recovery?.requestId != requestId }) }
-        publishApps()
-        watchOutcome(editor, requestId)
-        return true
-    }
-
-    /** Try again in the window itself. The edit that offers a retry of the same window, if any, is retried with it. */
+    /** Try again in the window itself. */
     private fun retryApp(editor: ScreenEditor, pane: PaneId) {
-        if (!appPanes.hasFailed(pane, displayOf(editor))) return
-        val offered = here.value.notice?.recovery?.takeIf { it.pane == pane && layoutOf(it.requestId) === editor }
-        if (offered != null && retryFor(editor, offered.requestId, pane)) return
-        if (!appPanes.again(pane, displayOf(editor))) return
-        if (offered != null) here.update { it.copy(notice = null) }
-        publishApps()
+        val on = displayOf(editor)
+        if (appPanes.hasFailed(pane, on) && appPanes.again(pane, on)) publishApps()
     }
 
     private fun publishApps() {

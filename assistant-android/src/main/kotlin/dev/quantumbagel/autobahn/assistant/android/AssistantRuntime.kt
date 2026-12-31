@@ -193,13 +193,6 @@ class AssistantDeps(
      * host without that mode, which keeps the earlier behaviour.
      */
     val appPaneHosting: AppPaneHosting = AppPaneHosting.NONE,
-    /**
-     * The app's own assistant tools, added to the same registry as the built-in ones (`ToolRegistry.with`), so they pass
-     * the same deterministic gate and appear in the tool declarations; nothing in the session or prompt changes. They are
-     * registered only while the assistant is on. A name that is a built-in tool's ([BuiltInToolNames]), a duplicate, or
-     * an invalid tool is refused here, when the deps are built, with an [IllegalArgumentException] naming it.
-     */
-    val extraTools: List<Tool> = emptyList(),
     /** The host's own list of launchable apps, read on the runtime's dispatcher; null asks the package manager. */
     val launcherApps: (() -> List<ResolvedComponent>)? = null,
     /** The units the person reads the car's values in, read at every tool call. */
@@ -252,16 +245,7 @@ class AssistantDeps(
     val version: String = "dev",
     /** Hears what happens, step by step, while the person records it. The host tells it of what comes by itself: timers, automations. */
     val journal: Journal = Journal(),
-) {
-    init {
-        val clash = extraTools.map { it.name }.filter { it in BuiltInToolNames.ALL }
-        require(clash.isEmpty()) {
-            "extra assistant tool names collide with built-in tools: ${clash.joinToString()}; choose another name"
-        }
-        // Name shape, unique names, parameters: the registry's own checks, run now rather than at switch-on.
-        ToolRegistry.of(extraTools)
-    }
-}
+)
 
 /**
  * The app in [pane], for assisted control. Null while the window is in another set: it is still attached, but not there to
@@ -270,60 +254,8 @@ class AssistantDeps(
 internal fun ScreenEditor.shownApp(pane: PaneId): PaneContent.App? =
     live.layout.panes.firstOrNull { it.id == pane }?.content as? PaneContent.App
 
-/** Every tool name `:assistant`'s `StandardTools.registry` can register (pinned by a test against the real registry). */
-object BuiltInToolNames {
-    val ALL: Set<String> = setOf(
-        "web_search",
-        "web_read",
-        "web_open",
-        "places_search",
-        "places_compare",
-        "place_hours",
-        "installed_apps",
-        "media_search",
-        "media_control",
-        "navigate",
-        "vehicle_reading",
-        "windows_describe",
-        "window_place",
-        "window_change",
-        "window_close",
-        "window_app",
-        "sets",
-        "layout_open",
-        "layout_manage",
-        "autobahn",
-        "undo",
-        "app_action",
-        "calendar_read",
-        "calendar_change",
-        "phone_control",
-        "automation_propose",
-        "automation_list",
-        "automation_change",
-        "remember_preference",
-        "forget_preference",
-        "timer",
-        "reminder",
-        "wake_alarm",
-        "list",
-        "messages_read",
-        "message_reply",
-        "message_send",
-        "message_handle",
-        "call_start",
-        "call_control",
-        "contact_name",
-        "route_status",
-        "route_change",
-        "map_app",
-        "saved_places",
-        "place_keep",
-        "parked_car",
-        "weather",
-    )
-
-    /** What those can bring in ([Tool.holds]), known also while the assistant is off. Pinned by a test like the names. */
+object BuiltInTools {
+    /** What the tools can bring in ([Tool.holds]), known also while the assistant is off. */
     val PRIVATE_DATA: Set<PrivateData> = setOf(
         PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.LOCATION, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
     )
@@ -517,7 +449,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         people = people,
         ways = ways,
         metrics = ::metrics,
-        privateData = BuiltInToolNames.PRIVATE_DATA + deps.extraTools.flatMap { it.holds },
+        privateData = BuiltInTools.PRIVATE_DATA,
         moreNeeds = deps.needs,
         recordings = recordings,
         sayings = { live?.session?.registry?.all?.let(WhatToSay::byTopic).orEmpty() },
@@ -919,7 +851,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 cautiousInApps = false, ways = ways,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
-        val registry = assemble(standard, deps.appPaneHosting, catalog, deps.extraTools)
+        val registry = assemble(standard, deps.appPaneHosting, catalog)
         lateinit var talk: TalkController
         val confirmations = UiConfirmationPort(lost = deps.questionLost) { c ->
             talk.confirmationChanged(c)
@@ -975,17 +907,9 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private var carPortRef: Pair<CarAudioSeam, ManagedAudioPort>? = null
 
     companion object {
-        /** The registry the session uses: the built-ins, App windows' decoration when the host has the mode, the app's tools. */
-        fun assemble(
-            standard: ToolRegistry,
-            hosting: AppPaneHosting,
-            catalog: AndroidAppCatalog,
-            extra: List<Tool>
-        ): ToolRegistry {
-            val base =
-                if (hosting === AppPaneHosting.NONE) standard else AppWindowsTools.adapt(standard, hosting, catalog)
-            return base.withAll(extra)
-        }
+        /** The registry the session uses: the built-ins, with App windows' decoration when the host has the mode. */
+        fun assemble(standard: ToolRegistry, hosting: AppPaneHosting, catalog: AndroidAppCatalog): ToolRegistry =
+            if (hosting === AppPaneHosting.NONE) standard else AppWindowsTools.adapt(standard, hosting, catalog)
     }
 
     private fun carPort(seam: CarAudioSeam): ManagedAudioPort {

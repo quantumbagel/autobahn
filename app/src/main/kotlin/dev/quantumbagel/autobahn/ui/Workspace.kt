@@ -29,6 +29,7 @@ import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.render.DeskAsk
+import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,7 @@ internal class AppHistory {
 internal class Workspace(private val container: AppContainer, val car: Boolean) {
     internal val ui get() = container.controller.stateOn(onCar = car)
     private val home get() = ui.value
+    private val talking get() = container.assistant.openOn.value == if (car) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     val load get() = container.carLoad
 
     /** The notifications are out. */
@@ -115,7 +117,8 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
                 reset()
             }
 
-            rail == RailItem.Back || intent == ShellIntent.Back -> if (back()) return
+            // Talk and a question lie over the rest. Home closes those.
+            rail == RailItem.Back || intent == ShellIntent.Back -> if (!talking && home.sheetFor(car) == null && back()) return
             rail == RailItem.Home || rail == RailItem.Talk -> {
                 val dismissed = center || bannerDetail
                 reset()

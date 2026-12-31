@@ -132,8 +132,6 @@ class AssistantHost(
     private val appPaneHosting: AppPaneHosting = AppPaneHosting.NONE,
     /** The edit pipeline's capability check (Home's), for choosing an automation's hosting mode when it runs. */
     private val capability: CapabilityCheck = CapabilityCheck { CapabilityVerdict.Unsupported("") },
-    /** Tools the app's extensions add; the library registers them with the built-ins, only while the assistant is on. */
-    private val extraTools: List<dev.quantumbagel.autobahn.assistant.tool.Tool> = emptyList(),
     /** The reason an automation could not open an app window (from the app's strings). */
     private val unavailableWords: (String) -> String = { "$it needs App windows" },
     /** The approval preview's words for opening an app whose hosting is chosen when the rule runs (app strings). */
@@ -414,7 +412,6 @@ class AssistantHost(
             freeMicrophone = freeMicrophone,
             clock = clock,
             appPaneHosting = appPaneHosting,
-            extraTools = extraTools,
             launcherApps = launcherApps?.let { apps -> { apps().map { ResolvedComponent(it.packageName, it.label) } } },
             units = { units().system },
             display = { displayName(asked) },

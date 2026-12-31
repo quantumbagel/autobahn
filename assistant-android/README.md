@@ -278,7 +278,7 @@ done in the car.
 **When to ask** (`settings/AskingSettings.kt`) has a switch per topic ([rules](../assistant/README.md#when-to-ask)); a choice that can't be read
 asks. **Privacy** (`settings/SharingSettings.kt`) has a switch for each kind of data a tool can bring in
 ([rules](../assistant/README.md#what-stays-on-the-phone)), and the recordings. A new kind of a built-in tool goes into
-`BuiltInToolNames.PRIVATE_DATA`, or its switch isn't shown; a test compares the two. A page or switch that moves keeps its old name in
+`BuiltInTools.PRIVATE_DATA`, or its switch isn't shown. A page or switch that moves keeps its old name in
 `OwnPage.also`, so that the assistant still opens the right one.
 
 Unless the user turns on [Record what happens](#recordings), this module never stores transcripts or conversations. It never stores sound or
@@ -424,9 +424,6 @@ call on the main thread.
 | `setMicMutedByPolicy()` | calls |
 
 Pass `captureAllowed` = "Talk is open on a surface that is on screen".
-
-**Adding app tools.** Pass `AssistantDeps(extraTools = listOf(MyTool()))`. They join the same registry as the built-ins, so the same gate applies. A
-built-in name, a duplicate or an invalid tool makes `AssistantDeps(...)` throw.
 
 `AssistantPlatformSeam` (`src/debug`; the `src/release` variant returns the platform unchanged) lets a device test build the phone's audio port from fakes.
 The app never sets it.

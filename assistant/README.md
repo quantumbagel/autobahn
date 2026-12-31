@@ -109,7 +109,8 @@ A tool names the kinds of private data its results can hold (`Tool.holds`). For 
 ## Adding a tool
 
 Implement `Tool`: `name`, `description`, `params` with `RefKind` for references, `capability`, `sensitivity`, and `execute` returning a `ToolResult`. Register it with `StandardTools.registry(...).with(MyTool())`. Declaration, resolution, gate and disclosure all come
-from the registry, so you don't touch the session or the prompt builder, and the session never looks at a tool's name. `unit/ExtensibilityTest` shows it with `examples/TripCostTool`. For a tool in an app extension, see [Extending Autobahn](../docs/EXTENDING.md#an-assistant-tool).
+from the registry, so you don't touch the session or the prompt builder, and the session never looks at a tool's name. `unit/ExtensibilityTest` shows it with `examples/TripCostTool`. The built-in ones are listed in `StandardTools.registry`. What a tool needs
+from Android is a port of its own, which the app implements.
 
 - **What you don't declare stays on the phone.** `ownFields` is for Autobahn's own ids, enum words, counts and times, `outsideFields` for anything that can hold text from elsewhere. Messages are sent as data unless `ownMessages` is true; then mark a result
   that names something from outside with `outsideWords = true`. `UntrustedContentTest` fails until a new built-in tool is used in it.
@@ -133,6 +134,11 @@ The defaults suit a new tool. Say these when they don't:
 | `forgotten` | nothing | it takes back something the conversation may quote |
 | `prepare` | nothing | something takes a moment to look up, or "which one?" has to come before the question |
 | `spoken` | null | it understands a few exact words without a model |
+
+**A card** (`tool/Card.kt`) needs no drawing code: `Card.Rows` for a list, `Card.Facts` for one large value with smaller ones (`Fact.endsAtMs` counts down by itself), `Card.Text` for an article. `CardAction` is a button that calls a tool through the
+gate without the model. Set `source` and `asOfMs` for what Autobahn didn't find out itself, and `about` for a thing that changes, so a newer card takes the old one's place. Nothing in a card is sent, so what the model needs is in `items` or `facts` too.
+
+**To ask Android for a permission in place,** do it inside `ctx.whileAsked { }`, so that the wait counts against no limit. Only on the phone: in the car nobody can answer.
 
 `ToolResult.card` is what the person sees, `question` a question of its own (so the [microphone opens](#after-a-question)), `undo` a change that a `TakesBack` tool can take back, and `textFrom` says that this result holds text by somebody else than usual.
 

@@ -25,9 +25,13 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
+import dev.quantumbagel.autobahn.vehicle.signals.SignalDescriptor
+import dev.quantumbagel.autobahn.vehicle.signals.SignalId
+import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
+import dev.quantumbagel.autobahn.vehicle.signals.ValueKind
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -38,7 +42,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A brand-new tool is registered and used in a conversation without editing the session or the prompt builder. */
+/** A brand-new tool is a class and its registration, and a car reading a descriptor: nothing in the session or the prompt builder is edited. */
 class ExtensibilityTest {
     @Test
     fun aNewToolReachesTheDeclarationsAndAConversation() = runTest {
@@ -70,6 +74,20 @@ class ExtensibilityTest {
         assertEquals(ResultStatus.OK, result.status)
         assertEquals(JsonPrimitive(true), result.facts["distance_from_trip"])
         assertEquals("told without its details, it still says what it was", listOf("Done: trip cost."), PlainResults.of(out.executions))
+    }
+
+    @Test
+    fun aNewCarReadingIsADescriptorAndTheAssistantReadsItOrSaysThatItIsUnknown() = runTest {
+        val oil = SignalDescriptor(SignalId("oil_temp"), "Oil temperature", ValueKind.NUMBER, SignalUnit.CELSIUS, freshnessMs = 60_000)
+        val ask = listOf(step(call("vehicle_reading", "signal" to "oil_temp")), say("There you are."))
+        val r = rig(provider = ScriptedProvider(ask + ask), signals = SignalRegistry.standard().with(oil))
+        r.park()
+        suspend fun read() = r.session.submit(UserInput.Typed("how hot is the oil?")).exec("vehicle_reading").result.items.single().fields
+
+        assertEquals(JsonPrimitive("missing"), read()["unknown_reason"])
+        r.reading(oil.id, SignalValue.Numeric(92.0, SignalUnit.CELSIUS))
+        val now = read()
+        assertEquals(listOf("Oil temperature", "92.0", "°C"), listOf("label", "value", "unit").map { (now[it] as JsonPrimitive).content })
     }
 
     /** Presses Talk and says [words]: a request, or the answer to the question that waits. */

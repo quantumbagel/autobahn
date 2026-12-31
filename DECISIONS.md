@@ -52,15 +52,16 @@ arbitrary apps this way, so the companion is a prerequisite.
 ## Dashboard
 
 - **Apps stand still,** since 2026-12-29. One shell for car, tablet and phone: apps, a narrow edge with six places, and sets of windows that keep themselves. Every gesture has a button, a press on a line or a key that
-  does the same. Back closes one level at a time.
+  does the same. Back closes one level at a time, what lies on top first, and Escape on a keyboard is Back.
 - **While a line is dragged, the live surfaces keep their size,** and the edit waits until it rests, so a catch doesn't save a passing position. Cover only the resize, because a display can show incomplete frames while
   changing size.
 - An app is one app, whichever sets it is in. Closing it closes it everywhere; nothing else closes an app.
 - A new installation opens nothing. **Home with nothing open is the Apps page,** without sets, because a set ends with its last window.
 - The time opens notifications and Exit. Everything else is in Settings on the phone, and the edge only shows a sign when the connection has a problem. No background pictures: the field between the windows is one tone, so that
   their corners can be drawn on it.
-- **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does the rest, for a simpler product and less code to keep working. Extensions can add signals
-  and assistant tools, not windows. No small video window yet.
+- **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does the rest, for a simpler product and less code to keep working. No small video
+  window yet.
+- **An app that doesn't open says so in its window, 2026-12-31,** with the reason and what can be done there. No notice repeats it.
 - **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it; renaming and removing one is left to Talk.
   A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. The last eight
   places gone to are kept, because automations offer them.
@@ -75,7 +76,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 
 - **One owner per feature.** Keep `:core`, `:vehicle`, `:link` and `:assistant` Android-free. Use adapters in the module
   that sees both sides. Touch, voice and automation go through `ScreenEditor.submit`; one renderer draws the
-  phone, car and preview. Extend registries rather than introducing a general plugin runtime. See the
+  phone, car and preview. Extend registries rather than introducing a general plugin runtime: an
+  assistant tool is a class and its registration, a car reading a descriptor. There's no slot for extensions. See the
   [ownership map](docs/ARCHITECTURE.md#ownership-rule).
 - **Keep platform integration in the Android modules.** The adopted app draft connected sensors, link lifecycle,
   cross-display intents and Back to the app. We left out the parts that duplicated `:car`.

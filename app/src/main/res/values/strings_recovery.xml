@@ -3,7 +3,7 @@
 <!-- After a crash: the safe start. -->
 <resources>
     <string name="safe_start_title">Safe start</string>
-    <string name="safe_start_body">Autobahn closed twice in a row while starting. Your background, app windows, extensions, automations and the assistant are off for now. Your saved layouts and settings are safe, but changes to this layout won\'t be kept.</string>
+    <string name="safe_start_body">Autobahn closed twice in a row while starting. Your background, app windows, automations and the assistant are off for now. Your saved layouts and settings are safe, but changes to this layout won\'t be kept.</string>
     <string name="safe_start_back">If starting normally fails again, you\'ll return here.</string>
     <string name="safe_start_on_phone">To go back to your layout, choose Start normally in Autobahn on your phone.</string>
     <string name="safe_start_normally">Start normally</string>

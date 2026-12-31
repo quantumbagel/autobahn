@@ -9,7 +9,7 @@ links to each module's README. This directory covers work that spans modules.
 
 - [Architecture](ARCHITECTURE.md): dependencies, ownership, the edit path and how the car session works.
 - [Design](DESIGN.md): how the interface looks and speaks to the user.
-- [Extending Autobahn](EXTENDING.md): where to add a feature and connect it to the existing registries.
+- [An assistant tool](../assistant/README.md#adding-a-tool) is a class and its registration, and [a car reading](../vehicle/README.md#adding-a-signal) a descriptor.
 - [Privacy and security](PRIVACY_AND_SECURITY.md): permissions, stored data, network access and the App windows trust model.
 - [Compatibility](COMPATIBILITY.md): Android window-hosting constraints and app-specific behavior.
 

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.ReportDrawnWhen
@@ -123,6 +124,22 @@ class MainActivity : ComponentActivity() {
             val first by produceState(navigator.start()) { value = navigator.awaitStart() }
             ReportDrawnWhen { first != Route.Starting && ui.ready && ui.document != null }
         }
+    }
+
+    private fun leaves(event: KeyEvent) = event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()
+
+    /** Escape on a keyboard is Back: one level for one press. An app that has the keyboard in its window gets its own. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!leaves(event)) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) event.startTracking()
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        // Not tracked: only the release comes here, because the press has closed a window in front of this one.
+        if (!leaves(event) || !event.isTracking || event.isCanceled) return super.onKeyUp(keyCode, event)
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
     override fun onStart() {

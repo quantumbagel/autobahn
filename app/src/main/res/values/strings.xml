@@ -64,7 +64,6 @@
     <string name="notice_renamed">Renamed to %1$s</string>
     <string name="notice_deleted">Deleted %1$s</string>
     <string name="notice_undone">Undone</string>
-    <string name="notice_pane_failed">%1$s didn\'t open</string>
     <string name="notice_pane_retrying">Opening %1$s again</string>
     <string name="pane_failure_no_surface">The window wasn\'t ready.</string>
     <string name="pane_failure_not_attached">App windows couldn\'t set up the window.</string>

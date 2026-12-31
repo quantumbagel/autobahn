@@ -27,7 +27,6 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `day/`                                            | Timers, reminders and lists: Android's alarms, ringing, the panel, the page   |
 | `web/`                                            | Web pages in a browser window on the phone                                    |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
-| `extensions/`                                     | Where a feature adds vehicle signals and assistant tools                      |
 
 [res/](src/main/res/) holds icons, strings, themes and Android XML configuration, with the list of files that
 [move to a new phone](../docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone). [src/debug/](src/debug/) adds

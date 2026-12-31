@@ -2,10 +2,10 @@
 package dev.quantumbagel.autobahn.home
 
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
+import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
@@ -231,7 +231,7 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun anAppThatDoesNotAppearOnTheCarIsSaidAndRetriedThere() = runTest {
+    fun anAppThatDoesNotAppearOnTheCarIsTriedAgainThere() = runTest {
         val f = home()
         f.connectCar()
         f.sendOnCar(EditIntent.ChooseContent(p1, music))
@@ -239,16 +239,14 @@ class TwoDisplaysHomeTest {
         val slot = f.onCar.appPanes.getValue(p1)
         f.send(AppPaneIntent.Event(PaneEvent.StateChanged(slot.number, slot.generation, HostState.Failed("gone"))))
         runCurrent()
-        val notice = f.onCar.notice!!
-        assertEquals(NoticeKind.PANE_FAILED, notice.kind)
-        assertEquals("Music", notice.subject)
+        assertEquals(PaneState.FAILED, f.onCar.appPanes.getValue(p1).state)
         assertNull(f.state.notice)
         f.sendOnCar(SurfaceIntent.AppPaneButton(p1, AppPaneAction.RETRY))
         runCurrent()
-        assertTrue(f.controller.carEditor!!.outcome(notice.recovery!!.requestId) is EditOutcome.Pending)
+        assertTrue("a new attempt", f.onCar.appPanes.getValue(p1).generation > slot.generation)
         f.shown(f.onCar.appPanes.getValue(p1))
         runCurrent()
-        assertTrue(f.controller.carEditor!!.outcome(notice.recovery.requestId) is EditOutcome.AllAppeared)
+        assertEquals(PaneState.INTERACTIVE, f.onCar.appPanes.getValue(p1).state)
     }
 
     @Test

@@ -206,7 +206,8 @@ Outside the modules:
 - [ROADMAP.md](ROADMAP.md): what comes next
 - [CONTRIBUTING.md](CONTRIBUTING.md): rules for code, commits, versions and evidence
 - [AGENTS.md](AGENTS.md): guidance for coding agents on preserving coverage and avoiding redundant tests
-- [Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [extending Autobahn](docs/EXTENDING.md)
+- [Architecture](docs/ARCHITECTURE.md) and [design](docs/DESIGN.md)
+- Adding [an assistant tool](assistant/README.md#adding-a-tool) or [a car reading](vehicle/README.md#adding-a-signal)
 - [Privacy and security](docs/PRIVACY_AND_SECURITY.md) and [app compatibility](docs/COMPATIBILITY.md)
 - [Making a release](docs/RELEASE.md)
 - [Evidence](docs/evidence/): the recorded runs

@@ -41,8 +41,6 @@ graph TD
   - `panes/` connects `:core`'s pane runtime to `:windows`' pane view and its interaction gate.
   - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
   - `drive/` turns `:vehicle`'s decision into `:core`'s driving check.
-  - `extensions/` holds `Extensions.ALL`, which is folded into the signal and tool registries (see
-    [EXTENDING.md](EXTENDING.md)).
 - `:probe` has no project dependencies. It's a test app of its own and doesn't ship in the product APK.
 - `:app` uses `:car`, `:assistant-android` and `:windows`. The assistant starts off. App windows is required, so Home
   waits until the companion is running. Connecting to a real car needs a projection identity, either imported or created

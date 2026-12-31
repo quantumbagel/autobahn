@@ -107,9 +107,6 @@ import dev.quantumbagel.autobahn.drive.GearSettings
 import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.drive.LazyGearDeliveryStore
 import dev.quantumbagel.autobahn.drive.VehicleFeed
-import dev.quantumbagel.autobahn.extensions.AutobahnExtension
-import dev.quantumbagel.autobahn.extensions.ExtensionContext
-import dev.quantumbagel.autobahn.extensions.Extensions
 import dev.quantumbagel.autobahn.home.AppCapabilityCheck
 import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.AppPaneIntent
@@ -264,10 +261,8 @@ class AppContainer(
         scope.launch(Dispatchers.IO) { recovery.carriedOn(e) }
     }
 
-    /** After two failed starts: the built-in layout, and no extensions, assistant or app windows. */
+    /** After two failed starts: the built-in layout, and no assistant or app windows. */
     val safeStart: Boolean get() = recovery.safeStart
-
-    private val extensions: List<AutobahnExtension> = if (safeStart) emptyList() else Extensions.ALL
 
     /** Watches whether this start lasts, so that the next one knows. */
     fun watchStart() {
@@ -315,9 +310,6 @@ class AppContainer(
         return { controller.onIntent(OnDisplay(display, it)) }
     }
 
-    /** What extensions ([Extensions.ALL]) may read; resolved when they run, never while the graph is built. */
-    private val extensionContext = ExtensionContext { deviceMonitor }
-
     /** The windows Autobahn draws itself. All others are apps, and a stored one that is not among these is dropped. */
     private val ownTiles: List<OwnTile> = testTiles + listOfNotNull(SafeStart.tile(::startNormally).takeIf { safeStart })
     val tileRegistry: TileRegistry = TileRegistry.of(ownTiles.map { it.definition })
@@ -325,7 +317,7 @@ class AppContainer(
     val solver: LayoutSolver = LayoutSolver(compat)
     val fitValidator: FitValidator = FitValidator(tileRegistry, solver)
 
-    val signalRegistry: SignalRegistry = Extensions.signals(SignalRegistry.standard(), extensions)
+    val signalRegistry: SignalRegistry = SignalRegistry.standard()
 
     /**
      * Per-car gear delivery (a person's setting and what was learned), in `:vehicle`'s file store. Opened on first use:
@@ -1042,7 +1034,6 @@ class AppContainer(
             create = { s, deps -> AssistantAndroid.create(context, s, deps) },
             appPaneHosting = appWindowsHosting,
             capability = capability,
-            extraTools = Extensions.tools(extensionContext, extensions),
             unavailableWords = { app -> context.getString(R.string.automation_needs_app_windows, app) },
             hostingWords = { app -> context.getString(R.string.automation_open_app_hosting, app) },
             // Release builds have no developer tools and never simulate, so this is always true there.

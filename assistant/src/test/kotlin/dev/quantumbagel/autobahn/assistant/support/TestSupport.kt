@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.replay.TimelineParse
 import dev.quantumbagel.autobahn.vehicle.replay.TimelineParser
+import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import kotlinx.coroutines.test.TestScope
 import java.nio.file.Path
 import java.time.DayOfWeek
@@ -65,6 +66,7 @@ fun TestScope.rig(
     corpus: RigCorpus = corpus(),
     cautiousInApps: Boolean = true,
     ways: WayBook? = null,
+    signals: SignalRegistry = SignalRegistry.standard(),
 ): AssistantRig = AssistantRig(
     now = { 1_000_000L + testScheduler.currentTime },
     scope = backgroundScope,
@@ -81,6 +83,7 @@ fun TestScope.rig(
     savedPlaces = savedPlaces,
     cautiousInApps = cautiousInApps,
     ways = ways,
+    signals = signals,
 )
 
 fun call(name: String, vararg args: Pair<String, Any?>): Move.Call = Move.Call(name, obj(*args))

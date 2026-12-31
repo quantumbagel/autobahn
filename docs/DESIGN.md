@@ -27,7 +27,7 @@ Autobahn is a desktop for a car screen. It should look like part of the car.
 | Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, health | A copy of what the windows show |
 
 - **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
-- **One step at a time.** Back undoes one level. A tap that closes a page doesn't reach what's under it.
+- **One step at a time.** Back undoes one level, and what lies on top goes first: Talk before the apps under it. Escape on a keyboard does the same. A tap that closes a page doesn't reach what's under it.
 - **Each display has its own sets, open pages and Back history.** Both displays share one assistant.
 
 ## Tokens
@@ -173,7 +173,7 @@ Losing the App windows helper brings back its [setup page](#app-windows-first-an
 step, and Home says once that something failed.
 
 After two failed starts in a row, Home opens in **Safe start**: a window that says what happened, that your saved layouts and settings are safe, and how to go back. It leaves
-out app windows, extensions, the assistant and automations. It lasts until you choose Start normally or update Autobahn.
+out app windows, the assistant and automations. It lasts until you choose Start normally or update Autobahn.
 
 Settings → Health shows what's connected, what's held back for a warm phone or low memory, recorded problems, and why Autobahn closed before. You can read the whole report before
 you copy or share it.

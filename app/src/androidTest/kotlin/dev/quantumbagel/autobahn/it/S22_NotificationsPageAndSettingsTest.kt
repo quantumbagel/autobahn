@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.it
 
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
@@ -61,6 +62,26 @@ class S22_NotificationsPageAndSettingsTest {
         Device.tap(x, y)
         awaitClosed()
         assertEquals("the layout is untouched", before, Device.home.document)
+    }
+
+    /** Whatever came out last: the apps can come out under Talk, and Talk is still left first. Escape on a keyboard is Back. */
+    @Test
+    fun backAndEscapeLeaveTalkBeforeTheAppsUnderIt() = onHome { activity ->
+        val assistant = Device.container.assistant
+        fun talkSeen() = Device.string(R.string.edge_talk) in Device.panels()
+        for (escape in listOf(false, true)) {
+            fun back() = if (escape) Device.instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            else Device.onMain { activity.onBackPressedDispatcher.onBackPressed() }
+            Device.openApps()
+            // It opens Talk without listening.
+            Device.onMain { assistant.writeTalk("") }
+            Device.await("Talk seen over the apps") { talkSeen() }
+            back()
+            Device.await("Talk closed, escape = $escape") { assistant.openOn.value == null && !talkSeen() }
+            assertTrue("the apps stay, escape = $escape", Device.container.phoneWorkspace.far)
+            back()
+            awaitClosed()
+        }
     }
 
     /** The page comes out of the edge and never reaches the far side of the windows. */
