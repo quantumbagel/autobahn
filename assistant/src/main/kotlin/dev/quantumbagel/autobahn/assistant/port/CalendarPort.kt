@@ -35,6 +35,20 @@ data class CalendarEvent(
     override fun toString(): String = "CalendarEvent($id)"
 }
 
+enum class GuestAnswer { ACCEPTED, DECLINED, MAYBE, NO_ANSWER }
+
+data class Guest(val name: String, val answer: GuestAnswer) {
+    override fun toString(): String = "Guest"
+}
+
+/**
+ * What an event says beyond when and where. [notes] are as the calendar has them, which can be HTML. [guests] are the others who are invited, or null
+ * where the calendar doesn't tell.
+ */
+data class EventDetails(val notes: String?, val guests: List<Guest>?) {
+    override fun toString(): String = "EventDetails"
+}
+
 /** A calendar that events can be added to. [main]: it is the one an account began with. */
 data class OwnCalendar(val id: Long, val name: String, val account: String, val main: Boolean) {
     override fun toString(): String = "OwnCalendar($id)"
@@ -42,6 +56,7 @@ data class OwnCalendar(val id: Long, val name: String, val account: String, val 
 
 data class NewEvent(
     val calendar: Long, val title: String, val startMs: Long, val endMs: Long, val allDay: Boolean, val place: String? = null,
+    val notes: String? = null,
 ) {
     override fun toString(): String = "NewEvent"
 }
@@ -60,6 +75,9 @@ interface CalendarPort {
      */
     suspend fun between(fromMs: Long, toMs: Long): List<CalendarEvent>?
 
+    /** Of the event with this id, read only when somebody asks for it. Null: it couldn't be read, or is gone. */
+    suspend fun details(event: Long): EventDetails?
+
     /** Whether any calendar is shown at all. */
     suspend fun any(): Boolean
 
@@ -75,6 +93,9 @@ interface CalendarPort {
 
     /** This one time of [event]. The others of a repeating one stay. False: nothing was changed. */
     suspend fun move(event: CalendarEvent, startMs: Long, endMs: Long, allDay: Boolean): Boolean
+
+    /** As [move], for writing [text] below the notes it has. */
+    suspend fun note(event: CalendarEvent, text: String): Boolean
 
     /** As [move], for deleting it. */
     suspend fun remove(event: CalendarEvent): Boolean

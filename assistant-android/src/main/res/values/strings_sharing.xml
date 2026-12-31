@@ -14,7 +14,7 @@
     <string name="assistant_sharing_calls">Calls and contacts</string>
     <string name="assistant_sharing_calls_detail">Names, numbers and who called.</string>
     <string name="assistant_sharing_calendar">Calendar</string>
-    <string name="assistant_sharing_calendar_detail">The events you ask about, with time and place. Turned off, your phone also tells you your route, the weather and a place it saved itself, because an event can be in them.</string>
+    <string name="assistant_sharing_calendar_detail">The events you ask about, with time and place. Notes and who’s invited, if you ask about them. Turned off, your phone also tells you your route, the weather and a place it saved itself, because an event can be in them.</string>
     <string name="assistant_sharing_places">Places and route</string>
     <string name="assistant_sharing_places_detail">Places it finds and those you saved, with addresses. Your route, the next turn and when you arrive.</string>
     <string name="assistant_sharing_location">Where you are</string>

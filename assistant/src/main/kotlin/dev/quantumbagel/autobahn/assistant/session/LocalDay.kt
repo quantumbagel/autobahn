@@ -206,8 +206,8 @@ internal object LocalDay {
         fun of(action: String, list: String?, items: List<String> = emptyList()) =
             step("list", "action" to action, "list" to list, "items" to items.joinToString("\n").ifEmpty { null })
 
-        // "Make a note for next time: ..." is something to remember, which is another thing.
-        NOTE.of(said)?.takeUnless { (text) -> sure && text.startsWith("for ", ignoreCase = true) }?.let { (text) -> return of("add", ListBook.NOTES, listOf(text.trim().replaceFirstChar { it.uppercase() })) }
+        // "Make a note for next time: ..." is something to remember, and "add a note to the site visit" is about an event.
+        NOTE.of(said)?.takeUnless { (text) -> sure && (text.startsWith("for ", ignoreCase = true) || text.startsWith("to ", ignoreCase = true)) }?.let { (text) -> return of("add", ListBook.NOTES, listOf(text.trim().replaceFirstChar { it.uppercase() })) }
         if (READ_NOTES.matches(said)) return of("read", ListBook.NOTES)
         if (LISTS.matches(said)) return of("read", "all")
         PUT.of(said)?.let { (what, name) ->

@@ -126,7 +126,7 @@ enum class Effect(val grave: Boolean = false) {
             MEMORY to setOf("memory", "remembers"),
             TIME to setOf("timers", "reminder", "alarm"),
             LIST to setOf("listed", "open-on"),
-            CALENDAR to setOf("event"),
+            CALENDAR to setOf("event", "event-notes"),
             PHONE to setOf("phone"),
             SETTING to setOf("setting", "alerts", "only-calls"),
             EXIT to setOf("exited"),

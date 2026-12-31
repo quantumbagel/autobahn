@@ -231,6 +231,7 @@ they asked for one. **A score is shown only if a page says it in its own words**
 
 - **Unread is not empty.** A calendar that couldn't be read never sounds like a free day. The event is read again after the yes and after the change.
 - **It always asks** if others are invited. Only the one time of a repeating event is changed.
+- **Notes and guests** come only with `details`: they make a request longer, and whoever sent the invitation wrote them. Inviting somebody would send mail, so no tool does.
 - **`OwnSetting`** takes a setting only if nobody sees, hears or may do more through it, and it can be set back. The others are in `ByHand`, and the tool says where they are. A page that moves keeps its old name in `OwnPage.also`.
 
 ## Without the model

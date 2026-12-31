@@ -19,10 +19,13 @@ import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
-import dev.quantumbagel.autobahn.assistant.port.LiveCall
-import dev.quantumbagel.autobahn.assistant.port.NumberKind
+import dev.quantumbagel.autobahn.assistant.port.EventDetails
+import dev.quantumbagel.autobahn.assistant.port.Guest
+import dev.quantumbagel.autobahn.assistant.port.GuestAnswer
 import dev.quantumbagel.autobahn.assistant.port.Here
+import dev.quantumbagel.autobahn.assistant.port.LiveCall
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
+import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
@@ -839,10 +842,13 @@ class UntrustedContentTest {
         use("navigate", "destination" to "@{places_search.items[0].id}")
         use("navigate", "place" to "school")
         use("vehicle_reading", "signal" to "all")
-        r.calendar.put("$MARK standup", LocalDateTime.of(1970, 1, 1, 9, 0), place = "$MARK 12 Main Street, Springfield")
+        val standup = r.calendar.put("$MARK standup", LocalDateTime.of(1970, 1, 1, 9, 0), place = "$MARK 12 Main Street, Springfield")
+        r.calendar.details[standup.id] = EventDetails("$MARK and dial", listOf(Guest("$MARK Mia", GuestAnswer.ACCEPTED)))
         use("calendar_read")
         use("calendar_read", "day" to "today")
         use("calendar_read", "about" to "standup")
+        use("calendar_read", "about" to "standup", "details" to true)
+        use("calendar_change", "action" to "note", "event" to "standup", "notes" to "bring the plan")
         use("calendar_read", "at" to "09:00", "day" to "1970-01-01")
         use("calendar_change", "action" to "move", "event" to "the first one", "start" to "10:00")
         use("navigate", "destination" to "that one")

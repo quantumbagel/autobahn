@@ -32,7 +32,7 @@ Press Talk and say it in your own words. **What can I say?** has everything, by 
 
 - **Apps and music:** "Put Music next to Maps." "Play some jazz." "Open a series and play season 2, episode 2." What worked once in an app goes quicker the next time.
 - **On the way:** "Take me home." "Find a gas station near me." "How long until we arrive?" "Will it rain tonight?"
-- **People and time:** "Read my messages." "Call Sam." "What's next today?" "Remind me to buy milk when I park."
+- **People and time:** "Read my messages." "Call Sam." "What's next today?" "Who's coming to my next meeting?" "Remind me to buy milk when I park."
 - **Everything else:** "Who won the game last night?" "Louder." "Open Music whenever I park." "Undo that."
 
 It works with an AI provider you choose, and a key you get there. Most providers charge for it. The setup explains how.

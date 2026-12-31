@@ -324,6 +324,8 @@ private object EmptyCalendar : CalendarPort {
     override fun access() = CalendarAccess.OPEN
     override suspend fun ask() = true
     override suspend fun between(fromMs: Long, toMs: Long) = emptyList<CalendarEvent>()
+    override suspend fun details(event: Long) = null
+    override suspend fun note(event: CalendarEvent, text: String) = false
     override suspend fun any() = true
     override suspend fun calendars() = emptyList<OwnCalendar>()
     override suspend fun chosen(): Long? = null

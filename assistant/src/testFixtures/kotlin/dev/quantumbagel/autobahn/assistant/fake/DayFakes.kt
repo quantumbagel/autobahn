@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
 import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.EventDetails
 import dev.quantumbagel.autobahn.assistant.port.NewEvent
 import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
@@ -26,6 +27,9 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     var access = CalendarAccess.OPEN
     var saysYes = true
     val events = ArrayList<CalendarEvent>()
+
+    /** By the event's id. One that isn't here has no notes, and nobody else is invited. */
+    val details = HashMap<Long, EventDetails>()
     val calendars = arrayListOf(OwnCalendar(1, "Sam", "sam@example.test", main = true))
     var chosen: Long? = null
     var unreadable = false
@@ -35,6 +39,7 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     val added = ArrayList<NewEvent>()
     val moved = ArrayList<CalendarEvent>()
     val removed = ArrayList<CalendarEvent>()
+    val noted = ArrayList<CalendarEvent>()
     override var hour24 = false
     private var ids = 100L
 
@@ -57,6 +62,9 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     override suspend fun between(fromMs: Long, toMs: Long): List<CalendarEvent>? =
         if (unreadable) null else events.filter { it.startMs <= toMs && it.endMs >= fromMs }
 
+    override suspend fun details(event: Long): EventDetails? =
+        if (unreadable || events.none { it.id == event }) null else details[event] ?: EventDetails(null, emptyList())
+
     override suspend fun any() = calendars.isNotEmpty()
     override suspend fun calendars() = calendars.toList()
     override suspend fun chosen() = chosen
@@ -67,6 +75,7 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     override suspend fun add(event: NewEvent): Long {
         added += event
         if (!forgets) events += CalendarEvent(++ids, event.title, event.place, event.startMs, event.endMs, event.allDay)
+        event.notes?.let { details[ids] = EventDetails(it, emptyList()) }
         return ids
     }
 
@@ -76,6 +85,13 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
             events -= event
             events += event.copy(startMs = startMs, endMs = endMs, allDay = allDay)
         }
+        return true
+    }
+
+    override suspend fun note(event: CalendarEvent, text: String): Boolean {
+        noted += event
+        val before = details[event.id]
+        if (!forgets) details[event.id] = EventDetails(listOfNotNull(before?.notes, text).joinToString("\n"), before?.guests.orEmpty())
         return true
     }
 

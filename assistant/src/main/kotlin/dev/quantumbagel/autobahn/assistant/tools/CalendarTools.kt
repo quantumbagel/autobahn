@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.tools
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
 import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.GuestAnswer
 import dev.quantumbagel.autobahn.assistant.port.NewEvent
 import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
@@ -35,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.web.HtmlPage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -42,7 +44,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** What reading and changing the calendar have in common: whether it may be used, and an event in the person's own time. */
@@ -50,7 +54,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
     override val group = ToolGroup.CALENDAR
     override val capability = ToolCapability.CALENDAR
     override val outsideText = OutsideText.EVENT
-    override val outsideFields = setOf("title", "place")
+    override val outsideFields = setOf("title", "place", NOTES, GUESTS)
     override val ownMessages = true
 
     override fun availability(): Availability =
@@ -176,11 +180,27 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
         const val NOT_ALLOWED: String =
             "Autobahn may not use your calendar yet. You can allow it later on your phone, in Settings, Setup."
         internal const val ITEM = "event:"
+        internal const val NOTES = "notes"
+        internal const val GUESTS = "guests"
         internal const val YEAR = 365L
         internal const val DAY_MS = 86_400_000L
         private const val LONGEST_NAME = 100
         private const val LONGEST_PLACE = 200
         private const val MOST_SAID = 60
+
+        private val LINK = Regex("(?is)<a\\s[^>]*?href=[\"']([^\"']*)[\"'][^>]*>(.*?)</a>")
+        private val LINE = Regex("(?i)<br\\s*/?>|</(?:p|div|li|tr|h[1-6])>")
+
+        /** Only what is markup for certain: plain notes have addresses in such brackets, too. */
+        private val TAG = Regex("(?i)</?(?:a|b|br|p|i|u|s|em|strong|span|div|ul|ol|li|h[1-6]|table|tbody|tr|td|th|font|pre|img|hr|html-blob)(?:\\s[^>]*)?/?>")
+
+        /** Notes as somebody reads them. Google's calendar keeps them as HTML, others as plain text. */
+        internal fun notes(raw: String?): String {
+            val text = raw.orEmpty().replace("\r\n", "\n")
+            if (!TAG.containsMatchIn(text)) return text.trim()
+            val linked = LINK.replace(text) { m -> m.groupValues.let { (_, to, words) -> if (to in words) words else "$words $to" } }
+            return HtmlPage.entities(linked.replace(LINE, "\n").replace(TAG, "")).lines().joinToString("\n") { it.trim() }.replace(Regex("\n{3,}"), "\n\n").trim()
+        }
 
         internal fun plain(text: String): String = ReferenceResolver.normalize(text).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
     }
@@ -189,7 +209,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
 /** What comes next, a day, one event by its name, or whether a time is free. */
 internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar) {
     override val name = "calendar_read"
-    override val sayings = Sayings(Topic.CALENDAR, "What’s next today?", "Am I free at three?")
+    override val sayings = Sayings(Topic.CALENDAR, "What’s next today?", "Am I free at three?", "Who’s coming to my next meeting?")
     override val plain = PlainWords("I looked in the calendar.", "looking in the calendar")
     override val description =
         "The person's calendar: what comes next, a day's events, one event by its name, or whether they are free at a time. Say only the next one or two events, the rest is on the screen."
@@ -202,9 +222,10 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
         Param("at", ParamType.STRING, "To ask if they are free: from when, as 15:00.", required = false),
         Param("until", ParamType.STRING, "With at: until when. Default: an hour.", required = false),
         Param("about", ParamType.STRING, "To find one event: words of its title or place, such as dentist.", required = false),
+        Param("details", ParamType.BOOLEAN, "true if they ask who is invited, or for something its notes say, such as a link or a dial-in code.", required = false),
     )
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("place_is", "when", "starts", "ends", "all_day", "repeats", "free", "from", "to", "events")
+    override val ownFields = setOf("place_is", "when", "starts", "ends", "all_day", "repeats", "free", "from", "to", "events", HIDDEN)
 
     override suspend fun suggestion(): Suggestion = Suggestion("What’s next today?")
 
@@ -224,7 +245,52 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
         return when {
             found == null -> ctx.unread()
             found.items.isEmpty() && !calendar.any() -> ctx.result(this, ResultStatus.UNAVAILABLE, "There is no calendar on this phone to look in.")
-            else -> found
+            args.bool("details") != true || found.items.isEmpty() -> found
+            // Of what comes next they mean the next one.
+            else -> detailed(found, if (at == null && days == null && args.string("about") == null) 1 else found.items.size)
+        }
+    }
+
+    /** [found] with the notes and guests of its first [count] events. */
+    private suspend fun detailed(found: ToolResult, count: Int): ToolResult {
+        val items = found.items.mapIndexed { i, item ->
+            val details = if (i < count) calendar.details(item.id.removePrefix(ITEM).substringBefore(':').toLong()) else null
+            if (details == null) item else item.copy(
+                fields = item.fields + buildMap {
+                    val notes = notes(details.notes)
+                    val most = MOST_NOTES / count
+                    put(NOTES, JsonPrimitive(if (notes.length <= most) notes else notes.take(most).substringBeforeLast(' ') + "\u2026"))
+                    val guests = details.guests?.groupBy({ it.answer.name.lowercase() }, { JsonPrimitive(it.name) })
+                    if (guests == null) put(HIDDEN, JsonPrimitive(true)) else put(GUESTS, JsonObject(guests.mapValues { JsonArray(it.value) }))
+                },
+            )
+        }
+        val read = items.filter { NOTES in it.fields }
+        if (read.isEmpty()) return found.copy(message = "${found.message} Its notes and guests couldn't be read just now.")
+        val one = read.singleOrNull() ?: return found.copy(items = items)
+        val lines = listOf(one.text("when").replaceFirstChar { it.uppercase() }, one.text("place"), invited(one), one.text(NOTES))
+        return found.copy(items = items, card = Card(one.text("title"), Card.Text(lines.filter { it.isNotEmpty() }.joinToString("\n")), about = "calendar"))
+    }
+
+    private fun ResultItem.text(field: String) = (fields[field] as? JsonPrimitive)?.content.orEmpty()
+
+    /** "Invited: Anna and Ben (accepted), Mia (no answer)." */
+    private fun invited(item: ResultItem): String {
+        if (HIDDEN in item.fields) return "The calendar doesn't tell who is invited."
+        val guests = (item.fields[GUESTS] as? JsonObject).orEmpty()
+        if (guests.isEmpty()) return "Nobody else is invited."
+        return "Invited: " + GuestAnswer.entries.map { it.name.lowercase() }.filter { it in guests }.joinToString(", ") { answer ->
+            "${ReferenceResolver.said((guests.getValue(answer) as JsonArray).map { (it as JsonPrimitive).content })} (${answer.replace('_', ' ')})"
+        } + "."
+    }
+
+    /** Notes and guests, where they were asked for, are only in the fields: the model reads them there. */
+    override fun told(result: ToolResult): String = result.message + result.items.filter { NOTES in it.fields }.take(2).joinToString("") { item ->
+        val notes = item.text(NOTES)
+        " ${invited(item)} " + when {
+            notes.isEmpty() -> "It has no notes."
+            notes.length <= MOST_READ -> "The notes say: $notes"
+            else -> "The notes say: ${notes.take(MOST_READ).substringBeforeLast(' ')}\u2026 The rest is on the screen."
         }
     }
 
@@ -299,6 +365,15 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
     private companion object {
         const val MOST = 20
 
+        /** Characters, as much as of a web page, shared by the events of one answer. */
+        const val MOST_NOTES = 6_000
+
+        /** About twenty seconds of speech. */
+        const val MOST_READ = 300
+
+        /** Somebody else set it up, and the calendar doesn't show whom they invited. */
+        const val HIDDEN = "guests_hidden"
+
         /** Minutes. */
         const val LATE = 15L
     }
@@ -316,15 +391,16 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
             ADD -> "The event is in the calendar."
             MOVE -> "The event was moved."
             CANCEL -> "The event was deleted."
+            NOTE -> "The event has the note."
             else -> null
         }
     }
     override val description =
-        "Add an event to the person's calendar, move one, or cancel one, only when they ask for it. Autobahn asks them to confirm."
+        "Add an event to the person's calendar, move or cancel one, or write a note into one, only when they ask for it. Autobahn asks them to confirm."
     override val params = listOf(
-        Param("action", ParamType.STRING, "What to do.", allowed = listOf(ADD, MOVE, CANCEL)),
+        Param("action", ParamType.STRING, "What to do.", allowed = listOf(ADD, MOVE, CANCEL, NOTE)),
         Param(
-            "event", ParamType.STRING, "For move and cancel: an event that was found or just added, or words of its title.",
+            "event", ParamType.STRING, "For move, cancel and note: an event that was found or just added, or words of its title.",
             required = false, ref = RefKind.ITEM, orName = true,
         ),
         Param("title", ParamType.STRING, "For add: what it is, in the person's words.", required = false),
@@ -332,6 +408,7 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         Param("start", ParamType.STRING, "The new start, as 12:00. Without it an added event is all day, and a moved one keeps its time.", required = false),
         Param("end", ParamType.STRING, "The new end, as 13:00. Default: an hour, or as long as it was.", required = false),
         Param("place", ParamType.STRING, "For add: where, if they said so.", required = false),
+        Param("notes", ParamType.STRING, "For note, and for add if they gave some: the text, in their words.", required = false),
         Param("calendar", ParamType.STRING, "Only after they were asked which calendar: what they answered, such as 'the second one'.", required = false),
     )
     override val sensitivity = Sensitivity.CONSEQUENTIAL
@@ -376,21 +453,25 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         if (calendars.isEmpty()) return ctx.result(this, ResultStatus.UNAVAILABLE, "There is no calendar on this phone that can be written.")
         val into = into(args, calendars) ?: return which(ctx, calendars)
         val place = args.string("place")?.take(200)
-        val new = NewEvent(into.id, title, ms(look, from, start == null), ms(look, to, start == null), start == null, place)
+        val notes = args.string("notes")
+        val new = NewEvent(into.id, title, ms(look, from, start == null), ms(look, to, start == null), start == null, place, notes)
         val event = On(CalendarEvent(0, title, place, new.startMs, new.endMs, new.allDay), look.zone)
 
         val beside = if (new.allDay) null else look.between(from, to)?.firstOrNull { !it.event.allDay && !it.event.free }
-        val words = "Add \"$title\" to your calendar${if (calendars.size > 1) " ${into.name}" else ""}, ${event.whole(look.words)}${place?.let { ", at $it" }.orEmpty()}." +
+        val words = "Add \"$title\" to your calendar${if (calendars.size > 1) " ${into.name}" else ""}, ${event.whole(look.words)}${place?.let { ", at $it" }.orEmpty()}${notes?.let { ", with the note \"$it\"" }.orEmpty()}." +
                 beside?.let { " ${it.name} is at that time too." }.orEmpty()
-        val unsaid = unsaid(ctx, CalendarIntent.asksToAdd(ctx.userText) && ctx.said(title))
+        val unsaid = unsaid(ctx, CalendarIntent.asksToAdd(ctx.userText) && ctx.said(title) && (notes == null || ctx.said(notes)))
         ask(ctx, Consequence(ConsequenceKind.ADD_EVENT, words, always = unsaid))?.let { return it }
         val id = calendar.add(new) ?: return ctx.result(this, ResultStatus.ERROR, "The calendar didn't take it. Nothing was added.")
         val seen = calendar.between(new.startMs - 1, new.endMs + 1)?.firstOrNull { it.id == id && it.startMs == new.startMs }
         offered = emptyList()
         if (args.string("calendar") != null) calendar.choose(into.id)
-        return if (seen?.title == title) done(ctx, look, ADD, On(seen, look.zone), "Added")
+        return if (seen?.title == title && (notes == null || noted(id, notes))) done(ctx, look, ADD, On(seen, look.zone), "Added")
         else unsure(ctx, ADD, "I added it, but it doesn't show in your calendar as I wrote it. Look there when you can.")
     }
+
+    /** The calendar has [text] in the notes of [event]. */
+    private suspend fun noted(event: Long, text: String) = calendar.details(event)?.notes.orEmpty().contains(text)
 
     /** Where to add to. Null: several would do, and the person hasn't said. */
     private suspend fun into(args: ToolArgs, all: List<OwnCalendar>): OwnCalendar? {
@@ -444,6 +525,16 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
             return ctx.result(
                 this, ResultStatus.OK, "Deleted ${found.name}, ${found.start(look.words)}.", facts = mapOf("action" to JsonPrimitive(CANCEL)), outsideWords = true,
             )
+        }
+        if (args.string("action") == NOTE) {
+            val text = args.string("notes") ?: return no(ctx, "What should the note say?")
+            // The button for a yes says "Add", as this does.
+            ask(ctx, Consequence(ConsequenceKind.ADD_EVENT, "Add the note \"$text\" to $was.$others", always = event.guests || unsaid(ctx, ctx.said(text))))?.let { return it }
+            if (changedMeanwhile(look, event)) return no(ctx, MEANWHILE)
+            if (!calendar.note(event, text)) return ctx.result(this, ResultStatus.ERROR, "The calendar didn't take that. No note was added.")
+            // One time of a repeating event gets an id of its own.
+            val seen = calendar.between(event.startMs - 1, event.endMs + 1)?.firstOrNull { it.startMs == event.startMs && it.title == event.title && noted(it.id, text) }
+            return if (seen != null) done(ctx, look, NOTE, On(seen, look.zone), "Added the note to") else unsure(ctx, NOTE, "Your calendar doesn't show the note. Look there when you can.")
         }
         val (from, to) = moved(args, look, found) ?: return no(ctx, "Move it to when?")
         val allDay = event.allDay && args.string("start") == null
@@ -538,6 +629,7 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         const val ADD: String = "add"
         const val MOVE: String = "move"
         const val CANCEL: String = "cancel"
+        const val NOTE: String = "note"
         private const val MOST_OFFERED = 5
         private val ORDINALS = listOf("first", "second", "third", "fourth", "fifth")
         private const val MEANWHILE = "That event has changed in the meantime, so I left it alone. Ask again to change it."

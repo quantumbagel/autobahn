@@ -19,6 +19,9 @@ import androidx.core.content.edit
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
 import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.EventDetails
+import dev.quantumbagel.autobahn.assistant.port.Guest
+import dev.quantumbagel.autobahn.assistant.port.GuestAnswer
 import dev.quantumbagel.autobahn.assistant.port.NewEvent
 import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +94,29 @@ class AndroidCalendar(private val context: Context, private val requester: () ->
         found.map { (_, event) -> event.copy(guests = event.id in invited) }
     }
 
+    override suspend fun details(event: Long): EventDetails? = provider {
+        val (owner, organizer, notes) = rows(
+            ContentUris.withAppendedId(Events.CONTENT_URI, event), arrayOf(Events.OWNER_ACCOUNT, Events.ORGANIZER, Events.DESCRIPTION),
+        ) { c -> List(3, c::getString) }?.firstOrNull() ?: return@provider null
+        val guests = rows(
+            Attendees.CONTENT_URI, arrayOf(Attendees.ATTENDEE_NAME, Attendees.ATTENDEE_EMAIL, Attendees.ATTENDEE_STATUS),
+            "${Attendees.EVENT_ID} = $event AND ${Attendees.ATTENDEE_TYPE} != ${Attendees.TYPE_RESOURCE}",
+        ) { c -> Triple(c.getString(0), c.getString(1), c.getInt(2)) }.orEmpty().filter { (_, mail) -> !mail.equals(owner, ignoreCase = true) }.map { (name, mail, answer) ->
+            Guest(
+                name?.ifBlank { null } ?: mail.orEmpty(),
+                when (answer) {
+                    Attendees.ATTENDEE_STATUS_ACCEPTED -> GuestAnswer.ACCEPTED
+                    Attendees.ATTENDEE_STATUS_DECLINED -> GuestAnswer.DECLINED
+                    Attendees.ATTENDEE_STATUS_TENTATIVE -> GuestAnswer.MAYBE
+                    else -> GuestAnswer.NO_ANSWER
+                },
+            )
+        }
+        // Whoever invites can keep the list to themselves. Then not even they are on it.
+        val hidden = guests.isEmpty() && !organizer.isNullOrBlank() && !organizer.equals(owner, ignoreCase = true)
+        EventDetails(notes, guests.takeUnless { hidden })
+    }
+
     override suspend fun any(): Boolean = provider { rows(Calendars.CONTENT_URI, arrayOf(Calendars._ID), "${Calendars.VISIBLE} = 1") { }?.isNotEmpty() } == true
 
     override suspend fun calendars(): List<OwnCalendar> = provider {
@@ -117,6 +143,7 @@ class AndroidCalendar(private val context: Context, private val requester: () ->
             put(Events.CALENDAR_ID, event.calendar)
             put(Events.TITLE, event.title)
             event.place?.let { put(Events.EVENT_LOCATION, it) }
+            event.notes?.let { put(Events.DESCRIPTION, it) }
         }
         resolver.insert(Events.CONTENT_URI, values)?.let(ContentUris::parseId)
     }
@@ -138,6 +165,13 @@ class AndroidCalendar(private val context: Context, private val requester: () ->
             // Written as the provider itself writes and reads it, without the T of the standard.
             put(Events.DURATION, if (allDay) "P${(endMs - startMs) / DAY_MS}D" else "P${(endMs - startMs) / 1_000}S")
         }
+
+    override suspend fun note(event: CalendarEvent, text: String): Boolean {
+        val before = details(event.id) ?: return false
+        val notes = listOfNotNull(before.notes?.ifBlank { null }, text).joinToString("\n")
+        return if (!event.repeats) provider { resolver.update(uri(event), ContentValues().apply { put(Events.DESCRIPTION, notes) }, null, null) == 1 } == true
+        else exception(event) { put(Events.DESCRIPTION, notes) }
+    }
 
     override suspend fun remove(event: CalendarEvent): Boolean =
         if (!event.repeats) provider { resolver.delete(uri(event), null, null) == 1 } == true

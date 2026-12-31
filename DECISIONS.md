@@ -227,6 +227,7 @@ simulation or parked.
 - **Nothing is hidden, masked or refused because of what it says.** Decided 2026-12-31, in place of holding back login codes, card numbers, pages for passwords and payments, and addresses as memories: the owner wants no censoring in 0.1.0, and may add
   some later. A message, an app's screen and a recording are what they are, on screen, by voice and at the AI service. A password or payment field is one like others, and Android shows most passwords as dots. What the person's switches keep on the
   phone stays there, and paying, sending and deleting ask as before. The price: a code or a card number reaches the service when a request needs that message or screen, and is in a recording that somebody shares.
+- **An event's notes and guests go there only when a question needs them.** Decided 2026-12-31. They make requests longer, and whoever sent the invitation wrote the notes. Notes can be added by voice. Inviting people can't, because it sends mail.
 - **Closed by default.** A tool's result stays on the phone except for the fields it declares, and text counts as outside text unless it is declared Autobahn's own. A consequential call names what it would do or says why
   there is nothing to ask; the gate refuses anything else.
 - **Contacts are matched on the phone.** The service gets the name as it was said and at most five people it can mean. What "Mom" means is kept in a file of its own, never among the preferences that go out.

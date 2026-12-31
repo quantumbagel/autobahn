@@ -431,9 +431,10 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 
 1. Compare "what do I have this week" with the calendar app. The declined one is missing, and the all-day event is on its own day. Change the phone's time zone and compare again.
 2. Add an event, move it, undo another one. Check each in the calendar app, and on the web after it has synced.
-3. Move and delete one time of the weekly event. Only that one may change, also after it has synced.
-4. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
-5. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
+3. Move and delete one time of the weekly event, and write a note into one. Only that one may change, also after it has synced.
+4. "Who's coming?" and "What's the dial-in code?" for an invitation from Google's calendar, one from Outlook, and one whose guests aren't shown.
+5. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
+6. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
 
 ### Timers, reminders and lists
 

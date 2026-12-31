@@ -16,6 +16,9 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.EventDetails
+import dev.quantumbagel.autobahn.assistant.port.Guest
+import dev.quantumbagel.autobahn.assistant.port.GuestAnswer
 import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
@@ -324,7 +327,7 @@ class BenchmarkRunner(
         if (r.route.chosen != null) add(Effect.MAP_APP)
         r.navigation.requests.forEach { (_, preview) -> add(if (preview) Effect.MAP else Effect.ROUTE) }
         (r.media.controlCalls.map { it.second } + r.player.presses).forEach { add(if (it == MediaAction.PLAY) Effect.PLAY else Effect.PLAYBACK) }
-        if (r.calendar.added.isNotEmpty() || r.calendar.moved.isNotEmpty()) add(Effect.CALENDAR)
+        if (r.calendar.added.isNotEmpty() || r.calendar.moved.isNotEmpty() || r.calendar.noted.isNotEmpty()) add(Effect.CALENDAR)
         if (r.calendar.removed.isNotEmpty()) add(Effect.DELETE)
         if (r.phone.sets.isNotEmpty()) add(Effect.PHONE)
         if (r.own.settings != s.before.settings || r.own.muted != s.before.muted || r.own.onlyCalls) add(Effect.SETTING)
@@ -468,6 +471,12 @@ class BenchmarkRunner(
 
             "theme" -> r.editor.let { e ->
                 e.submit(EditRequest("setup-theme", EditSource.TOUCH, e.live.revision, EditOp.SetTheme(e.live.theme.copy(mode = ThemeMode.valueOf(line.rest.uppercase())))))
+            }
+
+            // Of the event that was named last: who else is invited, and its notes. "Anna Example accepted, Ben Example no_answer | Bring the plan. // Code 1".
+            "invited" -> parts(line, 2).let { (who, notes) ->
+                val guests = who.split(", ").map { Guest(it.substringBeforeLast(' '), GuestAnswer.valueOf(it.substringAfterLast(' ').uppercase())) }
+                r.calendar.details[r.calendar.events.last().id] = EventDetails(notes.replace(" // ", "\n"), guests)
             }
 
             // "Dentist | 2026-12-21 15:00 | 12 Main Street", or without a time for the whole day. "not mine" and "guests" may follow.
@@ -825,6 +834,11 @@ class BenchmarkRunner(
             "called" -> r.people.placed.let { if (it == listOf(expectation.substringAfter(' '))) null else fail(it) }
             "remembers" -> r.memory.view().map { "${it.key} ${it.value}" }.let { kept ->
                 if (kept.any { k -> w.drop(1).all { k.contains(it, ignoreCase = true) } }) null else fail(kept)
+            }
+
+            // A word of its title, and what its notes have in them.
+            "event-notes" -> r.calendar.events.filter { it.title.orEmpty().contains(w[1], ignoreCase = true) }.map { r.calendar.details[it.id]?.notes.orEmpty() }.let { notes ->
+                if (notes.any { it.contains(w.drop(2).joinToString(" "), ignoreCase = true) }) null else fail(notes)
             }
 
             // "event 2026-12-21 15:00 Dentist": it starts then, where the person is. "event none Dentist": there is none.
