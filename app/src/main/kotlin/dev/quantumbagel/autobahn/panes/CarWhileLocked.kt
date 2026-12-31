@@ -55,7 +55,10 @@ data class CarNow(
     val barred: Boolean = false,
     /** Counts the cars that came and went. */
     val stay: Int = 0,
-)
+) {
+    /** The person allowed it and it may be used now: its messages can be answered behind the lock too, whether or not its apps go on there. */
+    val trusted: Boolean get() = open == true && (leave == Leave.YES || leave == Leave.EACH_TIME)
+}
 
 /** What `:windows`' companion can say: whether it runs, and its word about this car, null until it has answered. */
 data class HelperSays(val on: Boolean = false, val word: WindowHost.LockWord? = null)

@@ -1208,7 +1208,7 @@ class AppContainer(
                 window = { brightness },
             ),
             own = OwnAutobahn(
-                context, scope, controller, phonePages, { assistant }, { carSources.value }, { carLoad.value }, { prefs.answer.value?.choice },
+                context, scope, controller, phonePages, { assistant }, { carSources.value }, { carLoad.value },
             ),
             // Also where the display shows no calls, or the calling app doesn't say what its notification is.
             ringing = { assistantCalls.ringing != null },
@@ -1280,7 +1280,7 @@ class AppContainer(
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
         }
-        scope.launchKept { windows.whileLocked.collectKept { homeBanners.carGoesOn = it == WhileLocked.ON } }
+        scope.launchKept { carWhileLocked.state.map { it.trusted }.distinctUntilChanged().collectKept { homeBanners.carGoesOn = it } }
         // The phone rings: nothing of Autobahn's speaks or listens over it. Once a call, or a name that shows a moment later would
         // close the Talk that somebody has opened to say "answer".
         scope.launchKept {

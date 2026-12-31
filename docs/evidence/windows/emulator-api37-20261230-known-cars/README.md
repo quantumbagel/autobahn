@@ -63,8 +63,8 @@ first lock after a display was left behind. Now, a car that isn't allowed, with 
 before. How long it is busy can't be seen from outside, and a phone may be slower. With the switch off no window changes its display.
 [The check for a real phone](../../../DEVICE_CHECKS.md#phone) shows whether anything was left behind.
 
-**Not run with the final build:** an allowed car, with that switch on or off, through the 60 sessions. Lockdown with a car that is allowed, isn't, or wasn't answered for (`lockdown.sh`): automated
-tests cover the rules. Windows opened behind the lock (`behind.sh`). The machine with the emulator was overloaded by then.
+**Not run with this build,** because the machine with the emulator was overloaded: an allowed car through the 60 sessions, Lockdown with each answer (`lockdown.sh`), and windows opened behind the lock
+(`behind.sh`). [That was done later the same day](../emulator-api37-20261230-lock-release/README.md).
 
 **Not shown:** a real car or its certificate, a cable, wireless, a retail build, another Android version, fingerprints or Smart Lock, a lock from afar, the
 assistant in use behind the lock.

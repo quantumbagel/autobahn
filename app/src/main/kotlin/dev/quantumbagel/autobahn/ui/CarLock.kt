@@ -32,6 +32,8 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.carlink.CarRule
 import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
+import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.display.KeepScreenOn
 import dev.quantumbagel.autobahn.panes.CarNow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
@@ -138,6 +140,20 @@ internal fun FirstCarWhileLocked(container: AppContainer) {
 /** The switches of the car called [key] on the Car display page. [connected]: it is the one that is connected. */
 @Composable
 internal fun CarLockSwitches(container: AppContainer, key: String?, connected: Boolean) {
+    CarLockAnswers(container, key, connected)
+    AppsOnACable(container)
+}
+
+/** What keeps the apps in a car going, where nothing else does. */
+@Composable
+private fun AppsOnACable(container: AppContainer) {
+    val context = LocalContext.current
+    val chrome by remember(context) { DisplayPreferences.get(context) }.chrome.collectAsState()
+    if (KeepScreenOn.of(chrome.keepScreenOn) != KeepScreenOn.OFF && !appsGoOn(container)) Body(stringResource(R.string.car_apps_on_cable), muted = true)
+}
+
+@Composable
+private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boolean) {
     val cars = container.carsWhileLocked
     val known = cars.state.collectAsState().value ?: return
     val now by container.carWhileLocked.state.collectAsState()

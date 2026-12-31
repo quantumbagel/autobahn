@@ -125,7 +125,7 @@ internal fun DashboardPage(ui: HomeUiState, container: AppContainer, onOpen: (Se
         ) { use(StartChoice.CAR_SCREEN) }
     }
 
-    KeepScreenOnSetting(display, usedOn = choice)
+    KeepScreenOnSetting(display)
     MountedSection(container.homeApp, container.openOnPower)
 
     FoldGroup(stringResource(R.string.display_home_bars), value = stringResource(barsLabel(chrome))) {

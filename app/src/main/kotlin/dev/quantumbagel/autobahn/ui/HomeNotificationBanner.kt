@@ -170,6 +170,8 @@ internal fun BoxScope.HomeNotificationBanner(
     val windows by container.windows.mode.collectAsState()
     fun open(item: HomeBanner, target: BannerTarget) {
         if (blocked || waits(item)) return
+        // It would open in a window, and those stop with the lock, also in a car where messages can be answered.
+        if (workspace.car && container.phoneLock.hidesApps(onCar = true)) return say(unlockFirst)
         val claim = homeBanners.consume(item, fromHistory = centerOpen || detail != null, allowed = allowed) ?: return
         closeDetail()
         if (centerOpen) closeCenter()

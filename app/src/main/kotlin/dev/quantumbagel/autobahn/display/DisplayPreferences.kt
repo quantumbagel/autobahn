@@ -17,7 +17,7 @@ import kotlinx.serialization.json.Json
 internal data class ChromeSettings(
     val hideStatus: Boolean = true,
     val hideNavigation: Boolean = true,
-    /** Null until it is chosen: [KeepScreenOn.of] then follows where the dashboard is used. */
+    /** Null until it is chosen: [KeepScreenOn.of] has what holds until then. */
     val keepScreenOn: KeepScreenOn? = null,
 )
 

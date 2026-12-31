@@ -134,6 +134,7 @@ class CarWhileLockedTest {
         rig.cars.answer(mark(mine), true)
         assertEquals(Leave.YES to true, rig.plugIn(1).let { it.leave to it.open })
         assertEquals(listOf(CarMay.STOP_WITH_THE_LOCK), rig.told())
+        assertTrue("its messages can be answered all the same", rig.now.trusted)
         // Turned on meanwhile, and off again.
         rig.apps.value = true
         runCurrent()
@@ -143,9 +144,12 @@ class CarWhileLockedTest {
         assertEquals(listOf(CarMay.GO_ON, CarMay.STOP_WITH_THE_LOCK), rig.told())
         // Lockdown closes the car all the same.
         rig.bars(LockBar.MORE_THAN_A_LOCK)
-        assertEquals(false, rig.now.open)
+        assertEquals(false to false, rig.now.let { it.open to it.trusted })
         rig.unplug()
         assertEquals(false, rig.plugIn(2).open)
+        // One that isn't allowed can be used after an unlock, but not trusted.
+        rig.cars.answer(mark(mine), false)
+        rig.unlock { assertEquals(true to false, rig.now.let { it.open to it.trusted }) }
     }
 
     @Test

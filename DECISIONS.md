@@ -199,7 +199,7 @@ simulation or parked.
 - **A locked phone makes no difference to when it asks.** Decided 2026-12-30. The owner: "locked phone should have NO bearing." In the car it is nearly always locked, so a rule for it would have asked all the time.
   Whoever can speak in the car can therefore have done what isn't asked about.
 - **In the car the phone's lock has no bearing on messages and calls by the assistant.** Decided 2026-12-30. It reads, replies, sends, calls, answers and hangs up the same, unless Android itself refuses, and then says so.
-  What the notifications page shows and does while the phone is locked stays a setting of its own; its Reply by touch still waits for the lock. Outside a car session a locked phone keeps its messages. A message is a stranger's text: it starts nothing, picks nobody and answers no question.
+  What the notifications page shows and does while the phone is locked stays a setting of its own; its Reply by touch waits for the lock, except in a car that is [allowed](#4-locked-phones). Outside a car session a locked phone keeps its messages. A message is a stranger's text: it starts nothing, picks nobody and answers no question.
 - **What can't be taken back is announced where it isn't asked about.** Since 2026-12-30, for messages and calls: who and what first, then five seconds for "stop" or Cancel. A chat inside an app that the person
   didn't name, or that can't be seen, is asked about whatever they chose.
 - **Contacts are matched on the phone.** The service gets the name as it was said and at most five people it can mean. What "Mom" means is kept in a file of its own, never among the preferences that go out.
@@ -350,12 +350,16 @@ one switch for all cars and needed one unlock at every connection. The same day 
   while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy lock, too many wrong tries). Then every car is
   closed as a whole, also one that was allowed or already in use, until the phone is really unlocked: Autobahn remembers it when the companion ends or the car is
   plugged in again. Autobahn tells the companion of every car, with what the person lets it do.
+- **With a cable the phone doesn't lock itself.** "Keep screen on: While charging" is the default for everybody, so a running car display holds the phone on and open, whatever is in front on it, and the apps in the
+  car go on for the whole drive without anything having to go on behind the lock. Before, it was off for people who mainly use a car display. The price: the phone stays unlocked, and whoever holds it can use
+  it; in a pocket, touches count. The car's page says so. Not covered: a wireless car without a charger, unless "Always" is chosen, and a screen that is turned off by hand. A choice somebody made stays.
+- **Messages follow "Allow", apps don't.** In an allowed car a message can be read and answered behind the lock. Opening one needs its app, so that asks for the unlock.
 - **Behind the lock no ordinary display is made.** Android puts its lock screen on such a display. A window that may not go on loses its picture and its touches at
   once, on the display it has, and is closed or waits for the phone.
 - **Apps go on behind the lock only with a switch of their own, off by default.** It is the one thing that makes windows change their display, and Android 17's SystemUI can keep such a
   display in mind for good and then lay a lock screen over the phone's own, which no swipe opens until a restart. Displays now go one at a time, while nothing else
-  changes on any display. That made it about 15 times rarer on the emulator, not impossible (1 in 405 displays). A phone must never get stuck behind its lock because
-  of us, so the switch says what can happen. *To turn it on by default, windows would have to keep two displays each and change between them, so that none goes away during a drive.*
+  changes on any display. That made it rare on the emulator, not impossible: about 1 display in 480 is never forgotten, and [the phone got stuck once more](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck).
+  A phone must never get stuck behind its lock because of us, so the switch says what can happen. *To turn it on by default, windows would have to keep two displays each and change between them, so that none goes away during a drive.*
 - **From the one switch:** a yes or no stays with the cars Autobahn had seen, a yes with the unlock at each connection it had then. Apps are off there too. New cars are asked about.
 - **The phone stays locked.** System screens such as Settings and permission questions still wait for it.
 - **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would

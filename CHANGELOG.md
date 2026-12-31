@@ -23,7 +23,8 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 
 - **Over a cable or wirelessly.** You need a certificate your car accepts. Autobahn doesn't come with one.
 - **Calls.** The car display shows who's calling. Answer or decline there, by touch or by voice.
-- **Your phone can stay in your pocket.** Nothing you press in the car opens on it. Autobahn asks once for each car whether you may use it while your phone is locked.
+- **You don't need your phone while you drive.** Nothing you press in the car opens on it. With a cable its screen stays on, so your apps keep running in the car. They stop when you turn it off.
+- **Allow your car once,** and messages, calls and the assistant work there while your phone is locked.
 
 ### An assistant, if you want one
 

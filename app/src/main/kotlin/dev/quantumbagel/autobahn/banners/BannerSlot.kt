@@ -110,7 +110,7 @@ internal class BannerSlot(
             if (!value) hushed.clear()
         }
 
-    /** The person allowed that car while the phone is locked, and its apps go on: alerts can be opened and answered there too. */
+    /** The person allowed that car while the phone is locked: alerts can be answered there too. Opening one needs its apps to go on. */
     @Volatile
     var carGoesOn = false
 

@@ -85,7 +85,7 @@ fun CarDashboard(container: AppContainer) {
         onDispose { container.car.onCarProfile(null) }
     }
     LaunchedEffect(Unit) { container.controller.start() }
-    KeepsScreenOn(container.prefs)
+    KeepsScreenOn()
     val controller = container.controller
     val ui by controller.carState.collectAsState()
     val frame by container.vehicleFeed.frames.collectAsStateWithLifecycle()

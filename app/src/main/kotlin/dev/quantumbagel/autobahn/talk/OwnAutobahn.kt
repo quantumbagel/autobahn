@@ -30,7 +30,6 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.settings.ICON_SCALES
 import dev.quantumbagel.autobahn.settings.TEXT_SCALES
 import dev.quantumbagel.autobahn.ui.CompanionLink
@@ -59,7 +58,6 @@ internal class OwnAutobahn(
     private val assistant: () -> AssistantHost,
     private val source: () -> CarSource,
     private val load: () -> Load,
-    private val usedOn: () -> StartChoice?,
     private val now: () -> Long = System::currentTimeMillis,
 ) : AutobahnPort {
     private val display get() = DisplayPreferences.get(context)
@@ -88,7 +86,7 @@ internal class OwnAutobahn(
                 UnitChoice.UK -> "uk"
             },
         )
-        put(OwnSetting.KEEP_SCREEN_ON, KeepScreenOn.of(display.chrome.value.keepScreenOn, usedOn()).name.lowercase())
+        put(OwnSetting.KEEP_SCREEN_ON, KeepScreenOn.of(display.chrome.value.keepScreenOn).name.lowercase())
         put(OwnSetting.ANSWER_LENGTH, assistant().runtime.settings.value.settings.provider.verbosity.name.lowercase())
     }
 

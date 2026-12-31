@@ -19,8 +19,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.FoldGroup
 import kotlinx.coroutines.channels.awaitClose
@@ -37,12 +35,8 @@ internal enum class KeepScreenOn(@get:StringRes val label: Int) {
     fun holds(charging: Boolean): Boolean = this == ALWAYS || (this == WHILE_CHARGING && charging)
 
     companion object {
-        /**
-         * What was [chosen], else what suits the place: a device that is the dashboard stays on while it is plugged in.
-         * A phone that feeds a car display is mostly in a pocket or a tray, so there it is asked for.
-         */
-        fun of(chosen: KeepScreenOn?, usedOn: StartChoice?): KeepScreenOn =
-            chosen ?: if (usedOn == StartChoice.THIS_DEVICE) WHILE_CHARGING else OFF
+        /** What was [chosen], else on while it is plugged in. With a car on its cable the phone doesn't lock itself then, and the apps in the car go on. */
+        fun of(chosen: KeepScreenOn?): KeepScreenOn = chosen ?: WHILE_CHARGING
     }
 }
 
@@ -51,11 +45,10 @@ internal enum class KeepScreenOn(@get:StringRes val label: Int) {
  * that window is Autobahn's own on the car display, which holds the phone's screen on as well.
  */
 @Composable
-internal fun KeepsScreenOn(prefs: PreloadedAppPrefs) {
+internal fun KeepsScreenOn() {
     val context = LocalContext.current.applicationContext
     val chrome by remember(context) { DisplayPreferences.get(context) }.chrome.collectAsState()
-    val answer by prefs.answer.collectAsState()
-    val setting = KeepScreenOn.of(chrome.keepScreenOn, answer?.choice)
+    val setting = KeepScreenOn.of(chrome.keepScreenOn)
     if (setting == KeepScreenOn.OFF) return
     val charging by remember(context) { charging(context) }.collectAsState(initial = false)
     val on = setting.holds(charging)
@@ -83,9 +76,9 @@ private fun charging(context: Context): Flow<Boolean> = callbackFlow {
 
 /** The setting, for the Dashboard page: closed to its present value. */
 @Composable
-internal fun KeepScreenOnSetting(prefs: DisplayPreferences, usedOn: StartChoice?) {
+internal fun KeepScreenOnSetting(prefs: DisplayPreferences) {
     val chrome by prefs.chrome.collectAsState()
-    val current = KeepScreenOn.of(chrome.keepScreenOn, usedOn)
+    val current = KeepScreenOn.of(chrome.keepScreenOn)
     FoldGroup(
         stringResource(R.string.keep_screen_title), Modifier.selectableGroup(), value = stringResource(current.label),
     ) {

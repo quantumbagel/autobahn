@@ -40,7 +40,8 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Typing in an app window | | [Our test app][ewin] | [Our test app][tai] | | |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car | | |
 | Apps in the car while the phone is locked | The rule for when, touches, covers and routes | [Probe, Clock, Files][elock], real PIN, simulated car | | | |
-| A car allowed while the phone is locked | What a car is known by, the question, the companion's rule | [Known, unknown, changed certificate, restart][ecars], real PIN, simulated car | | | |
+| A car allowed while the phone is locked | What a car is known by, the question, the companion's rule | [Known, unknown, changed certificate, restart][ecars], [60 sessions behind the lock, Lockdown with each answer, Reply][erelease], real PIN, simulated car | | | |
+| The phone stays on while a car display runs and it charges | | [Another app in front on the phone][erelease], simulated car | | | |
 | Car picture | Yes | [Yes][e24], simulated car | [1080p at 30 and 60 fps][tpace], simulated car | | |
 | Car touch, keys, knob, microphone and sensors | Yes, except the knob | [Yes][e24], simulated car | | | |
 | Reconnecting after a drop | Yes | | | | |
@@ -55,13 +56,13 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Saving, correcting and forgetting places by voice | Yes | | | | |
 | Weather and US warnings | Yes, with canned answers | | | | |
 | Messages, texts and calls by voice | Yes | [Yes][epeople], simulated car, no real microphone | | | |
-| Answering and declining a call on the car display | What counts as a call | [Yes][epeople], Android's phone app, simulated car | | | |
+| Answering and declining a call on the car display | What counts as a call | [Yes][epeople], [also with the phone locked][erelease], Android's phone app, simulated car | | | |
 | Calendar by voice | Yes | [Yes][epeople], a made-up calendar | | | |
 | Finding places without a key | Yes, with a made-up map | | [By voice][tplaces], real map services, made-up position | | |
 | Position, also with the phone locked, and the parking spot | The rules, without Android's part | | | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice | | |
 
-Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, message replies and read-aloud from a banner, next-turn text, map links, music resume, keep-screen-on,
+Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, message replies and read-aloud from a banner, next-turn text, map links, music resume,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
 
 ## Results worth knowing
@@ -136,9 +137,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   pressed, and asked once the phone was unlocked. Lockdown ended it in about a second, and it stayed so after plugging in again. After a restart
   nothing ran until the first unlock ([record][ecars]). That is one emulator with Android 17 and a simulated car. On Android 15 and 16 it may behave
   differently, and before 15 apps stop with the lock. **No real car's certificate, names or Bluetooth address have been looked at**, so nobody
-  knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate. Apps go on behind the lock only with a switch that is off by default: with it, the phone's lock screen
-  [got stuck](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) in earlier builds, until a restart. The cause is known and became rare,
-  but isn't ruled out. Not explained: one of about 130 simulated sessions showed no picture. The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
+  knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate. With the build for 0.1.0 [60 sessions ended behind the lock][erelease]
+  and every swipe opened the PIN screen. Apps go on behind the lock only with a switch that is off by default: with it, the phone got
+  [stuck behind its lock screen](evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck) until a restart. The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the whole live benchmark, 353 runs for each model, ran with
   the three in the table, through a proxy and not at their makers' own address. Only the models were real there, not the apps. That Gemini model has had a part of it.
 
@@ -177,6 +178,7 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [e19b]: evidence/app/emulator-api37-20261219-b/README.md
 [ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
 [ecars]: evidence/windows/emulator-api37-20261230-known-cars/README.md
+[erelease]: evidence/windows/emulator-api37-20261230-lock-release/README.md
 [elock]: evidence/windows/emulator-api37-20261230-locked/README.md
 [twin]: evidence/windows/tab-s11-api37-20261220/README.md
 [tpace]: evidence/car-link/tab-s11-api37-20261220-pacing/README.md

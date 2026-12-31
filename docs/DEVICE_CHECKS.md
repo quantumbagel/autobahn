@@ -166,7 +166,8 @@ buttons around the microphone in the largest letters. Then call the phone with T
      connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key does nothing.
      (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
    - Restart the phone: nothing before the first unlock, then as before.
-   - Sixty sessions in an allowed car that end behind the lock, and windows opened behind the lock. The emulator didn't get to these with the last build.
+   - The car on its cable, another app in front on the phone, nobody touching it for longer than its lock timeout: does its screen stay on, and do the apps in the car go on? Does the phone charge from this car at
+     all? Then turn the screen off by hand: they stop. How warm does the phone get in an hour?
    - Lockdown in a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the
      companion: does it stay closed until the phone is unlocked?
    - Turn the screen on, wait 15 s on the lock screen, then unlock: do the car's windows show their apps again at once? Before 2026-12-30 they kept saying "Unlock your phone" until the screen went off

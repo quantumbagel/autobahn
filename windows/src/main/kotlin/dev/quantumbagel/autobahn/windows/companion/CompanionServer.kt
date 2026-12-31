@@ -136,6 +136,10 @@ internal class CompanionServer(
         @Volatile
         var unlocked = false
 
+        /** Its app isn't there yet. Until it is, the pane keeps its display: an app that starts on one that is just being replaced ends with it. */
+        @Volatile
+        var starting = true
+
         /** That display was made while the phone slept, and it still sleeps (monitor thread). */
         var madeAsleep = false
 
@@ -466,7 +470,12 @@ internal class CompanionServer(
             pane.staysBehind = true
             wake.release()
         }
-        return launch(pane, component)
+        return try {
+            launch(pane, component)
+        } finally {
+            pane.starting = false
+            wake.release()
+        }
     }
 
     private fun decideTarget(packageName: String, className: String?): TargetDecision = try {
@@ -1185,6 +1194,8 @@ internal class CompanionServer(
      * one that no longer may ends with what couldn't be moved. Monitor thread.
      */
     private fun rehost(pane: Pane, unlocked: Boolean) {
+        // The next look, right after that, does it.
+        if (pane.starting) return
         pane.input.cancelGesture("the pane changes its display")
         val next = try {
             if (unlocked) platform.createWhileLocked(nameOf(pane), pane.width, pane.height, pane.dpi, null)

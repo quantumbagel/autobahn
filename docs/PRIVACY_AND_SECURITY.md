@@ -651,6 +651,9 @@ screen until you restart the phone. With it, anyone in an allowed car can open a
 or its own password keeps that protection. Android tells apps that the phone is locked, as it is. Keys that Android gives out only on an unlocked phone
 stay unavailable. **Unlock your phone each time you connect** makes one car stricter.
 
+**With a cable your phone stays on and unlocked** for the whole drive, whatever you answered, so that your apps go on in the car. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen
+off: the apps in the car stop then. Or choose **Off** under **Keep screen on** in Settings, Dashboard. Without a cable or a charger the phone locks itself as always.
+
 **What a no means.** The car display shows only "Unlock your phone" until you do that once after connecting. After that the dashboard, the assistant
 and calls work, and apps stop whenever the phone locks.
 

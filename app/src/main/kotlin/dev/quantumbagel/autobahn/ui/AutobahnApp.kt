@@ -125,7 +125,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
         RecoverHardwareKeyboard()
     }
 
-    if (route == Route.Home || car.projecting) KeepsScreenOn(container.prefs)
+    if (route == Route.Home || car.projecting) KeepsScreenOn()
     AutobahnTheme(palette) {
         // Home is the field the windows sit on; every other screen is a page of paper.
         val ground = if (route == Route.Home || route == Route.Starting) palette.background else palette.surface

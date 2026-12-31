@@ -78,8 +78,9 @@ Only Android 17 has been tried.
 
 ## Known defects and gaps
 
-- **The phone's lock screen can get stuck** until a restart if apps go on in the car while the phone is locked. The cause is in Android 17, and it became rare: 1 in 405 displays on the emulator. The switch for it is off by default
-  ([record](docs/evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened)).
+- **The phone's lock screen can get stuck** until a restart if apps go on in the car while the phone is locked. The cause is in Android 17. It is rare, but [came back](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck)
+  in the last runs. The switch for it is off by default.
+- **Apps in the car stop when the phone locks.** With a cable it doesn't lock itself. It does when its screen is turned off by hand, and with a wireless car and no charger.
 - **The accessibility service** can be on but not connected after an update of Autobahn. With App windows on, Autobahn repairs it by itself. Otherwise it says to turn it off and on.
 - `CredentialVault` seals keys without associated data, so someone with write access to the app's private files could swap
   them. Fixing it needs a format change and a migration.
