@@ -473,6 +473,10 @@ private class CodecFeed(private val enc: CarEncoder) : EncoderFeed {
     }
 
     private companion object {
-        const val DEQUEUE_MICROS = 20_000L
+        /**
+         * A picture is handed over the moment there is one; this is only how soon the end of a session or another encoder
+         * is noticed while the screen stands still.
+         */
+        const val DEQUEUE_MICROS = 100_000L
     }
 }

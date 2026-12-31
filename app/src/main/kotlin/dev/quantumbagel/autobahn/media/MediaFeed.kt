@@ -15,7 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What plays, for the edge: [port] read every [periodMs] on [io], and at once after a command, **only while an edge is
- * drawn** (a subscriber). Null until the first read.
+ * drawn** (a subscriber). Null until the first read. Without access to music it looks far less often: that is given in
+ * Android's settings, and whoever comes back from there subscribes anew.
  */
 class MediaFeed(
     private val port: MediaSessionsPort,
@@ -36,12 +37,17 @@ class MediaFeed(
                 null
             }
             emit(snapshot)
-            withTimeoutOrNull(periodMs) { nudges.first() }
+            val noAccess = snapshot != null && snapshot.consent != MediaConsent.GRANTED
+            withTimeoutOrNull(if (noAccess) periodMs * WITHOUT_ACCESS else periodMs) { nudges.first() }
         }
     }.flowOn(io).stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     /** Reads again now (after a play/pause/next). */
     fun refresh() {
         nudges.tryEmit(Unit)
+    }
+
+    private companion object {
+        const val WITHOUT_ACCESS = 10
     }
 }

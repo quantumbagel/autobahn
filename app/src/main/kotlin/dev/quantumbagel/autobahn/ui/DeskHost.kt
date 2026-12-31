@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -14,6 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.homeBanners
@@ -33,6 +37,8 @@ import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.media.MediaConsent
+import dev.quantumbagel.autobahn.media.MediaFeed
+import dev.quantumbagel.autobahn.media.MediaSnapshot
 import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.panes.AppDisplay
@@ -50,6 +56,7 @@ import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.key
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.withContext
 
 /** A finger is quicker to take something back than the knob is. */
@@ -59,13 +66,27 @@ private const val UNDO_BY_HAND_MS = 5_000L
 private fun ScreenDocument.shows(pkg: String): Boolean =
     layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg && (fullscreen == null || fullscreen == it.id) }
 
+/**
+ * What plays, while this edge can be seen: a stopped activity keeps its composition, and would have it read all day. Back again,
+ * the edge stays as it was until the first read.
+ */
+@Composable
+private fun playing(feed: MediaFeed): MediaSnapshot? {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return produceState<MediaSnapshot?>(null, feed, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            feed.state.collectIndexed { i, now -> if (i > 0 || now != null) value = now }
+        }
+    }.value
+}
+
 /** What the edge of one display says now, from the services that know it. An app that can be seen says it itself. */
 @Composable
 internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: WorkspaceFrame, talking: Boolean): EdgeState {
     val car = frame.workspace.car
     val doc = ui.document ?: return EdgeState()
     val time by container.clockService.reading.collectAsState()
-    val media by container.mediaFeed.state.collectAsState()
+    val media = playing(container.mediaFeed)
     val turn by routeAhead.turn.collectAsState()
     val fresh by homeBanners.fresh.collectAsState()
     val source by container.carSources.collectAsState()

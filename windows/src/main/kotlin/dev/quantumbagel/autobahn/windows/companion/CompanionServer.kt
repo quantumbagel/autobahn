@@ -462,6 +462,8 @@ internal class CompanionServer(
         } } finally {
             if (!taken) goesOn?.let(platform::release)
         }
+        // Without any pane the monitor sleeps for longer.
+        wake.release()
         log("pane $paneId/$generation: display ${pane.displayId} ${width}x$height @ $densityDpi dpi${if (pane.unlocked) ", goes on behind the lock" else ""}")
         send(pane, Wire.EV_ATTACHED) { putInt(Wire.KEY_DISPLAY_ID, pane.displayId) }
         val keyboardInPane = platform.keepKeyboardOnDisplay(pane.displayId, log)
@@ -1044,10 +1046,14 @@ internal class CompanionServer(
         }
     }
 
-    /** Sleeps until the next [poll] is due: sooner while a pane waits for its window to be ready, soonest after a resize. */
+    /**
+     * Sleeps until the next [poll] is due: sooner while a pane waits for its window to be ready, soonest after a resize, and
+     * seldom while there is neither a pane nor a car to look after.
+     */
     fun awaitPoll() {
         val ms = synchronized(lock) {
             when {
+                panes.isEmpty() && car == null -> POLL_IDLE_MS
                 panes.values.any { it.readiness.settlesSoon() } -> POLL_SETTLING_MS
                 panes.values.any { it.wantsLooks } -> POLL_FAST_MS
                 else -> POLL_MS
@@ -1554,6 +1560,8 @@ internal class CompanionServer(
         const val RELAYOUT_MS = 250L
         const val RELAYOUT_CHECK_MS = 200L
         const val CLOSE_CANCEL_MS = 500L
+        /** Just over the second between two looks at the app (CompanionMain), so that each of these is one. */
+        const val POLL_IDLE_MS = 1_020L
         const val POLL_MS = 250L
         const val POLL_FAST_MS = 100L
         const val POLL_SETTLING_MS = 16L

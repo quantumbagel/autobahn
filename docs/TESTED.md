@@ -96,6 +96,10 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
 - **The shrunk release** ran on the emulator (2026-12-31), by hand and by script: first start, the helper started by `adb` and through Shizuku, two apps side by side, typed requests to a stand-in for the model over
   https, a timer, an automation that ran when it got dark, and all of it still there after a crash, a stop and an update. Android bound the accessibility service and both notification listeners. With the simulated
   car built in, shrunk by the same rules, the session, the picture, the sensors, the knob, keys and touch worked. No phone, no tablet and no real model has run it, and nothing was spoken.
+- **At rest.** On the emulator (2026-12-31), with two apps open and nobody touching anything, Autobahn wakes the processor 4 times a second, and about once in three seconds with the screen off. The helper does 13 times a second with windows
+  open and 3 without. In the simulated car it's about 215 times, mostly for the picture. No phone's battery has been measured.
+- **A force-stop at the wrong moment** made the whole emulator hang until Android restarted itself, 4 times in about 400: when Autobahn was stopped within a fraction of a second after its windows opened. Android freezes the app then,
+  while its own graphics process waits for an answer from it. When you measure starts, wait two seconds before each `am force-stop`.
 - **Gear reports.** The built-in setting for the 2023 Honda Accord comes from drives with an earlier project, not Autobahn.
 - **Locking.** On the emulator an allowed car worked within a second of being plugged in behind a PIN, with the phone's screen off. The same car with another certificate showed only "Unlock your phone", and asked once the phone was unlocked. Lockdown ended
   it in about a second, and it stayed so after plugging in again ([record][ecars]). With the build for 0.1.0 [60 sessions ended behind the lock][erelease] and every swipe opened the PIN screen. That apps may go on is built but isn't offered: with it,

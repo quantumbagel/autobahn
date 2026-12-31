@@ -19,11 +19,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -131,14 +132,17 @@ class CarCoordinator(
             }
         }
         scope.launchKept {
-            while (isActive) {
-                delay(refreshMs)
-                kept {
-                    // The newest receipt times, read directly (a conflated collector may not have run since).
-                    val src = sources.value
-                    src.lastHeardAtMs.value?.let(bridge::onHeardAt)
-                    src.lastCarDataAtMs.value?.let(bridge::onCarDataAt)
-                    bridge.refresh()
+            // Without a session the bridge has no link and nothing goes stale, so nothing ticks.
+            status.map { it.phase != CarLinkPhase.NONE }.distinctUntilChanged().collectLatest { inSession ->
+                while (inSession) {
+                    delay(refreshMs)
+                    kept {
+                        // The newest receipt times, read directly (a conflated collector may not have run since).
+                        val src = sources.value
+                        src.lastHeardAtMs.value?.let(bridge::onHeardAt)
+                        src.lastCarDataAtMs.value?.let(bridge::onCarDataAt)
+                        bridge.refresh()
+                    }
                 }
             }
         }
