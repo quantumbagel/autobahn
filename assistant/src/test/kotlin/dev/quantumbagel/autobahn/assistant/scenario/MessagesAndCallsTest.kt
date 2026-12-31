@@ -156,6 +156,13 @@ class MessagesAndCallsTest {
         assertEquals("the seconds count from when it was said", 0, r.people.placed.size)
         settle(1_000)
         assertEquals(1, r.people.placed.size)
+
+        r.people.knows("Max Lee", "+1 555 0110" to NumberKind.MOBILE)
+        r.people.knows("Max Rivers", "+1 555 0111" to NumberKind.MOBILE)
+        r.script.enqueue(step(call("call_start", "to" to "Max")))
+        talk(r, "call Max")
+        assertEquals("who looks at the road hears the choice", "Which Max? Max Lee or Max Rivers?", r.audio.spoken.last())
+        assertEquals(MicState.REQUESTING, heard(r))
     }
 
     @Test

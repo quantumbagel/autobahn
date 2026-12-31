@@ -471,7 +471,7 @@ class AssistantSession(
                 failure?.changedBeforeFailure == true -> "${FailureWords.spoken(failure)} ${outcome.reply}"
                 failure != null -> listOfNotNull(FailureWords.spoken(failure), doneBefore(outcome)).joinToString(" ")
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
-                else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.question}".trim() } ?: outcome.reply
+                else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.aloud()}".trim() } ?: outcome.reply
             }
             said = words
             saying = (history.lastOrNull() as? ModelMessage.Assistant)

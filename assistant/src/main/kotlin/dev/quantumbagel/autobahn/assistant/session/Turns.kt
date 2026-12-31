@@ -89,7 +89,23 @@ data class TurnFailure(
 /** [onPhone]: the names of [candidates] stay on the phone, so an answer to it says which one by its place among them. */
 data class Clarification(
     val question: String, val candidates: List<Candidate>, val tool: String, val stale: Boolean, val onPhone: Boolean = false,
-)
+) {
+    /** The question with what there is to choose from, for somebody who looks at the road: "Which Sam? Sam Rivera or Sam Lee?" */
+    internal fun aloud(): String {
+        val names = candidates.map { it.label }.distinct()
+        // Two of one name are told apart on the screen only.
+        if (names.size < 2 || names.size < candidates.size) return question
+        val some = names.take(MOST_NAMES)
+        val more = names.size - some.size
+        val choice = if (more > 0) "${some.joinToString(", ")} or $more more" else "${some.dropLast(1).joinToString(", ")} or ${some.last()}"
+        return if (choice.length > LONGEST_CHOICE) question else "$question $choice?"
+    }
+
+    private companion object {
+        const val MOST_NAMES = 3
+        const val LONGEST_CHOICE = 120
+    }
+}
 
 /**
  * The result of one turn. [reply] is the model's text; [report] is built by code from tool results (one line per

@@ -45,7 +45,7 @@ are grouped by benchmark, corpus, provider and timeline.
 `ToolRunner` takes every call through these steps, whoever wants it (`Asker`): a turn, a command the phone understood, a saved workflow, or something scheduled (`runScheduled`, which nothing uses yet).
 
 1. **Parse.** An unknown tool or malformed JSON returns `ERROR` and nothing runs.
-2. **Resolve** reference arguments (`RefKind`) in code. An ambiguous or stale one returns `NEEDS_CLARIFICATION`, and the turn ends with a question.
+2. **Resolve** reference arguments (`RefKind`) in code. An ambiguous or stale one returns `NEEDS_CLARIFICATION`, and the turn ends with a question. Spoken, it names up to three of the choices.
 3. **Check for duplicates.** An identical change in the same task returns `DUPLICATE`. Then `Tool.prepare` may look something up, and can end the call before anybody is asked.
 4. **Gate** (`Gate.check`), first failure wins: the capability is there (`AVAILABILITY`), the app is allowed (`APP_PERMISSION`), the user agrees (`CONFIRMATION`). A `CONSEQUENTIAL` tool names its `Assessment.consequence` or says in
    `noConsequenceBecause` why there is none; the gate refuses one that does neither. The first two are checked again after a yes.
