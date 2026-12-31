@@ -6,9 +6,10 @@ Usage:
   tools/release.py VERSION [--version-code N] [--since REF] [--offline]
   tools/release.py --verify APK [--mapping FILE]
 
-VERSION is MAJOR.MINOR.PATCH. The version code follows from it (1.2.3 is 1002003) unless --version-code says another.
+VERSION is MAJOR.MINOR.PATCH, or MAJOR.MINOR.PATCH-rcN for a release candidate. The version code follows from it (1.2.3-rc1 is 10200301,
+1.2.3 is 10200399) unless --version-code says another.
 The result is build/release/VERSION/ with the signed APK, SHA256SUMS, CHANGELOG.md (one line per commit since the
-last vX.Y.Z tag, or since REF) and mapping.txt.gz, which leads from the lines in a crash report back to the source. Nothing is written there unless every check passed, and a version that is already there
+last vX.Y.Z or vX.Y.Z-rcN tag, or since REF) and mapping.txt.gz, which leads from the lines in a crash report back to the source. Nothing is written there unless every check passed, and a version that is already there
 is not built again. The script makes no tag, pushes nothing and uploads nothing.
 
 The key is never made, guessed or stored here. Say where it is in the environment:
@@ -102,22 +103,25 @@ def run(command, env=None, failure=None):
 # --------------------------------------------------------------------------------------------------------------------
 # Version
 
-Version = collections.namedtuple("Version", "major minor patch")
+# The last number of a version code: a release comes after all its candidates.
+FINAL = 99
+
+Version = collections.namedtuple("Version", "major minor patch candidate")
 
 
 def parse_version(text):
-    match = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", text)
+    match = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc([1-9]\d*))?", text)
     if not match:
-        raise ToolError("a version is MAJOR.MINOR.PATCH, like 0.2.0: %s" % text)
-    version = Version(*(int(part) for part in match.groups()))
-    if version.minor > 999 or version.patch > 999:
-        raise ToolError("minor and patch go up to 999, or the version code would not grow: %s" % text)
+        raise ToolError("a version is MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rcN, like 0.2.0 or 0.2.0-rc1: %s" % text)
+    version = Version(*(int(part or FINAL) for part in match.groups()))
+    if version.minor > 99 or version.patch > 999 or (match.group(4) and version.candidate >= FINAL):
+        raise ToolError("minor goes up to 99, patch to 999 and rc to %d, or the version code would not grow: %s" % (FINAL - 1, text))
     return version
 
 
 def version_code(version):
     """Grows whenever the version does. Android allows up to 2100000000."""
-    return version.major * 1_000_000 + version.minor * 1_000 + version.patch
+    return version.major * 10_000_000 + version.minor * 100_000 + version.patch * 100 + version.candidate
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -393,7 +397,7 @@ def verify(apk, version=None, code=None, must_be_signed=False, mapping=MAPPING):
 
 
 def last_release(tags):
-    """The newest vX.Y.Z of [tags], or None."""
+    """The newest vX.Y.Z or vX.Y.Z-rcN of [tags], or None."""
     versions = []
     for tag in tags:
         try:
@@ -481,7 +485,7 @@ def release(args):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Build, sign and check a release of Autobahn (docs/RELEASE.md).")
-    parser.add_argument("version", nargs="?", help="MAJOR.MINOR.PATCH")
+    parser.add_argument("version", nargs="?", help="MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rcN")
     parser.add_argument("--version-code", type=int, help="instead of the one that follows from the version")
     parser.add_argument("--since", help="the changelog starts after this commit or tag")
     parser.add_argument("--offline", action="store_true", help="build from the local Gradle cache")

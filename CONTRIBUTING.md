@@ -137,6 +137,9 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH` on `main`. Until 1
 - **Minor** (0.1.0 to 0.2.0): new features, or anything that changes how existing setups behave.
 - **Patch** (0.1.0 to 0.1.1): fixes only.
 
+A release candidate, such as 0.1.0-rc1, is what would become that version if nobody finds a reason against it. It's published as a
+pre-release, and updates to the finished version like any other.
+
 From 1.0.0, a major version means an update needs something from the user, such as setting up again. Development
 builds call themselves `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the release steps.
 

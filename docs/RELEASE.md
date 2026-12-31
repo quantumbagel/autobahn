@@ -53,7 +53,7 @@ its environment. They're never put on a command line, passed to Gradle or printe
    People can check the download with `shasum -a 256 -c SHA256SUMS`. Keep `mapping.txt.gz` with the release: nothing else can read
    a crash report of that version, and a second build doesn't make the same one.
 
-[CONTRIBUTING.md](../CONTRIBUTING.md#versions) says which number to raise. The version code is derived from it (1.2.3 is 1002003), so it grows with each version;
+[CONTRIBUTING.md](../CONTRIBUTING.md#versions) says which number to raise. The version code is derived from it (1.2.3-rc1 is 10200301 and 1.2.3 is 10200399), so it grows with each version;
 `--version-code` overrides it. The script won't rebuild a version that is tagged or already in `build/release/`. Any other
 build is a development build and says dev (1).
 

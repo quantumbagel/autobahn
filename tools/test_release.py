@@ -56,17 +56,19 @@ def dex(*names):
 
 class ReleaseTest(unittest.TestCase):
     def test_the_version_code_grows_with_the_version(self):
-        names = ["0.1.0", "0.1.9", "0.1.10", "0.2.0", "0.10.0", "1.0.0", "1.2.3", "10.0.0"]
+        names = ["0.1.0-rc1", "0.1.0-rc2", "0.1.0-rc10", "0.1.0", "0.1.1-rc1", "0.1.1", "0.1.9", "0.1.10", "0.2.0", "0.10.0", "1.0.0", "1.2.3", "10.0.0"]
         codes = [release.version_code(release.parse_version(n)) for n in names]
         self.assertEqual(codes, sorted(set(codes)))
-        self.assertEqual(release.version_code(release.parse_version("1.2.3")), 1002003)
+        self.assertEqual(release.version_code(release.parse_version("1.2.3")), 10200399)
         self.assertGreater(codes[0], 1, "newer than every development build")
-        for wrong in ("1", "1.2", "v1.2.3", "1.2.3-beta", "01.2.3", "1.1000.0", ""):
+        for wrong in ("1", "1.2", "v1.2.3", "1.2.3-beta", "1.2.3rc1", "1.2.3-rc0", "1.2.3-rc99", "01.2.3", "1.100.0", "1.0.1000", ""):
             with self.assertRaises(release.ToolError):
                 release.parse_version(wrong)
 
     def test_the_last_release_is_the_highest_version_not_the_last_word(self):
         self.assertEqual(release.last_release(["v0.9.0", "v0.10.0", "vacation", "v0.2.0"]), "v0.10.0")
+        self.assertEqual(release.last_release(["v0.1.0-rc1", "v0.1.0-rc2"]), "v0.1.0-rc2")
+        self.assertEqual(release.last_release(["v0.1.0", "v0.1.0-rc2"]), "v0.1.0")
         self.assertIsNone(release.last_release(["start"]))
 
     def test_the_environment_goes_before_the_file_and_what_is_missing_is_named_without_a_value(self):
