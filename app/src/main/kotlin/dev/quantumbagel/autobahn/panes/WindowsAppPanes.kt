@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -253,7 +254,12 @@ class WindowsAppPanes(
                 ) {
                     // Behind the phone's lock Back reaches nothing, and the cover says what to do.
                     render.covered?.takeIf { cover == null || phone == PhoneLock.OPEN }?.let { reason ->
-                        CoveredBanner(reason) { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.BACK)) }
+                        CoveredBanner(
+                            reason,
+                            // In the car the phone is put away.
+                            onPhone = { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.OPEN_ON_PHONE)) }
+                                .takeIf { !car && reason == AppLeftReason.DENIED_SURFACE },
+                        ) { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.BACK)) }
                     }
                     hint?.takeUnless { it.repeats(render.covered) }?.let { HintLine(it) }
                 }
@@ -270,30 +276,39 @@ internal fun PaneCover.naming(app: String): PaneCover =
 internal fun DeclineHint.repeats(covered: AppLeftReason?): Boolean = covered != null && this is DeclineHint.Plain &&
         (text == R.string.app_pane_declined_app_left || text == R.string.app_pane_declined_denied_surface)
 
-/** "This app opened another screen", with Back, which returns to the app (it was not restarted). */
+/**
+ * "This app opened another screen", with Back, which returns to the app (it was not restarted). A permission question or another screen of
+ * Android's can only be answered outside: [onPhone] opens the app there.
+ */
 @Composable
-private fun CoveredBanner(reason: AppLeftReason, onBack: () -> Unit) {
+private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack: () -> Unit) {
     val palette = LocalPalette.current
+    val back: @Composable () -> Unit = { SecondaryButton(stringResource(R.string.app_pane_back), onBack, onCard = true) }
     Surface(color = palette.surfaceRaised.toColor(), shape = Dash.control) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(
-                    stringResource(R.string.app_pane_covered),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = palette.onSurface.toColor(),
-                )
-                if (reason == AppLeftReason.DENIED_SURFACE) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false)) {
                     Text(
-                        stringResource(R.string.app_pane_covered_system),
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.app_pane_covered),
+                        style = MaterialTheme.typography.titleSmall,
                         color = palette.onSurface.toColor(),
                     )
+                    if (reason == AppLeftReason.DENIED_SURFACE) {
+                        Text(
+                            stringResource(if (onPhone == null) R.string.app_pane_covered_system else R.string.app_pane_covered_system_open),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.onSurface.toColor(),
+                        )
+                    }
                 }
+                if (onPhone == null) Box(Modifier.padding(start = Dash.space2)) { back() }
             }
-            SecondaryButton(stringResource(R.string.app_pane_back), onBack, Modifier.padding(start = Dash.space2), onCard = true)
+            if (onPhone != null) Row(
+                Modifier.padding(top = Dash.space1), horizontalArrangement = Arrangement.spacedBy(Dash.space2),
+            ) {
+                SecondaryButton(stringResource(R.string.app_pane_open_on_phone), onPhone, onCard = true)
+                back()
+            }
         }
     }
 }

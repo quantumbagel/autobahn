@@ -152,8 +152,8 @@ one line under the apps leads there.
 ## App windows first, and setup
 
 The [required setup](../DECISIONS.md#app-windows) fills the phone before the first question or Home: the live connection state and one button for the next Shizuku
-step, with a line above it on the access it gives. Everything else waits behind **What is this?** and **Use a computer instead**. Keep Stop accessible, and point
-anyone at the car display to the phone.
+step, with a line above it on the access it gives. Everything else waits behind **What is this?** and **Use a computer instead**. After an update or a restart of the phone, say that this is why
+it stopped, and open the computer's steps if there's no Shizuku. Keep Stop accessible, and point anyone at the car display to the phone.
 
 On first launch, choose where to use Autobahn, and configure the car if you chose one. The car step's main action is importing a certificate, and skipping it is always
 possible. That production cars will probably refuse a certificate made on the phone stands beside the button that makes it. In Settings, Setup lists items that need
@@ -179,7 +179,8 @@ Settings → Health shows what's connected, what's held back for a warm phone or
 you copy or share it.
 
 **A window whose app can't run** says why in one line. A layout keeps the window of an app that isn't installed, with Install and Close. An app that asks for a permission first, or
-doesn't let itself be shown, is offered on the phone, with Try again. On the car display there is only Close, or Try again and Close.
+doesn't let itself be shown, is offered on the phone, with Try again. On the car display there is only Close, or Try again and Close. An app that asks later goes on behind the question,
+under a bar with Back and, on the phone, Open on phone.
 
 ## Sets for the phone and for each car
 

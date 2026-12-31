@@ -5,8 +5,8 @@
 `tools/release.py` builds the release APK of a commit, signs it, checks what's in it, and writes the APK, its checksum and
 the list of changes to `build/release/<version>/`. It doesn't tag, push or upload anything.
 
-Signing hasn't been tried with a real key yet. The content checks have run on this
-repository's unsigned release APK, which passes, and its debug APK, which fails as it should.
+The script has built, signed and checked two versions with a throwaway key, which were installed one over the other
+[on an emulator](TESTED.md#results-worth-knowing) (2026-12-31). It hasn't run with the release key yet, and no release APK has been on a phone.
 
 The application ID is `dev.quantumbagel.autobahn`. Release automation uses `AUTOBAHN_*` and the
 `autobahn.versionCode` and `autobahn.versionName` Gradle properties.
@@ -39,8 +39,8 @@ its environment. They're never put on a command line, passed to Gradle or printe
    `build/release/0.2.0/CHANGELOG.md` with one line per commit since the last `vX.Y.Z` tag (`--since <commit>` starts it
    elsewhere). Check that nothing is missing from the version's section, then replace the file's contents with that section.
 4. Install the APK over the previous release on a phone (Android 12 or later) and try what changed. The update ends the App
-   windows companion, so setup should come back first; turn it on again. Check that layouts, automations and the
-   assistant's settings survived.
+   windows companion, so **Start App windows again** should come first; turn it on again. Check that layouts, automations, reminders and the
+   assistant's settings survived. For the first release, follow [the README](../README.md#install-it) on a phone that never had Autobahn, with the file opened on the phone.
 5. Tag the commit with the command the script printed, push the tag and publish the files as a GitHub release. Leave out
    `--prerelease` from 1.0.0 on.
 

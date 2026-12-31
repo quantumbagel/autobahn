@@ -274,14 +274,19 @@ class AppPaneTracker(
     }
 
     /**
-     * The app in [pane] is opened on the phone because it may not be shown here. It leaves the window with that, which
+     * The app in [pane] is opened on the phone because it, or what it asks, may not be shown here. It leaves the window with that, which
      * is no reason to fetch it back: the window waits until somebody tries it again. False when it can be shown.
      */
     fun leftToPhone(pane: PaneId): Boolean {
-        val key = slot(pane, AppDisplay.PHONE)?.takeIf { it.protected }?.pane ?: return false
-        val gen = runtime.status(key)?.generation ?: return false
-        failures[key to gen.value] = PaneFailure.PROTECTED
-        runtime.failed(key, gen, "This app can't be shown in a window.")
+        val slot = slot(pane, AppDisplay.PHONE) ?: return false
+        val (failure, reason) = when {
+            slot.protected -> PaneFailure.PROTECTED to "This app can't be shown in a window."
+            slot.covered == AppLeftReason.DENIED_SURFACE -> PaneFailure.ASKS_FIRST to "This app asks for something first."
+            else -> return false
+        }
+        val gen = runtime.status(slot.pane)?.generation ?: return false
+        failures[slot.pane to gen.value] = failure
+        runtime.failed(slot.pane, gen, reason)
         return rebuild()
     }
 

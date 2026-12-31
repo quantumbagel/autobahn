@@ -1,0 +1,51 @@
+# logcat of the companion and of Autobahn's process around each step (tag AutobahnWindows, autobahn-appwin, ActivityManager). Emulator, 2026-12-31.
+
+== 00:04 to 00:05
+12-31 00:04:06.677   630   661 I ActivityManager: Start proc 2462:dev.quantumbagel.autobahn/u0a182 for next-top-activity {dev.quantumbagel.autobahn/dev.quantumbagel.autobahn.MainActivity}
+12-31 00:05:01.341  2859  2859 I AutobahnWindows: starting companion 1.10.0 (uid 2000, pid 2859, Android API 37)
+12-31 00:05:01.417  2462  2472 I AutobahnWindows: companion 1.10.0 accepted (pid 2859): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:05:01.418  2859  2859 I AutobahnWindows: connected
+12-31 00:05:01.418  2859  2859 I AutobahnWindows: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn, uid 10182)
+12-31 00:05:01.418  2462  2472 I AutobahnWindows: companion 1.10.0 connected (pid 2859, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+
+== 00:19 to 00:20
+12-31 00:19:02.436   630  6111 I ActivityManager: Force stopping dev.quantumbagel.autobahn appid=10182 user=0: from pid 7034
+12-31 00:19:02.437   630  6111 I ActivityManager: Killing 4490:dev.quantumbagel.autobahn/u0a182 (adj 0): stop dev.quantumbagel.autobahn due to from pid 7034
+12-31 00:19:02.465  2859  2870 I AutobahnWindows: dev.quantumbagel.autobahn ended; releasing all panes and waiting for it to start again
+12-31 00:19:02.513   630   661 I ActivityManager: Start proc 7039:dev.quantumbagel.autobahn/u0a182 for bound-service {dev.quantumbagel.autobahn/dev.quantumbagel.autobahn.banners.BannerListenerService}
+12-31 00:19:03.528  7039  7074 I AutobahnWindows: companion 1.10.0 accepted (pid 2859): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:19:03.529  2859  2873 I AutobahnWindows: connected
+12-31 00:19:03.529  7039  7074 I AutobahnWindows: companion 1.10.0 connected (pid 2859, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:19:19.751   630   654 I ActivityManager: Force stopping dev.quantumbagel.autobahn appid=10182 user=0: killDueToPackageUpdate
+12-31 00:19:19.753   630   654 I ActivityManager: Killing 7039:dev.quantumbagel.autobahn/u0a182 (adj 100): stop dev.quantumbagel.autobahn due to killDueToPackageUpdate
+12-31 00:19:19.762  2859  2869 I AutobahnWindows: dev.quantumbagel.autobahn ended; releasing all panes and waiting for it to start again
+12-31 00:19:19.776   630   688 I ActivityManager: Force stopping dev.quantumbagel.autobahn appid=10182 user=0: pkg removed
+12-31 00:19:19.862   630   661 I ActivityManager: Start proc 7375:dev.quantumbagel.autobahn/u0a182 for broadcast {dev.quantumbagel.autobahn/dev.quantumbagel.autobahn.day.ClockReceiver}
+12-31 00:19:19.901  2859  2873 I AutobahnWindows: stopping: dev.quantumbagel.autobahn was updated or reinstalled (its APK moved)
+12-31 00:19:20.381  2859  2873 I AutobahnWindows: stopped
+
+== 00:39 to 00:40
+12-31 00:39:33.303   628   661 I ActivityManager: Start proc 1435:dev.quantumbagel.autobahn/u0a182 for bound-service {dev.quantumbagel.autobahn/dev.quantumbagel.autobahn.banners.BannerListenerService}
+
+== 00:46 to 00:47
+12-31 00:46:29.554  2298  2298 I AutobahnWindows: starting companion 1.10.0 (uid 2000, pid 2298, Android API 37)
+12-31 00:46:29.683  1435  1457 I AutobahnWindows: companion 1.10.0 accepted (pid 2298): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:46:29.684  2298  2298 I AutobahnWindows: connected
+12-31 00:46:29.684  2298  2298 I AutobahnWindows: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn, uid 10182)
+12-31 00:46:29.684  1435  1457 I AutobahnWindows: companion 1.10.0 connected (pid 2298, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+
+== 00:51 to 00:53
+12-31 00:51:43.547  4731  4731 I AutobahnWindows: starting companion 1.10.0 (uid 2000, pid 4731, Android API 37)
+12-31 00:51:43.637  1435  3546 I AutobahnWindows: companion 1.10.0 accepted (pid 4731): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:51:43.637  4731  4731 I AutobahnWindows: connected
+12-31 00:51:43.638  4731  4731 I AutobahnWindows: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn, uid 10182)
+12-31 00:51:43.638  1435  3546 I AutobahnWindows: companion 1.10.0 connected (pid 4731, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:52:04.626  4731  5032 I AutobahnWindows: stopping: Autobahn asked the companion to stop
+12-31 00:52:05.274  4731  5032 I AutobahnWindows: stopped
+12-31 00:52:27.688  5116  5116 I AutobahnWindows: starting companion 1.10.0 (uid 2000, pid 5116, Android API 37)
+12-31 00:52:27.770  1435  1757 I AutobahnWindows: companion 1.10.0 accepted (pid 5116): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:52:27.771  5116  5116 I AutobahnWindows: connected
+12-31 00:52:27.771  5116  5116 I AutobahnWindows: running until the phone restarts or App windows is turned off (serves only dev.quantumbagel.autobahn, uid 10182)
+12-31 00:52:27.771  1435  1757 I AutobahnWindows: companion 1.10.0 connected (pid 5116, ready): [DISPLAY, LAUNCH, TOP_ACTIVITY, TOUCH, KEYS, KEYBOARD_IN_PANE, FOCUS, MOVE_TASK, REMOVE_TASK, WHILE_LOCKED]
+12-31 00:52:29.862   628   660 I ActivityManager: Force stopping dev.quantumbagel.autobahn appid=10182 user=-1: deletePackageX
+12-31 00:52:29.863   628   660 I ActivityManager: Killing 1435:dev.quantumbagel.autobahn/u0a182 (adj 0): stop dev.quantumbagel.autobahn due to deletePackageX

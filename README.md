@@ -8,20 +8,31 @@ turn, what's playing and your apps within reach. If you like, an assistant helps
 > [!WARNING]
 > Autobahn is in pre-alpha. Expect things to change or break. It has run on one tablet, with a simulated car. **No phone and no real car has been tried.** [STATUS.md](STATUS.md) says what works and what nobody has seen yet.
 
-**New here?** [What you need](#what-you-need) · [Install it](#build-and-test) · [Try it](#try-it) · [The assistant](#the-assistant-optional) · [In a car](#in-a-car) · [Work on the code](#modules)
+**New here?** [What you need](#what-you-need) · [Install it](#install-it) · [Try it](#try-it) · [The assistant](#the-assistant-optional) · [In a car](#in-a-car) · [Work on the code](#modules)
 
 ## What you need
 
 - **An Android 12 phone or tablet, or later.** Only Android 17 has been tried. The APK also installs on Android 10 and 11, but you can't get past App windows setup there.
 - **[Shizuku](https://shizuku.rikka.app) or a computer with `adb`,** for [App windows](#app-windows-required). Without it Autobahn can't show other apps.
-- **A computer to build it.** There's no download yet.
+- **The APK.** Take it from [Releases](https://github.com/quantumbagel/autobahn/releases), or [build it](#build-and-test).
 - For the assistant, a key from an AI provider. For a car, a certificate it accepts, which Autobahn doesn't include.
 
 You don't need an account, a car or a key to try the rest.
 
-## Try it
+## Install it
 
-[Turn on App windows](#app-windows-required) first, then choose **This device**.
+1. **Install the APK.** Open it on your phone and allow your browser or file manager to install apps when Android asks. Or, with a computer: `adb install -r autobahn-<version>.apk`.
+2. **[Turn on App windows](#app-windows-required).** Autobahn starts with that page.
+3. **Choose where you'll use it.** Take **This device** to try it without a car. Home opens with your apps.
+
+None of this needs an account, and with a computer it doesn't need a network either.
+
+**If Android blocks a setting,** such as access to notifications or accessibility, that's because the APK didn't come from a store. In Android's App info for Autobahn, tap the three dots
+at the top, then **Allow restricted settings**. They only show up after you've tried the setting once.
+
+**To update,** install the newer APK over the old one. Your layouts, settings, reminders and key stay. App windows stops, so [turn it on again](#app-windows-required).
+
+## Try it
 
 - **Open apps.** Tap the grid at the end of the edge, then an app. It opens beside what's there. Tap the grid again to go back.
 - **Arrange.** Drag the line between two windows, or throw it. Push a window into the edge to put it away, and pull the line at the edge to
@@ -29,6 +40,7 @@ You don't need an account, a car or a key to try the rest.
 - **Use sets.** Windows that stand together are a set. In Apps, tap **New set**, then an app. Tap the small icons on the edge to go to the last
   set and back, or swipe along the edge. In Apps, hold an app and drag it onto a set to put it there.
 - **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
+- **Answer an app's questions.** When an app asks for a permission, its window can't take the answer. Tap **Open on phone**, answer there, come back and tap **Try again**.
 - **Save.** Settings (Apps → Autobahn) → Dashboard → Layouts keeps a set under a name.
 - **Back up.** Settings → Backup & restore lets you export layouts, automations, places and other settings without
   your keys or credentials. Imported automations need your approval before they run.
@@ -42,18 +54,26 @@ App windows runs your other installed apps inside Autobahn. It uses a companion 
 `adb shell` user. Read [what that means](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off)
 before you start.
 
-You can't skip setup. Start the companion on your device with Shizuku, or choose
-**Use a computer instead** to see the exact command. Once the companion connects, Autobahn takes you to the first
-setup question or straight to Home.
+You can't skip setup. Start the companion in one of two ways. Once it connects, Autobahn takes you to the first setup question or straight to Home.
 
-Once you've turned it on, Autobahn starts the companion again when you open it and Shizuku is running, for example after an
-update. After a reboot, start Shizuku first. If you tap **Turn off** or use a computer instead of Shizuku, you'll need to
+- **With Shizuku,** on the phone alone. Install and start [Shizuku](https://shizuku.rikka.app), then follow the page in Autobahn.
+- **With a computer** that has [`adb`](https://developer.android.com/tools/releases/platform-tools). On the phone, turn on Developer options and USB debugging
+  (**Use a computer instead** says how), connect it by USB and allow the computer. Then run this on the computer:
+
+  ```sh
+  adb shell 'CLASSPATH=$(pm path dev.quantumbagel.autobahn | cut -d: -f2) app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain'
+  ```
+
+  When it says `connected`, you can unplug the cable. Run it again after every restart of the phone and every update of Autobahn. In Windows' Command Prompt, type the command that Autobahn shows instead.
+
+With Shizuku running, Autobahn starts the companion again when you open it, for example after an
+update. After a reboot, start Shizuku first. If you tap **Turn off**, it stays off until you
 [start it yourself](windows/README.md#turning-it-on). A connected car display will ask you to finish setup
 on the phone.
 
 ## The assistant (optional)
 
-Press Talk and say what you want, in your own words. For example:
+Press Talk and say what you want, in your own words. To type instead, pull Talk out of the edge. For example:
 
 - "Put Music next to Maps." "Open a series and play season 2, episode 2."
 - "Play some jazz." "Find a gas station near me." "Take me home." "How long until we arrive?"

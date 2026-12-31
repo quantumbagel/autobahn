@@ -57,6 +57,7 @@ import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.R
 import dev.quantumbagel.autobahn.windows.label
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuState
 
 /** Short App windows status for rows and headings. */
 @Composable
@@ -82,6 +83,7 @@ fun appWindowsStateWord(mode: ModeState): String = stringResource(
  * [shizuku] defaults to one for the real Shizuku; the page attaches it while shown and detaches it when it leaves.
  * The page itself starts the helper only when the person taps Turn on (or Try again). A host may start it too: [starting]
  * says it is about to, and [onAsked] tells it that the person pressed the button of the Shizuku steps, whichever it was.
+ * [again]: the helper ran here before. Without Shizuku that was from a computer, so those steps are open from the start.
  */
 @Composable
 fun TurnOnAppWindowsPage(
@@ -93,6 +95,7 @@ fun TurnOnAppWindowsPage(
     showState: Boolean = true,
     starting: Boolean = false,
     onAsked: () -> Unit = {},
+    again: Boolean = false,
 ) {
     val label = mode.label()
     DisposableEffect(shizuku) {
@@ -112,6 +115,7 @@ fun TurnOnAppWindowsPage(
     // Kept here, so a helper that connects and is lost again does not close what the person had open.
     var computer by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
+    if (again && onDevice == ShizukuState.NotInstalled) LaunchedEffect(Unit) { computer = true }
 
     Column(
         modifier = modifier

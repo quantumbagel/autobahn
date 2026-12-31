@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
 
@@ -42,17 +43,27 @@ internal fun requiredWindowSetup(mode: ModeState, applied: Boolean, safeStart: B
     else -> null
 }
 
+/**
+ * App windows ran before and nobody turned it off, so an update of Autobahn or a restart of the phone ended the helper. After either, all that is left
+ * is [ModeState.Off]. [PreloadedAppPrefs.Answer.keepAppWindowsOn] alone doesn't say it ran: the first press on Get Shizuku stores that, too.
+ */
+internal fun startsAgain(mode: ModeState, answer: PreloadedAppPrefs.Answer?): Boolean =
+    mode == ModeState.Off && answer?.choice != null && answer.keepAppWindowsOn
+
 @Composable
 internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarStatus) {
     val context = LocalContext.current
+    val answer by container.prefs.answer.collectAsState()
+    val again = startsAgain(mode, answer)
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
             Text(
-                stringResource(R.string.windows_required_title),
+                stringResource(if (again) R.string.windows_required_again else R.string.windows_required_title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = width.padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
             )
+            if (again) Body(stringResource(R.string.windows_required_again_detail), width.padding(horizontal = 24.dp))
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 Body(stringResource(R.string.windows_required_android), width.padding(horizontal = 24.dp))
             } else {
@@ -71,6 +82,7 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                     showState = false,
                     starting = starting,
                     onAsked = turnOn::asked,
+                    again = again,
                 )
             }
             if (car.projecting) {

@@ -2,7 +2,7 @@
 
 # What has been tested, and where
 
-This is the only page that tracks test results. [STATUS.md](../STATUS.md) sums them up for people who want to use Autobahn, and other docs describe how it is meant to work. Last updated 2026-12-30.
+This is the only page that tracks test results. [STATUS.md](../STATUS.md) sums them up for people who want to use Autobahn, and other docs describe how it is meant to work. Last updated 2026-12-31.
 
 ## Devices
 
@@ -22,11 +22,12 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 
 | Feature | Automated | Emulator | Tablet |
 | --- | --- | --- | --- |
-| First launch and App windows setup | | [Yes][e26] | |
+| Install, first launch and App windows setup | | [Yes, the release build][einstall] | |
+| Update, restart, uninstall | Partly | [Yes, the release build][einstall] | |
 | Starting the companion | | [From a computer][ewin] | [With Shizuku][twin], already allowed |
 | Editing, saving and restoring layouts | Yes | [Yes][e24], before the present look | |
 | Backup and import | Yes | [Yes][e24], before the present look | |
-| Keeping a layout and its automations after a restart | Yes | | |
+| Keeping a layout and its automations after a restart | Yes | [Yes][einstall] | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] |
 | Lines, sets, the edge, apps that sleep and wake | Partly, without the drawing | Clock, Files, Messaging, Calendar and stand-ins; tablet, phone and simulated car. Local recordings only | Lines, with Calculator and Amazon Music. Local recordings only |
 | Exit from the car display, and Back on its edge | | Simulated wide and compact car. Local recordings only | |
@@ -58,10 +59,12 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice |
 
 Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, read-aloud from a banner, next-turn text, map links, music resume,
-Autobahn as the home app, secure apps in a window, restoring a layout with the network off, and signing a release with a real key.
+Autobahn as the home app, secure apps in a window, opening a saved layout with the network off, and signing a release with the release key.
 
 ## Results worth knowing
 
+- **The release build** (2026-12-31) was installed, used, updated, restarted and removed on the emulator, without a network and an account ([record][einstall]). Everything somebody makes was still there. Two reminders rang to the second with the
+  screen off, one after the update and one after the restart. What was in a stranger's way is fixed. The signing key was a throwaway, and no phone was involved.
 - **App windows on the tablet.** All three apps opened 3 out of 3 times. Moonfin and Google Maps restarted when closed and reopened; Amazon Music kept running.
 - **Assistant by voice.** Synthetic sentences as a simulated car's microphone, the tablet's recognizer, `claude-sonnet-5-6` and real apps ([record][tvoice]). Of the eight kinds repeated after they had failed, six work. A named playlist
   opened 2 of 4 times, and a game's own buttons couldn't be pressed. Of eleven other requests ten worked. This tablet's recognizer doesn't hear a lone "no". One person has also spoken to it, in two short sittings in a quiet room (about 27
@@ -125,6 +128,7 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 
 [e24]: evidence/app/emulator-api37-20261224/README.md
 [e26]: evidence/assistant-emulator-2026-12-26.md
+[einstall]: evidence/app/emulator-api37-20261231-release/README.md
 [e19b]: evidence/app/emulator-api37-20261219-b/README.md
 [ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
 [ecars]: evidence/windows/emulator-api37-20261230-known-cars/README.md

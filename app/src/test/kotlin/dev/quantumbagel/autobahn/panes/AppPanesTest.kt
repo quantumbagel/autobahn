@@ -396,6 +396,27 @@ class AppPanesTest {
         assertNull(f.slot().covered)
     }
 
+    /** A map that asks for the position once somebody wants it: the question can't be answered in the window. */
+    @Test
+    fun whatAnAppAsksInItsWindowIsAnsweredOnThePhoneAndTheWindowWaitsForThat() = runTest {
+        val f = home()
+        f.send(EditIntent.ChooseContent(clock, music))
+        runCurrent()
+        val s = f.slot()
+        f.event(HostState.FrameSeen(3), s)
+        f.event(HostState.Interactive(3, "com.example.music/.Main"), s)
+        f.send(AppPaneIntent.Event(PaneEvent.AppLeft(s.number, s.generation, "com.android.permissioncontroller/.X", AppLeftReason.DENIED_SURFACE)))
+        runCurrent()
+
+        f.send(SurfaceIntent.AppPaneButton(clock, AppPaneAction.OPEN_ON_PHONE))
+        runCurrent()
+        // It went to the phone's own screen, which is no reason to fetch it back from the question.
+        f.send(AppPaneIntent.Event(PaneEvent.AppLeft(s.number, s.generation, null, AppLeftReason.CLOSED)))
+        runCurrent()
+        assertEquals("not started again", s.generation, f.slot().generation)
+        assertEquals("says why, with Try again", PaneFailure.ASKS_FIRST, f.slot().failure)
+    }
+
     @Test
     fun aCoverReportedForAnOldAttemptIsIgnored() = runTest {
         val f = home()

@@ -2,7 +2,7 @@
 
 # Status
 
-What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
+What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 
 **In short:** Autobahn has run on one tablet and on an emulator, both with a simulated car. **We have no record of it on a phone or in a car. One person has spoken to it**, on the tablet, about 27 requests in two short sittings. Everything below comes from
 [what has been tested](docs/TESTED.md), which has the numbers and links to the runs.
@@ -26,7 +26,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 | **Places.** "Find a gas station near me" | Yes | Tablet, by voice: all 8 searches found the right kind of place. Opening hours were rare. The position was made up | A real position. Google Places. Driving |
 | **Routes.** "Take me home", "How long until we arrive?", "Avoid tolls" | Yes | Tablet, Google Maps: starting one worked 6 of 7 times. The miss, with no map open in the car, was fixed since. "Stop navigation" ended it, 2 of 2 | Next turn and arrival, stops, tolls, other map apps |
 | **Messages and calls.** "Read my messages", "Text Sam that I'm outside", "Call Sam" | Yes | [Emulator](docs/evidence/assistant/emulator-api37-20261230-people/README.md), with Android's own phone app and a real model, once or twice each: reading, replying, texting, calling, answering, declining, hanging up, calling back. Also with the phone locked. The words were handed over, not heard | A real phone and its messages app. Whether a microphone hears "answer" while it rings. WhatsApp and the like |
-| **Timers, reminders, lists.** "Set a timer for ten minutes" | Yes | Emulator: the pages, the cards and the panel of a ringing timer were looked at | Whether it rings on time, with the screen off, in a car. Nobody has heard one |
+| **Timers, reminders, lists.** "Set a timer for ten minutes" | Yes | Emulator: the pages, the cards and the panel of a ringing timer were looked at. Two reminders rang to the second with the screen off, [one after an update, one after a restart](docs/evidence/app/emulator-api37-20261231-release/README.md) | On a phone or in a car. Nobody has heard one |
 | **Calendar.** "What's next today?", "Am I free at three?" | Yes | Emulator, with a made-up calendar and a real model, once or twice each: what's next, free or not, adding, moving, deleting, the way to an event's address | A real account that syncs, invitations, repeating events, several calendars |
 | **Weather.** "Will it rain tonight?" | Yes, with canned answers | **Nothing** | Real forecasts and warnings in the app |
 | **News, games, pages.** "Who won the game last night?", "Read me the second one" | Yes | A computer, with real sites, a real Tavily key and real models: 24 questions in the later rounds. Tablet: made-up results only | The cards with real results on a screen. Search with an Anthropic or OpenRouter key |
@@ -51,7 +51,8 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 
 | What | Automated | Emulator | Tablet | Not seen yet |
 | --- | --- | --- | --- | --- |
-| First start, App windows setup | | Yes | With Shizuku, already allowed | A phone |
+| Install, first start, App windows setup | | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md), from a computer | With Shizuku, already allowed | A phone |
+| Update and restart: everything is still there | Partly | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md) | | A phone |
 | Apps in windows, sets, lines | Partly | Yes | Amazon Music, Moonfin, Google Maps, Clock, Calculator | Many other apps ([list](docs/COMPATIBILITY.md)) |
 | Layouts, backup, import | Yes | Yes, before the present look | | |
 | Car picture, touch, sound, knob | Yes, except the knob | Simulated car | Simulated car, 1080p at 30 and 60 fps | **A real car**, over a cable or wireless |
@@ -86,12 +87,12 @@ Only Android 17 has been tried.
 - `S12`: the first tap was not forwarded in 1 of 8 runs. `R_EnduranceTest` (wide) once counted 15 of 30 taps, then passed
   twice alone. Neither is explained.
 - After the first "Stop navigation" on the tablet, Talk went on listening for 33 s, once. Cause unknown.
-- Restoring a layout with the network actually off hasn't been tested.
+- Opening a saved layout with the network off hasn't been tested. What was on the screen came back after a restart without one.
 
 ## Acceptance tests
 
 A release has to pass these on real devices. Use fixtures for repeatability, report live results separately, and never
-hardcode the examples.
+hardcode the examples. On an emulator the release build did what the first two ask for without a car ([record](docs/evidence/app/emulator-api37-20261231-release/README.md)).
 
 | Scenario | Must happen |
 | --- | --- |

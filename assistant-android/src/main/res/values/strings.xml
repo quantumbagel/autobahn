@@ -140,7 +140,7 @@
     <string name="assistant_tools_missing">Test failed. The model answered in %1$d ms but didn\'t make the expected call.</string>
     <string name="assistant_test_ok">Connected.</string>
     <string name="assistant_test_unauthorized">The provider didn\'t accept the key.</string>
-    <string name="assistant_test_no_host">Couldn\'t find that address.</string>
+    <string name="assistant_test_no_host">Couldn\'t find that address. Is your phone online?</string>
     <string name="assistant_test_refused">The address refused the connection.</string>
     <string name="assistant_test_timed_out">The address didn\'t answer in time.</string>
     <string name="assistant_test_tls">Couldn\'t make a secure connection to the address.</string>
