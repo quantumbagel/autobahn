@@ -12,7 +12,7 @@ import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 
 /** Who asked for an edit. Every source takes the same path; the source is recorded, not trusted. */
-enum class EditSource { TOUCH, VOICE, AUTOMATION, IMPORT, SYSTEM }
+enum class EditSource { TOUCH, VOICE, AUTOMATION, SYSTEM }
 
 /**
  * One change to the screen, from any source. [baseRevision] is the live revision the caller computed the change
@@ -46,7 +46,7 @@ sealed interface EditOp {
     val consequential: Boolean get() = false
 
     /**
-     * True for an edit that brings a whole layout back (a saved one, an earlier one, a backup). An app in it that cannot
+     * True for an edit that brings a whole layout back (a saved one, an earlier one). An app in it that cannot
      * run here now, because it is not installed or App windows is off, keeps its window: the host says so there and
      * offers a way on. An edit that puts one app somewhere is refused instead, with the capability check's reason.
      */
@@ -117,12 +117,11 @@ sealed interface EditOp {
 
     data class SetTheme(val theme: ThemeRef) : EditOp
 
-    /** Replaces the whole layout (and optionally rail and theme), as an import does ([keepsMissingApps]). */
+    /** Replaces the whole layout (and optionally rail and theme). */
     data class ReplaceScreen(
         val layout: ScreenLayout,
         val rail: RailConfig? = null,
         val theme: ThemeRef? = null,
-        override val keepsMissingApps: Boolean = false,
     ) : EditOp
 
     /** Saves the live layout under [name]. */
@@ -147,16 +146,6 @@ sealed interface EditOp {
      */
     data class DeleteScreen(val name: String) : EditOp {
         override val consequential: Boolean get() = true
-    }
-
-    /**
-     * Saves [layout] under [name] **without changing the live screen** (an imported profile's saved screens, say).
-     * Like a rename it is not an Undo step. [layout] must pass the same document
-     * rules and fit as the live screen. Replacing a saved screen of that name loses its old layout for good, so with
-     * [replace] it is [consequential] and needs [EditRequest.confirmed]; without [replace] an existing name is refused.
-     */
-    data class PutNamedScreen(val name: String, val layout: ScreenLayout, val replace: Boolean = false) : EditOp {
-        override val consequential: Boolean get() = replace
     }
 
     /** The default screen, rail and theme. */

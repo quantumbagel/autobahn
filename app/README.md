@@ -27,10 +27,10 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `day/`                                            | Timers, reminders and lists: Android's alarms, ringing, the panel, the page   |
 | `web/`                                            | Web pages in a browser window on the phone                                    |
 | `onboarding/`, `settings/`, `prefs/`, `mounted/`  | First run, settings pages, stored preferences and starting on power           |
-| `profiles/`                                       | Layout sharing, backups and restore                                           |
 | `extensions/`                                     | Where a feature adds vehicle signals and assistant tools                      |
 
-[res/](src/main/res/) holds icons, strings, themes and Android XML configuration. [src/debug/](src/debug/) adds
+[res/](src/main/res/) holds icons, strings, themes and Android XML configuration, with the list of files that
+[move to a new phone](../docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone). [src/debug/](src/debug/) adds
 Developer tools. [src/test/](src/test/) contains local tests and reusable fixtures; [src/testDebug/](src/testDebug/)
 adds simulated-car flows including [ProductTest](src/testDebug/kotlin/dev/quantumbagel/autobahn/ProductTest.kt).
 The [device scenarios](src/androidTest/) are separate.
@@ -93,8 +93,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
   `:windows` keeps their task for an hour with its display off, or until memory is short.
 - **Functions inside the composable are handed on as lambdas, not as references.** Compose takes two references to the same local function for equal, so the old one, with the document it saw, would stay.
 - **Every window is an app.** `OwnTile` is for the few Autobahn draws itself: the notice of a safe start, and three in debug builds
-  (`TestTiles`) that the device tests press. Nothing offers them, and a
-  backup or shared layout with one isn't imported.
+  (`TestTiles`) that the device tests press. Nothing offers them.
 
 ## What the edge says (`ui/DeskHost.kt`)
 

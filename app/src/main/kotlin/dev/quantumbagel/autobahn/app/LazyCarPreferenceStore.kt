@@ -6,7 +6,7 @@ import dev.quantumbagel.autobahn.carlink.CarPreferenceStore
 
 /**
  * A [CarPreferenceStore] built by [open] on its first use, by whichever thread uses it first (the car link's and the
- * editor's worker; profile export), so building the app's object graph on the main thread opens no preferences file.
+ * editor's worker), so building the app's object graph on the main thread opens no preferences file.
  */
 class LazyCarPreferenceStore(open: () -> CarPreferenceStore) : CarPreferenceStore {
     private val store by lazy(open)

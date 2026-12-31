@@ -63,7 +63,7 @@ internal class DisplayPreferences(
 ) {
     constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences(
-            "display",
+            FILE,
             Context.MODE_PRIVATE
         )
     )
@@ -127,6 +127,7 @@ internal class DisplayPreferences(
     fun resetProfile(packageName: String) = updateProfile(packageName) { AppProfile() }
 
     internal companion object {
+        const val FILE = "display"
         private const val CHROME = "chrome"
         private const val UNITS = "units"
         private const val PROFILE = "profile:"

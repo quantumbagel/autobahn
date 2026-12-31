@@ -17,11 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -39,7 +37,6 @@ import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.profiles.LayoutShareSheet
 import dev.quantumbagel.autobahn.render.PlanDrawing
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -48,7 +45,6 @@ import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
-import kotlinx.coroutines.launch
 
 /**
  * Saved layouts: windows that were worth a name. One opens as a set; what is changed in that set later leaves the saved one as it is.
@@ -56,13 +52,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Boolean, typingBlocked: String?, onHome: () -> Unit, onIntent: (HomeIntent) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val doc = ui.document
     var naming by remember { mutableStateOf<Naming?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    SharedLayouts(ui, container, container.layoutSharing, onIntent)
     if (textEntry && doc != null && !doc.layout.isBare) {
         val suggested = automaticName(doc, ui.namedScreens, container)
         SecondaryButton(stringResource(R.string.layouts_save), { naming = Naming(null, suggested) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add)
@@ -79,10 +72,6 @@ internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Bo
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                     if (textEntry) SecondaryButton(
                         stringResource(R.string.screens_rename_confirm), { naming = Naming(screen.name, screen.name) }, Modifier.weight(1f), icon = R.drawable.ic_edit,
-                    )
-                    SecondaryButton(
-                        stringResource(R.string.layout_share), { scope.launch { LayoutShareSheet.open(context, container.layoutSharing, screen.name) } },
-                        Modifier.weight(1f), icon = R.drawable.ic_share,
                     )
                     SecondaryButton(stringResource(R.string.screens_delete_confirm), { deleting = screen.name }, Modifier.weight(1f), icon = R.drawable.ic_trash)
                 }
@@ -156,7 +145,7 @@ private fun AppContainer.contentNames(layout: ScreenLayout): String =
 
 /** [layout] on this display, drawn. */
 @Composable
-internal fun LayoutDrawing(container: AppContainer, layout: ScreenLayout, rail: RailConfig, profile: DisplayProfile, height: Double = 40.0) {
+private fun LayoutDrawing(container: AppContainer, layout: ScreenLayout, rail: RailConfig, profile: DisplayProfile) {
     val solved = remember(layout, rail, profile) { container.solver.solve(ScreenDocument(revision = 1, layout = layout, rail = rail), profile) }
-    PlanDrawing(solved.panes.map { it.boundsDp }, solved.contentDp, height / solved.contentDp.height, LocalPalette.current.onSurfaceMuted.toColor())
+    PlanDrawing(solved.panes.map { it.boundsDp }, solved.contentDp, 40.0 / solved.contentDp.height, LocalPalette.current.onSurfaceMuted.toColor())
 }

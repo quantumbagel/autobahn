@@ -24,7 +24,7 @@ Autobahn is a desktop for a car screen. It should look like part of the car.
 | The time → notifications | Notifications, what is wrong with the connection, Exit | Settings, switches |
 | Apps → sets and apps | Every set and every app | Notifications, developer tools |
 | A panel along the top | What comes by itself: a call, a question about the route, a timer or reminder that is due, with both answers | Anything that can wait |
-| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, backup, health | A copy of what the windows show |
+| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, health | A copy of what the windows show |
 
 - **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
 - **One step at a time.** Back undoes one level. A tap that closes a page doesn't reach what's under it.
@@ -196,9 +196,6 @@ its own day or night until you choose on the phone again.
 
 While a car display runs, Home on the phone becomes a page about the car (`CarCompanion`). Its preview never shows content or says which app is in a window. Stop stays below the
 scrolling part. Never put Connect where Stop was.
-
-**Sharing a layout.** Before you add one you see a preview of it on this display, with a line for every app that isn't installed. A missing maps or music app is replaced by the one you
-have. It never replaces a saved layout or what's on screen.
 
 **Units** are one setting: Automatic from the phone's region, Metric, US or UK. Speeds are whole numbers and everything else has at most one decimal. A rule made in miles is read back
 in miles.

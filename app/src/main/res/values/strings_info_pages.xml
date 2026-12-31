@@ -13,7 +13,6 @@
     <string name="info_stored_cars_wireless">For cars used without a cable, also their Bluetooth address and name, until you tap Forget.</string>
     <string name="info_stored_connections_title">Recent connections</string>
     <string name="info_stored_connections">The last 20 tries: times, codes and the car\'s make, model and year. You can clear them in Car display.</string>
-    <string name="info_stored_backups">Backups go only to the file or folder you choose. Before each restore, your current setup is kept here so you can bring it back.</string>
 
     <!-- What Android or Autobahn asks about first. -->
     <string name="info_asked">Access you choose</string>
@@ -27,7 +26,7 @@
     <string name="info_perm_wireless_title">Wireless car connection</string>
     <string name="info_perm_wireless">Uses Bluetooth and Wi-Fi. Android may ask for nearby devices or, on Android 12 and earlier, precise location. Connecting doesn\'t read where you are.</string>
     <string name="info_perm_files_title">Files</string>
-    <string name="info_perm_files">A file you pick is read once. A backup folder stays open to Autobahn until you turn backup off. It never asks for all your files.</string>
+    <string name="info_perm_files">A file you pick is read once. Autobahn never asks for all your files.</string>
     <string name="info_perm_people_title">Contacts, calls and text messages</string>
     <string name="info_perm_people">Only for the assistant, when you ask it to call or write to somebody. Each is allowed separately. Contacts are compared on the phone and not kept. It can\'t read your text messages or call log.</string>
 
@@ -36,6 +35,6 @@
     <string name="info_perm_state_title">Network state</string>
     <string name="info_perm_state">Whether Wi-Fi and a network are there.</string>
     <string name="info_perm_debug">Internet access is also used for the simulated car (127.0.0.1). The music test asks to capture playback each time.</string>
-    <string name="info_delete">Uninstalling deletes everything kept in the app. Backups you saved elsewhere stay.</string>
+    <string name="info_delete">Uninstalling deletes everything kept in the app.</string>
 
 </resources>

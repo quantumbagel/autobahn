@@ -92,14 +92,6 @@ internal fun HealthPage(container: AppContainer, onOpen: (SettingsPage) -> Unit)
     }
 
     SettingsGroup {
-        // A safe start writes no backups, and its page is closed.
-        if (!container.safeStart) {
-            val backup by container.automaticBackup.state.collectAsState()
-            if (backup.failed) SettingRow(
-                stringResource(R.string.backup_automatic), icon = R.drawable.ic_warning,
-                detail = stringResource(R.string.health_backup_failed), warning = true,
-            ) { onOpen(SettingsPage.BACKUP) }
-        }
         SettingRow(
             stringResource(R.string.settings_page_car), icon = R.drawable.ic_car,
             value = facts?.let { stringResource(carWords(it.car)) },

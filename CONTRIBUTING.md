@@ -137,8 +137,8 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH` on `main`. Until 1
 - **Minor** (0.1.0 to 0.2.0): new features, or anything that changes how existing setups behave.
 - **Patch** (0.1.0 to 0.1.1): fixes only.
 
-From 1.0.0, a major version means an update needs something from the user, such as setting up again or a backup that no longer
-imports. Development builds call themselves `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the release steps.
+From 1.0.0, a major version means an update needs something from the user, such as setting up again. Development
+builds call themselves `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the release steps.
 
 ## Commits
 

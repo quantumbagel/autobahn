@@ -37,7 +37,6 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.settings.SharedAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.journal.Journal
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.AssistantCalls
 import dev.quantumbagel.autobahn.banners.BannerAccess
@@ -103,7 +102,6 @@ import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.display.CarDisplays
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.display.SharedPreferencesCarDisplayStore
-import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.drive.ElapsedRealtimeClock
 import dev.quantumbagel.autobahn.drive.GearSettings
 import dev.quantumbagel.autobahn.drive.InteractionPolicy
@@ -170,20 +168,6 @@ import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.profiles.AndroidAppKinds
-import dev.quantumbagel.autobahn.profiles.AssistantPreferencesPort
-import dev.quantumbagel.autobahn.profiles.AutomaticBackup
-import dev.quantumbagel.autobahn.profiles.DocumentBackupFolder
-import dev.quantumbagel.autobahn.profiles.LayoutSharing
-import dev.quantumbagel.autobahn.profiles.PersonalSettings
-import dev.quantumbagel.autobahn.profiles.ProfileApp
-import dev.quantumbagel.autobahn.profiles.ProfileAssistant
-import dev.quantumbagel.autobahn.profiles.ProfilePlace
-import dev.quantumbagel.autobahn.profiles.ProfileService
-import dev.quantumbagel.autobahn.profiles.ProfilesController
-import dev.quantumbagel.autobahn.profiles.SharedPreferencesAutomaticBackupStore
-import dev.quantumbagel.autobahn.profiles.exported
-import dev.quantumbagel.autobahn.profiles.import
 import dev.quantumbagel.autobahn.render.DashboardEnvironment
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RailTalk
@@ -214,7 +198,6 @@ import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.ui.PhonePages
 import dev.quantumbagel.autobahn.ui.Workspace
 import dev.quantumbagel.autobahn.ui.appVersion
-import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.BootClock
 import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
@@ -229,7 +212,6 @@ import dev.quantumbagel.autobahn.windows.WindowHost
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
 import dev.quantumbagel.autobahn.windows.wire.WhileLocked
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -250,7 +232,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -863,7 +844,7 @@ class AppContainer(
 
     /**
      * What is remembered per car (screen, default screen, theme mode). Building it opens nothing: the preferences file
-     * is opened by the first read, on the worker that reads it (the car link, profile export), never on Main at start.
+     * is opened by the first read, on the worker that reads it (the car link), never on Main at start.
      */
     val carPreferences: CarPreferences = CarPreferences(
         // In a safe start the built-in layout must not become what is remembered for a car.
@@ -876,104 +857,6 @@ class AppContainer(
 
     /** How each car's picture and touch are corrected, and the four-corner check. Opens nothing until read. */
     val carPictures: CarPictures = CarPictures(SharedPreferencesPictureStore(context))
-
-    /** Profile export and import (Settings, Profiles). Built when the page first opens, never at launch. */
-    val profiles: ProfilesController by lazy {
-        var n = 0
-        val ids = { "import-${System.currentTimeMillis()}-${++n}" }
-        val service = ProfileService(
-            editor = { controller.editor },
-            cars = carPreferences,
-            assistant = object : AssistantPreferencesPort {
-                override fun read(): ProfileAssistant {
-                    val p = assistant.runtime.settings.value.settings.provider
-                    return ProfileAssistant(p.voice, p.verbosity.name)
-                }
-
-                override fun apply(preferences: ProfileAssistant) {
-                    val r = assistant.runtime
-                    r.onSettingsIntent(SettingsIntent.SetVoice(preferences.voice))
-                    Verbosity.entries.firstOrNull { it.name == preferences.verbosity }
-                        ?.let { r.onSettingsIntent(SettingsIntent.SetVerbosity(it)) }
-                }
-            },
-            personal = object : PersonalSettings {
-                override fun automations() = assistant.engine.rules()
-
-                override fun propose(rule: AutomationRule) =
-                    assistant.engine.propose(rule).also { assistant.refreshAutomations() }
-
-                override suspend fun places() = places.kept().map(ProfilePlace::of)
-
-                override suspend fun keepPlaces(more: List<ProfilePlace>) =
-                    places.keep(more.map { it.place() }).map(ProfilePlace::of)
-
-                override fun apps() = displayPreferences.exported()
-
-                override fun apply(app: ProfileApp) = displayPreferences.import(app)
-
-                override fun units() = displayPreferences.units.value
-
-                override fun apply(units: UnitChoice) = displayPreferences.setUnits(units)
-            },
-            installed = installed,
-            capability = capability,
-            fit = fitValidator,
-            displays = controller::fitProfiles,
-            backup = context.filesDir.toPath().resolve(PROFILE_BACKUP),
-            newRequestId = ids,
-        )
-        ProfilesController(
-            scope = scope,
-            worker = controller.editorDispatcher,
-            service = service,
-            gate = { appInteraction.check() },
-        )
-    }
-
-    /** The backup file again, by itself, in a folder the person picked. Off until then. */
-    val automaticBackup: AutomaticBackup by lazy {
-        AutomaticBackup(
-            scope = scope,
-            io = Dispatchers.IO.limitedParallelism(1),
-            store = SharedPreferencesAutomaticBackupStore {
-                context.getSharedPreferences(SharedPreferencesAutomaticBackupStore.FILE, Context.MODE_PRIVATE)
-            },
-            folderAt = { DocumentBackupFolder(context.contentResolver, it) },
-            export = { profiles.export() },
-            changes = merge(
-                controller.state.map { it.document to it.savedScreens }.distinctUntilChanged(),
-                displayPreferences.units, displayPreferences.profiles,
-                assistant.automations.map { it.rules }.distinctUntilChanged(),
-                places.state.map { it?.places }.distinctUntilChanged(),
-            ),
-            nowMillis = System::currentTimeMillis,
-            today = LocalDate::now,
-        )
-    }
-
-    /** Called once from `Application.onCreate`; does its first work after Home is on screen. */
-    fun installAutomaticBackup() {
-        // A backup of the built-in layout would replace the person's own.
-        if (safeStart) return
-        scope.launch(Dispatchers.IO) {
-            controller.state.first { it.ready }
-            automaticBackup.start()
-        }
-    }
-
-    /** One saved layout out to, or in from, another person (Settings, Layouts and Android's share sheet). */
-    val layoutSharing: LayoutSharing by lazy {
-        var n = 0
-        LayoutSharing(
-            scope = scope,
-            worker = controller.editorDispatcher,
-            editor = { controller.editor },
-            installed = installed,
-            kinds = AndroidAppKinds(context, apps),
-            newRequestId = { "shared-${System.currentTimeMillis()}-${++n}" },
-        )
-    }
 
     /** The projection identity. Opening it reads a file: call only off the main thread. */
     val identityVault: IdentityVault by lazy { AndroidIdentityVault.create(context) }
@@ -1440,10 +1323,7 @@ class AppContainer(
         private const val UNWATCHED_MS = 5_000L
         private const val LOOK_MS = 250L
 
-        /** The profile as it was before the last import, so an import can be undone completely. */
-        const val PROFILE_BACKUP: String = "profiles/before-import.json"
-
-        /** The Places list (kept and gone to); private, not part of a profile, not backed up. */
+        /** The Places list (kept and gone to). */
         const val PLACES_FILE: String = "places/places.json"
 
         /** Under the no-backup directory: what was learned about a car belongs to this phone and that car. */

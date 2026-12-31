@@ -62,8 +62,8 @@ private const val OPENS_WITHIN_MS = 10_000L
  * over, and remembers what the car shows.
  *
  * **Opening.** The car's layout is as it was the last time, also after a dropped link. A layout the person chose for the car
- * to open with comes first, once per session: after that whatever is picked on the car stays. What the car showed last
- * ([CarPreference.lastScreen]) goes into backups, and is what a car without a layout of its own starts with.
+ * to open with comes first, once per session: after that whatever is picked on the car stays. A car without a layout of its
+ * own starts with what it showed last ([CarPreference.lastScreen]).
  *
  * All work runs in [scope] (the editor's worker), one coroutine at a time; the bridge is only touched from there. A
  * message or a state that cannot be handled is reported and the next one is handled as usual ([launchKept]).

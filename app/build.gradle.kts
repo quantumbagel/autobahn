@@ -2,7 +2,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    // Profile export and import (one versioned JSON document).
+    // Places and the display settings are kept as JSON.
     alias(libs.plugins.kotlin.serialization)
 }
 

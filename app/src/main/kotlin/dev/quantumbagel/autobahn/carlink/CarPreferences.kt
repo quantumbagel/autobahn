@@ -25,7 +25,7 @@ interface CarPreferenceStore {
 
     fun remove(key: String)
 
-    /** Every car something is remembered for (for export). */
+    /** Every car something is remembered for. */
     fun keys(): Set<String>
 }
 
@@ -88,7 +88,7 @@ class SharedPreferencesCarPreferenceStore(private val prefs: SharedPreferences) 
 
 /**
  * What a car opens with, and what it showed last. The car's current layout itself is `:core`'s to keep; this is the choice
- * a person made for it, and what a backup goes by.
+ * a person made for it.
  */
 class CarPreferences(private val store: CarPreferenceStore) {
     /**
@@ -120,9 +120,9 @@ class CarPreferences(private val store: CarPreferenceStore) {
         store.put(key, old.copy(defaultScreen = name))
     }
 
-    /** Every remembered car with its preference, for export. */
+    /** Every remembered car with its preference. */
     fun all(): Map<String, CarPreference> = store.keys().mapNotNull { k -> store.get(k)?.let { k to it } }.toMap()
 
-    /** Puts [preference] for [key] (an imported profile's car). */
+    /** Replaces what is remembered for [key]'s car. */
     fun put(key: String, preference: CarPreference) = store.put(key, preference)
 }

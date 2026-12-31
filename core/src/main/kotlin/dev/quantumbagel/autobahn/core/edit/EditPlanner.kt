@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.core.screen.ScreenRules
 import dev.quantumbagel.autobahn.core.screen.adopted
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.arranged
@@ -46,11 +45,6 @@ internal sealed interface NamedChange {
 
     data class Delete(val name: String) : NamedChange {
         override fun remap(active: String?): String? = active?.takeUnless { ScreenNames.same(it, name) }
-    }
-
-    /** A saved screen added or replaced from outside the live screen: no name moves. */
-    data class Put(val name: String) : NamedChange {
-        override fun remap(active: String?): String? = active
     }
 }
 
@@ -283,42 +277,9 @@ internal class EditPlanner(
                 }
             }
 
-            is EditOp.PutNamedScreen -> {
-                val name = ScreenNames.normalize(op.name)
-                val existing = name?.let { n -> named.firstOrNull { ScreenNames.same(it.name, n) } }
-                when {
-                    name == null -> Plan.Refused("Use a name of 1 to ${ScreenLimits.MAX_NAME_LENGTH} characters.")
-                    existing != null && !op.replace ->
-                        Plan.Refused("There's already a layout called ${existing.name}. Choose another name, or replace it.")
-
-                    existing != null && !confirmed -> Plan.Refused(
-                        "Replacing ${existing.name} can't be undone. Confirm to replace it.",
-                    )
-
-                    existing == null && named.size >= ScreenLimits.MAX_NAMED_SCREENS ->
-                        Plan.Refused("You can save up to ${ScreenLimits.MAX_NAMED_SCREENS} layouts. Delete one first.")
-
-                    else -> Plan.Ready(
-                        live,
-                        EditKind.DETAILED,
-                        named = NamedScreen(existing?.name ?: name, sized(live, op.layout, displays)),
-                        namedChange = NamedChange.Put(existing?.name ?: name),
-                    )
-                }
-            }
-
             EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision), EditKind.SIMPLE)
             EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
         }
-    }
-
-    /**
-     * A [layout] from elsewhere with its sizes moved as far as the displays here need, or as it is when that is not enough
-     * (the fit stage then says why) or not needed.
-     */
-    private fun sized(live: ScreenDocument, layout: ScreenLayout, displays: List<DisplayProfile>): ScreenLayout {
-        val doc = live.copy(layout = layout, fullscreen = null)
-        return if (ScreenRules.check(doc).isEmpty()) room.reflowed(doc, displays)?.layout ?: layout else layout
     }
 
     private fun unknownName(name: String): String = "No layout called ${name.trim()}."

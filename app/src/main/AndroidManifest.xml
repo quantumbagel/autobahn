@@ -11,9 +11,8 @@
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets the pin picker list launchable apps and lets a pinned shortcut be opened; it is a
   visibility declaration, not a permission.
-  Backup: Android takes one rules file of each kind, so the app's own files are referenced; they exclude everything,
-  which covers the exclusions :car (identity vault) and :assistant-android (credentials, kept preferences) ask for
-  (BackupRulesTest pins that).
+  Backup: nothing goes to a cloud. From Android 12 on, setting up a new phone from this one copies the few files that
+  data_extraction_rules.xml names (BackupRulesTest pins them), none of them of :car or :assistant-android.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -89,27 +88,6 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- A layout shared from another app. Reads at most one small file, then shows its preview in MainActivity. -->
-        <activity
-            android:name=".profiles.LayoutImportActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/layout_import_label"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/json" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:mimeType="application/json" />
-            </intent-filter>
-        </activity>
-
         <!-- An address, a map link or a geo: place from another app. Text only; it shows a preview and keeps nothing itself. -->
         <activity
             android:name=".places.PlaceShareActivity"
@@ -130,7 +108,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Lends the one layout, or the one recording, being shared to the app it is shared with. Nothing else is under its paths. -->
+        <!-- Lends the one recording being shared to the app it is shared with. Nothing else is under its paths. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.shared"

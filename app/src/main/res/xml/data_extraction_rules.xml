@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Nothing leaves the device in this build: no cloud backup and no device-to-device transfer of any app data. -->
+<!--
+  Nothing goes to a cloud. A new phone that is set up from this one gets only what is named here: the layouts and the cars that have their own,
+  places, timers, reminders and lists, how the screen and each app are set, and the map app. Everything else stays, and what is in
+  noBackupFilesDir (keys, the certificate, memory, recordings, automations and their approval) Android never copies.
+  Before a file is added: nothing in it may be a key, a permission, a consent or an approval.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
@@ -10,10 +15,11 @@
         <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" path="." />
-        <exclude domain="file" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="external" path="." />
+        <include domain="file" path="screens" />
+        <include domain="sharedpref" path="autobahn-car-displays.xml" />
+        <include domain="file" path="places/places.json" />
+        <include domain="file" path="day" />
+        <include domain="sharedpref" path="display.xml" />
+        <include domain="sharedpref" path="map-app.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -17,8 +17,8 @@ what has been tested; that's in [docs/TESTED.md](docs/TESTED.md).
   car's factory screen. During projection the phone stays available for settings and Stop. Neither mode requires AI. The
   simulated receiver is a development tool, not a substitute for projection. The product isn't complete until both modes and
   independent third-party apps have been demonstrated on their intended hardware.
-- **Autobahn, 2026-12-26.** The Android ID is `dev.quantumbagel.autobahn`. Read and write only Autobahn's own backup, shared
-  layout and replay timeline formats.
+- **Autobahn, 2026-12-26.** The Android ID is `dev.quantumbagel.autobahn`. Read and write only Autobahn's own replay
+  timeline format.
 - **Independent and publicly buildable.** No AARE fork, copied protocol implementation, Raspberry Pi target or dependency on
   a private checkout. Anyone must be able to build, simulate and test without a car, account or secret. Record derived
   behavior and its source in the module's provenance file.
@@ -74,7 +74,7 @@ arbitrary apps this way, so the companion is a prerequisite.
 ## Architecture
 
 - **One owner per feature.** Keep `:core`, `:vehicle`, `:link` and `:assistant` Android-free. Use adapters in the module
-  that sees both sides. Touch, voice, automation and import go through `ScreenEditor.submit`; one renderer draws the
+  that sees both sides. Touch, voice and automation go through `ScreenEditor.submit`; one renderer draws the
   phone, car and preview. Extend registries rather than introducing a general plugin runtime. See the
   [ownership map](docs/ARCHITECTURE.md#ownership-rule).
 - **Keep platform integration in the Android modules.** The adopted app draft connected sensors, link lifecycle,
@@ -133,7 +133,7 @@ simulation or parked.
 ## Automations
 
 - Rules are local, deterministic, previewable and approved before execution. The person approves each rule. Asking the
-  assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it. Imported rules always need new approval. Preserve
+  assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it. Preserve
   conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
@@ -259,8 +259,6 @@ simulation or parked.
 - **A reminder is no automation.** It uses the same triggers, but needs no approval and does nothing except remind.
 - **Clearing a list isn't asked about,** because "undo" brings it back. After text by a stranger was read, the model can remove only what
   the person's own words ask to remove.
-- **Lists and notes aren't in the backup.** That file is plain text, often in a folder that syncs, and a note can hold a garage code. A list can be
-  shared as text instead.
 - **An hour that can be morning or evening** is the next one that comes, also for a repeating reminder. The reply always says which.
 
 ## Privacy and release
@@ -269,8 +267,10 @@ simulation or parked.
   same numbers, but that clears nothing, and no lawyer has looked at it. Leaving them out would have cost the wireless connection. [Which ones, and the way out](link/PROVENANCE.md#open-items).
 - **0.1.0 is a beta.** What the assistant doesn't ask about yet inside apps, and what no phone or car has shown, is said in [STATUS.md](STATUS.md) and in the changelog, and doesn't hold it up.
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
-  out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never put
-  credentials, app grants, choices of when to ask or what the AI service gets, or automation approvals into portable backups. A shared layout is not a full backup.
+  out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never let
+  credentials, app grants, choices of when to ask or what the AI service gets, car permissions, recordings or automation approvals move to another phone.
+- **No backup and no shared layouts, 2026-12-31.** A layout, a place or a rule is made again in a minute. Android's own copy to a new phone carries layouts, places, timers, lists and
+  display settings, and nothing goes to a cloud. A file that also holds something that must stay, such as the assistant's settings or the automations with their approval, stays whole.
 - Original work is GPL-3.0-or-later. Keep third-party licenses, notices and provenance. Don't commit real car
   captures, even redacted, or ship anything we don't have the rights to.
 - Don't rewrite published history. Don't install, remove, configure or erase anything on a personal device without

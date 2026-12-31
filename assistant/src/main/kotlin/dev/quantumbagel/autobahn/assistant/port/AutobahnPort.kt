@@ -29,7 +29,6 @@ enum class OwnPage(val where: String, val also: String? = null) {
     CAR_DISPLAY("Settings, Car display"),
     NOTIFICATIONS("Settings, Notifications"),
     AUTOMATIONS("Settings, Automations"),
-    BACKUP("Settings, Backup & restore"),
     HEALTH("Settings, Health"),
     PRIVACY("Settings, Privacy & security"),
     ASSISTANT("Settings, Assistant"),

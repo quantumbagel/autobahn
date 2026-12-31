@@ -26,7 +26,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Update, restart, uninstall | Partly | [Yes, the release build][einstall] | |
 | Starting the companion | | [From a computer][ewin] | [With Shizuku][twin], already allowed |
 | Editing, saving and restoring layouts | Yes | [Yes][e24], before the present look | |
-| Backup and import | Yes | [Yes][e24], before the present look | |
+| Which files move to a new phone | Yes, the list. Android's own copying hasn't been tried | | |
 | Keeping a layout and its automations after a restart | Yes | [Yes][einstall] | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] |
 | Lines, sets, the edge, apps that sleep and wake | Partly, without the drawing | Clock, Files, Messaging, Calendar and stand-ins; tablet, phone and simulated car. Local recordings only | Lines, with Calculator and Amazon Music. Local recordings only |

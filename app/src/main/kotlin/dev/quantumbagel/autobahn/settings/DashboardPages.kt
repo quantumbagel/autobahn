@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +33,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
-import dev.quantumbagel.autobahn.core.screen.RailConfig
 import dev.quantumbagel.autobahn.core.screen.formatDp
 import dev.quantumbagel.autobahn.display.CarDisplays
 import dev.quantumbagel.autobahn.display.ChromeSettings
@@ -46,16 +41,10 @@ import dev.quantumbagel.autobahn.display.KeepScreenOnSetting
 import dev.quantumbagel.autobahn.display.KnownCarDisplay
 import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.CarScreenIntent
-import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.mounted.MountedSection
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.prefs.StartChoice
-import dev.quantumbagel.autobahn.profiles.LayoutFileCodec
-import dev.quantumbagel.autobahn.profiles.LayoutSharing
-import dev.quantumbagel.autobahn.profiles.ProfileFiles
-import dev.quantumbagel.autobahn.profiles.SharedStage
 import dev.quantumbagel.autobahn.render.DashboardState
 import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.theme.Dash
@@ -64,8 +53,6 @@ import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.ListRow
-import dev.quantumbagel.autobahn.ui.PrimaryButton
-import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import kotlinx.coroutines.Dispatchers
@@ -318,62 +305,6 @@ internal fun PreviewPage(ui: HomeUiState, container: AppContainer, palette: Pale
                     style = MaterialTheme.typography.bodyLarge,
                     color = palette.warning.toColor(),
                 )
-            }
-        }
-    }
-}
-
-/** A layout from someone else: choose its file, or it came in through Android's share sheet. Seen before it is added. */
-@Composable
-internal fun SharedLayouts(ui: HomeUiState, container: AppContainer, sharing: LayoutSharing, onIntent: (HomeIntent) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val stage by sharing.stage.collectAsState()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching { ProfileFiles.readCapped(context.contentResolver, uri, LayoutFileCodec.MAX_BYTES) }.getOrNull()
-            }
-            sharing.open(bytes)
-        }
-    }
-    when (val s = stage) {
-        SharedStage.Idle -> SettingsGroup {
-            SettingRow(
-                stringResource(R.string.layout_import), icon = R.drawable.ic_add,
-                detail = stringResource(R.string.layout_import_detail), end = {},
-            ) { pick.launch(OPEN_TYPES) }
-        }
-
-        is SharedStage.Refused -> {
-            SectionTitle(stringResource(R.string.layout_shared_refused))
-            Body(s.reason)
-            SecondaryButton(stringResource(R.string.action_ok), onClick = sharing::dismiss)
-        }
-
-        is SharedStage.Ready -> {
-            SectionTitle(stringResource(R.string.layout_shared_title, s.shared.name))
-            LayoutDrawing(container, s.shared.layout, ui.document?.rail ?: RailConfig(), ui.profile, height = 160.0)
-            s.shared.notes.forEach { note ->
-                Body(
-                    note.instead?.let { stringResource(R.string.layout_shared_instead, note.label, it) }
-                        ?: stringResource(R.string.layout_shared_missing, note.label),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                PrimaryButton(stringResource(R.string.layout_shared_add), sharing::add, Modifier.weight(1f))
-                SecondaryButton(stringResource(R.string.action_cancel), sharing::dismiss, Modifier.weight(1f))
-            }
-        }
-
-        is SharedStage.Added -> {
-            SectionTitle(stringResource(R.string.layout_shared_added, s.name))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                PrimaryButton(
-                    stringResource(R.string.layout_shared_show),
-                    { onIntent(EditIntent.SwitchTo(s.name)); sharing.dismiss() }, Modifier.weight(1f),
-                )
-                SecondaryButton(stringResource(R.string.action_done), sharing::dismiss, Modifier.weight(1f))
             }
         }
     }

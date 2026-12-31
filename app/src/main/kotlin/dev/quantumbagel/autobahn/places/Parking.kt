@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
-/** At most one spot, on this phone, and never in a backup. */
+/** At most one spot, which stays on this phone. */
 internal interface ParkingStore {
     /** The person wants the spot noted. Off until they turn it on. */
     var on: Boolean

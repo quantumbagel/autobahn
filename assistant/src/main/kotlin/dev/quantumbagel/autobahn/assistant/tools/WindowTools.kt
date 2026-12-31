@@ -351,7 +351,7 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
         "full_screen", "unsaved_changes", "edge_side", "theme",
     )
 
-    /** A saved layout can be named after its apps, or have come with an imported file. */
+    /** A saved layout can be named after its apps. */
     override val outsideFields = setOf("label", "sets", "put_away", "layout", "saved_layouts")
     override val latestOnly = true
 

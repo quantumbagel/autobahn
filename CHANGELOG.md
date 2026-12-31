@@ -49,4 +49,5 @@ Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
 - Talk in the car needs Android 13. Without a network, only simple commands in English work.
 - When your phone locks, the apps in the car stop until you unlock it, also maps. With a cable it doesn't lock itself.
+- There's no backup. When you set up a new phone from your old one, Android can copy your layouts, places, timers and lists. The rest you set up again.
 - Weather warnings are for the US only. Many places have no opening hours.

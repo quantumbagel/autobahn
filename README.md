@@ -42,8 +42,8 @@ at the top, then **Allow restricted settings**. They only show up after you've t
 - **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
 - **Answer an app's questions.** When an app asks for a permission, its window can't take the answer. Tap **Open on phone**, answer there, come back and tap **Try again**.
 - **Save.** Settings (Apps → Autobahn) → Dashboard → Layouts keeps a set under a name.
-- **Back up.** Settings → Backup & restore lets you export layouts, automations, places and other settings without
-  your keys or credentials. Imported automations need your approval before they run.
+- **Move to a new phone.** Android can copy your layouts, places, timers and lists when you set up a new phone from your old
+  one. The certificate, keys, permissions and automations [stay behind](docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone).
 
 Autobahn doesn't block apps, video or typing while you drive. You're responsible for using it safely and legally.
 See [how Autobahn uses driving state](docs/PRIVACY_AND_SECURITY.md#driving-state-in-plain-language).

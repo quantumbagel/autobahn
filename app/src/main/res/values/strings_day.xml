@@ -8,7 +8,7 @@
     <string name="day_no_timers">None. Tell the assistant \"Timer for ten minutes.\"</string>
     <string name="day_no_reminders">None. Tell the assistant \"Remind me to buy milk when I park.\"</string>
     <string name="day_no_lists">None. Tell the assistant \"Add milk to the shopping list.\"</string>
-    <string name="day_kept">These stay on this phone and aren\'t in backups. Share a list to take it with you. In the car, reminders are shown and said aloud, so passengers get them too.</string>
+    <string name="day_kept">These stay on this phone, unless you set up a new one from it. In the car, reminders are shown and said aloud, so passengers get them too.</string>
     <string name="day_timer_up">Time\'s up</string>
     <string name="day_told">Told %1$s</string>
     <string name="day_list_empty">Nothing open</string>
@@ -47,7 +47,7 @@
     <string name="day_clock_behind">Your phone\'s clock app can only be reached while Autobahn is open there.</string>
     <string name="day_clock_none">No clock app on this phone took the alarm.</string>
 
-    <string name="day_stored">Your timers, reminders, lists and notes. They aren\'t in backups. What you read out or change with the assistant goes to your AI service, unless you turn that off under Assistant, Privacy. Simple commands stay on your phone.</string>
+    <string name="day_stored">Your timers, reminders, lists and notes. What you read out or change with the assistant goes to your AI service, unless you turn that off under Assistant, Privacy. Simple commands stay on your phone.</string>
     <string name="day_perm_alarms_title">Alarms</string>
     <string name="day_perm_alarms">Timers, reminders and alarms ring on time, also with the screen off or after a restart. A request to your clock app sets a morning alarm.</string>
 </resources>

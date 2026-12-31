@@ -16,7 +16,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 
 **Before you start** (not in the hour)
 
-- A tablet with Android 13 or later, a debug build, and [App windows](../README.md#app-windows-required) turned on. On a tablet with your own things on it, export a backup first (Settings → Backup & restore).
+- A tablet with Android 13 or later, a debug build, and [App windows](../README.md#app-windows-required) turned on. Use one without your own things on it: some steps change layouts, lists and automations, and there is no backup.
 - A key from an AI provider with a spending limit. Requests cost money.
 - A video app, a media app with a series, a browser, and a game that draws its own buttons. The assistant really operates them, so choose requests that can't send, buy or delete anything.
 - For steps 1 and 2 the assistant must not be set up yet. If it is, remove its key under Settings → Assistant → Provider and key and turn it off, or skip to step 3.
@@ -311,7 +311,6 @@ Use rules you can throw away.
    unplug while connecting. No rule may run twice or open something in the wrong window, and the Automations page should say
    what happened.
 3. Ask for one by voice that does three things, on the phone and in the car. It is on at once and the answer says what it does. Change its time by voice, then say "undo that": the old time is back.
-   Import one from a backup: that one waits for your approval.
 4. Make one for one time. It runs, then says Paused. End the app while it runs: it must not run again.
 
 ## Assistant and voice

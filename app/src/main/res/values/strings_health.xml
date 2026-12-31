@@ -18,7 +18,6 @@
     <string name="health_clear_body">The report will no longer include them. Android keeps its own record of why Autobahn closed, so some may still be listed.</string>
     <string name="health_clear_confirm">Clear</string>
     <string name="health_not_cleared">Couldn\'t clear them. Free some storage and try again.</string>
-    <string name="health_backup_failed">Couldn\'t write to your folder. Choose it again, or choose another.</string>
 
     <!-- Closed at first: updates, closed by hand and the like. What went wrong is in the list above. -->
     <string name="health_ended">Other times Autobahn closed</string>

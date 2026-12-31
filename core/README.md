@@ -25,7 +25,7 @@ Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](sr
 
 ## The edit pipeline (`edit.ScreenEditor.submit`)
 
-Every change from touch, voice, automation or import is an `EditRequest(requestId, source, baseRevision, op)`. The stages run in this order,
+Every change from touch, voice or automation is an `EditRequest(requestId, source, baseRevision, op)`. The stages run in this order,
 and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
 
 1. **REQUEST**: plan the op on the live document. Fails for an unknown window or name, or when there's nothing to undo. If the base revision
@@ -48,11 +48,10 @@ and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
 history (50). A rejected request did nothing, so after a restart it is judged again.
 
 **Undo** writes a new revision with the head's undo target, up to **20** steps back. Undoing an Undo steps further back, it isn't Redo; use
-`RestoreRevision(previousRevision)` to reverse one. Going to another set, and renaming, deleting or adding a saved layout, are no steps.
+`RestoreRevision(previousRevision)` to reverse one. Going to another set, and renaming or deleting a saved layout, are no steps.
 
-**Saved layouts** hold windows; rail and theme belong to the display and the phone. Names compare case-insensitively. `DeleteScreen`, and
-`PutNamedScreen` with `replace`, **can't be undone**: they are `consequential` and refused without `EditRequest.confirmed`. Deleting the one on
-screen leaves the windows as they are.
+**Saved layouts** hold windows; rail and theme belong to the display and the phone. Names compare case-insensitively. `DeleteScreen`
+**can't be undone**: it is `consequential` and refused without `EditRequest.confirmed`. Deleting the one on screen leaves the windows as they are.
 
 **Following the screen.** Don't republish after an edit: collect `liveDocument`, a `StateFlow` that has every accepted edit once, whoever made
 it, after it is applied. Use the editor from one thread.

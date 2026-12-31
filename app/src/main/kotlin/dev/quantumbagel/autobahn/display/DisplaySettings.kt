@@ -242,9 +242,8 @@ private fun WindowOptions(profile: AppProfile, prefs: DisplayPreferences, packag
     }
     Body(stringResource(R.string.display_rate_detail), muted = true)
     SectionTitle(stringResource(R.string.display_density))
-    // Another number can come from a backup; it stays among the choices.
     val densities = listOf(null, 120, 160, 200, 240, 280, 320, 360, 420, 480, 560, 640)
-    Choices((densities + profile.densityDpi).distinct(), profile.densityDpi, {
+    Choices(densities, profile.densityDpi, {
         it?.toString() ?: stringResource(R.string.display_auto)
     }) { dpi ->
         prefs.updateProfile(packageName) { it.copy(densityDpi = dpi) }

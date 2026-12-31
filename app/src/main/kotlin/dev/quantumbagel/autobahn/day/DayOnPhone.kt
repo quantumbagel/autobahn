@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.day
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.Settings
@@ -94,7 +95,7 @@ class DayOnPhone internal constructor(
         override suspend fun share(title: String, text: String): Boolean = withContext(Dispatchers.Main) { inFront() && shareText(context, title, text) }
     }
 
-    private fun kept(name: String) = context.noBackupFilesDir.toPath().resolve("day/$name")
+    private fun kept(name: String) = context.filesDir.toPath().resolve("$DIR/$name")
 
     val day: Day by lazy {
         Day(
@@ -110,7 +111,8 @@ class DayOnPhone internal constructor(
     }
 
     private val boot: String? by lazy {
-        runCatching { "boot-${Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)}" }.getOrNull()
+        // With the model: a phone set up from this one counts its own starts, and may be at the same number.
+        runCatching { "boot-${Build.MODEL}-${Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)}" }.getOrNull()
     }
 
     private fun moment() = Moment(System.currentTimeMillis(), SystemClock.elapsedRealtime(), boot, ZoneId.systemDefault())
@@ -186,6 +188,9 @@ class DayOnPhone internal constructor(
 
     companion object {
         private const val CLOCK_MS = 3_000L
+
+        /** Under the app's files. All of it goes to a new phone (`data_extraction_rules.xml`), so nothing that must stay here belongs in it. */
+        const val DIR: String = "day"
 
         /** Android's share sheet, over the screen that is in front. */
         fun shareText(context: Context, title: String, text: String): Boolean = try {

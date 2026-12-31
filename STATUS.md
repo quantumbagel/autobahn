@@ -54,7 +54,8 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | Install, first start, App windows setup | | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md), from a computer | With Shizuku, already allowed | A phone |
 | Update and restart: everything is still there | Partly | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md) | | A phone |
 | Apps in windows, sets, lines | Partly | Yes | Amazon Music, Moonfin, Google Maps, Clock, Calculator | Many other apps ([list](docs/COMPATIBILITY.md)) |
-| Layouts, backup, import | Yes | Yes, before the present look | | |
+| Layouts | Yes | Yes, before the present look | | |
+| Moving to a new phone | The list of files | | | Android copying them |
 | Car picture, touch, sound, knob | Yes, except the knob | Simulated car | Simulated car, 1080p at 30 and 60 fps | **A real car**, over a cable or wireless |
 | A car that is allowed while the phone is locked | The rules | Yes, real PIN | | A phone. Android 15 and 16. [Apps stop there](#known-defects-and-gaps) |
 | Park detection | Yes | Simulated drive | | A real car's signals |
@@ -102,6 +103,6 @@ hardcode the examples. On an emulator the release build did what the first two a
 | Combined task | "Put Clock next to Amazon Music and search for Twenty One Pilots without playing anything." Placement and results are right; playback stays paused |
 | Conversation | "Why do leaves turn red?" "Find two botanical gardens in Columbus, Ohio, open Saturday." "Which closes later?" "Put that one beside my trip." Sources, date, selection and placement are right; repeat with a tap changing the selection |
 | Personalization | "Make the trip smaller. Save this as Weekend." The same by touch; survives an offline reboot, another display size, Undo and a missing app |
-| Automation | "Open Moonfin whenever I park." It is on at once, the answer says what it does, and "undo that" takes it back. Across Drive, a stop at a light, a sensor gap, Park and repeated Park, it fires once. An imported one waits for approval |
+| Automation | "Open Moonfin whenever I park." It is on at once, the answer says what it does, and "undo that" takes it back. Across Drive, a stop at a light, a sensor gap, Park and repeated Park, it fires once |
 | Recovery | Interrupt the assistant, revoke a permission, kill a provider, unplug during startup, deliver a late result. No stuck microphone, wrong window, repeated action or dead edge |
 | Endurance | 100 rounds of open, resize, swap, close and restore, compact and wide. Track leaks, memory, frame pacing and failures |

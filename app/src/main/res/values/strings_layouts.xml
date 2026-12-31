@@ -38,20 +38,6 @@
     <string name="units_uk">UK</string>
     <string name="units_uk_detail">mph, miles, °C</string>
 
-    <!-- One layout to or from another person. -->
-    <string name="layout_share">Share</string>
-    <string name="layout_share_title">Share %1$s</string>
-    <string name="layout_import">Add a shared layout</string>
-    <string name="layout_import_detail">Preview it before you add it</string>
-    <string name="layout_import_label">Add layout to Autobahn</string>
-    <string name="layout_shared_title">Shared layout: %1$s</string>
-    <string name="layout_shared_add">Add</string>
-    <string name="layout_shared_added">Added %1$s</string>
-    <string name="layout_shared_show">Show it</string>
-    <string name="layout_shared_instead">%1$s isn\'t installed, so %2$s takes its place.</string>
-    <string name="layout_shared_missing">%1$s isn\'t installed. Install it or choose another app in its window.</string>
-    <string name="layout_shared_refused">Couldn\'t add this layout</string>
-
     <string name="known_displays">Cars that have connected</string>
     <string name="known_displays_detail">Autobahn warns you when a layout gets too small for one of these cars. Removing a car also deletes its own layout.</string>
     <string name="known_displays_size">%1$s × %2$s dp</string>

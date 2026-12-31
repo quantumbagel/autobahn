@@ -122,7 +122,7 @@ interface PlacesPersistence {
 /**
  * Places: what was kept and gone to, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
  * intents the assistant uses). Nothing is read until [load], which the first use calls. The list is
- * private to this phone; only the places the person kept are part of a backup ([kept]).
+ * private to this phone until a new one is set up from it (`data_extraction_rules.xml`).
  *
  * One writer: every read and change of the list runs on one serial view of [io], in the order asked, so no change is
  * lost to another. Nothing is saved before the stored list was read: a change asked before that reads it first, and a
@@ -312,23 +312,10 @@ class PlacesService(
     private suspend fun onList(work: (List<Place>) -> PlaceChange): PlaceChange =
         toTheEnd { withContext(serial) { if (ensureLoaded()) work(stored.orEmpty()) else PlaceChange.NOT_STORED } } ?: PlaceChange.NOT_STORED
 
-    /** The places the person kept, for a backup. */
+    /** The places the person kept. */
     suspend fun kept(): List<Place> = withContext(serial) {
         ensureLoaded()
         stored.orEmpty().filter { it.saved }
-    }
-
-    /** Keeps [more] too (a backup's), after those kept here. Returns the ones that are not, for want of room or storage. */
-    suspend fun keep(more: List<Place>): List<Place> = withContext(serial) {
-        change { places ->
-            val here = places.filter { it.saved }
-            val new = more.mapNotNull(::clean).filterNot { m -> here.any { same(it.label, m.label) } }
-                // A Home of one's own stays the only one.
-                .map { m -> m.copy(saved = true, pin = m.pin.takeIf { pin -> here.none { it.pin == pin } }) }
-            here + new + places.filterNot { it.saved }
-        }
-        val now = stored.orEmpty().filter { it.saved }
-        more.filterNot { m -> now.any { same(it.label, clean(m.label).orEmpty()) } }
     }
 
     /** On [serial]: reads the stored list once; false while it cannot be read or moved aside. */

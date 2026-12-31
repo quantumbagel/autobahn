@@ -178,7 +178,6 @@ internal object SettingsLabels {
         SettingsPage.AUTOMATIONS -> R.string.settings_automations
         SettingsPage.AUTOMATION_EDITOR -> R.string.automation_editor_title
         SettingsPage.PRIVACY -> R.string.settings_page_privacy
-        SettingsPage.BACKUP -> R.string.settings_page_backup
         SettingsPage.HEALTH -> R.string.settings_health
         SettingsPage.PREVIEW -> R.string.settings_preview
         SettingsPage.DEVELOPER -> R.string.settings_developer
@@ -199,7 +198,6 @@ internal object SettingsLabels {
         SettingsPage.NOTIFICATIONS -> R.drawable.ic_alerts
         SettingsPage.AUTOMATIONS -> R.drawable.ic_bolt
         SettingsPage.PRIVACY -> R.drawable.ic_shield
-        SettingsPage.BACKUP -> R.drawable.ic_backup
         SettingsPage.HEALTH -> R.drawable.ic_health
         SettingsPage.ABOUT -> R.drawable.ic_info
         else -> null
@@ -356,7 +354,6 @@ private fun PageFor(
         SettingsPage.RAIL_POSITION -> scrolling { RailPositionPage(ui, container, onIntent) }
         SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onHome, onIntent) }
 
-        SettingsPage.BACKUP -> scrolling { BackupPage(container, ui) }
         SettingsPage.APPS -> scrolling { AppsPage(container, restricted = ui.drive.homeRestricted, onOpen) }
 
         SettingsPage.APP_PROFILES, SettingsPage.APP_PROFILE_EDITOR -> when {

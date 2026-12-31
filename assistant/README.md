@@ -306,7 +306,7 @@ None of these touch long-term memory. The microphone opens on a press of Talk or
 - **`AppPermissions(store)`** writes grants through. A grant that can't be saved isn't made; a revoke always takes effect.
 - **`NavigationResponse.Requested.shown`** says where a route went. `PLACE_ONLY` never claims guidance.
 - **`AppControlPort.off`** and the other `off` reasons are sentences of your own, without words from outside, that say where to turn it on.
-- **Edits by automations** name the display they are for (`ScreenEditorActionExecutor.onOneDisplay`), which is part of what the user approves. `automation_propose` turns its rule on at once; an imported one waits for approval.
+- **Edits by automations** name the display they are for (`ScreenEditorActionExecutor.onOneDisplay`), which is part of what the user approves. `automation_propose` turns its rule on at once.
 - **Branch on codes, never on sentences:** `ReasonCode.wire`, `DecisionCode.wire` (`driving_code`).
 - `:app` connects `:core`'s `DrivingCheck` with `:vehicle`'s decision. `VehicleBridge.parkGate` is an older adapter that only the benchmark uses, and `ReplaySession` keeps replays off the live screen.
 

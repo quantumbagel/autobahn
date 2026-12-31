@@ -952,8 +952,8 @@ class HomeController(
 
     private fun nextId(): Long = noticeIds.incrementAndGet()
 
-    /** The displays the phone's layout must fit, and a backup with it. A car's layout must fit that car. */
-    fun fitProfiles(): List<DisplayProfile> = listOf(deviceProfile)
+    /** The displays the phone's layout must fit. A car's layout must fit that car. */
+    private fun fitProfiles(): List<DisplayProfile> = listOf(deviceProfile)
 
     companion object {
         /** How long Undo can be had. The edge offers it for as long to the knob, and for less to a finger, which is quicker. */

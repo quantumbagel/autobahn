@@ -206,7 +206,6 @@ internal class OwnAutobahn(
             OwnPage.CAR_DISPLAY -> SettingsPage.CAR_SCREEN
             OwnPage.NOTIFICATIONS -> SettingsPage.NOTIFICATIONS
             OwnPage.AUTOMATIONS -> SettingsPage.AUTOMATIONS
-            OwnPage.BACKUP -> SettingsPage.BACKUP
             OwnPage.HEALTH -> SettingsPage.HEALTH
             OwnPage.PRIVACY -> SettingsPage.PRIVACY
             OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS, OwnPage.APP_PERMISSIONS,

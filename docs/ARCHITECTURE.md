@@ -41,7 +41,6 @@ graph TD
   - `panes/` connects `:core`'s pane runtime to `:windows`' pane view and its interaction gate.
   - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
   - `drive/` turns `:vehicle`'s decision into `:core`'s driving check.
-  - `profiles/` exports and imports backups.
   - `extensions/` holds `Extensions.ALL`, which is folded into the signal and tool registries (see
     [EXTENDING.md](EXTENDING.md)).
 - `:probe` has no project dependencies. It's a test app of its own and doesn't ship in the product APK.
@@ -55,7 +54,7 @@ Each feature lives in one module, and the others go through that module's API.
 
 | Feature | Owner | Others use it through |
 | --- | --- | --- |
-| Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores, import | `:core` | `ScreenEditor`, `HeadlessDashboard` |
+| Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores | `:core` | `ScreenEditor`, `HeadlessDashboard` |
 | Signals and freshness, the Park rule, per-car gear delivery, capabilities, expressions, automations | `:vehicle` | `DrivingMonitor.capabilityAnswer`, `SignalRegistry` |
 | Car-link wire protocol, identity validation, session, diagnosis codes, startup timeline | `:link` | `CarSession`, `LinkController`, `IdentityImporter` |
 | The simulated receiver and the throwaway test identities | `:headunit-sim` | `SimulatedHeadUnit`, the TCP runner |
@@ -75,13 +74,13 @@ The phone and each car have their own current layout and `ScreenEditor`. `:core`
 If a display's collectors fail, or a car's layout can't be opened or kept, the failure is reported and the other display
 and the intent loop carry on (`launchKept`, `collectKept`).
 
-Touch, voice, automations and imports all change a screen the same way: they submit an `EditRequest` to that display's
+Touch, voice and automations all change a screen the same way: they submit an `EditRequest` to that display's
 `ScreenEditor.submit`. The stages run in this order, and the first failure returns a typed rejection:
 
 1. **Request**: plan the operation on the live document. This fails for an unknown pane or when there's nothing to undo.
    If the base revision is stale, the failure is reported as a revision problem.
 2. **Capability**: every pane the edit adds must be supported and registered. App panes are accepted only
-   while App windows is available. A layout brought back whole (a switch, Undo, a backup) keeps the window of an app that
+   while App windows is available. A layout brought back whole (a switch, Undo) keeps the window of an app that
    can't run here, and the window says why.
 3. **Driving**: ask a `DrivingCheck` about this kind of edit. `:app`'s always allows it (see
    [below](#what-the-driving-decision-is-used-for)).

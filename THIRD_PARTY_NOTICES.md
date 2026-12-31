@@ -37,7 +37,7 @@ native library is `libandroidx.graphics.path.so`, from AndroidX Graphics Path, A
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------- | ----------------------------------------------------------------------- |
 | Kotlin standard library                                                                                                                               | 2.4.21          | Apache-2.0 | every module                                                            |
 | kotlinx.coroutines (`core`; `android` in `:car` and `:windows`)                                                                                       | 1.11.0          | Apache-2.0 | `:core :vehicle :link :headunit-sim :assistant :car :windows`, the apps |
-| kotlinx.serialization (`json`, and `core` with it)                                                                                                    | 1.13.0          | Apache-2.0 | `:core :vehicle :assistant`, and `:app` (profile files)                 |
+| kotlinx.serialization (`json`, and `core` with it)                                                                                                    | 1.13.0          | Apache-2.0 | `:core :vehicle :assistant`, and `:app` (stored files)                  |
 | AndroidX Core and Core KTX                                                                                                                            | 1.19.1          | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
 | AndroidX Activity (Compose, KTX; pinned in `:windows` and `:assistant-android`)                                                                       | 1.13.0          | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
 | AndroidX Lifecycle (runtime Compose and its dependencies)                                                                                             | 2.11.1          | Apache-2.0 | `:app :car :assistant-android :windows`                                 |
@@ -71,7 +71,7 @@ Shizuku asks for `androidx.annotation` 1.3.0; the build resolves and pins 1.10.0
 | ------------------------------------------------------------------- | ------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`)        | 9.7.1   | Apache-2.0 | Copied from Gradle and committed unchanged; it downloads the Gradle distribution named in `gradle-wrapper.properties`. |
 | Android Gradle Plugin                                               | 9.3.3   | Apache-2.0 | Fetched at build time, not committed.                                                                                  |
-| Kotlin Gradle plugin, Compose compiler plugin, serialization plugin | 2.4.21  | Apache-2.0 | Fetched at build time, not committed. The serialization plugin is also applied in `:app` since the profile export.     |
+| Kotlin Gradle plugin, Compose compiler plugin, serialization plugin | 2.4.21  | Apache-2.0 | Fetched at build time, not committed. The serialization plugin is also applied in `:app`.                              |
 
 The Android SDK (platform 37, build-tools 37.0.0) is installed separately under Google's license terms and isn't
 redistributed here.

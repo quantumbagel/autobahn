@@ -324,13 +324,9 @@ class ScreenEditor(
         // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
         val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
             .flatMap { (layout, full) -> fit.validate(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
-        // A layout saved under a name without becoming live (PutNamedScreen) passes the same rules and fit.
-        val stored = planned.named?.takeIf { it.layout != candidate.layout }
         val changed = candidate.sets.others.filter { it !in before.sets.others && it.layout != before.layout }
         val problems = fit.validate(candidate, profiles).filter { it.key !in existing } +
-                changed.flatMap { fit.validate(candidate.copy(layout = it.layout, fullscreen = null, sets = SetShelf()), profiles) } +
-                (stored?.let { fit.validate(candidate.copy(layout = it.layout, fullscreen = null), profiles) }
-                    ?: emptyList())
+                changed.flatMap { fit.validate(candidate.copy(layout = it.layout, fullscreen = null, sets = SetShelf()), profiles) }
         if (problems.isNotEmpty()) {
             val more = if (problems.size > 1) " Plus ${problems.size - 1} more." else ""
             val reason = planned.noRoom ?: (problems.first().detail + more)

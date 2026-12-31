@@ -11,7 +11,6 @@
     <string name="settings_page_car">Car display</string>
     <string name="settings_page_notifications">Notifications</string>
     <string name="settings_page_privacy">Privacy &amp; security</string>
-    <string name="settings_page_backup">Backup &amp; restore</string>
 
     <string name="settings_rail_position">Button position</string>
     <string name="settings_rail_auto_detail">On the side in landscape, at the bottom in portrait.</string>

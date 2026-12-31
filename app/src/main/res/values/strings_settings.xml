@@ -84,13 +84,12 @@
     <string name="privacy_stored_assistant">Only if you set it up. Conversations aren\'t stored unless you turn on Record what happens. Sound never is.</string>
     <string name="privacy_stored_assistant_more">Kept: its settings, your provider key (encrypted with a key that never leaves this device), what you chose it should remember, what you call people and how often you reached them with it, and your automations with when each ran.</string>
     <string name="privacy_stored_places_title">Places</string>
-    <string name="privacy_stored_places">Places and addresses you share with Autobahn, tell the assistant or go to. Saved places are included in backups. Where you parked, only if you turn that on, and never in a backup.</string>
-    <string name="privacy_stored_profiles_title">Backups</string>
+    <string name="privacy_stored_places">Places and addresses you share with Autobahn, tell the assistant or go to. Where you parked, only if you turn that on.</string>
     <string name="privacy_stored_windows_title">App windows</string>
     <string name="privacy_stored_windows">Stores and records nothing. It only shows apps inside windows here and on your car display.</string>
     <string name="privacy_stored_windows_more">Once you turn it on with Shizuku or a computer, its helper runs as the debugging (shell) user until you turn it off or restart the phone. It starts again when you open Autobahn while Shizuku is running, unless you turned it off.</string>
     <string name="privacy_leaves_title">Leaves this device</string>
-    <string name="privacy_leaves_offline">No account or analytics. Android backup and device transfer are off for all of the app\'s data. Home and the car display work offline.</string>
+    <string name="privacy_leaves_offline">No account, analytics or cloud backup. If you set up a new phone from this one, Android can copy your layouts, places, timers, lists and display settings to it. Home and the car display work offline.</string>
     <string name="privacy_leaves_car_title">With a car connected</string>
     <string name="privacy_leaves_car">The car gets the dashboard picture and assistant replies over USB or, if you choose wireless, over Wi-Fi.</string>
     <string name="privacy_leaves_car_more">The car sends back touches, keys, its microphone, and its speed, gear, parking brake and night readings.</string>

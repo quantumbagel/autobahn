@@ -7,9 +7,10 @@ What Autobahn can access, stores and sends, taken from the source, the merged re
 
 With the assistant off (the default) and no car setup or session, nothing leaves the device, with one exception: if you
 dictate a message reply, Android's speech recognition may send the audio to its own servers. There is no account, no
-analytics and no crash reporting, and Android backup and device transfer are off for every file Autobahn writes.
+analytics and no crash reporting, and nothing goes into Android's cloud backup. When you set up a new phone from this one, Android
+can copy [a few files](#moving-to-a-new-phone) to it.
 
-[Permissions](#permissions-of-the-release-build) · [What is stored](#what-is-stored-on-the-device-and-where) · [What can leave the device](#what-can-leave-the-device-to-whom-after-which-action) ·
+[Permissions](#permissions-of-the-release-build) · [What is stored](#what-is-stored-on-the-device-and-where) · [New phone](#moving-to-a-new-phone) · [What can leave the device](#what-can-leave-the-device-to-whom-after-which-action) ·
 [Credentials](#how-the-credentials-are-stored) · [App windows](#app-windows-mode-trust-model-and-how-to-turn-it-off) · [Locked phone](#apps-in-the-car-while-your-phone-is-locked) ·
 [Car link](#the-car-link-an-unauthenticated-peer) · [Diagnostics](#what-diagnostics-contain) · [Driving](#driving-state-in-plain-language)
 
@@ -56,12 +57,9 @@ location, storage or camera permission, none to read text messages or the call l
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. The switch in Settings → Dashboard enables it and opens Android's own chooser; only Android can make Autobahn the home app.
 - **The charging job** (`:app`, not exported): only while **Open Autobahn when charging starts** is on. It learns only that the device is charging.
 - **Timers and reminders** (`:app`, none of it exported): `DayReceiver`, `ClockReceiver` (declared disabled) and `RingService`, which runs while something rings.
-- **The layout import activity** (`:app`, `LayoutImportActivity`, exported): another app can hand Autobahn one JSON file. It accepts only a `content` address, never a path or one of Autobahn's own, and reads at most 64 KB. Nothing is added until
-  you check the preview and tap Add.
 - **The place sharing activity** (`:app`, `PlaceShareActivity`, exported): another app can hand Autobahn text or a `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request. Nothing is kept or
   opened until you press Save or Go.
-- **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one layout file or assistant recording you share. It can reach only `cache/shared-layouts/` and `cache/shared-recordings/`, which
-  each hold one file until the next share. **Delete recordings** removes the shared copy too.
+- **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one assistant recording you share. It can reach only `cache/shared-recordings/`, which holds one file until the next share. **Delete recordings** removes the shared copy too.
 - **The App windows provider** (`:windows`, exported): guarded by `INJECT_EVENTS`, a permission no installed app can hold.
 - **The Shizuku provider** (from Shizuku's library, exported): the Shizuku service uses it to hand the app its binder. It is guarded by `INTERACT_ACROSS_USERS_FULL`, which ordinary apps cannot hold. Every time the app starts, whether or not you use
   Shizuku, Shizuku's library looks once for Sui (a root implementation of the same API). That runs none of Autobahn's code, sends nothing off the phone and starts nothing.
@@ -83,8 +81,7 @@ but the Android grant stays until you revoke it. Now playing uses the same acces
 - **What is shown.** By default, the app and alert type. **Show sender and message** adds the sender or title and a bounded excerpt. **Include private messages** adds text that Android marks private, which can include sensitive codes. **On the car
   display** is a separate choice. Passengers can see it.
 - **What is kept.** Up to 40 current items in memory, until lock (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, for up to 200 notifications, the time
-  of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps are silent, muted or allowed is stored in private preferences and included in a
-  [backup](#profile-export-what-is-in-it-and-what-is-not).
+  of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps are silent, muted or allowed is stored in private preferences.
 - **While the phone is locked** in a car session, the car display goes on showing what it may show of an alert, so that text stays in memory and **passengers can read it**. Turn off **Also show this while your phone is locked** to keep only the app and
   alert type. Either way the phone shows nothing, and nothing can be opened or answered until you unlock, unless you [allowed this car](#apps-in-the-car-while-your-phone-is-locked).
 - **Opening one.** A tap checks interaction policy, access and lock state again, waits up to 30 seconds and runs only once. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so nothing can be opened there.
@@ -114,7 +111,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 - **When.** When you ask for the weather, for something near you or on your way, how far away you parked, or to save the place you are at. And if you turned on **Remember where I parked**, when the car says it's in Park or a session with it ends. It
   never follows you, and never looks in the background: only while Autobahn is on your phone's screen or a car is connected.
 - **How.** It takes the last position your phone knew if that is fresh enough, else it asks once, for up to 8 seconds. It uses Android's own location service, not a library of Google's.
-- **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or turn the switch off. It isn't in any backup.
+- **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or turn the switch off.
 - **Who gets it.** The [weather and places services](#weather-and-places-near-you), rounded to about a kilometer, or as squares of the map about 2 km wide. Your AI service never gets the coordinates. If you ask for places near you, it gets how far and in
   which direction they are, which tells it about where you are. Turn off **Where you are** to keep that on your phone.
 
@@ -136,14 +133,12 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it. Never exported, logged or shared |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared |
 | Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Reset picture and touch** removes it. Never exported, logged or shared |
-| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and remove them in Settings → Dashboard. Not in a backup |
+| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and remove them in Settings → Dashboard |
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
-| The folder for automatic backups and what was written there | Preferences `autobahn-automatic-backup` | Only while automatic backup is on |
 | Whether Autobahn opens when charging starts | Preferences `autobahn-mounted` | |
-| The profile as it was before the last import | `files/profiles/before-import.json` | Same contents as an export (below) |
-| Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. The last eight are never in a backup. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
+| Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
 | Projection identity | `noBackupFilesDir/car-identity/` | Encrypted; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored) |
 | AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here |
@@ -153,39 +148,28 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant) |
 | Which calendar new events go to, if you had to choose | Preferences `assistant_calendar` | One number. Events themselves are never copied or kept |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text |
-| Your timers and reminders | `noBackupFilesDir/day/time.json` | What you called them and when they are due. A reminder that comes once goes a day after it was told |
-| Your lists and notes | `noBackupFilesDir/day/lists.json` | Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose. Not in a backup, because notes hold whatever you say |
+| Your timers and reminders | `files/day/time.json` | What you called them and when they are due. A reminder that comes once goes a day after it was told |
+| Your lists and notes | `files/day/lists.json` | Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health shows the whole text before you copy or share it. **Clear problems** deletes the list |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start |
-| Where you parked last, and whether to remember it | Preferences `parking` | One spot. Turning **Remember where I parked** off deletes it. Not in a backup |
-| The map app you chose for routes; the app that played music last, and whether to resume it | Preferences `map-app`, `music` | Package names and a switch. Not in a backup |
+| Where you parked last, and whether to remember it | Preferences `parking` | One spot. Turning **Remember where I parked** off deletes it |
+| The map app you chose for routes; the app that played music last, and whether to resume it | Preferences `map-app`, `music` | Package names and a switch |
 | App windows | Nothing | The companion keeps no data and records nothing |
 
-Autobahn writes outside app-private storage only when you export a **backup**, pick a folder for automatic backups or **share a layout**. A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored. Backup files you
-exported stay where you put them.
+Autobahn writes outside app-private storage only when you save the certificate made on this phone, without its key, to a file. A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored.
 
-### Profile export: what is in it and what is not
+### Moving to a new phone
 
-Settings → Backup & restore writes one JSON document (`autobahn-profile`, schema 2) with:
+When you set up a new phone from this one, Android can copy apps with their data from phone to phone. From Android 12 on it may take these files of Autobahn
+([the rules](../app/src/main/res/xml/data_extraction_rules.xml), pinned by `BackupRulesTest`), and from Android 10 and 11 none:
 
-- the live screen (every arrangement, the edge, the theme) and the saved screens
-- for each car, the remembered and default screen and theme mode, keyed by what the car calls itself or its picture size
-- the automations, the places you saved, how each app opens and its alerts, and the units
-- the assistant's voice and verbosity
+- `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
+- `files/places/places.json`: saved places and the last eight you went to. A saved place can be your home address
+- `files/day/`: timers, reminders, lists and notes. They ring on the new phone once you have opened Autobahn there
+- `display` and `map-app`: units, Android's bars, keeping the screen on, how each app opens and its alerts, and your map app
 
-**The file is personal.** A saved place can be your home address, so keep the file where only you can read it.
-
-**Never in it:** the projection identity, any AI key or credential, anything else from a vault, the provider, search and places endpoints (a URL may carry a credential), per-app grants, your choices in **When to ask** and **Privacy**, kept memory, timers,
-reminders, lists and notes, notification access, recent places, gear-delivery settings and known car displays. An automation's approval and run times are left out too, so an imported automation does nothing until you approve it on this device. `ProfileTest`
-pins every field name that can be serialized. Files over 256 KB or nested deeper than 32 levels are refused. You see a preview before an import changes anything.
-
-**Automatic backup** is off until you pick a folder in Android's folder picker. Autobahn then writes the same file there about 30 seconds after something in it changes, one a day, and deletes its own files older than the last five days. If another app syncs or
-shares the folder, that app has them too.
-
-### Sharing one layout: what is in it and what is not
-
-**Share** on a saved layout writes one `autobahn-layout` file: the layout's name, its windows (apps by package and name), how they are arranged per display shape, and which of the apps are for maps or music. **Never in it:** anything about a car, the edge, the
-theme, other layouts, places, automations or settings.
+**Everything else stays here:** the certificate and every key, the assistant's settings and memory, app permissions, what you chose in **When to ask** and **Privacy**, notification access, which cars may be used while the phone is locked, wireless cars,
+the parking spot, recordings, and automations, because their approval is in the same file. You set these up again on the new phone. Nothing goes to a cloud.
 
 ## What can leave the device, to whom, after which action
 
@@ -277,7 +261,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 **When to ask** you can have it ask about everything or about nothing, or choose for each kind of action. That leaves out the question and nothing else: the assistant still checks the result.
 
 - **Anyone who can speak in the car can have it done.** The assistant doesn't recognize voices. What it doesn't ask about, a passenger can have done as well as you, also while your phone is locked.
-- **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission questions are never operated. An imported automation waits for your approval.
+- **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission questions are never operated.
 - **Words you didn't say:** if a message has a word you didn't say, or goes to somebody you didn't name just now, it asks before it sends or calls, also inside an app. This way a message or web page it has read can't have something sent in your name. Inside an app it also asks
   if you didn't name the chat that is open, or if it can't see whose it is.
 - **Things you didn't ask for:** once it has read a web page, a message or an app's screen, it asks before it starts a route, plays something, sets up an automation, remembers something or closes everything, unless your own words asked for that. The steps inside an app are left
@@ -355,7 +339,7 @@ request. The answer to those words is thrown away: nothing of it is shown, said,
   it uses (also of apps whose screen you don't share), your windows, and announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
 - **What never is:** sound, pictures of apps, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all words of a turn that is about a password, and of the next one if the assistant
   mentioned a password. It recognizes these by their form and by the words around them, so it can miss one. **Look through a recording before you share it.**
-- **Where and how long:** private files on this phone, in no backup, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest above 100 MB. Turning it off keeps the files until you tap **Delete recordings**.
+- **Where and how long:** private files that stay on this phone, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest above 100 MB. Turning it off keeps the files until you tap **Delete recordings**.
 - **Who gets it:** nobody, unless you tap a recording and choose an app in Android's share sheet. In a debug build, a computer that you allowed USB debugging can also read them.
 
 ## How the credentials are stored
@@ -428,7 +412,7 @@ With App windows off, the phone shows its setup until you turn it on again, and 
 
 ## Apps in the car while your phone is locked
 
-As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone: **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. It isn't part of a backup.
+As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone: **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. A new phone asks again.
 
 **What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them. Apps in windows stop with the lock and come back when you unlock the phone. **Unlock your phone each time you connect** makes
 one car stricter.

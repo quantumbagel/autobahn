@@ -80,7 +80,7 @@ data class CarRule(
 
 /**
  * Which cars may be used while the phone is locked, as with CarPlay: asked once for each car, kept per car, and only for a car
- * of which everything remembered matches. It stays on this phone and is part of no backup, export or log.
+ * of which everything remembered matches. It stays on this phone and is in no log.
  */
 class CarsWhileLocked(
     private val store: Store,

@@ -12,7 +12,7 @@ enum class StartChoice { THIS_DEVICE, CAR_SCREEN }
 
 /**
  * Device preferences that are not part of the screen document. Layout, rail and theme live in the document and change
- * only through the editor; this does not travel with an imported profile.
+ * only through the editor. These do not move to a new phone: App windows is set up on each.
  */
 interface AppPrefs {
     /** Null until the first-launch question is answered. */

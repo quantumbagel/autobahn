@@ -54,7 +54,7 @@ object SafeStart {
     /** What these pages change or show is left out of a safe start, so they explain that instead. */
     fun leavesOut(page: SettingsPage): Boolean = when (page) {
         SettingsPage.SETUP, SettingsPage.LAYOUTS, SettingsPage.APP_WINDOWS, SettingsPage.ASSISTANT,
-        SettingsPage.AUTOMATIONS, SettingsPage.AUTOMATION_EDITOR, SettingsPage.BACKUP -> true
+        SettingsPage.AUTOMATIONS, SettingsPage.AUTOMATION_EDITOR -> true
 
         else -> false
     }

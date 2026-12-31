@@ -170,7 +170,7 @@ interface PackageQueries {
 }
 
 /** What apps are for: what each, or the store it came from, says. If neither does, what it can do: show a map, or play for others. */
-class AppKindLookup(private val packages: PackageManager) {
+private class AppKindLookup(private val packages: PackageManager) {
     /** Without those that aren't there, or don't tell. Many at once cost hardly more than one. */
     fun of(packageNames: Collection<String>): Map<String, AppKind> {
         val maps by lazy { opening(Intent(Intent.ACTION_VIEW, "geo:0,0?q=0,0".toUri())) }

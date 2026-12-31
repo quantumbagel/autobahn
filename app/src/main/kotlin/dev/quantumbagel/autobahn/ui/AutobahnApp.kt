@@ -239,16 +239,6 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
         controller.onIntent(ShellIntent.DismissNotice(storeNotice.id))
     }
 
-    // A layout came in through Android's share sheet: its preview is on the Layouts page. Setup is finished first.
-    LaunchedEffect(container) {
-        container.layoutSharing.arrived.collect { waiting ->
-            if (waiting && (route == Route.Home || route is Route.Settings)) {
-                route = Route.Settings(SettingsPage.LAYOUTS)
-                container.layoutSharing.seen()
-            }
-        }
-    }
-
     val launches = remember(context) {
         AppLaunchGuard(container.appInteraction, SystemClock::uptimeMillis) { pkg ->
             val intent = context.packageManager.getLaunchIntentForPackage(pkg)
