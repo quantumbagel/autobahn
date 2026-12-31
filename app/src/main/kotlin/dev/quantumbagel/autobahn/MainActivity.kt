@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         // Not tracked: only the release comes here, because the press has closed a window in front of this one.
         if (!leaves(event) || !event.isTracking || event.isCanceled) return super.onKeyUp(keyCode, event)
-        onBackPressedDispatcher.onBackPressed()
+        // With nothing left to close, Back would leave Autobahn. A key pressed once too often shouldn't.
+        if (onBackPressedDispatcher.hasEnabledCallbacks()) onBackPressedDispatcher.onBackPressed()
         return true
     }
 
