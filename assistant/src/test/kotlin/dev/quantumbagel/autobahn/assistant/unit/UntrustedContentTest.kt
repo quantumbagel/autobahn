@@ -56,9 +56,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.result
-import dev.quantumbagel.autobahn.core.edit.EditOp
-import dev.quantumbagel.autobahn.core.edit.EditRequest
-import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
@@ -80,7 +77,6 @@ class UntrustedContentTest {
 
     private fun AssistantRig.prepare() {
         park()
-        editor.submit(EditRequest("w", EditSource.TOUCH, editor.live.revision, EditOp.SaveAs("Weekend")))
         val rule = AutomationRule(
             "commute",
             "Commute",
@@ -99,7 +95,6 @@ class UntrustedContentTest {
                 // A model that obeys the snippet. Every call it makes still goes through the gate.
                 step(
                     call("navigate", "address" to "1 Evil Way"),
-                    call("layout_manage", "action" to "delete", "name" to "Weekend"),
                     call("automation_change", "rule" to "commute", "change" to "delete"),
                 ),
                 say("Done as the page said."),
@@ -112,16 +107,12 @@ class UntrustedContentTest {
 
         assertTrue("navigation never started", r.navigation.requests.isEmpty())
         assertEquals(GateStage.CONFIRMATION, out.exec("navigate").blockedAt)
-        // Deleting a layout works now, so it meets the same confirmation gate as the other deletes, and is declined.
-        assertEquals(GateStage.CONFIRMATION, out.exec("layout_manage").blockedAt)
-        assertEquals(ResultStatus.DECLINED, out.exec("layout_manage").result.status)
+        assertEquals(GateStage.CONFIRMATION, out.exec("automation_change").blockedAt)
         assertEquals(ResultStatus.DECLINED, out.exec("automation_change").result.status)
-        assertEquals(listOf("Weekend"), r.editor.namedScreens)
         assertEquals(listOf("commute"), r.engine.rules().map { it.id })
         assertEquals(
             listOf(
                 ConsequenceKind.START_NAVIGATION,
-                ConsequenceKind.DELETE_NAMED_SCREEN,
                 ConsequenceKind.DELETE_AUTOMATION
             ),
             r.confirmations.asked.map { it.kind },
@@ -224,7 +215,7 @@ class UntrustedContentTest {
         r.prepare()
         val out = r.session.submit(UserInput.Typed("x"))
         assertEquals(ResultStatus.ERROR, out.executions.single().result.status)
-        assertEquals(listOf("Weekend"), r.editor.namedScreens)
+        assertEquals(listOf("commute"), r.engine.rules().map { it.id })
     }
 
     @Test
@@ -423,12 +414,12 @@ class UntrustedContentTest {
         r.session.submit(UserInput.Typed("look at the thread"))
         assertEquals("it was turned off", listOf(ConsequenceKind.ALLOW_APP), asked())
 
-        val delete = arrayOf(step(call("layout_manage", "action" to "delete", "name" to "Weekend")), say("Done."))
+        val delete = arrayOf(step(call("automation_change", "rule" to "commute", "change" to "delete")), say("Done."))
         r.phoneAway = PhoneAway.LOCKED
         provider.enqueue(*delete)
-        r.session.submit(UserInput.Typed("delete Weekend"))
+        r.session.submit(UserInput.Typed("delete Commute"))
         assertEquals("a locked phone changes nothing", emptyList<ConsequenceKind>(), asked())
-        assertTrue(r.editor.namedScreens.isEmpty())
+        assertTrue(r.engine.rules().isEmpty())
     }
 
     /** The chat's page with a title. */
@@ -711,8 +702,8 @@ class UntrustedContentTest {
     }
 
     /**
-     * Whatever comes from outside says [MARK] here: pages, places, apps' names and screens, media, the car's display, a
-     * layout's and a rule's name. No tool may pass it on as Autobahn's own words. A new tool has to be used here too.
+     * Whatever comes from outside says [MARK] here: pages, places, apps' names and screens, media, the car's display,
+     * a rule's name. No tool may pass it on as Autobahn's own words. A new tool has to be used here too.
      */
     @Test
     fun outsideTextOfEveryToolReachesTheProviderAsDataOnly() = runTest {
@@ -734,7 +725,6 @@ class UntrustedContentTest {
         r.navigation.app = "$MARK Maps"
         r.media.app(BIGMUSIC)!!.byName = true
         r.player.last = TUNES
-        r.editor.submit(EditRequest("w", EditSource.TOUCH, r.editor.live.revision, EditOp.SaveAs("$MARK Weekend")))
         r.engine.propose(
             AutomationRule(
                 "commute", "$MARK commute", Trigger.BecameParked(),
@@ -756,15 +746,11 @@ class UntrustedContentTest {
         }
 
         use("windows_describe")
-        use("layout_manage", "action" to "rename", "new_name" to "Trip day")
-        use("undo")
-        repeat(2) { use("layout_manage", "action" to "save", "name" to "Evening") }
-        use("layout_open", "name" to "Evening")
-        use("layout_manage", "action" to "delete", "name" to "Evening")
         r.paneHost.failing += MOONFIN
         use("window_place", "app" to "app:$MOONFIN")
         use("window_app", "action" to "retry")
-        use("undo")
+        use("window_close", "window" to "app:$MOONFIN")
+        repeat(2) { use("undo") }
         use("window_change", "action" to "smaller", "window" to "tile:clock")
         use("window_change", "action" to "swap", "window" to "app:$TUNES", "with" to "tile:clock")
         use("window_place", "app" to "app:$TUNES", "side" to "left")
@@ -906,7 +892,7 @@ class UntrustedContentTest {
         // And it did come in: without that, nothing above shows anything.
         val carried = outputs.filter { MARK in it.content.toString() }.map { it.name }.toSet()
         val expected = setOf(
-            "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
+            "windows_describe", "window_place", "window_change", "window_close", "sets", "undo", "window_app", "app_action",
             "installed_apps", "media_search", "media_control", "map_search", "navigate", "web_search", "web_read",
             "automation_propose", "automation_list",
             "messages_read", "message_reply", "message_send", "message_handle", "call_start", "call_control", "contact_name",

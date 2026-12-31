@@ -9,7 +9,7 @@ import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarKeysFor
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.home.CarScreenIntent
@@ -65,10 +65,10 @@ class S9_BenchCarTest {
         c.onIntent(CarScreenIntent.Forget(key))
     }
 
-    /** Goes to a saved layout on the car display, as a press there does. */
-    private fun showOnCar(layout: String) {
-        c.onIntent(OnDisplay(Device.container.car.state.value.profile!!, EditIntent.SwitchTo(layout)))
-        Device.await("$layout on the car", 10_000) { Device.onCar.document?.activeScreen == layout }
+    /** Arranges the car display, as a hand there does. */
+    private fun showOnCar(layout: ScreenLayout) {
+        c.onIntent(OnDisplay(Device.container.car.state.value.profile!!, EditIntent.UseLayout(layout)))
+        Device.await("the windows on the car", 10_000) { Device.onCar.document?.layout == layout }
     }
 
     private fun connect(): SimulatedHeadUnit {
@@ -101,40 +101,30 @@ class S9_BenchCarTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
         forgetBenchCar()
-        c.onIntent(EditIntent.SaveAs("Bench start"))
-        c.onIntent(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty))
-        c.onIntent(EditIntent.SaveAs("Bench driving"))
-        c.onIntent(EditIntent.Reset)
-        c.onIntent(EditIntent.SaveAs("Phone"))
-        Device.await("three screens") {
-            Device.home.namedScreens.containsAll(
-                listOf(
-                    "Bench start",
-                    "Bench driving",
-                    "Phone"
-                )
-            )
-        }
+        Device.await("the default screen") { Device.home.document!!.layout.panes.none { it.content is PaneContent.App } }
+        val phone = Device.home.document!!.layout
+        val ids = phone.ids
+        val start = phone.withContent(ids.last(), PaneContent.Empty)
+        val driven = phone.withContent(ids.first(), PaneContent.Empty)
 
         connect()
-        showOnCar("Bench start")
+        showOnCar(start)
         stopBench()
-        Device.await("phone screen") { Device.home.document!!.activeScreen == "Phone" }
+        assertEquals("the phone keeps its own", phone, Device.home.document!!.layout)
 
-        // Connect: which layout the car shows is a display choice, restored at once.
+        // Connect: what the car shows is a display choice, restored at once.
         connect()
-        Device.await("the car's own layout at connect", 10_000) { Device.onCar.document?.activeScreen == "Bench start" }
-        assertEquals("the phone keeps its own", "Phone", Device.home.document!!.activeScreen)
+        Device.await("the car's own layout at connect", 10_000) { Device.onCar.document?.layout == start }
+        assertEquals("the phone keeps its own", phone, Device.home.document!!.layout)
         observe(
             name,
-            "connect: active screen / decision",
-            "${Device.onCar.document?.activeScreen} / ${monitor.decision.value}"
+            "connect: windows / decision",
+            "${Device.onCar.document?.layout?.ids} / ${monitor.decision.value}"
         )
 
-        // Left with another one, and connecting while the simulated car drives.
-        showOnCar("Bench driving")
+        // Left with other windows, and connecting while the simulated car drives.
+        showOnCar(driven)
         stopBench()
-        Device.await("phone screen again") { Device.home.document!!.activeScreen == "Phone" }
         val sim = connect()
         val feed = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         feed.launch {
@@ -144,10 +134,10 @@ class S9_BenchCarTest {
         }
         Device.await("driving", 10_000) { monitor.decision.value is DrivingDecision.Driving }
         Device.await("the car's screen is restored without waiting for Park", 10_000) {
-            Device.onCar.document?.activeScreen == "Bench driving"
+            Device.onCar.document?.layout == driven
         }
         assertTrue(monitor.decision.value is DrivingDecision.Driving)
-        assertEquals("Phone", Device.home.document!!.activeScreen)
+        assertEquals(phone, Device.home.document!!.layout)
         feed.cancel()
         stopBench()
         scenario.close()

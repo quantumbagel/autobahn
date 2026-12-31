@@ -59,13 +59,11 @@ class S6_HandoverAndLaunchesTest {
 
     private fun interactive(pane: PaneId) = Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE
 
-    /** The default screen, no saved screens (so the bench car restores none), Clock in the last pane. */
+    /** The default screen, with Clock in the last pane. */
     private fun clockOnAPlainScreen(): PaneId {
         val c = Device.container.controller
         c.onIntent(EditIntent.Reset)
         Device.await("reset") { Device.home.document!!.layout.panes.none { it.content is PaneContent.App } }
-        for (screen in Device.home.namedScreens.toList()) c.onIntent(EditIntent.DeleteScreen(screen, confirmed = true))
-        Device.await("no saved screens") { Device.home.namedScreens.isEmpty() }
         val pane = Device.home.document!!.layout.panes.last().id
         c.onIntent(EditIntent.ChooseContent(pane, clockApp))
         Device.await("Clock in the pane") { Device.home.document!!.layout.content(pane) == clockApp }

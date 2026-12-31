@@ -60,7 +60,7 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         return Assessment(
             consequence = Consequence(
                 ConsequenceKind.RESET_LAYOUT,
-                "Start over$where? Every app and set closes, and $back back to how a new installation starts. Saved layouts stay. You can undo this.",
+                "Start over$where? Every app and set closes, and $back back to how a new installation starts. You can undo this.",
                 askedFor = CloseIntent.everything(ctx.userText),
             ),
         )

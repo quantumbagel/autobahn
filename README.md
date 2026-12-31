@@ -30,7 +30,7 @@ None of this needs an account, and with a computer it doesn't need a network eit
 **If Android blocks a setting,** such as access to notifications or accessibility, that's because the APK didn't come from a store. In Android's App info for Autobahn, tap the three dots
 at the top, then **Allow restricted settings**. They only show up after you've tried the setting once.
 
-**To update,** install the newer APK over the old one. Your layouts, settings and key stay. App windows stops, so [turn it on again](#app-windows-required).
+**To update,** install the newer APK over the old one. Your sets, settings and key stay. App windows stops, so [turn it on again](#app-windows-required).
 
 ## Try it
 
@@ -41,8 +41,7 @@ at the top, then **Allow restricted settings**. They only show up after you've t
   set and back, or swipe along the edge. In Apps, hold an app and drag it onto a set to put it there.
 - **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
 - **Answer an app's questions.** When an app asks for a permission, its window can't take the answer. Tap **Open on phone**, answer there, come back and tap **Try again**.
-- **Save.** Settings (Apps → Autobahn) → Display → Layouts keeps a set under a name.
-- **Move to a new phone.** Android can copy your layouts and places when you set up a new phone from your old
+- **Move to a new phone.** Android can copy your sets and places when you set up a new phone from your old
   one. The certificate, keys, permissions and automations [stay behind](docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone).
 
 Autobahn doesn't block apps, video or typing while you drive. You're responsible for using it safely and legally.

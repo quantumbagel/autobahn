@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.mounted.HomeAppRows
-import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.theme.PersonalTextSize
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.SectionTitle
@@ -32,11 +31,11 @@ import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import kotlin.math.abs
 
 /**
- * How Autobahn looks, here and in every car, then what is chosen once for this device, and the layouts below. The theme, the text
+ * How Autobahn looks, here and in every car, then what is chosen once for this device. The theme, the text
  * size and the position are edits through the pipeline; the page itself has the new look at once.
  */
 @Composable
-internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onOpen: (SettingsPage) -> Unit, onIntent: (HomeIntent) -> Unit) {
+internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (HomeIntent) -> Unit) {
     val doc = ui.document ?: return
     val theme = doc.theme
     val context = LocalContext.current
@@ -64,9 +63,6 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onOpen: (Sett
 
     val screenOn by display.keepScreenOn.collectAsState()
     SettingsGroup {
-        SettingRow(stringResource(R.string.dashboard_layouts), value = ui.namedScreens.size.takeIf { it > 0 }?.toString()) {
-            onOpen(SettingsPage.LAYOUTS)
-        }
         UnitSettings(display)
         SwitchRow(
             stringResource(R.string.keep_screen_title), screenOn,

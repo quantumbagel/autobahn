@@ -233,7 +233,7 @@ names, grants and questions work as usual. For a minute after a failure it doesn
 
 ### Local first
 
-With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, saved layouts, playback, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
+With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, playback, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
 fit exactly one thing, nothing that might answer a question or refer to something chosen. Everything else goes to the model whole. If a local command fails, the model isn't asked to repeat it. The history gets a sentence of `PlainResults` that names nothing.
 **The answer is said whole** (`Tool.told`): somebody who drives doesn't read the card.
 

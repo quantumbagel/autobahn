@@ -154,15 +154,6 @@ sealed interface EditIntent : HomeIntent {
 
     data object Undo : EditIntent
 
-    data class SaveAs(val name: String) : EditIntent
-
-    data class SwitchTo(val name: String) : EditIntent
-
-    data class RenameScreen(val from: String, val to: String) : EditIntent
-
-    /** Deleting cannot be undone: `:core` refuses it unless [confirmed] (the person said yes to the question). */
-    data class DeleteScreen(val name: String, val confirmed: Boolean) : EditIntent
-
     data object Reset : EditIntent
 
     data class SetTheme(val theme: ThemeRef) : EditIntent

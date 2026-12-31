@@ -15,16 +15,8 @@ enum class NoticeKind(val undoable: Boolean = false) {
     SAVE_FAILED,
 
     CHANGED(undoable = true),
-    SAVED_AS(undoable = true),
-    SWITCHED(undoable = true),
-
     RESET(undoable = true),
 
-    /** A saved screen got a new name (not an undo step in `:core`). */
-    RENAMED,
-
-    /** A saved screen was deleted, after the person confirmed (it cannot be undone). */
-    DELETED,
     UNDONE,
 
     /** The stored screens could not be read; the detail says what was used instead. */
@@ -46,7 +38,7 @@ enum class NoticeKind(val undoable: Boolean = false) {
     INTERNAL_PROBLEM,
 }
 
-/** A message for the user. [subject] fills the title (a display or screen name); [detail] is a full sentence. */
+/** A message for the user. [subject] fills the title (a display's name); [detail] is a full sentence. */
 data class Notice(
     val id: Long,
     val kind: NoticeKind,

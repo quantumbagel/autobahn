@@ -32,7 +32,6 @@
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
-    <string name="dashboard_layouts">Layouts</string>
 
     <!-- Apps. -->
     <string name="settings_app_windows">App windows</string>

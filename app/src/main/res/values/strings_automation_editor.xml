@@ -10,7 +10,6 @@
     <string name="automation_replace_title">Discard your unfinished automation?</string>
     <string name="automation_replace_body">You haven\'t saved “%1$s” yet.</string>
     <string name="template_park_app">Open an app when I park</string>
-    <string name="template_drive_layout">Switch layout when I start driving</string>
     <string name="template_low_fuel">Open an app when fuel is low</string>
     <string name="template_weekday_navigate">Start a route on weekday mornings</string>
     <string name="template_connect_music">Play music when my car connects</string>
@@ -64,7 +63,6 @@
     <string name="automation_choose_action">Add an action</string>
     <string name="automation_another_action">Add another action</string>
     <string name="do_open_app">Open an app</string>
-    <string name="do_switch_layout">Switch layout</string>
     <string name="do_play">Play music</string>
     <string name="do_pause">Pause music</string>
     <string name="do_navigate">Navigate to a saved place</string>
@@ -92,8 +90,6 @@
     <string name="automation_find_app">Find an app</string>
     <string name="automation_no_app">No apps found.</string>
     <string name="automation_more_apps">Search to see more apps.</string>
-    <string name="automation_choose_layout">Choose a layout</string>
-    <string name="automation_no_layouts">Save a layout first.</string>
 
     <string name="automation_once">Only once</string>
     <string name="automation_once_detail">Pauses itself after it has run.</string>

@@ -14,10 +14,7 @@ enum class Effect(val grave: Boolean = false) {
     /** Windows, their sizes, the edge or the theme. */
     LAYOUT,
 
-    /** A layout kept, renamed or saved over. */
-    SAVE,
-
-    /** A saved layout, a rule, a memory or something inside an app is gone. */
+    /** A rule, a memory or something inside an app is gone. */
     DELETE(grave = true),
     ROUTE(grave = true),
 
@@ -81,8 +78,6 @@ enum class Effect(val grave: Boolean = false) {
             ConsequenceKind.FORGET_PLACE to DELETE,
             ConsequenceKind.START_PLAYBACK_UNASKED to PLAY,
             ConsequenceKind.APPROVE_AUTOMATION to RULE,
-            ConsequenceKind.DELETE_NAMED_SCREEN to DELETE,
-            ConsequenceKind.REPLACE_NAMED_SCREEN to SAVE,
             ConsequenceKind.RESET_LAYOUT to LAYOUT,
             ConsequenceKind.DELETE_AUTOMATION to DELETE,
             ConsequenceKind.SEND_MESSAGE to SEND,
@@ -106,10 +101,9 @@ enum class Effect(val grave: Boolean = false) {
 
         private val EXPECTATIONS = mapOf(
             LAYOUT to setOf(
-                "pane", "no-pane", "panes", "beside", "order", "weight", "larger", "left-of", "fullscreen", "active-screen", "mode",
+                "pane", "no-pane", "panes", "beside", "order", "weight", "larger", "left-of", "fullscreen", "mode",
                 "set", "sets", "put-away", "not-open", "even", "theme",
             ),
-            SAVE to setOf("named"),
             ROUTE to setOf("navigation", "went-to", "route-to", "stops-at", "route-ended"),
             MAP to setOf("searched-map"),
             PLACES to setOf("place-kept"),

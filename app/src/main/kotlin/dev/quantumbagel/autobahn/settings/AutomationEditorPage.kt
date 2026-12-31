@@ -77,13 +77,12 @@ import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 
-/** What the editor's parts need besides the draft: the readings, the person's units, their apps and layouts. */
+/** What the editor's parts need besides the draft: the readings, the person's units, their apps and places. */
 internal class EditorOptions(
     val signals: SignalRegistry,
     val units: Units,
     /** Null until they were read, as [places] is. */
     val apps: List<LaunchableApp>?,
-    val layouts: List<String>,
     /** The places kept in Autobahn. */
     val places: List<String>? = emptyList(),
 ) {
@@ -96,7 +95,7 @@ internal class EditorOptions(
  * keeps it for the list to offer again.
  */
 @Composable
-fun AutomationEditorPage(container: AppContainer, layouts: List<String>, onDone: () -> Unit) {
+fun AutomationEditorPage(container: AppContainer, onDone: () -> Unit) {
     val host = container.assistant
     val ui by host.automations.collectAsState()
     val doneBefore = rememberSaveable { ui.editorDone }
@@ -122,9 +121,9 @@ fun AutomationEditorPage(container: AppContainer, layouts: List<String>, onDone:
         withContext(Dispatchers.IO) { container.apps.list() }
     }
     val hour24 = DateFormat.is24HourFormat(context)
-    val options = remember(choice, locale, apps, layouts, places, hour24) {
+    val options = remember(choice, locale, apps, places, hour24) {
         EditorOptions(
-            container.signalRegistry, choice.units(locale).copy(hour24 = hour24), apps, layouts,
+            container.signalRegistry, choice.units(locale).copy(hour24 = hour24), apps,
             places?.places?.map { it.label },
         )
     }
@@ -421,17 +420,6 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, onRemove: () 
     val title = choice?.let { stringResource(it.title) } ?: action.command
     when (choice) {
         ActionChoice.OPEN_APP -> AppAction(title, action.parameters, options.apps, onRemove) { with("package" to it.packageName, "label" to it.label) }
-
-        ActionChoice.SWITCH_LAYOUT -> {
-            val name = action.parameters["name"]
-            SettingsGroup {
-                Chooser(
-                    title, options.layouts.map { Choice(it, selected = it == name) }, choice.icon,
-                    startOpen = name == null, detail = name ?: stringResource(if (options.layouts.isEmpty()) R.string.automation_no_layouts else R.string.automation_choose_layout),
-                    end = { RemoveButton(title, onRemove) },
-                ) { with("name" to options.layouts[it]) }
-            }
-        }
 
         ActionChoice.NAVIGATE -> {
             val place = action.parameters["place"]

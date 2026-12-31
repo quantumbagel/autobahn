@@ -242,7 +242,7 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
 
     private fun shown(document: ScreenDocument?): JsonObject? = document?.let { d ->
         obj(
-            "revision" to d.revision, "layout" to d.activeScreen, "fullscreen" to d.fullscreen?.value,
+            "revision" to d.revision, "fullscreen" to d.fullscreen?.value,
             "windows" to d.layout.panes.map { "${it.id.value}=${it.content}" }, "tree" to d.layout.toString(),
         )
     }

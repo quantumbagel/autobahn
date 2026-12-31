@@ -16,7 +16,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 
 **Before you start** (not in the hour)
 
-- A tablet, a debug build, and [App windows](../README.md#app-windows-required) turned on. Use one without your own things on it: some steps change layouts, lists and automations, and there is no backup.
+- A tablet, a debug build, and [App windows](../README.md#app-windows-required) turned on. Use one without your own things on it: some steps change windows, lists and automations, and there is no backup.
 - A key from an AI provider with a spending limit. Requests cost money.
 - A video app, a media app with a series, a browser, and a game that draws its own buttons. The assistant really operates them, so choose requests that can't send, buy or delete anything.
 - For steps 1 and 2 the assistant must not be set up yet. If it is, remove its key under Settings → Assistant → Provider and key and turn it off, or skip to step 3.
@@ -81,7 +81,7 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 2. Ask for something that needs a yes. The card is only as big as the question, and the answers are in sight, also with the largest letters. Is there still enough of the app behind it to drive by?
 3. Open an app that isn't installed any more, and a message whose app can't show in a window. Each says why, in letters you can read from the driver's seat.
 
-**At the end:** `python3 tools/assistant_log.py pull` and `show` list every request and why it went as it did. Then turn the recording off, delete it, and put back your layouts, settings and permissions.
+**At the end:** `python3 tools/assistant_log.py pull` and `show` list every request and why it went as it did. Then turn the recording off, delete it, and put back your windows, settings and permissions.
 
 ## An hour with a car
 
@@ -90,7 +90,7 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 - An Android phone or tablet with a debug build and App windows on, and everything in Settings → Setup allowed. For step 6 a phone with a SIM and a second phone of your own.
 - A certificate and key the car accepts. **Without them step 1 ends with L05 or L06.** That is a result too: note the code and stop.
 - Somebody to come along. **Stay parked, except in step 5. There the passenger does everything and writes it down.**
-- Turn on **Record what happens**, and make a saved layout with a map and music.
+- Turn on **Record what happens**, and put a map and music side by side.
 
 ### 1. Plugging in (10 minutes)
 
@@ -389,7 +389,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 2. **Apps made for televisions,** whose buttons offer no click: a tap lands in the middle of what was named, also after the window was resized.
 3. **The accessibility service.** Install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
    service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the list must stay as they were. With App windows off, Settings → Setup says to turn it off and on again.
-4. **A question on a short display,** with large text: all of it and its answers must be in reach of touch and knob. Stop during a pending edit: the dashboard and the saved layouts are as before.
+4. **A question on a short display,** with large text: all of it and its answers must be in reach of touch and knob. Stop during a pending edit: the windows and sets are as before.
 5. **"Which apps do I have?"** gives the same list as Home's app picker, minus Autobahn.
 
 ### Route, places and weather

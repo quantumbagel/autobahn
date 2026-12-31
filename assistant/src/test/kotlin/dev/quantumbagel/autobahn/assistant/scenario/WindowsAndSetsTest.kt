@@ -462,9 +462,9 @@ class WindowsAndSetsTest {
         assertEquals(listOf("Tunes", "Waymark Maps"), order())
         assertTrue("the model was never asked", model.requests.isEmpty())
 
-        // Somebody drags the line while the first change is made: what the rest was meant for is gone.
+        // Somebody changes something by hand while the first change is made: what the rest was meant for is gone.
         val before = r.widths()
-        val hears = r.session.addToolListener { r.touch(EditOp.SaveAs("Desk")) }
+        val hears = r.session.addToolListener { r.touch(EditOp.SetTheme(r.editor.live.theme.copy(mode = ThemeMode.NIGHT))) }
         val stopped = say("swap the two windows and make Tunes bigger", TurnStatus.PARTIAL)
         assertTrue(stopped, stopped.startsWith("Tunes and Waymark Maps changed places. Not changed. "))
         assertEquals("nothing was made of it", before, r.widths())

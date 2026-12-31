@@ -126,7 +126,7 @@ class S11_AppearanceTest {
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         c.onIntent(EditIntent.Reset)
-        Device.await("default") { Device.home.document!!.activeScreen == null }
+        Device.await("default") { Device.home.document!!.layout.panes.any { it.content == PaneContent.Tile(TestTiles.COUNTER) } }
         val counter = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
         val results = mutableListOf<String>()
         for (mode in listOf(ThemeMode.DAY, ThemeMode.NIGHT, ThemeMode.HIGH_CONTRAST)) {

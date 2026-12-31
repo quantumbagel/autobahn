@@ -2,10 +2,7 @@
 package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLimits
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -42,8 +39,8 @@ data class HistoryEntry(
     val revision: Long get() = document.revision
 }
 
-/** Everything a store holds: the saved revisions, oldest first (the last is the head), and the named screens. */
-data class StoreState(val history: List<HistoryEntry>, val named: List<NamedScreen>) {
+/** Everything a store holds: the saved revisions, oldest first (the last is the head). */
+data class StoreState(val history: List<HistoryEntry>) {
     init {
         require(history.isNotEmpty()) { "a store always has a head revision" }
     }
@@ -52,26 +49,12 @@ data class StoreState(val history: List<HistoryEntry>, val named: List<NamedScre
 
     fun entry(revision: Long): HistoryEntry? = history.lastOrNull { it.revision == revision }
 
-    fun named(name: String): NamedScreen? = named.firstOrNull { ScreenNames.same(it.name, name) }
-
     /** Whether Undo can step back from the head: steps left and the target still retained. */
     val undoAvailable: Boolean get() = head.undoSteps > 0 && head.undoTarget?.let { entry(it) } != null
 }
 
-/** A named screen's new name. */
-data class NamedRename(val from: String, val to: String)
-
-/**
- * One atomic change: a new head revision written only if the head is still [expectedHead], optionally with a named
- * screen saved alongside it, then optionally one renamed and one deleted (applied in that order, all or nothing).
- */
-data class StoreTransaction(
-    val expectedHead: Long,
-    val entry: HistoryEntry,
-    val named: NamedScreen? = null,
-    val renamed: NamedRename? = null,
-    val deleted: String? = null,
-)
+/** One atomic change: a new head revision written only if the head is still [expectedHead]. */
+data class StoreTransaction(val expectedHead: Long, val entry: HistoryEntry)
 
 sealed interface CommitResult {
     data class Committed(val state: StoreState) : CommitResult
@@ -84,42 +67,13 @@ sealed interface CommitResult {
 }
 
 /**
- * Persistence for the saved screen, its history and the named screens. A commit is all-or-nothing and only applies on
+ * Persistence for the saved screen and its history. A commit is all-or-nothing and only applies on
  * top of the head it was computed against.
  */
 interface ScreenStore {
     fun read(): StoreState
 
     fun commit(transaction: StoreTransaction): CommitResult
-
-    /**
-     * Replaces the saved layouts and nothing else: no new revision, and Undo is as it was. For a second screen that shares
-     * them ([SharedNamesStore]). False when nothing was written; a store that cannot do it keeps the default.
-     */
-    fun putNamed(named: List<NamedScreen>): Boolean = false
-}
-
-/**
- * The store of one more display: its own screen, history and Undo in [own], and the saved layouts of [shared], which every
- * display has in common. The two are written one after the other. If the second write fails the first is taken back, and
- * a crash between them leaves a saved layout that this display is not marked as showing, never a lost one.
- */
-class SharedNamesStore(private val own: ScreenStore, private val shared: ScreenStore) : ScreenStore {
-    override fun read(): StoreState = own.read().copy(named = shared.read().named)
-
-    override fun commit(transaction: StoreTransaction): CommitResult {
-        val planned = StoreRules.apply(read(), transaction)
-        if (planned !is CommitResult.Committed) return planned
-        val before = shared.read().named
-        val after = planned.state.named
-        if (after != before && !shared.putNamed(after)) return CommitResult.Failed("could not write the saved layouts")
-        val result = own.commit(transaction.copy(named = null, renamed = null, deleted = null))
-        if (result is CommitResult.Committed) return CommitResult.Committed(read())
-        if (after != before) shared.putNamed(before)
-        return result
-    }
-
-    override fun putNamed(named: List<NamedScreen>): Boolean = shared.putNamed(named)
 }
 
 /** The revision rules every store shares, so the in-memory and file stores cannot disagree. */
@@ -131,44 +85,14 @@ object StoreRules {
     const val UNDO_DEPTH: Int = 20
 
     fun initial(document: ScreenDocument, clock: Clock): StoreState =
-        StoreState(listOf(HistoryEntry(document, Origin.DEFAULT, null, null, null, 0, clock.nowMillis())), emptyList())
+        StoreState(listOf(HistoryEntry(document, Origin.DEFAULT, null, null, null, 0, clock.nowMillis())))
 
     fun apply(state: StoreState, transaction: StoreTransaction): CommitResult {
         if (transaction.expectedHead != state.head.revision) return CommitResult.Conflict(state.head.revision)
         if (transaction.entry.revision <= state.head.revision) {
             return CommitResult.Failed("revision ${transaction.entry.revision} is not newer than the head ${state.head.revision}")
         }
-        var named = state.named
-        transaction.named?.let { screen ->
-            if (ScreenNames.normalize(screen.name) != screen.name) return CommitResult.Failed("'${screen.name}' is not a valid screen name")
-            val existing = named.indexOfFirst { ScreenNames.same(it.name, screen.name) }
-            named = if (existing >= 0) {
-                named.toMutableList().also { it[existing] = screen }
-            } else {
-                if (named.size >= ScreenLimits.MAX_NAMED_SCREENS) {
-                    return CommitResult.Failed("at most ${ScreenLimits.MAX_NAMED_SCREENS} named screens can be saved")
-                }
-                named + screen
-            }
-        }
-        transaction.renamed?.let { r ->
-            val at = named.indexOfFirst { ScreenNames.same(it.name, r.from) }
-            if (at < 0) return CommitResult.Failed("there is no saved screen called '${r.from}'")
-            val to = ScreenNames.normalize(r.to) ?: return CommitResult.Failed("'${r.to}' is not a valid screen name")
-            if (named.withIndex().any { (i, n) -> i != at && ScreenNames.same(n.name, to) }) {
-                return CommitResult.Failed("a screen called '$to' already exists")
-            }
-            named = named.toMutableList().also { it[at] = it[at].copy(name = to) }
-        }
-        transaction.deleted?.let { name ->
-            if (named.none { ScreenNames.same(it.name, name) }) {
-                return CommitResult.Failed("there is no saved screen called '$name'")
-            }
-            named = named.filterNot { ScreenNames.same(it.name, name) }
-        }
-        return CommitResult.Committed(
-            StoreState((state.history + transaction.entry).takeLast(HISTORY_LIMIT), named),
-        )
+        return CommitResult.Committed(StoreState((state.history + transaction.entry).takeLast(HISTORY_LIMIT)))
     }
 }
 
@@ -191,10 +115,5 @@ class InMemoryScreenStore(initial: StoreState) : ScreenStore {
             commits++
         }
         return result
-    }
-
-    override fun putNamed(named: List<NamedScreen>): Boolean {
-        state = state.copy(named = named)
-        return true
     }
 }

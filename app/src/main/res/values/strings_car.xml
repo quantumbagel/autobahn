@@ -109,7 +109,7 @@
     <string name="car_connected_now">Connected now</string>
     <string name="car_forget">Forget this car</string>
     <string name="car_forget_connected">Disconnect first.</string>
-    <string name="car_forget_body">This deletes its own layout, its settings and its permission to be used while your phone is locked. Your saved layouts stay. You can\'t undo this.</string>
+    <string name="car_forget_body">This deletes its own windows, its settings and its permission to be used while your phone is locked. You can\'t undo this.</string>
     <!-- The last row of a car: picture size, touch, Park and technical facts -->
     <string name="car_trouble_title">Troubleshooting</string>
     <string name="car_trouble_detail">If the picture, touch or Park isn\'t right in this car</string>

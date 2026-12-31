@@ -92,14 +92,14 @@ class PhoneAndSettingsTest {
                 assertTrue(words, words.startsWith("That is only changed by hand. You find it on your phone, in Settings, "))
             }
         }
-        assertEquals("It's open: Settings, Display, Layouts.", r.use("autobahn", "action" to "open_page", "page" to "layouts").second)
+        assertEquals("It's open: Settings, Automations.", r.use("autobahn", "action" to "open_page", "page" to "automations").second)
         val page = r.registry["autobahn"]!!.params.single { it.name == "page" }.description
         for ((old, now) in mapOf("record what happens" to "recordings", "notifications" to "apps", "media access" to "setup", "assisted control" to "setup", "ready for the car" to "setup")) {
             assertTrue("$old is found by its old name: $page", Regex("$now is also: [^.]*$old").containsMatchIn(page))
         }
         r.own.onCar = true
-        assertEquals(ResultStatus.UNSUPPORTED, r.use("autobahn", "action" to "open_page", "page" to "layouts").first)
-        assertEquals(listOf(OwnPage.LAYOUTS), r.own.opened)
+        assertEquals(ResultStatus.UNSUPPORTED, r.use("autobahn", "action" to "open_page", "page" to "automations").first)
+        assertEquals(listOf(OwnPage.AUTOMATIONS), r.own.opened)
     }
 
     @Test

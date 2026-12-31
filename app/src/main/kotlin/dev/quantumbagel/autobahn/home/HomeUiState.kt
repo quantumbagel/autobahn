@@ -2,18 +2,11 @@
 package dev.quantumbagel.autobahn.home
 
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.panes.AppPaneContext
 import dev.quantumbagel.autobahn.panes.AppPaneSlot
 import kotlinx.coroutines.CoroutineScope
-
-internal fun List<String>.hasLayoutNamed(input: String): Boolean {
-    val name = ScreenNames.normalize(input) ?: return false
-    return any { ScreenNames.same(it, name) }
-}
 
 /**
  * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
@@ -42,7 +35,6 @@ data class HomeUiState(
     val undoAvailable: Boolean = false,
     /** What can be taken back on the edge at this moment. */
     val offer: UndoOffer? = null,
-    val savedScreens: List<NamedScreen> = emptyList(),
     /** Every app pane on the live screen, with its `:windows` id and current attempt. */
     val appPanes: Map<PaneId, dev.quantumbagel.autobahn.panes.AppPaneSlot> = emptyMap(),
     /** The app pane holding keyboard focus, or null. */
@@ -58,8 +50,6 @@ data class HomeUiState(
     /** The car this is the display of, by its per-car key; null on the phone and while no car is connected. */
     val carKey: String? = null,
 ) {
-    val namedScreens: List<String> get() = savedScreens.map { it.name }
-
     /**
      * App panes as the phone ([onPhone]) or the car picture draws them. The car picture always binds its app panes
      * (the same generation, so `:windows` hands a running app over to it). An app that is in both layouts the phone binds

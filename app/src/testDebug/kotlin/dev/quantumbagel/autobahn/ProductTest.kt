@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -103,9 +104,6 @@ class ProductTest {
     fun anAutomationAskedForOnceRunsOnTheDriveAndIsStillThereAfterARestart() = runTest {
         val dir = temp.root.toPath()
         val app = App(this, dir)
-        app.home.send(EditIntent.SaveAs("Every day"))
-        app.after(100)
-
         // They asked for it, and it can be deleted again: it is on at once.
         app.model.calls += "automation_propose" to
                 """{"name":"Music when parked","trigger":"became_parked","action":"open_app","app":"Music"}"""
@@ -118,7 +116,7 @@ class ProductTest {
         // The car gets a layout of its own, and driving, a stop at a light and connecting while parked don't count as parking.
         app.plugIn()
         assertEquals(CarLinkPhase.CONNECTED, app.car.state.value.phase)
-        app.home.sendOnCar(EditIntent.SaveAs("In the car"))
+        app.home.sendOnCar(EditIntent.SetDock(DockPosition.END))
         app.drive {
             parked(from = 0, to = 2_000)
             moving(from = 2_500, to = 6_000)
@@ -142,10 +140,9 @@ class ProductTest {
 
         val restarted = App(this, dir)
         assertEquals(phone.layout, restarted.home.state.document!!.layout)
-        assertTrue("Every day" in restarted.home.state.namedScreens)
         assertTrue(restarted.talk.host.engine.rule(rule.id)!!.isApproved)
         restarted.plugIn()
-        assertEquals("In the car", restarted.home.onCar.document!!.activeScreen)
+        assertEquals("the car as it was left", DockPosition.END, restarted.home.onCar.document!!.rail.dock)
     }
 
     @Test

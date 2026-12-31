@@ -9,11 +9,9 @@ import dev.quantumbagel.autobahn.core.leaf
 import dev.quantumbagel.autobahn.core.row
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.lastSet
-import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
@@ -118,24 +116,6 @@ class SetsTest {
         e.run(EditOp.CloseApp(e.live.paneIdFor(maps)))
         assertTrue(e.live.layout.isBare)
         assertEquals("music still rests", setOf("music"), e.open())
-    }
-
-    @Test
-    fun aSavedLayoutOpensAsASetAndNothingIsLost() {
-        val e = editor()
-        e.run(EditOp.NewSet(maps))
-        e.add(music)
-        e.run(EditOp.SaveAs("Every day"))
-        e.run(EditOp.Arrange(leaf(e.live.paneIdFor(maps).value)))
-        val changed = e.live.layout
-        e.run(EditOp.SwitchTo("Every day"))
-        assertEquals(setOf("maps", "music"), e.shown().toSet())
-        assertEquals("Every day", e.live.activeScreen)
-        assertEquals("what was changed is still the set before", changed, e.live.lastSet!!.layout)
-        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
-        e.run(EditOp.SwitchTo("Every day"))
-        assertEquals("opened again it is the same set", 2, e.live.allSets.size)
-        assertEquals(e.live.layout.ids.toSet(), e.live.layout.portrait!!.leaves().toSet<PaneId>())
     }
 
     /** The assistant and automations say what to show, not where every window goes. An app stays one app for them too. */

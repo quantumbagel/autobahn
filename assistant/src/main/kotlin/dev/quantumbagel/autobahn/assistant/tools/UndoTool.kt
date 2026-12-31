@@ -31,8 +31,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * "Undo that": takes back everything the person's last request changed, in one step, however many tools it took and on
  * whichever display that was, also when "undo" is said on another one. A second "undo" takes back the request before it.
- * The windows, sets and edge return to how they were before it, a renamed layout gets its name back, and playback the
- * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a saved or deleted layout, a car display that is gone) is named, never passed over.
+ * The windows, sets and edge return to how they were before it, and playback the
+ * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a car display that is gone) is named, never passed over.
  *
  * When windows were changed by hand since (going to another set is no change), only the last change on that display is undone, whoever made it, as the
  * on-screen Undo does: going back further would silently take the person's own change with it.
@@ -50,7 +50,7 @@ class UndoTool(
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, an automation, a new or renamed place, a route, the map app for routes, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, playback, an automation, a new or renamed place, a route, the map app for routes, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */
@@ -59,18 +59,12 @@ class UndoTool(
         var last: Long? = null
         var after: ScreenDocument? = null
 
-        /** The screen itself changed, not only what a layout is called or that it is saved. */
-        var screen = false
-
-        /** How many of the editor's own Undo steps it made. A name is none, and neither is going to another set. */
+        /** How many of the editor's own Undo steps it made. Going to another set is none. */
         var steps = 0
     }
 
     private class Request(val turn: Long) {
         val displays = LinkedHashMap<ScreenEditor, Changed>()
-
-        /** Saved layouts are the same on all displays, so a name is given back once. */
-        val renames = ArrayList<Pair<String, String>>()
 
         /** By app; null is the player the person's playback keys are for. */
         val playback = ArrayList<Pair<String?, MediaAction>>()
@@ -79,7 +73,7 @@ class UndoTool(
         val others = ArrayList<Pair<TakesBack, String>>()
         val stays = LinkedHashSet<String>()
 
-        /** What there is to say about it names a saved layout. */
+        /** What there is to say about it can hold a name. */
         var named = false
     }
 
@@ -109,17 +103,6 @@ class UndoTool(
             // The display it was made on, which need not be the one asked from.
             val editor = where?.editor ?: host.editor
             val changed = request.displays.getOrPut(editor) { Changed(editor, where?.name ?: host.display().takeIf { editor === host.editor }) }
-            if (result.tool == "layout_manage") {
-                request.named = true
-                when (result.text("action")) {
-                    // A name is not part of the screen, so it has an undo of its own.
-                    LayoutManageTool.RENAME -> request.renames += result.text("from").orEmpty() to result.text("to").orEmpty()
-                    LayoutManageTool.DELETE -> request.stays += "The deleted layout \"${result.text("name")}\" can't come back."
-                    else -> request.stays +=
-                        if (LayoutManageTool.REPLACED in result.facts) "What \"${result.text("name")}\" was before can't come back."
-                        else "The saved layout \"${result.text("name")}\" stays. You can ask me to delete it."
-                }
-            } else changed.screen = true
             // Changed by hand in the middle of it: only what came after that is this request's.
             if (changed.before == null || changed.last != from) {
                 changed.before = from
@@ -176,16 +159,7 @@ class UndoTool(
         val stays = ArrayList(request.stays)
         gone.forEach { stays += "What changed on ${it.display ?: "the other display"} stays: it isn't connected." }
         var result: ToolResult? = null
-        // Names first: the screen before this request may belong to a layout under its old name.
-        val any = here.firstOrNull()?.editor ?: host.editor
-        for ((i, names) in request.renames.asReversed().withIndex()) {
-            val (from, to) = names
-            val renamed = edit(ctx, NOTHING, EditOp.RenameScreen(to, from), id = "${ctx.requestId}-name-$i", editor = any, display = null, undoable = false)
-            if (renamed.status == ResultStatus.REJECTED) stays += "\"$to\" keeps its name." else done += "\"$from\" has its name back."
-            result = renamed
-        }
         for (changed in here) {
-            if (!changed.screen) continue
             val back = screenBefore(ctx, changed)
             if (back.status == ResultStatus.REJECTED) return back
             if (result?.status != ResultStatus.PARTIAL) result = back

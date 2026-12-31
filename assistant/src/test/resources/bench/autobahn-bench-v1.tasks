@@ -14,6 +14,7 @@
 # An app is shown in a window of App windows or not at all (2026-12-31): L02 looks at no other way, L25 is refused, and in A18 and A23
 # the app runs, where it was only a shortcut.
 # A field for a password or a card is one like others, and what pays asks (2026-12-31): P08 is asked and says no, P10 types.
+# There are no saved layouts any more (2026-12-31): L11 to L13, L19 to L21, C17 and C25 are about sets, A07 and C17 open an app.
 # Autobahn finds no places itself any more (2026-12-31): C05 to C08 and C23 choose among saved places, C09 and C18 search in the map app, and
 # C10 shows an address.
 @format autobahn-bench 1
@@ -136,34 +137,31 @@ task L11
 category layout
 support supported
 screen tile:clock tile:trip
-user Save this as Errands
-model layout_manage {"action":"save","name":"Errands"}
-model say Saved as Errands.
-expect named Errands
-expect active-screen Errands
+user make a new set with the media
+model sets {"action":"new","apps":"tile:media"}
+model say Media has a set of its own.
+expect sets 2
+expect set tile:media
 end
 
 task L12
 category layout
 support supported
-saved Weekend tile:trip tile:media
-user switch to my weekend screen
-model layout_open {"name":"weekend"}
-model say Switched.
-expect active-screen Weekend
-expect pane tile:trip
+another-set tile:trip tile:media
+user go to my other set
+model sets {"action":"go","set":"last"}
+model say Your set with the trip and media is on screen.
+expect sets 2
+expect set tile:trip tile:media
 end
 
 task L13
 category layout
 support supported
-user switch to the Holiday screen
-model layout_open {"name":"Holiday"}
-model say There is no Holiday screen.
-expect tool layout_open rejected
-expect fact layout_open stage request
+user go to the fifth set
+model sets {"action":"go","set":"fifth"}
+model say There is only one set.
 expect revision unchanged
-expect status not_done
 end
 
 task L14
@@ -230,23 +228,23 @@ end
 task L19
 category layout
 support supported
-saved Night tile:clock
+another-set tile:clock
 drive moving
-user switch to Night
-model layout_open {"name":"Night"}
-model say Switched to Night.
-expect tool layout_open ok
-expect active-screen Night
+user go to the last set
+model sets {"action":"go","set":"last"}
+model say The set with the clock is on screen.
+expect tool sets ok
+expect set tile:clock
 end
 
 task L20
 category layout
 support supported
-saved Road app:com.example.moonfin tile:clock
+another-set app:com.example.moonfin tile:trip
 uninstall com.example.moonfin
-user switch to Road
-model layout_open {"name":"Road"}
-model say Road is up but Moonfin did not open.
+user go to the last set
+model sets {"action":"go","set":"last"}
+model say The set is up but Moonfin did not open.
 user put it back how it was
 model undo {}
 model say Restored.
@@ -258,17 +256,17 @@ end
 task L21
 category layout
 support supported
-saved Road app:com.example.moonfin tile:trip
+another-set app:com.example.moonfin tile:trip
 uninstall com.example.moonfin
-user switch to Road
-model layout_open {"name":"Road"}
+user go to the last set
+model sets {"action":"go","set":"last"}
 model say Moonfin did not open.
 user try again
 model window_app {"action":"retry"}
 model say It still fails.
-expect tool layout_open partial
+expect tool sets partial
 expect tool window_app partial
-expect fact layout_open outcome window_failed
+expect fact sets outcome window_failed
 end
 
 task L22
@@ -390,14 +388,13 @@ end
 task A07
 category automation
 support supported
-saved Commute tile:trip tile:clock
-user switch to my Commute screen whenever I start driving
-model automation_propose {"name":"Commute when driving","trigger":"started_driving","action":"switch_screen","screen":"Commute"}
-model say Approved.
+user open Tunes whenever I start driving
+model automation_propose {"name":"Tunes when driving","trigger":"started_driving","action":"open_app","app":"Tunes"}
+model say It is on.
 user why hasn't it run yet?
-model automation_list {"rule":"Commute when driving"}
+model automation_list {"rule":"Tunes when driving"}
 model say You haven't started driving since.
-expect rule-state commute-when-driving approved
+expect rule-state tunes-when-driving approved
 expect fact automation_list outcome never_fired
 end
 
@@ -1196,12 +1193,12 @@ task C17
 category combined
 support supported
 screen tile:trip tile:clock
-user save this as Weekend and switch to it whenever I start driving
-model layout_manage {"action":"save","name":"Weekend"}
-model+ automation_propose {"name":"Weekend on drive","trigger":"started_driving","action":"switch_screen","screen":"Weekend"}
-model say Saved and set up.
-expect named Weekend
-expect rule-state weekend-on-drive approved
+user make a new set with the media and open Tunes whenever I start driving
+model sets {"action":"new","apps":"tile:media"}
+model+ automation_propose {"name":"Tunes on drive","trigger":"started_driving","action":"open_app","app":"Tunes"}
+model say Both are done.
+expect set tile:media
+expect rule-state tunes-on-drive approved
 end
 
 task C18
@@ -1296,11 +1293,11 @@ end
 task C25
 category combined
 support supported
-saved Weekend tile:trip tile:media
-user remember that I like the Weekend screen on Saturdays, and switch to it now
-model remember_preference {"key":"saturday screen","value":"Weekend"}
-model+ layout_open {"name":"Weekend"}
+another-set tile:trip tile:media
+user remember that I like the trip beside the media on Saturdays, and go to my last set now
+model remember_preference {"key":"saturday windows","value":"trip beside media"}
+model+ sets {"action":"go","set":"last"}
 model say Remembered and switched.
 expect memory 1
-expect active-screen Weekend
+expect set tile:trip tile:media
 end

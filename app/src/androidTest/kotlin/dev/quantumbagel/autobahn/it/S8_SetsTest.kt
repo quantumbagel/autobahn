@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.swapped
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -15,17 +16,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Scenario 8: a saved layout keeps an arrangement for the wide car, the compact car and this device under its one name, and opens
- * as a set. The set that was on screen before is one press away.
+ * Scenario 8: a set keeps an arrangement for the wide car, the compact car and this device. The set that was on screen before is
+ * one press away.
  */
 @RunWith(AndroidJUnit4::class)
-class S8_SavedLayoutsAndSetsTest {
+class S8_SetsTest {
     private val name = "S8"
     private val c get() = Device.container.controller
     private val layout get() = Device.home.document!!.layout
 
     @Test
-    fun namedLayoutsKeepAnArrangementForEachDisplayAndOpenAsSets() {
+    fun setsKeepAnArrangementForEachDisplay() {
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         Device.reset()
@@ -42,27 +43,23 @@ class S8_SavedLayoutsAndSetsTest {
         Device.await("swapped on the compact arrangement") { layout.compact!!.leaves() != compactBefore }
         val compactAfter = layout.compact!!.leaves()
         assertEquals("the wide arrangement is untouched", wideAfter, layout.wide.leaves())
-        c.onIntent(EditIntent.SaveAs("Two cars"))
-        Device.await("saved") { Device.home.document!!.activeScreen == "Two cars" }
-        val saved = layout
-        observe(name, "saved wide / compact", "${saved.wide.leaves()} / ${saved.compact?.leaves()}")
+        val arranged = layout
+        observe(name, "arranged wide / compact", "${arranged.wide.leaves()} / ${arranged.compact?.leaves()}")
 
-        // Another layout, then back: every arrangement comes back under the one name, for each display.
-        Device.reset()
-        c.onIntent(EditIntent.SaveAs("Plain"))
-        Device.await("Plain") { Device.home.document!!.activeScreen == "Plain" }
-        val plain = layout
-        assertNotEquals(saved, plain)
-        c.onIntent(EditIntent.SwitchTo("Two cars"))
-        Device.await("switched back") { Device.home.document!!.activeScreen == "Two cars" }
-        assertEquals(saved, layout)
+        // Another set, then back: every arrangement comes back, for each display.
+        c.onIntent(EditIntent.NewSet(Device.clock))
+        Device.await("a set of its own for Clock") { Device.home.document!!.sets.others.isNotEmpty() }
+        val other = layout
+        assertNotEquals(arranged, other)
+        c.onIntent(EditIntent.VisitSet(Device.home.document!!.lastSet!!.id))
+        Device.await("back in the first set") { layout == arranged }
         for (display in listOf(DisplayProfiles.WIDE_CAR, DisplayProfiles.COMPACT, Device.home.profile)) {
             val problems = Device.container.fitValidator.validate(Device.home.document!!, listOf(display))
             val solved = Device.container.solver.solve(Device.home.document!!, display)
             observe(name, "${display.name} solves", "${solved.panes.map { it.id.value }} problems=$problems")
             assertTrue("fits ${display.name}: $problems", problems.isEmpty())
         }
-        // Each car shows its own order, the one arranged for it, after the switch.
+        // Each car shows its own order, the one arranged for it, after that.
         val wideIds =
             Device.container.solver.solve(Device.home.document!!, DisplayProfiles.WIDE_CAR).panes.map { it.id }
         val compactIds =
@@ -70,17 +67,18 @@ class S8_SavedLayoutsAndSetsTest {
         assertEquals(wideAfter, wideIds)
         assertEquals(compactAfter, compactIds)
 
-        // It opened as a set, so what was on screen is still there: on the edge, and as a picture among the sets.
+        // The other set is on the edge, and a picture among the sets.
         val last = Device.string(R.string.edge_last)
         Device.tapNode(last)
-        Device.await("the last set") { layout == plain }
+        Device.await("the last set") { layout == other }
         Device.tapNode(last)
-        Device.await("and back") { layout == saved }
+        Device.await("and back") { layout == arranged }
+        Device.tapNode(last)
+        Device.await("the last set again") { layout == other }
         Device.openApps()
-        // Both sets have the same three windows. The one on screen says so besides.
         val picture = Device.awaitStill(Device.string(R.string.sets_more, Device.string(R.string.test_tile_first), 2))
         Device.tap(picture.exactCenterX(), picture.exactCenterY())
-        Device.await("the other set, from its picture") { layout == plain }
+        Device.await("the first set, from its picture") { layout == arranged }
         Device.awaitDashboard()
         scenario.close()
     }

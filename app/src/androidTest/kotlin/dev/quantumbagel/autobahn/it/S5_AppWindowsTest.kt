@@ -218,8 +218,6 @@ class S5b_AppWindowsOnTest {
         Device.await("verified Park on the bench", 10_000) {
             Device.container.deviceMonitor.decision.value is DrivingDecision.VerifiedPark
         }
-        // A layout chosen for this car comes first on connect; it may not hold the app pane.
-        observe(name, "active screen on the bench car", Device.onCar.document!!.activeScreen)
         val car = Device.container.car.state.value.profile!!
         if (Device.onCar.document!!.layout.content(target) != clockApp) {
             Device.container.controller.onIntent(OnDisplay(car, EditIntent.ChooseContent(target, clockApp)))

@@ -48,9 +48,7 @@ enum class AskingTopic(vararg kinds: ConsequenceKind) {
     APP_DELETIONS(ConsequenceKind.DELETE_CONTENT, ConsequenceKind.REPLACE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT),
 
     /** The way back to the car display takes the phone or its cable, which nobody has in hand in the car. */
-    LAYOUTS(
-        ConsequenceKind.DELETE_NAMED_SCREEN, ConsequenceKind.REPLACE_NAMED_SCREEN, ConsequenceKind.RESET_LAYOUT, ConsequenceKind.CLOSE_CAR_DISPLAY,
-    ),
+    LAYOUTS(ConsequenceKind.RESET_LAYOUT, ConsequenceKind.CLOSE_CAR_DISPLAY),
     AUTOMATIONS(ConsequenceKind.APPROVE_AUTOMATION, ConsequenceKind.DELETE_AUTOMATION),
     REMEMBERING(
         ConsequenceKind.REMEMBER_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE, ConsequenceKind.FORGET_PREFERENCE,

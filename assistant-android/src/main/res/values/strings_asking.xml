@@ -32,8 +32,8 @@
     <string name="assistant_asking_calendar">Changing your calendar</string>
 
     <!-- Topics of which only a part does harm. Each opens the three choices from the top of the page, with what they ask before here. -->
-    <string name="assistant_asking_layouts">Changing layouts and sets</string>
-    <string name="assistant_asking_layouts_matters">Before a saved layout is lost, or the car display closes. To open the display again, you need your phone or its cable.</string>
+    <string name="assistant_asking_layouts">Closing everything or the car display</string>
+    <string name="assistant_asking_layouts_matters">Before the car display closes. To open the display again, you need your phone or its cable.</string>
     <string name="assistant_asking_layouts_all">Also before it closes everything.</string>
     <string name="assistant_asking_automations">Changing automations</string>
     <string name="assistant_asking_automations_matters">Before it deletes one.</string>

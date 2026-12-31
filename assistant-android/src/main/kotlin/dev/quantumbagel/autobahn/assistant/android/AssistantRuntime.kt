@@ -478,7 +478,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     fun speechPreferences() = SpeechPreferences(store.state.value.speechLanguage, names)
 
     /**
-     * What is open, what they call people, saved layouts, kept places, and the apps in those layouts: what somebody arranged they also ask for. In that
+     * What is open, what they call people and kept places, in that
      * order, because the list is short. It stays on the phone ([SpeechPreferences.names]).
      */
     private suspend fun likelyNames(): List<String> {
@@ -488,8 +488,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             panes.mapNotNull { p -> (p.content as? PaneContent.App)?.let { labels[it.packageName] ?: it.label } }
         val places = withTimeoutOrNull(NAMES_MS) { deps.savedPlaces?.list() }.orEmpty()
         val names = runCatching { people.names() }.getOrDefault(emptyList()).flatMap { listOf(it.called, it.name) }
-        val all = apps(editor.live.openPanes) + names + editor.namedScreens + places.flatMap { listOf(it.name.substringBefore(',')) + it.also } +
-                apps(editor.namedScreenLayouts.flatMap { it.layout.panes })
+        val all = apps(editor.live.openPanes) + names + places.flatMap { listOf(it.name.substringBefore(',')) + it.also }
         return all.map { it.trim() }.filter { it.length in 2..MAX_NAME }.distinctBy { it.lowercase() }.take(SpeechPreferences.MOST_NAMES)
     }
 

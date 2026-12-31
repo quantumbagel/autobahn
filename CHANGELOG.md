@@ -14,7 +14,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 ### Your apps, side by side
 
 - **Windows.** Drag the line between two apps to resize them, or push one into the edge to put it away. **Undo** is there for a few seconds.
-- **Sets.** Apps that stand together stay together. Go back and forth between sets with one press, and save one under a name.
+- **Sets.** Apps that stand together stay together. Go back and forth between sets with one press.
 - **Home** shows your apps while nothing is open.
 - **The edge** has the time, the next turn, what's playing, the last set, Talk and your apps. Pull a message, the next turn or a song out of it as a window.
 - **Automations,** such as opening your music whenever you park, or a map when fuel is low, but only after six.
@@ -54,5 +54,5 @@ Android 13 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
 - Very rarely, Android's own screen may restart when a window opens. We saw it once in about 900 times, on Android 13. Turn on App windows again after it.
 - "Set a timer for ten minutes" goes to your phone's clock app. That works while Autobahn is open on your unlocked phone, so usually not from the car. Reminders go into your calendar and work in both places. Autobahn doesn't keep lists or notes.
-- There's no backup. When you set up a new phone from your old one, Android can copy your layouts and places. The rest you set up again.
+- There's no backup. When you set up a new phone from your old one, Android can copy your sets and places. The rest you set up again.
 - Official weather warnings are for the US only.

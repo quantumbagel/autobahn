@@ -10,9 +10,9 @@ import dev.quantumbagel.autobahn.car.service.TimedSensorBatch
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.changedFrom
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.link.message.HeadUnitIdentity
@@ -89,23 +89,27 @@ class CarRestoreTest {
         }
     }
 
-    /** "Apps" (an app running in a pane) and "Work" (tiles only) are saved; "Work" is on the phone; the car was left with "Apps". */
+    private val apps = PaneContent.App(music, "Music")
+
+    /** Its first window tells the screens of these tests apart. */
+    private val HomeUiState.first: PaneContent? get() = document!!.layout.content(PaneId("p1"))
+
+    private fun pick(content: PaneContent) = EditIntent.ChooseContent(PaneId("p1"), content)
+
+    /** The car was left with an app running in a window; the phone has only tiles by now. */
     private fun TestScope.rig(): Rig {
         val f = HomeFixture(this, appWindowsOn = true)
         f.controller.start()
         runCurrent()
-        f.send(
-            EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(music, "Music")),
-            EditIntent.SaveAs("Apps")
-        )
+        f.send(pick(apps))
         runCurrent()
         // The first time a car starts with what the phone shows.
         val rig = Rig(this, f)
         rig.connect(acme)
         rig.release()
-        f.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty), EditIntent.SaveAs("Work"))
+        f.send(pick(PaneContent.Empty))
         runCurrent()
-        assertEquals("Work", f.state.document!!.activeScreen)
+        assertEquals(PaneContent.Empty, f.state.first)
         return rig
     }
 
@@ -115,7 +119,7 @@ class CarRestoreTest {
         r.connect(acme)
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE) // driving
         assertTrue(r.f.localMonitor.recheck().decision is DrivingDecision.Driving)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals(apps, r.f.onCar.first)
         assertNull(r.f.onCar.notice)
         val revision = r.f.onCar.document!!.revision
         repeat(8) { r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE) }
@@ -125,11 +129,11 @@ class CarRestoreTest {
         assertTrue(r.f.localMonitor.recheck().decision.restricted)
         r.car(speedE3 = 0, gear = SensorBatch.GEAR_PARK)
         assertTrue(r.f.localMonitor.recheck().decision is DrivingDecision.VerifiedPark)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals(apps, r.f.onCar.first)
         assertEquals("not submitted again", revision, r.f.onCar.document!!.revision)
         r.release()
         r.connect(acme)
-        assertEquals("the phone shows another, and the car keeps its own", "Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals("the phone shows another, and the car keeps its own", apps, r.f.onCar.first)
     }
 
     @Test
@@ -138,7 +142,7 @@ class CarRestoreTest {
         r.connect(acme)
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE)
         assertTrue(r.f.localMonitor.decision.value is DrivingDecision.Driving)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals(apps, r.f.onCar.first)
         r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty)))
         runCurrent()
         assertEquals(PaneContent.Empty, r.f.onCar.document!!.layout.content(PaneId("p1")))
@@ -151,7 +155,7 @@ class CarRestoreTest {
         r.connect(acme)
         // Nothing is parked at connect, by design, and the app screen does not wait for the first Park report.
         assertTrue(r.f.localMonitor.recheck().decision.restricted)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
+        assertEquals(apps, r.f.onCar.first)
         val revision = r.f.onCar.document!!.revision
         r.car(speedE3 = 0, gear = SensorBatch.GEAR_PARK)
         assertTrue(r.f.localMonitor.recheck().decision is DrivingDecision.VerifiedPark)
@@ -162,46 +166,39 @@ class CarRestoreTest {
     fun aScreenOfGlanceableTilesIsRestoredAtConnectEvenWhileDriving() = runTest {
         val r = rig()
         r.connect(acme)
-        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.SwitchTo("Work")))
+        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, pick(PaneContent.Empty)))
         runCurrent()
         r.release()
-        r.f.send(EditIntent.SwitchTo("Apps"))
+        r.f.send(pick(apps))
         runCurrent()
         r.connect(acme)
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE)
-        assertEquals(
-            "switching to a saved screen of tiles is a display choice",
-            "Work",
-            r.f.onCar.document!!.activeScreen
-        )
+        assertEquals("a screen of tiles is a display choice", PaneContent.Empty, r.f.onCar.first)
     }
 
     @Test
     fun aScreenThePersonPicksWhileDrivingReplacesTheRestoredOneAndIsRemembered() = runTest {
         val r = rig()
-        r.f.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Tile("clock")), EditIntent.SaveAs("Trip"))
-        runCurrent()
-        r.f.send(EditIntent.SwitchTo("Work"))
-        runCurrent()
+        val trip = PaneContent.Tile("clock")
         r.connect(acme)
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
-        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.SwitchTo("Trip")))
+        assertEquals(apps, r.f.onCar.first)
+        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, pick(trip)))
         runCurrent()
-        assertEquals("Trip", r.f.onCar.document!!.activeScreen)
+        assertEquals(trip, r.f.onCar.first)
         r.car(speedE3 = 0, gear = SensorBatch.GEAR_PARK)
-        assertEquals("the restore does not come back at Park", "Trip", r.f.onCar.document!!.activeScreen)
+        assertEquals("the restore does not come back at Park", trip, r.f.onCar.first)
     }
 
     @Test
     fun whatWasPickedStaysAfterADropAndOnTheNextDriveAndThePhoneStaysAsItWas() = runTest {
         val r = rig()
-        r.f.send(EditIntent.SwitchTo("Apps"))
+        r.f.send(pick(apps))
         runCurrent()
         val phone = r.f.state.document!!
         r.connect(acme)
-        assertEquals("Apps", r.f.onCar.document!!.activeScreen)
-        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.SwitchTo("Work")))
+        assertEquals(apps, r.f.onCar.first)
+        r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, pick(PaneContent.Empty)))
         runCurrent()
 
         // The link drops and comes back: the same session goes on with what was picked.
@@ -211,17 +208,17 @@ class CarRestoreTest {
         r.projection.value = r.projection.value.copy(link = LinkState.Streaming(true), generation = 2)
         r.coordinator.onCarProfile(DisplayProfiles.WIDE_CAR)
         runCurrent()
-        assertEquals("Work", r.f.onCar.document!!.activeScreen)
+        assertEquals(PaneContent.Empty, r.f.onCar.first)
 
         r.release()
         assertNull(r.f.onCar.document)
         r.connect(acme)
-        assertEquals("Work", r.f.onCar.document!!.activeScreen)
+        assertEquals(PaneContent.Empty, r.f.onCar.first)
         assertEquals(phone, r.f.state.document)
     }
 
     @Test
-    fun theCarIsAsItWasLeftAlsoWithChangesNobodySaved() = runTest {
+    fun theCarIsAsItWasLeftAlsoAfterAResetOnThePhone() = runTest {
         val r = rig()
         r.connect(acme)
         r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.ChooseContent(PaneId("p1"), PaneContent.Tile("clock"))))
@@ -232,6 +229,5 @@ class CarRestoreTest {
         runCurrent()
         r.connect(acme)
         assertEquals(left, r.f.onCar.document!!.layout)
-        assertEquals("Apps", r.f.onCar.document!!.changedFrom(r.f.onCar.savedScreens)?.name)
     }
 }

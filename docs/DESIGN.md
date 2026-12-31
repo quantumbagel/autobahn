@@ -24,7 +24,7 @@ Autobahn is a desktop for a car screen. It should look like part of the car.
 | The time → notifications | Notifications, what is wrong with the connection, Exit | Settings, switches |
 | Apps → sets and apps | Every set and every app | Notifications, developer tools |
 | A panel along the top | What comes by itself: a call, a question about the route, with both answers | Anything that can wait |
-| Settings, on the phone | Defaults, saved layouts, permissions, integrations, the report | A copy of what the windows show, a page for one row, a row that repeats another |
+| Settings, on the phone | Defaults, permissions, integrations, the report | A copy of what the windows show, a page for one row, a row that repeats another |
 
 - **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
 - **One step at a time.** Back undoes one level, and what lies on top goes first: Talk before the apps under it. Escape on a keyboard does the same, but never leaves Autobahn. A tap that closes a page doesn't reach what's under it.
@@ -174,26 +174,26 @@ row for each thing that is still missing: its name, what it is for in two lines 
 Losing the App windows helper brings back its [setup page](#app-windows-first-and-setup). No other failure may block input or the edge. Background work carries on with its next
 step, and Home says once that something failed.
 
-After two failed starts in a row, Home opens in **Safe start**: a window that says what happened, that your saved layouts and settings are safe, and how to go back. It leaves
+After two failed starts in a row, Home opens in **Safe start**: a window that says what happened, that your windows and settings are safe, and how to go back. It leaves
 out app windows, the assistant and automations. It lasts until you choose Start normally or update Autobahn.
 
 Settings → About → **Report a problem** is one text with the phone, the cars that were tried, the connections, recorded problems and why Autobahn closed before. The person reads it, writes what happened, changes what
 they like and shares it. No page lists these things.
 
-**A window whose app can't run** says why in one line. A layout keeps the window of an app that isn't installed, with Install and Close. An app that asks for a permission first, or
+**A window whose app can't run** says why in one line. A set keeps the window of an app that isn't installed, with Install and Close. An app that asks for a permission first, or
 doesn't let itself be shown, is offered on the phone, with Try again. On the car display there is only Close, or Try again and Close. An app that asks later goes on behind the question,
 under a bar with Back and, on the phone, Open on phone.
 
 ## Sets for the phone and for each car
 
-The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts, the theme and the
+The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. The theme and the
 text size are the same everywhere. **Follow system** goes by the phone's day and night, and in a car by the car's.
 
 - **A car opens as you left it.** A new car starts with those of the phone's sets that have room on its display.
 - **Answer where you were asked.** A page or notice belongs to the display it was opened on.
 - **The assistant changes the display Talk was opened on**, and no other. An automation runs on the car's display while one is connected, else on the phone's.
 - **An app is live on one display at a time**, on the car's while there is one. The phone's window says where it is.
-- **A layout must fit its own display,** and no other.
+- **A set must fit its own display,** and no other.
 
 While a car display runs, Home on the phone becomes a page about the car (`CarCompanion`): how the connection is, Stop, Settings and the phone's own dashboard. The phone is away in the car, so nothing is arranged there. Stop
 stays below the scrolling part. Never put Connect where Stop was.
@@ -214,7 +214,6 @@ A **set** is windows that stand together. Sets keep themselves: leaving one is a
 - **Pictures of sets** are what their apps looked like last, in memory only. An app that protects its screen has none, and there are none where the phone's lock stops the apps. The
   phone's go 5 s after another app covers Autobahn, too, because from there it can't tell when the phone is locked.
 - **What goes on out of sight:** the apps of the last set, what the edge brings back, and whatever guides or plays. The others sleep and wake behind their last picture.
-- **A saved layout** is a set with a name. What you change after opening it leaves the saved one as it is.
 
 ## Motion
 
@@ -248,7 +247,6 @@ Write interface text the way you'd say it to someone in the car.
 | --- | --- |
 | window | pane |
 | set | workspace, desktop, screen |
-| layout (only a saved one) | screen, screen document, arrangement |
 | app | application |
 | car display | car picture, car screen (as a place to draw) |
 | certificate | projection identity |

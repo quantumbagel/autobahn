@@ -30,7 +30,7 @@ class DisplayActionExecutor(
         }
     }
 
-    /** Saved layouts and apps are the same for both displays, so the phone can say what is wrong for a car that is not there. */
+    /** Apps are the same for both displays, so the phone can say what is wrong for a car that is not there. */
     override fun check(action: ActionSpec): ActionCheck = (if (carConnected()) car else phone).check(action)
 
     override fun describe(action: ActionSpec): String = phone.describe(action)

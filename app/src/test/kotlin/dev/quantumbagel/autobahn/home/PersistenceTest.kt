@@ -36,7 +36,7 @@ class PersistenceTest {
         first.controller.start()
         runCurrent()
         assertNull(first.state.storeNotice)
-        first.send(EditIntent.ChooseContent(PaneId("p3"), PaneContent.Empty), EditIntent.SaveAs("Weekend"))
+        first.send(EditIntent.ChooseContent(PaneId("p3"), PaneContent.Empty))
         runCurrent()
         val saved = first.state.document!!
 
@@ -45,7 +45,6 @@ class PersistenceTest {
         second.controller.start()
         runCurrent()
         assertEquals(saved, second.state.document)
-        assertEquals(listOf("Weekend"), second.state.namedScreens)
         assertNull(second.state.storeNotice)
     }
 

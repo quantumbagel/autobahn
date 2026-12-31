@@ -155,7 +155,6 @@ class AutomationProposeTool(
         Param("below", ParamType.STRING, "For signal_crossed downwards: the level.", required = false),
         Param("action", ParamType.STRING, "What it does. A new one needs it.", required = false, allowed = ACTIONS),
         Param("app", ParamType.STRING, "For open_app.", required = false, ref = RefKind.APP),
-        Param("screen", ParamType.STRING, "For switch_screen: the saved layout.", required = false),
         Param("place", ParamType.STRING, "For navigate: a place the person saved, as they call it.", required = false),
         Param(
             "then", ParamType.STRING,
@@ -312,7 +311,6 @@ class AutomationProposeTool(
             action(
                 command, args.app("app"),
                 when (command) {
-                    ScreenEditorActionExecutor.SWITCH_SCREEN -> args.string("screen")
                     "navigate" -> args.string("place")
                     else -> null
                 },
@@ -330,7 +328,6 @@ class AutomationProposeTool(
     /** [app] or [value] is what [command] needs. Null without it. */
     private fun action(command: String, app: Resolved.App?, value: String?): ActionSpec? = when (command) {
         ScreenEditorActionExecutor.OPEN_APP -> app?.let { ActionSpec(command, mapOf("package" to app.packageName, "label" to app.label)) }
-        ScreenEditorActionExecutor.SWITCH_SCREEN -> value?.let { ActionSpec(command, mapOf("name" to it)) }
         "navigate" -> value?.let { ActionSpec(command, mapOf("place" to it)) }
         else -> ActionSpec(command)
     }
@@ -381,7 +378,6 @@ class AutomationProposeTool(
         return (d.rule.actions - d.old?.actions.orEmpty().toSet()).all { action ->
             when (action.command) {
                 ScreenEditorActionExecutor.OPEN_APP -> ctx.said(action.parameters["label"])
-                ScreenEditorActionExecutor.SWITCH_SCREEN -> ctx.said(action.parameters["name"])
                 "navigate" -> ctx.said(action.parameters["place"])
                 "play_music" -> PlayIntent.asked(ctx.userText)
                 else -> false
@@ -399,7 +395,7 @@ class AutomationProposeTool(
         val d = draft(args, ctx) ?: return ctx.result(
             this,
             ResultStatus.REJECTED,
-            args.string("trigger")?.let { misplaced(args, it) } ?: "That automation is missing something: a name, or what its trigger or one of its actions needs, such as an app, a saved layout, " +
+            args.string("trigger")?.let { misplaced(args, it) } ?: "That automation is missing something: a name, or what its trigger or one of its actions needs, such as an app, " +
                     "a place, a time, or a reading and a level in a unit of its own.",
         )
         if (d.same) return ctx.result(this, ResultStatus.EMPTY, "The automation is like that already.")
@@ -517,7 +513,7 @@ class AutomationProposeTool(
             "became_parked", "started_driving", "car_connected", "car_disconnected", "time_of_day", "signal_crossed", "signal_on", "signal_off",
         )
         val ACTIONS = listOf(
-            ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN, "play_music", "pause_music", "navigate",
+            ScreenEditorActionExecutor.OPEN_APP, "play_music", "pause_music", "navigate",
         )
     }
 }

@@ -515,7 +515,7 @@ private fun YourCars(
                 if (row.unnamed) Note(stringResource(R.string.picture_unnamed))
                 CarLockSwitches(container, row.key, connected = row.connected)
                 if (heardLast) CornerCheckRow(container, touchHint(projection, overWireless))
-                // A safe start leaves saved layouts alone, so it can't remove a car's either.
+                // A safe start leaves saved windows alone, so it can't remove a car's either.
                 if (!container.safeStart) ForgetCar(container, row, projection.takeIf { heardLast }) {
                     open = null
                     version++

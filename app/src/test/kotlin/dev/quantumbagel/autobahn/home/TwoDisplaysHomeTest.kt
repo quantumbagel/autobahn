@@ -68,7 +68,7 @@ class TwoDisplaysHomeTest {
     @Test
     fun connectingAndDisconnectingLeavesThePhoneAsItWas() = runTest {
         val f = home()
-        f.send(EditIntent.SaveAs("Work"), EditIntent.SetDock(DockPosition.END))
+        f.send(EditIntent.SetDock(DockPosition.END))
         runCurrent()
         val phone = f.state
 
@@ -78,7 +78,6 @@ class TwoDisplaysHomeTest {
         assertEquals(phone.document.rail, f.onCar.document!!.rail)
         f.sendOnCar(
             EditIntent.ChooseContent(p1, PaneContent.Tile("vehicle")), EditIntent.SetDock(DockPosition.START),
-            EditIntent.SaveAs("Drive"),
         )
         runCurrent()
         val car = f.onCar.document!!
@@ -86,7 +85,6 @@ class TwoDisplaysHomeTest {
         f.disconnectCar()
         runCurrent()
         assertEquals(phone.document, f.state.document)
-        assertEquals("saved layouts are for both", listOf("Work", "Drive"), f.state.namedScreens)
         assertNull(f.onCar.document)
 
         // Its Undo is its own too: the phone's goes back before the new edge, not to anything the car did.
@@ -148,15 +146,13 @@ class TwoDisplaysHomeTest {
             f.send(EditIntent.AddWindow, ShellIntent.CloseSheet)
             runCurrent()
         }
-        f.send(EditIntent.SaveAs("Desk"))
-        runCurrent()
         val desk = f.state.document!!
         f.connectCar()
-        f.sendOnCar(EditIntent.SwitchTo("Desk"))
+        f.sendOnCar(EditIntent.UseLayout(desk.layout))
         runCurrent()
         assertEquals("a usual car display starts with one it has room for", 3, f.onCar.document!!.layout.panes.size)
         assertEquals(NoticeKind.REJECTED_FIT, f.onCar.notice!!.kind)
-        assertEquals("A layout holds at most 4 windows on Wide car.", f.onCar.notice!!.detail)
+        assertEquals("A set holds at most 4 windows on Wide car.", f.onCar.notice!!.detail)
         assertEquals(desk, f.state.document)
 
         val large = DisplayProfile("Large car", 1920, 1080, 160)

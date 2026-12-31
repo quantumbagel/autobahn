@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
 import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
@@ -33,7 +32,6 @@ import kotlinx.coroutines.launch
  * - `open_app` (`package`, optional `label`): goes to the app as a tap on it does ([DashboardHost.going]) unless it is already on
  *   screen: to the set that has it, or into a window beside the others, also when the set is full. When [capability], the edit
  *   pipeline's own check, says that the app can't be shown (App windows is off), nothing is changed and its reason is the result.
- * - `switch_screen` (`name`): switches to a saved screen.
  *
  * **Never blocks the automation ticker on an outcome wait.** The host's [DashboardHost.outcomes] watcher is started on
  * the caller's dispatcher but detached from the call: what it decides at once (Autobahn's own tiles, failures reported
@@ -42,7 +40,7 @@ import kotlinx.coroutines.launch
  * Restore).
  *
  * Results: [ActionResult.Partial] when the edit was saved and the appearance of a pane it requested is not yet observed;
- * [ActionResult.Done] when the edit was saved and nothing is outstanding (a pane that appeared, a screen switch) or the app is already on screen;
+ * [ActionResult.Done] when the edit was saved and nothing is outstanding (a pane that appeared, another set) or the app is already on screen;
  * [ActionResult.Failed] when it was rejected or a pane failed to appear.
  *
  * The request id is the action's [ActionPosition.requestId] (`ruleId/sessionId#edge/index`): unique per action of a
@@ -61,16 +59,12 @@ class ScreenEditorActionExecutor(private val capability: CapabilityCheck, privat
                 val added = PaneContent.App(pkg, action.parameters["label"])
                 (capability.check(added) as? CapabilityVerdict.Unsupported)?.let { return ActionResult.Failed(it.reason) }
                 if (editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg }) {
-                    return ActionResult.Done("${shown(added)} is already on your layout.")
+                    return ActionResult.Done("${shown(added)} is already on screen.")
                 }
                 val going = checkNotNull(h.going(added)) { "it is not on screen" }
                 app = editor.live.openPanes.map { it.content }.filterIsInstance<PaneContent.App>().firstOrNull { it.packageName == pkg } ?: added
                 going.op
             }
-
-            SWITCH_SCREEN -> EditOp.SwitchTo(
-                action.parameters["name"] ?: return ActionResult.Failed("No layout was named.")
-            )
 
             else -> return ActionResult.Failed("That action isn't supported.")
         }
@@ -123,25 +117,11 @@ class ScreenEditorActionExecutor(private val capability: CapabilityCheck, privat
             }
         } ?: ActionCheck.Refused("Choose an app to open.")
 
-        SWITCH_SCREEN -> {
-            val name = action.parameters["name"]
-            // Before Home has opened its editor nothing can be said about its layouts.
-            val saved = runCatching { host().editor.namedScreens }.getOrNull()
-            when {
-                name.isNullOrBlank() -> ActionCheck.Refused("Choose a layout to switch to.")
-                saved != null && saved.none { ScreenNames.same(it, name) } ->
-                    ActionCheck.Refused("There's no saved layout called \"$name\".")
-
-                else -> ActionCheck.Fine
-            }
-        }
-
         else -> ActionCheck.Refused("That action isn't supported here.")
     }
 
     override fun describe(action: ActionSpec): String = when (action.command) {
         OPEN_APP -> "open ${action.parameters["label"] ?: action.parameters["package"] ?: "an app"} in a new window"
-        SWITCH_SCREEN -> action.parameters["name"]?.let { "switch to the saved layout \"$it\"" } ?: "switch layout"
         else -> super.describe(action)
     }
 
@@ -150,6 +130,5 @@ class ScreenEditorActionExecutor(private val capability: CapabilityCheck, privat
 
     companion object {
         const val OPEN_APP: String = "open_app"
-        const val SWITCH_SCREEN: String = "switch_screen"
     }
 }

@@ -7,7 +7,7 @@ package dev.quantumbagel.autobahn.prefs
  */
 enum class SettingsPage {
     SETUP, APP_WINDOWS,
-    DISPLAY, LAYOUTS,
+    DISPLAY,
     CAR_SCREEN, ASSISTANT,
     APPS, APP,
     AUTOMATIONS, AUTOMATION_EDITOR,
@@ -17,7 +17,6 @@ enum class SettingsPage {
     val parent: SettingsPage?
         get() = when (this) {
             APP_WINDOWS -> SETUP
-            LAYOUTS -> DISPLAY
             APP -> APPS
             AUTOMATION_EDITOR -> AUTOMATIONS
             PRIVACY, REPORT, LICENSES, DEVELOPER -> ABOUT

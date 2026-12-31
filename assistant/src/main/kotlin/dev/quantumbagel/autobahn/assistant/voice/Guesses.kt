@@ -29,7 +29,7 @@ internal object Guesses {
         var tail = 0
         while (tail < shorter - from && said[said.lastIndex - tail] == other[other.lastIndex - tail]) tail++
         if (from == 0 || from == said.size - tail || from == other.size - tail) return null
-        // "Save this as Weekend" makes a name, and one that is there already would be replaced.
+        // "Save this place as Work" makes a name, and one that is there already would be replaced.
         if (said[from - 1] in NEW_NAME) return null
         val differs = said.subList(from, said.size - tail).joinToString(" ")
         if (things.any { all -> all.any { differs in it } }) return null

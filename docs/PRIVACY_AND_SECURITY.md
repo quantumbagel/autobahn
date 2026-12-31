@@ -118,9 +118,9 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Screens: layout, edge, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | |
+| Screens: windows, sets, edge, theme, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | |
 | Whether App windows ran here and is to be kept on, and whether you put away the car's line on Home | Preferences `autobahn-prefs` | Three switches |
-| Per car: its current layout and Undo history | `screens/cars/<digest>/` | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car removes what this row and the next five keep about it |
+| Per car: its windows, sets and Undo history | `screens/cars/<digest>/` | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car removes what this row and the next five keep about it |
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it, under **Other wireless options** or with the car. Never exported, logged or shared |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared |
 | Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Forget this car** removes it. Never exported, logged or shared |
@@ -149,7 +149,7 @@ Autobahn writes outside app-private storage only when you save the certificate m
 When you set up a new phone from this one, Android can copy apps with their data from phone to phone. It may take these files of Autobahn
 ([the rules](../app/src/main/res/xml/data_extraction_rules.xml), pinned by `BackupRulesTest`):
 
-- `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
+- `files/screens/` and `autobahn-car-displays`: your windows, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
 - `files/places/places.json`: your saved places. One of them can be your home address
 - `display` and `map-app`: units, keeping the screen on, each app's text size and alerts, and your map app
 
@@ -178,7 +178,7 @@ Nothing goes to a provider until you turn the assistant on or test the connectio
 | Setting or permission | How you turn it on | What leaves the phone |
 | --- | --- | --- |
 | None (default) | Nothing to do | Nothing. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists |
-| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Web searches go to [the service that searches](#web-pages). Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages) |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Web searches go to [the service that searches](#web-pages). Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages) |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the provider, [sometimes a moment before you are done](#words-sent-early) |
 | Listening after a question | With the assistant on, only after you asked it something by voice | As for Android speech. The microphone opens once by itself for the answer to a question the assistant asked aloud, with Talk's sound and sign, while Talk is open on a screen. It closes after 8 s of silence. It never opens for anything else |
 | Timers and alarms | Nothing to turn on | How long or when, and what you called it, go to your phone's clock app. Autobahn keeps nothing of it |
@@ -300,7 +300,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 **The car's microphone.** While you speak, Autobahn keeps the request in memory, up to 30 seconds, and passes it to the recognizer through an in-memory pipe. No audio file is stored. If the on-device recognizer lacks your language, the installed recognition service gets the same
 audio; Settings → Assistant → Voice says at any time who hears you. A recognizer that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is refused, and it is released.
 
-**Names for the recognizer.** The phone's own on-device recognizer is told up to 50 names you may say: your open apps, saved layouts and saved places, and the apps in those layouts. An installed recognition service never gets them.
+**Names for the recognizer.** The phone's own on-device recognizer is told up to 50 names you may say: your open apps and saved places. An installed recognition service never gets them.
 
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops previous messages, including replies that might quote the removed data. None of this retracts what a provider already received. **Forget
 everything** also removes the assistant's own damaged preference files set aside for recovery.

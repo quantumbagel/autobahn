@@ -25,10 +25,6 @@ class IntentTranslator(private val newRequestId: () -> String) {
         is EditIntent.Fullscreen -> EditOp.Fullscreen(intent.pane)
         EditIntent.ExitFullscreen -> EditOp.ExitFullscreen
         EditIntent.Undo -> EditOp.Undo
-        is EditIntent.SaveAs -> EditOp.SaveAs(intent.name)
-        is EditIntent.SwitchTo -> EditOp.SwitchTo(intent.name)
-        is EditIntent.RenameScreen -> EditOp.RenameScreen(intent.from, intent.to)
-        is EditIntent.DeleteScreen -> EditOp.DeleteScreen(intent.name)
         EditIntent.Reset -> EditOp.Reset
         is EditIntent.SetTheme -> EditOp.SetTheme(intent.theme)
         is EditIntent.SetDock -> EditOp.SetDockPosition(intent.position)
@@ -42,10 +38,7 @@ class IntentTranslator(private val newRequestId: () -> String) {
      * the revision it was made on is judged on that one instead of [baseRevision].
      */
     fun request(intent: EditIntent, baseRevision: Long, source: EditSource = EditSource.TOUCH): EditRequest =
-        EditRequest(
-            newRequestId(), source, shownRevision(intent) ?: baseRevision, op(intent),
-            confirmed = intent is EditIntent.DeleteScreen && intent.confirmed,
-        )
+        EditRequest(newRequestId(), source, shownRevision(intent) ?: baseRevision, op(intent))
 
     private fun shownRevision(intent: EditIntent): Long? = when (intent) {
         is EditIntent.Arrange -> intent.shownRevision

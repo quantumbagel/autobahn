@@ -26,9 +26,9 @@ Other manufacturers' Android hasn't been tried either.
 | Install, first launch and App windows setup | | [Yes, the release build][einstall] | |
 | Update, restart, uninstall | Partly | [Yes, the release build][einstall] | |
 | Starting the companion | | [From a computer][ewin] | [With Shizuku][twin], already allowed |
-| Editing, saving and restoring layouts | Yes | [Yes][e24], before the present look | |
+| Arranging windows, and having them back | Yes | [Yes][e24], before the present look | |
 | Which files move to a new phone | Yes, the list. Android's own copying hasn't been tried | | |
-| Keeping a layout and its automations after a restart | Yes | [Yes][einstall] | |
+| Keeping sets and automations after a restart | Yes | [Yes][einstall] | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] |
 | Lines, sets, the edge, apps that sleep and wake | Partly, without the drawing | Clock, Files, Messaging, Calendar and stand-ins; tablet, phone and simulated car. Local recordings only | Lines, with Calculator and Amazon Music. Local recordings only |
 | Exit from the car display, and Back on its edge | | Simulated wide and compact car. Local recordings only | |
@@ -60,7 +60,7 @@ Other manufacturers' Android hasn't been tried either.
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice |
 
 Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, read-aloud from a banner, next-turn text, map links, music resume,
-Autobahn as the home app, secure apps in a window, opening a saved layout with the network off, and signing a release with the release key.
+Autobahn as the home app, secure apps in a window, and signing a release with the release key.
 
 ## Results worth knowing
 
@@ -78,7 +78,7 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   results, TalkBack, a tablet held upright, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
 - **Every settings page** was looked at on an upright phone on the emulator, on 31 December 2026: with nothing set up, and with the assistant, a certificate, a simulated car, an automation, and the reminders and the list there were then. Setup, Display,
   Assistant and Automations also in the largest letters, at night and, but for Automations, with the phone on its side. What Android has to allow can be refused for good from Setup, and the row then leads to App info. **Not looked at:** TalkBack, a phone narrower
-  than 411 dp, Layouts with a saved layout, and Apps while notifications are allowed.
+  than 411 dp, and Apps while notifications are allowed.
 - **Timers, alarms and reminders** were tried on the emulator (2026-12-31) with a stand-in for the AI service. Android's own clock app took a timer and an alarm, and a reminder at five landed in the calendar with its alert. From a simulated car, the clock app only took a timer while the unlocked phone showed Autobahn. We haven't tried other clock apps or a real model yet.
 - **Talk's size.** A few words cover 3 % of a wide car display and 17 % of an upright phone; a question 13 % and 21 %; a long message up to 64 % of a small car display.
 - **Private data on the phone.** No live model has been told that a result stays on the phone.

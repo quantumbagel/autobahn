@@ -12,14 +12,11 @@ object ScreenLimits {
     /** Split levels above the deepest pane. */
     const val MAX_DEPTH: Int = 3
 
-    const val MAX_NAMED_SCREENS: Int = 16
-
     /** Sets of windows on one display. */
     const val MAX_SETS: Int = 16
 
     /** Open apps in no set that are remembered. */
     const val MAX_RESTING: Int = 12
-    const val MAX_NAME_LENGTH: Int = 32
 
     const val MIN_TEXT_SCALE: Double = 1.0
     const val MAX_TEXT_SCALE: Double = 1.5
@@ -43,7 +40,7 @@ enum class ProblemCode {
     /** The rail's targets are below the touch-target size on a display. */
     RAIL_CROWDED,
 
-    /** A value out of range (theme, config, names). */
+    /** A value out of range (theme, config). */
     VALUE,
 }
 
@@ -58,38 +55,6 @@ data class ScreenProblem(
     val profile: String? = null,
 ) {
     val key: Triple<ProblemCode, PaneId?, String?> get() = Triple(code, pane, profile)
-}
-
-/** Names of named screens: trimmed, 1–[ScreenLimits.MAX_NAME_LENGTH] characters, no control characters. */
-object ScreenNames {
-    fun normalize(name: String): String? {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty() || trimmed.length > ScreenLimits.MAX_NAME_LENGTH) return null
-        if (trimmed.any { it.isISOControl() }) return null
-        return trimmed
-    }
-
-    fun same(a: String, b: String): Boolean = a.equals(b, ignoreCase = true)
-
-    /**
-     * A name for a layout nobody typed one for, from what its windows are called: "Maps and Music". Never one of [taken]:
-     * the next one is "Maps and Music 2". As many windows as fit in the length of a name are in it, in order.
-     *
-     * @param and joins the last two and [comma] those before, as formats with two places (`%1$s and %2$s`).
-     * @param fallback the name when no window has one.
-     */
-    fun automatic(windows: List<String>, taken: Collection<String>, and: String, comma: String, fallback: String): String {
-        val names = windows.map { it.filterNot(Char::isISOControl).trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-        fun joined(count: Int): String = names.take(count).let { few ->
-            if (few.size == 1) few.single() else and.format(few.dropLast(1).reduce { a, b -> comma.format(a, b) }, few.last())
-        }
-        val whole = (names.size downTo 1).map(::joined).firstOrNull { it.length <= ScreenLimits.MAX_NAME_LENGTH }
-            ?: names.firstOrNull() ?: fallback
-        return generateSequence(1) { it + 1 }.map { n ->
-            val number = if (n == 1) "" else " $n"
-            whole.take(ScreenLimits.MAX_NAME_LENGTH - number.length).trim() + number
-        }.first { name -> taken.none { same(it, name) } }
-    }
 }
 
 /**
@@ -108,7 +73,7 @@ object ScreenRules {
             add(
                 ScreenProblem(
                     ProblemCode.TOO_MANY_PANES,
-                    "A layout holds at most ${ScreenLimits.MAX_PANES} windows. This one has ${ids.size}."
+                    "A set holds at most ${ScreenLimits.MAX_PANES} windows. This one has ${ids.size}."
                 )
             )
         }
@@ -132,20 +97,12 @@ object ScreenRules {
             if (it !in ids) add(
                 ScreenProblem(
                     ProblemCode.STRUCTURE,
-                    "The full-screen window isn't in this layout."
+                    "The full-screen window isn't in this set."
                 )
             )
         }
         setProblems(doc)
         themeProblems(doc.theme)
-        doc.activeScreen?.let {
-            if (ScreenNames.normalize(it) != it) add(
-                ScreenProblem(
-                    ProblemCode.VALUE,
-                    "$it isn't a valid layout name."
-                )
-            )
-        }
     }
 
     private fun MutableList<ScreenProblem>.setProblems(doc: ScreenDocument) {

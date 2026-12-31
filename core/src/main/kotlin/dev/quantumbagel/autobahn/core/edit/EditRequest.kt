@@ -18,35 +18,18 @@ enum class EditSource { TOUCH, VOICE, AUTOMATION, SYSTEM }
  * One change to the screen, from any source. [baseRevision] is the live revision the caller computed the change
  * against; if the screen has moved on the request is rejected, never merged. [requestId] is chosen by the caller and
  * makes the request idempotent: a second submission returns the first result and never executes again.
- *
- * @param confirmed the person has confirmed this edit. Required (and only checked) for a [consequential] edit: without
- *   it the edit is rejected at [Stage.REQUEST] with a sentence that asks for confirmation, so an assistant or an
- *   automation cannot delete a saved screen by accident. Ignored by every other edit.
  */
 data class EditRequest(
     val requestId: String,
     val source: EditSource,
     val baseRevision: Long,
     val op: EditOp,
-    val confirmed: Boolean = false,
-) {
-    /**
-     * True when this edit cannot be undone and callers should ask the person first ([EditOp.consequential]). A UI or
-     * the assistant reads this before submitting, to decide whether to show a confirmation.
-     */
-    val consequential: Boolean get() = op.consequential
-}
+)
 
 /** What an edit does. Pane-moving operations act on the arrangement of the active display's size class. */
 sealed interface EditOp {
     /**
-     * True for an edit that [Undo][EditOp.Undo] cannot reverse (deleting a named screen). Such an edit needs
-     * [EditRequest.confirmed]. Everything else is undoable or restorable and is false.
-     */
-    val consequential: Boolean get() = false
-
-    /**
-     * True for an edit that brings a whole layout back (a saved one, an earlier one). An app in it that cannot
+     * True for an edit that brings whole windows back (another set, an earlier screen). An app in it that cannot
      * run here now, because it is not installed or App windows is off, keeps its window: the host says so there and
      * offers a way on. An edit that puts one app somewhere is refused instead, with the capability check's reason.
      */
@@ -124,30 +107,6 @@ sealed interface EditOp {
         val theme: ThemeRef? = null,
     ) : EditOp
 
-    /** Saves the live layout under [name]. */
-    data class SaveAs(val name: String) : EditOp
-
-    data class SwitchTo(val name: String) : EditOp {
-        override val keepsMissingApps: Boolean get() = true
-    }
-
-    /**
-     * Renames the saved screen [from] to [to] (names compare case-insensitively). Rejected when there is no [from], when
-     * [to] is not a valid name, or when another saved screen already has that name. If it is the active screen, the live
-     * screen follows the new name.
-     */
-    data class RenameScreen(val from: String, val to: String) : EditOp
-
-    /**
-     * Deletes the saved screen [name]. **Not undoable** (Undo steps through the live screen's revisions, not through the
-     * set of saved names), so it is [consequential] and needs [EditRequest.confirmed]. If [name] is the active screen,
-     * the live layout stays exactly as it is and is simply no longer associated with a saved name
-     * (`activeScreen` becomes null); it can be saved again under any name.
-     */
-    data class DeleteScreen(val name: String) : EditOp {
-        override val consequential: Boolean get() = true
-    }
-
     /** The default screen, rail and theme. */
     data object Reset : EditOp
 
@@ -164,7 +123,7 @@ sealed interface EditOp {
 
 /** The pipeline's stages, in the order they run. */
 enum class Stage {
-    /** The request does not apply to this screen (unknown pane, unknown name, nothing to undo). */
+    /** The request does not apply to this screen (unknown pane, nothing to undo). */
     REQUEST,
     CAPABILITY,
 
@@ -191,7 +150,7 @@ sealed interface EditResult {
     /**
      * The screen is now [revision]. [affectedPanes] are the panes whose content must now
      * appear; [ScreenEditor.outcome] resolves once the host has reported them. [step]: one Undo takes it back. Going to
-     * another set and naming a layout are no steps.
+     * another set is no step.
      */
     data class Committed(
         override val requestId: String,

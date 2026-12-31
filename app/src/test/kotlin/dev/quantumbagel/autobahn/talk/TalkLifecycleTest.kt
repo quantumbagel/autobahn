@@ -17,6 +17,8 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.stateWord
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
 import dev.quantumbagel.autobahn.ui.toRead
@@ -183,11 +185,12 @@ class TalkLifecycleTest {
     @Test
     fun aRecognizerIsToldTheChosenLanguageAndTheNamesThatAreHere() = runTest {
         val r = rig()
-        r.home.send(EditIntent.SaveAs("Weekend"))
+        r.home.appWindowsOn = true
+        r.home.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App("com.example.music", "Music")))
         r.step()
         r.listening(TalkSurfaceKind.PHONE)
         assertNull("the phone's, unless one is chosen", r.runtime.speechPreferences().language)
-        assertTrue(r.runtime.speechPreferences().names.toString(), "Weekend" in r.runtime.speechPreferences().names)
+        assertTrue(r.runtime.speechPreferences().names.toString(), "Music" in r.runtime.speechPreferences().names)
         r.runtime.onSettingsIntent(SettingsIntent.Open(SettingsPage.VOICE))
         r.step()
         r.runtime.onSettingsIntent(SettingsIntent.SetSpeechLanguage("xx-XX"))

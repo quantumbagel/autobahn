@@ -76,8 +76,10 @@ code and in what is stored either: while App windows is off, one that is asked f
   somebody went isn't kept, 2026-12-31: a place is saved when they say so.
 - **One look, 2026-12-31.** One theme and one text size for the phone and every car. Automatic follows the phone's day and night, and in a car the car's night signal. The accent is one green, icons grow with the text, and Android's bars are hidden on
   Home, where a swipe brings them back. The edge goes left or right by choice, and along the bottom only by itself, on an upright display. Settings have one page for all of that, and no picture of it: the page shows it.
-- Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car opens as it was left; an automation can switch its layout when it connects. Keep missing apps in saved layouts and offer a
-  repair; don't silently change the layout.
+- Phone and car each own their sets, edge position, Undo and open pages. A car opens as it was left. Keep missing apps in their sets and offer a
+  repair; don't silently change a set.
+- **No saved layouts, 2026-12-31.** Sets already keep your apps side by side, so you don't have to learn a second idea for the same thing. Your sets stay as they are, and names from before are ignored. An automation that
+  switched to a saved layout stays in the list, says that it can't do that anymore, and changes nothing.
 - **An app asked for by voice, or opened to show something, gets a window it can be used in,** else a set of its own. A tap still puts it beside the others.
 - **One yes for notifications, 2026-12-31.** It covers which app has a message, calls on the car display, the next turn, reading and answering by the assistant, and seeing and controlling what plays. Android gives all of it with
   one access, and five switches over one access were hard to tell apart. The sentence above the button names all five, wherever it is asked for, and says that passengers see and hear it and what goes to the AI service.
@@ -154,7 +156,7 @@ simulation or parked.
 - Rules are local, deterministic, previewable and approved before execution. The person approves each rule. Asking the
   assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it.
 - **Three simple conditions, no formulas, 2026-12-31.** Only while parked or driving, only at some times or on some days, only if a reading is above or below a level; all of them count. The assistant, the editor, the stored rule and
-  what is approved say them the same way. A rule can open an app, switch layout, play, pause or navigate, and runs at most once a minute. A state, time or reading nobody knows never lets one run.
+  what is approved say them the same way. A rule can open an app, play, pause or navigate, and runs at most once a minute. A state, time or reading nobody knows never lets one run.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
 - `open_app` requires an available window. Without one it fails with the reason and changes nothing. It goes where a tap on
@@ -262,7 +264,7 @@ simulation or parked.
   labeled button.
 - **The position is looked up on request and never kept,** except in a place the person saves. No background location and no history.
 - **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
-- **No recorded or named series of steps.** Saved layouts, automations and the ways through apps that it learns by itself do that already.
+- **No recorded or named series of steps.** Sets, automations and the ways through apps that it learns by itself do that already.
 - **Of the phone, only its volume, 2026-12-31.** No flashlight, brightness or Do Not Disturb: the phone is away in the car, and "only calls" keeps messages quiet there.
 - **The descriptions of the tools stay as long as they are, 2026-12-31.** Cutting them by a twentieth, or leaving empty parts out of their schemas, made two models worse at tasks they did before. Only a tool less makes a request smaller.
 
@@ -301,7 +303,7 @@ clock over what's on the car's display.
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
   out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never let
   credentials, app grants, choices of when to ask or what the AI service gets, car permissions, recordings or automation approvals move to another phone.
-- **No backup and no shared layouts, 2026-12-31.** A layout, a place or a rule is made again in a minute. Android's own copy to a new phone carries layouts, places and
+- **No backup, 2026-12-31.** A set, a place or a rule is made again in a minute. Android's own copy to a new phone carries sets, places and
   display settings, and nothing goes to a cloud. A file that also holds something that must stay, such as the assistant's settings or the automations with their approval, stays whole.
 - **One report, and the person shares it, 2026-12-31.** It is a text they read whole and can change, with what a list of tried cars and phones needs. So it names the phone's model and the car's make, model, year and head
   unit without a switch for that, because without them it helps nobody. It never holds names, messages, places, addresses, keys, a car's id or Bluetooth addresses, and a test holds that. Nothing is sent by itself.

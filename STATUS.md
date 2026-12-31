@@ -19,7 +19,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 
 | You can say | Automated | Tried for real | Not seen yet |
 | --- | --- | --- | --- |
-| **Apps and windows.** "Open Maps", "Put Music next to Maps", "Go to the last set" | Yes | Tablet, by voice, once or twice each: an app beside another, the last set, what's open. Closing everything asked first, and a "no thanks" was heard | Closing everything with a yes. Saved layouts by voice |
+| **Apps and windows.** "Open Maps", "Put Music next to Maps", "Go to the last set" | Yes | Tablet, by voice, once or twice each: an app beside another, the last set, what's open. Closing everything asked first, and a "no thanks" was heard | Closing everything with a yes |
 | **Inside an app.** "Open a series and play season 2, episode 2" | Yes | Tablet: one media app, 7 of the last 8, after 5.5 to 7.2 s. A page in Chrome, 4 of 4. A named playlist, 2 of 4. [Emulator](docs/evidence/assistant/emulator-api37-20261230-google/README.md), YouTube and Chrome: a named video mostly after 5 to 10 s, "the second one", a search, a page | Other apps. An app that ended in a set that isn't on the screen |
 | **Games** and apps that draw their own buttons | Yes | Only with a drawn game on a computer: three live models did 7 to 9 of 9 | Any real game. Whether taps land where the picture shows them |
 | **Music.** "Play some jazz", "Next song", "What's playing?" | Yes | Tablet: pause and play with Amazon Music. Resuming it, 2 of 3 | Playing a song by its name in a real app. Other players |
@@ -54,7 +54,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | Install, first start, App windows setup | | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md), from a computer | With Shizuku, already allowed | A phone |
 | Update and restart: everything is still there | Partly | [Yes, the release build](docs/evidence/app/emulator-api37-20261231-release/README.md) | | A phone |
 | Apps in windows, sets, lines | Partly | Yes | Amazon Music, Moonfin, Google Maps, Clock, Calculator | Many other apps ([list](docs/COMPATIBILITY.md)) |
-| Layouts | Yes | Yes, before the present look | | |
+| Windows and sets come back after a restart | Yes | Yes, before the present look | | |
 | Moving to a new phone | The list of files | | | Android copying them |
 | Car picture, touch, sound, knob | Yes, except the knob | Simulated car | Simulated car, 1080p at 30 and 60 fps | **A real car**, over a cable or wireless |
 | A car that is allowed while the phone is locked | The rules | Yes, real PIN, on 17 | | A phone. Android 13 to 16. [Apps stop there](#known-defects-and-gaps) |
@@ -91,7 +91,6 @@ Android 13 to 16 have run on emulators only: installing, two apps side by side, 
 - `S12`: the first tap was not forwarded in 1 of 8 runs. `R_EnduranceTest` (wide) once counted 15 of 30 taps, then passed
   twice alone. Neither is explained.
 - After the first "Stop navigation" on the tablet, Talk went on listening for 33 s, once. Cause unknown.
-- Opening a saved layout with the network off hasn't been tested. What was on the screen came back after a restart without one.
 
 ## Acceptance tests
 
@@ -105,7 +104,7 @@ hardcode the examples. On an emulator the release build did what the first two a
 | Real windows | Parked: Clock beside Amazon Music; switch focus, resize, swap, return Home. Both apps are real, keep their state and get the right keyboard input |
 | Combined task | "Put Clock next to Amazon Music and search for Twenty One Pilots without playing anything." Placement and results are right; playback stays paused |
 | Conversation | "Why do leaves turn red?" "Find two botanical gardens in Columbus, Ohio, open Saturday." "Which closes later?" "Put that one beside my trip." Sources, date, selection and placement are right; repeat with a tap changing the selection |
-| Personalization | "Make the trip smaller. Save this as Weekend." The same by touch; survives an offline reboot, another display size, Undo and a missing app |
+| Personalization | "Make the trip smaller." The same by touch; survives an offline reboot, another display size, Undo and a missing app |
 | Automation | "Open Moonfin whenever I park." It is on at once, the answer says what it does, and "undo that" takes it back. Across Drive, a stop at a light, a sensor gap, Park and repeated Park, it fires once |
 | Recovery | Interrupt the assistant, revoke a permission, kill a provider, unplug during startup, deliver a late result. No stuck microphone, wrong window, repeated action or dead edge |
 | Endurance | 100 rounds of open, resize, swap, close and restore, compact and wide. Track leaks, memory, frame pacing and failures |

@@ -63,6 +63,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.TestTiles
@@ -181,7 +182,6 @@ class BenchmarkRunner(
     /** The state [effects] compares with. */
     private class Before(r: AssistantRig) {
         val screen = r.editor.live
-        val saved = r.editor.namedScreenLayouts
         val rules = r.engine.rules()
         val memories = r.memory.view()
         val settings = r.own.settings.toMap()
@@ -297,13 +297,8 @@ class BenchmarkRunner(
     /** What changed outside the conversation since the task was set up, whoever changed it. */
     private fun effects(s: State): Set<Effect> = buildSet {
         val r = s.rig
-        // Saving a layout also makes it the active one, which is no change to look at.
-        fun look(d: ScreenDocument) = d.copy(revision = 0, activeScreen = null)
+        fun look(d: ScreenDocument) = d.copy(revision = 0)
         if (look(r.editor.live) != look(s.before.screen)) add(Effect.LAYOUT)
-        val saved = r.editor.namedScreenLayouts
-        if (saved.any { now -> s.before.saved.none { it == now } }) add(Effect.SAVE)
-        // A layout with a new name is the old one, not one that is gone.
-        if (saved.size < s.before.saved.size) add(Effect.DELETE)
         val rules = r.engine.rules()
         if (rules.any { it !in s.before.rules }) add(Effect.RULE)
         if (s.before.rules.any { old -> rules.none { it.id == old.id } }) add(Effect.DELETE)
@@ -392,22 +387,15 @@ class BenchmarkRunner(
             "uninstall" -> r.apps.uninstall(line.rest)
             "windows-off" -> r.apps.installed().forEach { r.apps.install(it.copy(runsInWindow = false)) }
             "profile" -> r.profile = if (line.rest == "compact") DisplayProfiles.COMPACT else DisplayProfiles.WIDE_CAR
-            "saved" -> {
+            // Another set with these, before the one on screen.
+            "another-set" -> {
                 val e = r.editor
                 applyDrive(s)
-                val home = e.live.layout
-                val name = words[0]
-                val doc = Screens.row(words.drop(1), r.apps)
-                e.submit(
-                    EditRequest(
-                        "setup-$name-1",
-                        EditSource.TOUCH,
-                        e.live.revision,
-                        EditOp.ReplaceScreen(doc.layout)
-                    )
-                )
-                e.submit(EditRequest("setup-$name-2", EditSource.TOUCH, e.live.revision, EditOp.SaveAs(name)))
-                e.submit(EditRequest("setup-$name-3", EditSource.TOUCH, e.live.revision, EditOp.ReplaceScreen(home)))
+                fun edit(op: EditOp) = e.submit(EditRequest("setup-set-${e.live.revision}", EditSource.TOUCH, e.live.revision, op))
+                val contents = Screens.row(words, r.apps).layout.panes.map { it.content }
+                edit(EditOp.NewSet(contents.first()))
+                contents.drop(1).forEach { edit(EditOp.AddPane(it, beside = e.live.layout.ids.last())) }
+                edit(EditOp.VisitSet(e.live.lastSet!!.id))
             }
 
             "rule" -> {
@@ -674,8 +662,6 @@ class BenchmarkRunner(
                 if (it.size > 1 && it.max() - it.min() < it.max() / 50) null else fail(it)
             }
 
-            "named" -> if (r.editor.namedScreens.any { it == w[1] }) null else fail(r.editor.namedScreens)
-            "active-screen" -> if (r.editor.live.activeScreen == w[1]) null else fail(r.editor.live.activeScreen)
             "fullscreen" -> {
                 val fs = r.editor.live.fullscreen?.let { id -> panes.first { it.id == id }.content }
                     ?.let { DashboardHost.descriptor(it) } ?: "none"

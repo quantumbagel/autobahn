@@ -129,7 +129,6 @@ fun SettingsScreen(
                                 license = name
                                 onOpen(SettingsPage.LICENSE)
                             },
-                            onHome = onExit,
                             onTalk = onTalk,
                         )
                     }
@@ -145,7 +144,6 @@ internal object SettingsLabels {
     fun title(page: SettingsPage): Int = when (page) {
         SettingsPage.SETUP -> R.string.settings_setup
         SettingsPage.DISPLAY -> R.string.settings_page_display
-        SettingsPage.LAYOUTS -> R.string.dashboard_layouts
         SettingsPage.APPS -> R.string.settings_page_apps
         SettingsPage.APP_WINDOWS -> R.string.settings_app_windows
         SettingsPage.APP -> R.string.app_title
@@ -311,7 +309,6 @@ private fun PageFor(
     onApp: (String) -> Unit,
     license: String?,
     onLicense: (String) -> Unit,
-    onHome: () -> Unit,
     onTalk: ((String) -> Unit)?,
 ) {
     val onIntent: (HomeIntent) -> Unit = { container.controller.onIntent(it) }
@@ -325,8 +322,7 @@ private fun PageFor(
             AppWindowsRow(container, onOpen)
         }
 
-        SettingsPage.DISPLAY -> scrolling { DisplayPage(ui, container, onOpen, onIntent) }
-        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, onHome, onIntent) }
+        SettingsPage.DISPLAY -> scrolling { DisplayPage(ui, container, onIntent) }
 
         SettingsPage.APPS -> AppsPage(container, title, onApp, onBack)
         SettingsPage.APP ->
@@ -358,7 +354,7 @@ private fun PageFor(
 
         SettingsPage.AUTOMATIONS -> scrolling { AutomationsPage(container) { onOpen(SettingsPage.AUTOMATION_EDITOR) } }
         SettingsPage.AUTOMATION_EDITOR -> scrolling {
-            AutomationEditorPage(container, ui.namedScreens) { onOpen(SettingsPage.AUTOMATIONS) }
+            AutomationEditorPage(container) { onOpen(SettingsPage.AUTOMATIONS) }
         }
 
         SettingsPage.DEVELOPER -> scrolling {

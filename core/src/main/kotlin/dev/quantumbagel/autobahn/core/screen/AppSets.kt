@@ -59,30 +59,9 @@ internal fun ScreenDocument.freshId(): PaneId = freeId(openPanes.map { it.id } +
 
 private fun freeId(taken: Collection<PaneId>): PaneId = generateSequence(1) { it + 1 }.map { PaneId("p$it") }.first { it !in taken }
 
-/** [other], a layout from elsewhere, with the ids its apps have here. Nothing in it changes that doesn't have to. */
-internal fun ScreenDocument.adopted(other: ScreenLayout): ScreenLayout {
-    val open = openPanes
-    val names = LinkedHashMap<PaneId, PaneId>()
-    for (pane in other.panes) if (pane.content != PaneContent.Empty) {
-        open.firstOrNull { it.content.sameThingAs(pane.content) }?.let { names[pane.id] = it.id }
-    }
-    for (pane in other.panes) if (pane.id !in names) {
-        val clash = pane.id in names.values || open.any { it.id == pane.id && !it.content.sameThingAs(pane.content) }
-        names[pane.id] = if (clash) freeId(open.map { it.id } + names.values + other.ids) else pane.id
-    }
-    if (names.all { it.key == it.value }) return other
-    fun rename(node: LayoutNode): LayoutNode = when (node) {
-        is LayoutNode.Leaf -> node.copy(pane = names.getValue(node.pane))
-        is LayoutNode.Split -> node.copy(children = node.children.map(::rename))
-    }
-    return other.copy(
-        panes = other.panes.map { it.copy(id = names.getValue(it.id)) },
-    ).mapArrangements(::rename)
-}
-
 /** This document with [layout] on screen as set [id], whatever was there. */
 private fun ScreenDocument.showing(set: AppSet, others: List<AppSet>, at: Int, previous: Int?): ScreenDocument = copy(
-    layout = set.layout, fullscreen = null, activeScreen = null,
+    layout = set.layout, fullscreen = null,
     sets = sets.copy(
         current = set.id, at = at.coerceIn(0, others.size), others = others, ground = set.ground,
         previous = previous?.takeIf { id -> others.any { it.id == id } } ?: others.firstOrNull()?.id,
@@ -109,7 +88,7 @@ private fun ScreenDocument.keeping(all: List<AppSet>): ScreenDocument? {
     val first = all.firstOrNull { it.id == sets.current } ?: all.firstOrNull { it.id == sets.previous } ?: all.firstOrNull() ?: return null
     val stays = first.id == sets.current
     return copy(
-        layout = first.layout, fullscreen = fullscreen?.takeIf { stays && it in first.layout.ids }, activeScreen = activeScreen.takeIf { stays },
+        layout = first.layout, fullscreen = fullscreen?.takeIf { stays && it in first.layout.ids },
         sets = sets.copy(
             current = first.id, at = all.indexOf(first), others = all - first,
             previous = sets.previous?.takeIf { p -> p != first.id && all.any { it.id == p } }, ground = first.ground,

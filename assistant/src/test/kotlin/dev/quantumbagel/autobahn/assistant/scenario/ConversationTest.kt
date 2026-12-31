@@ -32,9 +32,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.sha
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
-import dev.quantumbagel.autobahn.core.edit.EditOp
-import dev.quantumbagel.autobahn.core.edit.EditRequest
-import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
@@ -329,7 +326,6 @@ class ConversationTest {
     @Test
     fun aNameTheRecognizerGotWrongIsTakenFromItsOtherGuessWhereThatFitsOneThing() = runTest {
         val r = rig(savedPlaces = listOf(SavedPlace("Kowalczyk's, Main Street", listOf("work"))))
-        r.editor.submit(EditRequest("save", EditSource.TOUCH, r.editor.live.revision, EditOp.SaveAs("Weekend")))
         val heard = ArrayList<String>()
         r.session.addTranscriptListener { heard += it }
         suspend fun hear(vararg guesses: String): String {
@@ -345,14 +341,13 @@ class ConversationTest {
         assertEquals("open Waymark Maps", hear("open way mark naps", "open way marked maps", "open Waymark Maps"))
         assertEquals("Put Notely next to Tunes.", hear("Put notably next to Tunes.", "Put Notely next to Tunes."))
         assertEquals("take me to Kowalczyk's", hear("take me to cobble checks", "take me to Kowalczyk's"))
-        assertEquals("switch to weekend please", hear("switch to weak end please", "switch to weekend please"))
 
         val first = "the first choice stays"
         assertEquals("$first: it fits", "open Tunes", hear("open Tunes", "open Notely"))
         assertEquals("$first: nothing fits", "open the pod bay", hear("open the pod bay", "open the pot bay"))
         assertEquals("$first: two things would fit", "open tomes", hear("open tomes", "open Tunes", "open Notely"))
         assertEquals("$first: no name follows", "notably cold today", hear("notably cold today", "Notely cold today"))
-        assertEquals("$first: a new name", "save this as weak end", hear("save this as weak end", "save this as Weekend"))
+        assertEquals("$first: a new name", "save this place as tomes", hear("save this place as tomes", "save this place as Tunes"))
         assertEquals("$first: more than the name differs", "open tomes and pause", hear("open tomes and pause", "close Tunes and pause"))
     }
 

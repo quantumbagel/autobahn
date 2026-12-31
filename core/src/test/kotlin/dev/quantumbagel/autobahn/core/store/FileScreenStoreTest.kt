@@ -13,7 +13,10 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.id
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.ScreenCodec
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
+import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.tile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertArrayEquals
@@ -56,11 +59,10 @@ class FileScreenStoreTest {
     }
 
     @Test
-    fun theScreenUndoAndNamedScreensSurviveProcessDeath() {
+    fun theScreenAndUndoSurviveProcessDeath() {
         val first = editor(open())
         first.run(EditOp.SetTheme(ThemeRef(textScale = 1.3)))
         first.run(EditOp.AddPane(tile("vehicle")))
-        first.run(EditOp.SaveAs("Weekend"))
         val before = first.live
 
         // Drop every in-memory object; only the directory remains.
@@ -69,12 +71,32 @@ class FileScreenStoreTest {
         val second = editor(reopened)
         assertEquals(before, second.live)
         assertTrue(second.undoAvailable)
-        assertEquals(listOf("Weekend"), second.namedScreens)
-        second.run(EditOp.Undo)
         second.run(EditOp.Undo)
 
         assertEquals(1.3, second.live.theme.textScale, 0.0)
         assertEquals(2, second.live.layout.panes.size)
+    }
+
+    /** Until 31 December 2026 a file could also hold layouts under names, and say which of them was on screen. */
+    @Test
+    fun aFileWithSavedLayoutsOpensWithItsSetsAndWithoutTheNames() {
+        val e = editor(open())
+        e.run(EditOp.NewSet(tile("media")))
+        e.run(EditOp.AddPane(tile("vehicle"), beside = e.live.layout.ids.single()))
+        val written = String(Files.readAllBytes(main()))
+        val layout = ScreenCodec.json.encodeToString(ScreenLayout.serializer(), e.live.layout)
+        val old = written.replaceFirst("{", "{\"named\":[{\"name\":\"Weekend\",\"layout\":$layout}],")
+            .replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"activeScreen\":\"Weekend\"")
+        Files.write(main(), old.toByteArray())
+
+        val store = open()
+        assertEquals(LoadReport.Loaded, store.loadReport)
+        val again = editor(store)
+        assertEquals(e.live, again.live)
+        assertEquals(2, again.live.allSets.size)
+        assertTrue(again.run(EditOp.Undo) is EditResult.Committed)
+        assertFalse("Weekend" in String(Files.readAllBytes(main())))
+        assertEquals(again.live, editor(open()).live)
     }
 
     @Test
@@ -113,7 +135,7 @@ class FileScreenStoreTest {
         val newer = "{\"storeFormat\":9,\"history\":[]}"
         Files.write(main(), newer.toByteArray())
         val report = open().loadReport as LoadReport.Recovered
-        assertEquals("Your saved layouts are from a newer version of the app", report.problem)
+        assertEquals("Your saved windows are from a newer version of the app", report.problem)
         assertEquals(newer, String(Files.readAllBytes(report.keptAs!!)))
     }
 
@@ -123,7 +145,7 @@ class FileScreenStoreTest {
         val text = String(Files.readAllBytes(main())).replace("\"schemaVersion\":1", "\"schemaVersion\":4")
         Files.write(main(), text.toByteArray())
         val report = open().loadReport as LoadReport.Recovered
-        assertEquals("Your saved layouts are from a newer version of the app", report.problem)
+        assertEquals("Your saved windows are from a newer version of the app", report.problem)
     }
 
     @Test

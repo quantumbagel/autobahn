@@ -102,7 +102,6 @@ enum class ConditionChoice(@param:StringRes val title: Int, @param:DrawableRes v
 /** What an automation can do, as the editor offers it. */
 enum class ActionChoice(val command: String, @param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
     OPEN_APP(ScreenEditorActionExecutor.OPEN_APP, R.string.do_open_app, R.drawable.ic_apps),
-    SWITCH_LAYOUT(ScreenEditorActionExecutor.SWITCH_SCREEN, R.string.do_switch_layout, R.drawable.ic_layout),
     PLAY(AutomationActions.PLAY_MUSIC, R.string.do_play, R.drawable.ic_play),
     PAUSE(AutomationActions.PAUSE_MUSIC, R.string.do_pause, R.drawable.ic_pause),
     NAVIGATE(AutomationActions.NAVIGATE, R.string.do_navigate, R.drawable.ic_navigation),
@@ -142,7 +141,6 @@ object AutomationChoices {
     val templates: List<RuleTemplate> = listOf(
         template(R.string.template_park_app, TriggerChoice.PARKED, ActionChoice.OPEN_APP),
         template(R.string.template_connect_music, TriggerChoice.CONNECTED, ActionChoice.PLAY),
-        template(R.string.template_drive_layout, TriggerChoice.DRIVING, ActionChoice.SWITCH_LAYOUT),
         template(
             R.string.template_weekday_navigate, TriggerChoice.TIME, ActionChoice.NAVIGATE,
             Trigger.TimeOfDay(7 * 60 + 30, listOf(1, 2, 3, 4, 5)),

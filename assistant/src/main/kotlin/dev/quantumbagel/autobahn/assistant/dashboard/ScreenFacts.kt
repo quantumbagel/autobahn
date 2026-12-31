@@ -7,8 +7,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// The screen in the words of the interface (window, set, layout, edge), for the context of a request and for `windows_describe`. The names
-// of apps, layouts and displays are outside text, so whoever sends this puts it into a data envelope. What isn't so is left out.
+// The screen in the words of the interface (window, set, edge), for the context of a request and for `windows_describe`. The names
+// of apps and displays are outside text, so whoever sends this puts it into a data envelope. What isn't so is left out.
 
 /** A window on screen. */
 fun PaneView.facts(): Map<String, JsonElement> = mapOf(
@@ -45,8 +45,6 @@ fun DashboardHost.context(): JsonObject = view().let { v ->
         put("shape", JsonPrimitive(v.shape.name.lowercase()))
         put("focused", toJson(v.focused?.value))
         if (v.fullscreen != null) put("full_screen", JsonPrimitive(v.fullscreen.value))
-        put("layout", toJson(v.activeScreen))
-        put("saved_layouts", toJson(v.namedScreens))
         put("windows", toJson(v.panes.filter { it.content != PaneContent.Empty }.map { it.facts() }))
         putAll(v.setFacts())
     })

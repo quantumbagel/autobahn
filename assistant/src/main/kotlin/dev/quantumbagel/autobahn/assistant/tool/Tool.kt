@@ -123,10 +123,6 @@ enum class ConsequenceKind {
     /** Letting the assistant use an app from now on, asked where it is first needed. */
     ALLOW_APP,
     APPROVE_AUTOMATION,
-    DELETE_NAMED_SCREEN,
-
-    /** Saving under the name of a saved layout, which loses the old one. */
-    REPLACE_NAMED_SCREEN,
 
     /** Closing every window and set, and going back to a new install's edge and theme. */
     RESET_LAYOUT,

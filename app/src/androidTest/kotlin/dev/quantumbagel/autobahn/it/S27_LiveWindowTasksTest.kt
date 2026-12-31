@@ -86,7 +86,7 @@ class S27_LiveWindowTasksTest {
             override suspend fun respond(request: ModelRequest, sink: ModelSink) {
                 check(++rounds <= 30 && hosting.on() && c.car.state.value.phase == CarLinkPhase.NONE)
                 val screen = request.context.getValue("screen").jsonObject
-                val clean = JsonObject(screen - setOf("saved_layouts", "layout", "sets", "put_away"))
+                val clean = JsonObject(screen - setOf("sets", "put_away"))
                 check(screen.getValue("windows").jsonArray.all {
                     val content = it.jsonObject.getValue("shows").jsonPrimitive.content
                     content.removePrefix("app:") in labels
@@ -203,7 +203,6 @@ class S27_LiveWindowTasksTest {
             check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
             val original = onEditor { editor.live }
-            val named = onEditor { editor.namedScreenLayouts }
             report("checkpoint", original.revision)
             val scope = CoroutineScope(SupervisorJob() + c.controller.editorDispatcher)
             val session = onEditor { session(scope) }
@@ -236,7 +235,7 @@ class S27_LiveWindowTasksTest {
                     session.close()
                     scope.cancel()
                     if (!editor.live.sameContentAs(original)) edit(EditOp.RestoreRevision(original.revision))
-                    check(editor.live.sameContentAs(original) && editor.namedScreenLayouts == named)
+                    check(editor.live.sameContentAs(original))
                 }
                 Device.await("original screen restored") { Device.home.document?.sameContentAs(original) == true }
                 report("restored", true)

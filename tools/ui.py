@@ -458,18 +458,6 @@ def layout(j):
         raise RuntimeError("The line did not move right")
     j.step("sizes", HOME, "Even")
     j.step("even", "Even", HOME)
-    j.step("apps", "Apps", SETS)
-    j.step("settings", "Autobahn", SETTINGS, record=False)
-    j.step("display", "Display", "Theme", record=False)
-    # Layouts are at the end of the page.
-    x, _ = j.point("Theme")
-    h = j.info["size"][1]
-    j.step("down", (x, round(h * 0.85)), "Layouts", hold=300, end=(x, round(h * 0.1)), record=False)
-    j.step("layouts", "Layouts", "Save what's on screen")
-    j.step("name", "Save what's on screen", "Save")
-    j.step("save", "Save", "Files, Clock")
-    j.step("choose", "Files, Clock", "Open as a set")
-    j.step("open", "Open as a set", HOME)
 
 
 def car(j):

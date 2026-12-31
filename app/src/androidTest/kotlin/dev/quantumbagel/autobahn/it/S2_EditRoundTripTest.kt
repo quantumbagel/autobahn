@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.it
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.it.Device.observe
@@ -18,7 +17,7 @@ import java.io.File
 private val ScreenLayout.hasClock: Boolean get() = panes.any { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
 
 /**
- * Scenario 2, by touch: open a window from Apps, Undo, open it again, resize by dragging a line, save as a named layout;
+ * Scenario 2, by touch: open a window from Apps, Undo, open it again, resize by dragging a line;
  * then the activity is closed and launched again. [S2b_RestoredAfterForceStopTest] checks the same after the process was
  * force-stopped.
  */
@@ -28,7 +27,7 @@ class S2_EditRoundTripTest {
     private val name = "S2"
 
     @Test
-    fun t1_openUndoResizeSaveAsAndRelaunch() {
+    fun t1_openUndoResizeAndRelaunch() {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
@@ -61,35 +60,14 @@ class S2_EditRoundTripTest {
         assertEquals("the same windows", sizes.keys, resized.keys)
         assertNotEquals(sizes, resized)
 
-        // Save as "Trip" in Settings, Display, Layouts, typing the name.
-        Device.openSettings()
-        Device.openSettingsPage(activity, R.string.settings_page_display)
-        Device.awaitNode(Device.string(R.string.display_theme))
-        Device.scrollToAndTap(activity, Device.string(R.string.dashboard_layouts))
-        Device.awaitNode(Device.string(R.string.layouts_save))
-        Device.screenshot("s2-layouts", activity)
-        Device.scrollToAndTap(activity, Device.string(R.string.layouts_save))
-        Device.awaitNode(Device.string(R.string.save_as_title))
-        Device.tapNode(Device.string(R.string.save_as_label))
-        Device.type("Trip")
-        // Wait for the IME/taskbar transition before using screen coordinates. During that transition
-        // the accessibility tree can temporarily omit Save, and the dialog moves up for the keyboard.
-        Device.awaitNode("Trip")
-        Device.ui.waitForIdle(300, 4_000)
-        val save = Device.awaitStill(Device.string(R.string.action_save))
-        Device.tap(save.exactCenterX(), save.exactCenterY())
-        Device.await("named screen Trip") { "Trip" in Device.home.namedScreens && Device.home.document!!.activeScreen == "Trip" }
         val saved = Device.home.document!!
-        observe(name, "named screens", Device.home.namedScreens)
         File(Device.instrumentation.targetContext.filesDir, "it-expected-layout.txt").writeText(saved.layout.toString())
 
-        // Close the activity and launch it again: the same layout and screen, from disk.
+        // Close the activity and launch it again: the same windows, from disk.
         scenario.close()
         val again = Device.launch()
         Device.await("Home ready again") { Device.home.ready && Device.home.document != null }
         assertEquals(saved.layout, Device.home.document!!.layout)
-        assertEquals("Trip", Device.home.document!!.activeScreen)
-        assertTrue("Trip" in Device.home.namedScreens)
         observe(name, "relaunched activity restored", true)
         again.close()
     }
@@ -97,24 +75,20 @@ class S2_EditRoundTripTest {
 
 /**
  * Run as its own instrumentation after `adb shell am force-stop dev.quantumbagel.autobahn` (Autobahn's own package: the
- * only one a run ever stops): a new process restores the layout and the named screen. Run it straight after S2, before
+ * only one a run ever stops): a new process restores the windows. Run it straight after S2, before
  * anything else changes the screens.
  */
 @RunWith(AndroidJUnit4::class)
 class S2b_RestoredAfterForceStopTest {
     @Test
-    fun theLayoutAndTheNamedScreenComeBackInANewProcess() {
+    fun theWindowsComeBackInANewProcess() {
         val expected = File(Device.instrumentation.targetContext.filesDir, "it-expected-layout.txt").readText()
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         val doc = Device.home.document!!
         observe("S2b", "process id", android.os.Process.myPid())
-        observe("S2b", "active screen", doc.activeScreen)
-        observe("S2b", "named screens", Device.home.namedScreens)
         observe("S2b", "connectivity (diagnostic)", Device.diag("dumpsys connectivity") { l -> l.firstOrNull { it.contains("Active default network") }?.trim() })
         assertEquals(expected, doc.layout.toString())
-        assertEquals("Trip", doc.activeScreen)
-        assertTrue("Trip" in Device.home.namedScreens)
         assertTrue("the window that was opened is there", doc.layout.hasClock)
         scenario.close()
     }

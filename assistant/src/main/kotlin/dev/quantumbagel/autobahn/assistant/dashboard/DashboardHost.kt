@@ -74,8 +74,6 @@ data class ScreenView(
     val panes: List<PaneView>,
     val focused: PaneId?,
     val fullscreen: PaneId?,
-    val activeScreen: String?,
-    val namedScreens: List<String>,
     /**
      * The display's shape, which is what picks [arrangement] (a portrait phone is `PORTRAIT` however wide it is; the
      * 800 dp car and a portrait phone are both [SizeClass.COMPACT]). Defaults to what [sizeClass] alone implies.
@@ -236,7 +234,7 @@ class DashboardHost(
         return ScreenView(
             doc.revision, p.sizeClass, arrangement, panes,
             focus()?.takeIf { f -> panes.any { it.id == f } },
-            doc.fullscreen, doc.activeScreen, editor.namedScreens, p.shape,
+            doc.fullscreen, p.shape,
             sets = doc.allSets.mapIndexed { i, set ->
                 val apps = set.layout.panes.filter { it.content != PaneContent.Empty }.map(::open)
                 SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id)

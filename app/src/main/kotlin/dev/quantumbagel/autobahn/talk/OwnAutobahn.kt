@@ -174,7 +174,6 @@ internal class OwnAutobahn(
         val wanted = when (page) {
             OwnPage.SETUP -> SettingsPage.SETUP
             OwnPage.DISPLAY -> SettingsPage.DISPLAY
-            OwnPage.LAYOUTS -> SettingsPage.LAYOUTS
             OwnPage.APPS -> SettingsPage.APPS
             OwnPage.APP_WINDOWS -> SettingsPage.APP_WINDOWS
             OwnPage.CAR_DISPLAY -> SettingsPage.CAR_SCREEN

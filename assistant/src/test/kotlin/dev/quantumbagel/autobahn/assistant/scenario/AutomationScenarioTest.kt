@@ -226,7 +226,7 @@ class AutomationScenarioTest {
         r.park()
         val rule = AutomationRule(
             "on-park", "Moonfin on park", Trigger.BecameParked(),
-            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Main"))),
+            actions = listOf(ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to "com.example.moonfin", "label" to "Moonfin"))),
         ).let { it.approvedAs("user", 0) }
         r.engine = AutomationEngine(r.signals, r.monitor, r.ledger, r.executor, r.vehicleClock, listOf(rule)) {
             throw IOException("write failed: ENOSPC (No space left on device)")

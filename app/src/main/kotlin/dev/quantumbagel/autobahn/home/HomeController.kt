@@ -214,7 +214,7 @@ class HomeController(
             val opened = openStore()
             val editor = editorOn(opened.store, { profile }, ::fitProfiles)
             this@HomeController.editor = editor
-            screens = DisplayScreens(editor, opened.store, opened.cars, clock) { _, store, look ->
+            screens = DisplayScreens(editor, opened.cars, clock) { _, store, look ->
                 editorOn(store, ::carProfile, { listOf(carProfile()) }, look)
             }
             everywhere { it.copy(ready = true) }
@@ -302,7 +302,7 @@ class HomeController(
             // A set that has no room there could not be gone to.
             live.forDisplay { layout ->
                 fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
-            } ?: live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
+            } ?: live.copy(layout = defaults().layout, sets = SetShelf())
         }
         opening = to.display
         var failed: String? = null
@@ -314,7 +314,7 @@ class HomeController(
             if (e is IOException) screens.open(to.key, kept = false, first = first) else {
                 failed(e)
                 screens.open(to.key, kept = false) {
-                    phone.live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
+                    phone.live.copy(layout = defaults().layout, sets = SetShelf())
                 }
             }
         } finally {
@@ -332,7 +332,7 @@ class HomeController(
 
     /** What a display has when nothing is open on it: only what both share. */
     private fun shared(ui: HomeUiState) = HomeUiState(
-        profile = ui.profile, ready = ui.ready, savedScreens = ui.savedScreens,
+        profile = ui.profile, ready = ui.ready,
         appWindowsOn = ui.appWindowsOn,
         appsOnCar = ui.appsOnCar,
     )
@@ -480,13 +480,7 @@ class HomeController(
             is SurfaceIntent.RailTapped -> railTapped(editor, intent.item)
             is SurfaceIntent.PaneTapped -> paneTapped(editor, intent)
 
-            is EditIntent -> {
-                // The other display may have taken the name since the last frame.
-                if (intent is EditIntent.SaveAs && here.value.namedScreens.hasLayoutNamed(intent.name)) {
-                    return
-                }
-                edit(editor, intent, successKind(intent), subject(intent))
-            }
+            is EditIntent -> edit(editor, intent, successKind(intent))
         }
     }
 
@@ -513,22 +507,10 @@ class HomeController(
         is EditIntent.CloseApp, is EditIntent.TakeBack -> null
 
         is EditIntent.UseLayout -> NoticeKind.CHANGED.takeIf { intent.announce }
-        is EditIntent.RenameScreen -> NoticeKind.RENAMED
-        is EditIntent.DeleteScreen -> NoticeKind.DELETED
 
         EditIntent.Undo -> NoticeKind.UNDONE
-        is EditIntent.SaveAs -> NoticeKind.SAVED_AS
-        is EditIntent.SwitchTo -> NoticeKind.SWITCHED
         EditIntent.Reset -> NoticeKind.RESET
         is EditIntent.Fullscreen, EditIntent.ExitFullscreen, is EditIntent.SetTheme -> null
-    }
-
-    private fun subject(intent: EditIntent): String? = when (intent) {
-        is EditIntent.SaveAs -> intent.name.trim()
-        is EditIntent.SwitchTo -> intent.name.trim()
-        is EditIntent.RenameScreen -> intent.to.trim()
-        is EditIntent.DeleteScreen -> intent.name.trim()
-        else -> null
     }
 
     private fun home(editor: ScreenEditor, allowLauncher: Boolean) {
@@ -634,7 +616,6 @@ class HomeController(
         editor: ScreenEditor,
         intent: EditIntent,
         success: NoticeKind?,
-        subject: String? = null,
     ): EditResult {
         val car = carKeyOf(editor)
         val before = editor.live
@@ -659,7 +640,7 @@ class HomeController(
                 awaitAppPanes(editor, result.requestId, result.affectedPanes)
                 if (success != null) notice(
                     Notice(
-                        nextId(), success, subject, offerUndo = success.undoable && screens.undoAvailable(car),
+                        nextId(), success, offerUndo = success.undoable && screens.undoAvailable(car),
                         revision = editor.live.revision,
                     ),
                 )
@@ -775,7 +756,6 @@ class HomeController(
         val car = car
         follow(phone, AppDisplay.PHONE)
         follow(car?.editor, AppDisplay.CAR)
-        everywhere { it.copy(savedScreens = phone.namedScreenLayouts) }
         if (car != null) publish(carUi, car.editor)
         publish(phoneUi, phone)
         publishApps()

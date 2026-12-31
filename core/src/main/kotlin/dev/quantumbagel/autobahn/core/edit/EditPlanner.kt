@@ -5,15 +5,11 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
-import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
-import dev.quantumbagel.autobahn.core.screen.ScreenLimits
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.core.screen.adopted
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.arranged
 import dev.quantumbagel.autobahn.core.screen.bothWays
@@ -35,32 +31,11 @@ import dev.quantumbagel.autobahn.core.screen.withSet
 import dev.quantumbagel.autobahn.core.screen.without
 import dev.quantumbagel.autobahn.core.screen.withoutSet
 
-/** A change to the set of saved names that is not a layout edit. It is no step for Undo. */
-internal sealed interface NamedChange {
-    /** What the `activeScreen` of a document becomes. */
-    fun remap(active: String?): String?
-
-    data class Rename(val from: String, val to: String) : NamedChange {
-        override fun remap(active: String?): String? =
-            if (active != null && ScreenNames.same(active, from)) to else active
-    }
-
-    data class Delete(val name: String) : NamedChange {
-        override fun remap(active: String?): String? = active?.takeUnless { ScreenNames.same(it, name) }
-    }
-}
-
 /** A candidate document for an operation, or why the operation does not apply. */
 internal sealed interface Plan {
-    /**
-     * [named]: also saved under a name in the same transaction. [namedChange]: the
-     * operation renames or deletes a saved name; [document] is then the live screen as it will look afterwards.
-     * [noRoom]: what to say when [document] does not pass the fit stage, instead of the first problem's own words.
-     */
+    /** [noRoom]: what to say when [document] does not pass the fit stage, instead of the first problem's own words. */
     data class Ready(
         val document: ScreenDocument,
-        val named: NamedScreen? = null,
-        val namedChange: NamedChange? = null,
         val noRoom: String? = null,
         /** False when this only goes somewhere: Undo then takes back what was changed before it. */
         val step: Boolean = true,
@@ -87,9 +62,7 @@ internal class EditPlanner(
         op: EditOp,
         live: ScreenDocument,
         profile: DisplayProfile,
-        named: List<NamedScreen>,
         defaults: () -> ScreenDocument,
-        confirmed: Boolean = false,
         displays: List<DisplayProfile> = listOf(profile),
         fits: (ScreenDocument) -> Boolean = { true },
     ): Plan {
@@ -190,89 +163,17 @@ internal class EditPlanner(
                     layout = op.layout,
                     rail = op.rail ?: live.rail,
                     theme = op.theme ?: live.theme,
-                    activeScreen = null,
                     fullscreen = null,
                 ),
             )
-
-            is EditOp.SaveAs -> {
-                val name = ScreenNames.normalize(op.name)
-                when {
-                    name == null -> Plan.Refused("Use a name of 1 to ${ScreenLimits.MAX_NAME_LENGTH} characters.")
-                    named.none { ScreenNames.same(it.name, name) } && named.size >= ScreenLimits.MAX_NAMED_SCREENS ->
-                        Plan.Refused("You can save up to ${ScreenLimits.MAX_NAMED_SCREENS} layouts. Delete one first.")
-
-                    else -> Plan.Ready(
-                        live.copy(activeScreen = name),
-                        named = NamedScreen(name, layout)
-                    )
-                }
-            }
-
-            is EditOp.SwitchTo -> {
-                val screen = named.firstOrNull { ScreenNames.same(it.name, op.name) }
-                if (screen == null) {
-                    Plan.Refused(unknownName(op.name))
-                } else {
-                    // It opens as a set. What was on screen stays the set it is, also with changes nobody saved.
-                    val opened = live.adopted(screen.layout)
-                    val there = live.sets.others.firstOrNull { it.layout == opened }
-                    val doc = when {
-                        live.layout == opened -> live.copy(fullscreen = null)
-                        there != null -> live.visiting(there.id)!!
-                        else -> live.withSet(opened, ground = null, shown = true)
-                    }
-                    Plan.Ready(doc.copy(activeScreen = screen.name))
-                }
-            }
-
-            is EditOp.RenameScreen -> {
-                val existing = named.firstOrNull { ScreenNames.same(it.name, op.from) }
-                val to = ScreenNames.normalize(op.to)
-                when {
-                    existing == null -> Plan.Refused(unknownName(op.from))
-                    to == null -> Plan.Refused("Use a name of 1 to ${ScreenLimits.MAX_NAME_LENGTH} characters.")
-                    existing.name == to -> Plan.Refused("${existing.name} already has that name.")
-                    named.any { it !== existing && ScreenNames.same(it.name, to) } ->
-                        Plan.Refused("There's already a layout called $to. Choose another name.")
-
-                    else -> {
-                        val change = NamedChange.Rename(existing.name, to)
-                        Plan.Ready(
-                            live.copy(activeScreen = change.remap(live.activeScreen)),
-                            namedChange = change,
-                        )
-                    }
-                }
-            }
-
-            is EditOp.DeleteScreen -> {
-                val existing = named.firstOrNull { ScreenNames.same(it.name, op.name) }
-                when {
-                    existing == null -> Plan.Refused(unknownName(op.name))
-                    !confirmed -> Plan.Refused(
-                        "Deleting ${existing.name} can't be undone. Confirm to delete it.",
-                    )
-
-                    else -> {
-                        val change = NamedChange.Delete(existing.name)
-                        Plan.Ready(
-                            live.copy(activeScreen = change.remap(live.activeScreen)),
-                            namedChange = change,
-                        )
-                    }
-                }
-            }
 
             EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision))
             EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
         }
     }
 
-    private fun unknownName(name: String): String = "No layout called ${name.trim()}."
-
     private inline fun ifPane(live: ScreenDocument, pane: PaneId, then: () -> Plan): Plan =
-        if (live.layout.content(pane) == null) Plan.Refused("That window isn't in this layout.") else then()
+        if (live.layout.content(pane) == null) Plan.Refused("That window isn't in this set.") else then()
 
     private fun dock(
         op: EditOp.DockPane,
@@ -302,7 +203,7 @@ internal class EditPlanner(
         fits: (ScreenDocument) -> Boolean,
     ): Plan {
         val layout = live.layout
-        if (op.beside != null && layout.content(op.beside) == null) return Plan.Refused("That window isn't in this layout.")
+        if (op.beside != null && layout.content(op.beside) == null) return Plan.Refused("That window isn't in this set.")
         // An app is one app, whichever set it is in. Asked for by itself it is gone to; beside something here, it comes here too.
         val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
         val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }

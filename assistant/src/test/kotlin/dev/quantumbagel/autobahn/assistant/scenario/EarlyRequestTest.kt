@@ -22,6 +22,8 @@ import dev.quantumbagel.autobahn.assistant.voice.SameWords
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -143,7 +145,7 @@ class EarlyRequestTest {
         settle(1_000)
         s.opens()
         pause(s, "tell me about episode seven", 1_000)
-        s.editor.submit(EditRequest("save", EditSource.TOUCH, s.editor.live.revision, EditOp.SaveAs("Evening")))
+        s.editor.submit(EditRequest("save", EditSource.TOUCH, s.editor.live.revision, EditOp.SetTheme(ThemeRef(ThemeMode.NIGHT))))
         s.session.mic!!.onAudio(AudioEvent.SpeechEnded("tell me about episode seven"))
         settle(1_000)
         assertEquals("Seven.", s.session.lastOutcome!!.reply)

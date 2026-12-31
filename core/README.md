@@ -16,7 +16,7 @@ Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](sr
 | `geometry` | `LayoutSolver` turns a document and a `DisplayProfile` into rectangles in dp and px, and answers what is under a pixel. `FitValidator` says in words what doesn't fit. |
 | `arrange` | `Arranger`: how windows stand together, where a line can rest, where a new one goes. `SetPlans` turns that into edits. |
 | `edit` | `ScreenEditor`, the one edit path. `DisplayScreens` has one per display. `WindowRoom` makes room for a new window. |
-| `store` | `FileScreenStore`: saved revisions and layouts, atomic writes, recovery. |
+| `store` | `FileScreenStore`: saved revisions, atomic writes, recovery. |
 | `compat` | `CompatProfiles`: quirks per app as data, applied only by the solver. |
 | `pane` | `PaneRuntime`: the state of each window at run time. |
 | `tile` | Windows Autobahn draws itself. The app has one, the notice of a safe start. |
@@ -28,11 +28,11 @@ Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](sr
 Every change from touch, voice or automation is an `EditRequest(requestId, source, baseRevision, op)`. The stages run in this order,
 and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
 
-1. **REQUEST**: plan the op on the live document. Fails for an unknown window or name, or when there's nothing to undo. If the base revision
+1. **REQUEST**: plan the op on the live document. Fails for an unknown window, or when there's nothing to undo. If the base revision
    is stale, the failure is **REVISION** instead, since the caller was looking at another screen.
 2. **CAPABILITY**: every window the edit adds must pass `CapabilityCheck`, and tiles must be registered. The default,
    `OWN_CONTENT_ONLY`, refuses all apps; `:app` passes its own check, and `NoAllowAllGateInMainTest` reads every module's `src/main` and fails
-   if it finds one that allows everything. Edits that bring back a whole layout (`EditOp.keepsMissingApps`) keep the
+   if it finds one that allows everything. Edits that bring whole windows back (`EditOp.keepsMissingApps`) keep the
    windows of apps that can't run here now, and the host shows why.
 3. **FIT**: `ScreenRules` and `FitValidator` on every display in `fitProfiles`. Only problems the live screen doesn't already have
    reject the edit, so a screen that stopped fitting a smaller car can be repaired step by step.
@@ -46,10 +46,7 @@ and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
 history (50). A rejected request did nothing, so after a restart it is judged again.
 
 **Undo** writes a new revision with the head's undo target, up to **20** steps back. Undoing an Undo steps further back, it isn't Redo; use
-`RestoreRevision(previousRevision)` to reverse one. Going to another set, and renaming or deleting a saved layout, are no steps.
-
-**Saved layouts** hold windows; rail and theme belong to the display and the phone. Names compare case-insensitively. `DeleteScreen`
-**can't be undone**: it is `consequential` and refused without `EditRequest.confirmed`. Deleting the one on screen leaves the windows as they are.
+`RestoreRevision(previousRevision)` to reverse one. Going to another set is no step.
 
 **Following the screen.** Don't republish after an edit: collect `liveDocument`, a `StateFlow` that has every accepted edit once, whoever made
 it, after it is applied. Use the editor from one thread.
@@ -65,9 +62,8 @@ truly no room, the edit is refused with the display and the window to close.
 
 One editor for the phone and one per connected car, so connecting and disconnecting a car leaves the phone's layout as it was.
 
-- **Per display:** the sets, the saved layout it came from, the rail's edge, full screen, history and Undo.
-- **Shared, in the phone's store:** the saved layouts and the theme, which is changed by the phone's editor only.
-- **Names:** renaming or deleting a layout applies to all displays, including cars that aren't connected.
+- **Per display:** the sets, the rail's edge, full screen, history and Undo.
+- **Shared, in the phone's store:** the theme, which is changed by the phone's editor only.
 - **Files:** the phone has `screens.json`, and each car its own store under `cars/<digest>/`.
 
 ## Sets (`screen.AppSets`, `arrange.Arranger`)
@@ -105,7 +101,6 @@ counted. Input needs an `InputPermit.Granted`, issued only while interactive. At
 | Large display | no side under 600 dp, one of 960 dp or more | `DisplayProfile.isLarge` |
 | Depth of splits / sets / resting apps | 3 / 16 / 12 | `ScreenLimits` |
 | Same app package | once per set | `ScreenRules` |
-| Saved layouts / name length | 16 / 32 characters | `ScreenLimits` |
 | App window | at least 280 × 200 dp | `PaneMinimums.APP` |
 | Rail | 112 dp at a side, 72 dp along the top or bottom; targets 64 to 80 dp | `LayoutSolver`, `PaneMinimums.TOUCH_TARGET_DP` |
 | Undo steps / kept revisions | 20 / 50 | `StoreRules` |
@@ -114,10 +109,10 @@ counted. Input needs an `InputPermit.Granted`, issued only while interactive. At
 
 ## Storage
 
-`FileScreenStore.open(dir, clock, default)` keeps one `screens.json` (format 1) with the history and the saved layouts. A commit writes
+`FileScreenStore.open(dir, clock, default)` keeps one `screens.json` (format 1) with the history. A commit writes
 `screens.json.tmp`, forces it to disk, copies the old file to `screens.json.bak` and renames atomically. If the main file can't be read, it's moved to
-`screens.json.corrupt-<millis>`, never deleted, and the backup or the default is used; `loadReport` says so. Unknown fields are ignored, and a file
-from a newer schema is refused.
+`screens.json.corrupt-<millis>`, never deleted, and the backup or the default is used; `loadReport` says so. Unknown fields are ignored, such as the saved layouts of files
+from before 31 December 2026, and a file from a newer schema is refused.
 
 `DefaultScreens.empty()`, one empty window and an automatic rail, is what a new installation and Reset show.
 

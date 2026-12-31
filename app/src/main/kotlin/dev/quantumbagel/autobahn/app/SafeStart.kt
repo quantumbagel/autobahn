@@ -36,7 +36,7 @@ import dev.quantumbagel.autobahn.ui.PrimaryButton
 
 /**
  * Home after two failed starts in a row: one window that says what happened and how to go back. It is held in memory
- * only, so the saved layouts are neither read nor written.
+ * only, so the saved windows are neither read nor written.
  */
 object SafeStart {
     const val TILE_ID: String = "safe_start"
@@ -53,7 +53,7 @@ object SafeStart {
 
     /** What these pages change or show is left out of a safe start, so they explain that instead. */
     fun leavesOut(page: SettingsPage): Boolean = when (page) {
-        SettingsPage.SETUP, SettingsPage.LAYOUTS, SettingsPage.APP_WINDOWS, SettingsPage.ASSISTANT,
+        SettingsPage.SETUP, SettingsPage.APP_WINDOWS, SettingsPage.ASSISTANT,
         SettingsPage.AUTOMATIONS, SettingsPage.AUTOMATION_EDITOR -> true
 
         else -> false

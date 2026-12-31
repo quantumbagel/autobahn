@@ -32,7 +32,6 @@ internal object LocalCommands {
 
     /** What the words can refer to. */
     interface Here {
-        val screens: List<String>
         val places: List<SavedPlace>
 
         fun known(kind: RefKind, name: String): Boolean
@@ -70,14 +69,7 @@ internal object LocalCommands {
     /** Words for the window in use, or the one put away last. */
     private val POINTING = setOf("it", "this", "that", "this one", "that one", "this window", "that window", "the window", "what was there")
 
-    /** The saved layout called [name], if there is one. */
-    private fun switch(name: String, here: Here): Plan? =
-        here.screens.firstOrNull { same(it, name) }?.let { one("layout_open", "name" to it) }
-
-    private fun open(what: String, here: Here): Plan {
-        val content = one("window_place", "app" to what, names = listOf(RefKind.CONTENT to what))
-        return if (here.known(RefKind.CONTENT, what)) content else switch(what, here) ?: content
-    }
+    private fun open(what: String) = one("window_place", "app" to what, names = listOf(RefKind.CONTENT to what))
 
     private fun media(action: String, app: String?, here: Here): Plan? {
         if (app == null) return one("media_control", "action" to action)
@@ -90,7 +82,6 @@ internal object LocalCommands {
         val matches = SavedPlaces.match(where, here.places)
         // In the person's own words: the tool finds the place by them, and so knows who chose it.
         if (matches.size == 1) return one("navigate", "place" to where)
-        if (matches.isEmpty()) switch(where, here)?.let { return it }
         return Plan.Say(
             when {
                 here.places.isEmpty() -> "I can only go to a saved place now, and none is saved."
@@ -121,12 +112,6 @@ internal object LocalCommands {
         Rule(EVEN) { _, _ -> change("even") },
         Rule("put away (.+)|put (.+?) away") { (x, y), _ -> change("put_away", x.ifEmpty { y }) },
         Rule("bring back (.+)|bring (.+?) back") { (x, y), _ -> change("bring_back", x.ifEmpty { y }) },
-        Rule("(?:switch to|change to|go to|open|load|show|use) (?:the |my )?(?:layout|screen) (.+)") { (x), here ->
-            switch(x, here) ?: one("layout_open", "name" to x)
-        },
-        Rule("(?:switch to|change to|go to|open|load|show|use) (?:the |my )?(.+?) (?:layout|screen)") { (x), here ->
-            switch(x, here) ?: one("layout_open", "name" to x)
-        },
         Rule("(?:play|resume|unpause)(?: (?:the |my )?(?:music|song|playback|it))?") { _, here -> media("play", null, here) },
         Rule("(?:pause|(?:pause|stop) (?:the |my )?(?:music|song|playback|playing|it))") { _, here -> media("pause", null, here) },
         Rule("(?:next|skip)(?: (?:the |this )?(?:song|track|one|it))?") { _, here -> media("next", null, here) },
@@ -142,8 +127,8 @@ internal object LocalCommands {
         },
         Rule("close (.+)") { (x), _ -> one("window_close", "window" to x, names = listOf(RefKind.OPEN to x)) },
         Rule("$GO (.+)") { (x), here -> go(x, here) },
-        Rule("(?:switch|change) to (.+)") { (x), here -> open(x, here) },
-        Rule("(?:open|show|launch|start|add|bring up) (?:me )?(.+)") { (x), here -> open(x, here) },
+        Rule("(?:switch|change) to (.+)") { (x), _ -> open(x) },
+        Rule("(?:open|show|launch|start|add|bring up) (?:me )?(.+)") { (x), _ -> open(x) },
     )
 
     private val POLITE = Regex("^(?:(?:ok|okay|hey|please|can you|could you|would you|will you|i want to|i'd like to|now) )+|(?: (?:please|now|for me|thanks|thank you))+$")
@@ -219,18 +204,6 @@ internal object LocalCommands {
     private val VAGUE = Regex("play(?: .+)?|next|skip|previous")
 
     /** A question, a list, or a sentence that was going on. */
-    private val SCREEN = Regex("(?:switch to|open|show|load|use) (?:my |the )?(?:(?:layout|screen) (.+)|(.+) (?:layout|screen))")
-
-    /** Unlike outage parsing, don't act on a prefix or assume that an app name refers to a layout. */
-    fun exactScreen(text: String, screens: List<String>): Step? {
-        if (screens.isEmpty() || UNFINISHED.containsMatchIn(text)) return null
-        val match = SCREEN.matchEntire(plain(text).replace(POLITE, "").trim()) ?: return null
-        val name = match.groupValues[1].ifEmpty { match.groupValues[2] }
-        if (JOINED.containsMatchIn(name)) return null
-        val saved = screens.singleOrNull { same(it, name) } ?: return null
-        return Step("layout_open", obj("name" to saved))
-    }
-
     private val UNFINISHED = Regex("[?:;\u2026\"]|\\.\\.|[,\u2013\u2014-]\\s*$")
 
     /**

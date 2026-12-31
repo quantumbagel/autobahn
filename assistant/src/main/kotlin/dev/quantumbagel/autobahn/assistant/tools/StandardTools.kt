@@ -250,8 +250,6 @@ object StandardTools {
                 WindowCloseTool(host, log),
                 WindowAppTool(host, log),
                 SetsTool(host, log),
-                LayoutOpenTool(host, log),
-                LayoutManageTool(host, log),
                 AutobahnTool(host, log, ports.autobahn),
                 UndoTool(host, log, ports.media, ports.player) { tools.filterIsInstance<TakesBack>().associateBy { (it as Tool).name } },
             )

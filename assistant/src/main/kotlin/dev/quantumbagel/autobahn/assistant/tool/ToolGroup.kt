@@ -28,8 +28,6 @@ class ToolGroup(
 
         val WEB = ToolGroup("web", "read a web page, or open it in a browser window", results = setOf("web_page"))
 
-        val LAYOUTS = ToolGroup("layouts", "saved layouts: save what is on screen under a name, open, rename or delete one")
-
         val WINDOWS = ToolGroup("windows", "what is open and where; for the app in a window: go back in it, start it again after it failed")
 
         val AUTOBAHN = ToolGroup(

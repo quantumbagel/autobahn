@@ -82,7 +82,7 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
             add(
                 ScreenProblem(
                     ProblemCode.TOO_MANY_PANES,
-                    "A layout holds at most ${profile.maxWindows} windows on ${profile.name}.",
+                    "A set holds at most ${profile.maxWindows} windows on ${profile.name}.",
                     profile = profile.name,
                 ),
             )

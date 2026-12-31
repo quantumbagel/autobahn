@@ -179,7 +179,6 @@ data class ThemeRef(
  * gets a new number and edits computed against an older one are rejected, never merged. [schemaVersion] is the
  * document format; a newer one than this build knows is refused rather than half-read ([ScreenCodec]).
  *
- * @param activeScreen the named screen this one was last saved as or switched to, for display only.
  * @param fullscreen a pane shown alone in the content area; the others stay open but hidden.
  * @param sets the other sets of windows of this display, and what is open besides. [layout] is the set on screen.
  */
@@ -191,7 +190,6 @@ data class ScreenDocument(
     val layout: ScreenLayout,
     val rail: RailConfig = RailConfig(),
     val theme: ThemeRef = ThemeRef(),
-    val activeScreen: String? = null,
     val fullscreen: PaneId? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sets: SetShelf = SetShelf(),
 ) {
@@ -202,15 +200,3 @@ data class ScreenDocument(
         const val CURRENT_SCHEMA_VERSION: Int = 1
     }
 }
-
-/** A layout saved under a name ("Weekend"). Rail and theme are preferences of the device, not of a named screen. */
-@Serializable
-data class NamedScreen(val name: String, val layout: ScreenLayout)
-
-/**
- * The saved layout this screen came from, when what is on screen is no longer the same: "Weekend, changed". Null when it
- * is still the same, or came from none of [saved].
- */
-fun ScreenDocument.changedFrom(saved: List<NamedScreen>): NamedScreen? =
-    activeScreen?.let { name -> saved.firstOrNull { ScreenNames.same(it.name, name) } }
-        ?.takeIf { it.layout != layout }

@@ -3,10 +3,8 @@ package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.Parsed
-import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenCodec
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -63,15 +61,6 @@ class FileScreenStore private constructor(
         }
     }
 
-    override fun putNamed(named: List<NamedScreen>): Boolean = try {
-        val next = state.copy(named = named)
-        write(directory, next)
-        state = next
-        true
-    } catch (e: IOException) {
-        false
-    }
-
     companion object {
         const val MAIN: String = "screens.json"
         const val BACKUP: String = "screens.json.bak"
@@ -79,8 +68,8 @@ class FileScreenStore private constructor(
         const val CORRUPT_PREFIX: String = "screens.json.corrupt-"
 
         /** Why a store file was not used, as the start of a sentence the app finishes ("… Opened your last backup instead."). */
-        private const val DAMAGED: String = "Your saved layouts are damaged"
-        private const val NEWER: String = "Your saved layouts are from a newer version of the app"
+        private const val DAMAGED: String = "Your saved windows are damaged"
+        private const val NEWER: String = "Your saved windows are from a newer version of the app"
 
         private fun newerDocument(document: JsonElement): Boolean =
             ((document as? JsonObject)?.get("schemaVersion") as? JsonPrimitive)?.intOrNull
@@ -107,7 +96,7 @@ class FileScreenStore private constructor(
                 }
             }
             if (Files.exists(directory.resolve(BACKUP))) {
-                return recover(directory, clock, default, "Your saved layouts were missing", null)
+                return recover(directory, clock, default, "Your saved windows were missing", null)
             }
             val initial = StoreRules.initial(default(), clock)
             write(directory, initial)
@@ -133,7 +122,7 @@ class FileScreenStore private constructor(
             val text = try {
                 String(Files.readAllBytes(path), Charsets.UTF_8)
             } catch (e: IOException) {
-                return Parsed.Invalid("Your saved layouts couldn't be read")
+                return Parsed.Invalid("Your saved windows couldn't be read")
             }
             val file = try {
                 ScreenCodec.json.decodeFromString(StoreFile.serializer(), text)
@@ -161,7 +150,7 @@ class FileScreenStore private constructor(
             if (history.zipWithNext().any { (a, b) -> b.revision <= a.revision }) {
                 return Parsed.Invalid(DAMAGED)
             }
-            return Parsed.Ok(StoreState(history, file.named.map { NamedScreen(it.name, it.layout) }))
+            return Parsed.Ok(StoreState(history))
         }
 
         private fun write(directory: Path, state: StoreState) {
@@ -178,7 +167,6 @@ class FileScreenStore private constructor(
                         it.createdAtMillis
                     )
                 },
-                named = state.named.map { NamedFile(it.name, it.layout) },
             )
             val bytes = ScreenCodec.json.encodeToString(StoreFile.serializer(), file).toByteArray(Charsets.UTF_8)
             val temp = directory.resolve(TEMP)
@@ -217,11 +205,11 @@ class FileScreenStore private constructor(
     }
 }
 
+/** Files from before 31 December 2026 can also hold `named`, the saved layouts there were then. They are ignored. */
 @Serializable
 private data class StoreFile(
     val storeFormat: Int,
     val history: List<EntryFile>,
-    val named: List<NamedFile> = emptyList(),
 )
 
 @Serializable
@@ -234,6 +222,3 @@ private data class EntryFile(
     val undoSteps: Int = 0,
     val createdAtMillis: Long = 0,
 )
-
-@Serializable
-private data class NamedFile(val name: String, val layout: ScreenLayout)

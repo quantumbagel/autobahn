@@ -2,11 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
 
-    <!-- A saved layout named after its windows: "Maps and Music", "Maps, Music and Clock". -->
-    <string name="layout_name_and">%1$s and %2$s</string>
-    <string name="layout_name_comma">%1$s, %2$s</string>
-    <string name="layout_name_plain">My layout</string>
-
     <!-- A window whose app can not run here. -->
     <string name="window_not_installed">%1$s isn\'t installed</string>
     <string name="window_install">Install</string>

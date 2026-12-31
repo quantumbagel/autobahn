@@ -97,7 +97,7 @@ class S22_NotificationsPageAndSettingsTest {
     }
 
     @Test
-    fun theDisplayPageHasEverythingOnItselfAndOnlyItsLayoutsOnAnother() = onHome { activity ->
+    fun theDisplayPageHasEverythingOnItself() = onHome { activity ->
         Device.openSettings()
         Device.openSettingsPage(activity, R.string.settings_page_display)
         for (row in listOf(R.string.theme_high_contrast, R.string.size_largest, R.string.dock_end, R.string.units_title, R.string.keep_screen_title, R.string.mounted_home))
@@ -111,8 +111,6 @@ class S22_NotificationsPageAndSettingsTest {
         Device.scrollTo(activity, metric)
         Device.scrollToAndTap(activity, units)
         Device.await("closed again") { Device.node(metric) == null }
-        Device.scrollToAndTap(activity, Device.string(R.string.dashboard_layouts))
-        Device.awaitNode(Device.string(R.string.layouts_save))
     }
 
     @Test

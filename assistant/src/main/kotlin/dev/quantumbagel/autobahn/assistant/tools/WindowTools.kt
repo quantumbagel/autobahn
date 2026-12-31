@@ -134,8 +134,6 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         op: EditOp,
         extra: Map<String, JsonElement> = emptyMap(),
         said: Said = Said("The windows changed", outsideWords = false),
-        /** Only a tool the gate has already had confirmed by the person may say so. */
-        confirmed: Boolean = false,
         /** What belongs to it as well, each from the screen that the one before left; null: nothing to do. A refusal ends it there. */
         then: List<(ScreenDocument) -> EditOp?> = emptyList(),
         /** Another one than the call's own where one call makes several changes ([UndoTool]). */
@@ -151,7 +149,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         val before = replaced.layout.ids.toSet()
         // Not offered to a model, which has no screen in mind but the one it was just told of. What the phone understood by itself has.
         val base = args.long("base_revision") ?: replaced.revision
-        val first = when (val r = editor.submit(EditRequest(id, EditSource.VOICE, base, op, confirmed = confirmed))) {
+        val first = when (val r = editor.submit(EditRequest(id, EditSource.VOICE, base, op))) {
             is EditResult.Rejected -> return refused(ctx, r, extra)
             is EditResult.Committed -> r
         }
@@ -341,7 +339,7 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
     override val plain = PlainWords("I looked at the windows.", "looking at the windows", aside = true)
     override val laterStepsNeedIt = true
     override val description =
-        "What is open and where, for questions such as \"what do I have open?\", even if the context shows it: the windows on screen with their places, the sets, the apps put away, the saved layouts, the edge's side and the theme."
+        "What is open and where, for questions such as \"what do I have open?\", even if the context shows it: the windows on screen with their places, the sets, the apps put away, the edge's side and the theme."
     override val params = emptyList<Param>()
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf(
@@ -349,8 +347,7 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
         "full_screen", "unsaved_changes", "edge_side", "theme",
     )
 
-    /** A saved layout can be named after its apps. */
-    override val outsideFields = setOf("label", "sets", "put_away", "layout", "saved_layouts")
+    override val outsideFields = setOf("label", "sets", "put_away")
     override val latestOnly = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -372,8 +369,6 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
                 "size_class" to JsonPrimitive(v.sizeClass.name.lowercase()),
                 "shape" to JsonPrimitive(v.shape.name.lowercase()),
                 "full_screen" to toJson(v.fullscreen?.value),
-                "layout" to toJson(v.activeScreen),
-                "saved_layouts" to toJson(v.namedScreens),
                 "edge_side" to JsonPrimitive(
                     when (screen.rail.dockFor(v.shape)) {
                         DockPosition.START -> "left"

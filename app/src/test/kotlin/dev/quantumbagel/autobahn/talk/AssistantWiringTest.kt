@@ -52,10 +52,11 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.RailItem
-import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
+import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
@@ -158,6 +159,10 @@ class AssistantWiringTest {
         override fun decrypt(sealed: ByteArray) = sealed.copyOf()
         override fun destroyKey() = Unit
     }
+
+    private val openMusic = ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to MUSIC, "label" to "Music"))
+
+    private val HomeUiState.hasMusic: Boolean get() = document!!.openPanes.any { (it.content as? PaneContent.App)?.packageName == MUSIC }
 
     private class Setup(
         scope: TestScope,
@@ -486,11 +491,9 @@ class AssistantWiringTest {
         s.home.controller.start()
         s.host.start()
         runCurrent()
-        s.home.send(EditIntent.SaveAs("Weekend"))
-        runCurrent()
         val rule = AutomationRule(
             id = "park-only", name = "Park only", trigger = Trigger.BecameParked(),
-            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
+            actions = listOf(openMusic),
         )
         val engine = s.host.engine
         engine.propose(rule)
@@ -528,13 +531,11 @@ class AssistantWiringTest {
         s.home.controller.start()
         s.host.start()
         runCurrent()
-        s.home.send(EditIntent.SaveAs("Weekend"))
-        runCurrent()
         val engine = s.host.engine
         val rule = AutomationRule(
             id = "on-drive", name = "Park-only action", trigger = Trigger.SignalCrossed("speed", Trigger.Direction.ABOVE, 10.0),
             conditions = listOf(Condition.While(CarState.PARKED)),
-            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
+            actions = listOf(openMusic),
         )
         engine.propose(rule)
         engine.approve(rule.id, rule.fingerprint)
@@ -550,21 +551,13 @@ class AssistantWiringTest {
         s.home.controller.start()
         s.host.start()
         runCurrent()
-        // A saved screen to switch to, and a different one active.
-        s.home.send(
-            EditIntent.SaveAs("Weekend"),
-            EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty),
-            EditIntent.SaveAs("Work")
-        )
-        runCurrent()
-        val weekend = s.home.state.namedScreens
-        assertEquals(listOf("Weekend", "Work"), weekend)
+        s.home.appWindowsOn = true
 
         val rule = AutomationRule(
             id = "on-park",
-            name = "Weekend screen when I park",
+            name = "Music when I park",
             trigger = Trigger.BecameParked(),
-            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
+            actions = listOf(openMusic),
         )
         s.host.engine.propose(rule)
         s.host.refreshAutomations()
@@ -582,14 +575,38 @@ class AssistantWiringTest {
         s.editorScope.launch { player.runTo("parked-again"); player.advanceBy(2_000) }
         runCurrent()
 
-        assertEquals("Weekend", s.home.state.document!!.activeScreen)
+        assertTrue(s.home.state.hasMusic)
         val runs = player.outcomes
         assertEquals(1, runs.size)
         assertEquals(
-            RunStatus.EXECUTED,
+            "without Android nothing draws the app, and the run says so",
+            RunStatus.EXECUTED_REDUCED,
             (runs.single() as dev.quantumbagel.autobahn.vehicle.automation.RunOutcome.Finished).record.status
         )
         assertEquals(emptyList<String>(), s.platform.created)
+    }
+
+    /** Until 31 December 2026 a rule could switch to a saved layout. One that was kept is still listed, and changes nothing. */
+    @Test
+    fun aRuleThatSwitchedALayoutDoesNothingAndSaysSo() = runTest {
+        val old = AutomationRule(
+            id = "old", name = "Weekend when I park", trigger = Trigger.BecameParked(),
+            actions = listOf(ActionSpec("switch_screen", mapOf("name" to "Weekend"))),
+        )
+        RuleFile(temp.root.toPath().resolve("automations/rules.json")).save(listOf(old.approvedAs("user", 0)))
+        val s = Setup(this, temp.root.toPath())
+        s.home.controller.start()
+        s.host.start()
+        runCurrent()
+        val before = s.home.state.document
+        val player = TimelinePlayer(SyntheticDrives.DRIVE, s.home.vehicleClock, s.home.localMonitor, s.host.engine)
+        s.editorScope.launch { player.runTo("parked-again"); player.advanceBy(2_000) }
+        runCurrent()
+        assertEquals(RunStatus.FAILED, s.host.engine.explain("old")!!.lastRun!!.status)
+        assertEquals(before, s.home.state.document)
+        s.host.refreshAutomations()
+        runCurrent()
+        assertTrue(s.host.automations.value.rules.single().preview.problems.isNotEmpty())
     }
 
     /** A car's own layout opens a moment after it connects, and is put away a moment after it is gone. */
@@ -598,13 +615,10 @@ class AssistantWiringTest {
         val s = Setup(this, temp.root.toPath(), tickMs = 250)
         s.home.controller.start()
         s.host.start()
-        s.home.send(EditIntent.SaveAs("Drive"), EditIntent.SaveAs("Desk"), EditIntent.SaveAs("Phone"))
+        s.home.appWindowsOn = true
         runCurrent()
-        for ((id, trigger, name) in listOf(
-            Triple("come", Trigger.CarConnected, "Drive"), Triple("go", Trigger.CarDisconnected, "Desk"),
-        )) {
-            val switch = ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to name))
-            val rule = AutomationRule(id = id, name = id, trigger = trigger, actions = listOf(switch))
+        for ((id, trigger) in listOf("come" to Trigger.CarConnected, "go" to Trigger.CarDisconnected)) {
+            val rule = AutomationRule(id = id, name = id, trigger = trigger, actions = listOf(openMusic))
             s.host.engine.propose(rule)
             s.host.engine.approve(rule.id, rule.fingerprint)
         }
@@ -618,20 +632,21 @@ class AssistantWiringTest {
         s.car.value = CarStatus(CarLinkPhase.CONNECTED, opening = true)
         s.home.localMonitor.onLink(LinkEvent.LinkUp("car-1"))
         after(1_000)
-        assertEquals("it waits for the car's display", "Phone", s.home.state.document!!.activeScreen)
+        assertFalse("it waits for the car's display", s.home.state.hasMusic)
         s.home.connectCar()
         runCurrent()
         s.car.value = CarStatus(CarLinkPhase.CONNECTED, DisplayProfiles.WIDE_CAR)
         after(1_000)
-        assertEquals("Drive", s.home.onCar.document!!.activeScreen)
-        assertEquals("Phone", s.home.state.document!!.activeScreen)
+        assertTrue(s.home.onCar.hasMusic)
+        assertFalse(s.home.state.hasMusic)
+        val left = s.home.onCar.document
 
         s.home.localMonitor.onLink(LinkEvent.LinkDown("car-1"))
         s.home.localMonitor.onLink(LinkEvent.SurfaceReleased("car-1"))
         s.car.value = CarStatus()
         after(1_000)
-        assertEquals("the car's layout stays as it was left", "Drive", s.home.controller.carEditor!!.live.activeScreen)
-        assertEquals("Desk", s.home.state.document!!.activeScreen)
+        assertEquals("the car's windows stay as they were left", left, s.home.controller.carEditor!!.live)
+        assertTrue(s.home.state.hasMusic)
     }
 
     /**
@@ -646,15 +661,10 @@ class AssistantWiringTest {
         s.home.controller.start()
         s.host.start()
         runCurrent()
-        s.home.send(
-            EditIntent.SaveAs("Weekend"),
-            EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty),
-            EditIntent.SaveAs("Work")
-        )
-        runCurrent()
+        s.home.appWindowsOn = true
         val rule = AutomationRule(
-            id = "on-park", name = "Weekend when I park", trigger = Trigger.BecameParked(),
-            actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
+            id = "on-park", name = "Music when I park", trigger = Trigger.BecameParked(),
+            actions = listOf(openMusic),
         )
         s.host.engine.propose(rule)
         s.host.engine.approve(rule.id, rule.fingerprint)
@@ -670,16 +680,12 @@ class AssistantWiringTest {
         }
 
         drive()
-        assertEquals("nothing carried out on a simulated drive", "Work", s.home.state.document!!.activeScreen)
+        assertFalse("nothing carried out on a simulated drive", s.home.state.hasMusic)
         assertTrue(s.host.engine.explain("on-park")!!.lastRun == null)
 
         real = true
         drive()
-        assertEquals(
-            "with the developer's switch on, the same drive runs it",
-            "Weekend",
-            s.home.state.document!!.activeScreen
-        )
+        assertTrue("with the developer's switch on, the same drive runs it", s.home.state.hasMusic)
     }
 
     @Test
@@ -739,5 +745,9 @@ class AssistantWiringTest {
         rig.runtime.onSettingsIntent(SettingsIntent.ForgetAllMemory)
         rig.step()
         assertEquals("also in the file", emptyList<Any>(), rig.ways.load())
+    }
+
+    private companion object {
+        const val MUSIC = "com.example.music"
     }
 }

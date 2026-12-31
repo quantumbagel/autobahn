@@ -68,7 +68,7 @@ app is `:windows`' `AppPane`. The phone's window and the car's `Presentation` ca
 
 ## The edit path
 
-The phone and each car have their own current layout and `ScreenEditor`. `:core`'s `DisplayScreens` keeps what they share.
+The phone and each car have their own sets and `ScreenEditor`. `:core`'s `DisplayScreens` keeps what they share.
 If a display's collectors fail, or a car's layout can't be opened or kept, the failure is reported and the other display
 and the intent loop carry on (`launchKept`, `collectKept`).
 
@@ -78,7 +78,7 @@ Touch, voice and automations all change a screen the same way: they submit an `E
 1. **Request**: plan the operation on the live document. This fails for an unknown pane or when there's nothing to undo.
    If the base revision is stale, the failure is reported as a revision problem.
 2. **Capability**: every pane the edit adds must be supported and registered. App panes are accepted only
-   while App windows is available. A layout brought back whole (a switch, Undo) keeps the window of an app that
+   while App windows is available. A set brought back whole (going to it, Undo) keeps the window of an app that
    can't run here, and the window says why.
 3. **Fit**: the result must fit the display the layout is for, unless it already didn't.
 4. **Revision**: the request's base revision must equal the live revision. Edits are never merged.
@@ -86,8 +86,8 @@ Touch, voice and automations all change a screen the same way: they submit an `E
 6. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
    `PaneFailed`. A completed request id never executes twice.
 
-Undo (50 steps), Reset, named screens and delete (which needs confirmation) use the same path. The editor publishes
-the live and named screens as flows, once per accepted edit, and both the phone and the car follow them.
+Undo (50 steps) and Reset use the same path. The editor publishes the live screen as a flow, once per accepted edit, and
+both the phone and the car follow theirs.
 
 ## The car session
 

@@ -214,7 +214,7 @@ class AssistantSession(
      */
     var onTurn: (TurnOutcome) -> Unit = {}
 
-    /** Handle exact playback, undo, visible window and saved layout commands locally. */
+    /** Handle exact playback, undo and visible window commands locally. */
     var localFirst: Boolean = false
 
     private val replyTextListeners = Listeners<String>()
@@ -351,11 +351,10 @@ class AssistantSession(
         }
     }
 
-    /** What the person said, by the names of what is here: their apps, saved layouts and kept places ([Guesses]). */
+    /** What the person said, by the names of what is here: their apps and kept places ([Guesses]). */
     private suspend fun heard(guesses: List<String>): String {
         if (guesses.size < 2) return guesses.first()
         val names = apps?.installed().orEmpty().map { setOf(it.label) } +
-                dashboard?.editor?.namedScreens.orEmpty().map { setOf(it) } +
                 keptPlaces().map { setOf(it.name, it.name.substringBefore(',')) + it.also }
         return Guesses.pick(guesses, names)
     }
@@ -997,7 +996,6 @@ class AssistantSession(
     private suspend fun here(): LocalCommands.Here {
         val kept = keptPlaces()
         return object : LocalCommands.Here {
-            override val screens = dashboard?.view()?.namedScreens.orEmpty()
             override val places = kept
             override fun known(kind: RefKind, name: String) = resolver.resolve(kind, name) is Resolution.Ok
         }
@@ -1219,7 +1217,6 @@ class AssistantSession(
 
     private suspend fun exactStep(text: String, afterCutShort: Boolean): LocalCommands.Step? {
         fun LocalCommands.Step?.known() = this?.takeIf { registry[it.tool] != null }
-        LocalCommands.exactScreen(text, dashboard?.editor?.namedScreens.orEmpty()).known()?.let { return it }
         val around = LocalCommands.Around(
             chosen = selectionContext.selected != null || selectionContext.recentSets.isNotEmpty(),
             cutShort = afterCutShort,

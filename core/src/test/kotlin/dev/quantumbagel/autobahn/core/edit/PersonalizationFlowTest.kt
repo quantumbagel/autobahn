@@ -25,7 +25,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The Personalization acceptance row as a repeatable fixture: shrink the trip pane and save it as a named screen by
+ * The Personalization acceptance row as a repeatable fixture: shrink the trip pane by
  * voice, reproduce it by touch, restart offline, switch display sizes, Undo, and recover from an app that is missing.
  */
 class PersonalizationFlowTest {
@@ -56,11 +56,9 @@ class PersonalizationFlowTest {
     fun voiceAndTouchMakeTheSameScreenWhichSurvivesARestartAndBothDisplaySizes() {
         val voice = editor("voice")
         assertTrue(shrinkTrip(voice, EditSource.VOICE) is EditResult.Committed)
-        assertTrue(voice.run(EditOp.SaveAs("Weekend"), EditSource.VOICE) is EditResult.Committed)
 
         val touch = editor("touch")
         assertTrue(shrinkTrip(touch, EditSource.TOUCH) is EditResult.Committed)
-        assertTrue(touch.run(EditOp.SaveAs("Weekend"), EditSource.TOUCH) is EditResult.Committed)
         assertEquals(voice.live.layout, touch.live.layout)
 
         val trip = LayoutSolver().solve(voice.live, profile).pane(id("b"))!!.boundsDp.width
@@ -69,7 +67,6 @@ class PersonalizationFlowTest {
         // Restart with no network and no in-memory state.
         val restarted = editor("voice")
         assertEquals(voice.live, restarted.live)
-        assertEquals(listOf("Weekend"), restarted.namedScreens)
 
         // The compact car cannot fit three side by side at these sizes; the problems say which panes.
         profile = DisplayProfiles.COMPACT
@@ -79,21 +76,19 @@ class PersonalizationFlowTest {
             compactProblems.filter { it.code == ProblemCode.TOO_SMALL }.map { it.pane }.toSet()
         )
 
-        // Give compact displays their own arrangement and save the screen again.
+        // Give compact displays their own arrangement.
         assertTrue(
             restarted.run(
                 EditOp.ReplaceScreen(restarted.live.layout.copy(compact = column(leaf("a"), row(leaf("b"), leaf("c"))))),
                 EditSource.TOUCH
             ) is EditResult.Committed
         )
-        assertTrue(restarted.run(EditOp.SaveAs("Weekend"), EditSource.TOUCH) is EditResult.Committed)
         assertEquals(emptyList<Any>(), restarted.liveProblems())
         profile = DisplayProfiles.WIDE_CAR
         assertEquals(emptyList<Any>(), restarted.liveProblems())
         assertEquals(trip, LayoutSolver().solve(restarted.live, profile).pane(id("b"))!!.boundsDp.width, 0.01)
 
-        // Undo steps back through the save and the arrangement.
-        assertTrue(restarted.run(EditOp.Undo, EditSource.VOICE) is EditResult.Committed)
+        // Undo steps back through the arrangement.
         assertTrue(restarted.run(EditOp.Undo, EditSource.VOICE) is EditResult.Committed)
         assertNull(restarted.live.layout.compact)
     }

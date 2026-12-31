@@ -11,14 +11,12 @@ import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ScreenProblem
 import dev.quantumbagel.autobahn.core.screen.SetShelf
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.CommitResult
 import dev.quantumbagel.autobahn.core.store.HistoryEntry
-import dev.quantumbagel.autobahn.core.store.NamedRename
 import dev.quantumbagel.autobahn.core.store.Origin
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.store.StoreRules
@@ -34,10 +32,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The one path every screen change takes, whatever its source. Stages, in order:
  *
- * 1. **plan** the operation against the live document (unknown panes or names are rejected at [Stage.REQUEST], or at
+ * 1. **plan** the operation against the live document (unknown panes are rejected at [Stage.REQUEST], or at
  *    [Stage.REVISION] when the base revision is stale, since the caller was looking at another screen);
  * 2. **capability**: every content the edit introduces must be supported by [capability] (and tiles must exist), except
- *    an app in a layout that is brought back whole ([EditOp.keepsMissingApps]), which keeps its window;
+ *    an app in windows that are brought back whole ([EditOp.keepsMissingApps]), which keeps its window;
  * 3. **fit**: document rules and fit on every display in [fitProfiles]; only problems the live screen does not already
  *    have reject the edit, so a screen that stopped fitting (a smaller car) can still be repaired step by step;
  * 4. **revision**: the request's base revision must be the live revision;
@@ -81,9 +79,9 @@ class ScreenEditor(
 ) {
     /**
      * Set by [DisplayScreens], so that the other displays follow whoever submitted the edit: told of each edit carried out
-     * here, with the saved names as they were before it. Not of a replayed request.
+     * here. Not of a replayed request.
      */
-    internal var committed: ((op: EditOp, namesBefore: List<String>) -> Unit)? = null
+    internal var committed: (() -> Unit)? = null
     private val solver = LayoutSolver(compat)
     private val fit = FitValidator(registry, solver)
     private val planner = EditPlanner(solver, fit)
@@ -133,17 +131,12 @@ class ScreenEditor(
         var left = state.head.undoSteps
         repeat(steps) {
             val entry = target?.takeIf { left > 0 }?.let { state.entry(it) } ?: return null
-            doc = entry.document.withoutDanglingName().looked()
+            doc = entry.document.looked()
             target = entry.undoTarget
             left = minOf(left - 1, entry.undoSteps)
         }
         return doc
     }
-
-    val namedScreens: List<String> get() = state.named.map { it.name }
-
-    /** The saved screens with their layouts (every arrangement), in saved order: for export and previews. */
-    val namedScreenLayouts: List<dev.quantumbagel.autobahn.core.screen.NamedScreen> get() = state.named
 
     /**
      * Fit problems of the live screen (for "why does this look wrong" in the UI), on the target displays or on any other
@@ -163,10 +156,9 @@ class ScreenEditor(
             remember(completed, request.requestId, recorded)
             return recorded
         }
-        val names = namedScreens
         val result = execute(request)
         remember(completed, request.requestId, result)
-        if (result is EditResult.Committed) committed?.invoke(request.op, names)
+        if (result is EditResult.Committed) committed?.invoke()
         return result
     }
 
@@ -285,7 +277,7 @@ class ScreenEditor(
         }
         val before = live
         val stale = request.baseRevision != before.revision
-        val planned = when (val p = plan(request.op, before, request.confirmed)) {
+        val planned = when (val p = plan(request.op, before)) {
             is Planned.Refused -> return reject(
                 request,
                 if (stale) Stage.REVISION else Stage.REQUEST,
@@ -326,9 +318,6 @@ class ScreenEditor(
             val origin: Origin,
             val undoTarget: Long?,
             val undoSteps: Int,
-            val named: dev.quantumbagel.autobahn.core.screen.NamedScreen? = null,
-            /** Rename or delete of a saved name: no step for Undo. */
-            val namedChange: NamedChange? = null,
             /** Said instead of the first fit problem ([Plan.Ready.noRoom]). */
             val noRoom: String? = null,
             /** [EditResult.Committed.step]. */
@@ -338,16 +327,7 @@ class ScreenEditor(
         data class Refused(val reason: String) : Planned
     }
 
-    /** [this] with an `activeScreen` that names no saved screen cleared (a deleted or renamed name must not dangle). */
-    private fun ScreenDocument.withoutDanglingName(): ScreenDocument =
-        if (activeScreen != null && state.named.none {
-                ScreenNames.same(
-                    it.name,
-                    activeScreen
-                )
-            }) copy(activeScreen = null) else this
-
-    private fun plan(op: EditOp, live: ScreenDocument, confirmed: Boolean): Planned {
+    private fun plan(op: EditOp, live: ScreenDocument): Planned {
         val head = state.head
         val nextSteps = minOf(StoreRules.UNDO_DEPTH, head.undoSteps + 1)
         return when (op) {
@@ -355,7 +335,7 @@ class ScreenEditor(
                 val target = head.undoTarget?.takeIf { head.undoSteps > 0 }?.let { state.entry(it) }
                     ?: return Planned.Refused("Nothing to undo.")
                 Planned.Ready(
-                    target.document.withoutDanglingName().looked(),
+                    target.document.looked(),
                     Origin.UNDO,
                     target.undoTarget,
                     minOf(head.undoSteps - 1, target.undoSteps)
@@ -366,7 +346,7 @@ class ScreenEditor(
                 val doc = state.entry(op.revision)?.document ?: recentLive[op.revision]
                 ?: return Planned.Refused("That version is too old to restore.")
                 Planned.Ready(
-                    doc.withoutDanglingName().looked(),
+                    doc.looked(),
                     Origin.RESTORE,
                     head.revision,
                     nextSteps
@@ -374,21 +354,18 @@ class ScreenEditor(
             }
 
             else -> when (val p =
-                planner.plan(op, live, activeProfile(), state.named, defaults, confirmed, fitProfiles()) {
+                planner.plan(op, live, activeProfile(), defaults, fitProfiles()) {
                     keepsFitting(live, it)
                 }) {
                 is Plan.Refused -> Planned.Refused(p.reason)
                 is Plan.Ready -> Planned.Ready(
                     p.document,
                     Origin.EDIT,
-                    // Renaming or deleting a name is not a step Undo walks through: it keeps the head's undo chain.
-                    // Nor is going to another set.
-                    if (p.namedChange != null || !p.step) head.undoTarget else head.revision,
-                    if (p.namedChange != null || !p.step) head.undoSteps else nextSteps,
-                    p.named,
-                    namedChange = p.namedChange,
+                    // Going to another set is not a step Undo walks through: it keeps the head's undo chain.
+                    if (p.step) head.revision else head.undoTarget,
+                    if (p.step) nextSteps else head.undoSteps,
                     noRoom = p.noRoom,
-                    step = p.step && p.namedChange == null,
+                    step = p.step,
                 )
             }
         }
@@ -414,14 +391,7 @@ class ScreenEditor(
             planned.undoSteps,
             clock.nowMillis()
         )
-        val transaction = StoreTransaction(
-            state.head.revision,
-            entry,
-            planned.named,
-            renamed = (planned.namedChange as? NamedChange.Rename)?.let { NamedRename(it.from, it.to) },
-            deleted = (planned.namedChange as? NamedChange.Delete)?.name,
-        )
-        when (val r = store.commit(transaction)) {
+        when (val r = store.commit(StoreTransaction(state.head.revision, entry))) {
             is CommitResult.Conflict -> {
                 state = store.read()
                 publishScreen() // what the other writer left
@@ -458,23 +428,8 @@ class ScreenEditor(
         return result
     }
 
-    /**
-     * Something this screen shares with another display changed there: its look, or the saved layouts ([change] when one was
-     * renamed or deleted, which this screen follows without a step for Undo). What is on this screen stays.
-     */
-    internal fun follow(change: NamedChange? = null) {
-        state = store.read()
-        val head = state.head
-        val name = change?.remap(head.document.activeScreen)
-        if (change != null && name != head.document.activeScreen) {
-            val entry = HistoryEntry(
-                head.document.copy(activeScreen = name, revision = nextRevision()),
-                Origin.EDIT, EditSource.SYSTEM.name, null, head.undoTarget, head.undoSteps, clock.nowMillis(),
-            )
-            (store.commit(StoreTransaction(head.revision, entry)) as? CommitResult.Committed)?.let { state = it.state }
-        }
-        publishScreen()
-    }
+    /** The look this screen shares with another display may have changed there. What is on this screen stays. */
+    internal fun follow() = publishScreen()
 
     private fun nextRevision(): Long = state.head.revision + 1
 

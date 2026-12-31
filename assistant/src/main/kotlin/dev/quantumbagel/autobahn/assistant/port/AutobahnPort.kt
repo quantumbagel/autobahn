@@ -20,7 +20,6 @@ enum class OwnSetting(val says: String, vararg val values: String) {
 enum class OwnPage(val where: String, val also: String? = null) {
     SETUP("Settings, Setup", "ready for the car, what Android allows, assisted control, using apps for you, media access"),
     DISPLAY("Settings, Display", "appearance, dashboard"),
-    LAYOUTS("Settings, Display, Layouts"),
     APPS("Settings, Apps", "notifications, one app's alerts and text size, which apps the assistant may use"),
     APP_WINDOWS("Settings, Setup, App windows"),
     CAR_DISPLAY("Settings, Car"),
