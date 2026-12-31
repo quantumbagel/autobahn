@@ -164,4 +164,4 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
   the phone: without a window for the app it says so.
 - Android can accept the link without showing the right screen, or show it on another display. If an app withdraws its
   notification while it starts, open the app by hand.
-- One choice says how much a message shows. `BannerPolicy.withoutCode` takes login codes out of every text before it is shown or read aloud. Replying is a separate action each time.
+- One choice says how much a message shows. Replying is a separate action each time.

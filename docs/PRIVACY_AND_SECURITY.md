@@ -81,7 +81,7 @@ Settings → Apps and in Setup names all of them. You also have to allow **Autob
 - **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email, social updates, events, reminders, alarms and missed calls. An alert that does not say what kind it is stays out until you
   let it in on that app's page. Secret notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
 - **What is shown.** **How much a message shows** is one choice for the phone and the car display: **Only the app** (the default) with the type of alert, **Who wrote** adds the sender or title, **All of it** a bounded excerpt, also of messages Android marks
-  private. Passengers can see it. In place of a login code that Autobahn recognizes, it says "(code hidden)", on both displays and read aloud.
+  private. Passengers can see it. A login code in it is shown and read like everything else.
 - **What is kept.** Up to 40 current items in memory, until lock (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, for up to 200 notifications, the time
   of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps you muted is stored in private preferences.
 - **While the phone is locked** in a car session, a car you [allowed](#apps-in-the-car-while-your-phone-is-locked) goes on showing what you chose, so that text stays in memory, **passengers can read it**, and it can be answered there. Any other car shows
@@ -276,7 +276,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 
 - **What is read.** Only when you ask, and only what waits in your notifications then: conversations in your own profile that Android doesn't mark secret, from apps you haven't muted in Autobahn. No old messages, no message store, no call log. Notifications that Android 15
   and later hide because they hold a one-time code stay hidden.
-- **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.** In place of a login code it recognizes, it says "only on your phone".
+- **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.** That includes login codes.
 - **Where it goes.** With **Messages** on, what you asked for goes to your AI service, without login codes that Autobahn recognizes. With it off, the phone reads them to you itself. The same goes for **Calls and contacts**. Your own words go there in any case, also a message you
   dictate.
 - **What is kept.** Nothing of a message, a call or a contact is written to disk. Until the conversation with the assistant ends, what was read stays in memory. On disk is only what you call somebody ("Mom") with that contact's name and Android's key for it, and how often you

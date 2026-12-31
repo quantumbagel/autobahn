@@ -22,7 +22,9 @@ object LoginCodes {
      * text that is nothing but such a number is one too, as where the message before it announced it.
      */
     fun hide(text: String, around: String = text, alone: Boolean = false): String {
-        if (!mentions("$around\n$text") && !(alone && ALONE.matches(text.trim()))) return text
+        if (alone && ALONE.matches(text.trim())) return HIDDEN
+        // As code reads a message out: "Examplebank, in Texts, just now: 482913."
+        if (!mentions("$around\n$text")) return if (alone) text.replace(READ_OUT, HIDDEN) else text
         return text
             .replace(LINK) { "${it.groupValues[1]}/$MARK" }
             .replace(GIVEN) { m ->
@@ -54,7 +56,9 @@ object LoginCodes {
 
     // Letters of other scripts can stand right beside a code ("コードは123456です"), so only Latin ones count as part of it.
     private val NUMBER = Regex("(?<![A-Za-z\\p{Nd}])(?:[A-Z]{1,3}-)?\\p{Nd}+(?:[ .\\u00a0\\u202f-]\\p{Nd}+)*(?![A-Za-z\\p{Nd}])")
-    private val ALONE = Regex("(?:[A-Z]{1,3}-)?(?:\\p{Nd}[ -]?){3,7}\\p{Nd}")
+    private const val NOTHING_ELSE = "(?:[A-Z]{1,3}-)?(?:\\p{Nd}[ -]?){3,7}\\p{Nd}"
+    private val ALONE = Regex("$NOTHING_ELSE\\.?")
+    private val READ_OUT = Regex("(?<=: )$NOTHING_ELSE(?=\\.?(?: |$))")
     private val MIXED = Regex(
         "(?<![A-Za-z0-9])(?=[A-Za-z0-9-]*[0-9])(?=[A-Za-z0-9-]*[A-Za-z])" +
                 "(?:[A-Za-z0-9]{3,8}(?:-[A-Za-z0-9]{3,8})+|[A-Za-z0-9]{4,16})(?![A-Za-z0-9])",

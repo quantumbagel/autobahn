@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.banners
 
 import android.app.Notification
 import android.app.NotificationManager
-import dev.quantumbagel.autobahn.assistant.prompt.LoginCodes
 
 /** How much of a message is shown, least first: only the app, who wrote, or all of it. The person's one choice, for phone and car. */
 internal enum class BannerDetail { APP, SENDER, TEXT }
@@ -111,13 +110,6 @@ internal object BannerPolicy {
     /** AndroidX marks a notification made with `setSilent` this way. */
     fun silent(group: String?, alertBehavior: Int): Boolean =
         group == "silent" && alertBehavior != Notification.GROUP_ALERT_ALL
-
-    /**
-     * [text] with [hidden] in place of a login code: passengers see and hear it, however much the person lets it show. [around] is all that
-     * came with a message, because a title can say what the number under it is. A heading has none: a sender can be a number, too.
-     */
-    fun withoutCode(text: CharSequence?, hidden: String, around: String? = null): CharSequence? =
-        text?.toString()?.let { LoginCodes.hide(it, around ?: it, alone = around != null).replace(LoginCodes.HIDDEN, hidden) }
 
     /** Keep the sender or subject and the first useful body, without repeating the same title twice. */
     fun summary(title: CharSequence?, vararg bodies: CharSequence?): String? {

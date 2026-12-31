@@ -99,23 +99,24 @@ class MessagesAndCallsTest {
         assertEquals(ResultStatus.UNAVAILABLE, r.ask("read my messages", "messages_read").exec("messages_read").result.status)
     }
 
-    /** Passengers hear and see what is read, and "next" is read by the phone itself, without a model that leaves a code out. */
+    /** The person's messages are theirs, on their phone and in their car. Only the service doesn't get a code, also not later in the conversation. */
     @Test
-    fun aLoginCodeIsNeitherReadOutNorShown() = runTest {
+    fun aLoginCodeIsReadOutAndShownButNeverSent() = runTest {
         val r = people()
         r.people.wrote("Texts", "Anna Example", "Are you close?")
         r.people.wrote("Texts", "Examplebank", "Your login code is", "482913", minutesAgo = 1)
+        // Nothing but the number, and nobody says what it is.
+        r.people.wrote("Texts", "Shop Example", "771204", minutesAgo = 2)
         r.ask("read my messages", "messages_read")
         val next = r.speak("next")
-        val result = next.exec("messages_read").result
-        assertEquals("Examplebank, in Texts, a minute ago: Your login code is. (only on your phone)", next.reply)
-        assertFalse("482913" in "${result.items} ${(result.card!!.shape as Card.Rows).rows.map { it.detail }}")
-
-        // Nothing but the number, and nobody says what it is.
-        val alone = people()
-        alone.people.wrote("Texts", "Examplebank", "482913")
-        val read = alone.ask("read my messages", "messages_read")
-        assertFalse("482913" in "${read.reply} ${read.exec("messages_read").result}")
+        assertEquals("Examplebank, in Texts, a minute ago: Your login code is. 482913. Next, reply or stop?", next.reply)
+        assertTrue("482913" in "${(next.exec("messages_read").result.card!!.shape as Card.Rows).rows.map { it.detail }}")
+        val last = r.speak("next")
+        assertTrue(last.reply, "771204" in last.reply)
+        r.ask("read them all again", "messages_read")
+        val sent = r.script.requests.joinToString("\n") { it.toString() }
+        assertTrue("Examplebank" in sent && "Shop Example" in sent)
+        assertFalse(sent, "482913" in sent || "771204" in sent)
     }
 
     /** The person presses Talk and says [words]. */

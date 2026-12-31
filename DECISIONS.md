@@ -73,7 +73,7 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **One yes for notifications, 2026-12-31.** It covers which app has a message, calls on the car display, the next turn, reading and answering by the assistant, and seeing and controlling what plays. Android gives all of it with
   one access, and five switches over one access were hard to tell apart. The sentence above the button names all five, wherever it is asked for, and says that passengers see and hear it and what goes to the AI service.
   `BannerAccess` is its only owner. The price: nobody can have one of them and refuse another. What is left for that is muting an app, which ends its alerts, its calls, its next turn and the reading of its messages.
-- **How much a message shows is one choice** for phone and car, 2026-12-31: only the app (the default), who wrote, or all of it, also of messages Android marks private. A login code that Autobahn recognizes is never in it. While
+- **How much a message shows is one choice** for phone and car, 2026-12-31: only the app (the default), who wrote, or all of it, also of messages Android marks private. While
   the phone is locked it goes by whether the car [is allowed](#4-locked-phones): others show only the app. Opening a message needs its app, and so the unlock.
 - **An alert opens where its app opens, 2026-12-31.** The icon can be pulled out to a place.
 - **Each app has one page, 2026-12-31:** its alerts, its text size, whether the assistant may use it and gets its screen. Two lists of the same apps were one too many. Window shape and frame rate are automatic.

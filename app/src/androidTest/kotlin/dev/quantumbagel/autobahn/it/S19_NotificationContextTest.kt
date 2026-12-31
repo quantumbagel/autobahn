@@ -35,7 +35,7 @@ class S19_NotificationContextTest {
             )
             val fixture = Notification.Builder(context, "fixture")
                 .setContentTitle("Sam").setContentText("Meet at six").setContentIntent(action).build()
-            val summary = fixture.bannerSummary("(code hidden)")
+            val summary = fixture.bannerSummary()
             assertEquals("Sam: Meet at six", summary)
             val source = Device.activity(scenario)
             var launches = 0

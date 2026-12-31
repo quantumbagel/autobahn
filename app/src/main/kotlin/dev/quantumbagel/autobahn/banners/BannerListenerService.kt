@@ -257,7 +257,6 @@ class BannerListenerService : NotificationListenerService() {
         val shows = if (locked) BannerDetail.APP else access.shows
         val context = applicationContext
         val permission = access
-        val hidden = context.getString(R.string.message_code_hidden)
         val content = notification.contentIntent?.takeIf { it.canOpen(pkg) }
         val answer by lazy(LazyThreadSafetyMode.NONE) { notification.directReply(context, pkg) }
         homeBanners.post(
@@ -269,13 +268,13 @@ class BannerListenerService : NotificationListenerService() {
             readConversation = { notification.conversationId() },
             readReply = { answer?.send.takeUnless { locked } },
             readChoices = { answer?.choices.orEmpty() },
-            readSpoken = { notification.spokenMessage(context.getString(R.string.message_rest_on_phone), hidden, it) },
-            readSender = { notification.heading(notification.latestMessage(), hidden) },
+            readSpoken = { notification.spokenMessage(context.getString(R.string.message_rest_on_phone), it) },
+            readSender = { notification.heading(notification.latestMessage()) },
             locked = locked,
             refresh = refresh,
             since = since,
             stamp = notification.stamp(),
-        ) { notification.bannerSummary(hidden) }
+        ) { notification.bannerSummary() }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -339,25 +338,15 @@ internal fun Notification.stamp(): BannerStamp {
     )
 }
 
-/** All that a notification says, to tell from it whether a number in one of its texts is a login code. */
-private fun Notification.everything(): String = listOf(
-    extras.getCharSequence(Notification.EXTRA_TITLE), extras.getCharSequence(Notification.EXTRA_TEXT),
-    extras.getCharSequence(Notification.EXTRA_BIG_TEXT), extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
-    extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
-).plus(extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty()).plus(style()?.messages.orEmpty().map { it.text })
-    .filterNotNull().joinToString("\n")
-
-private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?, hidden: String): String? {
+private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?): String? {
     val title = latest?.person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE)
-    val sender = BannerPolicy.line(BannerPolicy.withoutCode(title, hidden), 48)
+    val sender = BannerPolicy.line(title, 48)
     val group = BannerPolicy.line(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), 32)
     return if (group != null && sender != null && group != sender) "$group · $sender" else sender ?: group
 }
 
-/** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. [hidden] stands for a login code. */
-internal fun Notification.spokenMessage(rest: String, hidden: String, since: Long? = null): String? {
-    val around = everything()
-    fun say(text: CharSequence?) = BannerPolicy.withoutCode(text, hidden, around)
+/** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. */
+internal fun Notification.spokenMessage(rest: String, since: Long? = null): String? {
     val style = style()
     val latest = style?.messages?.lastOrNull()
     val unheard = style?.messages.orEmpty().filter { since != null && it.timestamp >= since && !style!!.wroteMyself(it) }
@@ -367,7 +356,7 @@ internal fun Notification.spokenMessage(rest: String, hidden: String, since: Lon
         // One writer is named once, several each time it changes.
         val text = unheard.withIndex().joinToString("\n") { (i, message) ->
             val named = people.distinct().size > 1 && (i == 0 || people[i] != people[i - 1])
-            (if (named) "${people[i]}: " else "") + (say(message.text) ?: "")
+            (if (named) "${people[i]}: " else "") + (message.text ?: "")
         }
         return BannerPolicy.spoken(group ?: people.distinct().singleOrNull(), text, rest)
     }
@@ -377,21 +366,19 @@ internal fun Notification.spokenMessage(rest: String, hidden: String, since: Lon
         extras.getCharSequence(Notification.EXTRA_TEXT),
         extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
     ).firstOrNull { !it.isNullOrBlank() }
-    return BannerPolicy.spoken(heading(latest, hidden), say(body), rest)
+    return BannerPolicy.spoken(heading(latest), body, rest)
 }
 
-internal fun Notification.bannerSummary(hidden: String): String? {
+internal fun Notification.bannerSummary(): String? {
     val latest = latestMessage()
-    val around = everything()
-    fun say(text: CharSequence?) = BannerPolicy.withoutCode(text, hidden, around)
     return BannerPolicy.summary(
-        heading(latest, hidden),
-        say(latest?.text),
-        say(extras.getCharSequence(Notification.EXTRA_TEXT)),
-        say(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)),
-        say(extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull()),
-        say(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)),
-        say(extras.getCharSequence(Notification.EXTRA_SUB_TEXT)),
+        heading(latest),
+        latest?.text,
+        extras.getCharSequence(Notification.EXTRA_TEXT),
+        extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull(),
+        extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+        extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
     )
 }
 

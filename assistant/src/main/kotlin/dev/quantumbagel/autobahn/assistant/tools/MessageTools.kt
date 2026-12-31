@@ -19,7 +19,6 @@ import dev.quantumbagel.autobahn.assistant.port.Texted
 import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.port.WaitingConversation
 import dev.quantumbagel.autobahn.assistant.port.WaitingLine
-import dev.quantumbagel.autobahn.assistant.prompt.LoginCodes
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.session.LifecycleAware
 import dev.quantumbagel.autobahn.assistant.session.LocalCommands
@@ -81,13 +80,9 @@ internal fun ago(atMs: Long, nowMs: Long): String {
     }
 }
 
-/**
- * What came in [c] in words, up to [most] characters, and whether that is all of it. Passengers hear and see it, so a login code isn't in
- * it, whoever says it: "next" is read out without a model.
- */
+/** What came in [c] in words, up to [most] characters, and whether that is all of it. */
 private fun said(c: WaitingConversation, most: Int): Pair<String, Boolean> {
     var last: String? = null
-    val around = c.lines.joinToString("\n", "${c.who}\n") { it.text }
     val all = c.lines.joinToString(" ") { line ->
         val media = when (line.media) {
             WaitingLine.Media.PICTURE -> "a picture"
@@ -97,7 +92,7 @@ private fun said(c: WaitingConversation, most: Int): Pair<String, Boolean> {
             null -> null
         }
         // Their words stay as they are. Only where one ends is made clear.
-        val text = LoginCodes.hide(line.text.trim(), around, alone = true).replace(LoginCodes.HIDDEN, "(only on your phone)")
+        val text = line.text.trim()
         val words = listOfNotNull(media, text.ifEmpty { null }).joinToString(": ").let { if (it.lastOrNull()?.isLetterOrDigit() == true) "$it." else it }
         // In a group each writer is named when it becomes another one.
         (if (c.group && line.who != null && line.who != last) "${line.who}: " else "").also { last = line.who } + words

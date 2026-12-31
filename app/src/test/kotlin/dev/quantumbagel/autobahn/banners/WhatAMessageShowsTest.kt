@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.banners
 
-import dev.quantumbagel.autobahn.assistant.prompt.LoginCodes
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Passengers see the car display, and the phone lies somewhere: what isn't allowed there must not even be read. All messages are made up. */
 class WhatAMessageShowsTest {
-    private val hidden = "(code hidden)"
-
     @Test
     fun onlyWhatIsChosenIsReadAndTheLockTakesAllButTheApp() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
@@ -45,17 +41,5 @@ class WhatAMessageShowsTest {
         assertEquals(BannerReach.LOCKED, reach(car = true, allowed = false))
         assertEquals(BannerReach.NONE, reach(car = false, allowed = true))
         assertEquals("without the consent there is nothing", BannerReach.NONE, reach(car = true, allowed = true, asked = false))
-    }
-
-    @Test
-    fun aLoginCodeIsHiddenThoughAllOfAMessageShows() {
-        val message = "Your verification code is 482913. Never share it."
-        assertEquals("Your verification code is $hidden. Never share it.", BannerPolicy.withoutCode(message, hidden, around = "Examplebank\n$message"))
-        assertEquals("the title says what it is", hidden, BannerPolicy.withoutCode("482913", hidden, around = "Your login code\n482913"))
-        assertEquals("also as the title", "$hidden is your Example code", BannerPolicy.withoutCode("482913 is your Example code", hidden))
-        assertEquals("a sender can be a number", "72645", BannerPolicy.withoutCode("72645", hidden))
-        assertEquals("Dinner at 1830 Main Street", BannerPolicy.withoutCode("Dinner at 1830 Main Street", hidden, around = "Sam"))
-        assertNull(BannerPolicy.withoutCode(null, hidden))
-        assertFalse(LoginCodes.HIDDEN in BannerPolicy.withoutCode(message, hidden, message).toString())
     }
 }
