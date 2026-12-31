@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -56,45 +57,51 @@ internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable C
 }
 
 /**
- * A row that opens a page or does something: its title, and the current [value] in a word before [end]. [warning]: the
- * [detail] says what keeps it from working.
+ * A row that opens a page or does something: its title, and the current [value] in a word before [end]. With an [action] it has
+ * that word at its side as a button, which only shows what a press anywhere on the row does. [warning]: the [detail] says what keeps it
+ * from working.
  */
 @Composable
 internal fun SettingRow(
     title: String,
+    modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
     value: String? = null,
     detail: String? = null,
     enabled: Boolean = true,
     warning: Boolean = false,
-    end: @Composable () -> Unit = { OpensPage() },
+    action: String? = null,
+    end: @Composable () -> Unit = { if (action == null) OpensPage() },
     onClick: () -> Unit,
 ) {
     GroupRow(
-        title, Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick), icon, value, detail,
-        enabled = enabled, warning = warning, end = end,
+        title, modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick), icon, value, detail,
+        enabled = enabled, warning = warning, action = action, end = end,
     )
 }
 
 /**
- * A group closed to one row with its current [value], which opens the rows of [content] in place. For what is chosen once
- * and seldom looked at again. Several choices put `Modifier.selectableGroup()` in [modifier].
+ * A row that opens the rows of [content] in place, with its current [value]. For what is chosen once and seldom looked at again. Several
+ * choices put `Modifier.selectableGroup()` in [modifier].
  */
 @Composable
-internal fun FoldGroup(
+internal fun FoldRow(
     title: String,
     modifier: Modifier = Modifier,
     value: String? = null,
-    detail: String? = null,
-    warning: Boolean = false,
+    @DrawableRes icon: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    SettingsGroup {
-        SettingRow(title, value = value, detail = detail, warning = warning, end = { ExpandMark(open) }) { open = !open }
-        if (open) Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
-    }
+    SettingRow(title, icon = icon, value = value, end = { ExpandMark(open) }) { open = !open }
+    if (open) Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
 }
+
+/** A sentence among the rows of a [SettingsGroup], about those it stands with. */
+@Composable
+internal fun RowNote(text: String) = Note(
+    text, Modifier.fillMaxWidth().background(LocalPalette.current.surfaceRaised.toColor()).padding(horizontal = Dash.space3, vertical = Dash.space2),
+)
 
 /** One of several choices; the chosen one has the check. Put `Modifier.selectableGroup()` on the group around them. */
 @Composable
@@ -109,11 +116,9 @@ internal fun ChoiceRow(
 ) {
     GroupRow(title, Modifier.selectable(selected, role = role, onClick = onClick), icon, detail = detail) {
         end()
-        if (selected) {
-            Icon(
-                painterResource(R.drawable.ic_check), contentDescription = null,
-                tint = LocalPalette.current.accent.toColor(), modifier = Modifier.size(24.dp),
-            )
+        // Its room is there before, so that no text moves under the finger.
+        Box(Modifier.size(24.dp)) {
+            if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = LocalPalette.current.accent.toColor())
         }
     }
 }
@@ -147,6 +152,7 @@ internal fun GroupRow(
     detail: String? = null,
     enabled: Boolean = true,
     warning: Boolean = false,
+    action: String? = null,
     end: @Composable () -> Unit = {},
 ) {
     val palette = LocalPalette.current
@@ -158,14 +164,15 @@ internal fun GroupRow(
             .background(palette.surfaceRaised.toColor())
             .then(modifier)
             .heightIn(min = Dash.TARGET)
-            .padding(horizontal = Dash.space4, vertical = Dash.space2),
+            .padding(horizontal = Dash.space4),
         horizontalArrangement = Arrangement.spacedBy(Dash.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
         }
-        Column(Modifier.weight(1f)) {
+        // Only the words keep clear of the hairlines, so that a row with a button of its own is no higher than the others.
+        Column(Modifier.weight(1f).padding(vertical = Dash.space2)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
             if (detail != null) {
                 Text(
@@ -175,8 +182,20 @@ internal fun GroupRow(
                 )
             }
             if (value != null && stacked) RowState(value)
+            if (action != null && stacked) ActionWord(action, Modifier.padding(vertical = Dash.space2))
         }
         if (value != null && !stacked) RowState(value, Modifier.widthIn(max = VALUE_MAX_WIDTH))
+        if (action != null && !stacked) ActionWord(action)
         end()
     }
+}
+
+@Composable
+private fun ActionWord(text: String, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    Text(
+        text,
+        modifier.clip(Dash.control).background(palette.surface.toColor()).padding(horizontal = Dash.space4, vertical = Dash.space2),
+        style = MaterialTheme.typography.labelLarge, color = palette.onSurface.toColor(),
+    )
 }

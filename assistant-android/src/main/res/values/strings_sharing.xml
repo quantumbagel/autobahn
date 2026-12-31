@@ -2,29 +2,27 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Settings, Assistant, Privacy: which kinds go to the provider, and which the phone tells by itself. -->
 <resources>
-    <string name="assistant_sharing_goes">What a request needs goes to %1$s, the provider you chose.</string>
-    <string name="assistant_sharing_goes_later">What a request needs goes to the provider you choose.</string>
-    <string name="assistant_sharing_off">Turn one off, and your phone tells you the answer itself. Your provider learns only that it did, and whether it worked. That starts a new conversation, and doesn’t take back what your provider already got.</string>
+    <string name="assistant_sharing_goes">May go to %1$s</string>
+    <string name="assistant_sharing_goes_later">your AI provider</string>
+    <string name="assistant_sharing_off">Only what a request needs goes there. Turn one off, and your phone tells you the answer itself. Your AI provider learns only that it did, and whether it worked. This starts a new conversation, and doesn’t take back what was sent before.</string>
     <string name="assistant_sharing_always">Your own words always go there, also when they name a person or a place. Messages and app screens go as they are, also with login codes, passwords as Android shows them (mostly as dots), or payments.</string>
-    <string name="assistant_sharing_may">May go to your provider</string>
 
     <!-- One switch per kind under this heading. The line under it says what goes out. -->
     <string name="assistant_sharing_messages">Messages</string>
     <string name="assistant_sharing_messages_detail">Who wrote, when, and what.</string>
     <string name="assistant_sharing_calls">Calls and contacts</string>
-    <string name="assistant_sharing_calls_detail">Names, numbers and who called.</string>
+    <string name="assistant_sharing_calls_detail">Names, numbers and who called. Of your contacts only those who fit.</string>
     <string name="assistant_sharing_calendar">Calendar</string>
     <string name="assistant_sharing_calendar_detail">The events you ask about, with time and place. Notes and who’s invited, if you ask about them. Turned off, your phone also tells you your route, the weather and a place it saved itself, because an event can be in them.</string>
     <string name="assistant_sharing_places">Places and route</string>
-    <string name="assistant_sharing_places_detail">Places it finds and those you saved, with addresses. Your route, the next turn and when you arrive.</string>
+    <string name="assistant_sharing_places_detail">Places it finds and those you saved, your route, the next turn and when you arrive.</string>
     <string name="assistant_sharing_location">Where you are</string>
-    <string name="assistant_sharing_location_detail">The weather around you, how far away places are, and how far away and when you parked. Never your coordinates. Turned off, your phone tells you places itself too.</string>
+    <string name="assistant_sharing_location_detail">The weather around you, how far away places and your parked car are, and when you parked. Never your coordinates. Turned off, your phone tells you places itself, too.</string>
     <string name="assistant_sharing_playing">What plays</string>
     <string name="assistant_sharing_playing_detail">Titles and artists, and what it finds in your music apps.</string>
 
     <!-- The way to the app's own page, with who else gets something and what is kept. -->
     <string name="assistant_privacy_all">What leaves this phone</string>
-    <string name="assistant_privacy_all_detail">Who hears you, who else gets something, and what is kept here</string>
 
     <!-- The row on the main page. The first one: "Record what happens: On. It keeps ..." -->
     <string name="assistant_privacy_row_recording">%1$s: %2$s</string>

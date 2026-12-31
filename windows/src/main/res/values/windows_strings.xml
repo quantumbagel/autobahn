@@ -12,7 +12,7 @@
 
     <!-- The App windows page. "Helper" is the companion process, in the interface. -->
     <string name="windows_guide_title">App windows</string>
-    <string name="windows_guide_status_on">Turning it off pauses the dashboard on both displays until you turn it on again.</string>
+    <string name="windows_guide_status_on">Turn it off, and your apps stop on both displays until you turn it on again.</string>
 
     <string name="windows_guide_status_connecting">Connecting to the helper.</string>
     <string name="windows_guide_status_unsupported">App windows doesn\'t work on this Android version.</string>
@@ -69,7 +69,6 @@
     <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn, manages only Autobahn windows and changes no settings.</string>
     <string name="windows_guide_know_again">Once you\'ve turned it on, it starts again when you open Autobahn while Shizuku is running. Turning it off stops that.</string>
     <string name="windows_guide_know_anyone">Anyone with USB debugging access can start it, as can any app you allow in Shizuku.</string>
-    <string name="windows_guide_know_details">Use your own phone. Apps can appear on the car display.</string>
 
     <!-- Also shown while it is off, so nothing here names the Turn off button. -->
     <string name="windows_guide_off_heading">How to stop the helper</string>

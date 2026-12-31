@@ -73,8 +73,11 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   tries each. Of 28 early requests 27 were used. When an app has to be operated it takes longer.
 - **Speech in the car.** Android's on-device recognizer [got every word][tcs] of a synthetic sentence supplied as a car's microphone would, 12 of 12 times, half of them over noise. An ordinary session [had returned no words][tai].
 - **The assistant's screens** (settings, setup, Talk, the cards, the Apps page) were looked at on the emulator: phone upright and on its side, a simulated wide and small car, day and night, normal and the largest letters, with the knob. The AI
-  service, recognizer and voice were stand-ins, except for nine requests with `claude-sonnet-5-6`, which all did what was asked. **Not looked at:** Privacy, Apps and Memory in the largest letters, the settings at night, a card with real search
+  service, recognizer and voice were stand-ins, except for nine requests with `claude-sonnet-5-6`, which all did what was asked. **Not looked at:** Privacy, Apps and Memory in the largest letters, a card with real search
   results, TalkBack, a tablet held upright, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
+- **Every settings page** was looked at on an upright phone on the emulator, on 31 December 2026: with nothing set up, and with the assistant, a certificate, a simulated car, an automation, reminders and a list. Setup, Display,
+  Assistant and Automations also in the largest letters, at night and, but for Automations, with the phone on its side. What Android has to allow can be refused for good from Setup, and the row then leads to App info. **Not looked at:** TalkBack, a phone narrower
+  than 411 dp, Layouts with a saved layout, and Apps while notifications are allowed.
 - **Talk's size.** A few words cover 3 % of a wide car display and 17 % of an upright phone; a question 13 % and 21 %; a long message up to 64 % of a small car display.
 - **Private data on the phone.** No live model has been told that a result stays on the phone.
 - **Passwords and payments in apps.** Fields for them are read and filled in, and what pays asks, in tests with stand-ins only. Nobody has looked yet at what a real app's page tells, nor heard whether Android's recognizer leaves strong words as they are.

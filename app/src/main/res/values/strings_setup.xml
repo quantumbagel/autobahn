@@ -1,33 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Settings, Setup: a card for each thing that is still missing, and gone once it is there. -->
+<!-- Settings, Setup: a row for each thing that is still missing, and gone once it is there. -->
 <resources>
     <string name="settings_setup">Setup</string>
     <string name="setup_all_ready">Nothing is missing.</string>
 
-    <!-- The one button of a card, and how a screen reader says it: "Allow, Contacts". -->
+    <!-- The button at the side of a row. -->
     <string name="setup_do_set_up">Set up</string>
     <string name="setup_do_allow">Allow</string>
     <string name="setup_do_restricted">Open App info</string>
-    <string name="setup_do_android">Open Android\'s settings</string>
-    <string name="setup_button_for">%1$s, %2$s</string>
+    <string name="setup_do_open">Open</string>
 
-    <!-- What to do there. -->
-    <string name="setup_refused">Android doesn\'t ask again. In App info, open Permissions and allow it there.</string>
+    <!-- What to do there. The first three stand in the row, the last one once under all of them. -->
+    <string name="setup_refused">Android doesn’t ask again. In App info, open Permissions and allow it there.</string>
     <string name="setup_restricted_detail">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings. Then come back and try again.</string>
-    <string name="setup_stuck">It\'s on, but Android didn\'t connect it. Turn Autobahn off and on again in the list that opens.</string>
+    <string name="setup_stuck">It’s on, but Android didn’t connect it. Turn Autobahn off and on again in the list that opens.</string>
+    <string name="setup_switch">If Android’s settings open, turn on Autobahn there, then come back.</string>
 
-    <!-- The cards. Those of the assistant are in its own strings. -->
+    <!-- The rows. Those of the assistant are in its own strings. -->
     <string name="setup_car">Your car\'s display</string>
-    <string name="setup_car_why">Shows your apps there. Your car needs a certificate to connect.</string>
-    <string name="setup_assistant_why">Ask for apps, music, places, routes and your messages. You need a key from an AI provider. The setup shows how to get one.</string>
+    <string name="setup_car_why">Needs a certificate.</string>
+    <string name="setup_assistant_why">Needs a key from an AI provider.</string>
     <string name="setup_notifications">Notifications from your apps</string>
     <string name="setup_own">Notifications from Autobahn</string>
-    <string name="setup_own_why">Shows timers and reminders when they\'re due, and your car connection with a button to stop it.</string>
+    <string name="setup_own_why">For timers, reminders and the car.</string>
     <string name="setup_exact_why">So they ring on time.</string>
     <string name="setup_battery">Running in the background</string>
-    <string name="setup_battery_why">Without it, Android may stop Autobahn during a drive.</string>
+    <string name="setup_battery_why">Or Android may stop Autobahn.</string>
     <string name="setup_battery_how">In App info, open Battery and choose Unrestricted.</string>
     <string name="setup_location">Location</string>
-    <string name="setup_location_why">For the weather, places near you, and where you parked. If you choose Precise, Autobahn remembers your last parking spot, on this phone only.</string>
+    <string name="setup_location_why">For weather and places. “Precise” also keeps your parking spot.</string>
 </resources>

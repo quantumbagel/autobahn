@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="assistant_listen_after_questions">When the assistant has asked you something aloud, the microphone opens once for your answer, with the usual sound. Say “never mind”, or say nothing, to leave it.</string>
+    <string name="assistant_listen_after_questions">When the assistant asks you something aloud, the microphone opens once for your answer. Say “never mind”, or nothing, to leave it.</string>
     <string name="assistant_talk_sounds">Talk sounds</string>
-    <string name="assistant_talk_sounds_detail">Play a short sound when Talk or a spoken message reply starts listening, stops or fails, and while the assistant works on an answer. If that takes long, it says so. In the car, sounds use the car\'s speakers.</string>
+    <string name="assistant_talk_sounds_detail">When it starts, stops or fails to listen, and while it works on an answer. In the car, from the car’s speakers.</string>
     <string name="assistant_speech_language">Language you speak</string>
     <string name="assistant_speech_language_phone">Your phone\'s language</string>
-    <string name="assistant_speech_language_detail">Talk listens for this language. The assistant answers in the language you used.</string>
+    <string name="assistant_speech_language_detail">The assistant answers in the language you used.</string>
     <string name="assistant_speech_language_none">Your phone\'s speech recognition doesn\'t say which languages it knows.</string>
     <string name="assistant_speech_language_off">Turn on the assistant to see more languages.</string>
     <string name="assistant_hearing">%1$s…</string>

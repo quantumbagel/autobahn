@@ -65,6 +65,8 @@ up.
 - A button on a raised row or panel has the surface's tone (`onCard`). In its own it can't be told from the row.
 - `SheetFrame`: a question over the dashboard, as tall as its content. It never covers the edge.
 - `Page`, `PlainPage`, `SectionTitle`, `Body`, `StatusRow`. An empty list says so in a `Body` line.
+- **Settings pages** are made of the rows in `settings/SettingsRows.kt` and `SettingsParts.kt`, and the assistant's own of the same ones in `:assistant-android`. Rows that belong together are one
+  group. A row with a button at its side is pressed anywhere. A button never has a row of its own if it can stand beside its field or among the rows. What needs a sentence more has it in small under the group.
 - `LocalDashSurface` says whether you're drawing for the `PHONE` or the `CAR`. Components size themselves from it.
 
 Design the car display for a glance: large targets, few words. It never shows a settings page, and nothing is typed into Autobahn there, because
@@ -156,11 +158,11 @@ step, with a line above it on the access it gives. Everything else waits behind 
 it stopped, and open the computer's steps if there's no Shizuku. Keep Stop accessible, and point anyone at the car display to the phone.
 
 Then Home opens, without a question. That production cars will probably refuse a certificate made on the phone stands beside the button that makes it. In Settings, Setup has a
-card for each thing that is still missing, with what it is for and one button. A card goes once its thing is there. Below them is only App windows, whose page can end it.
+row for each thing that is still missing: its name, what it is for in two lines at the most, and a button at its side. A row goes once its thing is there. Below them is only App windows, whose page can end it.
 
 - Apart from App windows, something that's just off isn't a problem. Use amber only for what you turned on and Android or a restart is holding back.
-- What nothing would use yet has no card: those of the assistant come once it is on, the car's once there is a certificate.
-- Ask once for notifications. The sentence above the button names all that the yes covers, in plain words, wherever it is asked for.
+- What nothing would use yet has no row: those of the assistant come once it is on, the car's once there is a certificate.
+- Ask once for notifications. The sentence in the row with the button names all that the yes covers, in plain words, wherever it is asked for.
 - The assistant is one screen in three steps: the service, where to make its key, and one button that saves, tests and turns it on. Write it for somebody who has never
   heard of a key. The next step after that is a first question, not another setting.
 - **Show what can be said, don't explain it.** In the car only as many sentences as fit without scrolling.

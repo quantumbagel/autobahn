@@ -43,6 +43,7 @@ import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.car.wireless.withWirelessPairing
 import dev.quantumbagel.autobahn.link.timeline.Mark
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.settings.OpensPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -280,7 +281,7 @@ private fun WirelessStart(
             onClick = { onBegin(WirelessPicker.Loading()) },
             trailing = { OpensPage() },
         )
-        if (!permitted) Body(stringResource(wirelessAsks(Build.VERSION.SDK_INT)), muted = true)
+        if (!permitted) Note(stringResource(wirelessAsks(Build.VERSION.SDK_INT)))
     }
     if (cars.isEmpty()) {
         // Without a car to try again, Try again already leads to the list.
@@ -395,7 +396,7 @@ internal fun WirelessSetup(
 
         is WirelessPicker.Requesting -> Progress(R.string.car_wireless_asking)
         is WirelessPicker.Loading -> {
-            Body(stringResource(R.string.gear_loading), muted = true)
+            Note(stringResource(R.string.gear_loading))
             LaunchedEffect(step) {
                 if (!allowed()) {
                     picker.value = null
@@ -503,10 +504,10 @@ private fun PairedCars(step: WirelessPicker.Choices, onPick: (PairedCar) -> Unit
     }
     if (step.others.isNotEmpty()) {
         SectionTitle(stringResource(R.string.car_wireless_unconfirmed))
-        Body(stringResource(R.string.car_wireless_unconfirmed_detail), muted = true)
+        Note(stringResource(R.string.car_wireless_unconfirmed_detail))
         rows(step.others)
     }
     ListRow(title = stringResource(R.string.car_wireless_pair), onClick = onPair, trailing = { OpensPage() })
     // Not in the row, which would cut it off: other devices can see this phone meanwhile.
-    Body(stringResource(R.string.car_wireless_pair_detail), muted = true)
+    Note(stringResource(R.string.car_wireless_pair_detail))
 }

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,7 +71,6 @@ import dev.quantumbagel.autobahn.assistant.android.ui.BodyText
 import dev.quantumbagel.autobahn.assistant.android.ui.CONTROL_CORNER
 import dev.quantumbagel.autobahn.assistant.android.ui.IconButtonLabelled
 import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
-import dev.quantumbagel.autobahn.assistant.android.ui.Title
 import dev.quantumbagel.autobahn.assistant.android.ui.labelLines
 import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
@@ -175,7 +174,7 @@ private fun SettingsPageFrame(
             horizontalAlignment = if (besideList) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
@@ -186,12 +185,38 @@ private fun SettingsPageFrame(
 
 private val RowShape = RoundedCornerShape(CONTROL_CORNER)
 
-/** A settings row: full width, at least the phone target, in the surface tone. */
-internal fun Modifier.settingsRow(tone: Color): Modifier = this
-    .fillMaxWidth()
-    .heightIn(min = PHONE_TARGET)
-    .clip(RowShape)
-    .background(tone)
+/** Rows that belong together, on one raised surface with hairlines between them, as the app's own pages have them. Each paints its own ground. */
+@Composable
+internal fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().clip(RowShape).background(MaterialTheme.colorScheme.outlineVariant),
+    verticalArrangement = Arrangement.spacedBy(1.dp),
+    content = content,
+)
+
+/** What every row in [Rows] looks like. [modifier] makes it a control; without one the row only informs. */
+@Composable
+internal fun PlainRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    warning: Boolean = false,
+    muted: Boolean = false,
+    end: @Composable () -> Unit = {},
+) = Row(
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).then(modifier).heightIn(min = PHONE_TARGET)
+        .padding(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        Text(
+            title, style = MaterialTheme.typography.titleMedium,
+            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+        detail?.let { BodyText(it, muted = true, warning = warning) }
+    }
+    end()
+}
 
 @Composable
 internal fun SwitchRow(
@@ -200,77 +225,83 @@ internal fun SwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Title(title)
-            detail?.let { BodyText(it, muted = true) }
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
+) = PlainRow(title, Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange), detail) {
+    Switch(checked = checked, onCheckedChange = null, enabled = enabled)
 }
 
 @Composable
-internal fun NavRow(title: String, detail: String, page: SettingsPage, onIntent: (SettingsIntent) -> Unit, warning: Boolean = false) =
+internal fun NavRow(title: String, detail: String?, page: SettingsPage, onIntent: (SettingsIntent) -> Unit, warning: Boolean = false) =
     NavRow(title, detail, warning) { onIntent(SettingsIntent.Open(page)) }
 
 /** For a page that isn't one of the assistant's. */
 @Composable
-internal fun NavRow(title: String, detail: String, warning: Boolean = false, onOpen: () -> Unit) {
-    Row(
-        Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Title(title)
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (labelLines() > 1) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Icon(
-            painterResource(R.drawable.assistant_ic_chevron),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
+internal fun NavRow(title: String, detail: String?, warning: Boolean = false, onOpen: () -> Unit) =
+    PlainRow(title, Modifier.clickable(role = Role.Button, onClick = onOpen), detail, warning) { Chevron() }
 
 @Composable
-internal fun RadioRow(label: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = PHONE_TARGET).clip(RowShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = if (detail == null) 0.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            detail?.let { BodyText(it, muted = true) }
+private fun Chevron(open: Boolean = false) = Icon(
+    painterResource(R.drawable.assistant_ic_chevron),
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.rotate(if (open) 90f else 0f),
+)
+
+/** At the end of a row that deletes something, after a question. */
+@Composable
+internal fun TrashMark() = Icon(
+    painterResource(R.drawable.assistant_ic_trash), contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp),
+)
+
+/** One of the [Choices]; the chosen one has the check. */
+@Composable
+internal fun RadioRow(label: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) =
+    PlainRow(label, Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick), detail) {
+        // Its room is there before, so that no text moves under the finger.
+        Box(Modifier.size(24.dp)) {
+            if (selected) Icon(painterResource(R.drawable.assistant_ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
     }
-}
 
 /** [RadioRow]s of which one is chosen. */
 @Composable
-internal fun Choices(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().selectableGroup(), content = content)
+internal fun Choices(content: @Composable ColumnScope.() -> Unit) = Rows(Modifier.selectableGroup(), content)
 
-/** A row that opens what belongs to it right below; [summary] is what it stands at now. The host keeps [open]. */
+/** The row that opens and closes what belongs to it; [summary] is what that stands at now. */
+@Composable
+private fun OpeningRow(title: String, summary: String?, open: Boolean, onToggle: () -> Unit) {
+    val shown = stringResource(if (open) R.string.assistant_ui_opened else R.string.assistant_ui_closed)
+    PlainRow(title, Modifier.clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = shown }, summary) { Chevron(open) }
+}
+
+/** A row among [Rows] that opens more of them in place. For what is seldom looked at. [whenOpen] stands there then instead of its [summary]. */
+@Composable
+internal fun FoldRow(
+    title: String, summary: String?, modifier: Modifier = Modifier, whenOpen: String? = summary, content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    OpeningRow(title, if (open) whenOpen else summary, open) { open = !open }
+    if (open) Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
+}
+
+/** A sentence among [Rows], about those it stands with. */
+@Composable
+internal fun RowNote(text: String) = BodyText(
+    text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 16.dp, vertical = 8.dp), muted = true,
+)
+
+/** One thing that is kept, with the button that forgets it after a question. */
+@Composable
+private fun ForgetRow(title: String, detail: String, description: String, onForget: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    PlainRow(title, detail = detail) { IconButtonLabelled(R.drawable.assistant_ic_trash, description, { asking = true }) }
+    if (asking) ConfirmForget(
+        stringResource(R.string.assistant_forget_title, title), stringResource(R.string.assistant_ui_memory_restart),
+        onDismiss = { asking = false }, onConfirm = onForget,
+    )
+}
+
+/** A row that opens more than rows right below it: texts, fields and buttons. The host keeps [open]. */
 @Composable
 internal fun Disclosure(
     title: String,
@@ -278,30 +309,9 @@ internal fun Disclosure(
     open: Boolean,
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
-) {
-    val shown = stringResource(if (open) R.string.assistant_ui_opened else R.string.assistant_ui_closed)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = shown }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Title(title)
-                summary?.let { BodyText(it, muted = true) }
-            }
-            Spacer(Modifier.width(12.dp))
-            Icon(
-                painterResource(R.drawable.assistant_ic_chevron),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.rotate(if (open) 90f else 0f),
-            )
-        }
-        if (open) content()
-    }
+) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Rows { OpeningRow(title, summary, open, onToggle) }
+    if (open) content()
 }
 
 /** A [Disclosure] that starts closed and that nothing else opens. */
@@ -330,13 +340,21 @@ internal fun Section(text: String) = Text(
 
 /** A sentence that matters at this control (cost, privacy, storage). Plain text, not a box. */
 @Composable
-internal fun Note(text: String, warning: Boolean = false) =
+internal fun Note(text: String, modifier: Modifier = Modifier, warning: Boolean = false) =
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
     )
+
+/** A text field with its button at its side, on the height of its frame. */
+@Composable
+internal fun FieldRow(field: @Composable (Modifier) -> Unit, button: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    field(Modifier.weight(1f))
+    // The label on the frame takes this much above it.
+    button(Modifier.padding(top = 8.dp))
+}
 
 /** A text field with its own Save. [secret] fields are masked and kept only in plain `remember`, never saved state. */
 @Composable
@@ -351,29 +369,32 @@ internal fun FieldWithSave(
 ) {
     var text by remember(initial) { mutableStateOf(initial) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(label) },
-            singleLine = true,
-            isError = error != null,
-            supportingText = error?.let { e -> { Text(e) } },
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri,
-                autoCorrectEnabled = false
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        FieldRow({
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(label) },
+                singleLine = true,
+                isError = error != null,
+                supportingText = error?.let { e -> { Text(e) } },
+                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri,
+                    autoCorrectEnabled = false
+                ),
+                modifier = it,
+            )
+        }) {
+            BigButton(
+                saveLabel, null,
+                {
+                    onSave(text)
+                    if (secret) text = ""
+                },
+                it, enabled = if (secret) text.isNotBlank() else text != initial,
+            )
+        }
         note(text)
-        BigButton(
-            saveLabel, null,
-            {
-                onSave(text)
-                if (secret) text = ""
-            },
-            Modifier.align(Alignment.End), enabled = if (secret) text.isNotBlank() else text != initial,
-        )
     }
 }
 
@@ -453,31 +474,37 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
     val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
     val settingUp = !state.taskConfigured || unfinished
-    // Whatever is wrong with its setup, an assistant that is on can be turned off.
-    if (s.enabled || !settingUp) SwitchRow(
-        stringResource(R.string.assistant_settings_switch),
-        stringResource(
-            if (!s.enabled && state.lastTestFailure != null) R.string.assistant_ui_turn_on_untested
-            else R.string.assistant_models_switch_detail
-        ),
-        s.enabled,
-    ) { onIntent(SettingsIntent.SetEnabled(it)) }
-    Announced {
-        if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done))
+    Column {
+        // Whatever is wrong with its setup, an assistant that is on can be turned off.
+        if (s.enabled || !settingUp) Rows {
+            SwitchRow(
+                stringResource(R.string.assistant_settings_switch),
+                stringResource(
+                    if (!s.enabled && state.lastTestFailure != null) R.string.assistant_ui_turn_on_untested
+                    else R.string.assistant_models_switch_detail
+                ),
+                s.enabled,
+            ) { onIntent(SettingsIntent.SetEnabled(it)) }
+        }
+        Announced {
+            if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done), Modifier.padding(top = 12.dp))
+        }
     }
     // It works from here on, so that is what comes next, and what Android has to allow after it.
     if (s.enabled && state.testResult == ConnectionTestResult.Ok) {
         onTry?.let { BigButton(stringResource(R.string.assistant_first_question), null, { it("") }, Modifier.fillMaxWidth(), primary = true) }
     }
-    if (s.enabled) SetupRow(state, onIntent)
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
     }
-    SETTINGS_ORDER.forEach { page ->
-        if (page == SettingsPage.PROVIDER && settingUp) return@forEach
-        val row = pageRow(page, state) ?: return@forEach
-        NavRow(row.title, row.detail, page, onIntent, row.warning)
+    Rows {
+        if (s.enabled) SetupRow(state, onIntent)
+        SETTINGS_ORDER.forEach { page ->
+            if (page == SettingsPage.PROVIDER && settingUp) return@forEach
+            val row = pageRow(page, state) ?: return@forEach
+            NavRow(row.title, row.detail, page, onIntent, row.warning)
+        }
     }
 }
 
@@ -491,9 +518,9 @@ private fun SetupRow(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     ) { onIntent(SettingsIntent.SetUp(OwnPage.SETUP)) }
 }
 
-private class PageRow(val title: String, val detail: String, val warning: Boolean = false)
+private class PageRow(val title: String, val detail: String?, val warning: Boolean = false)
 
-/** What a page is about, and how it stands now. */
+/** A page by its name, with how it stands now or, where the name doesn't say it, what is on it. */
 @Composable
 private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRow? {
     val s = state.settings
@@ -501,7 +528,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         SettingsPage.MAIN -> null
         // The tools that say it are there only while the assistant is on.
         SettingsPage.SAYINGS ->
-            if (s.enabled) PageRow(stringResource(R.string.assistant_sayings_title), stringResource(R.string.assistant_sayings_detail)) else null
+            if (s.enabled) PageRow(stringResource(R.string.assistant_sayings_title), null) else null
 
         SettingsPage.VOICE ->
             PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
@@ -529,7 +556,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
 
         SettingsPage.MEMORY -> PageRow(
             stringResource(R.string.assistant_settings_memory),
-            if (state.memory.isEmpty()) stringResource(R.string.assistant_settings_memory_detail)
+            if (state.memory.isEmpty()) null
             else pluralStringResource(R.plurals.assistant_ui_memory_summary, state.memory.size, state.memory.size),
         )
 
@@ -603,39 +630,38 @@ fun testResultStatus(r: ConnectionTestResult): Int? = when (r) {
 @Composable
 private fun VoicePage(state: AssistantSettingsUiState, onRefresh: () -> Unit, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    if (!state.taskConfigured) NavRow(
-        stringResource(R.string.assistant_task_title), stringResource(R.string.assistant_task_missing),
-        SettingsPage.PROVIDER, onIntent, warning = true,
-    )
-    Listening(state, onIntent)
-    Section(stringResource(R.string.assistant_ui_replies))
-    val voice = s.provider.voice
-    Disclosure(stringResource(R.string.assistant_voice_voice), voice ?: stringResource(R.string.assistant_voice_default)) {
-        // The speech engine starts on its own time after the assistant was turned on.
-        if (s.enabled && state.voices.isEmpty()) LaunchedEffect(Unit) {
-            repeat(5) {
-                delay(1_000)
-                onRefresh()
+    Rows {
+        LanguageRow(state, onIntent)
+        val voice = s.provider.voice
+        FoldRow(stringResource(R.string.assistant_voice_voice), voice ?: stringResource(R.string.assistant_voice_default), Modifier.selectableGroup()) {
+            // The speech engine starts on its own time after the assistant was turned on.
+            if (s.enabled && state.voices.isEmpty()) LaunchedEffect(Unit) {
+                repeat(5) {
+                    delay(1_000)
+                    onRefresh()
+                }
             }
-        }
-        Choices {
             RadioRow(stringResource(R.string.assistant_voice_default), voice == null) { onIntent(SettingsIntent.SetVoice(null)) }
             state.voices.forEach { v -> RadioRow(v, voice == v) { onIntent(SettingsIntent.SetVoice(v)) } }
-        }
-        Note(
-            stringResource(
-                when {
-                    state.voices.isNotEmpty() -> R.string.assistant_ui_voice_network
-                    s.enabled -> R.string.assistant_ui_voice_only_default
-                    else -> R.string.assistant_voice_none
-                }
+            RowNote(
+                stringResource(
+                    when {
+                        state.voices.isNotEmpty() -> R.string.assistant_ui_voice_network
+                        s.enabled -> R.string.assistant_ui_voice_only_default
+                        else -> R.string.assistant_voice_none
+                    }
+                )
             )
-        )
+        }
+        SwitchRow(
+            stringResource(R.string.assistant_talk_sounds),
+            stringResource(R.string.assistant_talk_sounds_detail), s.sounds,
+        ) { onIntent(SettingsIntent.SetSounds(it)) }
     }
-    SwitchRow(
-        stringResource(R.string.assistant_talk_sounds),
-        stringResource(R.string.assistant_talk_sounds_detail), s.sounds,
-    ) { onIntent(SettingsIntent.SetSounds(it)) }
+    // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
+    if (s.enabled) Note(recognitionText(state.recognition))
+    Note(stringResource(R.string.assistant_android_short))
+    Note(stringResource(R.string.assistant_listen_after_questions))
 }
 
 /** In the phone's own words, as Android's settings have it. */
@@ -643,24 +669,17 @@ private fun languageName(tag: String): String =
     Locale.forLanguageTag(tag).displayName.replaceFirstChar { it.titlecase() }.ifEmpty { tag }
 
 @Composable
-private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+private fun LanguageRow(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    Section(stringResource(R.string.assistant_ui_voice_how))
-    // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
-    if (s.enabled) Note(recognitionText(state.recognition))
-    Note(stringResource(R.string.assistant_android_short))
-    Note(stringResource(R.string.assistant_listen_after_questions))
     val phones = stringResource(R.string.assistant_speech_language_phone)
-    Disclosure(stringResource(R.string.assistant_speech_language), s.speechLanguage?.let(::languageName) ?: phones) {
+    FoldRow(stringResource(R.string.assistant_speech_language), s.speechLanguage?.let(::languageName) ?: phones, Modifier.selectableGroup()) {
         val offered = state.speechLanguages.orEmpty()
-        Choices {
-            RadioRow(phones, s.speechLanguage == null) { onIntent(SettingsIntent.SetSpeechLanguage(null)) }
-            // One chosen before stays here, whatever the recognizer says today.
-            (offered + listOfNotNull(s.speechLanguage)).distinct().sortedBy(::languageName).forEach { tag ->
-                RadioRow(languageName(tag), s.speechLanguage == tag) { onIntent(SettingsIntent.SetSpeechLanguage(tag)) }
-            }
+        RadioRow(phones, s.speechLanguage == null) { onIntent(SettingsIntent.SetSpeechLanguage(null)) }
+        // One chosen before stays here, whatever the recognizer says today.
+        (offered + listOfNotNull(s.speechLanguage)).distinct().sortedBy(::languageName).forEach { tag ->
+            RadioRow(languageName(tag), s.speechLanguage == tag) { onIntent(SettingsIntent.SetSpeechLanguage(tag)) }
         }
-        Note(
+        RowNote(
             stringResource(
                 when {
                     !s.enabled -> R.string.assistant_speech_language_off
@@ -677,45 +696,34 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
     // Asked again when there is something else to forget than what the question was about.
     var forgetting by remember(state.memory) { mutableStateOf(false) }
     Note(stringResource(R.string.assistant_memory_intro))
-    Note(stringResource(R.string.assistant_ui_memory_sent))
     Announced { if (state.forgetFailed) Note(stringResource(R.string.assistant_ui_memory_storage_problem), warning = true) }
     if (state.memory.isEmpty()) Note(stringResource(R.string.assistant_memory_empty))
-    else Note(stringResource(R.string.assistant_ui_memory_restart))
-    state.memory.forEach { pref ->
-        key(pref.key) {
-            Disclosure(memoryName(pref.key), pref.value) {
-                BigButton(
-                    stringResource(R.string.assistant_memory_forget),
-                    null,
-                    { onIntent(SettingsIntent.ForgetMemory(pref.key)) },
-                    Modifier.align(Alignment.End),
-                )
+    else Rows {
+        state.memory.forEach { pref ->
+            key(pref.key) {
+                val name = memoryName(pref.key)
+                ForgetRow(name, pref.value, stringResource(R.string.assistant_people_forget_name, name)) { onIntent(SettingsIntent.ForgetMemory(pref.key)) }
             }
         }
     }
     if (state.peopleNames.isNotEmpty()) {
         Section(stringResource(R.string.assistant_people_names))
-        Note(stringResource(R.string.assistant_people_names_about))
-        state.peopleNames.forEach { (called, name) ->
-            key(called) {
-                Disclosure(called, name) {
-                    BigButton(
-                        stringResource(R.string.assistant_people_forget_name, called), null, { onIntent(SettingsIntent.ForgetName(called)) },
-                        Modifier.align(Alignment.End),
-                    )
+        Rows {
+            state.peopleNames.forEach { (called, name) ->
+                key(called) {
+                    ForgetRow(called, name, stringResource(R.string.assistant_people_forget_name, called)) { onIntent(SettingsIntent.ForgetName(called)) }
                 }
             }
         }
+        Note(stringResource(R.string.assistant_people_names_about))
     }
-    Spacer(Modifier.height(8.dp))
     // It is there also when the lists are empty: a damaged file may have been kept aside, and the ways through apps are in none of them.
-    Note(stringResource(R.string.assistant_ways_about))
-    BigButton(
-        stringResource(R.string.assistant_memory_forget_all),
-        null,
-        { forgetting = true },
-        Modifier.fillMaxWidth()
-    )
+    Rows {
+        PlainRow(
+            stringResource(R.string.assistant_memory_forget_all), Modifier.clickable(role = Role.Button) { forgetting = true },
+            stringResource(R.string.assistant_ways_about),
+        ) { TrashMark() }
+    }
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (state.forgetAllFailed) Note(stringResource(R.string.assistant_forget_all_failed), warning = true)
     }

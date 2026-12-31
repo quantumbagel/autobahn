@@ -9,20 +9,22 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
 
 /**
  * What one feature needs from Android. In the car the phone is away and nobody can be asked there, so it is allowed beforehand, on
- * Autobahn's Setup page. A feature has its card by being on the list: [ownNeeds] for this module's, `AssistantDeps.needs` for the app's.
+ * Autobahn's Setup page. A feature has its row by being on the list: [ownNeeds] for this module's, `AssistantDeps.needs` for the app's.
  */
 class CarNeed(
     /** Unique among them. */
     val id: String,
     /** What the person gets, in one or two words. */
     @param:StringRes val title: Int,
-    /** What it is needed for, in one short sentence. */
+    /** What it is needed for, in one short sentence. Two lines beside a button at the most. */
     @param:StringRes val reason: Int,
     /** Permissions that Android asks about in a dialog. */
     val permissions: List<String> = emptyList(),
     /** A switch in Android's settings, which only the person can turn on there. */
     val switch: AndroidSwitch? = null,
-    /** Whether something would use it now. What nothing uses has no card. */
+    /** What to do once Android doesn't ask any more, where allowing it in App info isn't enough. */
+    @param:StringRes val refused: Int? = null,
+    /** Whether something would use it now. What nothing uses has no row. */
     val used: (assistantOn: Boolean) -> Boolean = { true },
 )
 
@@ -34,9 +36,9 @@ interface AndroidSwitch {
     /** Turns on what Autobahn itself has to have on for the feature, and opens Android's page with the switch unless that is on there already. */
     fun open()
 
-    /** What to do on the page that [open] opens. Null where that is a question which says it itself. */
+    /** What to do on the page that [open] opens, where that isn't turning Autobahn on there. */
     @get:StringRes
-    val how: Int?
+    val how: Int? get() = null
 
     /** Android may keep it grey for a copy that didn't come from a store, until that is allowed in App info. */
     val restricted: Boolean
@@ -45,7 +47,7 @@ interface AndroidSwitch {
     val stuck: Boolean get() = false
 }
 
-/** What the one button of a card does next. */
+/** What the button of a row does next. */
 enum class NeedStep {
     READY,
 
@@ -66,7 +68,7 @@ enum class NeedStep {
 /** [need] as it stands. [missing]: the permissions Android would be asked for. */
 data class NeedRow(val need: CarNeed, val step: NeedStep, val missing: List<String> = emptyList())
 
-/** What still waits for the person: a card each on Setup. */
+/** What still waits for the person: a row each on Setup. */
 val AssistantSettingsUiState.needsWaiting: List<NeedRow> get() = needs.filter { it.step != NeedStep.READY }
 
 /** How far the person has come with [needs]. Android says what is allowed; the rest is what happened on the page. */
@@ -105,7 +107,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
         opened = null
     }
 
-    /** The button of the card called [id], where Android doesn't ask in place. */
+    /** The button of the row called [id], where Android doesn't ask in place. */
     fun press(id: String, appInfo: () -> Unit) {
         val row = rows().firstOrNull { it.need.id == id } ?: return
         when (row.step) {
@@ -132,13 +134,11 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, rep
     val music = object : AndroidSwitch {
         override fun on() = access.mediaAccess()
         override fun open() = screens.notificationAccess()
-        override val how = R.string.assistant_need_switch
         override val restricted get() = access.restrictedSettingsLikely()
     }
     val apps = object : AndroidSwitch {
         override fun on() = access.assistedControl() != ServiceState.OFF
         override fun open() = screens.accessibility()
-        override val how = R.string.assistant_need_switch
         override val restricted get() = access.restrictedSettingsLikely()
         override val stuck get() = access.assistedControl() == ServiceState.STUCK
     }
@@ -153,11 +153,10 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, rep
             "calls", R.string.assistant_need_calls, R.string.assistant_need_calls_why,
             listOf(Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS),
         ),
-        ask(
-            "texting", R.string.assistant_need_texting,
-            if (access.restrictedSettingsLikely()) R.string.assistant_need_texting_why_restricted else R.string.assistant_need_texting_why,
-            listOf(Manifest.permission.SEND_SMS),
-        ),
+        CarNeed(
+            "texting", R.string.assistant_need_texting, R.string.assistant_need_texting_why, listOf(Manifest.permission.SEND_SMS),
+            refused = if (access.restrictedSettingsLikely()) R.string.assistant_need_texting_refused else null,
+        ) { it },
         ask("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
         CarNeed("apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why, switch = apps) { it },
     )

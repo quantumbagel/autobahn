@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
-import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 
 private const val TAVILY_KEYS = "https://app.tavily.com/home"
 
@@ -18,11 +18,12 @@ private const val TAVILY_KEYS = "https://app.tavily.com/home"
 private fun AssistantSettingsUiState.service(): String =
     TaskPreset.forEndpoint(settings.provider.endpoint)?.let { stringResource(if (it == TaskPreset.CUSTOM) R.string.assistant_task_custom_named else it.label()) }.orEmpty()
 
-/** Who searches the web now, or why nobody does. */
+/** Who searches the web now, or why nobody does. Null while there is no key that could. */
 @Composable
-internal fun searchSummary(state: AssistantSettingsUiState): String = when (state.settings.webSearch) {
+internal fun searchSummary(state: AssistantSettingsUiState): String? = when (state.settings.webSearch) {
     WebSearch.OFF -> stringResource(R.string.assistant_search_off)
-    WebSearch.AI_KEY -> stringResource(if (state.searchesWithKey) R.string.assistant_search_summary_key else R.string.assistant_search_summary_none)
+    WebSearch.AI_KEY -> if (!state.taskConfigured) null
+        else stringResource(if (state.searchesWithKey) R.string.assistant_search_summary_key else R.string.assistant_search_summary_none)
     WebSearch.SEARXNG -> stringResource(if (state.searchesWeb) R.string.assistant_search_searxng else R.string.assistant_search_missing_address)
     WebSearch.TAVILY -> stringResource(if (state.searchesWeb) R.string.assistant_search_tavily else R.string.assistant_search_missing_key)
 }
@@ -121,11 +122,15 @@ private fun Searxng(state: AssistantSettingsUiState, onIntent: (SettingsIntent) 
 /** Tries it with one real search, and says how that went. */
 @Composable
 private fun SearchTest(kind: SearchKind, state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    Note(stringResource(R.string.assistant_search_probe, kind.sample))
-    BigButton(
-        stringResource(if (state.checking == kind) R.string.assistant_testing else R.string.assistant_test_connection), null,
-        { onIntent(SettingsIntent.TestSearch(kind)) }, Modifier.fillMaxWidth(), enabled = state.settings.enabled && state.checking == null,
-    )
+    val can = state.settings.enabled && state.checking == null
+    Rows {
+        PlainRow(
+            stringResource(if (state.checking == kind) R.string.assistant_testing else R.string.assistant_test_connection),
+            Modifier.clickable(enabled = can, role = Role.Button) { onIntent(SettingsIntent.TestSearch(kind)) },
+            if (state.settings.enabled) stringResource(R.string.assistant_search_probe, kind.sample) else stringResource(R.string.assistant_search_probe_off),
+            muted = !can,
+        )
+    }
     Announced {
         state.searchCheck?.takeIf { it.kind == kind }?.let { r ->
             if (r.failure != null) Note(sentence(r.failure), warning = true)

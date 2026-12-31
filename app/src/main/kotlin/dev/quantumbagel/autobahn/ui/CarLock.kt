@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.panes.CarNow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.ThemeResolver
@@ -105,7 +106,7 @@ internal fun CarLockSwitches(container: AppContainer, key: String?, connected: B
     // What keeps the apps in a car going, and that the phone isn't locked meanwhile.
     val context = LocalContext.current
     val screenOn by remember(context) { DisplayPreferences.get(context) }.keepScreenOn.collectAsState()
-    Body(stringResource(if (screenOn) R.string.car_apps_screen_on else R.string.car_apps_screen_off), muted = true)
+    Note(stringResource(if (screenOn) R.string.car_apps_screen_on else R.string.car_apps_screen_off))
 }
 
 @Composable
@@ -115,10 +116,10 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
     val now by container.carWhileLocked.state.collectAsState()
     val mark = now.mark.takeIf { connected }
     if (mark != null) {
-        if (mark.id == null) return Body(stringResource(R.string.car_locked_nameless), muted = true)
+        if (mark.id == null) return Note(stringResource(R.string.car_locked_nameless))
         val rule = cars.ruleFor(mark)
         SettingsGroup { AllowRow(rule?.allowed == true) { if (rule == null) cars.answer(mark, it) else cars.change(rule.copy(allowed = it)) } }
-        if (rule?.allowed == true && !mark.certified) Body(stringResource(R.string.car_locked_unproven), muted = true)
+        if (rule?.allowed == true && !mark.certified) Note(stringResource(R.string.car_locked_unproven))
         return
     }
     val rules = known.rules.filter { it.key != null && it.key == key }
@@ -126,7 +127,7 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
     for (rule in rules) {
         if (rules.size > 1) {
             val at = DateUtils.formatDateTime(LocalContext.current, rule.lastUsedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
-            Body(stringResource(R.string.car_locked_last_used, at), muted = true)
+            Note(stringResource(R.string.car_locked_last_used, at))
         }
         SettingsGroup { AllowRow(rule.allowed) { cars.change(rule.copy(allowed = it)) } }
     }

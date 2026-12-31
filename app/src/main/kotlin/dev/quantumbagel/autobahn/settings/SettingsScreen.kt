@@ -65,7 +65,6 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.CarScreenContent
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
@@ -206,7 +205,7 @@ private fun DestinationList(onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) 
     Page(stringResource(R.string.settings_title), onBack) {
         SettingsGroup {
             SettingsPage.destinations.forEach { d ->
-                SettingRow(stringResource(SettingsLabels.title(d)), SettingsLabels.icon(d)) { onOpen(d) }
+                SettingRow(stringResource(SettingsLabels.title(d)), icon = SettingsLabels.icon(d)) { onOpen(d) }
             }
         }
     }
@@ -367,7 +366,7 @@ private fun PageFor(
         }
 
         SettingsPage.DEVELOPER -> scrolling {
-            container.developer?.SettingsPage() ?: Body(stringResource(R.string.developer_absent), muted = true)
+            container.developer?.SettingsPage() ?: Note(stringResource(R.string.developer_absent))
         }
 
         SettingsPage.ABOUT -> scrolling { AboutPage(container.developer != null, onOpen) }

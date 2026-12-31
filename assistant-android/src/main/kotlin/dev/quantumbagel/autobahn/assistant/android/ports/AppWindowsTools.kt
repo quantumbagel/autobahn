@@ -59,7 +59,7 @@ private class InstalledAppsWithHint(private val inner: Tool, private val hosting
     override val guidance: String
         get() = listOfNotNull(
             inner.guidance,
-            "When ${AppWindowsTools.FIELD} is off, apps could run in a window once the person turns App windows on in Settings, App windows; say that rather than only refusing.",
+            "When ${AppWindowsTools.FIELD} is off, apps could run in a window once the person turns App windows on in Settings, Setup, App windows; say that rather than only refusing.",
         ).joinToString(" ")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -87,7 +87,7 @@ private class PlaceWithHint(
             if (hint != null && launchable) {
                 val message = when (hint) {
                     AppWindowsHint.OFF ->
-                        "${app.packageName} can run in a window only with App windows on, and App windows are off. The person can turn them on in Settings, App windows. Nothing was changed."
+                        "${app.packageName} can run in a window only with App windows on, and App windows are off. The person can turn them on in Settings, Setup, App windows. Nothing was changed."
 
                     AppWindowsHint.UNSUPPORTED ->
                         "${app.packageName} cannot run in a window on this phone: App windows are not supported here. Nothing was changed."

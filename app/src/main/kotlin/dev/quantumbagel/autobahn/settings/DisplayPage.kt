@@ -23,7 +23,7 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.mounted.MountedSection
+import dev.quantumbagel.autobahn.mounted.HomeAppRows
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.theme.PersonalTextSize
 import dev.quantumbagel.autobahn.ui.Body
@@ -44,47 +44,48 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onOpen: (Sett
     if (container.safeStart) Body(stringResource(R.string.settings_safe_start_temporary))
 
     SectionTitle(stringResource(R.string.display_theme))
-    StepGrid(ThemeMode.entries.map { stringResource(themeLabel(it)) }, theme.mode.ordinal, 136.dp) {
+    StepGrid(ThemeMode.entries.map { stringResource(themeLabel(it)) }, theme.mode.ordinal, STEP) {
         onIntent(EditIntent.SetTheme(theme.copy(mode = ThemeMode.entries[it])))
     }
-    if (theme.mode == ThemeMode.AUTO) Body(stringResource(R.string.theme_auto_detail), muted = true)
+    if (theme.mode == ThemeMode.AUTO) Note(stringResource(R.string.theme_auto_detail))
 
     SectionTitle(stringResource(R.string.display_text_size))
-    StepGrid(TEXT_SCALES.map { stringResource(it.second) }, TEXT_SCALES.indexOfFirst { abs(it.first - theme.textScale) < 0.001 }, 96.dp) {
+    StepGrid(TEXT_SCALES.map { stringResource(it.second) }, TEXT_SCALES.indexOfFirst { abs(it.first - theme.textScale) < 0.001 }, STEP) {
         onIntent(EditIntent.SetTheme(theme.copy(textScale = TEXT_SCALES[it].first)))
     }
     // The sample is the sentence that explains it: the other pages follow Android's size alone.
-    PersonalTextSize(theme) { Body(stringResource(R.string.display_text_size_detail), muted = true) }
+    PersonalTextSize(theme) { Note(stringResource(R.string.display_text_size_detail)) }
 
     SectionTitle(stringResource(R.string.display_dock))
-    StepGrid(DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } }, 96.dp) {
+    StepGrid(DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } }, STEP) {
         onIntent(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock)
     }
-    Body(stringResource(R.string.display_dock_detail), muted = true)
+    Note(stringResource(R.string.display_dock_detail))
 
-    UnitSettings(display)
     val screenOn by display.keepScreenOn.collectAsState()
     SettingsGroup {
+        SettingRow(stringResource(R.string.dashboard_layouts), value = ui.namedScreens.size.takeIf { it > 0 }?.toString()) {
+            onOpen(SettingsPage.LAYOUTS)
+        }
+        UnitSettings(display)
         SwitchRow(
             stringResource(R.string.keep_screen_title), screenOn,
             detail = stringResource(if (screenOn) R.string.keep_screen_on_detail else R.string.keep_screen_off_detail),
             onChange = display::setKeepScreenOn,
         )
-    }
-    MountedSection(container.homeApp)
-    SettingsGroup {
-        SettingRow(stringResource(R.string.dashboard_layouts), value = ui.namedScreens.size.takeIf { it > 0 }?.toString()) {
-            onOpen(SettingsPage.LAYOUTS)
-        }
+        HomeAppRows(container.homeApp)
     }
 }
+
+/** Four of these stand side by side on an ordinary phone, with two words under each other. */
+private val STEP = 84.dp
 
 /** One choice for every speed, distance and temperature: automations and the assistant. */
 @Composable
 private fun UnitSettings(display: DisplayPreferences) {
     val chosen by display.units.collectAsState()
     val region = UnitChoice.AUTOMATIC.units(LocalLocale.current.platformLocale).system
-    FoldGroup(
+    FoldRow(
         stringResource(R.string.units_title), Modifier.selectableGroup(), value = stringResource(unitLabel(chosen)),
     ) {
         UnitChoice.entries.forEach { choice ->

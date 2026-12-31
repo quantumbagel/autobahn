@@ -3,7 +3,6 @@
 <!-- Settings, Assistant, When to ask: what the assistant asks about before it does it. -->
 <resources>
     <string name="assistant_asking_title">When to ask</string>
-    <string name="assistant_asking_now">Now: %1$s</string>
     <string name="assistant_asking_matters">Only for what matters</string>
     <string name="assistant_asking_matters_detail">It asks before it sends, calls, deletes, changes your calendar or uses a new app. The rest just happens, and it tells you.</string>
     <string name="assistant_asking_everything">Ask about everything</string>
@@ -12,22 +11,22 @@
     <string name="assistant_asking_never_detail">It also sends, calls and deletes without asking. Anyone who can speak in the car can have that done, also while your phone is locked.</string>
     <string name="assistant_asking_custom">Custom</string>
     <string name="assistant_asking_always">It always asks before it pays. Android’s permission prompts are left to you.</string>
-    <string name="assistant_asking_strangers">After it has read a web page, a message or an app, it still asks before a route, music, an automation or a memory that you didn’t ask for. Somebody else’s text could be behind it.</string>
+    <string name="assistant_asking_strangers">It also asks before a route, music, an automation or a memory you didn’t ask for, if it has just read a web page, a message or an app. Somebody else’s text could be behind it.</string>
 
     <!-- Every topic by itself, closed until somebody wants it. -->
     <string name="assistant_asking_single">Choose one by one</string>
     <string name="assistant_asking_count">Asks about %1$d of %2$d</string>
-    <string name="assistant_asking_off">Turn one off, and it just happens. Before it sends or calls, you still have a few seconds to stop it, and it asks about names and words you didn’t say. What it deletes can’t be brought back.</string>
+    <string name="assistant_asking_custom_count">%1$s. %2$s</string>
+    <string name="assistant_asking_off">It asks before what’s on here. With one off, it just happens. Before it sends or calls, you still have a few seconds to stop it, and it asks about names and words you didn’t say. What it deletes can’t be brought back.</string>
 
     <!-- One switch per topic under this heading. On: it asks. -->
-    <string name="assistant_asking_before">Ask before</string>
     <string name="assistant_asking_messages">Sending a message</string>
     <string name="assistant_asking_messages_detail">Also before a web search with private words it has read or remembers.</string>
     <string name="assistant_asking_calls">Calling someone</string>
     <string name="assistant_asking_routes">Changing your route</string>
     <string name="assistant_asking_playback">Playing something unasked</string>
     <string name="assistant_asking_new_apps">Using a new app</string>
-    <string name="assistant_asking_new_apps_off">It can use any app it needs. What it reads there goes to your provider.</string>
+    <string name="assistant_asking_new_apps_off">It can use any app it needs. What it reads there goes to your AI provider.</string>
     <string name="assistant_asking_app_deletions">Deleting inside apps</string>
     <string name="assistant_asking_app_deletions_detail">Also before it types over something there, or changes an account.</string>
     <string name="assistant_asking_calendar">Changing your calendar</string>

@@ -2,16 +2,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Setting up the assistant: one screen. -->
 <resources>
-    <string name="assistant_setup_intro">Tell Autobahn what to do, by voice or in writing. An AI service on the internet works out what you mean. That’s your provider, and you choose it. It gets what you say and what a request needs, such as a message with a login code in it, or the screen of an app you let it use. Under Privacy you choose what goes there.</string>
+    <string name="assistant_setup_intro">Say or write what you want, and an AI provider on the internet works out what you mean. It gets what you say and what a request needs, such as a message with a login code in it, or the screen of an app you let it use. Under Privacy you choose what goes there.</string>
     <!-- The three steps the first time -->
-    <string name="assistant_setup_step_provider">1. Choose your provider</string>
+    <string name="assistant_setup_step_provider">1. Choose your AI provider</string>
     <!-- By the live benchmark. Gemini has only had a part of it. -->
     <string name="assistant_setup_not_sure">Not sure? Claude got more right than OpenAI in our tests. Gemini is free to try, but we’ve tested it less.</string>
     <string name="assistant_setup_step_key">2. Get a key</string>
     <string name="assistant_setup_step_paste">3. Paste the key here</string>
-    <string name="assistant_setup_who">Provider</string>
+    <string name="assistant_setup_who">AI provider</string>
     <string name="assistant_setup_key">API key</string>
-    <string name="assistant_setup_key_detail">A key, also called an API key, is a long password that lets Autobahn use the provider for you. You make it once, on their website. Don’t show it to anybody.</string>
+    <string name="assistant_setup_key_detail">A key is a long password that lets Autobahn use the provider for you. You make it once, on their website. Don’t show it to anybody.</string>
     <!-- How a key is made at each of them, and what it takes -->
     <string name="assistant_steps_claude">Make an account, buy a little credit, then create a key and copy it. A Claude subscription is billed separately.</string>
     <string name="assistant_steps_openai">Make an account, add a way to pay, then create a key and copy it. A ChatGPT subscription is billed separately.</string>
@@ -19,7 +19,7 @@
     <string name="assistant_steps_openrouter">Make an account, buy a little credit, then create a key and copy it.</string>
     <string name="assistant_steps_custom">Use the key of your server.</string>
     <string name="assistant_setup_get_key">Get a key</string>
-    <string name="assistant_setup_get_key_at">Opens %1$s in your browser.</string>
+    <string name="assistant_setup_get_key_at">Opens %1$s</string>
     <string name="assistant_setup_no_browser">Couldn\'t open a browser. Go to %1$s.</string>
     <string name="assistant_setup_paste">Paste</string>
     <string name="assistant_setup_paste_field">Paste your key</string>

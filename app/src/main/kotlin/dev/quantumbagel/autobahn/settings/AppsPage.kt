@@ -57,8 +57,6 @@ import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
-import dev.quantumbagel.autobahn.ui.PrimaryButton
-import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -162,8 +160,8 @@ internal fun AppsPage(
                 )
             }
             when {
-                found == null -> item { Body(stringResource(R.string.apps_loading), muted = true) }
-                found.isEmpty() -> item { Body(stringResource(if (query.isEmpty()) R.string.apps_none else R.string.apps_none_found), muted = true) }
+                found == null -> item { Note(stringResource(R.string.apps_loading)) }
+                found.isEmpty() -> item { Note(stringResource(if (query.isEmpty()) R.string.apps_none else R.string.apps_none_found)) }
                 else -> {
                     // What somebody chose, and what waits for a choice, is found without reading every app.
                     val groups = found.groupBy {
@@ -204,7 +202,7 @@ private fun summary(pkg: String, choices: AppChoices): List<Int> = buildList {
 }
 
 /**
- * The one consent ([BannerAccess]) and how much a message shows. While it is off, all that it covers stands above its button. While it is
+ * The one consent ([BannerAccess]) and how much a message shows. While it is off, all that it covers stands beside its button. While it is
  * on, its switch says what ends with it.
  */
 @Composable
@@ -224,19 +222,21 @@ private fun NotificationSettings(container: AppContainer) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { look() }
     Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
         if (!asked || !granted) {
-            Body(stringResource(BannerAccess.ASKS))
             // They said yes here and came back from Android without it.
             val restricted = asked && assistantState(container)?.restrictedSettingsLikely == true
-            if (asked) Body(stringResource(if (restricted) R.string.setup_restricted_detail else R.string.notifications_waiting), muted = true)
-            PrimaryButton(
-                stringResource(if (granted) R.string.notifications_turn_on else R.string.notifications_allow),
-                {
+            SettingsGroup {
+                SettingRow(
+                    stringResource(R.string.notifications_show), detail = stringResource(BannerAccess.ASKS),
+                    action = stringResource(if (granted) R.string.notifications_turn_on else R.string.setup_do_allow),
+                ) {
                     unavailable = !access.allow()
                     look()
-                },
-                Modifier.fillMaxWidth(),
-            )
-            if (restricted) SecondaryButton(stringResource(R.string.setup_do_restricted), { context.openAppInfo() }, Modifier.fillMaxWidth())
+                }
+                if (restricted) SettingRow(
+                    stringResource(R.string.setup_do_restricted), detail = stringResource(R.string.setup_restricted_detail), warning = true,
+                ) { context.openAppInfo() }
+            }
+            if (asked && !restricted) Note(stringResource(R.string.notifications_waiting))
             if (unavailable) Body(stringResource(R.string.notifications_unavailable))
             return@Column
         }
@@ -245,22 +245,22 @@ private fun NotificationSettings(container: AppContainer) {
                 access.turnOff()
                 look()
             }
-        }
-        FoldGroup(stringResource(R.string.notifications_amount), Modifier.selectableGroup(), value = stringResource(amountLabel(shows))) {
-            for (amount in BannerDetail.entries) ChoiceRow(
-                stringResource(amountLabel(amount)), selected = amount == shows, detail = stringResource(
-                    when (amount) {
-                        BannerDetail.APP -> R.string.notifications_amount_app_detail
-                        BannerDetail.SENDER -> R.string.notifications_amount_sender_detail
-                        BannerDetail.TEXT -> R.string.notifications_amount_all_detail
-                    },
-                ),
-            ) {
-                access.shows = amount
-                look()
+            FoldRow(stringResource(R.string.notifications_amount), Modifier.selectableGroup(), value = stringResource(amountLabel(shows))) {
+                for (amount in BannerDetail.entries) ChoiceRow(
+                    stringResource(amountLabel(amount)), selected = amount == shows, detail = stringResource(
+                        when (amount) {
+                            BannerDetail.APP -> R.string.notifications_amount_app_detail
+                            BannerDetail.SENDER -> R.string.notifications_amount_sender_detail
+                            BannerDetail.TEXT -> R.string.notifications_amount_all_detail
+                        },
+                    ),
+                ) {
+                    access.shows = amount
+                    look()
+                }
+                RowNote(stringResource(R.string.notifications_amount_locked))
             }
         }
-        if (shows != BannerDetail.APP) Body(stringResource(R.string.notifications_amount_locked), muted = true)
     }
 }
 
@@ -307,14 +307,14 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
                 detail = stringResource(R.string.app_alerts_every_detail),
             ) { on -> prefs.updateProfile(packageName) { it.copy(everyAlert = on) } }
         }
-        if (!remember(context) { BannerAccess(context).on }) Body(stringResource(R.string.app_alerts_all_off), muted = true)
+        if (!remember(context) { BannerAccess(context).on }) Note(stringResource(R.string.app_alerts_all_off))
 
         SectionTitle(stringResource(R.string.app_size))
         StepGrid(
             listOf(R.string.app_size_smaller, R.string.app_size_automatic, R.string.app_size_larger).map { stringResource(it) },
             AppSize.entries.indexOf(profile.size), 96.dp,
         ) { chosen -> prefs.updateProfile(packageName) { it.copy(size = AppSize.entries[chosen]) } }
-        Body(stringResource(R.string.app_size_detail), muted = true)
+        Note(stringResource(R.string.app_size_detail))
 
         if (assistant != null) AssistantInApp(assistant, packageName, container.assistant.runtime::onSettingsIntent) { onOpen(SettingsPage.SETUP) }
     }
@@ -341,7 +341,5 @@ private fun AssistantInApp(state: AssistantSettingsUiState, packageName: String,
         ) { onSetup() }
     }
     val everyApp = settings.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER
-    Body(
-        stringResource(if (may) R.string.app_assistant_how else if (everyApp) R.string.app_assistant_every else R.string.app_assistant_asks), muted = true,
-    )
+    Note(stringResource(if (may) R.string.app_assistant_how else if (everyApp) R.string.app_assistant_every else R.string.app_assistant_asks))
 }

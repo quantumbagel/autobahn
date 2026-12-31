@@ -18,7 +18,7 @@ import dev.quantumbagel.autobahn.R
 /**
  * The one consent to the phone's notifications, and its only owner. One yes covers all that [ASKS] names: who has a message, calls, the
  * next turn, messages for the assistant, and seeing and controlling what plays, which Android gives with the same access. Whoever asks for
- * it shows [ASKS] above the button, and the button calls [allow].
+ * it shows [ASKS] in the row with the button, and that calls [allow].
  *
  * The component is off in the manifest, and turning it on is the yes. A grant for the whole package could be for media alone.
  */
@@ -63,7 +63,7 @@ internal class BannerAccess(private val context: Context) {
         )
     }
 
-    /** The yes, from the button under [ASKS]. Opens Android's switch unless that is on. False: this phone has no such page. */
+    /** The yes, from the button beside [ASKS]. Opens Android's switch unless that is on. False: this phone has no such page. */
     fun allow(): Boolean {
         use(true)
         return granted || openAndroidSettings()
@@ -100,7 +100,7 @@ internal class BannerAccess(private val context: Context) {
     }
 
     companion object {
-        /** What the yes covers, in plain words. It stands above every button that asks for it. */
+        /** What the yes covers, in plain words. It stands beside every button that asks for it. */
         @StringRes
         val ASKS: Int = R.string.notifications_consent
         private const val SHOWS = "shows"

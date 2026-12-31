@@ -39,7 +39,6 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
-import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
@@ -91,19 +90,26 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
     if (unfinished != null) {
         SettingsGroup {
             SettingRow(
-                unfinished.title(), R.drawable.ic_edit, detail = stringResource(R.string.automation_unfinished),
+                unfinished.title(), icon = R.drawable.ic_edit, detail = stringResource(R.string.automation_unfinished),
                 onClick = onOpenEditor,
             )
-            SettingRow(stringResource(R.string.automation_discard), R.drawable.ic_trash, end = {}) { discarding = true }
+            SettingRow(stringResource(R.string.automation_discard), icon = R.drawable.ic_trash, end = {}) { discarding = true }
         }
     }
-    PrimaryButton(
-        stringResource(R.string.automation_new), icon = R.drawable.ic_add, enabled = !ui.loading,
-        onClick = { ask(AutomationIntent.New()) },
-    )
-
-    if (ui.loading) Body(stringResource(R.string.automations_loading), muted = true)
-    else if (ui.rules.isEmpty()) Body(stringResource(R.string.automations_none), muted = true)
+    val examples: @Composable ColumnScope.() -> Unit = {
+        AutomationChoices.templates.forEach { t ->
+            SettingRow(stringResource(t.title), icon = t.icon, enabled = !ui.loading) { ask(AutomationIntent.New(t.draft)) }
+        }
+    }
+    SettingsGroup {
+        SettingRow(stringResource(R.string.automation_new), icon = R.drawable.ic_add, enabled = !ui.loading) { ask(AutomationIntent.New()) }
+        if (ui.rules.isNotEmpty()) FoldRow(stringResource(R.string.automation_examples), icon = R.drawable.ic_bolt, content = examples)
+    }
+    if (ui.loading) Note(stringResource(R.string.automations_loading))
+    else if (ui.rules.isEmpty()) {
+        SectionTitle(stringResource(R.string.automation_examples))
+        SettingsGroup(content = examples)
+    }
     val (toReview, reviewed) = ui.rules.sortedBy { it.name.lowercase() }.partition { it.state == ApprovalState.UNAPPROVED }
     val item: @Composable (RuleRow) -> Unit = { row ->
         key(row.id) {
@@ -124,24 +130,10 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
         SectionTitle(stringResource(R.string.automations_to_review))
         toReview.forEach { item(it) }
     }
-    if (reviewed.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.automations_yours))
-        reviewed.forEach { item(it) }
-    }
-    Body(stringResource(R.string.automations_about), muted = true)
-
-    val examples: @Composable ColumnScope.() -> Unit = {
-        AutomationChoices.templates.forEach { t ->
-            SettingRow(stringResource(t.title), t.icon, enabled = !ui.loading) { ask(AutomationIntent.New(t.draft)) }
-        }
-    }
-    if (ui.rules.isEmpty()) {
-        SectionTitle(stringResource(R.string.automation_examples))
-        SettingsGroup(content = examples)
-    } else {
-        FoldGroup(stringResource(R.string.automation_examples), content = examples)
-    }
-    if (talkEnabled) Body(stringResource(R.string.automations_ask), muted = true)
+    if (toReview.isNotEmpty() && reviewed.isNotEmpty()) SectionTitle(stringResource(R.string.automations_yours))
+    reviewed.forEach { item(it) }
+    Note(stringResource(R.string.automations_about))
+    if (talkEnabled) Note(stringResource(R.string.automations_ask))
 
     replacing?.let { intent ->
         DiscardQuestion(

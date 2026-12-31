@@ -128,14 +128,14 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
   is there without coming out, because the panel says it already.
 - **The alarm's sound.** From Android 17 on, an app that isn't on the screen can only be heard as an alarm (`USAGE_ALARM`, with the exact-alarm permission). So the tone,
   the voice and its audio focus use that on the phone. `RingService` keeps the phone awake for it.
-- **Permissions** are all in `DayPermissions`. Their cards on Setup are in `setupNeeds` (`onboarding/`), with those of the app's other features.
+- **Permissions** are all in `DayPermissions`. Their rows on Setup are in `setupNeeds` (`onboarding/`), with those of the app's other features.
 
 ## Messages and calls for the assistant (`banners/`)
 
 `ShadeMessages` and `AssistantCalls` give the assistant what [its tools](../assistant/README.md#messages-calls-and-contacts) need. Both use the owners a touch uses: `directReply`, `PhoneCalls` and
 `BannerSlot`.
 
-- **One consent.** `BannerAccess` is the only owner of the yes to notifications, for alerts, calls, the next turn, these messages and what plays. Whoever asks for it, as Apps and Setup do, shows `BannerAccess.ASKS` above the button and calls `allow()`. How much of a message the displays show (`shows`) makes no difference to the assistant.
+- **One consent.** `BannerAccess` is the only owner of the yes to notifications, for alerts, calls, the next turn, these messages and what plays. Whoever asks for it, as Apps and Setup do, shows `BannerAccess.ASKS` in the row with the button and calls `allow()`. How much of a message the displays show (`shows`) makes no difference to the assistant.
 - **Looked at when asked** (`Shade`). Nothing is kept: each request, and each reply, goes through the notifications as they are then. That is also why messages that came before Autobahn started count.
 - **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not from an app that is muted here. Of a conversation, what came since the user's own last message.
 - **Locked.** In a car session the phone's lock makes no difference to the assistant. The page behind the time shows only the apps then, unless the car is allowed (`CarNow.trusted`): there it goes on as before, with Reply by touch. Opening a message on the car display needs the phone unlocked.

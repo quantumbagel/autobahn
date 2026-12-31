@@ -8,10 +8,10 @@
     <string name="privacy_car">While it\'s connected, by cable or Wi-Fi, it gets the dashboard\'s picture and what is read aloud.</string>
     <string name="privacy_speech_title">To your phone\'s speech service</string>
     <string name="privacy_speech">It turns what you say into text, also when you only dictate a reply, and reads answers aloud. It works on the phone where it can, and may use its own servers.</string>
-    <string name="privacy_ai_title">To your AI service</string>
+    <string name="privacy_ai_title">To your AI provider</string>
     <string name="privacy_ai">With the assistant on: what you say or type, which apps are open, your layouts\' names, what you asked it to remember, and what a request needs, such as a message you ask about or the screen of an app it uses for you. These go as they are, also with login codes, passwords as Android shows them, or payments. In Settings, Assistant, you choose which private data and which apps\' screens it gets.</string>
     <string name="privacy_search_title">When it searches the web</string>
-    <string name="privacy_search">The search goes to your AI service, or to the search service you set up. A website it reads for you sees your internet address, as with any browser.</string>
+    <string name="privacy_search">The search goes to your AI provider, or to the search service you set up. A website it reads for you sees your internet address, as with any browser.</string>
     <string name="privacy_weather_title">When you ask about the weather or places</string>
     <string name="privacy_weather">Open-Meteo gets the town, or where you are or are going, to about a kilometer. In the US, the National Weather Service gets the position too. For places, OpenFreeMap learns which squares of the map you need, about 2 km wide, and Private.coffee or Nominatim, OpenStreetMap\'s own service, which places were found.</string>
     <string name="privacy_apps_title">To the apps you use</string>

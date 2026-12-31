@@ -2,24 +2,14 @@
 package dev.quantumbagel.autobahn.onboarding
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
@@ -35,14 +25,13 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.theme.Dash
-import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.settings.Note
+import dev.quantumbagel.autobahn.settings.SettingRow
+import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.ui.Body
-import dev.quantumbagel.autobahn.ui.SecondaryButton
 
 /**
- * Setup: a card for each thing that is still missing, with what it is for and one button, and gone once it is there. The car's
+ * Setup: a row for each thing that is still missing, with what it is for and a button, and gone once it is there. The car's
  * certificate and the assistant have pages of their own, and what Android has to allow is allowed here. In the car nobody can be asked,
  * so all of it is here beforehand, as far as something would use it ([dev.quantumbagel.autobahn.assistant.android.settings.CarNeed]).
  */
@@ -57,15 +46,24 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
     val ask = rememberPermissionQuestions { runtime.onSettingsIntent(SettingsIntent.PermissionsAnswered(it)) }
     val car = certificate != null && certificate !is IdentityStatus.Ready
     val assistant = !state.assistantReady
-    if (car) SetupCard(R.string.setup_car, R.string.setup_car_why, R.string.setup_do_set_up) { onOpen(SettingsPage.CAR_SCREEN) }
-    if (assistant) SetupCard(R.string.settings_assistant, R.string.setup_assistant_why, R.string.setup_do_set_up) { onOpen(SettingsPage.ASSISTANT) }
     // Music comes with the notifications, so nobody who allows those is asked for it as well.
-    for (row in state.needsWaiting.sortedBy { it.need.id == "music" }) key(row.need.id) {
-        SetupCard(row.need.title, row.need.reason, row.step.button, row.todo) {
-            if (row.step == NeedStep.ASK) ask(row.missing) else runtime.onSettingsIntent(SettingsIntent.OpenNeed(row.need.id))
+    val waiting = state.needsWaiting.sortedBy { it.need.id == "music" }
+    if (car || assistant || waiting.isNotEmpty()) SettingsGroup {
+        val setUp = stringResource(R.string.setup_do_set_up)
+        if (car) SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = setUp) { onOpen(SettingsPage.CAR_SCREEN) }
+        if (assistant) SettingRow(stringResource(R.string.settings_assistant), detail = stringResource(R.string.setup_assistant_why), action = setUp) {
+            onOpen(SettingsPage.ASSISTANT)
+        }
+        for (row in waiting) key(row.need.id) {
+            SettingRow(
+                stringResource(row.need.title), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                detail = stringResource(row.says), action = stringResource(row.step.button),
+                warning = row.step == NeedStep.RESTRICTED || row.step == NeedStep.STUCK,
+            ) { if (row.step == NeedStep.ASK) ask(row.missing) else runtime.onSettingsIntent(SettingsIntent.OpenNeed(row.need.id)) }
         }
     }
-    if (certificate != null && !car && !assistant && state.needsWaiting.isEmpty()) {
+    if (waiting.any { it.step == NeedStep.SWITCH }) Note(stringResource(R.string.setup_switch))
+    if (certificate != null && !car && !assistant && waiting.isEmpty()) {
         Body(stringResource(R.string.setup_all_ready), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
@@ -78,38 +76,16 @@ private val AssistantSettingsUiState.assistantReady: Boolean
 private val NeedStep.button: Int
     get() = when (this) {
         NeedStep.READY, NeedStep.ASK, NeedStep.SWITCH -> R.string.setup_do_allow
-        NeedStep.REFUSED, NeedStep.RESTRICTED -> R.string.setup_do_restricted
-        NeedStep.STUCK -> R.string.setup_do_android
+        NeedStep.REFUSED, NeedStep.RESTRICTED, NeedStep.STUCK -> R.string.setup_do_open
     }
 
-/** What the person does there, where the page that opens doesn't say it itself. */
+/** What it is for, or what the person does where the button leads, once they were there without it. */
 @get:StringRes
-private val NeedRow.todo: Int?
+private val NeedRow.says: Int
     get() = when (step) {
-        NeedStep.READY, NeedStep.ASK -> null
-        NeedStep.SWITCH -> need.switch?.how
-        NeedStep.REFUSED -> R.string.setup_refused
+        NeedStep.READY, NeedStep.ASK -> need.reason
+        NeedStep.SWITCH -> need.switch?.how ?: need.reason
+        NeedStep.REFUSED -> need.refused ?: R.string.setup_refused
         NeedStep.RESTRICTED -> R.string.setup_restricted_detail
         NeedStep.STUCK -> R.string.setup_stuck
     }
-
-@Composable
-private fun SetupCard(@StringRes title: Int, @StringRes reason: Int, @StringRes button: Int, @StringRes todo: Int? = null, onPress: () -> Unit) {
-    val palette = LocalPalette.current
-    val name = stringResource(title)
-    val label = stringResource(button)
-    val spoken = stringResource(R.string.setup_button_for, label, name)
-    Column(
-        Modifier.fillMaxWidth().clip(Dash.control).background(palette.surfaceRaised.toColor()).padding(Dash.space4),
-        verticalArrangement = Arrangement.spacedBy(Dash.space3),
-    ) {
-        Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(Dash.space1)) {
-            Text(
-                name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(),
-            )
-            Body(stringResource(reason), muted = true)
-            todo?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        }
-        SecondaryButton(label, onPress, Modifier.semantics { contentDescription = spoken }, onCard = true)
-    }
-}

@@ -22,9 +22,11 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.day.DayList
 import dev.quantumbagel.autobahn.assistant.day.DayRefusal
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
+import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.GroupRow
 import dev.quantumbagel.autobahn.settings.SettingRow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.SecondaryButton
@@ -78,7 +80,7 @@ internal fun DayPage(phone: DayOnPhone) {
 
     val timers = state?.timers.orEmpty()
     SectionTitle(stringResource(R.string.day_timers))
-    if (timers.isEmpty()) Body(stringResource(R.string.day_no_timers), muted = true)
+    if (timers.isEmpty()) Note(stringResource(R.string.day_no_timers))
     else {
         // It counts only while somebody looks at it.
         var second by remember { mutableLongStateOf(0L) }
@@ -101,7 +103,7 @@ internal fun DayPage(phone: DayOnPhone) {
 
     val reminders = state?.reminders.orEmpty()
     SectionTitle(stringResource(R.string.day_reminders))
-    if (reminders.isEmpty()) Body(stringResource(R.string.day_no_reminders), muted = true)
+    if (reminders.isEmpty()) Note(stringResource(R.string.day_no_reminders))
     else SettingsGroup {
         reminders.sortedBy { it.nextAt(day.now()) ?: Long.MAX_VALUE }.forEach { r ->
             val told = r.toldAtMs?.takeIf { r.once && r.again == null }
@@ -118,7 +120,7 @@ internal fun DayPage(phone: DayOnPhone) {
     }
 
     SectionTitle(stringResource(R.string.day_lists))
-    if (lists.orEmpty().isEmpty()) Body(stringResource(R.string.day_no_lists), muted = true)
+    if (lists.orEmpty().isEmpty()) Note(stringResource(R.string.day_no_lists))
     lists.orEmpty().forEach { l ->
         OneList(
             l, onShare = { DayOnPhone.shareText(context, l.name, l.text) },
@@ -126,7 +128,7 @@ internal fun DayPage(phone: DayOnPhone) {
             onDelete = { change({ day.lists.takeBack(it) != null }) { day.lists.delete(l) } },
         )
     }
-    Body(stringResource(R.string.day_kept), muted = true)
+    Note(stringResource(R.string.day_kept))
 }
 
 /** What Android still has to allow, with the one step that does. */
@@ -138,11 +140,12 @@ private fun Missing(phone: DayOnPhone, looked: Long) {
     val notifications = remember(looked, asked) { phone.permissions.notifications }
     val ask = rememberNotificationPermission { asked++ }
     if (exact && notifications) return
+    val allow = stringResource(R.string.setup_do_allow)
     SettingsGroup {
-        if (!notifications) SettingRow(stringResource(R.string.day_allow_notifications), detail = stringResource(R.string.day_allow_notifications_why), warning = true) {
+        if (!notifications) SettingRow(stringResource(R.string.day_allow_notifications), detail = stringResource(R.string.day_allow_notifications_why), warning = true, action = allow) {
             if (!ask()) phone.openNotificationSettings(context)
         }
-        if (!exact) SettingRow(stringResource(R.string.day_allow_exact), detail = stringResource(R.string.day_allow_exact_why), warning = true) {
+        if (!exact) SettingRow(stringResource(R.string.day_allow_exact), detail = stringResource(R.string.day_allow_exact_why), warning = true, action = allow) {
             phone.permissions.exactAlarmPage()?.let { page -> runCatching { context.startActivity(page) } }
         }
     }
@@ -157,7 +160,7 @@ private fun OneList(
     SettingsGroup(Modifier.fillMaxWidth()) {
         SettingRow(
             l.name, detail = if (left == 0) stringResource(R.string.day_list_empty) else pluralStringResource(R.plurals.day_list_open, left, left),
-            end = { dev.quantumbagel.autobahn.settings.ExpandMark(open) },
+            end = { ExpandMark(open) },
         ) { open = !open }
         if (!open) return@SettingsGroup
         l.entries.forEach { e ->

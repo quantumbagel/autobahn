@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,7 +45,6 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.ui.Body
 
 /** From this window width on, settings show the list beside the page instead of one after the other. */
 val SETTINGS_TWO_PANE_FROM: Dp = 840.dp
@@ -102,12 +104,14 @@ internal fun RowState(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun StepRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val palette = LocalPalette.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+    // All as high as the one whose words take two lines.
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
         labels.forEachIndexed { i, label ->
             val chosen = i == selected
             Box(
                 Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .heightIn(min = Dash.TARGET)
                     .clip(Dash.control)
                     .background((if (chosen) palette.accent else palette.surfaceRaised).toColor())
@@ -149,6 +153,15 @@ internal fun StepGrid(labels: List<String>, selected: Int, minimum: Dp, onSelect
     }
 }
 
+/** A sentence about the rows above it, for who wants to know more. */
+@Composable
+internal fun Note(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier.padding(horizontal = Dash.space1), style = MaterialTheme.typography.bodyMedium,
+        color = LocalPalette.current.onSurfaceMuted.toColor(),
+    )
+}
+
 /**
  * One fact: a short title and one sentence. [more] is longer detail behind one "Details" step, for a fact that does
  * not fit in a sentence.
@@ -156,9 +169,9 @@ internal fun StepGrid(labels: List<String>, selected: Int, minimum: Dp, onSelect
 @Composable
 internal fun Fact(title: String, text: String, more: String? = null) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dash.space1)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Dash.space1)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = palette.onSurface.toColor())
-        Body(text, muted = true)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor())
         if (more != null) DetailsStep(more)
     }
 }
@@ -196,6 +209,6 @@ internal fun DetailsStep(
                 color = palette.onSurface.toColor(),
             )
         }
-        if (open) Body(text, modifier = Modifier.padding(start = Dash.space8), muted = true)
+        if (open) Note(text, Modifier.padding(start = Dash.space8))
     }
 }

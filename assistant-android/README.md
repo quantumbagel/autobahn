@@ -213,16 +213,16 @@ session, HTTP port, recognizer, speech engine, media connection or accessibility
 | --- | --- | --- |
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies |
-| Notification access | The card for it enables a disabled listener component and opens Android's switch. Not needed if another listener of the app has the access | Playback state, and play and pause for apps whose browser refuses Autobahn. This listener never reads notifications |
+| Notification access | The row for it on Setup enables a disabled listener component and opens Android's switch. Not needed if another listener of the app has the access | Playback state, and play and pause for apps whose browser refuses Autobahn. This listener never reads notifications |
 | Contacts | `READ_CONTACTS` | Finding who the user names |
 | Calls | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | Placing, answering and ending calls |
 | Text messages | `SEND_SMS`. From Android 15 a sideloaded copy needs "Allow restricted settings" first | Sending a text message |
 | Messages | The app's notification listener | Reading and answering what waits in the notifications |
-| Accessibility (assisted control) | The card for it enables a disabled service and opens Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
+| Accessibility (assisted control) | The row for it on Setup enables a disabled service and opens Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
 
 The app's page Settings, Setup is where the user allows all of this beforehand, because in the car nobody can be asked.
-Register a `CarNeed` and it has a card there: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names
-permissions, an `AndroidSwitch`, or both, and when something would use it: what nothing uses has no card. Don't ask for a permission because of
+Register a `CarNeed` and it has a row there: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names
+permissions, an `AndroidSwitch`, or both, and when something would use it: what nothing uses has no row. Don't ask for a permission because of
 something done in the car.
 
 The per-app switches for control and screen sharing are on the app's own page among the host's settings (`SettingsIntent.SetGrant`), both off by default; turning on control turns on both.

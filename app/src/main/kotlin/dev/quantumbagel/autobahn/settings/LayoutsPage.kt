@@ -41,7 +41,6 @@ import dev.quantumbagel.autobahn.render.PlanDrawing
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
@@ -57,9 +56,9 @@ internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, onHome: () ->
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     if (doc != null && !doc.layout.isBare) {
         val suggested = automaticName(doc, ui.namedScreens, container)
-        SecondaryButton(stringResource(R.string.layouts_save), { naming = Naming(null, suggested) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add)
+        SettingsGroup { SettingRow(stringResource(R.string.layouts_save), icon = R.drawable.ic_add, end = {}) { naming = Naming(null, suggested) } }
     }
-    if (ui.savedScreens.isEmpty()) Body(stringResource(R.string.screens_none), muted = true)
+    if (ui.savedScreens.isEmpty()) Note(stringResource(R.string.screens_none))
     for (screen in ui.savedScreens) key(screen.name) {
         Column(verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
             ListRow(

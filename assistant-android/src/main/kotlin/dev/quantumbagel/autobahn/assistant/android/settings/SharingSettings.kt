@@ -63,16 +63,14 @@ private fun service(settings: AssistantSettings): String? {
 internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
     val service = service(s)
-    Section(stringResource(R.string.assistant_sharing_may))
-    Note(
-        if (service == null) stringResource(R.string.assistant_sharing_goes_later)
-        else stringResource(R.string.assistant_sharing_goes, service)
-    )
-    if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
-    PrivateData.entries.filter { it in state.privateData }.forEach { kind ->
-        val (title, detail) = kind.words()
-        SwitchRow(stringResource(title), stringResource(detail), kind !in s.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
+    Section(stringResource(R.string.assistant_sharing_goes, service ?: stringResource(R.string.assistant_sharing_goes_later)))
+    Rows {
+        PrivateData.entries.filter { it in state.privateData }.forEach { kind ->
+            val (title, detail) = kind.words()
+            SwitchRow(stringResource(title), stringResource(detail), kind !in s.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
+        }
     }
+    if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
     Note(stringResource(R.string.assistant_sharing_off))
     Note(stringResource(R.string.assistant_sharing_always))
 
@@ -87,9 +85,7 @@ internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
     Box(Modifier.bringIntoViewRequester(place)) {
         Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
     }
-    NavRow(stringResource(R.string.assistant_privacy_all), stringResource(R.string.assistant_privacy_all_detail)) {
-        onIntent(SettingsIntent.SetUp(OwnPage.PRIVACY))
-    }
+    Rows { NavRow(stringResource(R.string.assistant_privacy_all), null) { onIntent(SettingsIntent.SetUp(OwnPage.PRIVACY)) } }
 }
 
 /** Nobody can see from a key which tier it is on, so it is said wherever Google gets something. */

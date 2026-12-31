@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.gate.Asking
@@ -73,12 +75,12 @@ private fun AskingTopic.asksBefore(preset: AskingPreset): Int? = when (preset) {
 
 /**
  * The presets, and every topic by itself only for who opens it: a switch that is on while it asks, or its choices where there are
- * more than two, which are the presets once more where only a part of the topic does harm. What the choices amount to has a line of its own, so nothing moves under the finger when they become the person's own mix.
+ * more than two, which are the presets once more where only a part of the topic does harm. The row that opens them says what the choices
+ * amount to, so nothing moves under the finger when they become the person's own mix.
  */
 @Composable
 internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val asking = state.settings.asking
-    Announced { Section(stringResource(R.string.assistant_asking_now, stringResource(asking.label()))) }
     Choices {
         AskingPreset.entries.forEach { preset ->
             RadioRow(
@@ -86,46 +88,47 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
             ) { onIntent(SettingsIntent.SetAskingPreset(preset)) }
         }
     }
+    val topics = AskingTopic.entries
+    val count = stringResource(R.string.assistant_asking_count, topics.count { asking.of(it) != Asking.NEVER }, topics.size)
+    Rows {
+        FoldRow(
+            stringResource(R.string.assistant_asking_single),
+            if (asking.preset != null) count else stringResource(R.string.assistant_asking_custom_count, stringResource(R.string.assistant_asking_custom), count),
+        ) {
+            RowNote(stringResource(R.string.assistant_asking_off))
+            topics.forEach { TopicRow(it, asking, onIntent) }
+        }
+    }
     Note(stringResource(R.string.assistant_asking_always))
     Note(stringResource(R.string.assistant_asking_strangers))
-    val topics = AskingTopic.entries
-    Disclosure(
-        stringResource(R.string.assistant_asking_single),
-        stringResource(R.string.assistant_asking_count, topics.count { asking.of(it) != Asking.NEVER }, topics.size),
-    ) {
-        Note(stringResource(R.string.assistant_asking_off))
-        Section(stringResource(R.string.assistant_asking_before))
-        topics.forEach { topic ->
-            val title = stringResource(topic.label())
-            val now = asking.of(topic)
-            when {
-                topic == AskingTopic.APP_STEPS -> Disclosure(title, stringResource(now.label())) {
-                    Note(stringResource(R.string.assistant_asking_steps_detail))
-                    Choices {
-                        Asking.entries.forEach { choice ->
-                            val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
-                            RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
-                        }
-                    }
-                }
+}
 
-                topic.mixed -> {
-                    val chosen = asking.presetOf(topic)
-                    Disclosure(title, stringResource(chosen?.label() ?: R.string.assistant_asking_custom)) {
-                        Choices {
-                            AskingPreset.entries.forEach { preset ->
-                                RadioRow(stringResource(preset.label()), chosen == preset, topic.asksBefore(preset)?.let { stringResource(it) }) {
-                                    onIntent(SettingsIntent.SetAskingPreset(preset, topic))
-                                }
-                            }
-                        }
-                    }
-                }
+@Composable
+private fun TopicRow(topic: AskingTopic, asking: AskingChoices, onIntent: (SettingsIntent) -> Unit) {
+    val title = stringResource(topic.label())
+    val now = asking.of(topic)
+    when {
+        topic == AskingTopic.APP_STEPS -> FoldRow(title, stringResource(now.label()), Modifier.selectableGroup()) {
+            RowNote(stringResource(R.string.assistant_asking_steps_detail))
+            Asking.entries.forEach { choice ->
+                val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
+                RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
+            }
+        }
 
-                else -> SwitchRow(title, topic.detail(now != Asking.NEVER)?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
-                    onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
+        topic.mixed -> {
+            val chosen = asking.presetOf(topic)
+            FoldRow(title, stringResource(chosen?.label() ?: R.string.assistant_asking_custom), Modifier.selectableGroup()) {
+                AskingPreset.entries.forEach { preset ->
+                    RadioRow(stringResource(preset.label()), chosen == preset, topic.asksBefore(preset)?.let { stringResource(it) }) {
+                        onIntent(SettingsIntent.SetAskingPreset(preset, topic))
+                    }
                 }
             }
+        }
+
+        else -> SwitchRow(title, topic.detail(now != Asking.NEVER)?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
+            onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
         }
     }
 }

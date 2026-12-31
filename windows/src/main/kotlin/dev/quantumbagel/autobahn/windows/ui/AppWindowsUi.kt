@@ -158,12 +158,7 @@ fun TurnOnAppWindowsPage(
             val shizukuDetails = settingUp && hasShizukuDetails(onDevice)
             if (details.isNotEmpty() || shizukuDetails) {
                 Heading(stringResource(R.string.windows_guide_details_heading))
-                details.forEach {
-                    Text(
-                        it, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                details.forEach { Detail(it) }
                 if (shizukuDetails) ShizukuDetails(onDevice)
             }
         }
@@ -177,9 +172,13 @@ private fun HelperFacts() {
     for (fact in listOf(
         R.string.windows_guide_know_purpose, R.string.windows_guide_know_privileges,
         R.string.windows_guide_know_only_autobahn, R.string.windows_guide_know_again,
-        R.string.windows_guide_know_anyone, R.string.windows_guide_know_details,
-    )) Text(stringResource(fact), style = MaterialTheme.typography.bodyLarge)
+        R.string.windows_guide_know_anyone,
+    )) Detail(stringResource(fact))
 }
+
+/** What stands one step away, small as every explanation in the settings. */
+@Composable
+private fun Detail(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * Set up from a computer: the steps with this install's command to copy, behind one "Use a computer instead" step.
@@ -220,11 +219,11 @@ private fun WaysToStop(guide: EnableGuide) {
     guide.turnOff.forEach { line ->
         if (guide.stopCommand in line) {
             line.substringBefore(guide.stopCommand).trim().takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge)
+                Detail(it)
             }
             CommandBlock(guide.stopCommand, clipLabel = guide.title)
         } else {
-            Text(line, style = MaterialTheme.typography.bodyLarge)
+            Detail(line)
         }
     }
 }

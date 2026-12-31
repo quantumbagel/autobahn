@@ -43,7 +43,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     }
     var key by remember(vault, preset) { mutableStateOf("") }
     var advanced by remember { mutableStateOf(start == TaskPreset.CUSTOM) }
-    // Once something is saved, the choice and the key are closed rows that say what is in use.
+    // Once made, the choice and the key are closed rows that say what is in use.
     var choosing by remember { mutableStateOf(false) }
     var replacing by remember(vault) { mutableStateOf(false) }
 
@@ -52,6 +52,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             TaskPreset.entries.forEach { option ->
                 val searches = stringResource(if (option.searchModel != null) R.string.assistant_terms_searches else R.string.assistant_terms_no_search)
                 RadioRow(stringResource(option.label()), preset == option, "${stringResource(option.terms())} $searches") {
+                    choosing = false
                     if (preset != option) {
                         preset = option
                         model = when {
@@ -72,8 +73,11 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     } else {
         Note(stringResource(R.string.assistant_setup_intro))
         Section(stringResource(R.string.assistant_setup_step_provider))
-        Note(stringResource(R.string.assistant_setup_not_sure))
-        providers()
+        val made = preset
+        if (made == null) {
+            Note(stringResource(R.string.assistant_setup_not_sure))
+            providers()
+        } else Disclosure(stringResource(made.label()), stringResource(made.terms()), choosing, { choosing = !choosing }) { providers() }
     }
 
     val chosen = preset ?: return
@@ -192,28 +196,31 @@ internal fun KeyEntry(
     val context = LocalContext.current
     var nothingToPaste by remember(page) { mutableStateOf(false) }
     if (page != null) WebPage(page, R.string.assistant_setup_get_key)
-    OutlinedTextField(
-        value = draft,
-        onValueChange = {
-            nothingToPaste = false
-            onDraft(it)
-        },
-        singleLine = true,
-        label = { Text(stringResource(R.string.assistant_setup_paste_field)) },
-        isError = problem != null, supportingText = problem?.let { { Text(stringResource(secretText(it))) } },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    BigButton(
-        stringResource(R.string.assistant_setup_paste), null,
-        {
-            val text = pasted(context)
-            nothingToPaste = text == null
-            if (text != null) onDraft(text)
-        },
-        Modifier.fillMaxWidth(),
-    )
+    FieldRow({
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { typed ->
+                nothingToPaste = false
+                onDraft(typed)
+            },
+            singleLine = true,
+            label = { Text(stringResource(R.string.assistant_setup_paste_field)) },
+            isError = problem != null, supportingText = problem?.let { p -> { Text(stringResource(secretText(p))) } },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            modifier = it,
+        )
+    }) {
+        BigButton(
+            stringResource(R.string.assistant_setup_paste), null,
+            {
+                val text = pasted(context)
+                nothingToPaste = text == null
+                if (text != null) onDraft(text)
+            },
+            it,
+        )
+    }
     Announced { if (nothingToPaste) Note(stringResource(R.string.assistant_ui_paste_empty), warning = true) }
     Note(stringResource(R.string.assistant_key_storage))
     if (onRemove != null) BigButton(stringResource(R.string.assistant_key_remove), null, onRemove, Modifier.fillMaxWidth())
@@ -225,15 +232,12 @@ internal fun WebPage(url: String, label: Int) {
     val browser = LocalUriHandler.current
     var failed by remember(url) { mutableStateOf(false) }
     val site = url.removePrefix("https://")
-    BigButton(
-        stringResource(label), null,
+    Rows {
         // The handler throws where no app opens web pages.
-        { failed = runCatching { browser.openUri(url) }.isFailure }, Modifier.fillMaxWidth(),
-    )
-    Note(
-        stringResource(if (failed) R.string.assistant_setup_no_browser else R.string.assistant_setup_get_key_at, site),
-        warning = failed,
-    )
+        NavRow(
+            stringResource(label), stringResource(if (failed) R.string.assistant_setup_no_browser else R.string.assistant_setup_get_key_at, site), failed,
+        ) { failed = runCatching { browser.openUri(url) }.isFailure }
+    }
 }
 
 internal fun secretText(problem: SecretProblem): Int = when (problem) {

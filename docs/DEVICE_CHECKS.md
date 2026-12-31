@@ -33,7 +33,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 ### 2. The settings (10 minutes)
 
 1. Settings → Assistant → **Privacy** → **Record what happens**: turn it on for the rest of the hour. The main page says so.
-2. **Settings → Setup.** A card for each thing that is missing, and each goes once it is allowed. Read the sentence above the button for **Notifications from your apps**: is it clear what you say yes to? Allow it: the card for music goes with it. With everything allowed only App windows is left.
+2. **Settings → Setup.** A row for each thing that is missing, and each goes once it is allowed. Read the sentence in the row **Notifications from your apps**: is it clear what you say yes to? Allow it: the row for music goes with it. With everything allowed only App windows is left.
 3. **Settings → Apps.** Choose how much a message shows. Open an app, make its text larger and look at its window. Let the assistant use it: while Android doesn't allow that, a row leads to Setup.
 4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again. Open **Changing automations** and choose each of the three: the line on top of the page says "Custom", and with **Only for what matters** it goes back to that.
 5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now, the last one at its place on it.
@@ -379,8 +379,8 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 
 ### Screens and settings
 
-1. **Settings → Setup,** with a copy installed from a file, no permission given and the assistant on: a card each for the car's display, Talk, music, contacts, calls, text messages, the calendar, using apps, your apps' notifications,
-   the location and Autobahn's own notifications. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
+1. **Settings → Setup,** with a copy installed from a file, no permission given and the assistant on: a row each for the car's display, Talk, music, contacts, calls, text messages, the calendar, using apps, your apps' notifications,
+   the location and Autobahn's own notifications. Refuse the microphone twice: the row says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
 2. **Privacy.** The service's name is right, also for a server of your own. With a Google address the note about the free tier is there, and in the setup too. Turn **Places and route** off and ask for a café: the card shows, the
    answer is read out, and "take me to the second one" goes there.
 3. **Every card on the phone,** and each assistant page on a phone on its side.

@@ -44,7 +44,7 @@ object CompanionMain {
     /** Starts the daemon detached and relays its first lines. */
     private fun launch(): Int {
         val apk = classPath() ?: run {
-            println(PREFIX + "CLASSPATH is not set; copy the whole command from Autobahn's App windows page (Settings, App windows)")
+            println(PREFIX + "CLASSPATH is not set; copy the whole command from Autobahn's App windows page (Settings, Setup, App windows)")
             return 2
         }
         val cmd = ArrayList<String>()

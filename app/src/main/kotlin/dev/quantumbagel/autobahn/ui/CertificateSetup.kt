@@ -54,6 +54,7 @@ import dev.quantumbagel.autobahn.link.secure.IdentityProblem
 import dev.quantumbagel.autobahn.onboarding.CertificateNote
 import dev.quantumbagel.autobahn.onboarding.CertificateWords
 import dev.quantumbagel.autobahn.onboarding.SetupTags
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -79,7 +80,7 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
     val vault by produceState<IdentityVault?>(null) { value = withContext(Dispatchers.IO) { container.identityVault } }
     val v = vault
     if (v == null) {
-        Body(stringResource(R.string.car_identity_loading), muted = true)
+        Note(stringResource(R.string.car_identity_loading))
         return
     }
     val status by v.status.collectAsState()
@@ -178,11 +179,11 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
     if (open) Folded {
         if (importing && !busy) BackHandler { cancelImport() }
         if (!ready) Body(stringResource(R.string.car_certificate_lead))
-        if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Body(stringResource(R.string.certificate_own_ready), muted = true)
+        if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Note(stringResource(R.string.certificate_own_ready))
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                Body(stringResource(working), Modifier.padding(start = Dash.space3), muted = true)
+                Note(stringResource(working), Modifier.padding(start = Dash.space3))
             }
         } else if (!importing) {
             val label = stringResource(if (ready) R.string.certificate_import_another else R.string.certificate_import)
@@ -198,7 +199,7 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
                 stringResource(R.string.certificate_own_create), { confirmCreate = true },
                 Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_CREATE),
             )
-            Body(stringResource(R.string.certificate_own_limits), muted = true)
+            Note(stringResource(R.string.certificate_own_limits))
         } else {
             ImportChoices(
                 way = way,
@@ -243,7 +244,7 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
                 onCancel = ::cancelImport,
             )
         }
-        Body(stringResource(R.string.certificate_kept), muted = true)
+        Note(stringResource(R.string.certificate_kept))
 
         if (replacing && !busy) {
             TextButton(
@@ -352,7 +353,7 @@ private fun ImportChoices(
         FileRow(R.string.certificate_file_key, keyChosen, onPickKey)
         if (certsChosen && keyChosen) PrimaryButton(action, onImport, Modifier.fillMaxWidth())
     }
-    if (replacing) Body(stringResource(R.string.certificate_replace_note), muted = true)
+    if (replacing) Note(stringResource(R.string.certificate_replace_note))
     TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = Dash.TARGET)) {
         Text(stringResource(R.string.action_cancel))
     }

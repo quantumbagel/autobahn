@@ -8,13 +8,11 @@
         <item quantity="other">%1$d things aren’t allowed yet</item>
     </plurals>
 
-    <!-- One card per feature: what it is, and what it’s for. -->
+    <!-- One row per feature: what it is, and what it’s for, in two lines beside a button at the most. -->
     <string name="assistant_need_microphone">Talk</string>
-    <string name="assistant_need_microphone_why">Needs the microphone, also when you talk to your car.</string>
+    <string name="assistant_need_microphone_why">Needs the microphone.</string>
     <string name="assistant_need_music">Music</string>
-    <string name="assistant_need_music_why">Shows and controls what plays. It doesn’t read your notifications.</string>
+    <string name="assistant_need_music_why">Only what plays, no messages.</string>
     <string name="assistant_need_apps">Using apps for you</string>
-    <string name="assistant_need_apps_why">Needs Android’s accessibility access to tap and type in apps you allow.</string>
-    <!-- Where a card leads to a switch in Android's settings, on a page of its own or in a list. -->
-    <string name="assistant_need_switch">Android’s settings open. Turn on Autobahn there, then come back.</string>
+    <string name="assistant_need_apps_why">To tap and type in apps you allow.</string>
 </resources>

@@ -4,6 +4,8 @@ package dev.quantumbagel.autobahn.ui
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
+import dev.quantumbagel.autobahn.theme.Dash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,11 +85,10 @@ private fun Connections(history: ConnectionHistory, records: List<ConnectionReco
     if (!all && records.size > SHORT_LIST) {
         SecondaryButton(stringResource(R.string.history_all, records.size), { all = true }, Modifier.fillMaxWidth())
     }
-    SecondaryButton(stringResource(R.string.report_title), onReport, Modifier.fillMaxWidth())
-    SecondaryButton(
-        stringResource(R.string.history_clear), { scope.launch(Dispatchers.IO) { history.clear() } }, Modifier.fillMaxWidth(),
-        icon = R.drawable.ic_trash,
-    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+        SecondaryButton(stringResource(R.string.report_title), onReport, Modifier.weight(1f))
+        SecondaryButton(stringResource(R.string.history_clear), { scope.launch(Dispatchers.IO) { history.clear() } }, Modifier.weight(1f))
+    }
 }
 
 internal fun appVersion(context: Context): String =

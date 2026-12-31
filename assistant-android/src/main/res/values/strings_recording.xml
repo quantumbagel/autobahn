@@ -4,21 +4,19 @@
 <resources>
     <string name="assistant_recording_title">Record what happens</string>
     <string name="assistant_recording_switch">Record</string>
-    <string name="assistant_recording_switch_detail">For testing, or to show somebody what went wrong</string>
-    <string name="assistant_recording_what">While this is on, Autobahn writes down each step of the assistant on this phone: what you say, what it answers and does, what your AI service gets and sends back, and what the apps it uses show. That includes private things, such as names, messages and addresses, also those you keep from your AI service.</string>
-    <string name="assistant_recording_never">It doesn’t keep sound, pictures or your provider’s key. Everything else stands there as it was, also login codes, card numbers and a password you say.</string>
-    <string name="assistant_recording_where">Recordings stay on this phone. While it records, Autobahn deletes those older than %1$d days, and the oldest once they take up more than %2$s.</string>
+    <string name="assistant_recording_switch_detail">To find out what went wrong</string>
+    <string name="assistant_recording_what">While this is on, Autobahn writes down every step of the assistant: what you say, what it answers and does, what your AI provider gets and sends back, and what apps show. Names, messages, addresses, login codes, card numbers and a password you say stand there as they were, also what you keep from your AI provider. Sound, pictures and your key are not in it.</string>
+    <string name="assistant_recording_where">Recordings stay on this phone until you share them. While it records, Autobahn deletes those older than %1$d days, and the oldest once they take up more than %2$s.</string>
     <string name="assistant_recording_full">The recording ended, because your phone has hardly any room left. Make some room, then turn it on again.</string>
     <string name="assistant_recording_failed">The recording ended, because it couldn’t be saved. Turn it on again to go on.</string>
 
     <!-- What there is. A row's title is when it began; a tap shares it. -->
-    <string name="assistant_recording_none">There are no recordings.</string>
     <plurals name="assistant_recording_kept">
         <item quantity="one">%1$d recording since %2$s, %3$s</item>
         <item quantity="other">%1$d recordings since %2$s, %3$s</item>
     </plurals>
     <string name="assistant_recording_share">Share a recording</string>
-    <string name="assistant_recording_share_note">Each is one conversation. Look through it before you give it to anybody: it holds what you said and saw.</string>
+    <string name="assistant_recording_share_note">Each is one conversation. Look through it before you give it to anybody.</string>
     <string name="assistant_recording_share_one">%1$s. Share</string>
     <string name="assistant_recording_delete">Delete recordings</string>
     <string name="assistant_recording_more">Show more</string>
@@ -27,6 +25,6 @@
     <string name="assistant_recording_delete_yes">Delete</string>
 
     <!-- How it stands, in a row. -->
-    <string name="assistant_recording_on">On. It keeps what you say and see</string>
+    <string name="assistant_recording_on">On</string>
     <string name="assistant_recording_ended">Ended by itself</string>
 </resources>

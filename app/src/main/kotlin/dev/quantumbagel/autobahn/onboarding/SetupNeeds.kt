@@ -11,14 +11,13 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.assistant.android.R as AssistantR
 import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.day.DayPermissions
 import dev.quantumbagel.autobahn.places.LocationAccess
 
-/** What the app's own features need from Android, a card each on Setup. [forCar]: there is a car. [restricted]: this copy came from no store. */
+/** What the app's own features need from Android, a row each on Setup. [forCar]: there is a car. [restricted]: this copy came from no store. */
 internal fun setupNeeds(context: Context, forCar: () -> Boolean, restricted: () -> Boolean): List<CarNeed> = listOfNotNull(
     notificationNeed(context, restricted),
     CarNeed("location", R.string.setup_location, R.string.setup_location_why, LocationAccess.PRECISE) { it },
@@ -40,7 +39,6 @@ private fun notificationNeed(context: Context, restricted: () -> Boolean): CarNe
                 access.allow()
             }
 
-            override val how = AssistantR.string.assistant_need_switch
             override val restricted get() = restricted()
         },
     )
@@ -59,7 +57,6 @@ private fun exactAlarmNeed(context: Context): CarNeed? {
                 context.openAndroid(page)
             }
 
-            override val how = AssistantR.string.assistant_need_switch
             override val restricted = false
         },
     ) { it }

@@ -38,8 +38,8 @@ code and in what is stored either: while App windows is off, one that is asked f
   the companion depends on newer task and display APIs.
 - **Then Home, without a question, 2026-12-31.** A stored certificate says that somebody uses Autobahn in a car, since no car connects without one. While nothing is
   open, one line on Home leads to what isn't set up: first the car, which can be put away, then the assistant.
-- **One Setup page, 2026-12-31.** A card for each thing that is still missing, with what it is for and one button, gone once it is there. What nothing would use yet has
-  no card. Below the cards is only App windows, whose page can end it. Two pages, a list of what is done and a second round of the first steps answered the same question.
+- **One Setup page, 2026-12-31.** A row for each thing that is still missing, with what it is for and a button at its side, gone once it is there. What nothing would use yet has
+  no row. Below them is only App windows, whose page can end it. Two pages, a list of what is done and a second round of the first steps answered the same question.
 - **Autobahn doesn't open when charging starts, 2026-12-31.** Android lets only the home app do that, and as the home app it is there anyway.
 - **Starting again, 2026-12-29.** Once the user has turned App windows on, the setup page starts the companion again through
   Shizuku without a tap, while the page is in front. Repeating a tap after every restart and update added no consent.

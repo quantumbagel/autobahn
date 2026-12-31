@@ -16,19 +16,19 @@
     <string name="settings_page_display">Display</string>
     <string name="display_theme">Theme</string>
     <string name="theme_auto">Follow system</string>
-    <string name="theme_auto_detail">Day or night as your phone has it, and in a car as the car has it.</string>
+    <string name="theme_auto_detail">Day or night like your phone, or like your car.</string>
     <string name="theme_day">Day</string>
     <string name="theme_night">Night</string>
     <string name="theme_high_contrast">High contrast</string>
     <string name="display_text_size">Text size</string>
-    <string name="display_text_size_detail">Home and every car look like this, icons too. It comes on top of Android\'s font size. A size that doesn\'t fit your layout isn\'t used.</string>
+    <string name="display_text_size_detail">Home and every car look like this, icons too. It comes on top of Android’s font size. A size that doesn’t fit your layout isn’t used.</string>
     <string name="size_standard">Standard</string>
     <string name="size_large">Large</string>
     <string name="size_larger">Larger</string>
     <string name="size_largest">Largest</string>
 
     <string name="display_dock">Button position</string>
-    <string name="display_dock_detail">Automatic is on the side, in a car the driver\'s, and at the bottom of an upright screen. A car that was connected before keeps its own position.</string>
+    <string name="display_dock_detail">Automatic is at the bottom of an upright screen, else on the side, in a car the driver’s. A car you’ve connected before keeps its own position.</string>
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
@@ -55,7 +55,7 @@
     <string name="profile_portrait_phone">Portrait phone</string>
 
     <!-- About. -->
-    <string name="about_version">Version %1$s</string>
+    <string name="about_version">Version</string>
     <string name="about_license_title">License</string>
     <string name="about_license_body">Free software under the GNU General Public License, version 3 or later. No warranty.</string>
     <string name="about_source_title">Source code</string>

@@ -21,7 +21,7 @@ sealed interface EmbeddedPanes {
 
 /** A short machine-readable note on an app whose pane mode exists but cannot be used now. */
 enum class AppWindowsHint(val wire: String) {
-    /** App windows are off; Settings, App windows says how to turn them on. */
+    /** App windows are off; Settings, Setup, App windows says how to turn them on. */
     OFF("app_windows_off"),
 
     /** App windows cannot run on this phone. */

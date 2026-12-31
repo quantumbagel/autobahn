@@ -74,7 +74,7 @@ internal fun ReportPage(container: AppContainer) {
         // With the keyboard open on a phone held sideways there is only room to write.
         val roomy = maxHeight >= 280.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-            if (roomy) Body(stringResource(R.string.report_note), muted = true)
+            if (roomy) Note(stringResource(R.string.report_note))
             OutlinedTextField(
                 report, Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = name }, enabled = written,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control,

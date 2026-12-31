@@ -47,7 +47,7 @@
     <string name="car_locked_detail">Anyone in the car can then use your messages and calls. Apps still stop while it\'s locked.</string>
     <string name="car_locked_detail_off">Unlock your phone once each time you connect. While it\'s locked, apps stop and messages show only their app.</string>
     <!-- Below the car's switches. The phone charges on the cable, and "Keep screen on: While charging" holds. -->
-    <string name="car_apps_screen_on">While this car shows Autobahn, your phone\'s screen stays on, with a cable or without, so your apps keep running there. Your phone isn\'t locked then. Turn its screen off, and your apps stop. You can change this in Settings, Display.</string>
+    <string name="car_apps_screen_on">Your phone’s screen stays on while this car shows Autobahn, so that your apps keep running there. Your phone isn’t locked then. Turn its screen off, and they stop. You can change this in Settings, Display.</string>
     <string name="car_apps_screen_off">When your phone\'s screen turns off, your apps stop in the car. You can keep it on in Settings, Display.</string>
     <string name="car_locked_unproven">This car has no certificate to know it by, so you still unlock your phone each time you connect.</string>
     <string name="car_locked_nameless">This car says nothing to know it by. Unlock your phone each time you connect.</string>
@@ -116,7 +116,7 @@
     <string name="car_trouble_title">Troubleshooting</string>
     <string name="car_trouble_detail">If the picture, touch or Park isn\'t right in this car</string>
     <string name="car_app_windows_title">App windows</string>
-    <string name="car_app_windows_detail">Required for the dashboard.</string>
+    <string name="car_app_windows_detail">Runs your apps, here and in the car.</string>
 
     <!-- Park detection -->
     <string name="gear_title">Park detection</string>

@@ -96,6 +96,7 @@ import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.settings.SettingsGroup
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -218,7 +219,7 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
         }
     }
     RecentConnections(onReport)
-    Body(stringResource(R.string.car_setup_untested), muted = true)
+    Note(stringResource(R.string.car_setup_untested))
 }
 
 /** [fresh]: no car was plugged in at some look since the phase changed, so one that is now came after the session. */
@@ -512,7 +513,7 @@ private fun YourCars(
                 detail = if (row.connected) stringResource(R.string.car_connected_now) else null, icon = R.drawable.ic_car,
             )
             if (shown) Folded {
-                if (row.unnamed) Body(stringResource(R.string.picture_unnamed), muted = true)
+                if (row.unnamed) Note(stringResource(R.string.picture_unnamed))
                 CarLockSwitches(container, row.key, connected = row.connected)
                 if (heardLast) CornerCheckRow(container, touchHint(projection, overWireless))
                 // A safe start leaves saved layouts alone, so it can't remove a car's either.
@@ -633,7 +634,7 @@ private fun ParkSettings(container: AppContainer, gear: MutableState<GearDeliver
         ready = g.hold == GearHoldCode.FRESH || g.held,
     )
     if (!v.canChange) {
-        Body(stringResource(R.string.gear_no_key), muted = true)
+        Note(stringResource(R.string.gear_no_key))
         return
     }
     SettingsGroup(Modifier.selectableGroup()) {
@@ -680,7 +681,7 @@ private fun MovementDataRule(withinMs: Long, onChange: (Long?) -> Unit) {
         color = palette.onSurface.toColor(),
         modifier = Modifier.padding(top = Dash.space2),
     )
-    Body(stringResource(R.string.car_data_rule_detail), muted = true)
+    Note(stringResource(R.string.car_data_rule_detail))
     Row(Modifier.selectableGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
         (MOVEMENT_CHOICES_MS + withinMs).distinct().sorted().forEach { ms ->
             val isDefault = ms == GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS
@@ -711,9 +712,8 @@ private fun MovementDataRule(withinMs: Long, onChange: (Long?) -> Unit) {
             }
         }
     }
-    if (withinMs != GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS) Body(
+    if (withinMs != GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS) Note(
         stringResource(R.string.car_data_rule_default, (GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS / 1_000).toInt()),
-        muted = true,
     )
 }
 
@@ -734,22 +734,22 @@ private fun ConnectionFacts(
 ) {
     SectionTitle(stringResource(R.string.car_details_title))
     val label = if (wireless != null) stringResource(R.string.car_source_wireless) else sourceLabel
-    Body(stringResource(R.string.car_details_source, label), muted = true)
+    Note(stringResource(R.string.car_details_source, label))
     if (wireless != null && wireless.milestones.isNotEmpty()) {
         val ended = stringResource(R.string.projection_setup_end)
         val times = wireless.milestones.entries.joinToString(", ") { (step, ms) ->
             val label = if (step == WirelessStage.IDLE) ended else step.name
             "$label +$ms ms"
         }
-        Body(stringResource(R.string.projection_wireless_timing, times), muted = true)
+        Note(stringResource(R.string.projection_wireless_timing, times))
     }
     val stage = wireless?.failure ?: wireless?.stage
     // Until projection starts, the shared state may still hold a previous USB session and its diagnosis.
     if (stage != null && stage != WirelessStage.SESSION) {
-        Body(stringResource(R.string.car_details_state, stage.name), muted = true)
+        Note(stringResource(R.string.car_details_state, stage.name))
         return
     }
-    Body(stringResource(R.string.car_details_state, projection.phase.name), muted = true)
+    Note(stringResource(R.string.car_details_state, projection.phase.name))
     CarScreenPresenter.diagnosis(projection)?.let { d ->
         StatusRow(
             d.title ?: stringResource(if (projection.link is LinkState.Streaming) R.string.car_details_touch else R.string.car_details_problem),
@@ -759,26 +759,25 @@ private fun ConnectionFacts(
             ready = DiagnosisCode.entries.firstOrNull { it.code == d.code }?.failure == false,
         )
     }
-    projection.outputFailure?.let { Body(it, muted = true) }
+    projection.outputFailure?.let { Note(it) }
     status.profile?.let { car ->
-        Body(
+        Note(
             stringResource(
                 R.string.car_details_display,
                 car.widthPx, car.heightPx, car.densityDpi, formatDp(car.widthDp), formatDp(car.heightDp),
             ),
-            muted = true,
         )
-        Body(stringResource(R.string.car_details_key, CarKeysFor.preferences(status.identity, car)), muted = true)
+        Note(stringResource(R.string.car_details_key, CarKeysFor.preferences(status.identity, car)))
     }
     gear.value?.explanation?.let { g ->
-        Body(stringResource(R.string.car_details_gear, g.holdCode, g.modeCode, g.sourceCode), muted = true)
-        Body(g.sentence, muted = true)
-        Body(g.deliverySentence, muted = true)
-        g.learnedSentence?.let { Body(it, muted = true) }
+        Note(stringResource(R.string.car_details_gear, g.holdCode, g.modeCode, g.sourceCode))
+        Note(g.sentence)
+        Note(g.deliverySentence)
+        g.learnedSentence?.let { Note(it) }
         val sending = if (status.phase == CarLinkPhase.CONNECTED) CarDataPresenter.lines(g) else emptyList()
         if (sending.isNotEmpty()) {
             SectionTitle(stringResource(R.string.car_details_sending))
-            sending.forEach { Body(carDataText(it), muted = true) }
+            sending.forEach { Note(carDataText(it)) }
         }
     }
     if (!preflight.isNullOrEmpty()) {
@@ -795,17 +794,16 @@ private fun ConnectionFacts(
     if (projection.timeline.isNotEmpty()) {
         val origin = projection.timeline.first().second
         readyMillis(projection.timeline)?.let { ms ->
-            Body(stringResource(R.string.projection_ready_time, ms), muted = true)
+            Note(stringResource(R.string.projection_ready_time, ms))
         }
-        Body(
+        Note(
             stringResource(
                 R.string.car_details_startup,
                 projection.timeline.joinToString(", ") { (mark, ms) -> "${mark.name} +${ms - origin} ms" },
             ),
-            muted = true,
         )
     }
-    if (container.developer != null) Body(stringResource(R.string.car_sim_detail), muted = true)
+    if (container.developer != null) Note(stringResource(R.string.car_sim_detail))
 }
 
 /**

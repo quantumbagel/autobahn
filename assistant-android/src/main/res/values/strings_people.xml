@@ -2,15 +2,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Messages, calls and contacts: what they need from Android, and what is said while it is missing. -->
 <resources>
-    <!-- Cards on Setup. -->
+    <!-- Rows on Setup. -->
     <string name="assistant_need_contacts">Contacts</string>
-    <string name="assistant_need_contacts_why">Needs your contacts to find who you name. Your provider gets the names that fit, never the whole list.</string>
+    <string name="assistant_need_contacts_why">To find who you name.</string>
     <string name="assistant_need_calls">Calls</string>
-    <string name="assistant_need_calls_why">Needs Android’s permission to place, answer and end calls for you.</string>
+    <string name="assistant_need_calls_why">To place, answer and end calls.</string>
     <string name="assistant_need_texting">Text messages</string>
-    <string name="assistant_need_texting_why">Needs Android’s permission to send texts. It doesn’t read them. Your carrier may charge for them.</string>
-    <!-- For a copy that didn't come from a store, from Android 15 on. -->
-    <string name="assistant_need_texting_why_restricted">Needs Android’s permission to send texts. It doesn’t read them. Your carrier may charge for them. If Android refuses: in App info, tap the three dots at the top, then Allow restricted settings, and try again.</string>
+    <string name="assistant_need_texting_why">To send. Your carrier may charge.</string>
+    <string name="assistant_need_texting_refused">Android restricts apps installed outside a store. In App info, tap the three dots at the top, then Allow restricted settings. Then allow it under Permissions.</string>
+    <!-- Once Android refused, for a copy that didn't come from a store, from Android 15 on. -->
 
     <!-- Said by the assistant, in the car too. -->
     <string name="assistant_people_no_contacts">Autobahn may not see your contacts yet. You can allow it later on your phone, in Settings, Setup.</string>
@@ -33,6 +33,6 @@
 
     <!-- Settings, Memory: what the person calls somebody. -->
     <string name="assistant_people_names">Names for people</string>
-    <string name="assistant_people_names_about">Whom you mean when you say these. They stay on this phone, with a count of how often you wrote to or called somebody through Autobahn.</string>
+    <string name="assistant_people_names_about">Who you mean when you say these. They stay on this phone, with how often you wrote to or called somebody through Autobahn.</string>
     <string name="assistant_people_forget_name">Forget %1$s</string>
 </resources>

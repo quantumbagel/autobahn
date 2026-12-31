@@ -72,6 +72,6 @@ internal fun LicensePage(name: String, onBack: (() -> Unit)?) = Page(name, onBac
     }
     texts.forEach { text ->
         SectionTitle(text.first())
-        text.drop(1).forEach { Body(it, muted = true) }
+        text.drop(1).forEach { Note(it) }
     }
 }

@@ -16,14 +16,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.settings.SettingRow
-import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
 
 /**
- * Autobahn as the home app. The row says what Android really does with it, in the warning colour while that is nothing yet.
+ * Autobahn as the home app, among the rows of Display. The row says what Android really does with it, in the warning colour while that is nothing yet.
  */
 @Composable
-internal fun MountedSection(homeApp: HomeApp) {
+internal fun HomeAppRows(homeApp: HomeApp) {
     val context = LocalContext.current
     var home by remember { mutableStateOf(homeApp.state) }
     var noSettings by remember { mutableStateOf(false) }
@@ -33,24 +32,22 @@ internal fun MountedSection(homeApp: HomeApp) {
         onPauseOrDispose {}
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { home = homeApp.state }
-    SettingsGroup {
-        val note = when {
-            noSettings -> R.string.mounted_home_none
-            home == HomeAppState.HELD -> null
-            home == HomeAppState.OFFERED -> R.string.mounted_home_offered
-            else -> R.string.mounted_home_off
-        }
-        SwitchRow(
-            stringResource(R.string.mounted_home), home != HomeAppState.OFF,
-            detail = note?.let { stringResource(it) }, warning = home == HomeAppState.OFFERED,
-        ) { wanted ->
-            noSettings = false
-            if (wanted) homeApp.offer()?.let(ask::launch) else homeApp.withdraw()
-            home = homeApp.state
-        }
-        if (home == HomeAppState.OFFERED) SettingRow(stringResource(R.string.mounted_home_choose)) {
-            noSettings = !open(context, HomeApp.settings())
-        }
+    val note = when {
+        noSettings -> R.string.mounted_home_none
+        home == HomeAppState.HELD -> null
+        home == HomeAppState.OFFERED -> R.string.mounted_home_offered
+        else -> R.string.mounted_home_off
+    }
+    SwitchRow(
+        stringResource(R.string.mounted_home), home != HomeAppState.OFF,
+        detail = note?.let { stringResource(it) }, warning = home == HomeAppState.OFFERED,
+    ) { wanted ->
+        noSettings = false
+        if (wanted) homeApp.offer()?.let(ask::launch) else homeApp.withdraw()
+        home = homeApp.state
+    }
+    if (home == HomeAppState.OFFERED) SettingRow(stringResource(R.string.mounted_home_choose)) {
+        noSettings = !open(context, HomeApp.settings())
     }
 }
 

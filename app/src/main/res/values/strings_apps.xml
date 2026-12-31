@@ -3,14 +3,13 @@
 <!-- Settings, Apps: notifications, and what Autobahn and the assistant may do with each app. -->
 <resources>
     <!-- The one consent. It names all that the yes covers, and stands above every button that asks for it. -->
-    <string name="notifications_consent">Autobahn reads your phone’s notifications to show which app has a message for you, who’s calling on the car display, your next turn, and what’s playing, with its controls. When you ask, the assistant reads and answers your messages.\n\nIn the car, passengers see and hear this, even while your phone is locked. What you ask the assistant about goes to your AI provider, unless you turn that off in Assistant, Privacy.</string>
-    <string name="notifications_allow">Allow in Android</string>
+    <string name="notifications_consent">Shows new messages, calls, your next turn and what’s playing. When you ask, the assistant reads and answers your messages, and they go to your AI provider. Passengers see and hear all this.</string>
     <!-- Android allows it already. -->
     <string name="notifications_turn_on">Turn on</string>
-    <string name="notifications_waiting">Android hasn’t allowed it yet. Turn on Autobahn notifications in the list that opens, then come back.</string>
+    <string name="notifications_waiting">Android hasn’t allowed it yet. Turn on “Autobahn notifications” in the list that opens, then come back.</string>
     <string name="notifications_unavailable">Couldn’t open the setting. In Android settings, find Notification access, then Autobahn notifications.</string>
     <string name="notifications_show">Show notifications</string>
-    <string name="notifications_show_detail">An app’s icon stays under the time until you press the time to read its message. Turning this off also ends calls, your next turn, messages for the assistant, and what’s playing.</string>
+    <string name="notifications_show_detail">An app’s icon stays under the time until you press it. Turning this off also ends calls, your next turn, what’s playing, and messages for the assistant.</string>
 
     <string name="notifications_amount">How much a message shows</string>
     <string name="notifications_amount_app">Only the app</string>
@@ -43,7 +42,7 @@
     <!-- One app's page. Its title is the app's name, and this one until that was read. -->
     <string name="app_title">App</string>
     <string name="app_alerts">Show its alerts</string>
-    <string name="app_alerts_detail">Also its calls and your next turn. Turn this off, and the assistant doesn’t read its messages either.</string>
+    <string name="app_alerts_detail">Also its calls and your next turn. If it’s off, the assistant doesn’t read its messages either.</string>
     <string name="app_alerts_every">Also alerts of an unknown kind</string>
     <string name="app_alerts_every_detail">This app sent one that doesn’t say what it is, such as a message or a reminder.</string>
     <string name="app_alerts_all_off">Autobahn shows no notifications now. You can turn them on in Settings, Apps.</string>
@@ -53,8 +52,8 @@
     <string name="app_size_larger">Larger</string>
     <string name="app_size_detail">Its buttons change with it, on this device and in the car.</string>
     <string name="app_assistant_use">May use this app</string>
-    <string name="app_assistant_use_detail">It taps, types and plays there. What it reads on the screen goes to your provider.</string>
-    <string name="app_assistant_share">Share its screen with your provider</string>
+    <string name="app_assistant_use_detail">It taps, types and plays there. What it reads on the screen goes to your AI provider.</string>
+    <string name="app_assistant_share">Share its screen with your AI provider</string>
     <string name="app_assistant_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
     <string name="app_assistant_waiting">Android doesn’t let it use apps yet</string>
     <string name="app_assistant_waiting_detail">Setup shows where to allow it.</string>

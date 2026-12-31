@@ -18,19 +18,16 @@
     <!-- Provider and key -->
     <string name="assistant_ui_paste_empty">There’s no text to paste. Copy the key first.</string>
     <string name="assistant_ui_need_key">Enter a key to continue.</string>
-    <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. After that, your requests and what’s needed to answer them, like your layout and saved memories, go there too.</string>
+    <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. With each request, your layout and saved memories go there, too.</string>
 
 
     <!-- Voice -->
     <string name="assistant_settings_voice_detail">Language, reply voice and sounds</string>
-    <string name="assistant_ui_voice_how">How Talk listens</string>
-    <string name="assistant_ui_replies">Replies</string>
     <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
     <string name="assistant_ui_voice_only_default">No other voices found yet.</string>
 
     <!-- Memory -->
-    <string name="assistant_ui_memory_sent">Your provider gets everything remembered here with each request.</string>
-    <string name="assistant_ui_memory_restart">Forgetting something ends the current conversation.</string>
+    <string name="assistant_ui_memory_restart">This also ends the current conversation.</string>
     <string name="assistant_ui_memory_storage_problem">Couldn’t save that change on this phone. Try again.</string>
 
     <!-- Privacy: who gets what -->

@@ -61,6 +61,7 @@ import dev.quantumbagel.autobahn.link.session.PictureCorrection
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.Dash
@@ -268,7 +269,7 @@ internal fun CornerCheckRow(container: AppContainer, touchHint: String?) {
     val current by pictureCar(container)
     val car = current ?: return
     val checking by pictures.checking.collectAsState()
-    if (touchHint != null) Body(touchHint, muted = true)
+    if (touchHint != null) Note(touchHint)
     if (checking && car.showing) {
         ListRow(
             stringResource(R.string.picture_check_stop),
@@ -343,5 +344,5 @@ internal fun CarPictureSettings(container: AppContainer) {
             detail = stringResource(R.string.picture_shift_detail),
         ) { on -> change { it.copy(marginSplit = if (on) MarginSplit.CEIL_FIRST else null) } }
     }
-    if (sizes.isNotEmpty() || offer.hasOddMargin) Body(stringResource(R.string.picture_next_time), muted = true)
+    if (sizes.isNotEmpty() || offer.hasOddMargin) Note(stringResource(R.string.picture_next_time))
 }

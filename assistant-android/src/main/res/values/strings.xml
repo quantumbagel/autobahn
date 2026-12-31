@@ -79,7 +79,7 @@
     <string name="assistant_failure_malformed">The assistant\'s answer couldn\'t be read.</string>
     <string name="assistant_failure_too_large">The assistant\'s answer was too long to use.</string>
     <string name="assistant_failure_truncated">The reply was cut off. Nothing in it was done.</string>
-    <string name="assistant_failure_content_filtered">Your provider held its reply back. Nothing in it was done.</string>
+    <string name="assistant_failure_content_filtered">Your AI provider held its reply back. Nothing in it was done.</string>
     <string name="assistant_failure_provider_error">The assistant service reported an error.</string>
     <string name="assistant_failure_cancelled">The assistant service cancelled the request.</string>
     <string name="assistant_failure_not_configured">The assistant isn\'t set up.</string>
@@ -114,7 +114,6 @@
     <string name="assistant_settings_voice">Voice</string>
     <string name="assistant_settings_search">Search</string>
     <string name="assistant_settings_memory">Memory</string>
-    <string name="assistant_settings_memory_detail">Saved preferences</string>
     <string name="assistant_settings_privacy">Privacy</string>
     <string name="assistant_state_off">Off</string>
 
@@ -160,13 +159,13 @@
     <!-- Settings: search. Prices from the services’ own pages on 31 December 2026. -->
     <string name="assistant_search_off">Off</string>
     <string name="assistant_search_key">Your key for %1$s</string>
-    <string name="assistant_search_cost_claude">Nothing to set up. Costs about 1 cent a search. Anthropic gets the search words, in a request of their own.</string>
-    <string name="assistant_search_cost_openrouter">Nothing to set up. Costs about 1 cent a search. OpenRouter and Exa, which searches for it, get the search words, in a request of their own. We haven’t tried this one with a real key yet.</string>
+    <string name="assistant_search_cost_claude">Nothing to set up. About 1 cent a search. Anthropic gets the search words, in a request of their own.</string>
+    <string name="assistant_search_cost_openrouter">Nothing to set up. About 1 cent a search. OpenRouter and Exa, which searches for it, get the search words, in a request of their own. Not yet tried with a real key.</string>
     <string name="assistant_search_searxng">SearXNG</string>
     <string name="assistant_search_searxng_detail">Free, on a server you run yourself.</string>
     <string name="assistant_search_searxng_json">Let it answer in JSON: in its settings.yml, add json under search, formats. Its address has to begin with https, also at home.</string>
     <string name="assistant_search_tavily">Tavily</string>
-    <string name="assistant_search_tavily_detail">Needs an account and a key of its own. 1,000 searches a month are free. By its terms it may keep your searches and train AI with them.</string>
+    <string name="assistant_search_tavily_detail">Needs an account and a key. 1,000 searches a month are free. It may keep your searches and train AI with them.</string>
     <string name="assistant_search_cannot">The key for %1$s can’t search the web. For news, scores and prices, choose SearXNG or Tavily.</string>
     <string name="assistant_search_summary_key">With your AI key</string>
     <string name="assistant_search_summary_none">Your AI key can’t search the web</string>
@@ -178,23 +177,25 @@
     <string name="assistant_search_token_moves">The access belongs to the saved address. Saving another address removes it.</string>
     <string name="assistant_search_token_stuck">The address wasn’t changed, because the old access may still be on this phone. Remove it, then save again.</string>
     <string name="assistant_search_kept_key">Unused key: %1$s</string>
-    <string name="assistant_search_probe">The test searches once for “%1$s”. The assistant has to be on. Charges may apply.</string>
+    <string name="assistant_search_probe">Searches once for “%1$s”. Charges may apply.</string>
+    <string name="assistant_search_probe_off">Turn on the assistant first.</string>
     <string name="assistant_search_ok">Received a usable result in %1$d ms.</string>
     <string name="assistant_search_empty">Answered in %1$d ms, but with no results.</string>
-    <string name="assistant_search_sent">A search has the search words in it, the date and your language, and nothing else of your conversation. What it finds goes to your AI service, which writes the answer.</string>
-    <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
+    <string name="assistant_search_sent">A search has only your search words in it, the date and your language. What it finds goes to your AI provider.</string>
+    <string name="assistant_search_pages">Your phone opens web pages itself, without cookies, so a site sees your IP address. If you search with Tavily, it gets the pages your phone can’t read.</string>
     <!-- The licence asks for the last sentence. -->
-    <string name="assistant_places_about">From OpenStreetMap, without a key. OpenFreeMap learns which squares of the map, about 2 km wide, lie around you or the town, but not what you look for. For opening hours, Private.coffee gets the numbers of the places that were found, and Nominatim, OpenStreetMap’s own service, if that one has no time. They learn that Autobahn asks, and see your IP address, not who you are. Your position itself stays on this phone. Many places have no opening hours there. © OpenMapTiles, © OpenStreetMap contributors.</string>
+    <string name="assistant_places_about">From OpenStreetMap, without a key. OpenFreeMap learns which squares of the map around you or the town are needed, about 2 km wide. For opening hours, Private.coffee or Nominatim, OpenStreetMap’s own service, learns which places were found. They see your IP address and that Autobahn asks. Your position stays on this phone. Many places have no opening hours there. © OpenMapTiles, © OpenStreetMap contributors.</string>
     <string name="assistant_places_own">My own server for opening hours</string>
     <string name="assistant_places_own_detail">If you run an Overpass server, Autobahn asks it instead of Private.coffee and Nominatim.</string>
     <string name="assistant_places_address">Overpass address</string>
 
     <!-- Settings: memory -->
-    <string name="assistant_memory_intro">The assistant remembers things about you only when you ask, and tells you when it did. It asks before it forgets or replaces something, unless you turned that off under When to ask.</string>
+    <string name="assistant_memory_intro">The assistant remembers what you ask it to. Your AI provider gets all of it with each request.</string>
     <string name="assistant_memory_empty">Nothing remembered.</string>
-    <string name="assistant_ways_about">When something you asked for worked in an app, the assistant also keeps the steps, so that it’s quicker the next time and doesn’t need your provider. None of your words are in them, and they stay on this phone. “Forget everything” deletes them too.</string>
+    <string name="assistant_ways_about">Also the names, and the steps that worked in apps, which it keeps to be quicker. Those stay on this phone and have none of your words in them.</string>
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>
+    <string name="assistant_forget_title">Forget “%1$s”?</string>
     <string name="assistant_forget_all_title">Forget everything?</string>
     <string name="assistant_forget_all_body">Everything remembered, what you call people, and the steps learned in apps are deleted from this phone. This can’t be undone.</string>
     <string name="assistant_forget_all_failed">Couldn’t forget everything. Try again.</string>
