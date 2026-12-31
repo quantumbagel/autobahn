@@ -154,30 +154,19 @@ buttons around the microphone in the largest letters. Then call the phone with T
 2. Instrumented suite on the phone, twice: `-e headUnit bench` and `-e headUnit real`. Record which encoder was chosen
    (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
    and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
-3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on.
-   Then with the simulated car allowed while your phone is locked, in a build that lets apps go on there (`apps = flowOf(true)` in `AppContainer.carWhileLocked`; 0.1.0 doesn't), and Clock's
-   stopwatch and a map in the car's windows:
-   - Screen off, then on at the lock screen: both go on, and take a tap, a drag and two fingers. How long do they stand still, and is
-     anything black? Does the phone show only its lock screen, stay dark while you touch the car, and get warm?
-   - Unlock once with a fingerprint only, lock, wait past the screen timeout. Repeat with Smart Lock on.
-   - In a text field: does the keyboard open in the window, never on the phone?
-   - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. Each: does it end within about a second?
-   - Unplug while locked and dark, plug in again without unlocking: everything works at once. With **Unlock your phone each time you
-     connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key does nothing.
-     (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
+3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on. Then with a car on its cable and another app in front on the phone:
+   - Nobody touches the phone for longer than its lock timeout: does its screen stay on, and do the apps in the car go on? Does the phone charge from this car at all? How warm does it get in an hour?
+   - Turn the screen off by hand: the apps in the car stop. Turn it on, wait 15 s on the lock screen, then unlock: do the car's windows show their apps again at once? If they keep saying "Unlock your phone", look for Autobahn under
+     `USER_PRESENT` in `adb shell dumpsys activity broadcasts history`.
+   - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. In a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the companion: does it stay
+     closed until the phone is unlocked?
+   - Unplug while locked and dark, plug in again without unlocking: an allowed car works at once. With **Unlock your phone each time you connect** on, and with a car that isn't known, the car display shows only "Unlock your phone", and Talk's key
+     does nothing. (`DeskReceiver` starts behind the lock with `--ez locked true`, and as another car with `--ez other true`.)
    - Restart the phone: nothing before the first unlock, then as before.
-   - The car on its cable, another app in front on the phone, nobody touching it for longer than its lock timeout: does its screen stay on, and do the apps in the car go on? Does the phone charge from this car at
-     all? Then turn the screen off by hand: they stop. How warm does the phone get in an hour?
-   - Lockdown in a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the
-     companion: does it stay closed until the phone is unlocked?
-   - Turn the screen on, wait 15 s on the lock screen, then unlock: do the car's windows show their apps again at once? Before 2026-12-30 they kept saying "Unlock your phone" until the screen went off
-     and on: Android left Autobahn out of the word that the phone is unlocked (`USER_PRESENT`, from SystemUI). Look for Autobahn under it in `adb shell dumpsys activity broadcasts history`.
-   - Lockdown, unlock, screen off at once: do the windows in the car stay alive, or go black?
-   - After an hour of this, and after a long drive: does a swipe on the phone's lock screen still open the PIN screen, with one clock? On the emulator an earlier build got
+   - After an hour of this, and after a long drive: does a swipe on the phone's lock screen still open the PIN screen, with one clock? An earlier build got
      [stuck there](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) until a restart. With no car connected and no window open,
-     `adb shell dumpsys activity service com.android.systemui/.SystemUIService | grep 'PerDisplayRepository(displayId='` must name display 0 only. Any other number was left
-     behind, and the next lock may get stuck. A maker's own SystemUI may not print this.
-   - An app that asks for a permission, one that opens Settings, one with a lock of its own.
+     `adb shell dumpsys activity service com.android.systemui/.SystemUIService | grep 'PerDisplayRepository(displayId='` must name display 0 only. Any other number was left behind, and the next lock may get stuck. A maker's own SystemUI may not print
+     this.
    - `adb shell dumpsys SurfaceFlinger --display-id` and `adb shell dumpsys input` afterwards: no display and no "Autobahn window" is left.
 4. Kill the process mid-session: notification gone, microphone not reopened, next attach starts cleanly.
 5. Notifications: the prompt appears only on the Car screen page (turn on, or Connect via USB); deny it: the page
@@ -193,19 +182,15 @@ buttons around the microphone in the largest letters. Then call the phone with T
 
 ## Car over USB
 
-[The hour with a car](#an-hour-with-a-car) comes first. This is for when the connection fails, and for a proper series of measurements. These are the points where a USB connection is most likely to fail, in order.
+[The hour with a car](#an-hour-with-a-car) comes first. This is for when the connection fails, and for a proper series of measurements. A USB connection is most likely to fail at these points, in order
+([all codes](../link/README.md#diagnosis-codes)).
 
-1. **Which app Android hands the car to.** On a stock phone Google's Android Auto declares the same accessory; if it is
-   the default ("Always") Autobahn never gets the car (L01; the pre-flight names it before the drive).
-2. **Starting the service from the attach activity** while the phone is locked or asleep (Android 12+, OEM rules): a
-   refusal shows as an L01 "Android didn't let Autobahn start" instead of a crash.
-3. **USB permission** (normally granted by choosing Autobahn in the chooser): L02, or "No one answered" after a minute.
+1. **Which app Android hands the car to.** If Google's Android Auto is the default ("Always"), Autobahn never gets the car (L01; the checks on the Car display page name it before the drive).
+2. **Starting the service** while the phone is locked or asleep: L01 "Android didn't let Autobahn start".
+3. **USB permission:** L02, or "No one answered" after a minute.
 4. **The car starting the protocol** on the opened accessory (projection enabled in the car): L03.
 5. **The certificate.** None set up: L06. One the car doesn't accept: L05.
-6. After the handshake (not reachable without 5): the car may show its own screen first ("Connected. Waiting for your
-   car to switch back.", no deadline); the phone's hardware encoder must give a Baseline stream at 1920x1080 that the
-   car decodes (L09 when the phone's stream is refused before sending; L10 when the car never acknowledges); touch, keys
-   (Talk as a press only is handled), microphone (acknowledged under the car's session number) and reply audio.
+6. After that the car may show its own screen first (no deadline), the phone's encoder must give a stream the car decodes (L09, L10), and touch, keys, microphone and reply audio have to work.
 
 Steps:
 
@@ -477,7 +462,8 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 1. **With your own key:** streaming on and off, a wrong key (the sentence for it is shown and said), a model without tool support, Stop during a streamed reply, airplane mode during a turn, **Test tool calling**.
 2. **Cleartext only to loopback.** In a debug build, `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (or with `adb reverse tcp:<port> tcp:<port>`) passes the test, and `http://10.0.2.2/...` is refused.
    A release build refuses any `http://` address with "This version of Autobahn refuses plain http addresses."
-3. **Cost and time:** see [what to measure](ASSISTANT_EFFICIENCY.md#what-to-measure-live).
+3. **Cost and time,** with a spending limit, keeping only counts and times: for each task whose effect was verified, the requests, the time from the end of speech to the first useful reply and to the end, rate limits and tokens (a missing
+   count is unknown, not zero). Once cold, once warm. Divide all spending, failures too, by the tasks that worked.
 4. **Record what happens** for ten minutes, with an app it operates. Touch that app while it works. Then `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did
    itself counts as one. Say a made-up password and open a page to pay on: neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the
    middle of a turn: the file ends there and can be read.

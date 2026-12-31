@@ -91,9 +91,7 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
   document changes, each app that gets another size is first covered by a picture of itself (`AppPaneController.prepareResize`).
 - **Which apps go on:** those on screen, in the last set, brought back by the edge, guiding or playing. The others leave the composition.
   `:windows` keeps their task for an hour with its display off, or until memory is short.
-- **Functions inside the composable are handed on as lambdas, not as references.** Compose takes two references to the same local function
-  for equal, so the old one, with the document it saw, would stay.
-
+- **Functions inside the composable are handed on as lambdas, not as references.** Compose takes two references to the same local function for equal, so the old one, with the document it saw, would stay.
 - **Every window is an app.** `OwnTile` is for the few Autobahn draws itself: the notice of a safe start, and three in debug builds
   (`TestTiles`) that the device tests press. Nothing offers them, and a
   backup or shared layout with one isn't imported.
@@ -106,8 +104,8 @@ edge, for notifications and for Talk.
 
 ## Saying something unasked (`banners/`)
 
-`SpokenMessages.announcer` says a sentence that nobody asked for just then, as a timer will. No feature uses it yet. Settings, Developer in a
-debug build has two buttons to hear it.
+`SpokenMessages.announcer` says a sentence that nobody asked for just then. It tells once in the car that
+the microphone isn't allowed. Settings, Developer in a debug build has two buttons to hear it.
 
 - **What it gets:** a sentence, a sound before it, and an `Urgency`: `PASSING` is dropped after 20 s of waiting, `DUE` after 30 minutes.
 - **It waits** while Talk listens, works or speaks, while a message is read or answered, and while the phone rings or a call goes on. It
@@ -148,8 +146,7 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 - **Android's own phone app** has no call style, gives a lasting notification no kind, and over the lock doesn't even ask for the screen while it rings. `callState` then goes by the sound mode, and only for the default phone app. Its
   Answer, Decline and Hang up go through `AndroidTelecom`. A missed call it tells only by its channel (`missedCall`). Telecom's own media session, for a headset's button, is no music (`AndroidMediaSessions`).
 
-**As the listener connects,** it goes once through what is there. Before, a message, a ringing phone or a running route from before Autobahn started stayed unseen. Messages are listed with their own age and
-without a banner.
+**As the listener connects,** it goes once through what is there. Messages are listed with their own age and without a banner.
 
 ## The phone and Autobahn by voice (`talk/`)
 

@@ -60,8 +60,7 @@ It runs until the device restarts or that package is reinstalled. Stop it with t
 `adb shell pkill autobahn-appwin`. Some classes need it **not** running: `A_ModeOffTest` and `M_FirstPaneAfterConnectTest` in
 `:windows`, `S1a_FirstLaunchBlockedTest` and `S5a_AppWindowsOffTest` in `:app`.
 
-On a fresh emulator, dismiss Android's **Viewing full screen** tutorial when Home opens. It can cover Close in Control
-Center and make the Talk test report `com.android.systemui` as the foreground app.
+On a fresh emulator, dismiss Android's **Viewing full screen** tutorial when Home opens. It can make the Talk test report `com.android.systemui` as the foreground app.
 
 Don't run `adb shell am force-stop` during an instrumented test; it ends the run. Past runs and their commands are under
 `docs/evidence/` (`car-link/`, `windows/`, `app/`). None changed a permission or setting through adb unless its README says

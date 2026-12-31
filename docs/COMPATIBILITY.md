@@ -154,22 +154,9 @@ are kept.
 
 ## Car startup timing
 
-Measured on an emulator with the simulated head unit and a test screen instead of the dashboard, so it doesn't predict a real
-car ([evidence](evidence/car-link/emulator-api37-20261219-endurance/README.md)).
-
-Times are in milliseconds from the head unit's version request, as median / p95 of 30 sessions. A cold session is the first in
-a new process.
-
-| Profile | Startup | Kind | First acknowledged picture | First working tap | Slowest tap |
-| --- | --- | --- | --- | --- | --- |
-| wide | serial | cold | 409 / 531 | 468 / 594 | 817 |
-| wide | serial | warm | 138 / 153 | 198 / 211 | 216 |
-| wide | concurrent | cold | 321 / 350 | 379 / 410 | 468 |
-| wide | concurrent | warm | 122 / 142 | 181 / 205 | 208 |
-| compact | serial | cold | 327 / 379 | 385 / 435 | 442 |
-| compact | serial | warm | 116 / 152 | 172 / 205 | 255 |
-| compact | concurrent | cold | 304 / 373 | 362 / 443 | 445 |
-| compact | concurrent | warm | 110 / 134 | 168 / 192 | 198 |
+Measured on an emulator with the simulated head unit and a test screen instead of the dashboard, so it doesn't predict a real car
+([evidence](evidence/car-link/emulator-api37-20261219-endurance/README.md)). From the head unit's version request to the first acknowledged picture, the median of 30 sessions was 304 to 409 ms in a new process and 110 to
+138 ms after that. The first working tap came about 60 ms later.
 
 [T]: evidence/windows/tab-s11-api37-20261220/README.md
 [L]: evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks

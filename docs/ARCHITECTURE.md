@@ -91,50 +91,21 @@ Touch, voice, automations and imports all change a screen the same way: they sub
 7. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
    `PaneFailed`. A completed request id never executes twice.
 
-Save, Undo (20 steps), Reset, named screens and delete (which needs confirmation) use the same path. The editor publishes
-the live and saved screens as flows, once per accepted edit, and both the phone and the car follow them.
+Undo (50 steps), Reset, named screens and delete (which needs confirmation) use the same path. The editor publishes
+the live and named screens as flows, once per accepted edit, and both the phone and the car follow them.
 
 ## The car session
 
-`:link` runs the protocol and `:car` supplies the Android side. In tests and in the debug bench, the simulator stands in for
-the car. The marks below are `LinkTimeline` marks, which hold only names and milliseconds.
+`:link` runs the protocol and `:car` supplies the Android side. In tests and in the debug bench, the simulator stands in for the car.
+[car/README.md](../car/README.md#startup-sequence-and-timeline-marks) has the steps from the cable to the first tap, for USB and wireless, with their timeline marks, and
+[link/README.md](../link/README.md) the protocol and the diagnosis codes.
 
-| Step | What happens | Mark |
-| ---- | --- | --- |
-| 1 | Cable attached (the attach activity starts the service), or the user taps **Connect via USB** | `ATTACH` |
-| 2 | USB permission if needed, then `openAccessory` becomes a `StreamTransport` | `USB_HANDOFF` |
-| 3 | The head unit sends its version request; the phone echoes the version | `VERSION_REQUEST` |
-| 4 | TLS 1.2 inside protocol messages with the user's identity; authentication result | `SECURE_CHANNEL_UP` |
-| 5 | Service discovery (the car's identity arrives here), then channel opens: display, input, audio, microphone, sensors | `NEGOTIATION_DONE` |
-| 6 | Key binding and display setup, video focus granted | `INPUT_BOUND`, `DISPLAY_READY` |
-| 7 | `VideoReady`: `:car` builds encoder, private display and presentation (serial by default); the app's composable, the same dashboard, is drawn into it | `ENCODER_READY` |
-| 8 | Frames are sent within the car's acknowledgement window | `FIRST_FRAME_SENT`, `CODEC_CONFIG_ACKNOWLEDGED`, `FIRST_FRAME_ACKNOWLEDGED` |
-| 9 | A car touch is mapped to UI pixels and dispatched into the app's own views; a knob moves the focus in them | `FIRST_WORKING_TAP` |
-| 10 | The first app content is live (reserved for hosted apps) | `FIRST_LIVE_APP` |
-| end | Stop, detach or failure tears down in a fixed order: startup, input, microphone, reply audio, video pump, presentation, display, encoder, wake lock, identity. The surface lifecycle then publishes `RELEASED` once | diagnosis code L01 to L16 if it ended badly |
+`:car`'s session reader stamps every message with its receipt time on `SystemClock.elapsedRealtime()`. `:app`'s `carlink/` passes sensor batches, what happened to each sensor, link
+liveness and car-data liveness to the device's driving monitor with those times. The monitor, the signal store and the automation engine share one `elapsedRealtime` clock. Each session gets an
+id that's unique across attaches and process restarts.
 
-While a session runs, `:car` publishes:
-
-- the head unit's sensor batches;
-- what happened to each sensor on the sensor channel: started, or unavailable with a typed reason;
-- link liveness: every message heard, with a 0.5 s keepalive;
-- car-data liveness: sensor-channel traffic only.
-
-`:car`'s session reader stamps every message with its receipt time on `SystemClock.elapsedRealtime()`. `:app`'s `carlink/`
-passes all of it, with those receipt times, to the device's driving monitor. The monitor, the signal store and the
-automation engine share one `elapsedRealtime` clock.
-
-Sensor batches enter as trusted head-unit readings. A closed, refused or unanswered sensor channel, or a failed gear start,
-counts as a loss. A failed movement sensor is declared unavailable, and `:vehicle` ends a held Park when the last one goes.
-Link up, down and "released" move the monitor's link state. Each session gets an id that's unique across attaches and
-process restarts.
-
-The head unit is not authenticated (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the
-cable or the wireless device you chose. `:car` hands on what tells a car from another (`CarMarks`), and `:app` decides by it which car
-may be used while the phone is locked (`CarsWhileLocked`).
-
-Wireless replaces steps 1 and 2 with Bluetooth and Wi-Fi setup
-([car/README.md](../car/README.md#startup-sequence-and-timeline-marks)).
+The head unit is not authenticated (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the cable or the wireless device you chose. `:car` hands on what tells a car from
+another (`CarMarks`), and `:app` decides by it which car may be used while the phone is locked (`CarsWhileLocked`).
 
 ## App windows
 
@@ -142,18 +113,9 @@ Wireless replaces steps 1 and 2 with Bluetooth and Wi-Fi setup
 connected, the app talks over two small AIDL interfaces to the **companion**, a process started from Autobahn's own APK
 that runs as the shell user.
 
-The companion makes one trusted virtual display per pane, starts the app on it, renders into the pane's `Surface`, forwards
-touch and keeps the keyboard in the pane. To limit what it can be used for, it:
-
-- serves only the Autobahn app's uid;
-- opens only what its target policy allows: launcher or named exported activities, minus a deny list of system surfaces;
-- evicts other apps' tasks from its displays;
-- exits when the app is updated.
-
-A pane goes from `Requested` to `Attached`, `FrameSeen`, `AppConfirmed` and `Interactive`, and through `Settling` after each
-change of size. Each stage has a deadline. The first one missed in a generation triggers the pane's one automatic retry; after
-that it ends in a typed failure. Every event carries a pane id and generation, and the app drops events from any other
-generation.
+The companion makes one trusted virtual display per pane, starts the app on it, renders into the pane's `Surface`, forwards touch and keeps the keyboard in the pane. It serves only the Autobahn
+app's uid, opens only what its target policy allows, evicts other apps' tasks from its displays and exits when the app is updated. [windows/README.md](../windows/README.md) has the interface, the states of a
+pane and their deadlines.
 
 ## What the driving decision is used for
 

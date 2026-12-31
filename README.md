@@ -187,7 +187,7 @@ Outside the modules:
 - [AGENTS.md](AGENTS.md): guidance for coding agents on preserving coverage and avoiding redundant tests
 - [Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [extending Autobahn](docs/EXTENDING.md)
 - [Privacy and security](docs/PRIVACY_AND_SECURITY.md) and [app compatibility](docs/COMPATIBILITY.md)
-- [Assistant request counts](docs/ASSISTANT_EFFICIENCY.md) and [making a release](docs/RELEASE.md)
+- [Making a release](docs/RELEASE.md)
 - [Evidence](docs/evidence/): the recorded runs
 - Protocol provenance: [link](link/PROVENANCE.md) and [car](car/PROVENANCE.md)
 

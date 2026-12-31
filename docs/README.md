@@ -12,7 +12,6 @@ links to each module's README. This directory covers work that spans modules.
 - [Extending Autobahn](EXTENDING.md): where to add a feature and connect it to the existing registries.
 - [Privacy and security](PRIVACY_AND_SECURITY.md): permissions, stored data, network access and the App windows trust model.
 - [Compatibility](COMPATIBILITY.md): Android window-hosting constraints and app-specific behavior.
-- [Assistant efficiency](ASSISTANT_EFFICIENCY.md): how to interpret assistant request counts.
 
 ## Verify or release a build
 

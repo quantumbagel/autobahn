@@ -69,7 +69,7 @@ Only Android 17 has been tried.
 2. **Hardware:** no phone or car has been tested, and none of the [acceptance tests](#acceptance-tests) has passed.
    [Device checks](docs/DEVICE_CHECKS.md) has an hour with a tablet and an hour with a car to begin with.
 3. **Questions inside apps:** in the beta the assistant presses buttons it doesn't know without asking. It asks about those that say they send, call, buy, delete or change an account.
-   The careful mode is built but [turned off](DECISIONS.md#superseded-choices), and has to come back for the release.
+   The careful mode is built but [turned off](DECISIONS.md#assistant), and has to come back for the release.
 4. **App stores:** we don't know whether they'd accept accessibility control or a companion started through developer
    tools. Autobahn can't be used without the companion because an ordinary app can't have third-party windows
    ([why](docs/COMPATIBILITY.md)).
