@@ -2,11 +2,11 @@
 
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
-Autobahn is an open-source Android desktop for cars. Your apps run side by side in windows, such as a map next to your music, on your phone or tablet and on your car's display. One narrow edge keeps the time, the next
-turn, what's playing and your apps within reach. If you like, an assistant helps by voice.
+Autobahn is a solution to the lack of usability of Apple CarPlay and Android Auto. It runs on your Android phone or tablet, lets you
+split the screen between your apps and control them with your voice, and works seamlessly with or without your car supporting either.
 
-> [!WARNING]
-> Autobahn is in pre-alpha. Expect things to change or break. It has run on one tablet, with a simulated car. **No phone and no real car has been tried.** [STATUS.md](STATUS.md) says what works and what nobody has seen yet.
+The project is currently in a pre-alpha state (see the [roadmap](ROADMAP.md) for planned features), and nobody has tried it in a real car
+yet. If you do, we would appreciate your [feedback or suggestions](https://github.com/quantumbagel/autobahn/issues/new/choose)!
 
 **New here?** [What you need](#what-you-need) · [Install it](#install-it) · [Try it](#try-it) · [The assistant](#the-assistant-optional) · [In a car](#in-a-car) · [Work on the code](#modules)
 
