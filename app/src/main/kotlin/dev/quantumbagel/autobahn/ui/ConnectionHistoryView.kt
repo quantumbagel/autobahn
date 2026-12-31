@@ -87,7 +87,7 @@ private fun Connections(history: ConnectionHistory, records: List<ConnectionReco
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
         SecondaryButton(stringResource(R.string.report_title), onReport, Modifier.weight(1f))
-        SecondaryButton(stringResource(R.string.history_clear), { scope.launch(Dispatchers.IO) { history.clear() } }, Modifier.weight(1f))
+        SecondaryButton(stringResource(R.string.history_clear), { scope.launch(Dispatchers.IO) { history.clear() } })
     }
 }
 

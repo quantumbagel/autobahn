@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -279,11 +280,15 @@ private data class WholeWords(val least: Float, val most: Float) : TextAutoSize 
 }
 
 @Composable
-internal fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.66f, lines: Int = 1) = BasicText(
-    text, maxLines = lines, overflow = TextOverflow.Ellipsis,
-    style = TextStyle(color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
-    autoSize = remember(least, size) { WholeWords(minOf(least, size), size) },
-)
+internal fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.66f, lines: Int = 1) =
+    // A text that sizes itself keeps the size it found when Android's letters change, so it starts anew then.
+    key(LocalDensity.current.fontScale) {
+        BasicText(
+            text, maxLines = lines, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
+            autoSize = remember(least, size) { WholeWords(minOf(least, size), size) },
+        )
+    }
 
 private fun Double.em() = androidx.compose.ui.unit.TextUnit(toFloat(), androidx.compose.ui.unit.TextUnitType.Em)
 
