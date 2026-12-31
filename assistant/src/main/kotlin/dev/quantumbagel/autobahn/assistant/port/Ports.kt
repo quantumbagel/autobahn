@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.time.DayOfWeek
 import kotlin.math.abs
 
 // Every port the Android app implements. Each has a deterministic fake in `fake/` that tests and the benchmark use.
@@ -45,69 +44,6 @@ interface WebSearchPort {
 
     /** The best ones first. More than [limit] are welcome: the tool leaves out what the person can't read. */
     suspend fun search(query: String, limit: Int, scope: SearchScope = SearchScope()): WebSearchResponse
-}
-
-// ---------------------------------------------------------------- places
-
-/** One opening interval in minutes after midnight; [closesMin] may pass 1440 for "until 1 am". */
-data class OpenInterval(val opensMin: Int, val closesMin: Int) {
-    init {
-        require(opensMin in 0 until 1440 && closesMin > opensMin && closesMin <= 2880) { "bad interval $opensMin-$closesMin" }
-    }
-}
-
-sealed interface DayHours {
-    data object Closed : DayHours
-
-    data class Open(val intervals: List<OpenInterval>) : DayHours {
-        init {
-            require(intervals.isNotEmpty()) { "an open day needs at least one interval" }
-        }
-
-        val opensMin: Int get() = intervals.minOf { it.opensMin }
-        val closesMin: Int get() = intervals.maxOf { it.closesMin }
-    }
-}
-
-/** Opening hours per weekday. A weekday that is absent is unknown, never assumed open or closed. */
-data class WeeklyHours(val days: Map<DayOfWeek, DayHours>) {
-    fun on(day: DayOfWeek): DayHours? = days[day]
-}
-
-data class PlaceRecord(
-    val id: String,
-    val name: String,
-    val address: String,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val hours: WeeklyHours? = null,
-    val sourceUrl: String,
-    val category: String? = null,
-)
-
-sealed interface PlacesResponse {
-    /**
-     * @param credit how the service wants to be named where its places are shown, if that is more than [service].
-     * @param area the town that was looked in, as the service calls it.
-     * @param onTheWay they are in the order of how little they lead off the way.
-     * @param doubt what it couldn't tell, as a sentence without its end.
-     * @param noHours nobody could be asked for opening hours just now, which says nothing about whether they are known.
-     */
-    data class Results(
-        val places: List<PlaceRecord>, val retrievedAtMs: Long, val service: String,
-        val credit: SourceName? = null, val area: String? = null, val onTheWay: Boolean = false, val doubt: String? = null,
-        val noHours: Boolean = false,
-    ) : PlacesResponse
-
-    data class Unavailable(val reason: String) : PlacesResponse
-}
-
-/**
- * A places directory with structured opening hours. It looks around a town, [near] or named in the query, or around [here], because the person asked
- * for what is near them. [towards]: where they are going, for what should be on the way.
- */
-interface PlacesPort {
-    suspend fun search(query: String, near: String?, limit: Int, here: Here.At? = null, towards: NavDestination? = null): PlacesResponse
 }
 
 // ---------------------------------------------------------------- installed apps
@@ -629,12 +565,4 @@ interface RailNavigator {
     fun home()
 
     fun back()
-}
-
-/** Which day it is where the car is, for "open today". */
-fun interface Today {
-    fun weekday(): DayOfWeek
-
-    /** The time there, in minutes after midnight. Null when it isn't known. */
-    fun minuteOfDay(): Int? = null
 }

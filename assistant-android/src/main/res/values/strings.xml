@@ -86,7 +86,6 @@
     <string name="assistant_failure_internal">Something went wrong. Nothing more was done.</string>
 
     <!-- Results -->
-    <string name="assistant_results_places">Places</string>
     <string name="assistant_results_web">Web</string>
     <string name="assistant_unverified">Not verified: %1$s</string>
     <string name="assistant_unverified_plain">Not verified</string>
@@ -183,11 +182,6 @@
     <string name="assistant_search_empty">Answered in %1$d ms, but with no results.</string>
     <string name="assistant_search_sent">A search has only your search words in it, the date and your language. What it finds goes to your AI provider.</string>
     <string name="assistant_search_pages">Your phone opens web pages itself, without cookies, so a site sees your IP address. If you search with Tavily, it gets the pages your phone can’t read.</string>
-    <!-- The licence asks for the last sentence. -->
-    <string name="assistant_places_about">From OpenStreetMap, without a key. OpenFreeMap learns which squares of the map around you or the town are needed, about 2 km wide. For opening hours, Private.coffee or Nominatim, OpenStreetMap’s own service, learns which places were found. They see your IP address and that Autobahn asks. Your position stays on this phone. Many places have no opening hours there. © OpenMapTiles, © OpenStreetMap contributors.</string>
-    <string name="assistant_places_own">My own server for opening hours</string>
-    <string name="assistant_places_own_detail">If you run an Overpass server, Autobahn asks it instead of Private.coffee and Nominatim.</string>
-    <string name="assistant_places_address">Overpass address</string>
 
     <!-- Settings: memory -->
     <string name="assistant_memory_intro">The assistant remembers what you ask it to. Your AI provider gets all of it with each request.</string>

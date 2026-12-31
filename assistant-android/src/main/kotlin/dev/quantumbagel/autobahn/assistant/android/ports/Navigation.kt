@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.assistant.android.ports
 
 import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -32,7 +31,7 @@ interface IntentLauncher {
     /** Starts it as its own task on the phone's screen; false when Android refused. */
     fun launch(intent: ViewIntent): Boolean
 
-    /** Every app here that opens map locations, Autobahn aside. */
+    /** Every app here that opens map locations. */
     fun mapApps(): List<MapApp> = emptyList()
 }
 
@@ -51,12 +50,10 @@ object MapLinks {
         if (d.way.stops.isNotEmpty()) return if (packageName == GOOGLE_MAPS && !preview) listOf(MapLink(wholeTrip(d), route = true)) else emptyList()
         val at = coordinates(d)
         val avoid = d.way.avoid
-        val foot = d.way.onFoot
         val words = encoded(words(d))
         val name = encoded(d.label)
         val common = MapLink(
             IntentNavigation.navigationUri(d) + when {
-                foot -> "&mode=w"
                 packageName == GOOGLE_MAPS && avoid.isNotEmpty() -> "&avoid=" + avoid.joinToString("") { it.name.take(1).lowercase() }
                 else -> ""
             },
@@ -65,8 +62,6 @@ object MapLinks {
         val place = MapLink(IntentNavigation.geoUri(d), route = false)
         val links = when {
             packageName == null -> listOf(common, place)
-            // It guides cars only.
-            packageName == WAZE && foot -> listOf(place)
             packageName == WAZE -> listOf(
                 if (at != null) MapLink("waze://?ll=${encoded(at)}&navigate=yes${wazeAvoids(avoid)}", route = true)
                 else if (avoid.isNotEmpty()) MapLink("waze://?q=$words&navigate=yes${wazeAvoids(avoid)}", route = true)
@@ -78,7 +73,7 @@ object MapLinks {
                 val (lat, lon) = at.split(',')
                 listOf(
                     MapLink(
-                        "osmand.api://navigate?dest_lat=$lat&dest_lon=$lon&dest_name=$name&profile=${if (foot) "pedestrian" else "car"}&force=true",
+                        "osmand.api://navigate?dest_lat=$lat&dest_lon=$lon&dest_name=$name&profile=car&force=true",
                         route = true,
                     ),
                     common, place,
@@ -239,7 +234,6 @@ class IntentNavigation(private val launcher: IntentLauncher, private val host: (
     }
 }
 
-/** Autobahn itself takes `geo:` places that are shared with it. It never answers its own requests, nor offers itself. */
 class AndroidIntentLauncher(private val context: Context) : IntentLauncher {
     private fun intent(v: ViewIntent) =
         Intent(Intent.ACTION_VIEW, v.uri.toUri()).setPackage(v.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -247,25 +241,23 @@ class AndroidIntentLauncher(private val context: Context) : IntentLauncher {
     private fun takers(v: ViewIntent): List<ActivityInfo> =
         context.packageManager.queryIntentActivities(intent(v), PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
 
-    /** Android's own answer to [v], unless that is Autobahn or its chooser: then the one other app, or null to ask. */
-    private fun default(v: ViewIntent, others: List<ActivityInfo>): ActivityInfo? {
+    /** Android's own answer to [v], unless that is its chooser: then the only app there is, or null to ask. */
+    private fun default(v: ViewIntent, all: List<ActivityInfo>): ActivityInfo? {
         val usual = context.packageManager.resolveActivity(intent(v), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-        return others.firstOrNull { it.packageName == usual?.packageName } ?: others.distinctBy { it.packageName }.singleOrNull()
+        return all.firstOrNull { it.packageName == usual?.packageName } ?: all.distinctBy { it.packageName }.singleOrNull()
     }
 
-    private fun others(v: ViewIntent) = takers(v).filter { it.packageName != context.packageName }
-
     override fun handlerLabel(intent: ViewIntent): String? {
-        val others = others(intent)
-        if (others.isEmpty()) return null
+        val all = takers(intent)
+        if (all.isEmpty()) return null
         // Several apps and no default: Android's chooser lets the person pick the app.
-        val app = default(intent, others) ?: return "the map app you choose"
+        val app = default(intent, all) ?: return "the map app you choose"
         return context.packageManager.getApplicationLabel(app.applicationInfo).toString()
     }
 
     override fun mapApps(): List<MapApp> {
-        val guides = others(ViewIntent("google.navigation:q=0,0")).map { it.applicationInfo }
-        val places = others(ViewIntent("geo:0,0?q=0,0")).map { it.applicationInfo }
+        val guides = takers(ViewIntent("google.navigation:q=0,0")).map { it.applicationInfo }
+        val places = takers(ViewIntent("geo:0,0?q=0,0")).map { it.applicationInfo }
         return (places + guides).distinctBy { it.packageName }.map { app ->
             MapApp(
                 app.packageName, context.packageManager.getApplicationLabel(app).toString(),
@@ -275,13 +267,9 @@ class AndroidIntentLauncher(private val context: Context) : IntentLauncher {
     }
 
     override fun launch(intent: ViewIntent): Boolean = try {
-        val all = takers(intent)
-        val (own, others) = all.partition { it.packageName == context.packageName }
-        val app = default(intent, others)
+        val app = default(intent, takers(intent))
         val asked = intent(intent)
-        val start = if (app != null) asked.setPackage(app.packageName) else Intent.createChooser(asked, null)
-            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, own.map { ComponentName(it.packageName, it.name) }.toTypedArray())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val start = if (app != null) asked.setPackage(app.packageName) else Intent.createChooser(asked, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Named, or an app that runs in a window could take it there after Autobahn said "on your phone".
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
         context.startActivity(start, options.toBundle())

@@ -5,7 +5,6 @@
 
 dev.quantumbagel.autobahn.MainActivity                                              -  # the launcher icon
 dev.quantumbagel.autobahn.HomeActivity                                              -  # the same as the home app; off until turned on
-dev.quantumbagel.autobahn.places.PlaceShareActivity                                  -  # an address, a map link or a geo: place
 dev.quantumbagel.autobahn.car.usb.AccessoryAttachActivity                           -  # Android, when a car is plugged in
 dev.quantumbagel.autobahn.assistant.android.ports.MediaAccessListenerService        android.permission.BIND_NOTIFICATION_LISTENER_SERVICE
 dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService          android.permission.BIND_ACCESSIBILITY_SERVICE

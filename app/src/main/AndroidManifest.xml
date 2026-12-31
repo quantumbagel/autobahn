@@ -5,7 +5,7 @@
   Settings, Setup, when the person taps Allow there. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
   opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions; the same location permissions are
-  asked for apart from it, for the weather, places nearby and the parking spot;
+  asked for apart from it, for the weather and to save the place the person is at;
   :assistant-android INTERNET for configured providers and
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets Autobahn list the apps that can be opened, and open them; it is a visibility declaration,
@@ -69,26 +69,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
-
-        <!-- An address, a map link or a geo: place from another app. Text only; it shows a preview and keeps nothing itself. -->
-        <activity
-            android:name=".places.PlaceShareActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/place_share_label"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="geo" />
-            </intent-filter>
-        </activity>
 
         <!-- Lends the one recording being shared to the app it is shared with. Nothing else is under its paths. -->
         <provider

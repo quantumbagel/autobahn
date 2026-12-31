@@ -111,6 +111,7 @@ enum class Effect(val grave: Boolean = false) {
             ),
             SAVE to setOf("named"),
             ROUTE to setOf("navigation", "went-to", "route-to", "stops-at", "route-ended"),
+            MAP to setOf("searched-map"),
             PLACES to setOf("place-kept"),
             MAP_APP to setOf("map-app"),
             PLAY to setOf("playback", "playing"),

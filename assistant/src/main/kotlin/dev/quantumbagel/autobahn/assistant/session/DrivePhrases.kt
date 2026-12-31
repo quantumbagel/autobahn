@@ -22,8 +22,6 @@ internal object DrivePhrases {
         ("how (?:far|long) is it$STILL|how (?:far|long) (?:do|have) (?:i|we) (?:still )?(?:have to go|have left|got left|to go)|how much (?:farther|further|longer)(?: is it)?|" +
                 "how (?:far|long) (?:is it )?(?:until|till) (?:i|we) (?:arrive|get there|are there)") to LocalCommands.Step("route_status", obj("about" to "distance")),
         "(?:stop|end|cancel|exit|quit) $ROUTE" to LocalCommands.Step("route_change", obj("action" to "end")),
-        "where (?:did|have) (?:i|we) park(?:ed)?(?: the car| my car| our car)?|where(?:'s| is) (?:my|the|our) car(?: parked)?" to
-                LocalCommands.Step("parked_car", obj("action" to "where")),
         "(?:what|which) places (?:have i|did i|do i have) saved?|(?:show|list)(?: me)? my (?:saved )?places|(?:what are|what're) my saved places" to
                 LocalCommands.Step("saved_places", obj()),
     ).map { (words, step) -> Regex(words) to step }

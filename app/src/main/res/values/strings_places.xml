@@ -2,16 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Places, and where a route to one went. -->
 <resources>
-    <!-- Going to a place, and keeping it. -->
+    <!-- Going to a place. -->
     <string name="places_no_app">No navigation app found. Install one to start routes here.</string>
     <string name="places_opened">Opened %2$s in %1$s on your phone.</string>
     <string name="places_opened_place_only">Showing %2$s in %1$s on your phone.</string>
-    <string name="places_failed">Couldn\'t start a route to %1$s.</string>
-    <string name="places_go">Go</string>
-    <string name="places_save">Save</string>
-    <string name="places_kept_aside">Couldn\'t read your places. A copy was kept.</string>
-    <string name="places_unreadable">Couldn\'t read your places. Changes won\'t be saved.</string>
-    <string name="places_not_saved">Couldn\'t save that change.</string>
 
     <!-- The next turn of a route a map app is running. %1$s: the distance to it, %2$s: what to do or the road. -->
 
@@ -20,33 +14,7 @@
     <string name="route_keep">Keep route</string>
     <string name="route_go">Go</string>
 
-    <!-- A place: a name with an address or a position. -->
+    <!-- What the two places are called that everybody has. -->
     <string name="place_home">Home</string>
     <string name="place_work">Work</string>
-    <string name="place_set_home">Set as Home</string>
-    <string name="place_set_work">Set as Work</string>
-    <string name="place_name">Name</string>
-    <!-- It came with coordinates, which nobody can check by reading them. -->
-    <string name="place_has_position">Includes an exact map position.</string>
-    <string name="place_full">No room for another saved place. To replace one, use its name.</string>
-
-    <!-- A place shared from another app. -->
-    <string name="place_share_label">Send to Autobahn</string>
-    <string name="place_share_title">Shared place</string>
-    <string name="place_go_car">Go on the car display</string>
-    <string name="place_go_phone">Go on this phone</string>
-    <string name="place_share_sent">Opening %1$s</string>
-    <string name="place_share_on_car">%1$s is on the car display</string>
-    <string name="place_share_saved">Saved %1$s</string>
-    <string name="place_share_save">Save…</string>
-    <string name="place_share_save_title">Save place</string>
-    <!-- Saving would take away a place that is kept already. -->
-    <string name="place_replace_home">Replace your home address?</string>
-    <string name="place_replace_work">Replace your work address?</string>
-    <string name="place_replace_named">Replace %1$s?</string>
-    <string name="place_replace_confirm">Replace</string>
-    <string name="place_replace_keep">Keep</string>
-    <string name="place_share_link_only">This link doesn’t include an address. Open it in your map app, then share the address from there.</string>
-    <string name="place_share_open_link">Open link</string>
-    <string name="place_share_nothing">No address found.</string>
 </resources>

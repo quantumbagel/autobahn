@@ -80,7 +80,6 @@ value class ToolCapability(val id: String) {
     companion object {
         val WEB_SEARCH = ToolCapability("web_search")
         val WEB_PAGES = ToolCapability("web_pages")
-        val PLACES = ToolCapability("places")
         val APP_CATALOG = ToolCapability("app_catalog")
         val MEDIA_CATALOG = ToolCapability("media_catalog")
         val MEDIA_CONTROL = ToolCapability("media_control")

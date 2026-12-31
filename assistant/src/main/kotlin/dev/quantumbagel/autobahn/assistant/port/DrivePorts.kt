@@ -4,7 +4,7 @@ package dev.quantumbagel.autobahn.assistant.port
 import java.time.LocalDate
 import java.time.ZoneId
 
-// The drive: the route that runs, where the person is, where the car stands, and the weather. Each has a deterministic fake.
+// The drive: the route that runs, where the person is, and the weather. Each has a deterministic fake.
 
 // ---------------------------------------------------------------- the route
 
@@ -27,7 +27,7 @@ enum class Avoid(val words: String) {
 }
 
 /** How to get to a [NavDestination]. A link replaces the route that runs, so a map app is always given all of it. */
-data class Way(val stops: List<NavDestination> = emptyList(), val avoid: Set<Avoid> = emptySet(), val onFoot: Boolean = false) {
+data class Way(val stops: List<NavDestination> = emptyList(), val avoid: Set<Avoid> = emptySet()) {
     companion object {
         val PLAIN = Way()
     }
@@ -121,34 +121,6 @@ sealed interface Here {
 fun interface HerePort {
     /** [precise]: to within a street, not a district. */
     suspend fun now(precise: Boolean): Here
-}
-
-// ---------------------------------------------------------------- the parked car
-
-/**
- * Where the car was left. [sure]: the car said that it was in Park; otherwise its connection ended there. [movedOn]: it has been
- * driven since, and where it stands now isn't known.
- */
-data class ParkedSpot(
-    val latitude: Double, val longitude: Double, val accuracyM: Double, val atMs: Long, val sure: Boolean, val movedOn: Boolean = false,
-) {
-    override fun toString(): String = "ParkedSpot"
-}
-
-/** The last spot only, on the phone only. */
-interface ParkedCarPort {
-    /** The phone may know the precise position, which is all it takes to remember the spot. */
-    val on: Boolean
-
-    /** The phone is connected to the car now. */
-    val inCar: Boolean
-
-    suspend fun spot(): ParkedSpot?
-
-    /** False when it couldn't be stored. */
-    suspend fun keep(at: Here.At): Boolean
-
-    suspend fun forget()
 }
 
 // ---------------------------------------------------------------- weather

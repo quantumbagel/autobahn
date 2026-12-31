@@ -5,23 +5,11 @@ import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.assistant.port.RailNavigator
-import dev.quantumbagel.autobahn.assistant.port.Today
-import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.delay
 import java.io.File
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.ZoneId
-
-/** The weekday where the phone is, from the injected clock and the phone's time zone. */
-class ClockToday(private val clock: Clock, private val zone: () -> ZoneId = ZoneId::systemDefault) : Today {
-    override fun weekday(): DayOfWeek = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone()).dayOfWeek
-
-    override fun minuteOfDay(): Int = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone()).let { it.hour * 60 + it.minute }
-}
 
 /** The shell's Home and Back, supplied by the app. Both must return at once. */
 class CallbackRailNavigator(private val onHome: () -> Unit, private val onBack: () -> Unit) : RailNavigator {

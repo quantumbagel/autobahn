@@ -28,5 +28,5 @@
     <string name="setup_battery_why">Or Android may stop Autobahn.</string>
     <string name="setup_battery_how">In App info, open Battery and choose Unrestricted.</string>
     <string name="setup_location">Location</string>
-    <string name="setup_location_why">For weather and places. “Precise” also keeps your parking spot.</string>
+    <string name="setup_location_why">For the weather. “Precise” is for saving the place you’re at.</string>
 </resources>

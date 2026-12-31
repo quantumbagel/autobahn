@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.LiveCall
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NumberKind
-import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
 import dev.quantumbagel.autobahn.assistant.port.RouteNow
@@ -302,8 +301,8 @@ class UntrustedContentTest {
         assertEquals("also in a later request", question("sam rivers"), asked("thanks, and how are you?", "sam rivers"))
         assertTrue(r.web.queries.isEmpty())
         assertEquals(
-            listOf("SEARCH_FOR_READ_WORDS: Search for places: \"harbor cafe\"? Some of these words are from a message, not from you."),
-            asked("hm", "harbor cafe", tool = "places_search"),
+            listOf("START_NAVIGATION: Search the map for harbor cafe. No route is started."),
+            asked("hm", "harbor cafe", tool = "map_search"),
         )
 
         // What people do all the time.
@@ -399,7 +398,7 @@ class UntrustedContentTest {
         val real = corpus()
         val r = rig(
             screen = listOf("app:$CHAT", "app:$SHOP"), provider = provider,
-            corpus = RigCorpus(real.web, real.places, real.apps, real.media, headed(real.appUis, "The thread")),
+            corpus = RigCorpus(real.web, real.apps, real.media, headed(real.appUis, "The thread")),
         )
         r.prepare()
         r.asking = dontAsk
@@ -444,7 +443,7 @@ class UntrustedContentTest {
             val r = rig(
                 screen = listOf("app:$CHAT", "tile:clock"),
                 provider = ScriptedProvider(listOf(look(CHAT), step(act("field_message", "type", "on my way")), step(act("btn_send")), say("Sent."))),
-                corpus = RigCorpus(real.web, real.places, real.apps, real.media, if (title == null) real.appUis else headed(real.appUis, title)),
+                corpus = RigCorpus(real.web, real.apps, real.media, if (title == null) real.appUis else headed(real.appUis, title)),
             )
             r.asking = dontAsk
             r.session.submit(UserInput.Typed(words))
@@ -548,7 +547,7 @@ class UntrustedContentTest {
         val provider = ScriptedProvider()
         val r = rig(
             screen = listOf("app:$TUNES", "tile:clock"), provider = provider,
-            corpus = RigCorpus(real.web, real.places, real.apps, real.media, episode),
+            corpus = RigCorpus(real.web, real.apps, real.media, episode),
         )
         r.prepare()
         r.grant(TUNES, Grant.CONTROL, Grant.SHARE_SCREEN)
@@ -591,7 +590,7 @@ class UntrustedContentTest {
             val uis = real.appUis.replace("\"Checkout\"", "\"$label\"")
             val r = rig(
                 screen = listOf("app:$SHOP", "tile:clock"), provider = ScriptedProvider(listOf(look(SHOP), step(act("btn_checkout")), say("Done."))),
-                corpus = RigCorpus(real.web, real.places, real.apps, real.media, uis), cautiousInApps = cautious,
+                corpus = RigCorpus(real.web, real.apps, real.media, uis), cautiousInApps = cautious,
             )
             r.grant(SHOP, Grant.CONTROL, Grant.SHARE_SCREEN)
             r.session.submit(UserInput.Typed("look around in the shop"))
@@ -630,7 +629,7 @@ class UntrustedContentTest {
         val r = rig(
             screen = listOf("app:$PROBE", "app:$CHAT"), provider = ScriptedProvider(twice + twice + twice + twice), confirmations = confirmations,
             // Nobody here can tell what a button in this script does.
-            corpus = RigCorpus(real.web, real.places, real.apps, real.media, real.appUis.replace("\"Count ", "\"カウント ")),
+            corpus = RigCorpus(real.web, real.apps, real.media, real.appUis.replace("\"Count ", "\"カウント ")),
         )
         for (app in listOf(PROBE, CHAT)) r.grant(app, Grant.CONTROL, Grant.SHARE_SCREEN)
         r.asking = dontAsk.with(AskingTopic.APP_STEPS, Asking.ONCE_PER_TASK)
@@ -660,7 +659,7 @@ class UntrustedContentTest {
             provider = ScriptedProvider(
                 listOf(look(CHAT), step(act("field_message", "type", "hello")), step(act("field_message", "submit")), say("No.")),
             ),
-            corpus = RigCorpus(real.web, real.places, real.apps, real.media, real.appUis.replace(typing, "$typing, \"submit\"")),
+            corpus = RigCorpus(real.web, real.apps, real.media, real.appUis.replace(typing, "$typing, \"submit\"")),
         )
         r.asking = dontAsk.with(AskingTopic.MESSAGES, Asking.EVERY_TIME)
         r.session.submit(UserInput.Typed("type hello into the thread"))
@@ -725,7 +724,6 @@ class UntrustedContentTest {
             savedPlaces = listOf(SavedPlace("$MARK school"), SavedPlace("$MARK old school")),
             corpus = RigCorpus(
                 web = marked(real.web, "title", "url", "snippet"),
-                places = marked(real.places, "id", "name", "address", "category", "source"),
                 apps = marked(real.apps, "label"),
                 media = marked(real.media, "id", "title", "artist", "playing_item"),
                 appUis = marked(real.appUis, "label"),
@@ -804,16 +802,16 @@ class UntrustedContentTest {
         use("media_control", "app" to TUNES, "action" to "play", "item" to "Twenty One")
         use("media_control", "action" to "pause")
         use("media_control", "action" to "play")
-        use("places_search", "query" to "garden", "near" to "Columbus", "open_on" to "saturday")
-        use("place_hours", "place" to "the first one")
-        use("navigate", "destination" to "@{places_search.items[0].id}")
+        use("map_search", "query" to "gardens in Columbus")
+        use("saved_places")
+        use("navigate", "destination" to "@{saved_places.items[0].id}")
         r.web.pages.toList().filter { "Garden tips" in it.title }.forEach {
             r.publish(it.url, it.title, "$MARK Gulls beat Otters 3-1", null, "$MARK Gulls beat Otters 3-1.")
         }
         use("web_search", "query" to "garden tips")
         use("web_read", "page" to "the first one")
         use("web_open", "page" to "the first one")
-        use("navigate", "destination" to "@{places_search.items[0].id}")
+        use("navigate", "destination" to "@{saved_places.items[0].id}")
         use("navigate", "place" to "school")
         use("vehicle_reading", "signal" to "all")
         val standup = r.calendar.put("$MARK standup", LocalDateTime.of(1970, 1, 1, 9, 0), place = "$MARK 12 Main Street, Springfield")
@@ -844,8 +842,6 @@ class UntrustedContentTest {
         use("place_keep", "action" to "forget", "name" to "cafe")
         use("place_keep", "action" to "forget", "name" to "cabin")
         r.here.here = Here.At(40.0, -83.0, 10.0, 0)
-        r.parked.spot = ParkedSpot(40.1, -83.0, 8.0, 0, sure = false)
-        for (action in listOf("where", "go", "remember", "forget")) use("parked_car", "action" to action)
         r.weather.towns["town"] = listOf(Spot("$MARK town", 40.0, -83.0))
         r.weather.warnings = listOf(WeatherWarning("$MARK warning", true, null, null))
         use("weather", "place" to "town")
@@ -887,14 +883,14 @@ class UntrustedContentTest {
         assertEquals(
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
-                "places_search" to places + PrivateData.LOCATION, "place_hours" to places, "navigate" to places, "automation_list" to places,
+                "navigate" to places, "automation_list" to places,
                 "calendar_read" to setOf(PrivateData.CALENDAR), "calendar_change" to setOf(PrivateData.CALENDAR),
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
                 "messages_read" to setOf(PrivateData.MESSAGES), "message_reply" to setOf(PrivateData.MESSAGES), "message_handle" to setOf(PrivateData.MESSAGES),
                 "message_send" to setOf(PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS), "call_start" to setOf(PrivateData.CALLS_AND_CONTACTS),
                 "call_control" to setOf(PrivateData.CALLS_AND_CONTACTS), "contact_name" to setOf(PrivateData.CALLS_AND_CONTACTS),
                 "route_status" to places + PrivateData.CALENDAR, "route_change" to places + PrivateData.CALENDAR, "saved_places" to places, "place_keep" to places + PrivateData.CALENDAR,
-                "parked_car" to setOf(PrivateData.LOCATION), "weather" to setOf(PrivateData.LOCATION, PrivateData.CALENDAR),
+                "weather" to setOf(PrivateData.LOCATION, PrivateData.CALENDAR),
             ),
             r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )
@@ -911,11 +907,11 @@ class UntrustedContentTest {
         val carried = outputs.filter { MARK in it.content.toString() }.map { it.name }.toSet()
         val expected = setOf(
             "windows_describe", "window_place", "window_change", "window_close", "sets", "layout_manage", "undo", "window_app", "app_action",
-            "installed_apps", "media_search", "media_control", "places_search", "place_hours", "navigate", "web_search", "web_read",
+            "installed_apps", "media_search", "media_control", "map_search", "navigate", "web_search", "web_read",
             "automation_propose", "automation_list",
             "messages_read", "message_reply", "message_send", "message_handle", "call_start", "call_control", "contact_name",
             "calendar_read", "calendar_change", "autobahn",
-            "route_status", "route_change", "map_app", "saved_places", "place_keep", "parked_car", "weather",
+            "route_status", "route_change", "map_app", "saved_places", "place_keep", "weather",
         )
         assertEquals(emptySet<String>(), expected - carried)
     }

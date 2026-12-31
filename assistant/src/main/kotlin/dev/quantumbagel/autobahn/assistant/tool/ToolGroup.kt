@@ -26,8 +26,6 @@ class ToolGroup(
         /** Part of every request. It is for what most turns need. */
         val CORE = ToolGroup("core", "what most requests need")
 
-        val PLACES = ToolGroup("places", "opening hours of a place that was found", results = setOf("place"))
-
         val WEB = ToolGroup("web", "read a web page, or open it in a browser window", results = setOf("web_page"))
 
         val LAYOUTS = ToolGroup("layouts", "saved layouts: save what is on screen under a name, open, rename or delete one")

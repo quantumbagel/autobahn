@@ -30,7 +30,7 @@ class ToolGroupsTest {
         val provider = ScriptedProvider()
         val r = rig(provider = provider)
         suspend fun ask(words: String, vararg calls: String): List<String> {
-            calls.forEach { provider.enqueue(step(call(it, "query" to "garden", "near" to "Columbus"))) }
+            calls.forEach { provider.enqueue(step(call(it, "query" to "gardens in Columbus"))) }
             provider.enqueue(say("ok"))
             r.session.submit(UserInput.Typed(words))
             return provider.tools
@@ -40,7 +40,7 @@ class ToolGroupsTest {
         assertEquals("nothing is left to ask for", r.registry.all.map { it.name }.toSet(), first.toSet())
         assertTrue("${first.size}", first.size <= 50)
         for (words in listOf("open PodCatch whenever I park", "Zapami\u0119taj, \u017ce pij\u0119 czarn\u0105 kaw\u0119")) assertEquals("what a service cached stays good", first, ask(words))
-        assertEquals(first, ask("gardens in Columbus?", "places_search"))
+        assertEquals(first, ask("gardens in Columbus?", "map_search"))
         // Every request sends this. A tool explains itself in few words.
         val size = provider.requests.last().tools.sumOf { it.description.length + it.parameters.toString().length }
         assertTrue("$size", size < 45_000)
@@ -115,7 +115,7 @@ class ToolGroupsTest {
         assertEquals("a new conversation", plain, ask("hello"))
         assertEquals("declared or not, a tool runs", TurnStatus.COMPLETED, run { ask("go on", "timers_3" to null); r.session.lastOutcome!!.status })
         assertTrue("and its group is what this is about", "timers_1" in provider.tools)
-        provider.enqueue(step(call("places_search", "query" to "garden", "near" to "Columbus")))
-        assertTrue("a found place's hours can be asked for at once", "place_hours" in ask("gardens in Columbus?"))
+        provider.enqueue(step(call("web_search", "query" to "garden tips")))
+        assertTrue("a found page can be read at once", "web_read" in ask("garden tips?"))
     }
 }

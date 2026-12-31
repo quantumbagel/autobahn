@@ -22,13 +22,10 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
 import dev.quantumbagel.autobahn.assistant.port.PeoplePorts
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
-import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
-import dev.quantumbagel.autobahn.assistant.port.PlacesPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
-import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.WebPagePort
 import dev.quantumbagel.autobahn.assistant.port.WeatherPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
@@ -180,12 +177,10 @@ class ForgetPreferenceTool(private val memory: LongTermMemory) : Tool {
 /** The ports an app wires. Any null port leaves its tools out of the registry. */
 class StandardPorts(
     val web: WebSearchPort? = null,
-    val places: PlacesPort? = null,
     val apps: AppCatalogPort? = null,
     val media: MediaCatalogPort? = null,
     val navigation: NavigationPort? = null,
     val control: AppControlPort? = null,
-    val today: Today,
     val player: PlayerPort? = null,
     val savedPlaces: SavedPlacesPort? = null,
     val pages: WebPagePort? = null,
@@ -197,7 +192,6 @@ class StandardPorts(
     val autobahn: AutobahnPort? = null,
     val route: RoutePort? = null,
     val here: HerePort? = null,
-    val parked: ParkedCarPort? = null,
     val weather: WeatherPort? = null,
     /** The language of the phone. */
     val language: () -> Locale = { Locale.ENGLISH },
@@ -233,10 +227,6 @@ object StandardTools {
         ports.opener?.let { opener ->
             tools += WebOpenTool(opener, dashboard?.lock ?: PhoneLockPort { null }) { dashboard != null && ports.control?.let { it.off == null } == true }
         }
-        ports.places?.let {
-            tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock, ports.route, read)
-            tools += PlaceHoursTool(it, ports.today)
-        }
         ports.apps?.let { tools += InstalledAppsTool(it) { ports.route?.app()?.label } }
         ports.media?.let {
             tools += MediaSearchTool(it)
@@ -245,10 +235,10 @@ object StandardTools {
         ports.navigation?.let { nav ->
             val before = RoutesBefore(nav, ports.route, lock)
             tools += NavigateTool(nav, ports.savedPlaces, lock, ports.route, before)
+            tools += MapSearchTool(nav, lock)
             ports.route?.let { tools += listOf(RouteStatusTool(it), RouteChangeTool(it, nav, ports.savedPlaces, lock, before), MapAppTool(it)) }
         }
         ports.savedPlaces?.let { tools += listOf(SavedPlacesTool(it), PlaceKeepTool(it, ports.here, ports.route)) }
-        ports.parked?.let { tools += ParkedCarTool(it, ports.here, ports.navigation, lock, read, memory) }
         ports.weather?.let { tools += WeatherTool(it, ports.here, ports.savedPlaces, ports.route, read) { (monitor.view().signals.reading(Signals.OUTSIDE_TEMP).value as? SignalValue.Numeric)?.amount } }
         tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->

@@ -22,8 +22,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!--
-        Never for wireless setup, which asks for nearby devices (WirelessProjection.requiredPermissions). The app asks for the approximate one for the weather and what is near, and for the precise one only to note where the
-        car is parked. There is no background location.
+        Never for wireless setup, which asks for nearby devices (WirelessProjection.requiredPermissions). The app asks for the approximate one for the weather, and for the precise one only to save
+        the place the person is at. There is no background location.
     -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

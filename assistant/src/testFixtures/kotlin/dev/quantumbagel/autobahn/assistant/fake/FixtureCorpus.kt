@@ -4,36 +4,27 @@ package dev.quantumbagel.autobahn.assistant.fake
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.arrOrEmpty
 import dev.quantumbagel.autobahn.assistant.json.bool
-import dev.quantumbagel.autobahn.assistant.json.double
 import dev.quantumbagel.autobahn.assistant.json.long
 import dev.quantumbagel.autobahn.assistant.json.objOrNull
 import dev.quantumbagel.autobahn.assistant.json.str
 import dev.quantumbagel.autobahn.assistant.port.AppKind
-import dev.quantumbagel.autobahn.assistant.port.DayHours
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
-import dev.quantumbagel.autobahn.assistant.port.OpenInterval
-import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.port.WebHit
-import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
-import dev.quantumbagel.autobahn.assistant.tools.PlaceHours
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.DayOfWeek
 
 /**
  * Parses the synthetic fixture corpora (JSON). Formats, all documented by example in `src/test/resources/corpus/`:
  *
  * - web: `{"pages": [{"title", "url", "snippet", "published_ms"?}]}`
- * - places: `{"places": [{"id", "name", "address", "lat"?, "lon"?, "category"?, "source", "hours"?}]}` where `hours`
- *   maps a weekday to `"closed"` or a list of `["HH:MM", "HH:MM"]` intervals; a missing weekday is unknown.
  * - apps: `{"apps": [{"package", "label", "media_browsable", "control"?, "kind"?}]}`
  * - media: `{"catalogs": [{"package", "searchable", "reason"?, "playback"?, "items": [{"id", "title", "artist"?, "kind"}]}]}`
  * - app UIs: `{"apps": [{"package", "available", "reason"?, "start", "screens": {"name": [node...]}}]}` where a node
@@ -45,35 +36,6 @@ object FixtureCorpus {
     fun web(text: String): List<WebHit> = root(text).arrOrEmpty("pages").map { p ->
         val o = p as JsonObject
         WebHit(o.str("title")!!, o.str("url")!!, o.str("snippet")!!, o.long("published_ms"))
-    }
-
-    fun places(text: String): List<PlaceRecord> = root(text).arrOrEmpty("places").map { p ->
-        val o = p as JsonObject
-        PlaceRecord(
-            id = o.str("id")!!, name = o.str("name")!!, address = o.str("address")!!,
-            latitude = o.double("lat"), longitude = o.double("lon"),
-            hours = o.objOrNull("hours")?.let(::hours), sourceUrl = o.str("source")!!, category = o.str("category"),
-        )
-    }
-
-    private fun hours(o: JsonObject): WeeklyHours {
-        val days = HashMap<DayOfWeek, DayHours>()
-        for (day in DayOfWeek.entries) {
-            when (val v = o[day.name.lowercase()]) {
-                null -> Unit
-                is JsonPrimitive -> if (v.content == "closed") days[day] = DayHours.Closed
-                is JsonArray -> days[day] = DayHours.Open(v.map { pair ->
-                    val a = pair as JsonArray
-                    OpenInterval(
-                        PlaceHours.parseClock((a[0] as JsonPrimitive).content)!!,
-                        PlaceHours.parseClock((a[1] as JsonPrimitive).content)!!
-                    )
-                })
-
-                else -> Unit
-            }
-        }
-        return WeeklyHours(days)
     }
 
     fun apps(text: String): List<InstalledApp> = root(text).arrOrEmpty("apps").map { a ->

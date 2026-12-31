@@ -64,7 +64,6 @@ internal fun AboutPage(developer: Boolean, onOpen: (SettingsPage) -> Unit) {
         GroupRow(stringResource(R.string.about_source_title), detail = stringResource(R.string.about_source))
         FoldRow(stringResource(R.string.about_data_title)) {
             RowNote(stringResource(R.string.about_weather))
-            RowNote(stringResource(R.string.about_places))
         }
     }
 }

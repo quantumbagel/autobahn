@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.tool.sha
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
@@ -44,20 +45,21 @@ import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
 
 /**
- * Conversation: a direct answer, a places query filtered to a weekday, "which closes later", and "take me to that one".
- * Repeated with a tap changing the selection, and with another city and day. A place has no window to be put in.
+ * Conversation: a direct answer, a list, something about "the second one", and "take me to that one". Repeated with a tap changing the
+ * selection. A place has no window to be put in.
  */
 class ConversationTest {
+    private val riverbend = SavedPlace("Riverbend Garden", address = "100 Example Parkway, Columbus, OH")
+    private val orchid = SavedPlace("Orchid Terrace", address = "7 Fixture Lane, Columbus, OH")
+    private fun id(place: SavedPlace) = "saved-" + sha(place.name)
+
     /** A trip pane given twice the room of the clock, so a new pane beside the trip would fit. */
     private fun tripAndClock(): ScreenDocument = ScreenDocument(
         revision = 1,
@@ -67,34 +69,24 @@ class ConversationTest {
         ),
     )
 
-    private fun TestScope.conversationRig(
-        provider: ScriptedProvider,
-        today: DayOfWeek = DayOfWeek.SATURDAY
-    ): AssistantRig =
-        rig(provider = provider, today = today, initial = { tripAndClock() }).also { it.park() }
+    private fun TestScope.conversationRig(provider: ScriptedProvider): AssistantRig =
+        rig(provider = provider, savedPlaces = listOf(riverbend, orchid), initial = { tripAndClock() }).also { it.park() }
 
-    private fun search(city: String, day: String) = step(
-        call("places_search", "query" to "botanical gardens", "near" to city, "open_on" to day, "limit" to 2),
-    )
-
-    private val hoursOfTheSecond = call("place_hours", "place" to "the second one")
+    private val list = step(call("saved_places"))
+    private val weatherAtTheSecond = step(call("weather", "at" to "the second one"))
     private val goToThatOne = step(call("navigate", "destination" to "that one"))
 
-    private fun wentTo(r: AssistantRig): String? = r.navigation.requests.single().first.placeId
+    private fun wentTo(r: AssistantRig): String? = r.navigation.requests.single().first.label
 
     @Test
-    fun directAnswerThenWeekdayFilteredPlacesThenTheHoursOfTheSecondThenTheWayToThatOne() = runTest {
+    fun aDirectAnswerThenAListThenSomethingAboutTheSecondThenTheWayToThatOne() = runTest {
         val provider = ScriptedProvider(
             listOf(
                 say("Shorter days stop chlorophyll, and red pigments called anthocyanins show through."),
-                search("Columbus, Ohio", "saturday"),
-                ScriptedProvider.react { v -> listOf(Move.Say("I found ${(v.lastOutput("places_search")!!["items"] as JsonArray).size} gardens open on Saturday.")) },
-                step(hoursOfTheSecond),
-                say("It closes at eight."),
-                step(call("window_place", "app" to "that one", "beside" to "my trip")),
-                say("A place has no window."),
-                goToThatOne,
-                say("On the way."),
+                list, ScriptedProvider.react { v -> listOf(Move.Say("There are ${(v.lastOutput("saved_places")!!["items"] as JsonArray).size}.")) },
+                weatherAtTheSecond, say("It stays dry."),
+                step(call("window_place", "app" to "that one", "beside" to "my trip")), say("A place has no window."),
+                goToThatOne, say("On the way."),
             ),
         )
         val r = conversationRig(provider)
@@ -104,25 +96,12 @@ class ConversationTest {
         assertTrue("answered directly, no tool", q.executions.isEmpty())
         assertEquals(1, r.metrics.snapshot().counter(Counter.REPLIES_DIRECT))
 
-        val found = r.session.submit(UserInput.Speech("Find two botanical gardens in Columbus, Ohio, open Saturday."))
-        val search = found.exec("places_search").result
-        assertEquals(ResultStatus.OK, search.status)
-        assertEquals(listOf("place:cmh-riverbend", "place:cmh-orchid"), search.items.map { it.id })
-        assertEquals(JsonPrimitive("saturday"), search.facts["open_on"])
-        assertEquals(JsonArray(listOf(JsonPrimitive("place:cmh-maple"))), search.facts["excluded_closed_ids"])
-        assertEquals(JsonArray(listOf(JsonPrimitive("place:cmh-prairie"))), search.facts["hours_unknown_ids"])
-        assertTrue(search.message.contains("unknown hours"))
-        assertEquals(
-            listOf("https://places.example.test/cmh-riverbend", "https://places.example.test/cmh-orchid"),
-            search.sources.map { it.url },
-        )
-        assertTrue(search.verified)
-        assertEquals(listOf("17:00", "20:00"), search.items.map { (it.fields["closes_at"] as JsonPrimitive).content })
-        assertEquals(search.resultId, r.session.selection.activeSet?.resultId)
+        val found = r.session.submit(UserInput.Speech("Which gardens did I save?")).exec("saved_places").result
+        assertEquals(listOf(id(riverbend), id(orchid)), found.items.map { it.id })
+        assertEquals(found.resultId, r.session.selection.activeSet?.resultId)
 
-        val hours = r.session.submit(UserInput.Speech("When does the second one close?")).exec("place_hours").result
-        assertEquals(JsonPrimitive("place:cmh-orchid"), hours.facts["place_id"])
-        assertEquals(Selection.Item(search.resultId, "place:cmh-orchid"), r.session.selection.selected)
+        r.session.submit(UserInput.Speech("Will it rain at the second one?"))
+        assertEquals(Selection.Item(found.resultId, id(orchid)), r.session.selection.selected)
 
         val before = r.editor.live
         val placed = r.session.submit(UserInput.Speech("Put that one beside my trip.")).exec("window_place").result
@@ -133,73 +112,49 @@ class ConversationTest {
         val gone = r.session.submit(UserInput.Speech("Then take me to that one."))
         assertEquals(TurnStatus.COMPLETED, gone.status)
         assertEquals(ResultStatus.OK, gone.exec("navigate").result.status)
-        assertEquals("place:cmh-orchid", wentTo(r))
+        assertEquals(orchid.name, wentTo(r))
     }
 
     @Test
     fun aTapChangesTheSelectionSoTheWayGoesToTheOtherGarden() = runTest {
-        val provider = ScriptedProvider(
-            listOf(
-                search("Columbus, OH", "saturday"), say("Two gardens."),
-                step(hoursOfTheSecond), say("At eight."),
-                goToThatOne, say("Done."),
-            ),
-        )
+        val provider = ScriptedProvider(listOf(list, say("Two gardens."), weatherAtTheSecond, say("Dry."), goToThatOne, say("Done.")))
         val r = conversationRig(provider)
-        val search = r.session.submit(UserInput.Typed("botanical gardens in Columbus open Saturday"))
-            .exec("places_search").result
-        r.session.submit(UserInput.Typed("when does the second one close"))
-        assertEquals("place:cmh-orchid", (r.session.selection.selected as Selection.Item).itemId)
+        val found = r.session.submit(UserInput.Typed("my gardens")).exec("saved_places").result
+        r.session.submit(UserInput.Typed("will it rain at the second one"))
+        assertEquals(id(orchid), (r.session.selection.selected as Selection.Item).itemId)
 
         // The person taps the other garden in the list: the same selection API the voice path uses.
-        r.session.tapResult(search.resultId, "place:cmh-riverbend")
+        r.session.tapResult(found.resultId, id(riverbend))
         assertEquals(
             SelectedBy.TAP,
             (r.session.selection as dev.quantumbagel.autobahn.assistant.select.SelectionContext).changes.last().second
         )
 
         r.session.submit(UserInput.Speech("Take me to that one"))
-        assertEquals("place:cmh-riverbend", wentTo(r))
+        assertEquals(riverbend.name, wentTo(r))
         val told = provider.requests.map { "mean that one" in it.system }
         assertEquals("told what \"that one\" can mean only while there are several and none is chosen", listOf(false, false, true, false, false, false), told)
         assertEquals(told, provider.requests.map { "selected" !in it.context })
     }
 
     @Test
-    fun variantAnotherCityAndDayAndTheOtherOne() = runTest {
-        val provider = ScriptedProvider(
-            listOf(
-                search("Dayton", "sunday"), say("Two gardens are open Sunday."),
-                step(hoursOfTheSecond), say("At half past six."),
-                step(call("navigate", "destination" to "the other one")), say("On the way."),
-            ),
-        )
-        val r = conversationRig(provider, today = DayOfWeek.SUNDAY)
-        val search = r.session.submit(UserInput.Speech("Any botanical gardens in Dayton open on Sunday?"))
-            .exec("places_search").result
-        assertEquals(listOf("place:day-wren", "place:day-cedar"), search.items.map { it.id })
-        assertEquals(JsonArray(listOf(JsonPrimitive("place:day-millrace"))), search.facts["excluded_closed_ids"])
-        assertEquals(JsonArray(listOf(JsonPrimitive("place:day-fernway"))), search.facts["hours_unknown_ids"])
-
-        val hours = r.session.submit(UserInput.Speech("When does the second one close?"))
-        assertEquals(JsonPrimitive("place:day-cedar"), hours.exec("place_hours").result.facts["place_id"])
-
-        r.session.submit(UserInput.Speech("Take me to the other one"))
-        assertEquals("place:day-wren", wentTo(r))
+    fun theOtherOneIsTheOneThatIsNotChosen() = runTest {
+        val r = conversationRig(ScriptedProvider(listOf(list, say("Two."), weatherAtTheSecond, say("Dry."), step(call("navigate", "destination" to "the other one")), say("On the way."))))
+        for (words in listOf("my gardens", "will it rain at the second one", "take me to the other one")) r.session.submit(UserInput.Speech(words))
+        assertEquals(riverbend.name, wentTo(r))
     }
 
     @Test
     fun withoutASelectionThatOneIsAmbiguousAndTheAssistantAsksInsteadOfGuessing() = runTest {
-        val provider = ScriptedProvider(listOf(search("Columbus", "saturday"), say("Two."), goToThatOne))
+        val provider = ScriptedProvider(listOf(list, say("Two."), goToThatOne))
         val r = conversationRig(provider)
-        r.session.submit(UserInput.Typed("gardens in Columbus open saturday"))
+        r.session.submit(UserInput.Typed("my gardens"))
         val revision = r.editor.live.revision
 
         val out = r.session.submit(UserInput.Speech("take me to that one"))
 
         assertEquals(TurnStatus.CLARIFICATION, out.status)
-        val c = assertNotNull(out.clarification).let { out.clarification!! }
-        assertEquals(listOf("place:cmh-riverbend", "place:cmh-orchid"), c.candidates.map { it.ref })
+        assertEquals(listOf(id(riverbend), id(orchid)), out.clarification!!.candidates.map { it.ref })
         assertEquals(revision, r.editor.live.revision)
         assertTrue(r.navigation.requests.isEmpty())
     }
@@ -208,40 +163,20 @@ class ConversationTest {
     fun aSupersededResultSetMakesThatOneStaleSoItAsks() = runTest {
         val provider = ScriptedProvider(
             listOf(
-                search("Columbus", "saturday"),
-                say("Two."),
-                step(hoursOfTheSecond),
-                say("At eight."),
-                step(call("places_search", "query" to "park", "near" to "Cleveland", "open_on" to "saturday")),
-                say("Parks."),
-                goToThatOne,
+                list, say("Two."), weatherAtTheSecond, say("Dry."),
+                step(call("media_search", "app" to "Tunes", "query" to "Lumen Drift")), say("Songs."), goToThatOne,
             ),
         )
         val r = conversationRig(provider)
-        r.session.submit(UserInput.Typed("gardens in Columbus open saturday"))
-        r.session.submit(UserInput.Typed("when does the second one close"))
-        r.session.submit(UserInput.Typed("and parks in Cleveland?"))
+        r.grant("com.example.tunes", Grant.CONTROL)
+        for (words in listOf("my gardens", "will it rain at the second one", "and Lumen Drift in Tunes?")) r.session.submit(UserInput.Typed(words))
 
         val out = r.session.submit(UserInput.Typed("take me to that one"))
 
         assertEquals(TurnStatus.CLARIFICATION, out.status)
         assertTrue(out.clarification!!.stale)
-        assertEquals("place:cmh-orchid", out.clarification!!.candidates.first().ref)
-        assertTrue(out.clarification!!.candidates.any { it.ref == "place:cle-shore" })
-    }
-
-    @Test
-    fun unknownHoursAreSaidToBeUnknown() = runTest {
-        val provider = ScriptedProvider(listOf(
-            step(call("places_search", "query" to "botanical gardens", "near" to "Columbus")), say("Found."),
-            step(call("place_hours", "place" to "place:cmh-prairie", "day" to "saturday")), say("Unknown."),
-        ))
-        val r = conversationRig(provider)
-        r.session.submit(UserInput.Typed("gardens in Columbus"))
-        val hours = r.session.submit(UserInput.Typed("Prairie Glass on Saturday?")).exec("place_hours").result
-        assertFalse(hours.verified)
-        assertEquals(ResultStatus.EMPTY, hours.status)
-        assertEquals("place:cmh-prairie", (r.session.selection.selected as Selection.Item).itemId)
+        assertEquals(id(orchid), out.clarification!!.candidates.first().ref)
+        assertTrue(out.clarification!!.candidates.any { it.ref == "tunes:track:lumen-tide" })
     }
 
     @Test

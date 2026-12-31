@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NotHere
-import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PlaceChange
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.RouteEnd
@@ -37,8 +36,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the person could lose or be misled about: their places, their route, and where the car stands. */
-class PlacesAndParkingTest {
+/** What the person could lose or be misled about: their places and their route. */
+class PlacesTest {
     private object NoMaps : NavigationPort {
         override val available = false
         override suspend fun navigate(destination: NavDestination, preview: Boolean) = NavigationResponse.Unavailable("no app")
@@ -144,54 +143,5 @@ class PlacesAndParkingTest {
         time += 4 * 60_000
         assertNull("it never began", routes.trip())
         assertTrue(RouteExit.ends("Exit navigation") && !RouteExit.ends("Exit and report") && !RouteExit.ends("Mute"))
-    }
-
-    @Test
-    fun theSpotIsNotedInParkOrAtTheEndAndAWrongOneIsNeverToldAsRight() = runTest {
-        var allowed = true
-        val store = object : ParkingStore {
-            override var spot: ParkedSpot? = null
-        }
-        val car = MutableStateFlow(false)
-        val decision = MutableStateFlow<DrivingDecision>(DrivingDecision.OffTrip)
-        var position: Here = Here.At(40.0, -83.0, 5.0, 1)
-        val looks = ArrayList<Boolean>()
-        val parking = Parking(store, StandardTestDispatcher(testScheduler), { allowed }) { car.value }
-        backgroundScope.launch { ParkingWatch(parking, car, decision) { ending -> looks += ending; position }.follow() }
-        val park = DrivingDecision.VerifiedPark(ParkBasis.TRUSTED_GEAR_PARK)
-        fun now(connected: Boolean, d: DrivingDecision, ms: Long = 5_000) {
-            car.value = connected
-            decision.value = d
-            advanceTimeBy(ms)
-            runCurrent()
-        }
-        now(true, park)
-        assertTrue("it only stood there", looks.isEmpty())
-        now(true, DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO))
-        now(true, park, ms = 500)
-        now(true, DrivingDecision.Driving(DrivingReason.GEAR_NOT_PARK))
-        assertTrue("through Park to another gear", looks.isEmpty())
-        now(true, park)
-        assertEquals(listOf(false), looks)
-        now(false, DrivingDecision.OffTrip)
-        assertEquals("known already", listOf(false), looks)
-        assertTrue(store.spot!!.sure && !store.spot!!.movedOn)
-
-        now(true, DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO))
-        assertTrue("it is not there any more", store.spot!!.movedOn)
-        position = Here.Unknown(NotHere.NO_FIX)
-        now(false, DrivingDecision.OffTrip)
-        assertTrue("and nobody knows where it is", store.spot!!.movedOn)
-
-        now(true, DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO))
-        position = Here.At(41.0, -83.0, 5.0, 2)
-        now(false, DrivingDecision.OffTrip)
-        assertEquals(41.0 to false, store.spot!!.let { it.latitude to it.sure })
-        allowed = false
-        looks.clear()
-        now(true, DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO))
-        assertNull("taken back, nothing stays", store.spot)
-        now(true, park)
-        assertFalse(looks.any())
     }
 }

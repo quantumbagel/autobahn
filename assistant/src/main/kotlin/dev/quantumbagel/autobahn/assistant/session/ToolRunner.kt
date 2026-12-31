@@ -561,7 +561,7 @@ internal class ToolRunner(
     }
 
     private companion object {
-        val SEARCHES = setOf(ToolCapability.WEB_SEARCH, ToolCapability.PLACES, ToolCapability.MEDIA_CATALOG)
+        val SEARCHES = setOf(ToolCapability.WEB_SEARCH, ToolCapability.MEDIA_CATALOG)
         val EVERY_APP = setOf("all", "all apps", "every app", "everyone", "everything")
     }
 }

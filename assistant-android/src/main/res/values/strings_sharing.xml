@@ -15,9 +15,9 @@
     <string name="assistant_sharing_calendar">Calendar</string>
     <string name="assistant_sharing_calendar_detail">The events you ask about, with time and place. Notes and who’s invited, if you ask about them. Turned off, your phone also tells you your route, the weather and a place it saved itself, because an event can be in them.</string>
     <string name="assistant_sharing_places">Places and route</string>
-    <string name="assistant_sharing_places_detail">Places it finds and those you saved, your route, the next turn and when you arrive.</string>
+    <string name="assistant_sharing_places_detail">The places you saved, your route, the next turn and when you arrive.</string>
     <string name="assistant_sharing_location">Where you are</string>
-    <string name="assistant_sharing_location_detail">The weather around you, how far away places and your parked car are, and when you parked. Never your coordinates. Turned off, your phone tells you places itself, too.</string>
+    <string name="assistant_sharing_location_detail">The weather around you. Never your coordinates.</string>
     <string name="assistant_sharing_playing">What plays</string>
     <string name="assistant_sharing_playing_detail">Titles and artists, and what it finds in your music apps.</string>
 

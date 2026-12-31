@@ -826,13 +826,13 @@ class RecoveryTest {
     fun endClearsHistorySelectionAndAPendingConfirmation() = runTest {
         val provider = ScriptedProvider(
             listOf(
-                step(call("places_search", "query" to "garden", "near" to "Columbus")), say("Found some."),
-                step(call("navigate", "destination" to "first")),
+                step(call("web_search", "query" to "garden tips")), say("Found some."),
+                step(call("navigate", "address" to "1 Evil Way")),
             ),
         )
         val r = rig(provider = provider)
         r.park()
-        r.session.submit(UserInput.Typed("gardens in columbus"))
+        r.session.submit(UserInput.Typed("any garden tips?"))
         r.confirmations.hold = true
         val turn = async { r.session.submit(UserInput.Typed("what about the first one?")) }
         runCurrent()

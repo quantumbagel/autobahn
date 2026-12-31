@@ -71,7 +71,7 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 
 1. Ask something, then "read me that page", best one from Wikipedia. It begins with the text, without its title again and without notices. **Show all** has the rest.
 2. Ask for the result of a game last night. Is the card right, and does it name its site? No line such as "2 web results." stands below.
-3. "Will it rain today?" and "find a gas station near me". Android asks for your position once. Compare with another app.
+3. "Will it rain today?" Android asks for your position once. Compare with another app. "Find a gas station near me" opens that search in your map app, and the assistant names no place.
 
 ### 7. The simulated car (5 minutes)
 
@@ -123,7 +123,7 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 ### 5. A drive (15 minutes, the passenger)
 
 1. Before you go: "open music whenever I park".
-2. "Take me to …". The map opens on the car display. "How long until we arrive?", "what's my next turn?", "avoid tolls", "find coffee on the way", "add a stop there".
+2. "Take me to …". The map opens on the car display. "How long until we arrive?", "what's my next turn?", "avoid tolls", "find coffee on the way", "take me to the first one".
 3. At speed, ask five things, one with a pause. Note what was cut off or misheard.
 4. "How much fuel is left?" Compare with the dashboard.
 5. Stop at a light. The automation may not come yet.
@@ -135,10 +135,10 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 2. Call the phone. Press Talk while it rings and say "answer", then "hang up". Did it hear you? What does the ringing call look like on the display?
 3. "Call …" the second phone. Whose speakers and microphone does the call use?
 
-### 7. Parking (5 minutes)
+### 7. Parked (5 minutes)
 
 1. Park. Music opens once.
-2. Pull out the cable. On the phone ask "why did the car disconnect?" and, from some steps away, "where did I park?"
+2. Pull out the cable. On the phone ask "why did the car disconnect?"
 
 **At the end:** pull and delete the recording as above. If the car showed a picture, a [log of its gear reports](#gear-reports) helps most.
 
@@ -392,27 +392,25 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 4. **A question on a short display,** with large text: all of it and its answers must be in reach of touch and knob. Stop during a pending edit: the dashboard and the saved layouts are as before.
 5. **"Which apps do I have?"** gives the same list as Home's app picker, minus Autobahn.
 
-### Route, places, weather and parking
+### Route, places and weather
 
 1. **Map apps.** With notifications on, try Google Maps, then Waze, OsmAnd and Organic Maps. Write down each app's notification in words of your own: its three lines and its buttons' labels, also in another language.
    - "What's my next turn?", "When do we arrive?" and "How far is it?" match the map.
-   - "Add a stop at" and a place you found: the reply names the stop and the destination, and Google Maps guides to the stop first, without a press.
+   - "Add a stop at" and an address: the reply names the stop and the destination, and Google Maps guides to the stop first, without a press.
    - Start a route by hand in the map app, then ask for a stop. It must ask where the route ends, and the route must go on meanwhile.
    - "Stop navigation" ends it within 4 seconds, or Autobahn says that it couldn't.
-   - "Take me to my next meeting and get gas on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
+   - "Take me to my next meeting and stop at" an address "on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
    - "Use Waze for routes", start one, uninstall Waze, start another one.
-   - Without a network for Autobahn and with a route running, "find a gas station": does the map app keep guiding?
+   - With a route running, "find a gas station": does the map app keep guiding?
 2. **Your position,** on Android 14 and later, once with approximate and once with precise location.
    - Fresh install, no permission: on the phone Android asks in place. In the car it is said once, and nothing appears on the phone.
    - Allow it, plug in with the phone unlocked, lock it, ask for the weather. Then plug in with the phone locked from the start. `adb shell dumpsys activity services dev.quantumbagel.autobahn` shows the
      service's types: `location` must be among them in the first case. Write down the second. The car session must start in both.
    - Turn location off in Android, and take the permission away during a session: the session goes on.
    - Set up wireless: Android asks for nearby devices and never for location.
-3. **Places:** a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
-   without a network. "Which one closes later?" uses the list without another search, and unknown hours don't win.
+3. **Places:** a gas station, coffee on the way, a shop by its name, one in another town, in each map app. The search opens in a window beside what is there, in the car too, and the reply says so without naming a place.
+   "Take me to the first one" then chooses in that app. "When does it close?" is looked up on the web.
 4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there. Ask for warnings in Europe: it says that it has none from there, searches, and names the page and how old it is.
-5. **Parking.** Allow your precise location in Settings → Setup. Drive, stop at a light, park, unplug: the time and distance are right, and **Show the way** opens a walking route. Park in a garage without reception.
-   Unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
 
 ### The web
 

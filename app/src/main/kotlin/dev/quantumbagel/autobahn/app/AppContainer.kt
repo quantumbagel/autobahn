@@ -139,13 +139,10 @@ import dev.quantumbagel.autobahn.places.AppRoutes
 import dev.quantumbagel.autobahn.places.FilePlaces
 import dev.quantumbagel.autobahn.places.LocationAccess
 import dev.quantumbagel.autobahn.places.NavOutcome
-import dev.quantumbagel.autobahn.places.Parking
-import dev.quantumbagel.autobahn.places.ParkingWatch
 import dev.quantumbagel.autobahn.places.PlacesService
 import dev.quantumbagel.autobahn.places.RouteNotices
 import dev.quantumbagel.autobahn.places.RouteWindows
 import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
-import dev.quantumbagel.autobahn.places.SharedPreferencesParking
 import dev.quantumbagel.autobahn.places.ShownWindows
 import dev.quantumbagel.autobahn.places.among
 import dev.quantumbagel.autobahn.places.pinName
@@ -409,7 +406,7 @@ class AppContainer(
         )
     }
 
-    /** "Go" in the window that shows a map, for a shared place, an automation and the assistant alike. */
+    /** "Go" in the window that shows a map, for an automation and the assistant alike. */
     private val routeWindows: RouteWindows by lazy {
         RouteWindows(
             shown = ::windowsOn,
@@ -468,14 +465,6 @@ class AppContainer(
         )
     }
 
-    /** Where the car was left. The precise position is all it takes: whoever asks for that says so. */
-    internal val parking: Parking by lazy {
-        Parking(
-            SharedPreferencesParking { context.getSharedPreferences(SharedPreferencesParking.FILE, Context.MODE_PRIVATE) }, Dispatchers.IO,
-            allowed = locationAccess::precise,
-        ) { car.state.value.run { phase != CarLinkPhase.NONE && !simulated } }
-    }
-
     /** Autobahn is in front on the phone: a permission may have come or gone meanwhile. */
     fun onInFront() {
         locationAccess.refresh()
@@ -487,10 +476,6 @@ class AppContainer(
         val usual = AndroidIntentLauncher(context).handlerLabel(ViewIntent("google.navigation:q=0,0"))
         return maps.firstOrNull { it.label == usual } ?: maps.firstOrNull { it.guides } ?: maps.firstOrNull()
     }
-
-    /** The car display can show a map in a window, which a place shared on the phone can go to. */
-    suspend fun mapOnCar(): Boolean =
-        withContext(Dispatchers.IO) { projecting() && !phoneLock.hidesApps(onCar = true) && mapApps().isNotEmpty() }
 
     /** Units, per-app display settings and Home's bars. Reads its file on first use. */
     private val displayPreferences get() = DisplayPreferences.get(context)
@@ -962,7 +947,6 @@ class AppContainer(
             savedPlaces = KeptPlaces(places, { context.getString(pinName(it)) }, ::projecting),
             route = routes,
             here = here,
-            parked = parking,
             player = KeysPlayer(lastMusic) { mediaKeys },
             permissions = { permissions },
             phoneControls = PhoneControls(context) {
@@ -1169,9 +1153,8 @@ class AppContainer(
         if (safeStart) return
         scope.launchKept(Dispatchers.Default) {
             locationAccess.refresh()
-            ParkingWatch(
-                parking, car.state.map { it.phase != CarLinkPhase.NONE && !it.simulated }.distinctUntilChanged(), deviceMonitor.decision,
-            ) { ending -> if (ending) here.look(precise = true, maxAgeMs = 60_000, limitMs = 1_500) else here.now(precise = true) }.follow()
+            // Earlier builds kept where the car was parked. Nothing could show or delete that any more.
+            context.deleteSharedPreferences("parking")
         }
     }
 

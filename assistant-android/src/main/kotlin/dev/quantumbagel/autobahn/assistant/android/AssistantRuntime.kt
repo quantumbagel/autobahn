@@ -29,11 +29,9 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.AppWindowsTools
-import dev.quantumbagel.autobahn.assistant.android.ports.ClockToday
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
-import dev.quantumbagel.autobahn.assistant.android.ports.OpenPlaces
 import dev.quantumbagel.autobahn.assistant.android.ports.SearchServices
 import dev.quantumbagel.autobahn.assistant.android.ports.WebPages
 import dev.quantumbagel.autobahn.assistant.android.ports.WeatherServices
@@ -41,9 +39,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.clientName
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchCheck
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
 import dev.quantumbagel.autobahn.assistant.port.PageOpener
-import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.HerePort
-import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
@@ -210,7 +206,6 @@ class AssistantDeps(
     val route: RoutePort? = null,
     /** Where the person is, looked up only when a request needs it. */
     val here: HerePort? = null,
-    val parked: ParkedCarPort? = null,
     /** The person reads 20:05, not 8:05 PM. */
     val hour24: () -> Boolean = { true },
     /** The player the wheel's playback keys are for, for "pause" and "next" without an app's name. */
@@ -411,7 +406,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private var permissions: AppPermissions? = null
     private var sharedHttp: HttpPort? = null
     private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock) }
-    private val places by lazy { OpenPlaces(::http, weather::find, deps.clock, clientName(deps.version), { store.state.value.hoursEndpoint }) }
     private val weather by lazy { WeatherServices(::http, deps.clock, clientName(deps.version)) }
 
     /** The Talk surface's state, on or off. */
@@ -519,7 +513,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private fun told(s: AssistantSettings) = mapOf(
         "enabled" to s.enabled, "service" to host(s.provider.endpoint), "model" to s.provider.model, "effort" to reasoningEffort(s.provider.model),
         "voice" to s.provider.voice, "speech_language" to s.speechLanguage,
-        "web_search" to s.webSearch, "own_hours_server" to s.hoursEndpoint.isNotBlank(), "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
+        "web_search" to s.webSearch, "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
         "stays_on_phone" to s.onPhone, "talk_sounds" to s.sounds,
         "apps" to s.grants, "apps_taken_back" to s.withdrawn,
     )
@@ -692,11 +686,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 is WebSearchResponse.Results -> result(r.hits.size)
                 is WebSearchResponse.Unavailable -> result(0, r.reason)
             }
-
-            SearchKind.PLACES -> when (val r = places.search(kind.sample, null, 1)) {
-                is PlacesResponse.Results -> result(r.places.size, "places were found, but no server had time for their opening hours".takeIf { r.noHours })
-                is PlacesResponse.Unavailable -> result(0, r.reason)
-            }
         }
     }
 
@@ -785,12 +774,10 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         catalogRef = catalog
         val ports = StandardPorts(
             web = search.web,
-            places = places,
             apps = catalog,
             media = media,
             navigation = IntentNavigation(platform.intents()),
             control = control,
-            today = ClockToday(deps.clock),
             player = deps.player,
             savedPlaces = deps.savedPlaces,
             pages = WebPages(platform.pages(), elsewhere = search::extract),
@@ -803,7 +790,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             language = Locale::getDefault,
             route = deps.route,
             here = deps.here,
-            parked = deps.parked,
             weather = weather,
         )
         // One metrics object for the session and its tools, so app-action steps and handovers are counted (F-23).

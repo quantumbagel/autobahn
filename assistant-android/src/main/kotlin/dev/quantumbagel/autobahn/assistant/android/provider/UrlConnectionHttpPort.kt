@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.android.provider
 
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
-import dev.quantumbagel.autobahn.assistant.provider.chat.HttpBytes
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPortException
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
@@ -122,19 +121,6 @@ class UrlConnectionHttpPort(
                 val status = conn.responseCode
                 val stream = if (status >= 400) conn.errorStream else conn.inputStream
                 HttpResponse(status, stream?.use { readCapped(it, limits.maxBodyBytes) } ?: "")
-            }
-        }
-    }
-
-    override suspend fun bytes(url: String, headers: Map<String, String>): HttpBytes = exchange(url) { conn ->
-        withContext(io) {
-            cancellable {
-                conn.requestMethod = "GET"
-                configure(conn, headers)
-                val status = conn.responseCode
-                // Read to its end either way, so that the connection can be used for the next one.
-                val body = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { readAll(it, limits.maxBodyBytes) }
-                HttpBytes(status, body?.takeIf { status in 200..299 } ?: ByteArray(0))
             }
         }
     }

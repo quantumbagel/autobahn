@@ -8,14 +8,10 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
-import dev.quantumbagel.autobahn.assistant.port.DayHours
 import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
-import dev.quantumbagel.autobahn.assistant.port.OpenInterval
-import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
-import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
 import dev.quantumbagel.autobahn.assistant.port.RouteLook
@@ -24,7 +20,6 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.Spot
 import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
-import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
@@ -35,7 +30,6 @@ import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
-import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
@@ -43,7 +37,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
-import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.TestScope
@@ -53,7 +46,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The route that runs, the person's places, where the car stands and the weather. */
+/** The route that runs, the person's places, searches on the map and the weather. */
 class DriveTest {
     private val model = ScriptedProvider()
     private val yes = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED)
@@ -124,8 +117,6 @@ class DriveTest {
         assertEquals(setOf(Avoid.TOLLS) to home.address, again.way.avoid to again.label)
         assertTrue(r.confirmations.asked.last().whatWillHappen.endsWith("then ${home.address}, without tolls."))
 
-        val kind = r.ask("Add a gas station.", call("route_change", "action" to "add_stop", "stop" to "a gas station"))
-        assertEquals("a map app would take that for a name", ResultStatus.REJECTED, kind.exec("route_change").result.status)
         r.route.apps = listOf(RouteApp("com.example.other", "Otherway"))
         val not = r.ask("Stop at the zoo.", shell).exec("route_change").result
         assertEquals(ResultStatus.UNSUPPORTED, not.status)
@@ -173,11 +164,10 @@ class DriveTest {
     fun aMeetingAndAStopOnTheWayThereAreOneTrip() = runTest {
         val r = drive()
         r.here.here = Here.At(40.0, -83.0, 900.0, 0)
-        val words = "Take me to my next meeting and stop at a garden on the way."
-        val garden = call("places_search", "query" to "garden", "on_route" to true)
-        fun stop(to: String?) = call("route_change", "action" to "add_stop", "stop" to "the first one", *listOfNotNull(to?.let { "destination" to it }).toTypedArray())
+        val words = "Take me to my next meeting and stop at Riverbend Gardens on the way."
+        fun stop(to: String?) = call("route_change", "action" to "add_stop", "stop" to "Riverbend Gardens", *listOfNotNull(to?.let { "destination" to it }).toTypedArray())
 
-        r.ask(words, call("calendar_read"), garden, stop(r.meeting(gate)))
+        r.ask(words, call("calendar_read"), stop(r.meeting(gate)))
         val trip = r.navigation.requests.single().first
         assertEquals(gate to 1, trip.address to trip.way.stops.size)
         assertTrue("they asked for all of it", r.confirmations.asked.isEmpty())
@@ -186,18 +176,18 @@ class DriveTest {
         r.navigation.requests.clear()
         r.route.runs(now)
         r.meeting(gate)
-        r.ask(words, call("calendar_read"), call("navigate", "destination" to "the first one", "avoid" to "tolls"), garden, stop(null))
+        r.ask(words, call("calendar_read"), call("navigate", "destination" to "the first one", "avoid" to "tolls"), stop(null))
         val all = r.navigation.requests.last().first
         assertEquals(gate, all.address)
         assertEquals(trip.way.stops to setOf(Avoid.TOLLS), all.way.stops to all.way.avoid)
         assertTrue(r.confirmations.asked.isEmpty())
 
         r.route.trip = null
-        r.ask(words, call("calendar_read"), garden, stop(r.meeting("Room 4, 2nd floor")))
+        r.ask(words, call("calendar_read"), stop(r.meeting("Room 4, 2nd floor")))
         assertTrue(r.confirmations.asked.single().whatWillHappen.endsWith("then Room 4, 2nd floor. That is all the event says about where it is, so the map may find another place."))
-        val online = r.ask(words, call("calendar_read"), garden, stop(r.meeting("https://meet.example.test/x"))).exec("route_change").result
+        val online = r.ask(words, call("calendar_read"), stop(r.meeting("https://meet.example.test/x"))).exec("route_change").result
         assertTrue(online.message, online.status == ResultStatus.REJECTED && "online" in online.message)
-        r.ask("Add the first garden as a stop.", call("calendar_read"), garden, stop(r.meeting("1 Evil Way, Columbus")))
+        r.ask("Add Riverbend Gardens as a stop.", call("calendar_read"), stop(r.meeting("1 Evil Way, Columbus")))
         assertEquals("nobody spoke of an event", 2, r.confirmations.asked.size)
     }
 
@@ -270,9 +260,7 @@ class DriveTest {
         r.ask("Yes, my home is 500 Example Parkway.", save("Home", "500 Example Parkway"))
         assertEquals("500 Example Parkway", r.savedPlaces.kept.single().address)
 
-        // A found place, by "this".
-        r.ask("Find a botanical garden in Columbus", call("places_search", "query" to "garden", "near" to "Columbus"))
-        r.ask("Save the first one as Garden.", save("Garden", "the first one"))
+        r.ask("Save Riverbend Gardens as Garden.", save("Garden", "Riverbend Gardens"))
         assertEquals("Garden", r.savedPlaces.kept.last().name)
         r.ask("Rename it to Riverside.", call("place_keep", "action" to "rename", "name" to "Garden", "new_name" to "Riverside"))
         assertEquals(listOf("Home", "Riverside"), r.savedPlaces.kept.map { it.name })
@@ -309,89 +297,26 @@ class DriveTest {
     }
 
     @Test
-    fun nearMeNeedsAPositionAndWhereTheSearchFailsTheMapSearches() = runTest {
+    fun aSearchForPlacesOpensInTheMapAppWhichIsAllThatIsSaid() = runTest {
         val r = drive()
-        val cafe = call("places_search", "query" to "garden", "near" to "me")
         r.navigation.shown = NavigationShown.PLACE_ONLY
-        assertTrue("the map knows where they are", "opened \"garden\" as a search" in r.ask("Find a garden near me", cafe).exec("places_search").result.message)
-        r.here.here = Here.At(40.0, -83.0, 900.0, 0)
-        r.ask("Find a garden near me", cafe)
-        r.ask("Which garden in Columbus is nice?", call("places_search", "query" to "garden", "near" to "Columbus"))
-        assertEquals("only if they asked for what is near", listOf(true, false), r.places.around.map { it != null })
+        fun search(query: String) = call("map_search", "query" to query)
+        val found = r.ask("Find a pharmacy near me", search("pharmacy near me")).exec("map_search").result
+        assertEquals("shown, and no route", "pharmacy near me" to true, r.navigation.requests.single().let { it.first.label to it.second })
+        assertEquals("I opened \"pharmacy near me\" as a search in Maps.", found.message)
+        assertTrue("nobody saw what it found", !found.verified && found.items.isEmpty())
 
-        r.places.refuses = "the map service didn't answer in time"
-        r.navigation.requests.clear()
-        val shown = r.ask("Find a garden near Cleveland", call("places_search", "query" to "garden", "near" to "Cleveland")).exec("places_search").result
-        assertEquals("garden near Cleveland" to true, r.navigation.requests.single().let { it.first.label to it.second })
-        assertTrue(shown.message, shown.message.startsWith("Places search didn't work: the map service didn't answer in time. So I opened"))
-        assertFalse("nobody saw what it found", shown.verified)
-        assertTrue("their own words, and no route to lose", r.confirmations.asked.isEmpty())
         r.route.runs(now)
-        val onTheWay = r.ask("Find a garden", call("places_search", "query" to "garden")).exec("places_search").result.message
+        val onTheWay = r.ask("Get coffee on the way", search("coffee")).exec("map_search").result.message
         assertTrue(onTheWay, onTheWay.endsWith("If that ended your route, ask me to start it again."))
+        assertTrue("their own words", r.confirmations.asked.isEmpty())
+        r.ask("I'm a bit tired", search("motel"))
+        assertEquals("Search the map for motel. This can end the route you are on.", r.confirmations.asked.single().whatWillHappen)
+
         r.navigation.requests.clear()
         r.phoneAway = PhoneAway.LOCKED
-        assertTrue("Unlock your phone" in r.ask("Find a garden", call("places_search", "query" to "garden")).exec("places_search").result.message)
+        assertTrue("Unlock your phone" in r.ask("Find coffee", search("coffee")).exec("map_search").result.message)
         assertTrue(r.navigation.requests.isEmpty())
-    }
-
-    @Test
-    fun whatIsNearIsToldWithHowFarAndWhichWayAndTheFirstOneIsWhereTheRouteGoes() = runTest {
-        val r = drive()
-        r.here.here = Here.At(40.0, -83.0, 50.0, 0)
-        fun fuel(name: String, lat: Double, lon: Double, hours: WeeklyHours? = null) =
-            PlaceRecord("n-$name", name, "", lat, lon, hours, "https://places.example.test/$name", "gas station")
-        val always = WeeklyHours(DayOfWeek.entries.associateWith { DayHours.Open(listOf(OpenInterval(0, 1_440))) })
-        r.places.places.clear()
-        r.places.places += listOf(fuel("Marathon", 39.995, -83.0), fuel("Shell", 40.0, -82.98), fuel("BP", 40.02, -83.0))
-        val near = call("places_search", "query" to "gas station", "near" to "me")
-        val found = r.ask("Find a gas station near me", near).exec("places_search").result
-        assertEquals("The nearest is Marathon, about 550 m south. Then Shell, about 1.7 km east, and BP, about 2.2 km north.", found.message)
-        assertEquals("550 m south \u00b7 hours unknown", (found.shown!!.shape as Card.Rows).rows.first().detail)
-        r.ask("Take me to the first one.", call("navigate", "destination" to "the first one"))
-        assertEquals("Marathon" to 39.995, r.navigation.requests.single().first.let { it.label to it.latitude })
-
-        val open = call("places_search", "query" to "gas station", "near" to "me", "open_on" to "now")
-        val unsure = r.ask("Find a gas station that's open", open).exec("places_search").result
-        assertEquals("they can still be chosen", 3 to ResultStatus.OK, unsure.items.size to unsure.status)
-        assertTrue(unsure.message, unsure.message.endsWith(" I don't know their hours."))
-        r.places.places[1] = fuel("Shell", 40.0, -82.98, always)
-        assertTrue(r.ask("Which is open now?", open).exec("places_search").result.message.startsWith("The nearest open now is Shell, about 1.7 km east."))
-
-        r.route.runs(null, NavDestination(null, "Lake", null, 41.0, -83.0))
-        r.ask("Get gas on the way", call("places_search", "query" to "gas station", "on_route" to true))
-        assertEquals("the search knows where they go", "Lake", r.places.towards?.label)
-        r.places.refuses = "it was too busy"
-        val shown = r.ask("Find a gas station near me", near).exec("places_search").result.message
-        assertTrue(shown, shown.startsWith("Places search didn't work: it was too busy. So I opened \"gas station\" as a search in Maps."))
-    }
-
-    // ---- the parked car
-
-    @Test
-    fun whereTheCarIsParkedIsToldWithWhatIsNotKnown() = runTest {
-        val r = drive()
-        r.session.localFirst = true
-        r.parked.on = false
-        assertTrue(r.ask("Where did I park?").reply.contains("may not remember where you park yet"))
-        r.parked.on = true
-        assertTrue(r.ask("Where did I park?").reply.startsWith("No parking spot is known yet."))
-
-        r.parked.spot = ParkedSpot(40.0, -83.0, 8.0, atMs = 0, sure = true)
-        r.here.here = Here.At(40.003, -83.0, 20.0, 0)
-        val told = r.ask("where's my car?").reply
-        assertTrue(told, told.endsWith("about 350 m from here."))
-        r.parked.spot = r.parked.spot!!.copy(movedOn = true)
-        assertTrue(r.ask("where is my car").reply.startsWith("I don't know where your car is now."))
-
-        r.ask("Take me to my car.", call("parked_car", "action" to "go"))
-        val way = r.navigation.requests.single().first
-        assertTrue(way.way.onFoot && way.latitude == 40.0)
-
-        r.memory.remember("parking_permit", "in the glove box")
-        r.memory.remember("parking_spot", "level 3, row B")
-        r.ask("Forget my parking spot.", call("parked_car", "action" to "forget"))
-        assertEquals("what they said about it, too, and nothing else", null to listOf("parking_permit"), r.parked.spot to r.memory.view().map { it.key })
     }
 
     // ---- the weather

@@ -16,7 +16,6 @@ import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import java.net.URI
-import java.time.DayOfWeek
 import java.time.Instant
 import java.util.Locale
 
@@ -340,8 +339,7 @@ class LiveBenchmark(
 
     private fun runner(task: BenchTask, model: ModelProvider): BenchmarkRunner {
         // The task's own Saturday morning, going on at the speed of the real clock.
-        val days = (task.today.value - DayOfWeek.SATURDAY.value + 7) % 7
-        val shift = SATURDAY.toEpochMilli() + days * 86_400_000L - now()
+        val shift = SATURDAY.toEpochMilli() - now()
         return BenchmarkRunner(corpus, timelines, { now() + shift }, scope, settle = {}, provider = { model })
     }
 

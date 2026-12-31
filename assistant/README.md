@@ -194,7 +194,7 @@ gate without the model. Set `source` and `asOfMs` for what Autobahn didn't find 
 - **A route never loses its end.** A map app takes a stop only as part of a whole new route, so `route_change` needs the destination, or asks. `RouteEnd.Told` is told as "it still shows one". `RoutesBefore` gives the route from before back.
 - **`HerePort` is asked only when a request needs a position,** and `NotHere` says why there is none.
 - **A saved address is no preference** (`Addresses`): preferences go out with every request.
-- **Unknown hours** are said to be unknown. Which place closes last, a model tells from the hours it was given.
+- **`map_search` finds nothing itself.** It hands the words to the map app and says so. What was found is only on that app's screen, where `app_action` can choose from it.
 - **`weather` makes its answer in code** (`WeatherWords`), and tells a severe warning whatever was asked. Where it can't get any, it still says how cold it is if the car measures that.
 
 ### Messages, calls and contacts

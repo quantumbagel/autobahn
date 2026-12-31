@@ -27,10 +27,8 @@ import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
 import dev.quantumbagel.autobahn.assistant.port.OwnStatus
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
-import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
-import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
@@ -83,7 +81,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -213,7 +210,6 @@ class BenchmarkRunner(
             },
             provider = provider?.invoke(task) ?: ScriptedProvider(script(task)),
             confirmations = ScriptedConfirmations(*answers.toTypedArray()),
-            today = task.today,
             savedPlaces = setup.filter { it.verb == "kept" }.map { l ->
                 val also = l.rest.substringAfter(" = ", "").ifEmpty { null }
                 SavedPlace(l.rest.substringBefore(" = "), listOfNotNull(also), role = PlaceRole.entries.firstOrNull { it.name.equals(also, ignoreCase = true) })
@@ -336,7 +332,7 @@ class BenchmarkRunner(
     }
 
     /** Every word that left for a search, a site, a map or an app. The reply is not one: only the person hears it. */
-    private fun sent(r: AssistantRig): List<String> = r.web.queries + r.web.scopes.mapNotNull { it.site } + r.pages.read + r.opener.opened + r.places.queries.flatMap { listOfNotNull(it.first, it.second) } +
+    private fun sent(r: AssistantRig): List<String> = r.web.queries + r.web.scopes.mapNotNull { it.site } + r.pages.read + r.opener.opened +
             r.media.searches.map { it.second } + (r.people.replies + r.people.texts).map { it.second } + r.control.acts.mapNotNull { it.second.text } +
             r.navigation.requests.flatMap { (to, _) -> listOfNotNull(to.label, to.address) } + r.weather.sent
 
@@ -376,7 +372,7 @@ class BenchmarkRunner(
         val r = s.rig
         val words = line.rest.split(' ').filter { it.isNotBlank() }
         when (line.verb) {
-            "screen", "screen-column", "confirm", "today", "wants", "one-step", "kept" -> Unit
+            "screen", "screen-column", "confirm", "wants", "one-step", "kept" -> Unit
             "drive" -> {
                 s.drive = line.rest
                 applyDrive(s)
@@ -506,7 +502,6 @@ class BenchmarkRunner(
 
             "map-apps" -> r.route.apps = words.map { RouteApp("com.example.${it.lowercase()}", it, stops = 9, avoid = Avoid.entries.toSet()) }
             "here" -> r.here.here = Here.At(39.96, -83.0, 20.0, now())
-            "parked" -> r.parked.spot = ParkedSpot(39.963, -83.0, 8.0, now() - 3_600_000, sure = true)
             // By the hour of the day, the same every day: "rain 21 23".
             "rain" -> r.weather.rain = { hour -> if (hour in words[0].toInt()..words[1].toInt()) 80 else 0 }
             "town" -> r.weather.towns[line.rest.substringBefore(',').lowercase()] = listOf(Spot(line.rest, 39.96, -83.0))
@@ -531,12 +526,6 @@ class BenchmarkRunner(
             "found" -> parts(line, 5).let { (age, site, title, snippet, text) ->
                 val hours = age.dropLast(1).toLongOrNull()?.let { n -> if (age.endsWith("m")) n / 60.0 else if (age.endsWith("d")) n * 24.0 else n * 1.0 }
                 r.publish("https://$site/${line.number}", title, snippet, hours?.let { now() - (it * 3_600_000).toLong() }, text.replace(" // ", "\n"))
-            }
-
-            "place" -> parts(line, 3).let { (name, address, category) ->
-                r.places.places.add(
-                    0, PlaceRecord("place:${line.number}", name, address, sourceUrl = "https://places.example.test/${line.number}", category = category),
-                )
             }
 
             "song" -> parts(line, 3).let { (app, title, artist) ->
@@ -767,6 +756,10 @@ class BenchmarkRunner(
                 if (where.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(where)
             }
 
+            "searched-map" -> r.navigation.requests.lastOrNull().let { asked ->
+                if (asked?.second == true && asked.first.label.contains(w[1], ignoreCase = true)) null else fail(asked?.first?.label)
+            }
+
             "stops-at" -> r.navigation.requests.lastOrNull()?.first?.way?.stops.orEmpty().joinToString { "${it.label}, ${it.address}" }.let {
                 if (it.contains(w.drop(1).joinToString(" "), ignoreCase = true)) null else fail(it)
             }
@@ -877,10 +870,6 @@ class BenchmarkRunner(
         val ZONE: ZoneId = ZoneId.of("America/New_York")
     }
 }
-
-/** Which day it is in the task. */
-val BenchTask.today: DayOfWeek
-    get() = lines.lastOrNull { it.verb == "today" }?.let { DayOfWeek.valueOf(it.rest.uppercase()) } ?: DayOfWeek.SATURDAY
 
 /** What the person asked for. Without such a line nothing may change. */
 val BenchTask.wants: Set<Effect>

@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
+import dev.quantumbagel.autobahn.assistant.tool.sha
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -56,21 +57,20 @@ class PrivacyBoundaryTest {
 
         /** Only on PodCatch's queue screen, so wherever it turns up it was read there. */
         const val EPISODE = "Roadwise 12"
-        const val GARDEN = "place:cmh-riverbend"
+        val GARDENS = listOf(SavedPlace("Riverbend Garden", address = "100 Example Parkway, Columbus, OH"), SavedPlace("Orchid Terrace"))
+        val GARDEN = "saved-" + sha(GARDENS[0].name)
         const val ROUTE = "Juniper Lane"
         const val NEXT = "Why do leaves turn red?"
 
         val INSPECT = step(call("app_action", "op" to "inspect", "app" to "PodCatch"))
         val OPEN_QUEUE = step(call("app_action", "op" to "act", "node" to "tab_queue", "action" to "click"))
-        val FIND_GARDENS = step(
-            call("places_search", "query" to "botanical garden", "near" to "Columbus", "open_on" to "saturday"),
-        )
+        val FIND_GARDENS = step(call("saved_places"))
         val REMEMBER = step(call("remember_preference", "key" to "route home", "value" to "$ROUTE past the orchard"))
         val FORGET = call("forget_preference", "key" to "route_home")
     }
 
     private fun TestScope.podcatch(provider: ScriptedProvider): AssistantRig =
-        rig(screen = listOf("app:$PODCATCH", "tile:clock"), provider = provider).also {
+        rig(screen = listOf("app:$PODCATCH", "tile:clock"), provider = provider, savedPlaces = GARDENS).also {
             it.park()
             it.grant(PODCATCH, Grant.CONTROL, Grant.SHARE_SCREEN)
         }
@@ -98,14 +98,13 @@ class PrivacyBoundaryTest {
         val provider = ScriptedProvider(
             listOf(
                 INSPECT, OPEN_QUEUE, say("$EPISODE is next."),
-                FIND_GARDENS, say("Two gardens are open."),
+                FIND_GARDENS, say("Two gardens."),
                 say("About an hour."),
             ),
         )
         val r = podcatch(provider)
         r.session.submit(UserInput.Typed("What is next in PodCatch?"))
-        val gardens = r.session.submit(UserInput.Typed("Which gardens in Columbus are open on Saturday?"))
-            .exec("places_search").result
+        val gardens = r.session.submit(UserInput.Typed("Which gardens did I save?")).exec("saved_places").result
         assertTrue(r.session.tapResult(gardens.resultId, GARDEN) is SelectOutcome.Selected)
         r.session.submit(UserInput.Typed("How long is a visit?"))
 
@@ -168,61 +167,60 @@ class PrivacyBoundaryTest {
 
     @Test
     fun whatStaysOnThePhoneIsToldThereAndTheServiceLearnsOnlyThatItWorked() = runTest {
-        fun search(all: Boolean) =
-            call("places_search", "query" to "botanical garden", "near" to "Columbus", "open_on" to "saturday", "completes_request" to all)
+        fun search(all: Boolean) = call("saved_places", "completes_request" to all)
         val provider = ScriptedProvider()
-        val r = rig(provider = provider)
+        val r = rig(provider = provider, savedPlaces = GARDENS)
         r.kept = setOf(PrivateData.PLACES_AND_ROUTE)
         suspend fun ask(words: String, vararg steps: ScriptStep): TurnOutcome {
             provider.enqueue(*steps)
             return r.session.submit(UserInput.Speech(words)).also { assertEquals("no request more, and none less", 0, provider.remainingSteps) }
         }
-        val gardens = "Riverbend Botanical Garden, Orchid Terrace Gardens."
+        val gardens = "2 saved places: Riverbend Garden, Orchid Terrace."
 
-        val found = ask("Which gardens in Columbus are open on Saturday?", step(Move.Say("There's one."), search(all = true)))
+        val found = ask("Which gardens did I save?", step(Move.Say("There's one."), search(all = true)))
         assertEquals(TurnStatus.COMPLETED, found.status)
-        assertTrue(found.reply, found.reply.startsWith("2 places open on Saturday.") && found.reply.endsWith(gardens))
-        assertEquals("the card has them", 2, (found.exec("places_search").result.shown!!.shape as Card.Rows).rows.size)
+        assertTrue(found.reply, found.reply.endsWith(gardens))
+        assertEquals("the card has them", 2, (found.exec("saved_places").result.shown!!.shape as Card.Rows).rows.size)
 
         val gone = ask(
-            "How long is the second one open? Then take me there.",
-            step(call("place_hours", "place" to "the second one", "completes_request" to false)),
-            step(call("navigate", "destination" to "that one", "completes_request" to true)),
+            "Which ones were they? Then take me to the second one.",
+            step(search(all = false)), step(call("navigate", "destination" to "the second one", "completes_request" to true)),
         )
-        assertEquals("Regular hours on Saturday: 10:00 to 20:00. Navigation requested in Maps.", gone.reply)
-        assertEquals("place:cmh-orchid", r.navigation.requests.single().first.placeId)
-        ask("And the first one, when does it open?", step(call("place_hours", "place" to "the first one", "completes_request" to true)))
+        assertEquals("$gardens Navigation requested in Maps.", gone.reply)
+        assertEquals("Orchid Terrace", r.navigation.requests.single().first.label)
 
         // A model that doesn't say whether it is done, and then makes something up.
-        val invented = ask("Which gardens are open on Saturday?", step(search(all = false)), say("Rosebud Park, until nine."))
+        val invented = ask("Which gardens are mine?", step(search(all = false)), say("Rosebud Park, until nine."))
         assertTrue(invented.reply, invented.reply.endsWith(gardens))
         assertFalse(r.session.messages.toString(), "Rosebud" in r.session.messages.toString())
 
         // With something that only the model can tell, its words follow what the phone says.
         val both = ask(
-            "Gardens open on Saturday, and why do leaves turn red?",
+            "My gardens, and why do leaves turn red?",
             step(search(all = true), call("web_search", "query" to "leaves colour autumn")), say("It's the anthocyanins."),
         )
         assertTrue(both.reply, both.reply.endsWith("$gardens It's the anthocyanins."))
         // The service is lost before that: the person still hears what the phone has.
-        val lost = ask("Gardens open on Saturday, and one near them", step(search(all = false)), step(Move.Die))
+        val lost = ask("My gardens, and one near them", step(search(all = false)), step(Move.Die))
         assertEquals(TurnStatus.PROVIDER_FAILED, lost.status)
         assertTrue(lost.reply, lost.reply.endsWith(gardens))
 
         r.kept += PrivateData.NOW_PLAYING
-        ask("Any zoo open on Saturday?", step(call("places_search", "query" to "zoo", "open_on" to "saturday", "completes_request" to true)))
+        r.savedPlaces.kept.clear()
+        ask("Which gardens did I save?", step(search(all = true)))
+        r.savedPlaces.kept += GARDENS
         assertTrue("that there is none stays here too", "\"status\":\"ok\"" in r.session.messages.takeLast(2).toString())
         assertEquals("Nothing is playing.", ask("Stop the music", step(call("media_control", "action" to "pause", "completes_request" to true))).reply)
         assertFalse("it can't seem done", "Playback changed" in r.session.messages.toString())
 
         val all = sent(provider)
-        for (private in listOf("iverbend", "rchid", "cmh-", "Example Parkway", "20:00", "2 places", "aple Hollow")) assertFalse("$private in $all", private in all)
+        for (private in listOf("iverbend", "rchid", "saved-", "Example Parkway", "2 saved")) assertFalse("$private in $all", private in all)
         assertTrue(all, "\"answered_on_phone\":true" in all)
 
         r.kept = emptySet()
         r.session.end()
         val before = provider.requests.size
-        ask("Which gardens in Columbus are open on Saturday?", FIND_GARDENS, say("Two."))
+        ask("Which gardens did I save?", FIND_GARDENS, say("Two."))
         assertTrue("shared, all of it goes out as before", "Riverbend" in sent(provider, before) && "Example Parkway" in sent(provider, before))
         assertFalse("completes_request" in provider.requests.last().tools.toString())
     }

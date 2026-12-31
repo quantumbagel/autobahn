@@ -55,8 +55,8 @@ Other manufacturers' Android hasn't been tried either.
 | Messages, texts and calls by voice | Yes | [Yes][epeople], simulated car, no real microphone | |
 | Answering and declining a call on the car display | What counts as a call | [Yes][epeople], [also with the phone locked][erelease], Android's phone app, simulated car | |
 | Calendar by voice | Yes | [Yes][epeople], a made-up calendar | |
-| Finding places without a key | Yes, with a made-up map | | [By voice][tplaces], real map services, made-up position |
-| Position, also with the phone locked, and the parking spot | The rules, without Android's part | | |
+| Searching for places in the map app | Yes, with a pretend map app | | |
+| Position, also with the phone locked | | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice |
 
 Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, read-aloud from a banner, next-turn text, map links, music resume,
@@ -136,7 +136,7 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   - **Tavily** was used on 30 December with 24 questions. Its terms forbid saying more. **OpenRouter's** search has only been tested with a stand-in, and so has **Open**.
   - **From an empty setup:** with a key for Claude, search was there after one button. With OpenAI's address it wasn't, and the assistant said where to add one; with SearXNG's address entered it was. OpenAI's own model wasn't there, a Claude model stood in.
     A SearXNG without JSON was told apart, and the answer said what to change.
-- **Opening hours.** On 2026-12-31, 16 searches (pharmacy, gas station, coffee, supermarket in New York, Berlin, Columbus and Tokyo): 75 of 126 places had hours, in 15 of 16 searches. Private.coffee answered none of the three it was asked and Nominatim all 16.
+- **Opening hours** from a search of our own, which is gone since. On 2026-12-31, 16 searches (pharmacy, gas station, coffee, supermarket in New York, Berlin, Columbus and Tokyo): 75 of 126 places had hours, in 15 of 16 searches. Private.coffee answered none of the three it was asked and Nominatim all 16.
 
 ## Adding a result
 

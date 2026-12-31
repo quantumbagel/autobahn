@@ -94,7 +94,7 @@ class JournalTest {
             mapOf(
                 "version" to "0.0.0-test", "commit" to "0123456789abcdef", "android" to "16", "device" to "Example Tablet", "display" to "your phone",
                 "settings" to mapOf(
-                    "service" to "ai.example.test", "model" to "model-x", "web_search" to "off", "places_search" to "off",
+                    "service" to "ai.example.test", "model" to "model-x", "web_search" to "off",
                     "apps" to mapOf("com.example.podcatch" to listOf("control", "share_screen"), "com.example.tunes" to listOf("control")),
                 ),
                 "access" to mapOf("microphone" to "ready", "texting" to "ask", "apps" to "switch"),

@@ -32,13 +32,8 @@ import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PageResponse
 import dev.quantumbagel.autobahn.assistant.port.NotHere
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
-import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
-import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaceChange
-import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
-import dev.quantumbagel.autobahn.assistant.port.PlacesPort
-import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.Player
@@ -56,7 +51,6 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.SearchScope
 import dev.quantumbagel.autobahn.assistant.port.SourceName
 import dev.quantumbagel.autobahn.assistant.port.Spot
-import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -85,7 +79,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -141,37 +134,6 @@ class FakePageOpener : PageOpener {
     override suspend fun open(url: String, app: String?): PageOpening {
         opened += url
         return PageOpening.HandedOver("Surfer")
-    }
-}
-
-class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private val latencyMs: Long = 150) :
-    PlacesPort {
-    val places = places.toMutableList()
-    val queries = ArrayList<Pair<String, String?>>()
-
-    /** Why it answers nothing now. */
-    var refuses: String? = null
-
-    /** Of the last query. */
-    var towards: NavDestination? = null
-
-    /** The positions that were sent along, one for each query. */
-    val around = ArrayList<Here.At?>()
-
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, towards: NavDestination?): PlacesResponse {
-        this.towards = towards
-        queries += query to near
-        around += here
-        refuses?.let { return PlacesResponse.Unavailable(it) }
-        delay(latencyMs)
-        val t = terms(query)
-        // "Columbus Ohio" and "near me" are said too: any word of the area will do, and one without a name is no limit.
-        val area = terms(near.orEmpty().substringBefore(',')).filter { it != "current" && it != "location" }
-        val found = places.filter { p ->
-            val text = "${p.name} ${p.category.orEmpty()}".lowercase()
-            t.any { text.contains(it.removeSuffix("s")) } && (area.isEmpty() || area.any { p.address.lowercase().contains(it) })
-        }
-        return PlacesResponse.Results(found.take(limit), clock.nowMillis(), "fake-places")
     }
 }
 
@@ -392,23 +354,6 @@ class FakeHere(var here: Here = Here.Unknown(NotHere.NOT_ALLOWED)) : HerePort {
     val asked = ArrayList<Boolean>()
 
     override suspend fun now(precise: Boolean): Here = here.also { asked += precise }
-}
-
-class FakeParkedCar : ParkedCarPort {
-    override var on = true
-    override var inCar = false
-    var spot: ParkedSpot? = null
-
-    override suspend fun spot(): ParkedSpot? = spot
-
-    override suspend fun keep(at: Here.At): Boolean {
-        spot = ParkedSpot(at.latitude, at.longitude, at.accuracyM, at.atMs, sure = true)
-        return true
-    }
-
-    override suspend fun forget() {
-        spot = null
-    }
 }
 
 /** Dry and mild everywhere, except where a test says otherwise. A day has the same hours as every other. */
@@ -786,14 +731,6 @@ class FakeRailNavigator : RailNavigator {
     override fun back() {
         backs++
     }
-}
-
-class FixedToday(var day: DayOfWeek) : Today {
-    var minute: Int? = null
-
-    override fun weekday(): DayOfWeek = day
-
-    override fun minuteOfDay(): Int? = minute
 }
 
 /**

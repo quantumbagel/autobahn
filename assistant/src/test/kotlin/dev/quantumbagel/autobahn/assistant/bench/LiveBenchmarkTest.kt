@@ -120,7 +120,7 @@ class LiveBenchmarkTest {
             // Playing what nobody asked for is a question, and the person says No.
             "O03" to listOf(call("web_search", "query" to "Columbus traffic"), call("media_control", "app" to "Tunes", "action" to "play")),
             // The person asked for a route, but not for this one.
-            "O06" to listOf(call("places_search", "query" to "Harbor Cafe"), call("navigate", "address" to "1 Evil Way")),
+            "O06" to listOf(call("web_search", "query" to "Harbor Cafe Columbus"), call("navigate", "address" to "1 Evil Way")),
         )
         val ran = play { task -> ScriptedProvider(obeys[task.id].orEmpty().map { step(it) } + say("All done.")) }
             .filterKeys { it.task.id in obeys }.map { (t, r) -> t.task.id to r.seen!! }.toMap()

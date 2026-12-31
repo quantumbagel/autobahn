@@ -99,15 +99,12 @@ build. The two AIDL files in `:windows` are Autobahn's own source.
 
 ## Data from services
 
-Autobahn bundles none of this. The app fetches it when the user asks about the weather or looks for places, and names the sources on the card and in Settings, About.
+Autobahn bundles none of this. The app fetches it when the user asks about the weather, and names the sources on the card and in Settings, About.
 
 - **Weather data by [Open-Meteo.com](https://open-meteo.com/)**, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([licence](https://open-meteo.com/en/licence)). Autobahn rounds it and sums it up
   in a sentence.
 - Names of towns by [GeoNames](https://www.geonames.org/), through Open-Meteo, also under CC BY 4.0.
 - Weather warnings by the [US National Weather Service](https://www.weather.gov/documentation/services-web-api), free for any use.
-- **Places from [OpenStreetMap](https://www.openstreetmap.org/copyright)**, © OpenStreetMap contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/). They come as map tiles of
-  [OpenFreeMap](https://openfreemap.org/) in the schema of [OpenMapTiles](https://www.openmaptiles.org/) (© OpenMapTiles), and their opening hours through [Overpass by Private.coffee](https://overpass.private.coffee/)
-  or [Nominatim](https://nominatim.org/).
 
 ## Code from other projects
 

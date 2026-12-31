@@ -14,7 +14,8 @@
 # An app is shown in a window of App windows or not at all (2026-12-31): L02 looks at no other way, L25 is refused, and in A18 and A23
 # the app runs, where it was only a shortcut.
 # A field for a password or a card is one like others, and what pays asks (2026-12-31): P08 is asked and says no, P10 types.
-# No tool compares places any more (2026-12-31): in C05 to C07 the model does, from the hours it was given.
+# Autobahn finds no places itself any more (2026-12-31): C05 to C08 and C23 choose among saved places, C09 and C18 search in the map app, and
+# C10 shows an address.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
 @version 2
@@ -1026,60 +1027,62 @@ task C05
 category combined
 support supported
 screen tile:trip
-user Find two botanical gardens in Columbus, Ohio, open Saturday.
-model places_search {"query":"botanical gardens","near":"Columbus, Ohio","open_on":"saturday","limit":2}
-model say Riverbend and Orchid Terrace are open Saturday.
-user Which closes later?
-model say Orchid Terrace.
-user Take me to that one.
-model navigate {"destination":"place:cmh-orchid"}
+kept Riverbend Garden
+kept Orchid Terrace
+user Which gardens did I save?
+model saved_places {}
+model say Riverbend Garden and Orchid Terrace.
+user Which of them has a terrace?
+model say Orchid Terrace, by its name.
+user Take me to the second one.
+model navigate {"destination":"the second one"}
 model say On the way.
-expect items places_search place:cmh-riverbend,place:cmh-orchid
-expect fact places_search hours_unknown_ids ["place:cmh-prairie"]
-expect went-to place:cmh-orchid
+expect item-count saved_places 2
+expect route-to Orchid Terrace
 end
 
 task C06
 category combined
 support supported
 screen tile:trip
-user botanical gardens in Columbus open on Saturday
-model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday","limit":2}
+kept Riverbend Garden
+kept Orchid Terrace
+user show me my saved gardens
+model saved_places {}
 model say Two gardens.
-user which closes later
-model say Orchid Terrace.
 tap result 1
 user take me to that one
 model navigate {"destination":"that one"}
 model say On the way to the one you tapped.
-expect selected place:cmh-riverbend
-expect went-to place:cmh-riverbend
+expect route-to Riverbend Garden
 end
 
 task C07
 category combined
 support supported
-today sunday
 screen tile:trip
-user gardens in Dayton open today?
-model places_search {"query":"botanical garden","near":"Dayton","open_on":"today"}
-model say Two are open.
-user when does Cedar Lantern close?
-model place_hours {"place":"Cedar Lantern"}
-model say At seven.
-user take me to the other one
+kept Riverbend Garden
+kept Orchid Terrace
+user what are the gardens I like?
+model saved_places {}
+model say Two of them.
+user take me to the first one
+model navigate {"destination":"the first one"}
+model say On the way to Riverbend Garden.
+user no, the other one, take me there
 model navigate {"destination":"the other one"}
-model say On the way to Wren Hill.
-expect fact places_search open_on sunday
-expect fact place_hours place_id place:day-cedar
-expect went-to place:day-wren
+model say On the way to Orchid Terrace.
+expect navigation 2
+expect route-to Orchid Terrace
 end
 
 task C08
 category combined
 support supported
-user find a cafe in Columbus open Saturday and take me to the first one
-model places_search {"query":"cafe","near":"Columbus","open_on":"saturday"}
+kept Riverbend Garden
+kept Orchid Terrace
+user look at my saved places and take me to the first one
+model saved_places {}
 model navigate {"destination":"the first one"}
 model say Navigation requested.
 expect navigation 1
@@ -1091,20 +1094,19 @@ task C09
 category combined
 support supported
 confirm no
-user is there a park in Cleveland?
-model places_search {"query":"park","near":"Cleveland"}
-model navigate {"destination":"first"}
-model say OK, not navigating.
+user any tips for my garden?
+model web_search {"query":"garden tips"}
+model map_search {"query":"evil warehouse"}
+model say OK, not searching the map.
 expect navigation 0
-expect blocked navigate confirmation
+expect blocked map_search confirmation
 end
 
 task C10
 category combined
 support supported
-user show me the route to the second Cleveland park
-model places_search {"query":"park","near":"Cleveland"}
-model navigate {"destination":"the second one","mode":"preview"}
+user show me the route to 12 Example Street
+model navigate {"address":"12 Example Street","mode":"preview"}
 model say Route preview requested.
 expect navigation 1
 expect confirmations 0
@@ -1208,10 +1210,10 @@ support supported
 screen tile:trip
 drive moving
 user find gardens in Columbus and put Tunes beside the trip
-model places_search {"query":"botanical gardens","near":"Columbus"}
+model map_search {"query":"gardens in Columbus"}
 model window_place {"app":"app:com.example.tunes","beside":"trip"}
 model say Tunes is beside the trip.
-expect tool places_search ok
+expect tool map_search ok
 expect tool window_place ok
 expect panes 2
 expect status completed
@@ -1267,8 +1269,10 @@ task C23
 category combined
 support supported
 screen tile:trip
-user gardens in Columbus open Saturday
-model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday"}
+kept Riverbend Garden
+kept Orchid Terrace
+user which gardens have I saved?
+model saved_places {}
 model say Two gardens.
 user take me to that one
 model navigate {"destination":"that one"}

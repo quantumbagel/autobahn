@@ -40,12 +40,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class SettingsPage { MAIN, SAYINGS, VOICE, PROVIDER, SEARCH, ASKING, MEMORY, PRIVACY }
 
-enum class EndpointField { PROVIDER, SEARCH, HOURS }
+enum class EndpointField { PROVIDER, SEARCH }
 
 /** [SEARCH_TOKEN]: for the person's own SearXNG. */
 enum class CredentialField { PROVIDER_KEY, SEARCH_TOKEN, TAVILY_KEY }
 
-enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
+enum class SearchKind(val sample: String) { WEB("lunar eclipse") }
 
 data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long, val failure: String? = null)
 
@@ -492,7 +492,6 @@ class SettingsController(
             when (field) {
                 EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t))
                 EndpointField.SEARCH -> it.copy(searchEndpoint = t)
-                EndpointField.HOURS -> it.copy(hoursEndpoint = t)
             }
         }
     }

@@ -34,7 +34,7 @@ internal val AssistantSettingsUiState.searchUnfinished: Boolean
 
 /**
  * The web: with the key of the AI service where that can search, which needs nothing from anybody. For whom it can't, that is said, with the two
- * ways that work. Then places, which work for everybody.
+ * ways that work.
  */
 @Composable
 internal fun SearchPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
@@ -82,19 +82,6 @@ internal fun SearchPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
     if (state.searchesWeb) SearchTest(SearchKind.WEB, state, onIntent)
     Note(stringResource(R.string.assistant_search_sent))
     Note(stringResource(R.string.assistant_search_pages))
-
-    Section(stringResource(R.string.assistant_results_places))
-    Note(stringResource(R.string.assistant_places_about))
-    val own = state.settings.hoursEndpoint
-    Disclosure(stringResource(R.string.assistant_places_own), own.ifBlank { stringResource(R.string.assistant_search_off) }) {
-        Note(stringResource(R.string.assistant_places_own_detail))
-        FieldWithSave(
-            stringResource(R.string.assistant_places_address), own, { onIntent(SettingsIntent.SetEndpoint(EndpointField.HOURS, it)) },
-            endpointError(state.endpointProblems[EndpointField.HOURS]),
-        )
-        QueryCredentialWarning(own)
-        if (own.isNotBlank()) SearchTest(SearchKind.PLACES, state, onIntent)
-    }
 }
 
 /** The address of the person's own SearXNG, and what lets Autobahn in there. */

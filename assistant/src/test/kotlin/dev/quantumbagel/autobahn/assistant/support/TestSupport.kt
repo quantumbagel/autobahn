@@ -26,7 +26,6 @@ import dev.quantumbagel.autobahn.vehicle.replay.TimelineParser
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import kotlinx.coroutines.test.TestScope
 import java.nio.file.Path
-import java.time.DayOfWeek
 
 fun resource(path: String): String =
     checkNotNull(object {}.javaClass.getResourceAsStream(path)) { "missing test resource $path" }.use {
@@ -35,7 +34,6 @@ fun resource(path: String): String =
 
 fun corpus(): RigCorpus = RigCorpus(
     web = resource("/corpus/web.json"),
-    places = resource("/corpus/places.json"),
     apps = resource("/corpus/apps.json"),
     media = resource("/corpus/media.json"),
     appUis = resource("/corpus/app-ui.json"),
@@ -55,7 +53,6 @@ fun TestScope.rig(
     screen: List<String> = listOf("tile:clock", "tile:media"),
     provider: dev.quantumbagel.autobahn.assistant.provider.ModelProvider = ScriptedProvider(),
     confirmations: ScriptedConfirmations = ScriptedConfirmations(),
-    today: DayOfWeek = DayOfWeek.SATURDAY,
     storeDir: Path? = null,
     extraTools: List<Tool> = emptyList(),
     preferences: PreferenceStore = InMemoryPreferenceStore(),
@@ -75,7 +72,6 @@ fun TestScope.rig(
     storeDir = storeDir,
     provider = provider,
     confirmations = confirmations,
-    today = today,
     extraTools = extraTools,
     preferences = preferences,
     limits = limits,

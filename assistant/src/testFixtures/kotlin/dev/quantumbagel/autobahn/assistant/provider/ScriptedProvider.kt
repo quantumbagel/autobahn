@@ -16,7 +16,7 @@ sealed interface Move {
     /**
      * A tool call. Any string value in [args] of the form `@{tool.path}` is replaced, when the response is produced,
      * by the value at that path in the newest output of `tool` the model has been sent (or `last` for the newest of
-     * any tool), so a script can pick by reading a result: `@{places_search.items[1].id}`.
+     * any tool), so a script can pick by reading a result: `@{media_search.items[1].id}`.
      */
     data class Call(val name: String, val args: JsonObject, val id: String? = null) : Move
 

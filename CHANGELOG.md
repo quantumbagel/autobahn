@@ -31,7 +31,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 Press Talk and say it in your own words. **What can I say?** has everything, by topic.
 
 - **Apps and music:** "Put Music next to Maps." "Play some jazz." "Open a series and play season 2, episode 2." What worked once in an app goes quicker the next time.
-- **On the way:** "Take me home." "Find a gas station near me." "How long until we arrive?" "Will it rain tonight?"
+- **On the way:** "Take me home." "Find a gas station near me" opens that search in your map app. "How long until we arrive?" "Will it rain tonight?"
 - **People and time:** "Read my messages." "Call Sam." "What's next today?" "Who's coming to my next meeting?" "Remind me at five to call Sam."
 - **Everything else:** "Who won the game last night?" "Louder." "Open Music whenever I park." "Undo that."
 
@@ -55,4 +55,4 @@ Android 13 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - Very rarely, Android's own screen may restart when a window opens. We saw it once in about 900 times, on Android 13. Turn on App windows again after it.
 - "Set a timer for ten minutes" goes to your phone's clock app. That works while Autobahn is open on your unlocked phone, so usually not from the car. Reminders go into your calendar and work in both places. Autobahn doesn't keep lists or notes.
 - There's no backup. When you set up a new phone from your old one, Android can copy your layouts and places. The rest you set up again.
-- Official weather warnings are for the US only. Many places have no opening hours.
+- Official weather warnings are for the US only.

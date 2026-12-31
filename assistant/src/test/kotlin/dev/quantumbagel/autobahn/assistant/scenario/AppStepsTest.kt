@@ -281,7 +281,7 @@ class AppStepsTest {
         for ((role, submit) in listOf("search_field" to ", \"submit\"", "text_field" to "")) {
             val real = corpus()
             val r = rig(screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = slow,
-                corpus = RigCorpus(real.web, real.places, real.apps, real.media, clips.replace("ROLE", role).replace("SUBMIT", submit)))
+                corpus = RigCorpus(real.web, real.apps, real.media, clips.replace("ROLE", role).replace("SUBMIT", submit)))
             r.control.slowMs = 700
             r.grant("com.example.reelhouse", Grant.CONTROL, Grant.SHARE_SCREEN)
             // Its window moves to the display while it is looked at for the first time.
@@ -327,7 +327,7 @@ class AppStepsTest {
 
     private fun TestScope.videos(app: String = results): AssistantRig {
         val real = corpus()
-        return rig(screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = slow, corpus = RigCorpus(real.web, real.places, real.apps, real.media, app)).also { r ->
+        return rig(screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = slow, corpus = RigCorpus(real.web, real.apps, real.media, app)).also { r ->
             r.control.slowMs = 400
             r.grant("com.example.reelhouse", Grant.CONTROL, Grant.SHARE_SCREEN)
             val ui = r.control.ui("com.example.reelhouse")!!

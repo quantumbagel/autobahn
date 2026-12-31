@@ -113,24 +113,13 @@ at every call. An app counts as "media browsable" only after its service has acc
 - A link replaces the route that runs, so `MapLinks` gives an app all of a route or nothing. `MapLinks.takes` says what each takes: Google
   Maps nine stops, tolls, highways and ferries; Waze the last three; others neither. Written from the makers' documentation, unverified on
   a device. Organic Maps' route link needs a starting point, so only its place and search links are used.
+- A search for places is a preview of its words: the app gets a link that shows and starts no route.
 - It reports the typed `NavigationShown` and never reports guidance as observed.
-
-**`ports.OpenPlaces`** finds places without a key. It loads squares of the map (`TileId`, zoom 14) from OpenFreeMap, at most 4 at a time,
-and picks the places out itself, a ring at a time until nothing beyond could be nearer. Hours, addresses and cuisines come from other
-servers, by the places' numbers and within 3.5 s, or the answer says that they aren't known:
-
-1. **Private.coffee's Overpass server.** On 31 December 2026 about half of all requests got error 504, "too busy", within 0.4 s. Several machines answer there, and some
-   refuse. It made no difference how small the question was or which limits it named. After some 20 requests in 40 s it refused all (429). It asks for ten seconds of rest, and gets them.
-2. **Nominatim,** only where the first one fails, with one `/lookup` for each search. [Its policy](https://operations.osmfoundation.org/policies/nominatim/) allows **one request a second for all users
-   of an app together**, and an app has to be able to stop without an update. A phone keeps to one a second for itself, and after a 403, 418 or 429 it doesn't ask again for a day. Nothing counts all users together.
-
-Who enters the address of their own Overpass server (Settings, Assistant, Search) has it asked instead of both. OpenFreeMap's terms are about maps to look at and
-don't mention a search like this one. **Ask OpenFreeMap and Nominatim's operators, and tell Private.coffee, before a release that many people install.**
 
 **`ports.WeatherServices`**: Open-Meteo for forecasts and names of towns, and the US National Weather Service for warnings. Elsewhere than in
 US time zones the answer about warnings is null, which the tool never tells as "none". Open-Meteo's limits (10,000 calls a day) count by
 address and application. Ask them before a release that many people install. [What each service
-gets](../docs/PRIVACY_AND_SECURITY.md#weather-and-places-near-you).
+gets](../docs/PRIVACY_AND_SECURITY.md#weather).
 
 **`ports.WebPages`** over `HttpsPageFetcher` gets a page and keeps the text ([below](#reading-a-page)).
 

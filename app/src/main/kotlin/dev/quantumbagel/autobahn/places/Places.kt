@@ -73,21 +73,6 @@ sealed interface NavOutcome {
     data class Waiting(val place: String) : NavOutcome
 }
 
-/**
- * Why the list may not be what the person last did, said where they save a place ([PlaceShareActivity]). Null when the last load and the
- * last change both reached storage.
- */
-sealed interface PlacesProblem {
-    /** The stored list could not be read; it was kept as [keptAs] (never deleted) and the list started empty. */
-    data class KeptAside(val keptAs: String) : PlacesProblem
-
-    /** The stored list could not be read nor moved aside, so nothing is saved over it until it can be. */
-    data class Unreadable(val reason: String) : PlacesProblem
-
-    /** The last change could not be written; the list shows what is stored. */
-    data class NotSaved(val reason: String) : PlacesProblem
-}
-
 /** What keeping a place would do to the ones kept already ([PlacesService.conflict]), asked before anything changes. */
 sealed interface PlaceConflict {
     /** [places] have its name, or are the Home or Work it would become, and would go. */
@@ -97,11 +82,10 @@ sealed interface PlaceConflict {
     data object Full : PlaceConflict
 }
 
-/** The list, and what is to be said or asked about it. Null [available] until the first look. */
+/** The list, and what is to be asked about it. Null [available] until the first look. */
 data class PlacesState(
     val places: List<Place> = emptyList(),
     val available: Boolean? = null,
-    val problem: PlacesProblem? = null,
     /** A place that was chosen while a route is running: it waits for a yes ([PlacesService.replaceRoute]). */
     val instead: Place? = null,
 )
@@ -126,7 +110,7 @@ interface PlacesPersistence {
  * One writer: every read and change of the list runs on one serial view of [io], in the order asked, so no change is
  * lost to another. Nothing is saved before the stored list was read: a change asked before that reads it first, and a
  * list that cannot be read is moved aside (never deleted) before anything is written; if it cannot even be moved, no
- * change is saved. A change that cannot be written leaves the list as stored and says so in [PlacesState.problem].
+ * change is saved. A change that cannot be written leaves the list as stored, and its caller is told.
  */
 class PlacesService(
     private val persistence: PlacesPersistence,
@@ -156,7 +140,7 @@ class PlacesService(
     }
 
     /** Reads the list if that is still to be done, and looks whether there is a map app now. */
-    fun look() {
+    private fun look() {
         scope.launch(serial) {
             ensureLoaded()
             val available = try {
@@ -188,15 +172,6 @@ class PlacesService(
     private fun ask(place: Place): NavOutcome {
         publish { it.copy(instead = place) }
         return NavOutcome.Waiting(place.label)
-    }
-
-    /**
-     * Goes to [place], for a caller that says how it ended and has asked already whether a running route may end. Null when
-     * that is not known. It goes on when nobody waits for it any more.
-     */
-    suspend fun open(place: Place, onCar: Boolean): NavOutcome? {
-        val clean = clean(place) ?: return null
-        return toTheEnd { start(clean, onCar) }
     }
 
     /** Runs [work] whether or not the caller is still there. A failure is reported like any other here, and gives null. */
@@ -237,12 +212,6 @@ class PlacesService(
             }
         }
     }
-
-    /**
-     * Keeps [place], in the stead of the one with its name or its pin: what it replaces is asked about first ([conflict]).
-     * Whether it is kept now.
-     */
-    suspend fun store(place: Place): Boolean = toTheEnd { withContext(serial) { put(place) } } == true
 
     private fun put(place: Place): Boolean {
         val clean = clean(place) ?: return false
@@ -304,11 +273,9 @@ class PlacesService(
             persistence.load()
         } catch (e: IOException) {
             try {
-                val kept = persistence.keepAside()
-                publish { it.copy(problem = PlacesProblem.KeptAside(kept)) }
+                persistence.keepAside()
                 emptyList()
             } catch (aside: IOException) {
-                publish { it.copy(problem = PlacesProblem.Unreadable(words(e))) }
                 return false
             }
         }
@@ -326,17 +293,14 @@ class PlacesService(
         try {
             persistence.save(next)
         } catch (e: IOException) {
-            publish { it.copy(problem = PlacesProblem.NotSaved(words(e))) }
             return false
         }
         stored = next
-        publish { it.copy(places = next, problem = null) }
+        publish { it.copy(places = next) }
         return true
     }
 
     private fun publish(f: (PlacesState) -> PlacesState) = mutable.update { f(it ?: PlacesState()) }
-
-    private fun words(e: IOException): String = e.message ?: e::class.java.simpleName
 
     companion object {
         const val MAX_LABEL: Int = 80

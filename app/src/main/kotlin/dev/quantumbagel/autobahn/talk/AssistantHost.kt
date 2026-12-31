@@ -38,7 +38,6 @@ import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.port.HerePort
-import dev.quantumbagel.autobahn.assistant.port.ParkedCarPort
 import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.tools.SimpleAutomationHost
@@ -156,7 +155,6 @@ class AssistantHost(
     /** The route a map app runs, where the phone is and where the car stands. */
     private val route: RoutePort? = null,
     private val here: HerePort? = null,
-    private val parked: ParkedCarPort? = null,
     /** The player their playback keys are for. */
     private val player: PlayerPort? = null,
     /** The phone rings: Talk makes no sound over it. */
@@ -376,7 +374,6 @@ class AssistantHost(
             },
             route = route,
             here = here,
-            parked = parked,
             hour24 = { units().hour24 },
             player = player,
             ringing = ringing,

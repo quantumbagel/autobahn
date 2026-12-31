@@ -71,7 +71,7 @@ code and in what is stored either: while App windows is off, one that is asked f
 - **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does the rest, for a simpler product and less code to keep working. No small video
   window yet.
 - **An app that doesn't open says so in its window, 2026-12-31,** with the reason and what can be done there. No notice repeats it.
-- **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it; renaming and removing one is left to Talk.
+- **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and Talk alone saves, corrects, renames and removes them.
   A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. Where
   somebody went isn't kept, 2026-12-31: a place is saved when they say so.
 - **One look, 2026-12-31.** One theme and one text size for the phone and every car. Automatic follows the phone's day and night, and in a car the car's night signal. The accent is one green, icons grow with the text, and Android's bars are hidden on
@@ -192,8 +192,8 @@ simulation or parked.
 - **Nothing pressed on the car display opens on the phone,** because nobody would see it until the drive is over. **Open on phone**, **Install** and App windows' setup are only on the
   phone's own screen. Answering a call is up to the calling app, which may still show its own screen on the phone.
 - **The assistant changes only the display Talk was opened on.**
-- **A route opens in the car during a session, never on the phone's screen,** also when it is asked for on the phone. Only **Go on this phone** for a shared place, and an automation set to
-  the phone, still open it there, because somebody chose exactly that.
+- **A route opens in the car during a session, never on the phone's screen,** also when it is asked for on the phone. Only an automation set to the phone
+  still opens it there, because somebody chose exactly that.
 - **No web page is opened on the car display.** The companion opens links for maps only, on purpose, and Android drops Autobahn's own start without a word while it isn't in front on the phone.
   The text is read out, summed up or shown instead.
 - **The microphone opens on a press of Talk, and once by itself for the answer to the assistant's own question,** because each "Which one?" meant finding the button again. The question belongs
@@ -260,7 +260,7 @@ simulation or parked.
 - **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was told to is reported as that.
 - **A changed route is always the whole route,** because map apps take a stop only with a new route. Autobahn asks for the destination rather than guess. It ends a route only by OsmAnd's command or the map app's own, clearly
   labeled button.
-- **The position is looked up on request and kept only as the last parking spot.** Android's precise location is the yes to remembering that, decided 2026-12-31: Setup asks for it with those words, and once it is taken back the spot is deleted. No background location and no history.
+- **The position is looked up on request and never kept,** except in a place the person saves. No background location and no history.
 - **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
 - **No recorded or named series of steps.** Saved layouts, automations and the ways through apps that it learns by itself do that already.
 - **Of the phone, only its volume, 2026-12-31.** No flashlight, brightness or Do Not Disturb: the phone is away in the car, and "only calls" keeps messages quiet there.
@@ -277,11 +277,10 @@ simulation or parked.
 - **Warnings where we have no official source** (2026-12-31): Autobahn says so and where they are, and then searches the web like for anything else. It says whose page it is, how old it is, and that it isn't the official service's word.
 - **Weather without a key,** from Open-Meteo, with US warnings from the National Weather Service. MET Norway wants a contact address and a proxy, which don't fit an app without a server. The weather services learn that Autobahn asks,
   in which version, and where its source is. Reading web pages keeps a plain User-Agent.
-- **Places without a key,** from OpenStreetMap, on from the start. OpenFreeMap's map tiles say what is there, and the phone picks out what was asked for, so nobody else learns that. Private.coffee's Overpass server adds opening hours,
-  addresses and cuisines, but refuses about every other request. Then Nominatim is asked, once for each search. Its policy allows one request a second for all users together, which fits a beta and not many users, so its operators are asked first
-  and can turn the app away. Not used, by their own terms: the main Overpass server and Postpass (not for apps that many use) and Photon's demo server ("very occasional searches").
-- **No Google Places** (2026-12-31). Its [terms](https://cloud.google.com/maps-platform/terms) rule out text-to-speech and devices built into a vehicle, and the assistant reads its results aloud. Places have no switch and no other service, only
-  a field for one's own Overpass server.
+- **What a proper app does already, Autobahn hands over, 2026-12-31.** The owner's rule, so that nothing is built and kept up twice. A search for places opens in the person's map app, which knows where they are, what is open and what lies on the
+  way. Autobahn never sees what was found, so it names no place, and a result is chosen in that app. The search of our own went, with OpenFreeMap, Private.coffee and Nominatim: hours were often missing, and one of the services was mostly
+  too busy. Opening hours are a question for the web. So did "where did I park?", which map apps and cars have, and sharing a place to Autobahn, which saved what the voice saves too. The price: "add a gas station" as a stop is up to the
+  map app, and what was found isn't read out by itself.
 
 ### Timers, reminders and lists
 

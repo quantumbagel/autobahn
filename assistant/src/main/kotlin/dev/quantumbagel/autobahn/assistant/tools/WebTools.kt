@@ -495,3 +495,6 @@ internal class WebOpenTool(private val opener: PageOpener, private val lock: Pho
         }
     }
 }
+
+/** The site an address belongs to, as a person would name it. */
+internal fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url

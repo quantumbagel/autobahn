@@ -80,12 +80,10 @@ import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import kotlinx.coroutines.CoroutineScope
 import java.nio.file.Path
 import java.time.ZoneOffset
-import java.time.DayOfWeek
 
 /** The synthetic corpora a rig is built from (JSON texts in the [FixtureCorpus] formats). */
 class RigCorpus(
     val web: String = """{"pages":[]}""",
-    val places: String = """{"places":[]}""",
     val apps: String = """{"apps":[]}""",
     val media: String = """{"catalogs":[]}""",
     val appUis: String = """{"apps":[]}""",
@@ -140,7 +138,6 @@ class AssistantRig(
     var profile: DisplayProfile = DisplayProfiles.WIDE_CAR,
     val provider: ModelProvider = ScriptedProvider(),
     val confirmations: ScriptedConfirmations = ScriptedConfirmations(),
-    today: DayOfWeek = DayOfWeek.SATURDAY,
     extraTools: List<Tool> = emptyList(),
     val audio: FakeAudio = FakeAudio(),
     preferences: PreferenceStore = InMemoryPreferenceStore(),
@@ -240,13 +237,11 @@ class AssistantRig(
         web.pages.add(0, WebHit(title, url, snippet, atMs))
         pages.pages[url] = WebPage(url, title, null, text.lines().map { it.trim() }.filter { it.isNotEmpty() }, atMs)
     }
-    val places = FakePlaces(FixtureCorpus.places(corpus.places), clock)
     val media = FakeMediaCatalog(FixtureCorpus.media(corpus.media), clock)
     val navigation = FakeNavigation()
     val savedPlaces = FakeSavedPlaces(savedPlaces, navigation)
     val route = FakeRoute(navigation)
     val here = FakeHere()
-    val parked = FakeParkedCar()
     val weather = FakeWeather(clock)
     val player = FakePlayer(media, apps).also { p -> apps.usual = { kind -> if (kind == AppKind.MUSIC) p.last() else if (kind == AppKind.MAPS) route.app()?.packageName else null } }
     val control = FakeAppControl(
@@ -261,7 +256,6 @@ class AssistantRig(
     val calendar = FakeCalendar()
     val phone = FakePhoneControls()
     val own = FakeAutobahn { editor }
-    val today = FixedToday(today)
     val clockApp = FakeClock(ZoneOffset.UTC)
     val people = FakePeople(clock)
     val peopleBook = PeopleBook(InMemoryPreferenceStore(), clock)
@@ -273,7 +267,7 @@ class AssistantRig(
     val permissions = AppPermissions(InMemoryGrantStore())
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, pages, opener, people.ports, calendar, phone, clockApp, own, route, here, parked, weather),
+        StandardPorts(web, apps, media, navigation, control, player, this.savedPlaces, pages, opener, people.ports, calendar, phone, clockApp, own, route, here, weather),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),

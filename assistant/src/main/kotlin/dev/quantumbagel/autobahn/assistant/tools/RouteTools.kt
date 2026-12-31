@@ -264,7 +264,7 @@ class RouteChangeTool(
     override val outsideText = OutsideText.ROUTE
     override val holds = ROUTE_HOLDS
     override val description =
-        "Change the route that runs, or start one with stops. add_stop: goes to one particular place first; for a kind of place such as a gas station, find one with places_search first. " +
+        "Change the route that runs, or start one with stops. add_stop: goes to one particular place first; for a kind of place such as a gas station, use map_search. " +
                 "avoid: leaves out tolls, highways or ferries. end: stops the navigation. To go somewhere else instead, use navigate."
     override val params = listOf(
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(ADD_STOP, AVOID, END)),
@@ -404,11 +404,6 @@ class RouteChangeTool(
             return null
         }
         listOf("stop", "destination").firstNotNullOfOrNull { args.item(it)?.item?.nowhere() }?.let { why -> return { it.result(this, ResultStatus.REJECTED, why) } }
-        val stop = args.string("stop")
-        // As a stop, a map app would take the words for a kind of place for the name of some place far away.
-        if (args.item("stop") == null && stop != null && PlaceKinds.only(stop)) return {
-            it.result(this, ResultStatus.REJECTED, "That is a kind of place. Let me look for one first, then I can add the one you mean.")
-        }
         if (app.stops == 0) return {
             it.result(
                 this, ResultStatus.UNSUPPORTED,

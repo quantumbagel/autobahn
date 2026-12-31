@@ -66,8 +66,6 @@ data class AssistantSettings(
     val webSearch: WebSearch = WebSearch.AI_KEY,
     /** The person's own SearXNG. */
     val searchEndpoint: String = "",
-    /** The person's own Overpass server, for opening hours; blank: the public ones. */
-    val hoursEndpoint: String = "",
     val grants: Map<String, Set<Grant>> = emptyMap(),
     /** What was allowed once and turned off again: asked about also where [asking] says not to. */
     val withdrawn: Map<String, Set<Grant>> = emptyMap(),
@@ -163,7 +161,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             ),
             webSearch = WebSearch.entries.firstOrNull { it.name == kv.get(SEARCH) } ?: WebSearch.AI_KEY,
             searchEndpoint = kv.get(SEARCH_ENDPOINT).orEmpty(),
-            hoursEndpoint = kv.get(HOURS_ENDPOINT).orEmpty(),
             grants = loadGrants(GRANT),
             withdrawn = loadGrants(WITHDRAWN),
             asking = loadAsking(),
@@ -186,7 +183,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(RECORD, if (s.record) "true" else null)
         kv.put(SEARCH, s.webSearch.name)
         kv.put(SEARCH_ENDPOINT, s.searchEndpoint.ifBlank { null })
-        kv.put(HOURS_ENDPOINT, s.hoursEndpoint.ifBlank { null })
         saveGrants(GRANT, s.grants)
         saveGrants(WITHDRAWN, s.withdrawn)
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
@@ -206,7 +202,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val VOICE = "provider.voice"
         private const val SEARCH = "search.by"
         private const val SEARCH_ENDPOINT = "search.endpoint"
-        private const val HOURS_ENDPOINT = "hours.endpoint"
         private const val GRANT = "grant."
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."

@@ -26,7 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class LocationAccess(private val context: Context) {
     val rough: Boolean get() = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
-    /** To within a street. Giving it is the yes to remembering the parking spot, so whoever asks for it says that. */
+    /** To within a street, which saving the place the person is at takes. */
     val precise: Boolean get() = granted(Manifest.permission.ACCESS_FINE_LOCATION)
     private val mutable = MutableStateFlow(false)
 
@@ -40,7 +40,7 @@ internal class LocationAccess(private val context: Context) {
     private fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     companion object {
-        /** For the weather and what is near. */
+        /** For the weather. */
         val ROUGH = listOf(Manifest.permission.ACCESS_COARSE_LOCATION)
 
         /** Android asks for a precise position only together with the rough one, and lets the person choose. */
@@ -67,7 +67,7 @@ internal class AndroidHere(
     override suspend fun now(precise: Boolean): Here = look(precise, if (precise) PRECISE_AGE_MS else ROUGH_AGE_MS, LOOK_MS)
 
     @SuppressLint("MissingPermission") // Looked at first, and one that goes away in between is a SecurityException.
-    suspend fun look(precise: Boolean, maxAgeMs: Long, limitMs: Long): Here {
+    private suspend fun look(precise: Boolean, maxAgeMs: Long, limitMs: Long): Here {
         if (!access.rough && !mayAsk()) return Here.Unknown(NotHere.NOT_ALLOWED)
         if (precise && !access.precise) return Here.Unknown(NotHere.ROUGH_ONLY)
         val manager = context.getSystemService(LocationManager::class.java) ?: return Here.Unknown(NotHere.NO_FIX)
@@ -92,7 +92,7 @@ internal class AndroidHere(
 
     private fun Location.ageMs() = (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000
 
-    /** A spot that is only good to a district is none to walk to. */
+    /** A spot that is only good to a district is none to go back to. */
     private fun Location.fits(precise: Boolean) = hasAccuracy() && accuracy <= if (precise) PRECISE_M else ROUGH_M
 
     private fun provider(manager: LocationManager, precise: Boolean): String? = buildList {
