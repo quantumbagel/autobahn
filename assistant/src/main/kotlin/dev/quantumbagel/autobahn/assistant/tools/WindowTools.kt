@@ -417,7 +417,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     override val params = listOf(
         Param("app", ParamType.STRING, "The app.", ref = RefKind.CONTENT),
         Param("beside", ParamType.STRING, "What to put it next to. An app that isn't open is opened for it.", required = false, ref = RefKind.NEIGHBOR),
-        Param("side", ParamType.STRING, "The side of that window (default right). Without beside, a side of the display.", required = false, allowed = SIDES.keys.toList()),
+        Param("side", ParamType.STRING, "The side of that window (default: where it fits). Without beside, a side of the display.", required = false, allowed = SIDES.keys.toList()),
         Param("instead_of", ParamType.STRING, "A window whose place it takes.", required = false, ref = RefKind.PANE),
     )
     override val ownFields get() = EDIT_FACTS + setOf("app", "went", "put_away")
@@ -440,10 +440,13 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
             instead != null -> edit(ctx, args, EditOp.ReplaceContent(instead, content), facts, Said("$label took the place of ${name(instead)}"))
             beside != null && beside == shown?.id || other == content -> ctx.result(this, ResultStatus.REJECTED, "A window can't go beside itself.", facts = facts)
             other != null -> together(ctx, args, content, other, shown != null, side, facts)
-            beside != null -> edit(
-                ctx, args, if (shown != null) EditOp.MovePane(shown.id, beside, side ?: Side.END) else EditOp.AddPane(content, beside, side ?: Side.END),
-                facts, Said("$label ${if (shown != null) "moved" else "is open"} beside ${name(beside)}"),
-            )
+            beside != null -> {
+                val on = side ?: host.nextTo()
+                edit(
+                    ctx, args, if (shown != null) EditOp.MovePane(shown.id, beside, on) else EditOp.AddPane(content, beside, on), facts,
+                    Said("$label ${if (shown != null) "moved" else "is open"} ${if (side == null && on == Side.BOTTOM) "below" else "beside"} ${name(beside)}"),
+                )
+            }
 
             side != null && !host.editor.live.layout.isBare -> {
                 // One that is open in another set comes here too, to the window that stands there.
@@ -483,7 +486,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
     private suspend fun together(
         ctx: ToolContext, args: ToolArgs, content: PaneContent, other: PaneContent, shown: Boolean, side: Side?, facts: Map<String, JsonElement>,
     ): ToolResult {
-        val on = side ?: Side.END
+        val on = side ?: host.nextTo()
         val opposite = Side.entries.first { it.axis == on.axis && it != on }
         val (label, name) = host.label(content) to host.label(other)
         fun put(new: PaneContent, at: PaneContent, side: Side) = { doc: ScreenDocument -> EditOp.AddPane(new, doc.paneIdFor(at), side).takeIf { doc.paneIdFor(new) !in doc.layout.ids } }

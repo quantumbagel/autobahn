@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
+import dev.quantumbagel.autobahn.core.geometry.PaneMinimums
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
@@ -22,6 +23,7 @@ import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.lastSet
@@ -189,6 +191,9 @@ class DashboardHost(
 
     /** Where every window of [doc] that can be seen stands on this display. */
     fun places(doc: ScreenDocument): Map<PaneId, RectDp> = solver.solve(doc, profile()).panes.associate { it.id to it.boundsDp }
+
+    /** The side of a window that something goes to that is only wanted next to it: below, where two don't fit side by side, as on an upright phone. */
+    fun nextTo(): Side = solver.solve(editor.live, profile()).contentDp.let { if (it.width < 2 * PaneMinimums.APP.width && it.height > it.width) Side.BOTTOM else Side.END }
 
     /** [at] in words: "on the right", "at the bottom left", "over the whole display". Null in the middle, which nobody asks for. */
     fun spot(at: RectDp): String? {

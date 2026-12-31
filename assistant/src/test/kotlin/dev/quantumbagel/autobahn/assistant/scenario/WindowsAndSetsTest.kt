@@ -197,6 +197,13 @@ class WindowsAndSetsTest {
 
         there.apps.install(InstalledApp("com.example.metube.music", "MT Music", true, false, null))
         assertEquals("its full name is in its package only", "MT Music is open beside PodCatch.", there.ask(beside("MeTube Music", "PodCatch")).message)
+
+        // An upright phone has no room for two side by side, and nobody said a side.
+        val phone = windows("waymark")
+        phone.profile = DisplayProfiles.PORTRAIT_PHONE
+        assertEquals("Tunes is open below Waymark Maps.", phone.ask(beside("Tunes", "Waymark Maps")).message)
+        assertEquals("Notely is below PodCatch.", phone.ask(beside("Notely", "PodCatch")).message)
+        assertEquals(listOf("PodCatch", "Notely"), phone.dashboard.view().panes.sortedBy { it.boundsDp.y }.map { it.label })
     }
 
     @Test
