@@ -216,13 +216,19 @@ internal fun ScreenDocument.arranged(id: Int, root: LayoutNode, new: Map<PaneId,
     val layout = when {
         same && (!upright || old.portrait != null) -> old.withArrangementFor(shape, root)
         same -> old.copy(portrait = root)
-        upright -> ScreenLayout(panes, wide = root.laidOut(ground), portrait = root)
-        else -> ScreenLayout(panes, wide = root, portrait = root.stacked(ground))
+        else -> ScreenLayout(panes, wide = root).bothWays(shape, ground)
     }
     val stays = ground?.takeIf { it in ids } ?: set.ground?.takeIf { it in ids }
     val next = if (id == sets.current) copy(layout = layout, fullscreen = null, sets = sets.copy(ground = stays))
     else copy(sets = sets.copy(others = sets.others.map { if (it.id == id) AppSet(id, layout, stays) else it }))
     return next.rested(set.layout.panes.filter { it.id !in ids })
+}
+
+/** As it is on displays of [shape], and for the other way up what stands well there: two beside each other are too narrow on a phone that is turned. */
+internal fun ScreenLayout.bothWays(shape: DisplayShape, ground: PaneId?): ScreenLayout {
+    val root = arrangementFor(shape)
+    return if (shape == DisplayShape.PORTRAIT) ScreenLayout(panes, wide = root.laidOut(ground), portrait = root)
+    else ScreenLayout(panes, wide = root, portrait = root.stacked(ground))
 }
 
 /** For a display that is taller than wide: under each other, the ground first and what came to it nearest the lower edge. */

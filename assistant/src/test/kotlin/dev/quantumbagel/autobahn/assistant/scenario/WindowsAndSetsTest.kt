@@ -204,6 +204,18 @@ class WindowsAndSetsTest {
         assertEquals("Tunes is open below Waymark Maps.", phone.ask(beside("Tunes", "Waymark Maps")).message)
         assertEquals("Notely is below PodCatch.", phone.ask(beside("Notely", "PodCatch")).message)
         assertEquals(listOf("PodCatch", "Notely"), phone.dashboard.view().panes.sortedBy { it.boundsDp.y }.map { it.label })
+
+        // Turned, they stand as they would have been put there: beside each other where it's wide, else one below the other.
+        val side = DisplayProfile("Phone, on its side", 2400, 1080, 420)
+        for ((from, to) in listOf(side to DisplayProfiles.PORTRAIT_PHONE, DisplayProfiles.PORTRAIT_PHONE to side)) {
+            val turned = windows("waymark")
+            turned.profile = from
+            turned.ask(call("sets", "action" to "new", "apps" to "Notely"))
+            turned.ask(beside("Tunes", "Notely"))
+            turned.profile = to
+            val (a, b) = turned.dashboard.view().panes.map { it.boundsDp }
+            assertEquals("${to.name}: $a, $b", to == side, a.y == b.y && a.x != b.x)
+        }
     }
 
     @Test

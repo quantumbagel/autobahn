@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.core.edit
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
+import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -15,6 +16,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.adopted
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.arranged
+import dev.quantumbagel.autobahn.core.screen.bothWays
 import dev.quantumbagel.autobahn.core.screen.closing
 import dev.quantumbagel.autobahn.core.screen.dockings
 import dev.quantumbagel.autobahn.core.screen.movingSet
@@ -310,7 +312,10 @@ internal class EditPlanner(
         // Every arrangement the document has gets the pane, so each keeps every pane.
         val pane = Pane(id, op.content)
         val next = layout.copy(panes = layout.panes + pane).mapArrangements { it.withPaneBeside(op.beside, id, op.side) }
-        val asked = withPairing(live.copy(layout = next, fullscreen = null).rested(), profile, id)
+        // Shown one way up only, the other arrangement isn't tried by [fits], so it is made anew, as when windows are arranged by hand.
+        val mixed = displays.map { it.shape == DisplayShape.PORTRAIT }.distinct().size > 1
+        fun turnable(doc: ScreenDocument) = if (mixed) doc else doc.copy(layout = doc.layout.bothWays(profile.shape, live.sets.ground ?: op.beside))
+        val asked = turnable(withPairing(live.copy(layout = next, fullscreen = null).rested(), profile, id))
         val most = displays.minOfOrNull { it.maxWindows } ?: profile.maxWindows
         if (layout.panes.size >= most) {
             val close = room.smallestFirst(live, profile).firstOrNull()?.let { " Close ${fit.label(it.content)} first." }
@@ -321,7 +326,7 @@ internal class EditPlanner(
             return Plan.Ready(asked)
         }
         val wanted = WindowRoom.Wanted(pane, op.beside, op.side)
-        val placed = room.add(live, wanted, displays)?.let { doc -> doc.rested().let { withPairing(it, profile, id).takeIf(fits) ?: it } }
+        val placed = room.add(live, wanted, displays)?.let { doc -> turnable(doc.rested().let { withPairing(it, profile, id).takeIf(fits) ?: it }) }
         return when {
             placed != null && fits(placed) -> Plan.Ready(placed)
             askedFits -> Plan.Ready(asked)
