@@ -35,6 +35,20 @@ before changing product behavior or module boundaries.
   for parking triggers. Reuse the existing rigs, synthetic fixtures and injected clocks. Reserve isolated unit tests
   for security boundaries, hostile input or data a user could lose.
 
+## Write like a person
+
+Everything people read here, from the README to a button's text, should sound like a friendly developer explaining their project
+to someone who just found it.
+
+- **Talk to the reader.** Say "you" and "we", use contractions, and start with what they can do or what they need. A little warmth
+  is good. Hype isn't.
+- **Keep it short.** One idea per sentence, everyday words, and no more than the reader needs right now. If a page explains
+  everything, cut it. The code and the Git history remember the rest.
+- **Avoid what makes text sound generated:** a bold lead-in on every bullet, a list where two sentences would do, groups of three for
+  the rhythm, "not X, but Y", dramatic one-liners, stacked caveats, and words like "seamless", "robust" or "leverage".
+- **Be honest without being gloomy.** Say once, plainly, what hasn't been tried. Don't repeat the warning on every page.
+- **Read it aloud before you're done.** If you wouldn't say it to a friend, rewrite it.
+
 ## Verify the change
 
 Run commands from the repository root. See [prerequisites](README.md#prerequisites) and the [tool guide](tools/README.md).
