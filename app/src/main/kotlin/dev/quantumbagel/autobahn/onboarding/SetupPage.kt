@@ -61,14 +61,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as AssistantPage
 import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.assistant.android.settings.rememberPermissionQuestions
-import dev.quantumbagel.autobahn.assistant.android.settings.waitsForAndroid
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
@@ -117,14 +116,15 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
             usesCar = usesCar,
             certificate = vault?.let { it is IdentityStatus.Ready },
             carConnected = car.projecting && !car.simulated,
-            music = assistant.mediaAccess.let { AccessFact(it.componentEnabled, it.grantedInAndroid) },
+            // Android's access is all it takes. Who came back without it wanted it, and is told what is in the way.
+            music = AccessFact(assistant.mediaAccess || SetupItem.MUSIC in tried, assistant.mediaAccess),
             alerts = device.alerts.let { AccessFact(it.enabled, it.granted) },
             messages = device.alerts.let { it.previews || it.onCar.detail == BannerDetail.TEXT },
             calls = device.alerts.calls,
             turns = device.alerts.turns,
             microphone = device.microphone,
             assistantWaits = assistant.needsWaiting > 0,
-            assistantStuck = assistant.waitsForAndroid,
+            assistantStuck = assistant.assistedControl == ServiceState.STUCK,
             assistantReady = assistant.settings.provider.target() != null &&
                     assistant.credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured,
             assistantOn = assistant.settings.enabled,
@@ -159,12 +159,7 @@ fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit, onRunAgai
                 usesCar = true
             }
 
-            SetupAction.TURN_ON_MUSIC -> {
-                settings(SettingsIntent.SetMediaAccess(true))
-                if (!device.mediaAllowed) settings(SettingsIntent.OpenNotificationAccess)
-            }
-
-            SetupAction.MUSIC_SWITCH -> settings(SettingsIntent.OpenNotificationAccess)
+            SetupAction.TURN_ON_MUSIC, SetupAction.MUSIC_SWITCH -> settings(SettingsIntent.OpenNotificationAccess)
             SetupAction.TURN_ON_ALERTS -> read { enable(true) }
             SetupAction.TURN_ON_MESSAGES -> read {
                 enable(true)
@@ -333,9 +328,6 @@ private fun ActionButton(action: SetupAction, about: String, onClick: () -> Unit
 /** Android's side of the Setup page. Each question is asked anew. */
 internal class SetupDevice(private val context: Context) {
     val alerts = BannerAccess(context)
-
-    /** Android lets some listener of Autobahn's look, which is enough to see what plays. */
-    val mediaAllowed: Boolean get() = MediaAccess(context).allowedInAndroid()
 
     val microphone: Boolean
         get() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

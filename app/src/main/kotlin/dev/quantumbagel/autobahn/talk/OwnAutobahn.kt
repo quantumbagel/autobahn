@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
 import dev.quantumbagel.autobahn.assistant.port.OwnStatus
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.car.CarProjection
@@ -87,7 +86,6 @@ internal class OwnAutobahn(
             },
         )
         put(OwnSetting.KEEP_SCREEN_ON, KeepScreenOn.of(display.chrome.value.keepScreenOn).name.lowercase())
-        put(OwnSetting.ANSWER_LENGTH, assistant().runtime.settings.value.settings.provider.verbosity.name.lowercase())
     }
 
     override suspend fun set(setting: OwnSetting, value: String) {
@@ -107,12 +105,6 @@ internal class OwnAutobahn(
             )
 
             OwnSetting.KEEP_SCREEN_ON -> display.updateChrome { it.copy(keepScreenOn = KeepScreenOn.valueOf(value.uppercase())) }
-            OwnSetting.ANSWER_LENGTH -> {
-                val wanted = Verbosity.valueOf(value.uppercase())
-                assistant().runtime.onSettingsIntent(SettingsIntent.SetVerbosity(wanted))
-                withTimeoutOrNull(TAKES_MS) { assistant().runtime.settings.first { it.settings.provider.verbosity == wanted } }
-            }
-
             // These two are edits of the display the person asks from, which the tool makes itself.
             OwnSetting.THEME, OwnSetting.BUTTONS_SIDE -> Unit
         }

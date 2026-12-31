@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.android.settings
 import android.Manifest
 import androidx.annotation.StringRes
 import dev.quantumbagel.autobahn.assistant.android.R
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
 
 /**
@@ -40,7 +41,7 @@ interface AndroidSwitch {
 
     val shared: SharedAccess? get() = null
 
-    /** It does for the others with the same [shared] access, too. */
+    /** It does for the others with the same [shared] access, too. One that doesn't comes along with any of them. */
     val forAll: Boolean get() = true
 
     /** Android may keep it grey for a copy that didn't come from a store, until that is allowed in App info. */
@@ -139,26 +140,22 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
     }
 }
 
-/** What the features of this module need. [settings] turns on Autobahn's own switch, which Android's is for. */
-internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, settings: (SettingsIntent) -> Unit): List<CarNeed> {
-    fun switch(state: () -> SpecialAccessState, wanted: SettingsIntent, share: SharedAccess? = null, page: () -> Unit) = object : AndroidSwitch {
-        override fun on() = state().let { it.componentEnabled && it.grantedInAndroid }
+/** What the features of this module need. */
+internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens): List<CarNeed> {
+    val music = object : AndroidSwitch {
+        override fun on() = access.mediaAccess()
+        override fun open() = screens.notificationAccess()
+        override val shared = SharedAccess.NOTIFICATIONS
 
-        override fun want() {
-            if (!state().componentEnabled) settings(wanted)
-        }
-
-        override fun open() {
-            if (!state().grantedInAndroid || stuck) page()
-        }
-
-        override val shared = share
-
-        // The switch for music shows Autobahn what plays, and no notification.
-        override val forAll = share == null
-        override val stuck get() = state().stuck
-
+        // It shows Autobahn what plays, and no notification.
+        override val forAll = false
         override val restricted get() = access.restrictedSettingsLikely()
+    }
+    val apps = object : AndroidSwitch {
+        override fun on() = access.assistedControl() != ServiceState.OFF
+        override fun open() = screens.accessibility()
+        override val restricted get() = access.restrictedSettingsLikely()
+        override val stuck get() = access.assistedControl() == ServiceState.STUCK
     }
     return listOf(
         CarNeed("microphone", R.string.assistant_need_microphone, R.string.assistant_need_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
@@ -173,13 +170,7 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, set
             listOf(Manifest.permission.SEND_SMS),
         ),
         CarNeed("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
-        CarNeed(
-            "music", R.string.assistant_need_music, R.string.assistant_need_music_why,
-            switch = switch(access::mediaAccess, SettingsIntent.SetMediaAccess(true), SharedAccess.NOTIFICATIONS, screens::notificationAccess),
-        ),
-        CarNeed(
-            "apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why,
-            switch = switch(access::assistedControl, SettingsIntent.SetAssistedControl(true), page = screens::accessibility),
-        ),
+        CarNeed("music", R.string.assistant_need_music, R.string.assistant_need_music_why, switch = music),
+        CarNeed("apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why, switch = apps),
     )
 }

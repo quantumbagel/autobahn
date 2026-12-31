@@ -210,9 +210,6 @@ class Microphone(
      */
     var captureAllowed: () -> Boolean = { true }
 
-    /** The person wants it to open by itself for their answer to a spoken question. */
-    var listensAfterQuestions: () -> Boolean = { true }
-
     /** The last capture was opened by a question, not by a press. */
     var openedByQuestion: Boolean = false
         private set
@@ -546,7 +543,7 @@ class Microphone(
 
     /** [question] was heard to its end, and nothing speaks against listening for the answer now. */
     private fun listensFor(question: String?): Boolean = question != null && openings < listensUpTo &&
-            heard >= question.trimEnd().length && listensAfterQuestions() && captureAllowed()
+            heard >= question.trimEnd().length && captureAllowed()
 
     private fun move(to: MicState) {
         val was = mutable.value

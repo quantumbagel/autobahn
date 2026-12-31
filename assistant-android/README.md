@@ -38,8 +38,7 @@ from an account. No service is chosen for the user. Under each stands what it co
 key belongs to the address it was entered for: switching service removes the old key before the address changes.
 
 Android's speech recognition hears the user and Android's speech engine reads the replies; the provider gets text. There is
-[one voice path](../DECISIONS.md#assistant). **Provider and key → Session usage** shows requests, latency, local turns, rate limits and
-tokens. It doesn't estimate a bill.
+[one voice path](../DECISIONS.md#assistant).
 
 ## What each port implementation does
 
@@ -262,12 +261,12 @@ apps on the **Apps** page still do something.
 | --- | --- | --- |
 | Assistant on + provider | Settings, Assistant | Typed conversation and all data tools |
 | Microphone | `RECORD_AUDIO`, asked on first Talk | Speech in, spoken replies |
-| Notification access | Opting in inside Autobahn enables a disabled listener component; then Android's switch, unless another listener of the app already has it | Playback state, and play and pause for apps whose browser refuses Autobahn. This listener never reads notifications |
+| Notification access | The card for it enables a disabled listener component and opens Android's switch. Not needed if another listener of the app has the access | Playback state, and play and pause for apps whose browser refuses Autobahn. This listener never reads notifications |
 | Contacts | `READ_CONTACTS` | Finding who the user names |
 | Calls | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | Placing, answering and ending calls |
 | Text messages | `SEND_SMS`. From Android 15 a sideloaded copy needs "Allow restricted settings" first | Sending a text message |
 | Messages | The app's notification listener | Reading and answering what waits in the notifications |
-| Accessibility (assisted control) | Opting in inside Autobahn enables a disabled service; then Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
+| Accessibility (assisted control) | The card for it enables a disabled service and opens Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
 
 **Ready for the car** (`settings/ReadyForCarPage.kt`) is where the user allows all of this beforehand, because in the car nobody can be asked.
 Register a `CarNeed` and it is on the page: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names
@@ -275,7 +274,7 @@ permissions, an `AndroidSwitch`, or both. Features with the same `SharedAccess` 
 done in the car.
 
 **Apps** has the per-app switches for control and screen sharing, both off by default; turning on control turns on both.
-**When to ask** (`settings/AskingSettings.kt`) has a switch per topic ([rules](../assistant/README.md#when-to-ask)); a choice that can't be read
+**When to ask** (`settings/AskingSettings.kt`) has eleven topics, each a switch or a few choices ([rules](../assistant/README.md#when-to-ask)); a choice that can't be read
 asks. **Privacy** (`settings/SharingSettings.kt`) has a switch for each kind of data a tool can bring in
 ([rules](../assistant/README.md#what-stays-on-the-phone)), and the recordings. A new kind of a built-in tool goes into
 `BuiltInTools.PRIVATE_DATA`, or its switch isn't shown. A page or switch that moves keeps its old name in
@@ -284,11 +283,11 @@ asks. **Privacy** (`settings/SharingSettings.kt`) has a switch for each kind of 
 Unless the user turns on [Record what happens](#recordings), this module never stores transcripts or conversations. It never stores sound or
 location, and never stores screenshots or account data.
 
-## Assisted control (shipped, opt-in, off by default)
+## Assisted control (shipped, off until Android allows it)
 
 `AssistedAppControl` works through `AssistedControlService`. It reads a bounded tree of a granted app's windows (120 nodes, depth 30), on the
 phone's display or the display its Autobahn window runs on (`getWindowsOnAllDisplays()`, Android 11). App stores restrict this use (Play
-prohibits autonomous actions for non-accessibility tools), and the settings page says so.
+prohibits autonomous actions for non-accessibility tools).
 
 **What it refuses.** These are left to the user. `:assistant`'s loop hands over, and this module refuses them as well:
 

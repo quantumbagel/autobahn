@@ -16,8 +16,8 @@
   The <queries> entries are package-visibility declarations (no QUERY_ALL_PACKAGES): launcher activities and media
   browser services for the app catalog, the speech recognizer and text-to-speech services, and map apps for geo: and
   navigation links.
-  Both services are declared disabled. Autobahn enables a component only when the person opts in on its own settings
-  page; the person then grants it in Android's settings. Neither is needed for anything else.
+  Both services are declared disabled. Autobahn enables a component only when the person opens Android's page for it from
+  Autobahn; the person then allows it there, and takes it back there. Neither is needed for anything else.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -58,7 +58,7 @@
     </queries>
 
     <application>
-        <!-- Media sessions of other apps (play, pause, observe). Never reads notifications. Off until opted in. -->
+        <!-- Media sessions of other apps (play, pause, observe). Never reads notifications. Off until asked for. -->
         <service
             android:name=".ports.MediaAccessListenerService"
             android:enabled="false"
@@ -70,7 +70,7 @@
             </intent-filter>
         </service>
 
-        <!-- Assisted control: operates apps the person granted control for, on the phone's display and in windows. Off until opted in. -->
+        <!-- Assisted control: operates apps the person granted control for, on the phone's display and in windows. Off until asked for. -->
         <service
             android:name=".control.AssistedControlService"
             android:enabled="false"

@@ -122,7 +122,6 @@
 
     <!-- Settings: provider. The material facts sit at the controls they concern. -->
     <string name="assistant_provider_endpoint">Address</string>
-    <string name="assistant_provider_streaming">Show replies as they arrive</string>
     <string name="assistant_key_label">API key</string>
     <string name="assistant_key_none">No key saved</string>
     <string name="assistant_key_set">Key saved: %1$s</string>
@@ -134,10 +133,6 @@
     <string name="assistant_key_storage">Encrypted on this phone. Never backed up, exported or shown in full.</string>
     <string name="assistant_test_connection">Test connection</string>
     <string name="assistant_testing">Testing</string>
-    <string name="assistant_test_tools">Test tool calling</string>
-    <string name="assistant_test_tools_sends">Sends one sample request to check that this model can use tools. No history is sent and no action runs. Needs the assistant on. Charges may apply.</string>
-    <string name="assistant_tools_ok">Test passed in %1$d ms. No action ran.</string>
-    <string name="assistant_tools_missing">Test failed. The model answered in %1$d ms but didn\'t make the expected call.</string>
     <string name="assistant_test_ok">Connected.</string>
     <string name="assistant_test_unauthorized">The provider didn\'t accept the key.</string>
     <string name="assistant_test_no_host">Couldn\'t find that address. Is your phone online?</string>
@@ -145,7 +140,7 @@
     <string name="assistant_test_timed_out">The address didn\'t answer in time.</string>
     <string name="assistant_test_tls">Couldn\'t make a secure connection to the address.</string>
     <string name="assistant_test_network">Couldn\'t connect. Check your connection.</string>
-    <string name="assistant_test_malformed">The address answered, but it isn\'t a Chat Completions API.</string>
+    <string name="assistant_test_malformed">The address answered, but not as a Chat Completions API that streams its replies.</string>
     <string name="assistant_test_tools_refused">This model refused a request with tools, which the assistant needs. Choose another model.</string>
     <string name="assistant_test_unexpected">The provider answered with an error.</string>
     <string name="assistant_test_not_configured">Enter the address, model and key first.</string>
@@ -163,10 +158,6 @@
     <string name="assistant_voice_voice">Reply voice</string>
     <string name="assistant_voice_default">Phone default</string>
     <string name="assistant_voice_none">Turn on the assistant to see more voices.</string>
-    <string name="assistant_voice_length">Reply length</string>
-    <string name="assistant_verbosity_brief">Brief</string>
-    <string name="assistant_verbosity_normal">Normal</string>
-    <string name="assistant_verbosity_detailed">Detailed</string>
 
     <!-- Settings: apps. First what goes for all of them. -->
     <string name="assistant_apps_intro">Name an app in a request, and it’s allowed. Otherwise the assistant asks the first time. It asks again about an app you turn off.</string>
@@ -174,16 +165,6 @@
     <string name="assistant_apps_control_detail">It taps, types and plays there. What it reads on the screen goes to your provider.</string>
     <string name="assistant_apps_share">Share its screen with your provider</string>
     <string name="assistant_apps_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
-    <string name="assistant_apps_hosting_local">Opens in split screen or as a shortcut</string>
-    <string name="assistant_apps_hosting_projected">Opens on your phone as a shortcut</string>
-    <string name="assistant_apps_hosting_embedded">Can run in a window</string>
-    <string name="assistant_apps_app_windows_off">To run apps in windows, turn on App windows in Settings.</string>
-    <string name="assistant_apps_app_windows_unsupported">This device can\'t run apps in windows.</string>
-    <string name="assistant_apps_hosting_none">Can\'t be opened from Autobahn</string>
-    <string name="assistant_apps_media_accepted">Media library available</string>
-    <string name="assistant_apps_media_refused">Doesn\'t share its media library</string>
-    <string name="assistant_apps_media_not_tried">Media library not checked yet</string>
-    <string name="assistant_apps_media_none">No media library</string>
     <string name="assistant_apps_none">No apps found.</string>
 
     <!-- Settings: search -->
@@ -199,38 +180,24 @@
     <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. If you ask for something near you or on your way, your own places service also gets where you are, to about a kilometer. Charges may apply to searches, opening hours and tests.</string>
 
     <!-- Settings: apps, what plays -->
-    <string name="assistant_media_body">What’s playing on the dashboard needs this too. It doesn’t read your notifications.</string>
-    <string name="assistant_media_switch">See and control what plays</string>
-    <string name="assistant_media_without">Without notification access, search and play still work in apps that allow them.</string>
 
     <!-- Settings: apps, using them. What it can do is said where it is turned on. -->
     <string name="assistant_assisted_body">It taps, types and scrolls in the apps you allow, and stops when you touch the app. Passwords, payments and permission prompts are always left to you.</string>
-    <string name="assistant_assisted_where">Works on your phone\'s screen and in app windows, including on the car display. Windows need Android 12 or later, and some phones may not allow it.</string>
-    <string name="assistant_assisted_policy">App stores restrict this use of accessibility services.</string>
-    <string name="assistant_assisted_switch">Use apps for you</string>
     <string name="assistant_assisted_open">Open accessibility settings</string>
     <string name="assistant_assisted_app_info">Open App info</string>
 
     <!-- Settings: memory -->
     <string name="assistant_memory_intro">The assistant remembers things about you only when you ask, and tells you when it did. It asks before it forgets or replaces something, unless you turned that off under When to ask.</string>
     <string name="assistant_memory_empty">Nothing remembered.</string>
-    <string name="assistant_ways">Ways through apps</string>
-    <string name="assistant_ways_about">Found by itself. When something you asked for worked in an app, the assistant takes the same steps the next time, without your provider. It keeps none of your words. These stay on this phone.</string>
-    <string name="assistant_ways_forget">Forget %1$s</string>
-    <string name="assistant_memory_value">Value</string>
+    <string name="assistant_ways_about">When something you asked for worked in an app, the assistant also keeps the steps, so that it’s quicker the next time and doesn’t need your provider. None of your words are in them, and they stay on this phone. “Forget everything” deletes them too.</string>
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>
     <string name="assistant_forget_all_title">Forget everything?</string>
-    <string name="assistant_forget_all_body">Everything remembered is deleted from this phone. This can’t be undone.</string>
+    <string name="assistant_forget_all_body">Everything remembered, what you call people, and the steps learned in apps are deleted from this phone. This can’t be undone.</string>
     <string name="assistant_forget_all_failed">Couldn’t forget everything. Try again.</string>
     <string name="assistant_forget_cancel">Cancel</string>
 
     <!-- Settings: privacy, for who wants to know more -->
-    <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>
-    <string name="assistant_privacy_search">Search services you turn on get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. A places service learns where you are, to a kilometer or two, only if you ask for something near you or on your way. A service may also infer your area from your IP address. Keep personal details out of searches.</string>
-    <string name="assistant_privacy_media">Autobahn sends media searches to the media app on your phone. That app may contact its own service.</string>
-    <string name="assistant_privacy_control">What it reads on an app’s screen goes there only if you share that app’s screen. In apps such as games that is a picture. You choose that under Apps, or for every app under When to ask.</string>
-    <string name="assistant_privacy_never">Each service has its own key. Diagnostics hold only counts and timings.</string>
 
     <!-- Android\'s own settings lists name the app -->
     <string name="media_access_service_label">Autobahn media</string>

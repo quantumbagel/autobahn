@@ -7,8 +7,4 @@
 
     <!-- The yes to "End the route in Maps." -->
     <string name="assistant_confirm_end_route">End route</string>
-
-    <!-- Settings, Assistant, When to ask. -->
-    <string name="assistant_asking_new_places">Saving a new place</string>
-    <string name="assistant_asking_places">Losing a saved place</string>
 </resources>

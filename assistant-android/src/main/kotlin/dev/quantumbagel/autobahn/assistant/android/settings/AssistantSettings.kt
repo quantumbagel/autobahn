@@ -11,16 +11,12 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.GrantStore
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.gate.withdrawnAfter
-import dev.quantumbagel.autobahn.assistant.json.obj
-import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.json.JsonObject
 
 /** Plain string preferences; the Android implementation is [SharedPreferencesStore]. */
 interface KeyValueStore {
@@ -66,37 +62,24 @@ class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueSto
 data class ProviderSettings(
     val endpoint: String = "",
     val model: String = "",
-    val streaming: Boolean = true,
     val voice: String? = null,
-    val verbosity: Verbosity = Verbosity.NORMAL,
 ) {
     /** The request target when both fields are filled in and the endpoint is allowed; null otherwise. */
     fun target(): ProviderTarget? =
-        if (model.isNotBlank() && EndpointPolicy.isAllowed(endpoint)) ProviderTarget(
-            endpoint.trim(),
-            model.trim(),
-            streaming
-        ) else null
-
-    val reply: ReplySettings get() = ReplySettings(voice, verbosity)
+        if (model.isNotBlank() && EndpointPolicy.isAllowed(endpoint)) ProviderTarget(endpoint.trim(), model.trim()) else null
 }
 
 /** [SERVICE]: with the key of the AI service, for the web only. [OPEN]: OpenStreetMap, without a key, for places only. */
 enum class SearchMode { OFF, OPEN, CUSTOM, DIRECT, SERVICE }
 
 /**
- * Everything the assistant settings keep in ordinary preferences. All opt-ins default to off; per-app grants default
- * to denied. Nothing here is a secret.
+ * Everything the assistant settings keep in ordinary preferences. Per-app grants default to denied. Nothing here is a secret.
  */
 data class AssistantSettings(
     val enabled: Boolean = false,
     val provider: ProviderSettings = ProviderSettings(),
     val searchEndpoint: String = "",
     val placesEndpoint: String = "",
-    /** The person asked Autobahn to use notification access for media sessions (they still grant it in Android). */
-    val mediaAccessOptIn: Boolean = false,
-    /** The person turned on assisted control (they still enable the accessibility service in Android). */
-    val assistedControlOptIn: Boolean = false,
     val grants: Map<String, Set<Grant>> = emptyMap(),
     /** What was allowed once and turned off again: asked about also where [asking] says not to. */
     val withdrawn: Map<String, Set<Grant>> = emptyMap(),
@@ -108,8 +91,6 @@ data class AssistantSettings(
     val placesMode: SearchMode = SearchMode.OPEN,
     /** Short sounds when Talk starts and stops listening, when it fails, and while it works on something. */
     val sounds: Boolean = true,
-    /** The microphone opens by itself, once, for the answer to a question the assistant asked aloud. */
-    val listenAfterQuestions: Boolean = true,
     /** The language to recognize speech in, as a tag; null: the phone's. */
     val speechLanguage: String? = null,
     /** They have asked it something before. Until then Talk shows by itself what can be said. */
@@ -163,31 +144,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in state.value.withdrawn[packageName].orEmpty()
     }
 
-    /**
-     * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
-     * token), no grants (they belong to this phone's apps), no choice of when to ask, of what the provider gets or of recording (they are made on this phone).
-     */
-    fun export(): JsonObject {
-        val s = state.value
-        return obj(
-            "format" to EXPORT_FORMAT,
-            "enabled" to s.enabled,
-            "provider" to obj(
-                "endpoint" to EndpointPolicy.withoutQuery(s.provider.endpoint),
-                "model" to s.provider.model,
-                "streaming" to s.provider.streaming,
-                "voice" to s.provider.voice,
-                "verbosity" to s.provider.verbosity.name.lowercase(),
-            ),
-            "sounds" to s.sounds,
-            "listen_after_questions" to s.listenAfterQuestions,
-            "speech_language" to s.speechLanguage,
-            "search_endpoint" to EndpointPolicy.withoutQuery(s.searchEndpoint),
-            "places_endpoint" to EndpointPolicy.withoutQuery(s.placesEndpoint),
-            "secrets_included" to false,
-        )
-    }
-
     private fun mode(key: String, otherwise: SearchMode): SearchMode =
         SearchMode.entries.firstOrNull { it.name == kv.get(key) } ?: otherwise
 
@@ -220,22 +176,17 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             provider = ProviderSettings(
                 endpoint = kv.get(ENDPOINT).orEmpty(),
                 model = kv.get(MODEL).orEmpty(),
-                streaming = kv.get(STREAMING) != "false",
                 voice = kv.get(VOICE),
-                verbosity = Verbosity.entries.firstOrNull { it.name == kv.get(VERBOSITY) } ?: Verbosity.NORMAL,
             ),
             webMode = mode("$SEARCH.mode", SearchMode.OFF),
             placesMode = mode(PLACES_SOURCE, SearchMode.OPEN),
             searchEndpoint = kv.get(SEARCH).orEmpty(),
             placesEndpoint = kv.get(PLACES).orEmpty(),
-            mediaAccessOptIn = kv.get(MEDIA_ACCESS) == "true",
-            assistedControlOptIn = kv.get(ASSISTED_CONTROL) == "true",
             grants = loadGrants(GRANT),
             withdrawn = loadGrants(WITHDRAWN),
             asking = loadAsking(),
             onPhone = loadOnPhone(),
             sounds = kv.get(SOUNDS) != "false",
-            listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
             asked = kv.get(ASKED) == "true",
             record = kv.get(RECORD) == "true",
@@ -246,11 +197,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(ENABLED, s.enabled.toString())
         kv.put(ENDPOINT, s.provider.endpoint.ifBlank { null })
         kv.put(MODEL, s.provider.model.ifBlank { null })
-        kv.put(STREAMING, s.provider.streaming.toString())
         kv.put(VOICE, s.provider.voice)
-        kv.put(VERBOSITY, s.provider.verbosity.name)
         kv.put(SOUNDS, s.sounds.toString())
-        kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put(ASKED, if (s.asked) "true" else null)
         kv.put(RECORD, if (s.record) "true" else null)
@@ -258,8 +206,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(PLACES_SOURCE, s.placesMode.name)
         kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
         kv.put(PLACES, s.placesEndpoint.ifBlank { null })
-        kv.put(MEDIA_ACCESS, s.mediaAccessOptIn.toString())
-        kv.put(ASSISTED_CONTROL, s.assistedControlOptIn.toString())
         saveGrants(GRANT, s.grants)
         saveGrants(WITHDRAWN, s.withdrawn)
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
@@ -269,23 +215,17 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
 
     companion object {
         const val PREFS_NAME: String = "autobahn_assistant"
-        const val EXPORT_FORMAT: Int = 1
         private const val SOUNDS = "talk.sounds"
         private const val ASKED = "talk.asked"
-        private const val LISTEN_AFTER_QUESTIONS = "talk.listen_after_questions"
         private const val SPEECH_LANGUAGE = "talk.language"
         private const val RECORD = "record"
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"
-        private const val STREAMING = "provider.streaming"
         private const val VOICE = "provider.voice"
-        private const val VERBOSITY = "provider.verbosity"
         private const val SEARCH = "search.endpoint"
         private const val PLACES = "places.endpoint"
         private const val PLACES_SOURCE = "places.source"
-        private const val MEDIA_ACCESS = "media.notification_access_opt_in"
-        private const val ASSISTED_CONTROL = "control.assisted_opt_in"
         private const val GRANT = "grant."
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."

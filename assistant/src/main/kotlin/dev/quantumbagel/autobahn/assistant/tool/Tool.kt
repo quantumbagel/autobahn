@@ -279,7 +279,7 @@ data class Consequence(
     val also: Set<ConsequenceKind> = emptySet(),
     /**
      * The person's own words ask for exactly this. Where they don't, and the model has read a stranger's text, what takes the
-     * person's wish ([dev.quantumbagel.autobahn.assistant.gate.AskingTopic.takesTheirWish]) asks whatever they chose.
+     * person's wish ([dev.quantumbagel.autobahn.assistant.gate.takesTheirWish]) asks whatever they chose.
      */
     val askedFor: Boolean = false,
     /** Asked whatever the person chose: what would be sent, or to whom, isn't in their own words, or those forbid it. */

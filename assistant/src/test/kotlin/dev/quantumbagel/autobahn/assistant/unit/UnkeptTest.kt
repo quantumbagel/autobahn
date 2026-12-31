@@ -13,7 +13,6 @@ import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
-import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,7 +96,7 @@ class UnkeptTest {
 
     @Test
     fun aRequestRepeatsNothingOfItLater() {
-        fun sent(vararg messages: ModelMessage) = line(Noted.REQUEST, "sent" to ModelRequest("Rules.", messages.toList(), emptyList(), ReplySettings(), obj()), turn = 9)
+        fun sent(vararg messages: ModelMessage) = line(Noted.REQUEST, "sent" to ModelRequest("Rules.", messages.toList(), emptyList(), obj()), turn = 9)
         val told = arrayOf(
             ModelMessage.User("type swordfish as the password", InputMode.SPEECH),
             ModelMessage.Assistant("", listOf(ToolCallRequest("call-1", "app_action", """{"text":"swordfish"}"""))),

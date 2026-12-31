@@ -60,9 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.assistant.android.R
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.ports.AppCapabilities
-import dev.quantumbagel.autobahn.assistant.android.ports.AppWindowsHint
-import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowsing
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointProblem
@@ -79,9 +78,6 @@ import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
 import dev.quantumbagel.autobahn.assistant.gate.Asking
 import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Grant
-import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -129,11 +125,7 @@ fun AssistantSettingsScreen(
             SettingsPage.MAIN -> MainPage(state, onIntent, onTry)
             SettingsPage.SAYINGS -> SayingsPage(state, onIntent, onTry)
             SettingsPage.READY -> ReadyForCarPage(state, onIntent)
-            SettingsPage.PROVIDER -> {
-                AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
-                SessionUsageSection(state.usage, onIntent)
-            }
-
+            SettingsPage.PROVIDER -> AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
             SettingsPage.VOICE -> VoicePage(state, onRefresh = { onIntent(SettingsIntent.Refresh) }) {
                 onIntent(ModelPageAction(state.modelRevision, it))
             }
@@ -147,10 +139,10 @@ fun AssistantSettingsScreen(
     }
 }
 
-/** The main page's rows: first what it is good for and what it takes to work, then what it may do, then what it knows and who else gets to know it. */
-val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.VOICE, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.ASKING, SettingsPage.APPS,
-    SettingsPage.MEMORY, SettingsPage.PRIVACY,
+/** The main page's rows: first what it is good for and what it takes to work, then what it may do, then who gets to know what, and what it knows. */
+private val SETTINGS_ORDER: List<SettingsPage> = listOf(
+    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING, SettingsPage.APPS,
+    SettingsPage.PRIVACY, SettingsPage.MEMORY,
 )
 
 @Composable
@@ -231,16 +223,15 @@ internal fun SwitchRow(
 }
 
 @Composable
-internal fun NavRow(
-    title: String,
-    detail: String,
-    page: SettingsPage,
-    onIntent: (SettingsIntent) -> Unit,
-    warning: Boolean = false,
-) {
+internal fun NavRow(title: String, detail: String, page: SettingsPage, onIntent: (SettingsIntent) -> Unit, warning: Boolean = false) =
+    NavRow(title, detail, warning) { onIntent(SettingsIntent.Open(page)) }
+
+/** For a page that isn't one of the assistant's. */
+@Composable
+internal fun NavRow(title: String, detail: String, warning: Boolean = false, onOpen: () -> Unit) {
     Row(
         Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(role = Role.Button) { onIntent(SettingsIntent.Open(page)) }
+            .clickable(role = Role.Button, onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -362,7 +353,6 @@ private fun FieldWithSave(
     error: String? = null,
     secret: Boolean = false,
     saveLabel: String = stringResource(R.string.assistant_save),
-    keyboard: KeyboardType = KeyboardType.Uri,
     note: @Composable (draft: String) -> Unit = {},
 ) {
     var text by remember(initial) { mutableStateOf(initial) }
@@ -376,7 +366,7 @@ private fun FieldWithSave(
             supportingText = error?.let { e -> { Text(e) } },
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
-                keyboardType = if (secret) KeyboardType.Password else keyboard,
+                keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri,
                 autoCorrectEnabled = false
             ),
             modifier = Modifier.fillMaxWidth(),
@@ -512,7 +502,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         SettingsPage.SAYINGS ->
             if (s.enabled) PageRow(stringResource(R.string.assistant_sayings_title), stringResource(R.string.assistant_sayings_detail)) else null
 
-        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state), warning = state.waitsForAndroid)
+        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state), warning = state.assistedControl == ServiceState.STUCK)
         SettingsPage.VOICE ->
             PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
 
@@ -558,11 +548,6 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
             PageRow(stringResource(R.string.assistant_settings_privacy), privacySummary(state), warning = state.recordingProblem != null)
     }
 }
-
-/** Something the person turned on does nothing until Android allows it. */
-val AssistantSettingsUiState.waitsForAndroid: Boolean
-    get() = settings.assistedControlOptIn && (!assistedControl.grantedInAndroid || assistedControl.stuck) ||
-            settings.mediaAccessOptIn && !mediaAccess.grantedInAndroid
 
 /** The name of a kind's chosen service, "Off", or that it still needs something. */
 @Composable
@@ -674,19 +659,6 @@ private fun VoicePage(state: AssistantSettingsUiState, onRefresh: () -> Unit, on
             )
         )
     }
-    val lengths = listOf(
-        Verbosity.BRIEF to R.string.assistant_verbosity_brief,
-        Verbosity.NORMAL to R.string.assistant_verbosity_normal,
-        Verbosity.DETAILED to R.string.assistant_verbosity_detailed,
-    )
-    val length = s.provider.verbosity
-    Disclosure(stringResource(R.string.assistant_voice_length), stringResource(lengths.first { it.first == length }.second)) {
-        Choices {
-            lengths.forEach { (v, label) ->
-                RadioRow(stringResource(label), length == v) { onIntent(SettingsIntent.SetVerbosity(v)) }
-            }
-        }
-    }
     SwitchRow(
         stringResource(R.string.assistant_talk_sounds),
         stringResource(R.string.assistant_talk_sounds_detail), s.sounds,
@@ -704,10 +676,7 @@ private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent
     // Known only while the assistant is on; until then it would say that the phone has no speech recognition.
     if (s.enabled) Note(recognitionText(state.recognition))
     Note(stringResource(R.string.assistant_android_short))
-    SwitchRow(
-        stringResource(R.string.assistant_listen_after_questions),
-        stringResource(R.string.assistant_listen_after_questions_detail), s.listenAfterQuestions,
-    ) { onIntent(SettingsIntent.SetListenAfterQuestions(it)) }
+    Note(stringResource(R.string.assistant_listen_after_questions))
     val phones = stringResource(R.string.assistant_speech_language_phone)
     Disclosure(stringResource(R.string.assistant_speech_language), s.speechLanguage?.let(::languageName) ?: phones) {
         val offered = state.speechLanguages.orEmpty()
@@ -730,28 +699,17 @@ private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent
     }
 }
 
-/** What the assistant may do in which app: first what goes for all of them, then each app. */
+/** What the assistant may do in which app: first whether Android lets it use any, then each app. */
 @Composable
 private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    SwitchRow(stringResource(R.string.assistant_assisted_switch), stringResource(R.string.assistant_assisted_body), s.assistedControlOptIn) {
-        onIntent(SettingsIntent.SetAssistedControl(it))
-    }
-    SwitchRow(stringResource(R.string.assistant_media_switch), stringResource(R.string.assistant_media_body), s.mediaAccessOptIn) {
-        onIntent(SettingsIntent.SetMediaAccess(it))
-    }
-    if (state.waitsForAndroid) NavRow(
+    Note(stringResource(R.string.assistant_assisted_body))
+    if (state.assistedControl == ServiceState.OFF || state.assistedControl == ServiceState.STUCK) NavRow(
         stringResource(R.string.assistant_ready_title), stringResource(R.string.assistant_ui_access_waiting), SettingsPage.READY, onIntent, warning = true,
     )
-    Disclosure(stringResource(R.string.assistant_ui_assisted_more)) {
-        Note(stringResource(R.string.assistant_assisted_where))
-        Note(stringResource(R.string.assistant_assisted_policy))
-        Note(stringResource(R.string.assistant_media_without))
-    }
     Section(stringResource(R.string.assistant_ready_apps))
     val everyApp = s.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER
     Note(stringResource(if (everyApp) R.string.assistant_asking_apps_note else R.string.assistant_apps_intro))
-    state.apps.firstNotNullOfOrNull { it.appWindows }?.let { Note(stringResource(appWindowsText(it))) }
     AppList(state) { AppBlock(it, onIntent) }
 }
 
@@ -777,19 +735,6 @@ private fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabi
     shown.forEach { app -> key(app.packageName) { row(app) } }
 }
 
-/** How an app can appear in a window, in words. Pure, so it is tested on the JVM. */
-fun hostingText(app: AppCapabilities): Int = when {
-    HostingMode.EMBEDDED in app.hostingModes -> R.string.assistant_apps_hosting_embedded
-    HostingMode.SYSTEM_SPLIT in app.hostingModes -> R.string.assistant_apps_hosting_local
-    HostingMode.SHORTCUT in app.hostingModes -> R.string.assistant_apps_hosting_projected
-    else -> R.string.assistant_apps_hosting_none
-}
-
-fun appWindowsText(hint: AppWindowsHint): Int = when (hint) {
-    AppWindowsHint.OFF -> R.string.assistant_apps_app_windows_off
-    AppWindowsHint.UNSUPPORTED -> R.string.assistant_apps_app_windows_unsupported
-}
-
 @Composable
 private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) = Disclosure(
     app.label,
@@ -809,19 +754,6 @@ private fun AppBlock(app: AppCapabilities, onIntent: (SettingsIntent) -> Unit) =
     if (app.controlGranted || app.shareGranted) SwitchRow(stringResource(R.string.assistant_apps_share), stringResource(R.string.assistant_apps_share_detail), app.shareGranted) {
         onIntent(SettingsIntent.SetGrant(app.packageName, Grant.SHARE_SCREEN, it))
     }
-    // What this app offers, in one line.
-    val facts = listOf(
-        stringResource(hostingText(app)),
-        stringResource(
-            when (app.mediaBrowsing) {
-                MediaBrowsing.ACCEPTED -> R.string.assistant_apps_media_accepted
-                MediaBrowsing.REFUSED -> R.string.assistant_apps_media_refused
-                MediaBrowsing.NOT_TRIED -> R.string.assistant_apps_media_not_tried
-                MediaBrowsing.NO_SERVICE -> R.string.assistant_apps_media_none
-            },
-        ),
-    )
-    Note(facts.joinToString(". ", postfix = "."))
 }
 
 @Composable
@@ -958,25 +890,12 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
     var forgetting by remember(state.memory) { mutableStateOf(false) }
     Note(stringResource(R.string.assistant_memory_intro))
     Note(stringResource(R.string.assistant_ui_memory_sent))
-    Announced {
-        when (state.memoryProblem) {
-            MemoryProblem.VALUE -> Note(stringResource(R.string.assistant_ui_memory_value_problem), warning = true)
-            MemoryProblem.STORAGE -> Note(stringResource(R.string.assistant_ui_memory_storage_problem), warning = true)
-            null -> Unit
-        }
-    }
+    Announced { if (state.forgetFailed) Note(stringResource(R.string.assistant_ui_memory_storage_problem), warning = true) }
     if (state.memory.isEmpty()) Note(stringResource(R.string.assistant_memory_empty))
     else Note(stringResource(R.string.assistant_ui_memory_restart))
     state.memory.forEach { pref ->
-        // A draft stays with its own entry when another one goes away.
         key(pref.key) {
             Disclosure(memoryName(pref.key), pref.value) {
-                FieldWithSave(
-                    stringResource(R.string.assistant_memory_value),
-                    pref.value,
-                    { onIntent(SettingsIntent.EditMemory(pref.key, it)) },
-                    keyboard = KeyboardType.Text,
-                )
                 BigButton(
                     stringResource(R.string.assistant_memory_forget),
                     null,
@@ -1000,22 +919,9 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
             }
         }
     }
-    if (state.ways.isNotEmpty()) {
-        Section(stringResource(R.string.assistant_ways))
-        Note(stringResource(R.string.assistant_ways_about))
-        state.ways.forEach { known ->
-            key(known.app) {
-                Disclosure(known.label, known.sentences.joinToString("\n")) {
-                    BigButton(
-                        stringResource(R.string.assistant_ways_forget, known.label), null, { onIntent(SettingsIntent.ForgetWays(known.app)) },
-                        Modifier.align(Alignment.End),
-                    )
-                }
-            }
-        }
-    }
-    // A damaged memory file may have been kept aside even when the visible lists are empty.
     Spacer(Modifier.height(8.dp))
+    // It is there also when the lists are empty: a damaged file may have been kept aside, and the ways through apps are in none of them.
+    Note(stringResource(R.string.assistant_ways_about))
     BigButton(
         stringResource(R.string.assistant_memory_forget_all),
         null,

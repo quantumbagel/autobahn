@@ -54,7 +54,7 @@ class TouchNotesTest {
         var now = 0L
         val noted = ArrayList<Entry>()
         val control = AssistedAppControl(
-            { host }, { true },
+            { host },
             object : PermissionView {
                 override fun controlGranted(packageName: String) = true
                 override fun shareGranted(packageName: String) = true

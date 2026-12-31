@@ -95,7 +95,7 @@
     <string name="privacy_leaves_car_more">The car sends back touches, keys, its microphone, and its speed, gear, parking brake and night readings.</string>
     <string name="privacy_leaves_assistant_title">With the assistant on</string>
     <string name="privacy_leaves_assistant">Your words, your layout, what you chose to keep and what a request needs go to the provider you entered.</string>
-    <string name="privacy_leaves_assistant_more">Searches go to the search and places services you entered. Under Assistant, Privacy, you choose what your provider never gets.</string>
+    <string name="privacy_leaves_assistant_more">Under Assistant, Privacy, you choose what your provider never gets. What an app shows goes there only if you share that app\'s screen, with some apps as a picture. Searches go to the search and places services you entered, and searches for music to the app that plays it.</string>
     <string name="privacy_perm_fgs_title">Connected device service</string>
     <string name="privacy_perm_fgs">Keeps your car connection running and shows a notification with Stop. Only while a car is connected.</string>
     <string name="privacy_perm_network_title">Change network state</string>

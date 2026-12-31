@@ -19,24 +19,29 @@
     <string name="assistant_asking_count">Asks about %1$d of %2$d</string>
     <string name="assistant_asking_off">Turn one off, and it just happens. Before it sends or calls, you still have a few seconds to stop it, and it asks about names and words you didn’t say. What it deletes can’t be brought back.</string>
 
-    <!-- One switch per topic under this heading, in one line. On: it asks. -->
+    <!-- One switch per topic under this heading. On: it asks. -->
     <string name="assistant_asking_before">Ask before</string>
     <string name="assistant_asking_messages">Sending a message</string>
+    <string name="assistant_asking_messages_detail">Also before a web search with private words it has read or remembers.</string>
     <string name="assistant_asking_calls">Calling someone</string>
     <string name="assistant_asking_routes">Changing your route</string>
     <string name="assistant_asking_playback">Playing something unasked</string>
-    <string name="assistant_asking_searches">Private words in a search</string>
-    <string name="assistant_asking_searches_off">It can be something it read in an app or remembers about you.</string>
     <string name="assistant_asking_new_apps">Using a new app</string>
     <string name="assistant_asking_new_apps_off">It can use any app it needs. What it reads there goes to your provider.</string>
     <string name="assistant_asking_app_deletions">Deleting inside apps</string>
-    <string name="assistant_asking_app_accounts">Accounts inside apps</string>
-    <string name="assistant_asking_saved_layouts">Losing a saved layout</string>
-    <string name="assistant_asking_layout_reset">Closing everything</string>
-    <string name="assistant_asking_new_automations">New or changed automations</string>
-    <string name="assistant_asking_automation_deletions">Deleting an automation</string>
-    <string name="assistant_asking_remembering">Remembering something new</string>
-    <string name="assistant_asking_forgetting">Forgetting something</string>
+    <string name="assistant_asking_app_deletions_detail">Also before it types over something there, or changes an account.</string>
+    <string name="assistant_asking_calendar">Changing your calendar</string>
+
+    <!-- Topics of which only a part does harm. Each opens the three choices from the top of the page, with what they ask before here. -->
+    <string name="assistant_asking_layouts">Changing layouts and sets</string>
+    <string name="assistant_asking_layouts_matters">Before a saved layout is lost, or the car display closes. To open the display again, you need your phone or its cable.</string>
+    <string name="assistant_asking_layouts_all">Also before it closes everything.</string>
+    <string name="assistant_asking_automations">Changing automations</string>
+    <string name="assistant_asking_automations_matters">Before it deletes one.</string>
+    <string name="assistant_asking_automations_all">Also before it makes or changes one.</string>
+    <string name="assistant_asking_remembering">Changing what it remembers</string>
+    <string name="assistant_asking_remembering_matters">Before it forgets or replaces something, saved places too.</string>
+    <string name="assistant_asking_remembering_all">Also before it keeps something new.</string>
 
     <string name="assistant_asking_steps">Steps inside apps</string>
     <string name="assistant_asking_steps_detail">Buttons such as OK or Save, and typing words you didn’t say. Autobahn can’t always tell what a button does, so one can also send or delete something.</string>

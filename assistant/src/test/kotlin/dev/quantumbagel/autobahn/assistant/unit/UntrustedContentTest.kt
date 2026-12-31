@@ -448,15 +448,22 @@ class UntrustedContentTest {
             "what nobody can turn off; a new kind has to be put into a topic, or on this list",
             setOf(ConsequenceKind.SPEND_MONEY), ConsequenceKind.entries.toSet() - AskingTopic.entries.flatMap { it.kinds }.toSet(),
         )
-        assertEquals(
-            "what does harm asks whoever never chose; so does everything if the choice can't be read",
-            setOf(
-                AskingTopic.MESSAGES, AskingTopic.CALLS, AskingTopic.SEARCHES, AskingTopic.NEW_APPS, AskingTopic.APP_DELETIONS, AskingTopic.APP_ACCOUNTS,
-                AskingTopic.SAVED_LAYOUTS, AskingTopic.AUTOMATION_DELETIONS, AskingTopic.CALENDAR, AskingTopic.CAR_DISPLAY, AskingTopic.FORGETTING, AskingTopic.SAVED_PLACES,
-            ),
-            AskingTopic.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
+        assertEquals("each kind is in one topic", AskingTopic.entries.sumOf { it.kinds.size }, AskingTopic.entries.flatMap { it.kinds }.toSet().size)
+        val losesNothing = setOf(
+            ConsequenceKind.START_NAVIGATION, ConsequenceKind.END_ROUTE, ConsequenceKind.START_PLAYBACK_UNASKED, ConsequenceKind.SUBMIT_IN_APP,
+            ConsequenceKind.UNCLASSIFIED_APP_ACTION, ConsequenceKind.RESET_LAYOUT, ConsequenceKind.APPROVE_AUTOMATION, ConsequenceKind.REMEMBER_PREFERENCE,
+            ConsequenceKind.SAVE_PLACE,
         )
-        assertTrue(AskingTopic.entries.all { AskingPort.ALWAYS.choices().of(it) == Asking.EVERY_TIME })
+        assertEquals(
+            "what does harm asks whoever never chose, also in a topic with something harmless; so does everything if the choice can't be read",
+            ConsequenceKind.entries.toSet() - losesNothing, ConsequenceKind.entries.filter { AskingChoices().of(it) == Asking.EVERY_TIME }.toSet(),
+        )
+        assertTrue(ConsequenceKind.entries.all { AskingPort.ALWAYS.choices().of(it) == Asking.EVERY_TIME })
+        val onlyLosses = dontAsk.with(AskingTopic.AUTOMATIONS, AskingPreset.WHAT_MATTERS)
+        assertEquals(
+            "a topic that is a mix can go by what matters alone", listOf(Asking.NEVER, Asking.EVERY_TIME),
+            listOf(ConsequenceKind.APPROVE_AUTOMATION, ConsequenceKind.DELETE_AUTOMATION).map(onlyLosses::of),
+        )
         assertEquals("one row makes it the person's own", null, dontAsk.with(AskingTopic.CALLS, Asking.EVERY_TIME).preset)
         val provider = ScriptedProvider()
         val real = corpus()

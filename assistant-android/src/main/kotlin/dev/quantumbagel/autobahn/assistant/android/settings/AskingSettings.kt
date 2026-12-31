@@ -10,11 +10,12 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 
 /** What the choices amount to, in a few words. */
-internal fun AskingChoices.label(): Int = when (preset) {
+internal fun AskingChoices.label(): Int = preset?.label() ?: R.string.assistant_asking_custom
+
+private fun AskingPreset.label(): Int = when (this) {
     AskingPreset.WHAT_MATTERS -> R.string.assistant_asking_matters
     AskingPreset.EVERYTHING -> R.string.assistant_asking_everything
     AskingPreset.NEVER -> R.string.assistant_asking_never
-    null -> R.string.assistant_asking_custom
 }
 
 private fun AskingPreset.detail(): Int = when (this) {
@@ -29,28 +30,20 @@ private fun AskingTopic.label(): Int = when (this) {
     AskingTopic.CALLS -> R.string.assistant_asking_calls
     AskingTopic.ROUTES -> R.string.assistant_asking_routes
     AskingTopic.PLAYBACK -> R.string.assistant_asking_playback
-    AskingTopic.SEARCHES -> R.string.assistant_asking_searches
     AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps
     AskingTopic.APP_STEPS -> R.string.assistant_asking_steps
     AskingTopic.APP_DELETIONS -> R.string.assistant_asking_app_deletions
-    AskingTopic.APP_ACCOUNTS -> R.string.assistant_asking_app_accounts
-    AskingTopic.SAVED_LAYOUTS -> R.string.assistant_asking_saved_layouts
-    AskingTopic.LAYOUT_RESET -> R.string.assistant_asking_layout_reset
-    AskingTopic.NEW_AUTOMATIONS -> R.string.assistant_asking_new_automations
-    AskingTopic.AUTOMATION_DELETIONS -> R.string.assistant_asking_automation_deletions
-    AskingTopic.CALENDAR -> R.string.assistant_asking_calendar
-    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display
+    AskingTopic.LAYOUTS -> R.string.assistant_asking_layouts
+    AskingTopic.AUTOMATIONS -> R.string.assistant_asking_automations
     AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering
-    AskingTopic.FORGETTING -> R.string.assistant_asking_forgetting
-    AskingTopic.NEW_PLACES -> R.string.assistant_asking_new_places
-    AskingTopic.SAVED_PLACES -> R.string.assistant_asking_places
+    AskingTopic.CALENDAR -> R.string.assistant_asking_calendar
 }
 
-/** Said under a switch that is off, where more follows from it than its label says. */
-private fun AskingTopic.unasked(): Int? = when (this) {
-    AskingTopic.SEARCHES -> R.string.assistant_asking_searches_off
-    AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps_off
-    AskingTopic.CAR_DISPLAY -> R.string.assistant_asking_car_display_off
+/** Said under the switch of a topic that covers more than its label says, and under one that is off where more follows from that. */
+private fun AskingTopic.detail(asks: Boolean): Int? = when (this) {
+    AskingTopic.MESSAGES -> R.string.assistant_asking_messages_detail
+    AskingTopic.NEW_APPS -> R.string.assistant_asking_new_apps_off.takeUnless { asks }
+    AskingTopic.APP_DELETIONS -> R.string.assistant_asking_app_deletions_detail
     else -> null
 }
 
@@ -60,9 +53,27 @@ private fun Asking.label(): Int = when (this) {
     Asking.NEVER -> R.string.assistant_asking_never
 }
 
+/** Where only a part of a topic does harm: what this choice asks before there. */
+private fun AskingTopic.asksBefore(preset: AskingPreset): Int? = when (preset) {
+    AskingPreset.NEVER -> null
+    AskingPreset.WHAT_MATTERS -> when (this) {
+        AskingTopic.LAYOUTS -> R.string.assistant_asking_layouts_matters
+        AskingTopic.AUTOMATIONS -> R.string.assistant_asking_automations_matters
+        AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering_matters
+        else -> null
+    }
+
+    AskingPreset.EVERYTHING -> when (this) {
+        AskingTopic.LAYOUTS -> R.string.assistant_asking_layouts_all
+        AskingTopic.AUTOMATIONS -> R.string.assistant_asking_automations_all
+        AskingTopic.REMEMBERING -> R.string.assistant_asking_remembering_all
+        else -> null
+    }
+}
+
 /**
- * The presets, and every topic by itself only for who opens it: a switch in one line that is on while it asks, or its choices where there are
- * more than two. What the choices amount to has a line of its own, so nothing moves under the finger when they become the person's own mix.
+ * The presets, and every topic by itself only for who opens it: a switch that is on while it asks, or its choices where there are
+ * more than two, which are the presets once more where only a part of the topic does harm. What the choices amount to has a line of its own, so nothing moves under the finger when they become the person's own mix.
  */
 @Composable
 internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
@@ -71,7 +82,7 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
     Choices {
         AskingPreset.entries.forEach { preset ->
             RadioRow(
-                stringResource(AskingChoices().with(preset).label()), asking.preset == preset, stringResource(preset.detail()),
+                stringResource(preset.label()), asking.preset == preset, stringResource(preset.detail()),
             ) { onIntent(SettingsIntent.SetAskingPreset(preset)) }
         }
     }
@@ -87,16 +98,33 @@ internal fun AskingPage(state: AssistantSettingsUiState, onIntent: (SettingsInte
         topics.forEach { topic ->
             val title = stringResource(topic.label())
             val now = asking.of(topic)
-            if (topic.choices.size > 2) Disclosure(title, stringResource(now.label())) {
-                Note(stringResource(R.string.assistant_asking_steps_detail))
-                Choices {
-                    topic.choices.forEach { choice ->
-                        val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
-                        RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
+            when {
+                topic == AskingTopic.APP_STEPS -> Disclosure(title, stringResource(now.label())) {
+                    Note(stringResource(R.string.assistant_asking_steps_detail))
+                    Choices {
+                        Asking.entries.forEach { choice ->
+                            val more = if (choice == Asking.ONCE_PER_TASK) stringResource(R.string.assistant_asking_steps_once_detail) else null
+                            RadioRow(stringResource(choice.label()), now == choice, more) { onIntent(SettingsIntent.SetAsking(topic, choice)) }
+                        }
                     }
                 }
-            } else SwitchRow(title, topic.unasked()?.takeIf { now == Asking.NEVER }?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
-                onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
+
+                topic.mixed -> {
+                    val chosen = asking.presetOf(topic)
+                    Disclosure(title, stringResource(chosen?.label() ?: R.string.assistant_asking_custom)) {
+                        Choices {
+                            AskingPreset.entries.forEach { preset ->
+                                RadioRow(stringResource(preset.label()), chosen == preset, topic.asksBefore(preset)?.let { stringResource(it) }) {
+                                    onIntent(SettingsIntent.SetAskingPreset(preset, topic))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> SwitchRow(title, topic.detail(now != Asking.NEVER)?.let { stringResource(it) }, now != Asking.NEVER) { ask ->
+                    onIntent(SettingsIntent.SetAsking(topic, if (ask) Asking.EVERY_TIME else Asking.NEVER))
+                }
             }
         }
     }

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.media
 
-/**
- * Where notification access stands. Autobahn uses it only to list media sessions (`:assistant-android`'s
- * `MediaAccess`): [NOT_OPTED_IN] Autobahn's own switch is off, [NEEDS_ANDROID_SWITCH] it is on but
- * Android's switch is not, [GRANTED] both.
- */
-enum class MediaConsent { NOT_OPTED_IN, NEEDS_ANDROID_SWITCH, GRANTED }
+/** Whether Android lets Autobahn list media sessions (`:assistant-android`'s `MediaAccess`). */
+enum class MediaConsent { NEEDS_ANDROID_SWITCH, GRANTED }
 
 enum class Playback { PLAYING, PAUSED, STOPPED, OTHER }
 

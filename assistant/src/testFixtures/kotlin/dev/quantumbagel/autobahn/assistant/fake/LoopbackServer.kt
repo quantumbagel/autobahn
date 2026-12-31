@@ -217,17 +217,17 @@ class LoopbackServer : AutoCloseable {
             else -> "Status"
         }
 
-        /** A chat-completions text answer. */
-        fun text(content: String): String =
-            """{"id":"cmpl-1","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":${AssistantJson.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), kotlinx.serialization.json.JsonPrimitive(content))}},"finish_reason":"stop"}]}"""
+        /** A streamed text answer. */
+        fun text(content: String): String = delta(content) + finish("stop") + DONE
 
-        /** A chat-completions answer with tool calls: (id, name, arguments JSON). */
+        /** A streamed answer with tool calls: (id, name, arguments JSON). */
         fun toolCalls(vararg calls: Triple<String, String, String>): String {
-            val list = calls.joinToString(",") { (id, name, args) ->
+            val list = calls.withIndex().joinToString(",") { (i, call) ->
+                val (id, name, args) = call
                 val a = AssistantJson.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), kotlinx.serialization.json.JsonPrimitive(args))
-                """{"id":"$id","type":"function","function":{"name":"$name","arguments":$a}}"""
+                """{"index":$i,"id":"$id","type":"function","function":{"name":"$name","arguments":$a}}"""
             }
-            return """{"choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[$list]},"finish_reason":"tool_calls"}]}"""
+            return sse("""{"choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[$list]},"finish_reason":"tool_calls"}]}""") + DONE
         }
 
         fun sse(json: String): String = "data: $json\n\n"

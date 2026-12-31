@@ -180,7 +180,6 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             setting == OwnSetting.BUTTONS_SIDE && said == "auto" -> AUTOMATIC
             setting == OwnSetting.UNITS -> mapOf("metric" to "kilometers", "km" to "kilometers", "mph" to "miles", "auto" to AUTOMATIC)[said]
             setting == OwnSetting.KEEP_SCREEN_ON -> mapOf("on" to "always", "charging" to "while_charging")[said]
-            setting == OwnSetting.ANSWER_LENGTH -> mapOf("shorter" to "brief", "short" to "brief", "longer" to "detailed", "long" to "detailed")[said]
             else -> null
         }
     }

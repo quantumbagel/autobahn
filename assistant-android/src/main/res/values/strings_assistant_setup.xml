@@ -32,10 +32,8 @@
     <string name="assistant_setup_model">Model</string>
     <string name="assistant_setup_model_id">Model ID</string>
     <string name="assistant_setup_model_missing">Enter a model ID.</string>
-    <string name="assistant_setup_custom">Use a server you trust. It must support Chat Completions with tools, and it needs a key even on your own network.</string>
+    <string name="assistant_setup_custom">Use a server you trust. It must support Chat Completions with tools and streaming, and it needs a key even on your own network.</string>
     <string name="assistant_setup_rest">Other settings</string>
     <!-- After the test passed: opens Talk with a few examples. -->
     <string name="assistant_first_question">Ask your first question</string>
-
-    <!-- The saved model has shut down or will -->
 </resources>

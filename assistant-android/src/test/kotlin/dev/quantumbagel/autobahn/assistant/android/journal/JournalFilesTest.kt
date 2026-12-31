@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.journal.Noted
-import dev.quantumbagel.autobahn.assistant.provider.chat.HttpResponse
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -133,10 +132,10 @@ class JournalFilesTest {
     fun `the key that a request goes out with is in no recording`() = runTest {
         val vault = CredentialVault(MemoryStorage(), FakeCipher()).apply { set(TEST_KEY) }
         // The service is no help: it says the key back in what it answers.
-        val http = RecordingHttp { HttpResponse(200, """{"choices":[{"message":{"content":"Your Authorization: Bearer $TEST_KEY was fine."}}]}""") }
+        val http = RecordingHttp().apply { lines = listOf("""data: {"choices":[{"delta":{"content":"Your Authorization: Bearer $TEST_KEY was fine."}}]}""", "data: [DONE]") }
         val rig = AssistantRig(
             { testScheduler.currentTime }, backgroundScope,
-            provider = VaultChatProvider(http, { ProviderTarget("https://llm.example.test/v1/chat", "model-x", false) }, vault),
+            provider = VaultChatProvider(http, { ProviderTarget("https://llm.example.test/v1/chat", "model-x") }, vault),
         )
         val files = files()
         rig.metrics.journal.to(files)

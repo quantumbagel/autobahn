@@ -20,8 +20,7 @@ import androidx.annotation.RequiresApi
  * The accessibility service behind assisted control. It does nothing on its own: it reports events in apps the person
  * granted control for to [AssistedControlHub], and lets [AssistedAppControl] read and act on the phone's own display and
  * on the displays apps in windows run on.
- * Declared disabled; Autobahn enables the component only when the person opts in on its settings page, and the person
- * then turns the service on in Android's accessibility settings. Implemented but unverified on a device.
+ * Declared disabled until [offer]; the person then turns the service on in Android's accessibility settings, and off there again.
  */
 class AssistedControlService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -216,14 +215,11 @@ class AssistedControlService : AccessibilityService() {
         private const val SCREEN_EVENTS =
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 
-        /** Enables or disables the service component (Autobahn's own opt-in, before Android's switch). */
-        fun setComponentEnabled(context: Context, on: Boolean) {
-            context.packageManager.setComponentEnabledSetting(
-                ComponentName(context, AssistedControlService::class.java),
-                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-        }
+        /** Has Android list the service among those that can be turned on. Nothing runs before the person does that there. */
+        fun offer(context: Context) = context.packageManager.setComponentEnabledSetting(
+            ComponentName(context, AssistedControlService::class.java),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+        )
     }
 }
 

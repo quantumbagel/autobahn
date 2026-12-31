@@ -105,7 +105,7 @@ class FakeAutobahn : AutobahnPort {
     override var onCar = false
     val settings = sortedMapOf(
         OwnSetting.TEXT_SIZE to "standard", OwnSetting.ICON_SIZE to "standard", OwnSetting.UNITS to "kilometers",
-        OwnSetting.KEEP_SCREEN_ON to "off", OwnSetting.ANSWER_LENGTH to "normal",
+        OwnSetting.KEEP_SCREEN_ON to "off",
     )
     val alerts = HashMap<String, AlertChoice>()
     override var onlyCalls = false

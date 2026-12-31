@@ -106,7 +106,6 @@ class TouchOnlyAppTest {
                     override fun restrictEventsTo(packages: Set<String>) = Unit
                 }
             },
-            optedIn = { true },
             grants = object : PermissionView {
                 override fun controlGranted(packageName: String) = true
                 override fun shareGranted(packageName: String) = true

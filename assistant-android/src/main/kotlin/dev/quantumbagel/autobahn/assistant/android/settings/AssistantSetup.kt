@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
-import dev.quantumbagel.autobahn.assistant.android.ui.failureText
 
 /**
  * Everything the assistant needs, on one screen, in three steps for somebody who never heard of a key: the service, which nobody chooses but
@@ -137,13 +136,6 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
         )
-        SwitchRow(stringResource(R.string.assistant_provider_streaming), null, saved.streaming) {
-            onIntent(SettingsIntent.SetStreaming(it))
-        }
-        // It runs on the Provider page only, so it is not offered while the main page sets things up.
-        if (state.page == SettingsPage.PROVIDER && state.taskConfigured && !moved && model == saved.model) {
-            ToolTest(state, onIntent)
-        }
     }
     // Only a server of their own needs it before it can work.
     if (chosen == TaskPreset.CUSTOM) Advanced()
@@ -164,7 +156,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             },
         ),
         null, { onIntent(SettingsIntent.Connect(address, model, key)) }, Modifier.fillMaxWidth(), primary = true,
-        enabled = !state.testing && !state.testingTools && missing == null,
+        enabled = !state.testing && missing == null,
     )
     if (missing != null && !state.testing) Note(stringResource(missing))
     Announced {
@@ -241,24 +233,6 @@ internal fun WebPage(url: String, label: Int) {
         stringResource(if (failed) R.string.assistant_setup_no_browser else R.string.assistant_setup_get_key_at, site),
         warning = failed,
     )
-}
-
-/** One question that needs a tool, for a model nobody has tried here yet. */
-@Composable
-private fun ToolTest(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    BigButton(
-        stringResource(if (state.testingTools) R.string.assistant_testing else R.string.assistant_test_tools), null,
-        { onIntent(SettingsIntent.TestTools) }, Modifier.fillMaxWidth(),
-        enabled = state.settings.enabled && state.canTestTask,
-    )
-    Note(stringResource(R.string.assistant_test_tools_sends))
-    state.toolCheck?.let { check ->
-        if (check.failure != null) Note(stringResource(failureText(check.failure)), warning = true)
-        else Note(
-            stringResource(if (check.matched) R.string.assistant_tools_ok else R.string.assistant_tools_missing, check.elapsedMs),
-            warning = !check.matched,
-        )
-    }
 }
 
 internal fun secretText(problem: SecretProblem): Int = when (problem) {

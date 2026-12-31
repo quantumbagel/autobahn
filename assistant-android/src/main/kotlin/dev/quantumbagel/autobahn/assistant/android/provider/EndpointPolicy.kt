@@ -82,10 +82,4 @@ object EndpointPolicy {
 
     private val CREDENTIAL_NAMES = setOf("key", "sig", "signature", "code", "auth")
     private val CREDENTIAL_PARTS = listOf("apikey", "api_key", "api-key", "token", "secret", "password", "passwd")
-
-    /** The URL without query and fragment, for exported profiles (a query may carry a token). */
-    fun withoutQuery(text: String): String = runCatching {
-        val u = URI(text.trim())
-        URI(u.scheme, null, u.host, u.port, u.path, null, null).toString()
-    }.getOrDefault("")
 }

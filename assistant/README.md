@@ -80,7 +80,7 @@ ran. It leaves only when another one comes and there would be more than 30. A ca
 
 Harmless things happen without a question, dangerous ones ask, and the user can change that by kind. `gate/Asking.kt` has the rule, `AskingPort` the choices, and `Gate.confirm` alone applies them. If the port throws, everything asks.
 
-- **A new `ConsequenceKind` needs a decision:** a test fails until it is in an `AskingTopic`. Outside every topic it can't be turned off, as `SPEND_MONEY`. `AskingTopic.harmless` says which side a topic is on.
+- **A new `ConsequenceKind` needs a decision:** a test fails until it is in an `AskingTopic`. Outside every topic it can't be turned off, as `SPEND_MONEY`. `ConsequenceKind.harmless` says which side it is on. A topic can hold both sides (`mixed`): then each preset can be chosen for that topic alone.
 - **It asks whatever they chose** if `Consequence.always` is set (what goes out isn't in the user's words), after a stranger's text for what they didn't ask for, for what they said not to do, and for an app or screen they turned off again.
 - **What can't be taken back still waits.** Without a question for `SEND_MESSAGE` or `PLACE_CALL`, the user is told who and what, and has 5 s to stop it (`Countdown`).
 - **A question that isn't asked** means that the result has to say what was done, and that `undo` takes back what it can.
@@ -274,7 +274,7 @@ done, then what each other call did or found (`Tool.told`).
 
 After a question of the assistant's own that was heard to its end, `Microphone` opens by itself, once: for a question of the work in progress (once more if the answer wasn't understood), or for a reply that asks (up to four times in a row without a press).
 
-- **All of these have to hold:** every sentence was heard, the sound is over (in the car, once the car has played it), `captureAllowed`, and `listensAfterQuestions`, the user's setting.
+- **All of these have to hold:** every sentence was heard, the sound is over (in the car, once the car has played it), and `captureAllowed`.
 - **It ends** after 8 s without a word, or with "never mind" (`SpokenAnswer.leaves`). A waiting question stays on the screen.
 - **Not for** a question that stands in what a tool found ("Sam: Where are you?"), or one of a scheduled call.
 
@@ -346,7 +346,7 @@ The adapter speaks OpenAI-style Chat Completions with `tools`, `tool_choice: "au
 
 ## Metrics
 
-`AssistantMetrics` has counters and histograms in memory, numbers and enums only, never exported by themselves. Settings → Assistant → Provider and key → Session usage shows some. Missing token counts are unknown, not zero, and cached tokens are part of the prompt's. "End of speech"
+`AssistantMetrics` has counters and histograms in memory, numbers and enums only, never exported by themselves, for the benchmark and the journal. Missing token counts are unknown, not zero, and cached tokens are part of the prompt's. "End of speech"
 is the recognizer's results callback.
 
 ## The journal

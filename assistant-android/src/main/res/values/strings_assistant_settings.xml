@@ -12,7 +12,7 @@
     <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
     <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
     <string name="assistant_ui_search_needs_setup">needs setup</string>
-    <string name="assistant_ui_access_waiting">On, but not allowed in Android yet</string>
+    <string name="assistant_ui_access_waiting">Android doesn’t let it use apps yet</string>
     <plurals name="assistant_ui_memory_summary">
         <item quantity="one">%1$d thing remembered</item>
         <item quantity="other">%1$d things remembered</item>
@@ -25,7 +25,7 @@
 
 
     <!-- Voice -->
-    <string name="assistant_settings_voice_detail">Listening, language, reply voice and sounds</string>
+    <string name="assistant_settings_voice_detail">Language, reply voice and sounds</string>
     <string name="assistant_ui_voice_how">How Talk listens</string>
     <string name="assistant_ui_replies">Replies</string>
     <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
@@ -68,19 +68,12 @@
     <string name="assistant_ui_apps_share">Only its screen is shared</string>
     <string name="assistant_ui_apps_both">Allowed</string>
 
-    <string name="assistant_ui_assisted_more">Where it works</string>
 
     <!-- Memory -->
     <string name="assistant_ui_memory_sent">Your provider gets everything remembered here with each request.</string>
-    <string name="assistant_ui_memory_restart">Changing or forgetting something ends the current conversation.</string>
-    <string name="assistant_ui_memory_value_problem">Couldn’t make that change. Use 1 to 200 characters.</string>
+    <string name="assistant_ui_memory_restart">Forgetting something ends the current conversation.</string>
     <string name="assistant_ui_memory_storage_problem">Couldn’t save that change on this phone. Try again.</string>
 
     <!-- Privacy: who gets what -->
-    <string name="assistant_ui_privacy_provider">More about your provider</string>
-    <string name="assistant_ui_privacy_others">Who else gets something</string>
-    <string name="assistant_ui_privacy_hears">Who hears you</string>
-    <string name="assistant_ui_privacy_services">Search and media apps</string>
     <string name="assistant_ui_privacy_phone">On this phone</string>
-    <string name="assistant_ui_privacy_kept">What else is kept</string>
 </resources>

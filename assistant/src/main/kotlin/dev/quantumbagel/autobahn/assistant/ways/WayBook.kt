@@ -16,9 +16,6 @@ import kotlinx.serialization.json.Json
 data class Way(val app: String, val version: Long, val said: String, val steps: List<String>, val then: String? = null) {
     /** It only names something to play, so it is good for every sentence that asks for that. */
     val plays: Boolean get() = steps.singleOrNull()?.startsWith("play ") == true
-
-    /** The form of the sentence for a person to read, with [label] for the app's name. */
-    fun shown(label: String): String = said.replace(Regex("\\{#?\\d\\}"), "\u2026").replace(WayWords.APP, label).replaceFirstChar { it.uppercase() }
 }
 
 /** What a sentence means by a [way] that is known: the app by its name, and the steps to take. */
@@ -26,7 +23,7 @@ class KnownWay(val way: Way, val label: String, val steps: List<String>, val the
 
 /**
  * The ways through apps that worked, so that the next time needs no model. They stay on this phone and go to no service, and hold nothing the person
- * said. One belongs to a version of an app: another version can look different. The person can see and forget them under Memory.
+ * said. One belongs to a version of an app: another version can look different. "Forget everything" under Memory deletes them, too.
  *
  * Kept as preferences are, in a file of its own. It is read once. Methods that write can throw where that isn't possible.
  */
@@ -71,10 +68,6 @@ class WayBook(private val store: PreferenceStore = InMemoryPreferenceStore(), pr
 
     @Synchronized
     fun forget(way: Way) = save(all().filterNot { it.first == way })
-
-    /** Every way through [app]. */
-    @Synchronized
-    fun forgetApp(app: String) = all().let { ways -> save(ways.filterNot { it.first.app == app }, silent - app) }
 
     @Synchronized
     fun isSilent(app: String, version: Long): Boolean = all().let { silent[app] == version }

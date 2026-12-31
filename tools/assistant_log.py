@@ -174,11 +174,6 @@ class Timeline:
                 self.missing[name.replace("_", " ")] = "off"
             else:
                 self.missing.pop(name.replace("_", " "), None)
-        for name in ("assisted_control", "media_access"):
-            if s.get(name) is False:
-                self.missing[name.replace("_", " ")] = "off"
-            else:
-                self.missing.pop(name.replace("_", " "), None)
 
     def on_settings(self, e):
         self.setup(e)

@@ -68,7 +68,7 @@ class LiveBenchConfig private constructor(
 
     /** Streamed, as the app does unless the person turns it off. */
     fun provider(http: HttpPort): ModelProvider =
-        ChatCompletionsProvider(http, ChatCompletionsConfig(endpoint, model, { key }, streaming = true))
+        ChatCompletionsProvider(http, ChatCompletionsConfig(endpoint, model, { key }))
 
     fun withoutKey(text: String): String = text.replace(key, "[key]")
 

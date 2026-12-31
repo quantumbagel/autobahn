@@ -16,6 +16,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import java.net.URI
 
@@ -55,8 +56,8 @@ private fun service(settings: AssistantSettings): String? {
 }
 
 /**
- * Everything about what goes where: a switch per kind of private data that some tool can bring in (on: results go to the provider), who else
- * gets something, and what is kept on this phone, with the recordings.
+ * A switch per kind of private data that some tool can bring in (on: results go to the provider), and the recordings. Who else gets something,
+ * and what is kept, is told once for all of Autobahn, on the app's own page.
  */
 @Composable
 internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
@@ -73,14 +74,7 @@ internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
         SwitchRow(stringResource(title), stringResource(detail), kind !in s.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
     }
     Note(stringResource(R.string.assistant_sharing_off))
-    Facts(
-        R.string.assistant_ui_privacy_provider, R.string.assistant_task_context, R.string.assistant_sharing_words, R.string.assistant_sharing_codes,
-        R.string.assistant_privacy_places, R.string.assistant_privacy_control, R.string.assistant_sharing_cut, R.string.assistant_privacy_off, R.string.assistant_model_cost,
-    )
-
-    Section(stringResource(R.string.assistant_ui_privacy_others))
-    Facts(R.string.assistant_ui_privacy_hears, R.string.assistant_android_explained)
-    Facts(R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media)
+    Note(stringResource(R.string.assistant_sharing_always))
 
     Section(stringResource(R.string.assistant_ui_privacy_phone))
     val place = remember { BringIntoViewRequester() }
@@ -93,12 +87,10 @@ internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
     Box(Modifier.bringIntoViewRequester(place)) {
         Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
     }
-    Facts(R.string.assistant_ui_privacy_kept, R.string.assistant_privacy_never)
+    NavRow(stringResource(R.string.assistant_privacy_all), stringResource(R.string.assistant_privacy_all_detail)) {
+        onIntent(SettingsIntent.SetUp(OwnPage.PRIVACY))
+    }
 }
-
-/** Sentences for who wants to know more. */
-@Composable
-private fun Facts(title: Int, vararg facts: Int) = Disclosure(stringResource(title)) { facts.forEach { Note(stringResource(it)) } }
 
 /** Nobody can see from a key which tier it is on, so it is said wherever Google gets something. */
 @Composable

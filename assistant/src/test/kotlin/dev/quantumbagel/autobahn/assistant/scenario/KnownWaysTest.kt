@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.assistant.scenario
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
-import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
@@ -164,8 +163,6 @@ class KnownWaysTest {
         r.apps.versions = emptyMap()
         r.ask("play Low Tide in Reelhouse")
         assertEquals("Low Tide" to before + 2, r.plays() to asked)
-        book.forgetApp("com.example.reelhouse")
-        assertEquals(emptyList<Preference>(), store.load())
     }
 
     @Test

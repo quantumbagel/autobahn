@@ -52,7 +52,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.ResolvedComponent
 import dev.quantumbagel.autobahn.assistant.android.ports.PollingOutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTester
-import dev.quantumbagel.autobahn.assistant.android.provider.checkToolCalling
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
@@ -86,7 +85,6 @@ import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
-import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.AppControlPort
 import dev.quantumbagel.autobahn.assistant.port.AppKind
@@ -315,7 +313,7 @@ interface AssistantPlatform {
 
     fun mediaGateway(): MediaBrowserGateway
 
-    /** Notification-access media sessions; only consulted when the person opted in. */
+    /** The media sessions that Android's notification access lets Autobahn see. */
     fun activeSessions(): ActiveSessions
 
     /** The phone certainly has no network that carries anything now. In doubt it has one. */
@@ -436,7 +434,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         scope = this.scope,
         tester = ::testConnection,
         checkSearch = ::checkSearch,
-        checkTools = { checkToolCalling(chatProvider()) },
         apps = { catalog()?.capabilities().orEmpty() },
         permissions = { permissions },
         voices = { if (live != null) platform.voices() else emptyList() },
@@ -448,7 +445,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         onChanged = ::apply,
         people = people,
         ways = ways,
-        metrics = ::metrics,
         privateData = BuiltInTools.PRIVATE_DATA,
         moreNeeds = deps.needs,
         recordings = recordings,
@@ -527,10 +523,10 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     /** What the settings are, without a key and without a word that somebody typed there. */
     private fun told(s: AssistantSettings) = mapOf(
         "enabled" to s.enabled, "service" to host(s.provider.endpoint), "model" to s.provider.model, "effort" to reasoningEffort(s.provider.model),
-        "streaming" to s.provider.streaming, "answers" to s.provider.verbosity, "voice" to s.provider.voice, "speech_language" to s.speechLanguage,
+        "voice" to s.provider.voice, "speech_language" to s.speechLanguage,
         "web_search" to s.webMode, "places_search" to s.placesMode, "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
-        "stays_on_phone" to s.onPhone, "media_access" to s.mediaAccessOptIn, "assisted_control" to s.assistedControlOptIn, "talk_sounds" to s.sounds,
-        "listens_after_questions" to s.listenAfterQuestions, "apps" to s.grants, "apps_taken_back" to s.withdrawn,
+        "stays_on_phone" to s.onPhone, "talk_sounds" to s.sounds,
+        "apps" to s.grants, "apps_taken_back" to s.withdrawn,
     )
 
     private fun host(address: String) = runCatching { java.net.URI(address.trim()).host }.getOrNull()
@@ -577,8 +573,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         val action = (intent as? ModelPageAction)?.action ?: intent
         // Previous requests and replies may quote a preference, screen text or what stays on the phone now. Drop the conversation
         // before the change so an in-flight response cannot put it back on the next provider request.
-        if (action is SettingsIntent.EditMemory || action is SettingsIntent.ForgetMemory ||
-            action == SettingsIntent.ForgetAllMemory ||
+        if (action is SettingsIntent.ForgetMemory || action == SettingsIntent.ForgetAllMemory ||
             (action is SettingsIntent.SetGrant && !action.on && action.grant == Grant.SHARE_SCREEN) ||
             (action is SettingsIntent.SetSharing && !action.on)
         ) live?.talk?.onIntent(TalkIntent.End)
@@ -650,8 +645,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     /** An app was installed, updated or removed: the next question about apps is answered from a new list. */
     fun onPackagesChanged() = confined { catalogRef?.refresh() }
 
-    fun metrics(): MetricsSnapshot? = live?.session?.metrics?.snapshot()
-
     /** Home has opened its editor: if the assistant is on, the session can be built now. */
     fun onEditorReady() = confined { apply(store.state.value) }
 
@@ -679,14 +672,13 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         val taskChanged = s.provider.endpoint != old.provider.endpoint || s.provider.model != old.provider.model
         // Do not carry chat history or a pending action to a newly selected endpoint.
         if (taskChanged) live?.talk?.onIntent(TalkIntent.End)
-        else if (s.provider.streaming != old.provider.streaming) live?.talk?.onIntent(TalkIntent.Stop)
         if (!s.enabled) {
             stopLive()
             return
         }
         val l = live ?: startLive() ?: return
         l.session.localFirst = true
-        l.session.settings = s.provider.reply
+        l.session.voice = s.provider.voice
         l.talk.refresh()
     }
 
@@ -783,13 +775,12 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         )
         val media = AndroidMediaCatalog(
             platform.mediaGateway(),
-            sessions = OptInSessions({ store.state.value.mediaAccessOptIn }, platform::activeSessions),
+            sessions = platform.activeSessions(),
             clock = deps.clock,
         )
         var sessionRef: AssistantSession? = null
         val control = AssistedAppControl(
             host = platform::accessibility,
-            optedIn = { store.state.value.assistedControlOptIn },
             grants = perms,
             paneApp = { pane -> current().shownApp(pane) },
             clock = deps.clock,
@@ -873,7 +864,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         }
         sessionRef = session
         session.mic?.captureAllowed = deps.captureAllowed
-        session.mic?.listensAfterQuestions = { store.state.value.listenAfterQuestions }
         if (policyMuted) session.mic?.setPolicyMuted(true)
         audio.events = { e -> session.mic?.onAudio(e) }
         talk = TalkController(
@@ -940,24 +930,4 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         permissions = null
         talkFlow.value = off.value.copy(notice = null)
     }
-}
-
-/** Notification-access sessions only after the person opted in in Autobahn (and Android granted it). */
-internal class OptInSessions(private val optedIn: () -> Boolean, private val sessions: () -> ActiveSessions) :
-    ActiveSessions {
-    override fun accessGranted(): Boolean = optedIn() && sessions().accessGranted()
-
-    override fun playback(packageName: String) = if (accessGranted()) sessions().playback(packageName) else null
-
-    override fun control(
-        packageName: String,
-        action: dev.quantumbagel.autobahn.assistant.port.MediaAction,
-        itemId: String?
-    ) =
-        if (accessGranted()) sessions().control(packageName, action, itemId) else null
-
-    override fun playsFromSearch(packageName: String) = accessGranted() && sessions().playsFromSearch(packageName)
-
-    override fun playFromSearch(packageName: String, query: String) =
-        if (accessGranted()) sessions().playFromSearch(packageName, query) else null
 }

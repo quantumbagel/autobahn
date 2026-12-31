@@ -65,7 +65,6 @@ class ProviderLoopbackTest {
     private class Live(val server: LoopbackServer, val rig: AssistantRig, val scope: CoroutineScope)
 
     private fun loopback(
-        streaming: Boolean = false,
         limits: SessionLimits = SessionLimits(providerTimeoutMs = 8_000, turnTimeoutMs = 15_000),
         http: HttpLimits = HttpLimits(connectTimeoutMs = 2_000, readTimeoutMs = 5_000),
         key: CredentialVault = vault(TEST_KEY),
@@ -77,7 +76,7 @@ class ProviderLoopbackTest {
         LoopbackServer().use { server ->
             val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[kotlinx.coroutines.Job]))
             try {
-                val provider = VaultChatProvider(UrlConnectionHttpPort(http), { ProviderTarget(endpoint(server), model, streaming) }, key)
+                val provider = VaultChatProvider(UrlConnectionHttpPort(http), { ProviderTarget(endpoint(server), model) }, key)
                 val rig = AssistantRig(
                     now = System::currentTimeMillis, scope = scope, provider = provider, limits = limits,
                     initialScreen = { Screens.row(screen, it) },
@@ -96,7 +95,7 @@ class ProviderLoopbackTest {
 
     // 1
     @Test
-    fun nonStreamedTextReplyReachesTheTurnWithTheKeyToolsAndContext() = loopback {
+    fun aTextReplyReachesTheTurnWithTheKeyToolsAndContext() = loopback {
         server.enqueue(Full(200, text("Hello from the loopback model.")))
         val out = ask("hello")
         assertEquals(TurnStatus.COMPLETED, out.status)
@@ -106,7 +105,7 @@ class ProviderLoopbackTest {
         assertEquals("/v1/chat/completions", r.path)
         assertEquals("Bearer $TEST_KEY", r.headers["authorization"])
         assertEquals("test-model", r.json["model"]!!.jsonPrimitive.content)
-        assertEquals(JsonPrimitive(false), r.json["stream"])
+        assertEquals(JsonPrimitive(true), r.json["stream"])
         assertEquals(JsonPrimitive("auto"), r.json["tool_choice"])
         assertNull("some servers refuse a field they don't know", r.json["reasoning_effort"])
         val tools = (r.json["tools"] as JsonArray).map { ((it as JsonObject)["function"] as JsonObject)["name"]!!.jsonPrimitive.content }
@@ -138,7 +137,7 @@ class ProviderLoopbackTest {
 
     // 3
     @Test
-    fun streamedTextArrivesWhileTheStreamIsStillOpen() = loopback(streaming = true) {
+    fun streamedTextArrivesWhileTheStreamIsStillOpen() = loopback {
         val firstSeen = CountDownLatch(1)
         rig.session.addReplyTextListener { firstSeen.countDown() }
         server.enqueue(Stream(listOf(Part(delta("Checking ")), Part(delta("the map.") + finish("stop") + DONE, after = firstSeen))))
@@ -149,7 +148,7 @@ class ProviderLoopbackTest {
 
     // 4
     @Test
-    fun utf8SplitAcrossWritesArrivesExactly() = loopback(streaming = true) {
+    fun utf8SplitAcrossWritesArrivesExactly() = loopback {
         val bytes = (delta("Grüße 🚗") + finish("stop")).toByteArray(Charsets.UTF_8)
         val u = bytes.indexOfFirst { it == 0xC3.toByte() } + 1 // inside ü
         val car = bytes.indexOfFirst { it == 0xF0.toByte() } + 2 // inside the four bytes of 🚗
@@ -159,7 +158,7 @@ class ProviderLoopbackTest {
 
     // 5
     @Test
-    fun commentsEventLinesAndCrlfAreIgnored() = loopback(streaming = true) {
+    fun commentsEventLinesAndCrlfAreIgnored() = loopback {
         val body = ": ping\r\nevent: completion\r\n" + delta("A").replace("\n", "\r\n") + ": keep-alive\r\n\r\n" +
             finish("stop").replace("\n", "\r\n") + DONE.replace("\n", "\r\n")
         server.enqueue(Stream(listOf(Part(body))))
@@ -168,7 +167,7 @@ class ProviderLoopbackTest {
 
     // 6
     @Test
-    fun streamedToolCallFragmentsWrittenSevenBytesAtATimeAssembleAndRunOnce() = loopback(streaming = true, screen = listOf("tile:clock")) {
+    fun streamedToolCallFragmentsWrittenSevenBytesAtATimeAssembleAndRunOnce() = loopback(screen = listOf("tile:clock")) {
         val stream = sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_s1","type":"function","function":{"name":"window_place","arguments":""}}]}}]}""") +
             sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"app\":\"tile:"}}]}}]}""") +
             sse("""{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"trip\",\"beside\":\"p1\"}"}}]}}]}""") +
@@ -185,7 +184,7 @@ class ProviderLoopbackTest {
 
     // 7
     @Test
-    fun aStreamCutWithoutAnyTerminatorFailsAndRunsNoToolButAFinishWithoutDoneSucceeds() = loopback(streaming = true, screen = listOf("tile:clock")) {
+    fun aStreamCutWithoutAnyTerminatorFailsAndRunsNoToolButAFinishWithoutDoneSucceeds() = loopback(screen = listOf("tile:clock")) {
         val before = rig.editor.live.revision
         server.enqueue(
             Stream(
@@ -204,7 +203,7 @@ class ProviderLoopbackTest {
 
     // 8
     @Test
-    fun aMidStreamErrorObjectFailsWithItsKind() = loopback(streaming = true) {
+    fun aMidStreamErrorObjectFailsWithItsKind() = loopback {
         server.enqueue(Stream(listOf(Part(delta("Wor") + sse("""{"error":{"type":"server_error","message":"overloaded"}}"""))), end = LoopbackServer.End.CUT))
         val out = ask("work")
         assertEquals(TurnStatus.PROVIDER_FAILED, out.status)
@@ -237,7 +236,7 @@ class ProviderLoopbackTest {
 
     // 10
     @Test
-    fun stopDuringAStreamClosesTheSocketAndNothingArrivesAfterIt() = loopback(streaming = true) {
+    fun stopDuringAStreamClosesTheSocketAndNothingArrivesAfterIt() = loopback {
         val firstSeen = CountDownLatch(1)
         val texts = ArrayList<String>()
         rig.session.addReplyTextListener { texts += it; firstSeen.countDown() }
@@ -321,9 +320,9 @@ class ProviderLoopbackTest {
     fun theConnectionTesterAgainstLoopback() = runBlocking {
         LoopbackServer().use { server ->
             val tester = ConnectionTester(UrlConnectionHttpPort(HttpLimits(connectTimeoutMs = 2_000, readTimeoutMs = 300)))
-            val target = ProviderTarget(server.url(), "test-model", streaming = false)
+            val target = ProviderTarget(server.url(), "test-model")
             server.enqueue(
-                Full(200, text("pong")), Full(401, "{}"), Full(404, "{}"), Full(200, "{}"),
+                Full(200, text("pong")), Full(401, "{}"), Full(404, "{}"), Full(200, """{"choices":[{"message":{"content":"in one piece"}}]}"""),
                 Full(400, """{"error":{"message":"tools are not supported by this model","param":"tools"}}"""),
                 Full(400, """{"error":{"message":"Unsupported value","param":"reasoning_effort"}}"""),
                 Full(404, """{"error":{"message":"No endpoints found that support tool use.","code":404}}"""), Silent,
@@ -349,7 +348,7 @@ class ProviderLoopbackTest {
         loopback(model = dated) {
             server.enqueue(Full(200, text("pong")), Full(200, text("Hello.")))
             val tester = ConnectionTester(UrlConnectionHttpPort())
-            assertEquals(ConnectionTestResult.Ok, tester.test(ProviderTarget(server.url(), dated, streaming = false), vault(TEST_KEY)))
+            assertEquals(ConnectionTestResult.Ok, tester.test(ProviderTarget(server.url(), dated), vault(TEST_KEY)))
             assertEquals(TurnStatus.COMPLETED, ask("hello").status)
             assertEquals(List(2) { JsonPrimitive("none") }, server.requests.map { it.json["reasoning_effort"] })
         }

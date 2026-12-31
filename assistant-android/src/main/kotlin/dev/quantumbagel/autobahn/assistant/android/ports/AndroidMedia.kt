@@ -164,12 +164,12 @@ private object MediaSessionCompatFlags {
 
 /**
  * This listener only lists media sessions and never reads a notification, for someone who wants nothing else. Declared
- * disabled until [MediaAccess.setOptIn].
+ * disabled until [MediaAccess.offer].
  */
 class MediaAccessListenerService : NotificationListenerService()
 
 /**
- * The consent for media sessions: Autobahn's own opt-in, then Android's notification access. Android asks for that access
+ * Media sessions, for which Android's notification access is the consent. Android asks for that access
  * once per listener, but one is enough to list sessions: with another listener of this app allowed already (the host's,
  * for notifications on the dashboard) nobody is asked again.
  */
@@ -188,27 +188,17 @@ class MediaAccess(private val context: Context) : ActiveSessions {
         null
     }
 
-    /** Android's part is done, whether or not Autobahn's own switch is on. */
-    fun allowedInAndroid(): Boolean = listener() != null
+    /** Has Android list this listener among those that can be allowed. Nothing runs before the person allows it there. */
+    fun offer() = context.packageManager.setComponentEnabledSetting(
+        component, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+    )
 
-    fun componentEnabled(): Boolean =
-        context.packageManager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-
-    /** Turns the listener component on or off. Off also makes Android drop the access. */
-    fun setOptIn(on: Boolean) {
-        context.packageManager.setComponentEnabledSetting(
-            component,
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-    }
-
-    override fun accessGranted(): Boolean = componentEnabled() && allowedInAndroid()
+    override fun accessGranted(): Boolean = listener() != null
 
     private fun controller(packageName: String): MediaController? = controllers(packageName).firstOrNull()
 
     private fun controllers(packageName: String): List<MediaController> {
-        val listener = (if (componentEnabled()) listener() else null) ?: return emptyList()
+        val listener = listener() ?: return emptyList()
         val manager = context.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
         return try {
             manager.getActiveSessions(listener).filter { it.packageName == packageName }

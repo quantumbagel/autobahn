@@ -8,6 +8,8 @@ import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.SpokenSentence
 import dev.quantumbagel.autobahn.assistant.android.control.A11yNode
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
+import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlService
+import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
@@ -90,11 +92,12 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
             given["search"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, if (it.isEmpty()) SearchMode.OFF else SearchMode.CUSTOM) },
             given["tavily"]?.let { SettingsIntent.SetCredential(CredentialField.TAVILY_KEY, it) },
             given["tavily"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, SearchMode.DIRECT) },
-            SettingsIntent.SetMediaAccess(true),
-            SettingsIntent.SetAssistedControl(true),
             SettingsIntent.SetEnabled(true),
         )
         intents.forEach(app.assistant.runtime::onSettingsIntent)
+        // The computer allows both in Android, which it can do only for what Android lists.
+        MediaAccess(context).offer()
+        AssistedControlService.offer(context)
         return true
     }
 

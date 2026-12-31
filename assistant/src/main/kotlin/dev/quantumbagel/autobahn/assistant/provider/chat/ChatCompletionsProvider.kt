@@ -42,11 +42,9 @@ class ChatCompletionsConfig(
     val model: String,
     /** Invoked for each request; what it returns is used once and not stored. */
     private val keySource: () -> String,
-    val streaming: Boolean = false,
 ) {
     /** The older form: the key as a string the config holds. */
-    constructor(endpoint: String, model: String, apiKey: String, streaming: Boolean = false) :
-            this(endpoint, model, { apiKey }, streaming) {
+    constructor(endpoint: String, model: String, apiKey: String) : this(endpoint, model, { apiKey }) {
         require(apiKey.isNotBlank()) { "an API key is required" }
     }
 
@@ -72,7 +70,7 @@ class ChatCompletionsConfig(
     val apiKey: String get() = key() ?: throw IllegalStateException("no API key is available")
 
     override fun toString(): String =
-        "ChatCompletionsConfig(endpoint=$endpoint, model=$model, apiKey=<redacted>, streaming=$streaming)"
+        "ChatCompletionsConfig(endpoint=$endpoint, model=$model, apiKey=<redacted>)"
 
     private companion object {
         // http only to this device: localhost, 127.0.0.1 and the IPv6 loopback [::1], each with an optional port.
@@ -82,10 +80,9 @@ class ChatCompletionsConfig(
 
 /**
  * A provider for hosted "chat completions" style APIs with function tool calling: a POST of `model`, `messages`
- * (`system`, `user`, `assistant` with `tool_calls`, `tool` with `tool_call_id`) and `tools` (`type: function`), and a
- * response whose `choices[0].message` holds `content` and `tool_calls` (`function.name`, `function.arguments` as a
- * JSON string), or with `stream: true` server-sent `data:` events of `choices[0].delta` fragments ending in a
- * `finish_reason` and/or `data: [DONE]` (see [stream]).
+ * (`system`, `user`, `assistant` with `tool_calls`, `tool` with `tool_call_id`) and `tools` (`type: function`), with
+ * `stream: true`. The response is server-sent `data:` events of `choices[0].delta` fragments (`content`, and `tool_calls` with
+ * `function.name` and `function.arguments` as a JSON string) ending in a `finish_reason` and/or `data: [DONE]` (see [stream]).
  *
  * Synthetic protocol fixtures live in `src/test/resources/provider/`. The tablet's multi-step check covered Gemini;
  * other providers still need live interoperability checks.
@@ -112,7 +109,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
                 mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"),
                 AssistantJson.encodeToString(JsonElement.serializer(), body(request, pictures)),
             )
-            if (config.streaming) stream(http, sink) else single(http, sink)
+            stream(http, sink)
         }
         try {
             if (!takesPictures || pictures(request.messages).isEmpty()) return send(false, sink)
@@ -215,7 +212,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         val body = linkedMapOf<String, JsonElement>(
             "model" to JsonPrimitive(config.model),
             "messages" to JsonArray(messages),
-            "stream" to JsonPrimitive(config.streaming),
+            "stream" to JsonPrimitive(true),
         )
         reasoningEffort(config.model)?.let { body["reasoning_effort"] = JsonPrimitive(it) }
         if (tools.isNotEmpty()) {
@@ -243,29 +240,6 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         return ToolCallSignature(value, config.endpoint, config.model)
     }
 
-    private suspend fun single(request: HttpRequest, sink: ModelSink) {
-        val response = http.post(request)
-        if (response.status !in 200..299) return sink.emit(statusFailure(response.status))
-        val root = parse(response.body)
-            ?: return sink.emit(ModelEvent.Failure(FailureKind.MALFORMED_RESPONSE, "not a JSON object"))
-        report(usage(root), sink)
-        root["error"]?.takeIf { it !is JsonNull }
-            ?.let { return sink.emit(ModelEvent.Failure(errorKind(it), errorType(it))) }
-        val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
-        val message = choice?.get("message") as? JsonObject
-            ?: return sink.emit(ModelEvent.Failure(FailureKind.MALFORMED_RESPONSE, "no choices[0].message"))
-        message.str("content")?.takeIf { it.isNotEmpty() }?.let { sink.emit(ModelEvent.TextDelta(it)) }
-        // A reply cut off or filtered keeps its text, but none of its tool calls runs: they may be incomplete.
-        partialEnd(choice.str("finish_reason"))?.let { return sink.emit(it) }
-        for (call in message["tool_calls"] as? JsonArray ?: JsonArray(emptyList())) {
-            val c = call as? JsonObject ?: continue
-            val f = c["function"] as? JsonObject ?: continue
-            // A missing or blank id stays blank: the session gives such calls ids of their own (F-14).
-            sink.emit(ModelEvent.ToolCall(c.str("id").orEmpty(), f.str("name") ?: "", f.str("arguments") ?: "", signature(c)))
-        }
-        sink.emit(ModelEvent.EndOfTurn)
-    }
-
     private class Partial(var id: String? = null, var name: String = "", val arguments: StringBuilder = StringBuilder()) {
         var signature: ToolCallSignature? = null
     }
@@ -279,6 +253,10 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         var finish: String? = null
         var done = false
         var failure: ModelEvent.Failure? = null
+
+        /** Something of an event stream came, and lines that are no data: an error page, or an answer in one piece. */
+        var any = false
+        var foreign = false
 
         /** The latest value of each count: servers repeat `usage` or send running totals, so chunks are never added up. */
         var usage: ModelUsage? = null
@@ -300,7 +278,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
      * How the stream ends decides the outcome, never luck: a `finish_reason` (`stop`, `tool_calls`) or `[DONE]` ends the
      * turn (the other may be missing); `length` and `content_filter` keep the text already shown and run no tool call; an
      * `error` object ends the stream at once with its kind; a stream that ends with neither is a network failure and runs
-     * nothing.
+     * nothing. So does a body that is no event stream at all, as malformed.
      */
     private suspend fun stream(request: HttpRequest, sink: ModelSink) {
         val s = Stream()
@@ -317,9 +295,10 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
                     if (s.hasData) s.data.append('\n')
                     s.data.append(value)
                     s.hasData = true
+                    s.any = true
                 }
 
-                else -> Unit
+                else -> s.foreign = true
                 }
             }
         } catch (e: java.io.IOException) {
@@ -343,6 +322,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
                 sink.emit(ModelEvent.EndOfTurn)
             }
 
+            s.foreign && !s.any -> sink.emit(ModelEvent.Failure(FailureKind.MALFORMED_RESPONSE, "not an event stream"))
             else -> sink.emit(ModelEvent.Failure(FailureKind.NETWORK, "the stream ended before the reply was complete"))
         }
     }

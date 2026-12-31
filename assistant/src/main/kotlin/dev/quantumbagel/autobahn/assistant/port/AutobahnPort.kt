@@ -12,7 +12,6 @@ enum class OwnSetting(val says: String, vararg val values: String) {
     ICON_SIZE("the icon size", "small", "standard", "large", "largest"),
     UNITS("the units", "automatic", "miles", "kilometers", "us", "uk"),
     KEEP_SCREEN_ON("when the phone's screen stays on", "off", "while_charging", "always"),
-    ANSWER_LENGTH("how long my answers are", "brief", "normal", "detailed"),
 }
 
 /**
@@ -36,8 +35,8 @@ enum class OwnPage(val where: String, val also: String? = null) {
     WHEN_TO_ASK("Settings, Assistant, When to ask"),
     PRIVATE_DATA("Settings, Assistant, Privacy", "the assistant's privacy, what the provider gets"),
     RECORDINGS("Settings, Assistant, Privacy, Record what happens", "record what happens, recordings of the assistant"),
-    APP_PERMISSIONS("Settings, Assistant, Apps", "the assistant's apps, assisted control, media access"),
-    READY_FOR_THE_CAR("Settings, Assistant, Ready for the car"),
+    APP_PERMISSIONS("Settings, Assistant, Apps", "the assistant's apps"),
+    READY_FOR_THE_CAR("Settings, Assistant, Ready for the car", "assisted control, using apps for you, media access"),
     SEARCH("Settings, Assistant, Search"),
     WHAT_CAN_I_SAY("Settings, Assistant, What can I say?"),
 }

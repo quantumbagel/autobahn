@@ -98,7 +98,7 @@ class S27_LiveWindowTasksTest {
         val probeOnly = AssistedControlHub.host == null && Args.flag("probeRunner")
         report("probeRunner", probeOnly)
         val real = AssistedAppControl(
-            host = { if (probeOnly) ProbeWindowHost else AssistedControlHub.host }, optedIn = { runtime.settings.value.settings.assistedControlOptIn },
+            host = { if (probeOnly) ProbeWindowHost else AssistedControlHub.host },
             grants = grants, clock = c.clock, hosting = hosting,
             paneApp = { id -> (editor.live.layout.content(id) as? PaneContent.App)?.takeIf { it.packageName == PROBE } },
         )
@@ -197,7 +197,6 @@ class S27_LiveWindowTasksTest {
                 hosting.on() && runtime.session != null && Device.home.ready && Device.home.document != null
             }
             check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
-            check(runtime.settings.value.settings.assistedControlOptIn)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
             val original = onEditor { editor.live }
             val named = onEditor { editor.namedScreenLayouts }

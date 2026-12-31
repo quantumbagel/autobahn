@@ -76,7 +76,6 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SharedPreferencesStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
-import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.ContactsPort
@@ -304,24 +303,9 @@ class AndroidAssistantPlatform(
     override fun watchAccessibility(packages: Set<String>) = AssistedControlHub.watch(packages)
 
     private class Access(private val context: Context) : SpecialAccessControls {
-        private val media = MediaAccess(context)
-        private val service = ComponentName(context, AssistedControlService::class.java)
+        override fun mediaAccess(): Boolean = MediaAccess(context).accessGranted()
 
-        override fun mediaAccess(): SpecialAccessState {
-            val enabled = media.componentEnabled()
-            return SpecialAccessState(enabled, enabled, media.accessGranted())
-        }
-
-        override fun setMediaAccessComponent(on: Boolean) = media.setOptIn(on)
-
-        override fun assistedControl(): SpecialAccessState {
-            val enabled =
-                context.packageManager.getComponentEnabledSetting(service) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            val state = ServiceLink.of(context).state()
-            return SpecialAccessState(enabled, enabled, state != ServiceState.OFF, stuck = state == ServiceState.STUCK)
-        }
-
-        override fun setAssistedControlComponent(on: Boolean) = AssistedControlService.setComponentEnabled(context, on)
+        override fun assistedControl(): ServiceState = ServiceLink.of(context).state()
 
         override fun permitted(permission: String): Boolean =
             context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -359,6 +343,7 @@ class AndroidAssistantPlatform(
         }
 
         override fun notificationAccess() {
+            MediaAccess(context).offer()
             val component = ComponentName(
                 context,
                 dev.quantumbagel.autobahn.assistant.android.ports.MediaAccessListenerService::class.java
@@ -373,7 +358,10 @@ class AndroidAssistantPlatform(
             }
         }
 
-        override fun accessibility() = start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        override fun accessibility() {
+            AssistedControlService.offer(context)
+            start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
 
         override fun appInfo() = start(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),

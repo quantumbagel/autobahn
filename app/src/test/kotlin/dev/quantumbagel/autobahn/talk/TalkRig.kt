@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.SpeechOutput
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
@@ -55,7 +56,6 @@ import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStor
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
-import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.day.Day
@@ -409,10 +409,8 @@ class TalkRig(
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
         override fun wayStore(): PreferenceStore = ways
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
-            override fun mediaAccess() = SpecialAccessState()
-            override fun setMediaAccessComponent(on: Boolean) = Unit
-            override fun assistedControl() = SpecialAccessState()
-            override fun setAssistedControlComponent(on: Boolean) = Unit
+            override fun mediaAccess() = false
+            override fun assistedControl() = ServiceState.OFF
             override fun restrictedSettingsLikely() = false
         }
 

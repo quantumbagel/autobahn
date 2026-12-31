@@ -157,8 +157,11 @@ simulation or parked.
   in Talk on the phone until the first request, and on the Voice page at any time.
 - **Talk is on the phone's edge before the assistant is set up,** because nobody would look in the settings for something they don't know of. It listens to nothing then.
   Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.
-- **Each thing has one place in the assistant's settings:** what Android allows on **Ready for the car**, what goes where on **Privacy**, what the assistant may do in which app
+- **Each thing has one place in the assistant's settings:** what Android allows on **Ready for the car**, what goes to the provider on **Privacy**, what the assistant may do in which app
   on **Apps**.
+- **Android's permission is the only switch for using apps and for what plays,** decided 2026-12-31. A second one of Autobahn's asked the same thing twice. Android lists the two services only after a press on their card,
+  and each app keeps its own permission.
+- **No settings for how it answers,** decided 2026-12-31: a few sentences, shown and spoken as they come. Who wants it shorter tells it to remember that.
 - **The tools say what can be said.** The page "What can I say?", Talk's examples and the answer to "What can you do?" come from the tools themselves, because a list kept beside
   them would be wrong with the next tool. An example is sent as soon as it's pressed, so none has a made-up name in it or loses anything.
 - **What happens can be recorded, by a switch that is off.** A recording holds everything that explains a turn, also what stays from the provider, on this phone only and bounded.
@@ -178,7 +181,7 @@ simulation or parked.
 - **The microphone opens on a press of Talk, and once by itself for the answer to the assistant's own question,** because each "Which one?" meant finding the button again. The question belongs
   to something the person has just asked by voice, was heard to its end, and Talk is open on a display that is on screen. It closes after 8 s without a word. After four replies in a row that ask
   something, it waits for a press, so that a radio can't keep a conversation going. Never for a question that came from a message or a page, a scheduled call or an announcement, and never after a
-  restart, a reconnect or Stop. It can be turned off.
+  restart, a reconnect or Stop.
 - One microphone owner at a time. Never silently open capture. Stop cancels work; End also clears transient context. No background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
 
@@ -186,7 +189,8 @@ simulation or parked.
 
 - **It asks only about what does harm, and the person can change that.** Decided 2026-12-30. Dangerous is what loses or gives away something for good: sending, calling, deleting, replacing, forgetting, and
   using an app nobody named, which shares its screen. So are calendar changes, because people want to hear of those first, and closing the car display, because the way back takes the phone or its cable.
-  The rest happens, is told, and can be taken back where that is possible. A new kind asks until it is sorted into one side. Turning a question off removes the question, not a check, a permission
+  The rest happens, is told, and can be taken back where that is possible. A new kind asks until it is sorted into one side. The person chooses among eleven topics, 2026-12-31. A topic can hold both sides, and by default only its dangerous
+  part asks. Turning a question off removes the question, not a check, a permission
   or the report.
 - **What always asks:** spending money, and sending or calling when the text or the recipient didn't come from the person's own words. Leave passwords, payments and permission dialogs to the person.
 - **A stranger's text brings the question back.** Once the model has read a web page or a message, a route, music, an automation, something to remember or closing everything asks, unless the person's own words
@@ -228,7 +232,8 @@ simulation or parked.
   are invited to always asks.
 - **The model plans the way through an app, and code goes it.** A request costs one to two seconds, so one for every tap can't be quick. Code judges each real control right before it is pressed, so a list is no way round a question.
 - **What offers no click is pressed by touch,** only in Autobahn's own windows and by the way a finger's touch takes. Apps made for televisions name their buttons and say of none that it can be pressed.
-- **A way through an app that worked is kept without asking, and holds no word of the person's.** Only words from a list in the code can be written down. It is never used for a kind of step that can ask.
+- **A way through an app that worked is kept without asking, and holds no word of the person's.** Only words from a list in the code can be written down. It is never used for a kind of step that can ask. There is no list of them:
+  the Memory page says that they are kept, and **Forget everything** deletes them.
 - **The companion may hand an app words to search for, and builds that request itself,** so it is no way to start other things. Left out: links to a site's results, and Android's "play from a search", where the app starts whatever
   it finds before anybody can check it.
 - **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was told to is reported as that.

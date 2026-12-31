@@ -179,7 +179,7 @@ class CredentialVaultTest {
     }
 
     @Test
-    fun `exported settings and stored preferences hold no key`() {
+    fun `stored preferences hold no key`() {
         val kv = InMemoryKeyValueStore()
         val store = AssistantSettingsStore(kv)
         store.update {
@@ -194,12 +194,6 @@ class CredentialVaultTest {
         }
         store.setGrant("org.example.music", Grant.CONTROL, true)
         vault.set(TEST_KEY)
-        val exported = store.export().toString()
-        assertFalse(exported.contains(TEST_KEY))
-        assertFalse("queries may carry tokens", exported.contains("token=abc"))
-        assertFalse(exported.contains("api-version"))
-        assertTrue(exported.contains("\"secrets_included\":false"))
-        assertTrue(exported.contains("https://llm.example.test/v1/chat/completions"))
         assertFalse(kv.dump().contains(TEST_KEY))
 
         val reloaded = AssistantSettingsStore(kv).state.value
@@ -209,17 +203,15 @@ class CredentialVaultTest {
     }
 
     @Test
-    fun `when to ask is kept on this phone only and asks where it can't be read`() {
+    fun `when to ask is kept and asks where it can't be read`() {
         val kv = InMemoryKeyValueStore()
         val store = AssistantSettingsStore(kv)
         assertEquals("the rule, for who never chose", AskingPreset.WHAT_MATTERS, store.state.value.asking.preset)
-        val before = store.export().toString()
         store.update { it.copy(asking = it.asking.with(AskingPreset.EVERYTHING)) }
         assertEquals(AskingPreset.EVERYTHING, AssistantSettingsStore(kv).state.value.asking.preset)
         store.update { it.copy(asking = it.asking.with(AskingPreset.NEVER)) }
         store.setGrant("org.example.music", Grant.CONTROL, true)
         store.setGrant("org.example.music", Grant.CONTROL, false)
-        assertEquals("never in an export", before, store.export().toString())
 
         val reloaded = AssistantSettingsStore(kv)
         assertEquals(store.state.value.asking, reloaded.state.value.asking)

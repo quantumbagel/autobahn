@@ -151,14 +151,16 @@ class PictureTest {
         val sent = ArrayList<String>()
         var takes = false
         val http = object : HttpPort {
-            override suspend fun post(request: HttpRequest): HttpResponse {
-                sent += request.body
-                return if (!takes && "image_url" in request.body) HttpResponse(404, "{}") else HttpResponse(200, """{"choices":[{"message":{"content":"Hello."},"finish_reason":"stop"}]}""")
-            }
+            override suspend fun post(request: HttpRequest): HttpResponse = error("not here")
 
-            override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit) = error("not here")
+            override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int {
+                sent += request.body
+                if (!takes && "image_url" in request.body) return 404
+                onLine("""data: {"choices":[{"delta":{"content":"Hello."},"finish_reason":"stop"}]}""")
+                return 200
+            }
         }
-        val config = ChatCompletionsConfig("https://ai.example.test/v1", "m", { "k" }, streaming = false)
+        val config = ChatCompletionsConfig("https://ai.example.test/v1", "m", { "k" })
         suspend fun answer(provider: ChatCompletionsProvider) = ArrayList<ModelEvent>().also { events -> provider.respond(request) { events += it } }
 
         val picky = ChatCompletionsProvider(http, config)

@@ -6,10 +6,8 @@ import dev.quantumbagel.autobahn.assistant.android.MemoryStorage
 import dev.quantumbagel.autobahn.assistant.android.RecordingHttp
 import dev.quantumbagel.autobahn.assistant.android.TEST_KEY
 import dev.quantumbagel.autobahn.assistant.android.ports.JsonWebSearch
-import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsStore
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsUiState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
-import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsConfig
@@ -43,7 +41,6 @@ class KeyExposureTest {
                 mapOf("Authorization" to "Bearer $TEST_KEY"),
                 "{}"
             ).toString(),
-            AssistantSettingsStore(InMemoryKeyValueStore()).export().toString(),
             vault.remove().toString(),
         )
         texts.forEach { assertFalse("leaked in: $it", it.contains(TEST_KEY)) }

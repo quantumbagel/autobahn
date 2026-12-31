@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.android.settings
 
 import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.journal.Recording
 import dev.quantumbagel.autobahn.assistant.android.journal.RecordingProblem
 import dev.quantumbagel.autobahn.assistant.android.journal.Recordings
@@ -12,7 +13,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.EndpointCheck
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
-import dev.quantumbagel.autobahn.assistant.android.provider.ToolCheck
 import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultException
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
@@ -23,8 +23,6 @@ import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.Preference
-import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.TopicSayings
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
@@ -53,19 +51,10 @@ enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public
 
 data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long, val failure: String? = null)
 
-/** Why the last change to what is remembered was not made. */
-enum class MemoryProblem { VALUE, STORAGE }
-
-/** A two-step special access: Autobahn's own opt-in (component enabled) and Android's switch. */
-data class SpecialAccessState(
-    val optedIn: Boolean = false,
-    val componentEnabled: Boolean = false,
-    val grantedInAndroid: Boolean = false,
-    /** It is on in Android, but Android didn't connect it. Turning it off and on there helps. */
-    val stuck: Boolean = false,
-)
-
-/** Opens Android's own settings screens. The app supplies an implementation; tests use a recorder. */
+/**
+ * Opens Android's own settings screens. The app supplies an implementation; tests use a recorder. What the first two are about is
+ * off in the manifest, and Android lists it from the first time its screen is opened here.
+ */
 interface SystemScreens {
     fun notificationAccess()
 
@@ -75,15 +64,12 @@ interface SystemScreens {
     fun appInfo()
 }
 
-/** The optional services' consent switches, behind an interface so the JVM tests need no Android. */
+/** What Android allows, behind an interface so the JVM tests need no Android. */
 interface SpecialAccessControls {
-    fun mediaAccess(): SpecialAccessState
+    /** Android lets a listener of Autobahn's look, which is enough to see and control what plays. */
+    fun mediaAccess(): Boolean
 
-    fun setMediaAccessComponent(on: Boolean)
-
-    fun assistedControl(): SpecialAccessState
-
-    fun setAssistedControlComponent(on: Boolean)
+    fun assistedControl(): ServiceState
 
     /** Android 13+ keeps its switches from an install that did not come from an app store, and hasn't let go of them yet. */
     fun restrictedSettingsLikely(): Boolean
@@ -101,8 +87,6 @@ data class AssistantSettingsUiState(
     val credentialProblem: Pair<CredentialField, SecretProblem>? = null,
     val endpointProblems: Map<EndpointField, EndpointProblem> = emptyMap(),
     val testing: Boolean = false,
-    val testingTools: Boolean = false,
-    val toolCheck: ToolCheck? = null,
     val checking: SearchKind? = null,
     val searchCheck: SearchCheck? = null,
     val testResult: ConnectionTestResult? = null,
@@ -115,42 +99,30 @@ data class AssistantSettingsUiState(
     /** Read only for the page "What can I say?"; empty on every other, and while no session runs. */
     val sayings: List<TopicSayings> = emptyList(),
     val apps: List<AppCapabilities> = emptyList(),
-    val mediaAccess: SpecialAccessState = SpecialAccessState(),
-    val assistedControl: SpecialAccessState = SpecialAccessState(),
+    val mediaAccess: Boolean = false,
+    val assistedControl: ServiceState = ServiceState.OFF,
     val restrictedSettingsLikely: Boolean = false,
     /** What each feature needs from Android, and how far that is. */
     val needs: List<NeedRow> = emptyList(),
     /** The kinds that some tool can bring in. */
     val privateData: Set<PrivateData> = emptySet(),
     val memory: List<Preference> = emptyList(),
-    val memoryProblem: MemoryProblem? = null,
+    /** Something that was to be forgotten is still there. */
+    val forgetFailed: Boolean = false,
     /** What the person calls somebody, and who that is. Read only for the Memory page. */
     val peopleNames: List<Pair<String, String>> = emptyList(),
-
-    /** The apps with a way that is known, and for each the sentences it is for. */
-    val ways: List<KnownWays> = emptyList(),
     /** Forget everything left something behind. */
     val forgetAllFailed: Boolean = false,
-    /** Read only for the Provider page; null on every other, and while no session runs. */
-    val usage: SessionUsage? = null,
     /** Newest first. Read only for the Recording page; empty on every other. */
     val recordings: List<Recording> = emptyList(),
     /** Why the recording ended by itself. */
     val recordingProblem: RecordingProblem? = null,
     val taskAddressBlocked: Boolean = false,
     val modelRevision: Long = 0,
-) {
-    internal val canTestTask: Boolean
-        get() = page == SettingsPage.PROVIDER && taskConfigured && !taskAddressBlocked &&
-                EndpointField.PROVIDER !in endpointProblems && credentialProblem?.first != CredentialField.PROVIDER_KEY &&
-                !testing && !testingTools
-}
+)
 
 /** A queued click must not save a key or run a test against a different configuration. */
 internal class ModelPageAction(val revision: Long, val action: SettingsIntent) : SettingsIntent
-
-/** The sentences for which a way through the app [app] (its package) is known, with "…" for what is said in them. */
-data class KnownWays(val app: String, val label: String, val sentences: List<String>)
 
 sealed interface SettingsIntent {
     /** [recordings]: at that part of Privacy, unfolded. */
@@ -171,12 +143,9 @@ sealed interface SettingsIntent {
     data class SetModel(val model: String) : SettingsIntent
 
     data class SetSounds(val on: Boolean) : SettingsIntent
-    data class SetListenAfterQuestions(val on: Boolean) : SettingsIntent
 
     /** Null: the phone's language. */
     data class SetSpeechLanguage(val tag: String?) : SettingsIntent
-
-    data class SetStreaming(val on: Boolean) : SettingsIntent
 
     /** Sets or replaces a key or token. The text is not kept anywhere but the vault. */
     data class SetCredential(val field: CredentialField, val text: String) : SettingsIntent {
@@ -184,10 +153,6 @@ sealed interface SettingsIntent {
     }
 
     data class RemoveCredential(val field: CredentialField) : SettingsIntent
-
-    data object TestConnection : SettingsIntent
-
-    data object TestTools : SettingsIntent
 
     data class SetSearchMode(val kind: SearchKind, val mode: SearchMode) : SettingsIntent
 
@@ -200,13 +165,12 @@ sealed interface SettingsIntent {
 
     data class SetVoice(val voice: String?) : SettingsIntent
 
-    data class SetVerbosity(val verbosity: Verbosity) : SettingsIntent
-
     data class SetGrant(val packageName: String, val grant: Grant, val on: Boolean) : SettingsIntent
 
     data class SetAsking(val topic: AskingTopic, val asking: Asking) : SettingsIntent
 
-    data class SetAskingPreset(val preset: AskingPreset) : SettingsIntent
+    /** For everything, or for one [topic] that is a mix. */
+    data class SetAskingPreset(val preset: AskingPreset, val topic: AskingTopic? = null) : SettingsIntent
 
     /** Whether results of this kind go to the provider. */
     data class SetSharing(val kind: PrivateData, val on: Boolean) : SettingsIntent
@@ -217,12 +181,8 @@ sealed interface SettingsIntent {
 
     data class ShareRecording(val id: String) : SettingsIntent
 
-    data object RefreshApps : SettingsIntent
-
     /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
     data object Refresh : SettingsIntent
-
-    data class SetMediaAccess(val on: Boolean) : SettingsIntent
 
     /** The button of a card on "Ready for the car", where Android doesn't ask in place. [ids]: what of the card the person wants. */
     data class OpenNeeds(val ids: Set<String>) : SettingsIntent
@@ -232,24 +192,17 @@ sealed interface SettingsIntent {
 
     data object OpenNotificationAccess : SettingsIntent
 
-    data class SetAssistedControl(val on: Boolean) : SettingsIntent
-
     data object OpenAppInfo : SettingsIntent
 
     /** One press on what isn't set up yet: the page where it is, of the assistant's or of the app's. */
     data class SetUp(val page: OwnPage) : SettingsIntent
-
-    data class EditMemory(val key: String, val value: String) : SettingsIntent
 
     data class ForgetMemory(val key: String) : SettingsIntent
 
     /** What the person calls somebody. */
     data class ForgetName(val called: String) : SettingsIntent
 
-    /** Every way through [app], by its package. */
-    data class ForgetWays(val app: String) : SettingsIntent
-
-    /** Everything that is remembered, readable or not. */
+    /** Everything that is remembered, readable or not, and the ways through apps that were learned. */
     data object ForgetAllMemory : SettingsIntent
 }
 
@@ -273,11 +226,9 @@ class SettingsController(
     private val languages: suspend () -> List<String>? = { null },
     private val recognition: () -> RecognitionMode = { RecognitionMode.UNAVAILABLE },
     private val onChanged: (AssistantSettings) -> Unit = {},
-    private val checkTools: (suspend () -> ToolCheck)? = null,
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
     private val people: PeopleBook = PeopleBook(),
     private val ways: WayBook = WayBook(),
-    private val metrics: () -> MetricsSnapshot? = { null },
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
     moreNeeds: List<CarNeed> = emptyList(),
@@ -286,7 +237,7 @@ class SettingsController(
     private val sayings: () -> List<TopicSayings> = { emptyList() },
     private val openPage: (OwnPage) -> Unit = {},
 ) {
-    private val needs = CarNeeds(ownNeeds(access, screens, ::onIntent) + moreNeeds, access::permitted)
+    private val needs = CarNeeds(ownNeeds(access, screens) + moreNeeds, access::permitted)
     private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
     val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
     private var probe: Job? = null
@@ -296,8 +247,7 @@ class SettingsController(
         probe = null
         mutable.update {
             it.copy(
-                checking = null, searchCheck = null, testing = false, testResult = null,
-                testingTools = false, toolCheck = null, modelRevision = it.modelRevision + 1
+                checking = null, searchCheck = null, testing = false, testResult = null, modelRevision = it.modelRevision + 1
             )
         }
     }
@@ -323,8 +273,7 @@ class SettingsController(
     fun onIntent(intent: SettingsIntent) {
         if (intent is SettingsIntent.Open || intent is SettingsIntent.SetEndpoint || intent is SettingsIntent.SetCredential ||
             intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetSearchMode || intent is SettingsIntent.SetEnabled ||
-            intent is SettingsIntent.SetModel || intent is SettingsIntent.SetStreaming ||
-            intent is SettingsIntent.Connect
+            intent is SettingsIntent.SetModel || intent is SettingsIntent.Connect
         ) cancelProbe()
         when (intent) {
             is ModelPageAction -> if (intent.revision == state.value.modelRevision) onIntent(intent.action)
@@ -333,7 +282,7 @@ class SettingsController(
                     val opened = it.copy(
                         page = intent.page, atRecordings = intent.recordings, credentialProblem = null, taskAddressBlocked = false,
                         endpointProblems = it.endpointProblems - EndpointField.PROVIDER,
-                        memoryProblem = null, forgetAllFailed = false,
+                        forgetFailed = false, forgetAllFailed = false,
                     )
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
@@ -365,7 +314,6 @@ class SettingsController(
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
-            is SettingsIntent.SetListenAfterQuestions -> change { it.copy(listenAfterQuestions = intent.on) }
             is SettingsIntent.SetSpeechLanguage -> if (intent.tag == null || intent.tag in state.value.speechLanguages.orEmpty()) {
                 change { it.copy(speechLanguage = intent.tag) }
             }
@@ -374,7 +322,6 @@ class SettingsController(
                 change { it.copy(provider = it.provider.copy(model = intent.model.trim())) }
             }
 
-            is SettingsIntent.SetStreaming -> change { it.copy(provider = it.provider.copy(streaming = intent.on)) }
             is SettingsIntent.SetCredential -> {
                 // A Keystore or file failure is a typed problem on the page; the vault stored nothing in that case.
                 if (intent.field == CredentialField.PROVIDER_KEY &&
@@ -413,40 +360,7 @@ class SettingsController(
                 onChanged(store.state.value)
             }
 
-            SettingsIntent.TestConnection -> if (canStartTaskTest()) {
-                val revision = state.value.modelRevision
-                mutable.update { it.copy(testing = true, testResult = null) }
-                probe = scope.launch {
-                    val result = withTimeoutOrNull(20_000) { tester() }
-                        ?: ConnectionTestResult.Unreachable(Unreachable.TIMED_OUT)
-                    ensureActive()
-                    mutable.update {
-                        if (it.modelRevision == revision) it.copy(
-                            testing = false,
-                            testResult = result,
-                            lastTestFailure = result.takeUnless { r -> r == ConnectionTestResult.Ok },
-                        ) else it
-                    }
-                }
-            }
-
-            SettingsIntent.TestTools -> if (canStartTaskTest() && checkTools != null && store.state.value.enabled) {
-                val revision = state.value.modelRevision
-                mutable.update { it.copy(testingTools = true, toolCheck = null) }
-                probe = scope.launch {
-                    val result = checkTools.invoke()
-                    ensureActive()
-                    mutable.update {
-                        if (it.modelRevision == revision) it.copy(
-                            testingTools = false,
-                            toolCheck = result
-                        ) else it
-                    }
-                }
-            }
-
             is SettingsIntent.SetVoice -> change { it.copy(provider = it.provider.copy(voice = intent.voice)) }
-            is SettingsIntent.SetVerbosity -> change { it.copy(provider = it.provider.copy(verbosity = intent.verbosity)) }
             is SettingsIntent.SetGrant -> {
                 // Reading an app's screen is part of using it. Whoever turned that off for the app keeps it off.
                 if (intent.on && intent.grant == Grant.CONTROL && !store.grantStore.withdrawn(intent.packageName, Grant.SHARE_SCREEN)) {
@@ -460,12 +374,11 @@ class SettingsController(
             }
 
             is SettingsIntent.SetAsking -> change { it.copy(asking = it.asking.with(intent.topic, intent.asking)) }
-            is SettingsIntent.SetAskingPreset -> change { it.copy(asking = it.asking.with(intent.preset)) }
+            is SettingsIntent.SetAskingPreset -> change { it.copy(asking = if (intent.topic == null) it.asking.with(intent.preset) else it.asking.with(intent.topic, intent.preset)) }
             is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
             is SettingsIntent.SetRecording -> change { it.copy(record = intent.on) }
             SettingsIntent.DeleteRecordings -> recordings?.deleteAll { scope.launch { refresh() } }
             is SettingsIntent.ShareRecording -> recordings?.share(intent.id)
-            SettingsIntent.RefreshApps -> refreshApps()
             SettingsIntent.Refresh -> {
                 needs.returned()
                 refresh()
@@ -480,23 +393,11 @@ class SettingsController(
                 needs.answered(intent.refusedSilently)
                 refresh()
             }
-            is SettingsIntent.SetMediaAccess -> {
-                access.setMediaAccessComponent(intent.on)
-                change { it.copy(mediaAccessOptIn = intent.on) }
-            }
-
             SettingsIntent.OpenNotificationAccess -> screens.notificationAccess()
-            is SettingsIntent.SetAssistedControl -> {
-                access.setAssistedControlComponent(intent.on)
-                change { it.copy(assistedControlOptIn = intent.on) }
-            }
-
             SettingsIntent.OpenAppInfo -> screens.appInfo()
             is SettingsIntent.SetUp -> openPage(intent.page)
-            is SettingsIntent.EditMemory -> memoryOp { memory.edit(intent.key, intent.value) }
-            is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
-            is SettingsIntent.ForgetName -> memoryOp { people.forget(intent.called) }
-            is SettingsIntent.ForgetWays -> memoryOp { ways.forgetApp(intent.app) }
+            is SettingsIntent.ForgetMemory -> forget { memory.forget(intent.key) }
+            is SettingsIntent.ForgetName -> forget { people.forget(intent.called) }
             SettingsIntent.ForgetAllMemory -> forgetAll()
         }
     }
@@ -578,9 +479,6 @@ class SettingsController(
         }
     }
 
-    private fun canStartTaskTest(): Boolean = probe?.isActive != true && state.value.canTestTask &&
-            state.value.settings.provider == store.state.value.provider && vaults[CredentialField.PROVIDER_KEY]?.isConfigured == true
-
     private fun setEndpoint(field: EndpointField, url: String) {
         val t = url.trim()
         val check = EndpointPolicy.check(t)
@@ -627,26 +525,16 @@ class SettingsController(
         }
     }
 
-    private fun memoryOp(op: () -> Unit) {
-        val problem = runCatching(op).exceptionOrNull()?.let {
-            if (it is IllegalArgumentException) MemoryProblem.VALUE else MemoryProblem.STORAGE
-        }
-        mutable.update { snapshot(it).copy(memoryProblem = problem, forgetAllFailed = false) }
+    private fun forget(what: () -> Unit) {
+        val failed = runCatching(what).isFailure
+        mutable.update { snapshot(it).copy(forgetFailed = failed, forgetAllFailed = false) }
     }
 
     /** All are tried, whatever becomes of the first. */
     private fun forgetAll() {
         val results = listOf(runCatching { memory.forgetAll() }, runCatching { people.forgetAll() }, runCatching { ways.forgetAll() })
-        mutable.update { snapshot(it).copy(memoryProblem = null, forgetAllFailed = results.any { r -> r.isFailure }) }
+        mutable.update { snapshot(it).copy(forgetFailed = false, forgetAllFailed = results.any { r -> r.isFailure }) }
     }
-
-    private fun knownWays(): List<KnownWays> {
-        val labels = apps().associate { it.packageName to it.label }
-        return ways.view().groupBy { it.app }.map { (app, all) -> (labels[app] ?: app).let { label -> KnownWays(app, label, all.map { it.shown(label) }) } }.sortedBy { it.label.lowercase() }
-    }
-
-    private fun usage(page: SettingsPage): SessionUsage? =
-        if (page == SettingsPage.PROVIDER) runCatching(metrics).getOrNull()?.sessionUsage() else null
 
     private fun snapshot(s: AssistantSettingsUiState): AssistantSettingsUiState = s.copy(
         settings = store.state.value,
@@ -660,8 +548,6 @@ class SettingsController(
         memory = memory.view(),
         peopleNames = if (s.page != SettingsPage.MEMORY) emptyList()
         else runCatching { people.names().map { it.called to it.name } }.getOrDefault(emptyList()),
-        ways = if (s.page != SettingsPage.MEMORY) emptyList() else runCatching(::knownWays).getOrDefault(emptyList()),
-        usage = usage(s.page),
         sayings = if (s.page == SettingsPage.SAYINGS) runCatching(sayings).getOrDefault(emptyList()) else emptyList(),
         recordings = if (s.page == SettingsPage.PRIVACY) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
         recordingProblem = recordings?.problem?.value,

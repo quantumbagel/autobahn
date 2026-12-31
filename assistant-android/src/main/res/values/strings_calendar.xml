@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The calendar and closing the car display: their rows in When to ask and Ready for the car, and the buttons of their questions. -->
+<!-- The calendar and closing the car display: the row in Ready for the car, and the buttons of their questions. -->
 <resources>
     <!-- Settings, Assistant, Ready for the car -->
     <string name="assistant_need_calendar">Calendar</string>
     <string name="assistant_need_calendar_why">Needs your calendar to tell you what’s next, take you there, and add or move events.</string>
-
-    <!-- Settings, Assistant, When to ask, under “Ask before” -->
-    <string name="assistant_asking_calendar">Changing your calendar</string>
-    <string name="assistant_asking_car_display">Closing the car display</string>
-    <string name="assistant_asking_car_display_off">To get it back you need your phone or its cable.</string>
 
     <!-- The yes of a question -->
     <string name="assistant_confirm_add">Add</string>

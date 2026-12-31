@@ -38,7 +38,6 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
-import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Resolution
@@ -202,7 +201,8 @@ class AssistantSession(
     val selection: SelectionView get() = selectionContext
     val mic: Microphone? = audio?.let { Microphone(it, clock, metrics, taskScope) }
 
-    var settings: ReplySettings = ReplySettings()
+    /** For replies: a name the audio port understands. Null: its default. */
+    var voice: String? = null
 
     val messages: List<ModelMessage> get() = history.toList()
 
@@ -267,7 +267,7 @@ class AssistantSession(
 
     init {
         nameConversation()
-        mic?.voice = { settings.voice }
+        mic?.voice = { voice }
         mic?.onUtterance = { guesses ->
             if (mic.openedByQuestion && SpokenAnswer.leaves(guesses.first())) start(leaving = true) { UserInput.Speech(guesses.first()) }
             else start { UserInput.Speech(heard(guesses)) }
@@ -446,7 +446,7 @@ class AssistantSession(
             said = words
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
-            mic?.reply(words, settings.voice, speak = input.aloud && !task.left, asks = asks(outcome, words))
+            mic?.reply(words, voice, speak = input.aloud && !task.left, asks = asks(outcome, words))
         } else if (outcome.cancelCause == CancelCause.PERMISSION_LOST) {
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
@@ -606,7 +606,7 @@ class AssistantSession(
         gate.draft?.let { return answer(text, it) }
         val approved = SpokenAnswer.of(text)
         if (approved == null) {
-            mic?.ask(ASK_AGAIN, settings.voice, again = true)
+            mic?.ask(ASK_AGAIN, voice, again = true)
             return false
         }
         return gate.answer(approved)
@@ -620,11 +620,11 @@ class AssistantSession(
             SpokenDraft.Reword -> draft.reword(true)
             SpokenDraft.Keep -> draft.reword(false)
             null -> {
-                mic?.ask(DRAFT_AGAIN, settings.voice, again = true)
+                mic?.ask(DRAFT_AGAIN, voice, again = true)
                 return false
             }
         }
-        mic?.ask(if (draft.words.value.rewording) NEW_TEXT else spoken(draft.name, draft.how, draft.words.value.text), settings.voice)
+        mic?.ask(if (draft.words.value.rewording) NEW_TEXT else spoken(draft.name, draft.how, draft.words.value.text), voice)
         return true
     }
 
@@ -652,7 +652,7 @@ class AssistantSession(
         else if (task.input.aloud && !task.left) {
             val words = consequence.draft?.let { spoken(it.name, it.how, it.text, goes) }
                 ?: if (goes) consequence.whatWillHappen else "${consequence.whatWillHappen} $YES_OR_NO"
-            mic?.ask(words, settings.voice, listens = !goes)
+            mic?.ask(words, voice, listens = !goes)
         }
     }
 
@@ -1486,10 +1486,9 @@ class AssistantSession(
 
     /** Everything a request says, whenever it is sent: the same is kept from the provider in each. */
     private fun request(offered: ToolScope.Offered, messages: List<ModelMessage>, answerOnly: Boolean = false) = ModelRequest(
-        system = PromptBuilder.system(settings, offered.off, answerOnly),
+        system = PromptBuilder.system(offered.off, answerOnly),
         messages = messages,
         tools = offered.tools,
-        settings = settings,
         context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, car(), onPhone::keeps),
         answerOnly = answerOnly,
         preferences = Disclosure.preferences(memory.view()),

@@ -33,9 +33,9 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 ### 2. The settings (10 minutes)
 
 1. Settings → Assistant → **Privacy** → **Record what happens**: turn it on for the rest of the hour. The main page says so.
-2. **Ready for the car.** What's missing comes first. On the card for music, your route and messages, uncheck messages, allow the rest and come back: only music and the route are on. What is allowed is one line at the end.
-3. **Apps.** Turn on **Use apps for you** while Android doesn't allow it yet: a row leads to Ready for the car. Settings → Setup says that not everything is allowed yet, and leads there too.
-4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again.
+2. **Ready for the car.** What's missing comes first. On the card for music, your route and messages, uncheck messages, allow the rest and come back: only music and the route are on. Music has no box, because it comes with any of them. What is allowed is one line at the end.
+3. **Apps.** While Android doesn't let it use apps, a row leads to Ready for the car. Settings → Setup says that not everything is allowed yet, and leads there too. Allow it, then turn it off in Android's accessibility settings: the row is back.
+4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again. Open **Changing automations** and choose each of the three: the line on top of the page says "Custom", and with **Only for what matters** it goes back to that.
 5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now, the last one at its place on it.
 6. Set the largest letters in Android and look at the setup, these four pages and Talk once more. Is anything cut off?
 
@@ -457,7 +457,7 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 
 ### Provider, cost and recordings
 
-1. **With your own key:** streaming on and off, a wrong key (the sentence for it is shown and said), a model without tool support, Stop during a streamed reply, airplane mode during a turn, **Test tool calling**.
+1. **With your own key:** a wrong key (the sentence for it is shown and said), a model without tool support, Stop during a reply, airplane mode during a turn.
 2. **Cleartext only to loopback.** In a debug build, `http://127.0.0.1:<port>/v1/chat/completions` served on the phone (or with `adb reverse tcp:<port> tcp:<port>`) passes the test, and `http://10.0.2.2/...` is refused.
    A release build refuses any `http://` address with "This version of Autobahn refuses plain http addresses."
 3. **Cost and time,** with a spending limit, keeping only counts and times: for each task whose effect was verified, the requests, the time from the end of speech to the first useful reply and to the end, rate limits and tokens (a missing

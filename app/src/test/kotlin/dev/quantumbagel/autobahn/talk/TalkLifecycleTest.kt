@@ -697,7 +697,7 @@ class TalkLifecycleTest {
     }
 
     @Test
-    fun afterAQuestionThePhoneListensOnceForTheAnswerAndNotIfTalkIsGoneOrTheSettingIsOff() = runTest {
+    fun afterAQuestionThePhoneListensOnceForTheAnswerAndNotIfTalkIsGone() = runTest {
         val r = asked()
         assertFalse("it doesn't hear itself", r.capturing)
         r.questionSaid()
@@ -722,7 +722,6 @@ class TalkLifecycleTest {
             "Talk was closed" to { host.closeTalk() },
             "the phone was locked, which hides Talk" to { home.phoneLocked = true; host.onSurfaceShown(TalkSurfaceKind.PHONE, false) },
             "Stop" to { runtime.onTalkIntent(TalkIntent.Stop) },
-            "the setting is off" to { runtime.onSettingsIntent(SettingsIntent.SetListenAfterQuestions(false)) },
         )
         for ((how, change) in kept) {
             val c = asked()

@@ -37,9 +37,6 @@ interface PackageSource {
     fun entries(): List<PackageEntry>
 }
 
-/** What Autobahn observed when it tried to browse an app's media library. */
-enum class MediaBrowsing { ACCEPTED, REFUSED, NOT_TRIED, NO_SERVICE }
-
 /** Observed media-browse outcomes, kept by the media catalog adapter. */
 fun interface MediaAcceptance {
     /** True accepted, false refused, null never tried in this process. */
@@ -51,19 +48,17 @@ data class AppCapabilities(
     val packageName: String,
     val label: String,
     val hostingModes: Set<HostingMode>,
-    val mediaBrowsing: MediaBrowsing,
+    val mediaBrowsable: Boolean,
     val control: ControlAvailability,
     val controlGranted: Boolean,
     val shareGranted: Boolean,
-    /** Set when the host's App windows mode exists but cannot run this app in a pane now. */
-    val appWindows: AppWindowsHint? = null,
     val kind: AppKind? = null,
 ) {
     fun toInstalledApp(): InstalledApp = InstalledApp(
         packageName = packageName,
         label = label,
         hostingModes = hostingModes,
-        mediaBrowsable = mediaBrowsing == MediaBrowsing.ACCEPTED,
+        mediaBrowsable = mediaBrowsable,
         controlMechanism = (control as? ControlAvailability.Available)?.mechanism,
         kind = kind,
     )
@@ -75,11 +70,10 @@ data class AppCapabilities(
  * - **Hosting** follows docs/COMPATIBILITY.md and the host's [hosting], **read on every call** (App windows can go on
  *   or off at any moment). `EMBEDDED` (the app running in a pane, on the phone or the car picture) only while
  *   [AppPaneHosting.embedded] is available. Local mode adds Android's split screen when the host offers it
- *   ([AppPaneHosting.systemSplit]; simulated on the emulator, unverified on phones). A shortcut always. When the mode
- *   exists but is off or unsupported, [AppCapabilities.appWindows] says so. `MIRROR` is not built.
+ *   ([AppPaneHosting.systemSplit]; simulated on the emulator, unverified on phones). A shortcut always. `MIRROR` is not built.
  * - **Media browsing** is `true` only after the app's media browser service actually accepted Autobahn; exposing a
  *   service is not enough, because many services accept only allow-listed callers.
- * - **Control** comes from the control port (unavailable unless assisted control is on and enabled in Android).
+ * - **Control** comes from the control port (unavailable unless its service is enabled in Android).
  */
 class AndroidAppCatalog(
     private val source: PackageSource,
@@ -116,22 +110,9 @@ class AndroidAppCatalog(
                 add(HostingMode.SHORTCUT)
             }
         }
-        val hint = when (embedded) {
-            EmbeddedPanes.Off -> AppWindowsHint.OFF
-            is EmbeddedPanes.Unsupported -> AppWindowsHint.UNSUPPORTED
-            EmbeddedPanes.Available, EmbeddedPanes.Absent -> null
-        }
-        val browsing = when {
-            !e.mediaBrowserService -> MediaBrowsing.NO_SERVICE
-            else -> when (acceptance.accepted(e.packageName)) {
-                true -> MediaBrowsing.ACCEPTED
-                false -> MediaBrowsing.REFUSED
-                null -> MediaBrowsing.NOT_TRIED
-            }
-        }
         return AppCapabilities(
-            e.packageName, e.label, modes, browsing, control().availability(e.packageName),
-            grant(e.packageName, Grant.CONTROL), grant(e.packageName, Grant.SHARE_SCREEN), hint, e.kind,
+            e.packageName, e.label, modes, e.mediaBrowserService && acceptance.accepted(e.packageName) == true,
+            control().availability(e.packageName), grant(e.packageName, Grant.CONTROL), grant(e.packageName, Grant.SHARE_SCREEN), e.kind,
         )
     }
 

@@ -4,7 +4,8 @@
 <resources>
     <string name="assistant_sharing_goes">What a request needs goes to %1$s, the provider you chose.</string>
     <string name="assistant_sharing_goes_later">What a request needs goes to the provider you choose.</string>
-    <string name="assistant_sharing_off">Turn one off, and your phone tells you the answer itself. Your provider learns only that it did, and whether it worked.</string>
+    <string name="assistant_sharing_off">Turn one off, and your phone tells you the answer itself. Your provider learns only that it did, and whether it worked. That starts a new conversation, and doesn’t take back what your provider already got.</string>
+    <string name="assistant_sharing_always">Your own words always go there, also when they name a person or a place. Login codes in messages and on app screens are taken out first, if Autobahn recognizes them.</string>
     <string name="assistant_sharing_may">May go to your provider</string>
 
     <!-- One switch per kind under this heading. The line under it says what goes out. -->
@@ -21,9 +22,9 @@
     <string name="assistant_sharing_playing">What plays</string>
     <string name="assistant_sharing_playing_detail">Titles and artists, and what it finds in your music apps.</string>
 
-    <string name="assistant_sharing_cut">Turning one off starts a new conversation. It doesn’t take back what your provider already got.</string>
-    <string name="assistant_sharing_words">Your own words always go there, also when they name a person or a place.</string>
-    <string name="assistant_sharing_codes">Login codes in messages and on app screens are taken out first, if Autobahn recognizes them.</string>
+    <!-- The way to the app's own page, with who else gets something and what is kept. -->
+    <string name="assistant_privacy_all">What leaves this phone</string>
+    <string name="assistant_privacy_all_detail">Who hears you, who else gets something, and what is kept here</string>
 
     <!-- The row on the main page. The first one: "Record what happens: On. It keeps ..." -->
     <string name="assistant_privacy_row_recording">%1$s: %2$s</string>

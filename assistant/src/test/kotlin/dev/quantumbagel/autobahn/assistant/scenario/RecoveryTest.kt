@@ -306,11 +306,6 @@ class RecoveryTest {
         cut.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
         unopened("a call took the sound, and nobody heard it", cut)
 
-        val off = askedToSend(SendNoteTool())
-        off.session.mic!!.listensAfterQuestions = { false }
-        off.saidToTheEnd()
-        unopened("turned off", off)
-
         val hidden = askedToSend(SendNoteTool())
         hidden.session.mic!!.captureAllowed = { false }
         hidden.saidToTheEnd()

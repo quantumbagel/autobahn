@@ -347,11 +347,11 @@ class PrivacyBoundaryTest {
         assertTrue(confirmations.asked.all { old in it.whatWillHappen })
         assertEquals(old, r.memory.view().single().value)
 
-        // Changed in settings while the question is open: the yes was to forgetting something else.
+        // Changed while the question is open: the yes was to forgetting something else.
         confirmations.hold = true
         val late = async { ask("Forget how I drive home") }
         settle(1_000)
-        r.memory.edit("route home", "the ferry")
+        r.memory.remember("route home", "the ferry")
         confirmations.release(ConfirmationAnswer.APPROVED)
         assertEquals(ResultStatus.REJECTED, late.await())
         assertEquals("the ferry", r.memory.view().single().value)

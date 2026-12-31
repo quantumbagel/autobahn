@@ -78,6 +78,7 @@ internal fun ReadyForCarPage(state: AssistantSettingsUiState, onIntent: (Setting
                 BodyText(stringResource(row.need.reason), muted = true)
             }
         }
+        Note(stringResource(R.string.assistant_ready_take_back))
         BigButton(stringResource(R.string.assistant_assisted_app_info), null, { onIntent(SettingsIntent.OpenAppInfo) }, Modifier.fillMaxWidth())
     }
     NavRow(stringResource(R.string.assistant_ready_apps), stringResource(R.string.assistant_ready_apps_why), SettingsPage.APPS, onIntent)
@@ -109,7 +110,11 @@ private fun NeedCard(rows: List<NeedRow>, onPress: (ids: Set<String>) -> Unit) {
         }
         if (one == null) rows.forEach { row ->
             val id = row.need.id
-            CheckRow(stringResource(row.need.title), stringResource(row.need.reason), id in wanted) { left = if (it) left - id else left + id }
+            // What comes with any of the others is nobody's to leave out.
+            if (row.need.switch?.forAll == false) Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Title(stringResource(row.need.title))
+                BodyText(stringResource(row.need.reason), muted = true)
+            } else CheckRow(stringResource(row.need.title), stringResource(row.need.reason), id in wanted) { left = if (it) left - id else left + id }
         }
         button?.let {
             val label = stringResource(it)

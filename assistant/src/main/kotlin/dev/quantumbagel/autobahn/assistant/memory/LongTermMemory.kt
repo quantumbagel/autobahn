@@ -54,15 +54,6 @@ class LongTermMemory(private val store: PreferenceStore, private val clock: Cloc
         return updated
     }
 
-    /** Changes an existing preference; false when there is none under [key]. */
-    @Synchronized
-    fun edit(key: String, value: String): Boolean {
-        val k = normalizeKey(key)
-        if (store.load().none { it.key == k }) return false
-        remember(k, value)
-        return true
-    }
-
     @Synchronized
     fun forget(key: String): Boolean {
         val k = normalizeKey(key)

@@ -4,10 +4,6 @@ package dev.quantumbagel.autobahn.assistant.android.provider
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
-import dev.quantumbagel.autobahn.assistant.provider.InputMode
-import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
-import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
-import dev.quantumbagel.autobahn.assistant.tool.ToolDeclaration
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
@@ -18,7 +14,6 @@ import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
 import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -40,7 +35,7 @@ sealed interface ConnectionTestResult {
     data class Unreachable(val why: dev.quantumbagel.autobahn.assistant.android.provider.Unreachable) :
         ConnectionTestResult
 
-    /** It answered, but not in the chat-completions shape (or too much). */
+    /** It answered, but not with a stream in the chat-completions shape (or too much). */
     data object Malformed : ConnectionTestResult
 
     /**
@@ -57,14 +52,14 @@ sealed interface ConnectionTestResult {
 }
 
 /** What the person entered for their provider. No field has a default value in code. */
-data class ProviderTarget(val endpoint: String, val model: String, val streaming: Boolean)
+data class ProviderTarget(val endpoint: String, val model: String)
 
 /**
  * "Test connection": one short chat request ("ping") to the person's endpoint with their key. It may incur a small
  * charge on their account, which the settings screen says next to the button. Like every real turn, it declares a tool
  * (one trivial function) and carries the model's [reasoningEffort], so a model that takes text but refuses either fails
- * here, as [ConnectionTestResult.ToolsRefused], rather than on the first real turn. Not streamed: the test only needs the
- * answer's shape.
+ * here, as [ConnectionTestResult.ToolsRefused], rather than on the first real turn. The answer is streamed, as in a turn, so a
+ * server that can't do that fails here as well.
  */
 class ConnectionTester(private val http: HttpPort) {
     suspend fun test(target: ProviderTarget?, vault: CredentialVault): ConnectionTestResult {
@@ -77,21 +72,27 @@ class ConnectionTester(private val http: HttpPort) {
                 obj(
                     "model" to target.model,
                     "messages" to JsonArray(listOf(obj("role" to "user", "content" to "ping"))),
-                    "stream" to false,
+                    "stream" to true,
                     "tools" to JsonArray(listOf(PING_TOOL)),
                     "tool_choice" to "auto",
                 ) + reasoningEffort(target.model)?.let { obj("reasoning_effort" to it) }.orEmpty(),
             ),
         )
-        val response = try {
+        var streamed = false
+        val words = StringBuilder()
+        val status = try {
             vault.use { secret ->
-                http.post(
+                http.postStreaming(
                     HttpRequest(
                         target.endpoint,
                         mapOf("Authorization" to "Bearer ${secret.reveal()}", "Content-Type" to "application/json"),
                         body,
                     ),
-                )
+                ) { line ->
+                    streamed = streamed || line.startsWith("data:") &&
+                            (runCatching { AssistantJson.parseToJsonElement(line.removePrefix("data:")) }.getOrNull() as? JsonObject)?.get("choices") is JsonArray
+                    if (words.length < MOST_WORDS) words.appendLine(line)
+                }
             } ?: return ConnectionTestResult.NotConfigured
         } catch (e: CancellationException) {
             throw e
@@ -100,25 +101,21 @@ class ConnectionTester(private val http: HttpPort) {
         } catch (e: Exception) {
             return ConnectionTestResult.Unreachable(classify(e))
         }
-        return when (response.status) {
-            in 200..299 -> {
-                val root = runCatching { AssistantJson.parseToJsonElement(response.body) as? JsonObject }.getOrNull()
-                if (root?.get("choices") is JsonArray) ConnectionTestResult.Ok else ConnectionTestResult.Malformed
-            }
-
-            401, 403 -> ConnectionTestResult.Unauthorized(response.status)
+        return when (status) {
+            in 200..299 -> if (streamed) ConnectionTestResult.Ok else ConnectionTestResult.Malformed
+            401, 403 -> ConnectionTestResult.Unauthorized(status)
             // The request was understood, the tools or the effort were not.
-            in 400..499 -> if (response.status != 429 && refusesTools(response.status, response.body)) {
-                ConnectionTestResult.ToolsRefused(response.status)
-            } else {
-                ConnectionTestResult.UnexpectedStatus(response.status)
-            }
+            in 400..499 -> if (status != 429 && refusesTools(status, words.toString())) ConnectionTestResult.ToolsRefused(status)
+            else ConnectionTestResult.UnexpectedStatus(status)
 
-            else -> ConnectionTestResult.UnexpectedStatus(response.status)
+            else -> ConnectionTestResult.UnexpectedStatus(status)
         }
     }
 
     companion object {
+        /** Of an answer that says what is wrong. */
+        private const val MOST_WORDS = 64_000
+
         /** A tool any tool-capable model accepts; the test never runs it. */
         private val PING_TOOL = obj(
             "type" to "function",
@@ -153,8 +150,8 @@ class ConnectionTester(private val http: HttpPort) {
 }
 
 /**
- * The [ModelProvider] the session uses. It keeps one `:assistant` [ChatCompletionsProvider] per endpoint, model and
- * streaming choice, built with a **key supplier**: `ChatCompletionsConfig` calls it for every request and uses the
+ * The [ModelProvider] the session uses. It keeps one `:assistant` [ChatCompletionsProvider] per endpoint and
+ * model, built with a **key supplier**: `ChatCompletionsConfig` calls it for every request and uses the
  * answer once, so no config or provider holds the key. The supplier opens the vault, reads the key and wipes the
  * vault's buffer; with no usable key it answers blank, and `:assistant` then fails that request as `AUTH` and sends
  * nothing. A changed endpoint or model in settings builds a new provider on the next request.
@@ -185,54 +182,7 @@ class VaultChatProvider(
 
     private fun providerFor(t: ProviderTarget): ChatCompletionsProvider {
         current?.takeIf { it.first == t }?.let { return it.second }
-        val config = ChatCompletionsConfig(
-            t.endpoint,
-            t.model,
-            keySource = { vault.use { it.reveal() }.orEmpty() },
-            streaming = t.streaming
-        )
+        val config = ChatCompletionsConfig(t.endpoint, t.model, keySource = { vault.use { it.reveal() }.orEmpty() })
         return ChatCompletionsProvider(http, config).also { current = t to it }
     }
-}
-
-/** One real chat turn with a synthetic tool declaration. No session, registry, permissions or follow-up request. */
-data class ToolCheck(val matched: Boolean, val elapsedMs: Long, val failure: FailureKind? = null)
-
-internal suspend fun checkToolCalling(provider: ModelProvider): ToolCheck {
-    val expected = obj("number" to 7)
-    val request = ModelRequest(
-        system = "This is a tool calling test. Call the supplied function exactly once.",
-        messages = listOf(ModelMessage.User("Call sample_number with number 7.", InputMode.TYPED)),
-        tools = listOf(ToolDeclaration("sample_number", "Report a sample integer.", obj(
-            "type" to "object", "properties" to obj("number" to obj("type" to "integer")),
-            "required" to listOf("number"), "additionalProperties" to false,
-        ))),
-        settings = ReplySettings(), context = obj(),
-    )
-    val start = System.nanoTime()
-    var failure: FailureKind? = null
-    var calls = 0
-    var matches = false
-    var ended = false
-    try {
-        withTimeoutOrNull(20_000) {
-            provider.respond(request) { event ->
-                when (event) {
-                    is ModelEvent.Failure -> failure = event.kind
-                    is ModelEvent.ToolCall -> {
-                        calls++
-                        matches = event.name == "sample_number" && event.argumentsJson.length <= 128 &&
-                            runCatching { AssistantJson.parseToJsonElement(event.argumentsJson) }.getOrNull() == expected
-                    }
-                    ModelEvent.EndOfTurn -> ended = true
-                    is ModelEvent.TextDelta -> Unit
-                }
-            }
-        } ?: run { failure = FailureKind.TIMEOUT }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        failure = FailureKind.INTERNAL
-    }
-    return ToolCheck(ended && calls == 1 && matches && failure == null, (System.nanoTime() - start) / 1_000_000, failure)
 }

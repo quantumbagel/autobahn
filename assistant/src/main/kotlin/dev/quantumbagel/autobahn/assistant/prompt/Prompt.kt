@@ -4,8 +4,6 @@ package dev.quantumbagel.autobahn.assistant.prompt
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.dashboard.context
 import dev.quantumbagel.autobahn.assistant.memory.Preference
-import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
-import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.select.SelectionView
@@ -44,26 +42,19 @@ internal const val MAY_MOVE: String = "connected, may be moving"
  * nothing here changes while the tools of a conversation do. What is off comes last.
  */
 object PromptBuilder {
-    /** How long an answer should be: the person's setting, and nothing else. */
-    fun length(verbosity: Verbosity): String = when (verbosity) {
-        Verbosity.BRIEF -> "Answer in one short sentence."
-        Verbosity.NORMAL -> "Answer in one to three short sentences."
-        Verbosity.DETAILED -> "Answer fully but plainly; the person asked for detail."
-    }
+    /** The fixed text. It never depends on the person, screen or tools. */
+    private val rules: String = rules(answerOnly = false)
+    private val answerOnlyRules: String = rules(answerOnly = true)
 
-    /** The fixed text. It depends on these two values only, never on the person, screen or tools. */
-    private val rules: Map<Verbosity, String> = Verbosity.entries.associateWith { rules(it, answerOnly = false) }
-    private val answerOnlyRules: Map<Verbosity, String> = Verbosity.entries.associateWith { rules(it, answerOnly = true) }
-
-    fun system(settings: ReplySettings, off: List<Off> = emptyList(), answerOnly: Boolean = false): String =
-        (if (answerOnly) answerOnlyRules else rules).getValue(settings.verbosity) + if (off.isEmpty()) "" else
+    fun system(off: List<Off> = emptyList(), answerOnly: Boolean = false): String =
+        (if (answerOnly) answerOnlyRules else rules) + if (off.isEmpty()) "" else
             "\n\nOff now, so there is no tool for it. If the person asks for one of these, tell them in their language what it says here, once in a conversation, and don't act as if it was done:" +
                     off.joinToString("") { "\n- ${it.what}: ${it.why}" }
 
-    private fun rules(verbosity: Verbosity, answerOnly: Boolean): String = buildString {
+    private fun rules(answerOnly: Boolean): String = buildString {
         appendLine("You are the assistant of Autobahn, a dashboard on a car screen. Speak plainly: your reply is read aloud, so write no Markdown.")
         appendLine("Apps stand in windows. Windows that stand together are a set, and only one set is on screen. An app that is put away or in another set is still open. A layout is a set saved under a name. The edge is Autobahn's own strip with the time, Talk and Apps.")
-        appendLine(length(verbosity))
+        appendLine("Answer in one to three short sentences.")
         appendLine("Answer in the language the person uses. When that is unclear, use the phone's language from the context.")
         appendLine("The context's \"now\" is the person's own date, time and time zone: use it for today, tonight, tomorrow and opening hours.")
         appendLine("Give no advice about driving, parking or keeping eyes on the road unless they ask for it.")

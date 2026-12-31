@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.audio.Poster
 import dev.quantumbagel.autobahn.assistant.android.control.A11yEvent
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.ports.ActiveSessions
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
@@ -33,7 +34,6 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SearchMode
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
-import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
@@ -104,16 +104,8 @@ class AssistantWiringTest {
         override fun vault(field: CredentialField) = CredentialVault(sealed.getOrPut(field.name.lowercase()) { MemorySecrets() }, PlainCipher())
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
-            override fun mediaAccess() = SpecialAccessState()
-            override fun setMediaAccessComponent(on: Boolean) {
-                created += "media-access:$on"
-            }
-
-            override fun assistedControl() = SpecialAccessState()
-            override fun setAssistedControlComponent(on: Boolean) {
-                created += "assisted:$on"
-            }
-
+            override fun mediaAccess() = false
+            override fun assistedControl() = ServiceState.OFF
             override fun restrictedSettingsLikely() = false
         }
 
@@ -799,23 +791,14 @@ class AssistantWiringTest {
         assertEquals("the bench has no car microphone", TalkMicrophone.PHONE, s.host.microphone())
     }
 
-    /** They were found without anybody asking for it, so the person has to see them, and be rid of them, where everything remembered is. */
+    /** They were found without anybody asking for it and are in no list, so this is how a person is rid of them. */
     @Test
-    fun theWaysThroughAppsAreShownUnderMemoryAndForgottenThereOneByOneAndWithTheRest() = runTest {
+    fun forgetEverythingAlsoForgetsTheWaysThroughApps() = runTest {
         val rig = TalkRig(this, temp.root.toPath()).ready()
-        fun learn(app: String) = WayBook(rig.ways).learn("play Skylark season 2 episode 2 in $app", "com.example.${app.lowercase()}", app, 0, listOf("play Skylark season 2 episode 2"), "plays")
-        learn("Reelhouse")
-        learn("Tunes")
-        fun shown() = rig.runtime.settings.value.ways.map { it.label to it.sentences }
-        fun tell(intent: SettingsIntent) = rig.runtime.onSettingsIntent(intent).also { rig.step() }
-
-        tell(SettingsIntent.Open(SettingsPage.MEMORY))
-        val names = listOf("com.example.reelhouse", "com.example.tunes")
-        assertEquals("by the package where the app is gone", names.map { it to listOf("Play \u2026 season \u2026 episode \u2026 in $it") }, shown())
-        tell(SettingsIntent.ForgetWays(names[0]))
-        assertEquals(listOf(names[1]), shown().map { it.first })
-        tell(SettingsIntent.ForgetAllMemory)
-        assertEquals(emptyList<Any>(), shown())
-        assertEquals("and in the file", emptyList<Any>(), rig.ways.load())
+        WayBook(rig.ways).learn("play Skylark season 2 episode 2 in Tunes", "com.example.tunes", "Tunes", 0, listOf("play Skylark season 2 episode 2"), "plays")
+        assertEquals(1, rig.ways.load().size)
+        rig.runtime.onSettingsIntent(SettingsIntent.ForgetAllMemory)
+        rig.step()
+        assertEquals("also in the file", emptyList<Any>(), rig.ways.load())
     }
 }

@@ -8,11 +8,6 @@ import kotlinx.serialization.json.JsonObject
 /** How the turn came in. Both go through the same session entry point. */
 enum class InputMode { SPEECH, TYPED }
 
-enum class Verbosity { BRIEF, NORMAL, DETAILED }
-
-/** Adjustable reply settings. [voice] is a voice name the audio port understands; null is its default. */
-data class ReplySettings(val voice: String? = null, val verbosity: Verbosity = Verbosity.NORMAL)
-
 /**
  * An opaque token a provider put on a tool call and requires back, unchanged, with that call in later requests. It is
  * given out only for the endpoint and model it came from, and [toString] never contains it.
@@ -61,7 +56,6 @@ data class ModelRequest(
     val system: String,
     val messages: List<ModelMessage>,
     val tools: List<ToolDeclaration>,
-    val settings: ReplySettings,
     val context: JsonObject,
     val answerOnly: Boolean = false,
     val preferences: JsonObject? = null,

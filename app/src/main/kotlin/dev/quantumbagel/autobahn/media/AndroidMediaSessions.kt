@@ -25,7 +25,6 @@ class AndroidMediaSessions(
     private val access = MediaAccess(context)
 
     override fun read(): MediaSnapshot {
-        if (!access.componentEnabled()) return MediaSnapshot(MediaConsent.NOT_OPTED_IN)
         val listener = access.listener() ?: return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: return MediaSnapshot(MediaConsent.GRANTED)

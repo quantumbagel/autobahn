@@ -31,12 +31,9 @@ import java.util.Locale
 
 /** Why operating other apps is unavailable by default (docs/COMPATIBILITY.md, "Input into a hosted app"). */
 object ControlReasons {
-    const val OFF: String =
-        "Using apps is off. Turn it on in Assistant settings, Apps. " +
-                "It works through an Android accessibility service."
     const val SERVICE_NOT_ENABLED: String =
-        "Assisted control needs its accessibility service turned on in Android settings. " +
-                "On Android 13 and later, allow restricted settings in App info first."
+        "Android doesn't let me use apps yet. Allow it on your phone, in Settings, Assistant, Ready for the car. " +
+                "It works through an Android accessibility service."
 
     /** Android 10 tells an accessibility service about the phone's own display only. */
     const val WINDOWS_NEED_ANDROID_11: String =
@@ -56,7 +53,7 @@ object ControlReasons {
 }
 
 /** The default [AppControlPort]: control is unavailable, with the reason. Nothing is inspected or touched. */
-class UnavailableAppControl(private val reason: String = ControlReasons.OFF) : AppControlPort {
+class UnavailableAppControl(private val reason: String = ControlReasons.SERVICE_NOT_ENABLED) : AppControlPort {
     override val off: String get() = reason
 
     override fun availability(packageName: String): ControlAvailability = ControlAvailability.Unavailable(reason)
@@ -263,8 +260,7 @@ data class AssistedBounds(
 )
 
 /**
- * Assisted control: operates an app the person granted control for, through the accessibility service they enabled. Off
- * unless [optedIn].
+ * Assisted control: operates an app the person granted control for, through the accessibility service they enabled in Android.
  *
  * - An app running in a window is reached on that window's **own display**, also while a car display runs; one that a
  *   window only links to is reached while it is open in front on the phone itself. A run is bound by its token to the
@@ -287,7 +283,6 @@ data class AssistedBounds(
  */
 class AssistedAppControl(
     private val host: () -> A11yHost?,
-    private val optedIn: () -> Boolean,
     private val grants: PermissionView,
     /** The app a window shows, while it is one the person can see. */
     private val paneApp: (PaneId) -> PaneContent.App?,
@@ -349,12 +344,7 @@ class AssistedAppControl(
     /** The text this run entered last, see [shown]. */
     private var entered: String? = null
 
-    override val off: String?
-        get() = when {
-            !optedIn() -> ControlReasons.OFF
-            host() == null -> missing()
-            else -> null
-        }
+    override val off: String? get() = if (host() == null) missing() else null
 
     override fun availability(packageName: String): ControlAvailability =
         off?.let { ControlAvailability.Unavailable(it) } ?: ControlAvailability.Available(MECHANISM)

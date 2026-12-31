@@ -3,12 +3,12 @@ package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.gate.Asker
-import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Gate
 import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.GateVerdict
 import dev.quantumbagel.autobahn.assistant.dashboard.context
 import dev.quantumbagel.autobahn.assistant.gate.Provenance
+import dev.quantumbagel.autobahn.assistant.gate.takesTheirWish
 import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.json.canonical
@@ -432,7 +432,7 @@ internal class ToolRunner(
 
     /** Somebody else may be behind the call. What they could want then takes the person's own words, or their yes. */
     private fun Consequence.guarded(call: Call): Consequence =
-        if (askedFor || call.read.isEmpty() || AskingTopic.of(kind)?.takesTheirWish != true) this else copy(always = true)
+        if (askedFor || call.read.isEmpty() || !kind.takesTheirWish) this else copy(always = true)
 
     private suspend fun execute(call: Call, tool: Tool, args: ToolArgs): ToolResult {
         val errand = call.errand

@@ -74,7 +74,7 @@ class S26_OperateInAWindowTest {
     }
 
     private fun enableAssistedControl() {
-        settings(SettingsIntent.SetAssistedControl(true))
+        AssistedControlService.offer(Device.instrumentation.targetContext)
         val before = services()
         servicesBefore = before
         val all = before.split(':').filter { it.isNotBlank() } + service.flattenToString()
@@ -90,7 +90,7 @@ class S26_OperateInAWindowTest {
         servicesBefore?.let { before ->
             if (before.isEmpty()) Device.shell("settings delete secure $SERVICES")
             else Device.shell("settings put secure $SERVICES $before")
-            settings(SettingsIntent.SetGrant(Probe.PACKAGE, Grant.CONTROL, false), SettingsIntent.SetAssistedControl(false))
+            settings(SettingsIntent.SetGrant(Probe.PACKAGE, Grant.CONTROL, false))
         }
         settings(
             SettingsIntent.RemoveCredential(CredentialField.PROVIDER_KEY),
@@ -172,17 +172,16 @@ class S26_OperateInAWindowTest {
         assumeTrue(android.os.Build.HARDWARE.startsWith("ranchu"))
         val context = Device.instrumentation.targetContext
         val access = MediaAccess(context)
-        check(!access.allowedInAndroid()) { "Needs an emulator without notification access" }
+        check(!access.accessGranted()) { "Needs an emulator without notification access" }
         val component = ComponentName(context, MediaAccessListenerService::class.java).flattenToString()
         fun state(): String? = Device.shell("dumpsys media_session").substringAfter("package=org.fossify.musicplayer\n", "")
             .substringBefore("package=").substringAfter("state=PlaybackState {state=", "").substringBefore('(')
         check(state() == "PLAYING") { "Start the silent fixture in Fossify first" }
         setUpModel()
         try {
-            settings(SettingsIntent.SetMediaAccess(true))
-            Device.await("media listener enabled") { access.componentEnabled() }
+            access.offer()
             Device.shell("cmd notification allow_listener $component")
-            Device.await("Android allows media sessions") { access.allowedInAndroid() }
+            Device.await("Android allows media sessions") { access.accessGranted() }
             Device.launch().use {
                 Device.await("Home ready") { Device.home.ready && Device.home.document != null }
 
@@ -200,8 +199,7 @@ class S26_OperateInAWindowTest {
             }
         } finally {
             Device.shell("cmd notification disallow_listener $component")
-            settings(SettingsIntent.SetMediaAccess(false))
-            Device.await("media access removed") { !access.componentEnabled() && !access.allowedInAndroid() }
+            Device.await("media access removed") { !access.accessGranted() }
         }
     }
 
