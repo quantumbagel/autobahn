@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSink
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSynthesizer
 import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
-import dev.quantumbagel.autobahn.assistant.android.ports.PackageEntry
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
@@ -39,7 +38,7 @@ import org.junit.rules.TemporaryFolder
 /**
  * The Talk lifecycle as the app drives it ([AssistantHost]: open, Close, Back, the car link), over the real runtime
  * and audio ports with recording fakes of the platform. Close is Stop: the running turn is cancelled, a spoken reply
- * stops, capture is released at once, and the conversation stays. Closing by itself is the same but for what can be saved.
+ * stops, capture is released at once, and the conversation stays. Closing by itself is the same for all of this.
  */
 class TalkLifecycleTest {
     @get:Rule
@@ -239,33 +238,6 @@ class TalkLifecycleTest {
         r.step()
         r.assertClosedAndIdle("late speech completion")
         assertEquals(1, r.phoneRecognizer.starts)
-    }
-
-    @Test
-    fun talkThatClosedByItselfStillKnowsWhatItDidLast() = runTest {
-        /** Asks aloud for something Autobahn does without the model, then closes Talk with [letGo]. */
-        fun ask(letGo: TalkRig.() -> Unit): TalkRig {
-            val r = rig().askingEverything()
-            r.listening(TalkSurfaceKind.PHONE)
-            r.phoneRecognizer.result("show Clock full screen")
-            r.step()
-            r.voice.completions.forEach { it() }
-            r.step()
-            assertTrue(r.runtime.session!!.lastOutcome.toString(), r.endpoint.requests.isEmpty())
-            r.letGo()
-            r.step()
-            r.assertClosedAndIdle("closed")
-            val opened = r.phoneRecognizer.starts
-            r.testScheduler.advanceTimeBy(60_000)
-            r.step()
-            assertEquals("the microphone stays closed", opened, r.phoneRecognizer.starts)
-            r.listening(TalkSurfaceKind.PHONE)
-            r.phoneRecognizer.result("Remember that as Workbench")
-            r.step()
-            return r
-        }
-        assertNotNull("it asks to save it", ask { host.restTalk() }.runtime.talk.value.confirmation)
-        assertNull("closed by the person, it is a Stop", ask { host.closeTalk() }.runtime.talk.value.confirmation)
     }
 
     @Test
@@ -642,12 +614,12 @@ class TalkLifecycleTest {
 
     /** A question for the person came up after they said something, and was read to them. */
     private fun TestScope.asked(on: TalkSurfaceKind = TalkSurfaceKind.PHONE, car: SlowCar? = null): TalkRig {
-        val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
-        val phone = if (car == null) RigPhone(packages = listOf(music)) else RigPhone(packages = listOf(music), carSpeaker = car, carSynthesizer = CarVoice)
+        val phone = if (car == null) RigPhone() else RigPhone(carSpeaker = car, carSynthesizer = CarVoice)
         val r = TalkRig(this, temp.newFolder().toPath(), phone = phone).ready().askingEverything()
         if (on == TalkSurfaceKind.CAR) r.projectRealCar()
+        r.endpoint.calls("remember_preference", "key" to "music", "value" to "jazz")
         r.listening(on)
-        if (on == TalkSurfaceKind.CAR) r.carRecognizer.result("Remember app Music as Tunes") else r.phoneRecognizer.result("Remember app Music as Tunes")
+        if (on == TalkSurfaceKind.CAR) r.carRecognizer.result("Remember that I like jazz") else r.phoneRecognizer.result("Remember that I like jazz")
         r.step()
         assertNotNull(r.runtime.talk.value.confirmation)
         return r
@@ -682,7 +654,7 @@ class TalkLifecycleTest {
             assertNull("$how: its time is over", r.runtime.talk.value.confirmation)
             r.assertClosedAndIdle(how)
             assertEquals("$how: nothing more is said into a closed Talk", 1, r.voice.spoken.size)
-            assertTrue(how, r.runtime.session!!.workflows.view().isEmpty())
+            assertTrue(how, r.runtime.session!!.memory.view().isEmpty())
         }
     }
 
@@ -735,7 +707,7 @@ class TalkLifecycleTest {
         assertEquals("the visible sign", MicState.LISTENING, r.runtime.talk.value.mic)
         r.phoneRecognizer.result("yes")
         r.step()
-        assertEquals(listOf("Tunes"), r.runtime.session!!.workflows.view().map { it.name })
+        assertEquals(listOf("jazz"), r.runtime.session!!.memory.view().map { it.value })
 
         val silent = asked()
         silent.questionSaid()
@@ -788,7 +760,7 @@ class TalkLifecycleTest {
         r.carRecognizer.result("no")
         r.step()
         assertNull(r.runtime.talk.value.confirmation)
-        assertTrue(r.runtime.session!!.workflows.view().isEmpty())
+        assertTrue(r.runtime.session!!.memory.view().isEmpty())
 
         val gone = SlowCar()
         val left = asked(TalkSurfaceKind.CAR, gone)

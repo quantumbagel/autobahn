@@ -5,8 +5,6 @@ import dev.quantumbagel.autobahn.assistant.dashboard.PaneView
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -24,7 +22,7 @@ internal object LocalWindows {
     private const val PAIR = "swap (?:(?:the |these |those )?(?:two )?|both )(?:windows|panes)"
     private const val THEN = "(?:,? (?:and then|then|and) |\\. (?:then )?)"
     private val SWAP_TWO = Regex(PAIR)
-    private val SEQUENCE = Regex("(?:(?:exit|leave) $FULL$THEN)?($PAIR)$THEN((?:make|show) .+)")
+    private val SEVERAL = Regex("(?:(?:exit|leave) $FULL$THEN)?($PAIR)$THEN((?:make|show) .+)")
     private val WINDOW_START = Regex("^(?:please,? )?(?:swap|make|show|exit|leave|put|bring|even|turn|new|next|last|previous|go|switch|take|change|open|start|create|close) ")
     private val SWAP = Regex("swap (.+)")
     private val FILL = Regex("(?:make|show) (.+?) (?:in )?$FULL")
@@ -55,35 +53,29 @@ internal object LocalWindows {
     fun candidate(text: String): Boolean = text.length <= 240 && WINDOW_START.containsMatchIn(plain(text))
 
     /**
-     * The two panes are siblings throughout: swapping changes neither the split axis nor either identity. This lets
-     * us validate the entire request up front, then let WorkflowRunner observe each edit and bind the next revision.
+     * The changes that a sentence with several asks for, in their order: "swap the two windows, then make Maps bigger". All of them are
+     * understood before the first is made, which only works because the two windows stay beside each other: swapping changes neither the
+     * line between them nor which is which. Each names the screen as it is now, so whoever makes them has to name the one the last left.
      * Never split an arbitrary sentence on 'and', which may belong to an app name or a condition.
      */
-    fun sequence(text: String, screen: ScreenView): List<WorkflowStep>? {
+    fun several(text: String, screen: ScreenView): List<LocalCommands.Step>? {
         val said = plain(text).replace(EDGES, "")
-        val match = SEQUENCE.matchEntire(said) ?: return null
+        val match = SEVERAL.matchEntire(said) ?: return null
         val restore = match.groups[1]!!.range.first > 0
         if (restore != (screen.fullscreen != null) || screen.panes.size != 2) return null
-        val pair = screen.panes
-        if (pair.size != 2 || screen.oppositeOf(pair[0].id) != pair[1].id) return null
-        if (pair.any { it.content !is PaneContent.App && it.content !is PaneContent.Tile }) return null
-        if (pair[0].descriptor == pair[1].descriptor) return null
-        val both = if (!restore) screen else screen.copy(fullscreen = null, panes = pair.map { it.copy(visible = true) })
+        val (first, second) = screen.panes
+        if (screen.oppositeOf(first.id) != second.id || screen.panes.any { it.content == PaneContent.Empty }) return null
+        val both = if (!restore) screen else screen.copy(fullscreen = null, panes = screen.panes.map { it.copy(visible = true) })
         val last = match.groupValues[2]
         val fill = FILL.matchEntire(last)
         val size = SIZE.matchEntire(last.removeSuffix(" by one step"))
-        val target = named((fill ?: size ?: return null).groupValues[1], both) ?: return null
-        val change = if (fill != null) WorkflowStep(WorkflowOp.FULLSCREEN, target.descriptor)
-        else {
-            val direction = size!!.groupValues[2]
-            if (resize(size.groupValues[1], direction, both) == null) return null
-            WorkflowStep(WorkflowOp.RESIZE, target.descriptor, option = if (direction in SMALLER) "smaller" else "bigger")
-        }
-        return buildList {
-            if (restore) add(WorkflowStep(WorkflowOp.RESTORE))
-            add(WorkflowStep(WorkflowOp.SWAP, pair[0].descriptor, pair[1].descriptor))
-            add(change)
-        }
+        val change = when {
+            fill != null -> fill(fill.groupValues[1], both)
+            size != null -> resize(size.groupValues[1], size.groupValues[2], both)
+            else -> null
+        } ?: return null
+        val swap = swap(first, second, both) ?: return null
+        return listOfNotNull(if (restore) change(screen, "exit_full_screen") else null, swap, change)
     }
 
     fun exact(text: String, screen: ScreenView): LocalCommands.Step? {

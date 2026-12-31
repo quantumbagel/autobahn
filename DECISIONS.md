@@ -234,7 +234,7 @@ simulation or parked.
   labeled button.
 - **The position is looked up on request and kept only as the last parking spot,** with a switch of its own. No background location and no history.
 - **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
-- Keep remembered workflows local and structured, and save one only when the person says so. Exported Markdown is for review, not execution.
+- **No recorded or named series of steps.** Saved layouts, automations and the ways through apps that it learns by itself do that already.
 
 **The web, weather and places**
 

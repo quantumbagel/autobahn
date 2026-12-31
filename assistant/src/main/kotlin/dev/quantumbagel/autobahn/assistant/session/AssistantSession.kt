@@ -38,11 +38,6 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
 import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowConversation
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRunner
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.assistant.provider.ReplySettings
 import dev.quantumbagel.autobahn.assistant.provider.ToolCallRequest
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
@@ -93,8 +88,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -118,7 +111,7 @@ interface LifecycleAware {
  *
  * Lifecycle:
  * - [stop] cancels the running task (provider call and tools) and releases the microphone; the conversation stays.
- * - [rest] (Talk closed by itself, with nothing left to do) is [stop], except that the last request can still be saved.
+ * - [rest] (Talk closed by itself, with nothing left to do) is [stop], but leaves alone what runs outside a turn.
  * - [end] also clears transient context: history, selection, pending confirmations and clarifications.
  * - [onDisconnect] (car link lost) cancels outstanding work and releases the microphone; [onReconnect] reopens
  *   nothing.
@@ -162,7 +155,6 @@ class AssistantSession(
     private val savedPlaces: SavedPlacesPort? = null,
     /** The player of the person's playback keys, for what [media] cannot see or pause. */
     private val player: PlayerPort? = null,
-    val workflows: WorkflowBook = WorkflowBook(),
     /** The phone has no network the model could be reached on now. True only when that is certain; asked as a turn starts. */
     private val offline: () -> Boolean = { false },
     /** What the person wants to be asked about before it is done. */
@@ -194,11 +186,6 @@ class AssistantSession(
     private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, onPhone, toolListeners::emit)
     private val journal = metrics.journal
     private val toolScope = ToolScope(registry, onPhone, gate::availability, journal)
-    private val runner = dashboard?.let { WorkflowRunner(it, apps, permissions, registry, limits) }
-    private val workflow = WorkflowConversation(
-        workflows, dashboard, apps, runner,
-        knownContent = { resolver.resolve(RefKind.CONTENT, it) !is Resolution.Invalid },
-    )
     private val history = ArrayList<ModelMessage>()
     private var conversation = 1L
     private var generation = 0L
@@ -235,11 +222,8 @@ class AssistantSession(
      */
     var onTurn: (TurnOutcome) -> Unit = {}
 
-    /** Handle exact playback, undo, visible window and saved layout commands locally. Workflows are always local. */
+    /** Handle exact playback, undo, visible window and saved layout commands locally. */
     var localFirst: Boolean = false
-
-    /** Null unless a recording is armed; no workflow names or speech belong in the status indicator. */
-    val recordedSteps: StateFlow<Int?> get() = workflow.recordedSteps
 
     private val replyTextListeners = Listeners<String>()
     private val turnListeners = Listeners<TurnOutcome>()
@@ -342,9 +326,6 @@ class AssistantSession(
 
         /** The turn before this one was stopped or replaced before its end. */
         var afterCutShort = false
-        var pendingAnswer = false
-        var workflowCommand = false
-        var skipped = false
 
         /** Talk was closed on a question of this turn and has not been opened since. */
         var left = false
@@ -380,7 +361,7 @@ class AssistantSession(
 
     /** What the person said, by the names of what is here: their apps, saved layouts and kept places ([Guesses]). */
     private suspend fun heard(guesses: List<String>): String {
-        if (guesses.size < 2 || workflow.concerns(guesses.first())) return guesses.first()
+        if (guesses.size < 2) return guesses.first()
         val names = apps?.installed().orEmpty().map { setOf(it.label) } +
                 dashboard?.editor?.namedScreens.orEmpty().map { setOf(it) } +
                 keptPlaces().map { setOf(it.name, it.name.substringBefore(',')) + it.also }
@@ -413,7 +394,6 @@ class AssistantSession(
     private suspend fun submit(input: UserInput, leaving: Boolean): TurnOutcome {
         if (input.mode == InputMode.SPEECH) transcriptListeners.emit(input.text)
         // Read before this input cancels what it may be about.
-        val pendingAnswer = pendingClarification != null || gate.pendingConfirmations > 0
         val answersQuestion = answersQuestion()
         val afterCutShort = afterCutShort()
         if (input.mode != InputMode.SPEECH) dropEarly("typed")
@@ -429,7 +409,6 @@ class AssistantSession(
         metrics.count(if (input.mode == InputMode.SPEECH) Counter.TURNS_SPEECH else Counter.TURNS_TYPED)
         pendingClarification = null
         val task = Task(++generation, ++turns, input, conversation)
-        task.pendingAnswer = pendingAnswer
         task.answersQuestion = answersQuestion
         task.afterCutShort = afterCutShort
         task.leaving = leaving
@@ -445,7 +424,7 @@ class AssistantSession(
         while (said.size > EXCHANGE_MOST) said.removeLast()
         val before = history.lastOrNull()
         val outcome = try {
-            runTask(task, ::runTurn)
+            runTask(task)
         } catch (e: Exception) {
             if (e !is CancellationException) journal.failed("turn", e, task.turnId)
             throw e
@@ -528,18 +507,9 @@ class AssistantSession(
 
     private fun afterCutShort() = busy || lastOutcome?.cancelCause != null
 
-    private suspend fun runTask(task: Task, work: suspend (Task) -> TurnOutcome): TurnOutcome {
+    private suspend fun runTask(task: Task): TurnOutcome {
         // Publish both the task and its cancellation handle before even an immediate dispatcher can run it.
-        task.job = taskScope.async(start = CoroutineStart.LAZY) {
-            val revision = dashboard?.editor?.live?.revision
-            val outcome = work(task)
-            if (!isCurrent(task) || task.workflowCommand || task.leaving) return@async outcome
-            val steps = if (outcome.status == TurnStatus.COMPLETED && task.errand.quiet == null && !task.skipped) {
-                task.errand.recorder.steps()
-            } else null
-            val notice = workflow.observed(steps, revision) ?: return@async outcome
-            outcome.copy(reply = listOf(outcome.reply, notice).filter { it.isNotBlank() }.joinToString(" "))
-        }
+        task.job = taskScope.async(start = CoroutineStart.LAZY) { runTurn(task) }
         current = task
         task.job.start()
         // The whole turn is bounded (confirmation waits excluded); reaching it cancels the task as a timeout.
@@ -688,15 +658,14 @@ class AssistantSession(
 
     /** Stop: cancel the task, release the microphone, keep the conversation. Returns at once. */
     fun stop() {
-        workflow.clear()
         cancel(CancelCause.STOP)
         unasked.cancelChildren()
         mic?.stop()
     }
 
     /**
-     * Talk closed by itself, because what was asked is done. Nobody stopped anything, so the last request can still be saved
-     * as a workflow, and a recording goes on. Everything else is as after Stop, and so is all of it if work goes on after all.
+     * Talk closed by itself, because what was asked is done. Nobody stopped anything, so what runs outside a turn goes on
+     * ([runScheduled]). Everything else is as after Stop, also if a turn goes on after all.
      */
     fun rest() {
         cancel(CancelCause.STOP)
@@ -714,7 +683,6 @@ class AssistantSession(
 
     private fun clearContext() {
         if (history.isNotEmpty()) journal.note(Noted.FORGOTTEN)
-        workflow.clear()
         history.clear()
         said.clear()
         toolScope.clear()
@@ -758,7 +726,6 @@ class AssistantSession(
      * running turn ends, and "that one" is [tapped], the window last chosen on this display, or nothing. Results stay.
      */
     fun displayChanged(tapped: PaneId?) {
-        workflow.clear()
         stop()
         if (selectionContext.selected is Selection.Pane) selectionContext.unselect()
         if (tapped != null) selectionContext.select(Selection.Pane(tapped), SelectedBy.TAP, dashboard?.view())
@@ -778,7 +745,6 @@ class AssistantSession(
             epoch++
             dropEarly("stopped")
         }
-        if (current != null || cause in setOf(CancelCause.END, CancelCause.DISCONNECT, CancelCause.TIMEOUT)) workflow.clear()
         // Stateful work (an app run) ends on Stop, End and disconnect even between turns.
         lifecycleTools().forEach { it.onCancelled(cause) }
         val task = current ?: return
@@ -807,31 +773,6 @@ class AssistantSession(
             return finish(task, TurnStatus.COMPLETED, "", started)
         }
         (task.input as? UserInput.Pressed)?.let { return pressed(task, it, started) }
-        // A workflow is selected by the person's complete utterance, never by a provider call. Its inputs and
-        // local instructions must not become conversation history, even when a later ordinary request uses a model.
-        val local = workflow.handle(
-            task.input.text, task.pendingAnswer,
-            confirm = { consequence ->
-                val approved = task.errand.answering { gate.confirm("workflow", consequence, task.turnId) }
-                currentCoroutineContext().ensureActive()
-                approved && isCurrent(task)
-            },
-            execute = { name, args -> localCall(task, Asker.WORKFLOW, name, args) },
-            running = {
-                task.workflowCommand = true
-                task.operatedApp = it.needsText
-                metrics.count(Counter.WORKFLOW_RUNS)
-            },
-        )
-        if (local != null) {
-            journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "workflow") }
-            task.workflowCommand = true
-            metrics.count(Counter.LOCAL_TURNS)
-            val status = if (local.status == TurnStatus.NOT_DONE && task.executions.any { it.changedState() }) {
-                TurnStatus.PARTIAL
-            } else local.status
-            return finish(task, status, local.message, started)
-        }
         history += ModelMessage.User(task.input.text, task.input.mode)
         trimHistory()
         toolScope.turn()
@@ -962,7 +903,6 @@ class AssistantSession(
                         (execution.result.status != ResultStatus.OK || !execution.result.verified) &&
                         response.calls.drop(index + 1).any { registry[it.name]?.sensitivity != Sensitivity.READ }
                     ) {
-                        task.skipped = true
                         metrics.count(Counter.GROUPED_CALLS_SKIPPED, (response.calls.lastIndex - index).toLong())
                         closeOpenCalls(task, "not run: an earlier step did not succeed; do not repeat it")
                         val status = if (task.executions.any { it.result.status == ResultStatus.OK }) TurnStatus.PARTIAL else TurnStatus.NOT_DONE
@@ -1023,12 +963,12 @@ class AssistantSession(
 
     /**
      * Nothing that would stay on the phone as a finished request may leave it as an unfinished one: commands the phone takes itself, answers to a
-     * question, workflows. Nor does anything go where it can't arrive or was just refused.
+     * question. Nor does anything go where it can't arrive or was just refused.
      */
     private suspend fun staysHere(words: String): Boolean {
         val now = clock.nowMillis()
         return offline() || now < awayUntil || now < refusedUntil || gate.pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
-                !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) || workflow.mayConcern(words) ||
+                !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) ||
                 localFirst && exact(words, answersQuestion(), afterCutShort(), away = false) != null || !answersQuestion() && knownWay(words) != null
     }
 
@@ -1124,7 +1064,7 @@ class AssistantSession(
         if (!asked) metrics.count(Counter.LOCAL_TURNS)
         val said = ArrayList<String>()
         for ((i, step) in steps.steps.withIndex()) {
-            val made = localCall(task, Asker.LOCAL_COMMAND, step.tool, step.args, i)
+            val made = localCall(task, step.tool, step.args, i)
             val result = made.result
             // Without the model nobody can take "the second one" for an answer, so the names are said.
             val names = result.clarification.takeIf { result.status == ResultStatus.NEEDS_CLARIFICATION }.orEmpty()
@@ -1142,12 +1082,10 @@ class AssistantSession(
         return finish(task, status, said.joinToString(" "), started)
     }
 
-    private suspend fun localCall(
-        task: Task, by: Asker, name: String, args: JsonObject, round: Int = task.executions.size,
-    ): ToolExecution {
+    private suspend fun localCall(task: Task, name: String, args: JsonObject, round: Int = task.executions.size): ToolExecution {
         currentCoroutineContext().ensureActive()
         if (!isCurrent(task)) throw CancellationException("local task stopped")
-        return tools.run(task.errand, by, task.errand.withIds(round, listOf(ToolCallRequest("", name, args.toString()))).single())
+        return tools.run(task.errand, Asker.LOCAL_COMMAND, task.errand.withIds(round, listOf(ToolCallRequest("", name, args.toString()))).single())
             .also { toolScope.used(it.definition) }
     }
 
@@ -1163,13 +1101,10 @@ class AssistantSession(
 
     /** What the phone does by itself for some words, whole and alone. */
     private sealed interface Exact {
-        class OfTool(val step: LocalCommands.Step) : Exact
+        /** Done one after the other. */
+        class Steps(val steps: List<LocalCommands.Step>) : Exact
 
         class OfTheDay(val step: LocalCommands.Step) : Exact
-
-        class Simple(val step: LocalCommands.Step) : Exact
-
-        class Windows(val steps: List<WorkflowStep>) : Exact
     }
 
     /** Null: [text] is the model's. It only looks: nothing changes, so words that aren't final can be asked about too. */
@@ -1177,19 +1112,19 @@ class AssistantSession(
         if (limits.maxToolCallsPerTurn < 1) return null
         val hush = day?.let { LocalDay.stopRinging(text, it) }
         // What a tool understands by itself can be about its own last question: "next, reply or stop?"
-        if (hush == null) toolStep(text, reachable = true)?.let { return Exact.OfTool(it) }
+        if (hush == null) toolStep(text, reachable = true)?.let { return Exact.Steps(listOf(it)) }
         // Whatever was asked before, "stop" is for what rings. Without the model [locally] does the rest of these, and says the names there are.
         val own = if (answersQuestion) hush else if (away) null else ofTheDay(text, sure = true)
         if (own != null) return Exact.OfTheDay(own)
         if (answersQuestion) return null
         val screen = if (LocalWindows.candidate(text)) dashboard?.view() else null
-        val steps = screen?.let { LocalWindows.sequence(text, it) }
-        if (steps != null && runner != null && steps.size <= limits.maxToolCallsPerTurn) return Exact.Windows(steps)
         return try {
             // A name nobody knows may have been misheard, which the model can tell.
-            val window = screen?.let { LocalWindows.exact(text, it) }
-                ?.takeIf { step -> registry[step.tool] != null && step.names.all { (kind, name) -> resolver.resolve(kind, name) is Resolution.Ok } }
-            (window ?: exactStep(text, afterCutShort))?.let { Exact.Simple(it) }
+            val windows = screen?.let { LocalWindows.several(text, it) ?: LocalWindows.exact(text, it)?.let(::listOf) }?.takeIf { steps ->
+                steps.size <= limits.maxToolCallsPerTurn &&
+                        steps.all { registry[it.tool] != null && it.names.all { (kind, name) -> resolver.resolve(kind, name) is Resolution.Ok } }
+            }
+            (windows ?: exactStep(text, afterCutShort)?.let(::listOf))?.let { Exact.Steps(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1204,10 +1139,13 @@ class AssistantSession(
         dropEarly("not_needed")
         return onThePhone(task) {
             when (exact) {
-                is Exact.OfTool -> finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).said(), started)
+                is Exact.Steps -> {
+                    val said = oneAfterAnother(task, exact.steps)
+                    finish(task, classify(task), said, started)
+                }
 
                 is Exact.OfTheDay -> {
-                    val made = localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args)
+                    val made = localCall(task, exact.step.tool, exact.step.args)
                     val result = made.result
                     if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), made.said(), started)
                     val which = Clarification(result.message, result.clarification, exact.step.tool, stale = false, onPhone = made.onPhone)
@@ -1215,21 +1153,30 @@ class AssistantSession(
                     metrics.count(Counter.CLARIFICATIONS_ASKED)
                     finish(task, TurnStatus.CLARIFICATION, "", started, which)
                 }
-
-                is Exact.Simple -> finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, exact.step.tool, exact.step.args).said(), started)
-
-                is Exact.Windows -> {
-                    val plan = Workflow("Window arrangement", exact.steps)
-                    val result = checkNotNull(runner).run(plan, null, { name, args -> localCall(task, Asker.LOCAL_COMMAND, name, args) }, { _, _ -> false })
-                    val status = when {
-                        result.completed -> TurnStatus.COMPLETED
-                        task.executions.any { it.changedState() } -> TurnStatus.PARTIAL
-                        else -> TurnStatus.NOT_DONE
-                    }
-                    finish(task, status, result.message, started)
-                }
             }
         }
+    }
+
+    /**
+     * Makes these calls in their order, and tells what came of each. All were understood on the screen before the first, so from the second
+     * on each names the screen that the one before it left: where somebody else changed that, `:core` refuses. After one that wasn't seen to
+     * work none is made.
+     */
+    private suspend fun oneAfterAnother(task: Task, steps: List<LocalCommands.Step>): String {
+        val said = ArrayList<String>()
+        var args = steps.first().args
+        for ((i, step) in steps.withIndex()) {
+            val made = localCall(task, step.tool, args)
+            said += made.said()
+            val next = steps.getOrNull(i + 1) ?: break
+            val left = made.result.facts["revision"]
+            if (made.result.status != ResultStatus.OK || !made.result.verified || left == null) {
+                said += "I stopped before the remaining steps."
+                break
+            }
+            args = JsonObject(next.args + ("base_revision" to left))
+        }
+        return said.joinToString(" ")
     }
 
     /** The way through an app that [words] ask for, if it is known and can be gone now. It only looks. */
@@ -1316,7 +1263,8 @@ class AssistantSession(
         history += ModelMessage.User(button.text, button.mode)
         trimHistory()
         return onThePhone(task) {
-            finish(task, classify(task), localCall(task, Asker.LOCAL_COMMAND, button.action.tool, button.action.args).said(), started)
+            val said = localCall(task, button.action.tool, button.action.args).said()
+            finish(task, classify(task), said, started)
         }
     }
 
@@ -1422,7 +1370,6 @@ class AssistantSession(
             task.executions.toList(),
             clarification,
             failure = failure,
-            workflowCommand = task.workflowCommand,
             answer = if (answered && groundedReply(task, reply) == reply) answerView(task, reply) else null,
         )
     }
@@ -1456,7 +1403,6 @@ class AssistantSession(
         return TurnOutcome(
             task.turnId, task.generation, task.input.mode, status, reply, report(task), task.executions.toList(),
             null, cause, failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null,
-            workflowCommand = task.workflowCommand,
         )
     }
 

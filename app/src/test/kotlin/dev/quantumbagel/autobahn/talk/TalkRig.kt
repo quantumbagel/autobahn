@@ -68,6 +68,7 @@ import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.fake.MemoryFiles
 import dev.quantumbagel.autobahn.assistant.fake.FakePeople
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
+import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
@@ -102,6 +103,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
 import java.nio.file.Path
 import java.time.ZoneOffset
 
@@ -278,12 +280,16 @@ object DiscardingSink : PcmSink {
     override fun abort() = Unit
 }
 
-/** The provider endpoint: streams one reply, after [gate] when one is set; fails when [fail] is set. */
+/** The provider endpoint: streams one reply, after [gate] when one is set; fails when [fail] is set. What [calls] of the model come before it. */
 class ScriptedEndpoint : HttpPort {
     val requests = ArrayList<HttpRequest>()
     var gate: CompletableDeferred<Unit>? = null
     var fail = false
     var reply = "Done."
+    private val calls = ArrayDeque<Pair<String, JsonObject>>()
+
+    /** The model answers the next request by calling [tool]. */
+    fun calls(tool: String, vararg args: Pair<String, String>) = calls.addLast(tool to obj(*args))
 
     override suspend fun post(request: HttpRequest): HttpResponse {
         requests += request
@@ -298,6 +304,12 @@ class ScriptedEndpoint : HttpPort {
         requests += request
         gate?.await()
         if (fail) return 500
+        calls.removeFirstOrNull()?.let { (tool, args) ->
+            val function = obj("name" to tool, "arguments" to args.toString())
+            onLine("""data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-${requests.size}","function":$function}]},"finish_reason":"tool_calls"}]}""")
+            onLine("data: [DONE]")
+            return 200
+        }
         onLine("""data: {"choices":[{"delta":{"content":"$reply"}}]}""")
         onLine("data: [DONE]")
         return 200

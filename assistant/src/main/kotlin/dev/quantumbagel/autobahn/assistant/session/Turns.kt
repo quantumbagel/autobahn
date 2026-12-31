@@ -123,8 +123,6 @@ data class TurnOutcome(
     val cancelCause: CancelCause? = null,
     /** Set when the provider request failed (or the turn's time bound ended it): what failed, typed. */
     val failure: TurnFailure? = null,
-    /** It was a command about the saved workflows, or ran one of them. */
-    val workflowCommand: Boolean = false,
     /** The cards made for the answer as a whole, and which results' own cards they stand for. */
     val answer: AnswerView? = null,
 )

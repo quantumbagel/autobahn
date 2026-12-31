@@ -77,9 +77,8 @@ sealed interface ConversationEntry {
     data class Shown(override val id: Long, val shown: ShownCard) : ConversationEntry
 }
 
-/** [tool] is what asks: a workflow is saved and forgotten under kinds that other tools use for other things. */
 data class ConfirmationUi(
-    val id: Long, val kind: ConsequenceKind, val whatWillHappen: String, val tool: String = "", val draft: DraftUi? = null,
+    val id: Long, val kind: ConsequenceKind, val whatWillHappen: String, val draft: DraftUi? = null,
     /** It isn't asked about: it goes ahead in a few seconds, unless the person stops it or turns to it. */
     val goes: Boolean = false,
 )
@@ -130,8 +129,6 @@ data class TalkUiState(
     val controlling: String? = null,
     /** How many older entries were dropped to keep the list bounded; the surface says that earlier messages are not shown. */
     val hiddenEarlier: Int = 0,
-    /** Steps in the workflow being recorded, 0 before the first; null when none is. It says nothing about the microphone. */
-    val recordedSteps: Int? = null,
     /** The words so far while the person speaks. They can still change, and are gone when the microphone closes. */
     val hearing: String? = null,
 
@@ -148,7 +145,7 @@ sealed interface TalkIntent {
     /** Cancel the task; keep the conversation. */
     data object Stop : TalkIntent
 
-    /** Only ends a reply that is being said. Unlike [Stop] it keeps a workflow that is being recorded. */
+    /** Only ends a reply that is being said. */
     data object Silence : TalkIntent
 
     /** Stop, end capture and clear the conversation's transient context. */
@@ -162,8 +159,8 @@ sealed interface TalkIntent {
     data object Close : TalkIntent
 
     /**
-     * Talk closed by itself, because what was asked is done. As [Close], but nobody stopped anything: the last request can
-     * still be saved as a workflow, and a recording goes on.
+     * Talk closed by itself, because what was asked is done. As [Close], but nobody stopped anything: what runs outside a
+     * turn goes on.
      */
     data object Rest : TalkIntent
 
@@ -197,10 +194,6 @@ sealed interface TalkIntent {
 
     data object DismissNotice : TalkIntent
 }
-
-/** The words `:assistant` matches itself, without a model. Commands, not labels: they are not translated. */
-internal const val FINISH_RECORDING = "Finish recording"
-internal const val CANCEL_RECORDING = "Cancel recording"
 
 /** Pure state changes for the Talk surface. Every function returns a new state. */
 object TalkReducer {
@@ -337,7 +330,7 @@ class UiConfirmationPort(
         val seen = MutableStateFlow(0)
 
         fun ui() = ConfirmationUi(
-            id, request.kind, request.whatWillHappen, request.tool, request.draft?.let { DraftUi(it.name, it.how, it.words.value) },
+            id, request.kind, request.whatWillHappen, request.draft?.let { DraftUi(it.name, it.how, it.words.value) },
             goes = request.countdown?.running?.value == true,
         )
     }

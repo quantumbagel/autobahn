@@ -85,9 +85,6 @@ import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
-import dev.quantumbagel.autobahn.assistant.workflow.InMemoryWorkflowStore
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
@@ -347,8 +344,6 @@ interface AssistantPlatform {
 
     fun preferences(): PreferenceStore
 
-    fun workflowStore(): WorkflowStore = InMemoryWorkflowStore()
-
     /** Where [PeopleBook] keeps what it learned. */
     fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
 
@@ -480,7 +475,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private val store = AssistantSettingsStore(platform.settings())
     private val vaults = CredentialField.entries.associateWith { platform.vault(it) }
     private val memory = LongTermMemory(platform.preferences(), deps.clock)
-    private val workflows = WorkflowBook(platform.workflowStore())
     private val people = PeopleBook(platform.peopleStore(), deps.clock)
     private val ways = WayBook(platform.wayStore(), deps.clock)
     private val off =
@@ -520,7 +514,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             live?.audio?.recognition ?: dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode.UNAVAILABLE
         },
         onChanged = ::apply,
-        workflows = workflows,
         people = people,
         ways = ways,
         metrics = ::metrics,
@@ -935,15 +928,16 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         val session = AssistantSession(
             provider, registry, deps.monitor, confirmations, deps.clock, scope, dashboard, catalog, deps.tiles, audio,
             perms, memory, metrics, media = media, now = ::hereAndNow, savedPlaces = deps.savedPlaces,
-            player = deps.player, workflows = workflows,
+            player = deps.player,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
             day = deps.day, ways = ways,
         )
         session.addTurnListener {
-            val first = it.status == TurnStatus.COMPLETED && !store.state.value.asked
-            if (first) store.update { s -> s.copy(asked = true) }
-            if (it.workflowCommand || first) settingsController.refresh()
+            if (it.status == TurnStatus.COMPLETED && !store.state.value.asked) {
+                store.update { s -> s.copy(asked = true) }
+                settingsController.refresh()
+            }
         }
         sessionRef = session
         session.mic?.captureAllowed = deps.captureAllowed

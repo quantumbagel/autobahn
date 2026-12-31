@@ -17,7 +17,6 @@
     <string name="assistant_metrics_rate_limits">Rate limits hit</string>
     <string name="assistant_metrics_mean_round">Average time per finished request</string>
     <string name="assistant_metrics_local_turns">Commands handled on this phone</string>
-    <string name="assistant_metrics_workflow_runs">Workflows run</string>
     <string name="assistant_metrics_skipped_calls">Actions skipped after a failed step</string>
     <string name="assistant_metrics_prompt_tokens">Prompt tokens</string>
     <string name="assistant_metrics_cached_tokens">Cached tokens (part of prompt tokens)</string>

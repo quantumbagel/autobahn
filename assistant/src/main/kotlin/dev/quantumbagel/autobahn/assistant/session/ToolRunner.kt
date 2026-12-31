@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
 import dev.quantumbagel.autobahn.assistant.gate.Asker
 import dev.quantumbagel.autobahn.assistant.gate.AskingTopic
 import dev.quantumbagel.autobahn.assistant.gate.Gate
@@ -43,7 +42,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.WordsOut
 import dev.quantumbagel.autobahn.assistant.tools.Exchange
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowRecorder
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -82,7 +80,6 @@ internal class Errand(
     /** False once it was stopped, ended or replaced. Nothing may be done for it then. */
     val isCurrent: () -> Boolean,
 ) {
-    val recorder = WorkflowRecorder()
     val executions = ArrayList<ToolExecution>()
 
     /** Calls whose change took effect before the tool returned: id -> (tool, message, facts). */
@@ -225,7 +222,6 @@ internal class ToolRunner(
 
     suspend fun run(errand: Errand, by: Asker, call: ToolCallRequest): ToolExecution {
         val execution = noted(errand, by, call) { quietly(errand, by, call) }
-        if (by != Asker.WORKFLOW) errand.recorder.after(execution, screenFor(execution.definition))
         errand.executions += execution
         onExecution(execution)
         return execution
@@ -252,10 +248,6 @@ internal class ToolRunner(
 
     /** The windows as the model is told of them; null when they can't be told now. */
     private fun desk() = runCatching { dashboard?.context() }.getOrNull()
-
-    /** The layout, for a tool that changes it or works in it. */
-    private fun screenFor(tool: Tool?): ScreenView? =
-        if (tool?.capability == ToolCapability.LAYOUT || tool?.capability == ToolCapability.APP_CONTROL) dashboard?.view() else null
 
     fun shownApps(): Set<String> =
         dashboard?.editor?.live?.layout?.panes?.mapNotNull { (it.content as? PaneContent.App)?.packageName }?.toSet().orEmpty()
@@ -316,7 +308,6 @@ internal class ToolRunner(
         val (args, stopped) = asked(call, tool, chosen)
         if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
-        if (by != Asker.WORKFLOW) errand.recorder.before(tool.name, args, screenFor(tool))
         val result = execute(call, tool, args)
         if (tool.sensitivity != Sensitivity.READ) {
             if (result.status.succeeded) errand.done += key
@@ -396,7 +387,7 @@ internal class ToolRunner(
         val leaving = out?.of(args).orEmpty()
         val question = out?.let { call.given?.question(it, leaving, errand.agreed) }
         // Any check may ask the person something: to allow an app, or to confirm.
-        val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.by, call.userText.ifEmpty { null }) }
+        val verdict = errand.answering { gate.check(tool, assessment.asking(question).guarded(call), errand.id, call.userText.ifEmpty { null }) }
         journal.note(Noted.GATE, errand.id, errand.request, call.callId) {
             val no = verdict as? GateVerdict.Blocked
             mapOf(

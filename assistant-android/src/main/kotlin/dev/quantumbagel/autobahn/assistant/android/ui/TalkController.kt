@@ -80,9 +80,6 @@ class TalkController(
         subscriptions += session.addTranscriptListener { text ->
             mutable.update { TalkReducer.youSaid(it, text, InputMode.SPEECH) }
         }
-        watchers += scope.launch {
-            session.recordedSteps.collect { steps -> mutable.update { it.copy(recordedSteps = steps) } }
-        }
         // Timers and reminders also end by themselves, and are put off in their own window.
         day?.let { day -> watchers += scope.launch { day.book.state.collect { renewDay() } } }
         session.mic?.let { mic ->
@@ -298,9 +295,6 @@ class TalkController(
         val t = text.trim()
         if (t.isEmpty()) return
         if (!ready) return needsSetup()
-        // A second press before the first one's question is up would replace that turn, and the recording it took with it.
-        val last = mutable.value.entries.lastOrNull() as? ConversationEntry.You
-        if (t == FINISH_RECORDING && mutable.value.busy && last?.text == t) return
         mutable.update { TalkReducer.youSaid(it, t, InputMode.TYPED) }
         // Started like a voice turn: a Stop, End or Close that comes before it runs drops it.
         session.startTurn(UserInput.Typed(said.trim(), aloud))

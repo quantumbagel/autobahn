@@ -55,7 +55,6 @@ data class PaneView(
     val descriptor: String,
     val label: String,
     val boundsDp: RectDp,
-    val path: List<Int>,
     val weight: Double,
     /** On screen now: not behind a full-screen pane. */
     val visible: Boolean,
@@ -228,15 +227,13 @@ class DashboardHost(
         val arrangement = doc.layout.arrangementFor(p.shape)
         val panes = doc.layout.panes.map { pane ->
             val slot = solved.pane(pane.id)
-            val path = arrangement.pathOf(pane.id) ?: emptyList()
             PaneView(
                 id = pane.id,
                 content = pane.content,
                 descriptor = descriptor(pane.content),
                 label = label(pane.content),
                 boundsDp = slot?.boundsDp ?: RectDp(0.0, 0.0, 0.0, 0.0),
-                path = path,
-                weight = arrangement.nodeAt(path)?.weight ?: 1.0,
+                weight = arrangement.pathOf(pane.id)?.let(arrangement::nodeAt)?.weight ?: 1.0,
                 visible = doc.fullscreen == null || doc.fullscreen == pane.id,
             )
         }

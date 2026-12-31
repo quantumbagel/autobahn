@@ -45,9 +45,6 @@ import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.ways.WayBook
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.core.Clock
@@ -363,8 +360,7 @@ class AssistantWiringTest {
 
     @Test
     fun aChoiceInWhenToAskCountsAtOnceAndTheLockChangesNothing() = runTest {
-        val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
-        val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(packages = listOf(music))).ready()
+        val rig = TalkRig(this, temp.root.toPath()).ready()
         fun asked(words: String): Boolean {
             rig.host.onTalkIntent(TalkIntent.Send(words))
             rig.step()
@@ -380,12 +376,12 @@ class AssistantWiringTest {
 
         /** Whether it asks before it keeps something new, and before it forgets something. */
         fun keepsAndForgets(): Pair<Boolean, Boolean> {
-            val old = "Old tunes ${++names}"
-            rig.runtime.session!!.workflows.add(Workflow(old, listOf(WorkflowStep(WorkflowOp.PLACE, "app:${music.packageName}"))))
-            val asks = listOf("Remember app Music as New tunes $names", "Forget workflow $old").map { words ->
-                asked(words).also { rig.host.onTalkIntent(TalkIntent.Stop); rig.step() }
-            }
-            return asks[0] to asks[1]
+            rig.runtime.session!!.memory.remember("old_${++names}", "jazz")
+            fun asksFor(words: String) = asked(words).also { rig.host.onTalkIntent(TalkIntent.Stop); rig.step() }
+            rig.endpoint.calls("remember_preference", "key" to "new_$names", "value" to "blues")
+            val keeps = asksFor("Remember that I like blues")
+            rig.endpoint.calls("forget_preference", "key" to "old_$names")
+            return keeps to asksFor("Forget that I like jazz")
         }
         assertEquals("whoever never chose", AskingPreset.WHAT_MATTERS, rig.runtime.settings.value.settings.asking.preset)
         val choices = mapOf(

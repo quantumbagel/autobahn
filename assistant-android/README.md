@@ -41,16 +41,6 @@ Android's speech recognition hears the user and Android's speech engine reads th
 [one voice path](../DECISIONS.md#assistant). **Provider and key → Session usage** shows requests, latency, local turns, rate limits and
 tokens. It doesn't estimate a bill.
 
-## Saved workflows
-
-After a task, say or type **Remember that as Workbench**. For a sequence across turns, use **Start recording workflow Workbench**, give
-the requests, then **Finish recording** ([commands](../assistant/README.md#remembering-a-workflow)). **Assistant → Memory** lists,
-previews, renames and forgets them, and the [ways through apps](../assistant/README.md#ways-that-are-known) that worked. Names and steps
-are never added to model instructions.
-
-`S27_LiveWindowTasksTest#savedWorkflowReplaysWithFreshText` in `:app` tries one on a device without a provider, with `-e offlineWorkflow
-true` and optional `-e probeRunner true`. It needs App windows and the probe, and can change Undo history.
-
 ## What each port implementation does
 
 ### Model provider and network

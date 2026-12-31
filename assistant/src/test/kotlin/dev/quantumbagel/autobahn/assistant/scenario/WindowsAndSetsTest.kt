@@ -16,9 +16,6 @@ import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
@@ -413,32 +410,31 @@ class WindowsAndSetsTest {
         assertEquals(1, model.requests.size)
     }
 
-    /** Steps were never kept by a tool's name, so what was saved before the tools were renamed runs as it did. */
     @Test
-    fun aWorkflowSavedByAnEarlierVersionStillRuns() = runTest {
-        val r = windows("waymark")
-        r.touch(EditOp.SaveAs("Desk"))
-        fun app(name: String) = "app:com.example.$name"
-        r.session.workflows.add(
-            Workflow(
-                "Morning start",
-                listOf(
-                    WorkflowStep(WorkflowOp.PLACE, app("tunes")), WorkflowStep(WorkflowOp.PLACE, app("notes"), app("waymark"), "end"),
-                    WorkflowStep(WorkflowOp.CLOSE, app("notes")), WorkflowStep(WorkflowOp.SWAP, app("tunes"), app("waymark")),
-                    WorkflowStep(WorkflowOp.RESIZE, app("tunes"), option = "bigger"), WorkflowStep(WorkflowOp.PLACE, app("tunes"), option = "end"),
-                    WorkflowStep(WorkflowOp.REPLACE, app("podcatch"), app("tunes")), WorkflowStep(WorkflowOp.FULLSCREEN, app("podcatch")),
-                    WorkflowStep(WorkflowOp.RESTORE), WorkflowStep(WorkflowOp.SCREEN, "Desk"),
-                ),
-            ),
-        )
-        val ran = r.session.submit(UserInput.Typed("Run Morning start"))
-        assertEquals(ran.reply, TurnStatus.COMPLETED, ran.status)
-        assertEquals("All 10 steps were done.", ran.reply)
-        assertEquals("Desk", r.editor.live.activeScreen)
+    fun severalChangesInOneSentenceAreMadeInTheirOrderAndEndAtTheFirstThatFails() = runTest {
+        val r = windows("waymark", "tunes")
+        r.session.localFirst = true
+        suspend fun say(words: String, status: TurnStatus = TurnStatus.COMPLETED) =
+            r.session.submit(UserInput.Speech(words)).also { assertEquals("$words: ${it.reply}", status, it.status) }.reply
+        fun order() = r.dashboard.view().panes.sortedBy { it.boundsDp.x }.map { it.label }
+        assertEquals("Waymark Maps and Tunes changed places. Tunes is bigger.", say("Swap the two windows, then make Tunes bigger.").substringBefore(" That's"))
+        assertEquals(listOf("Tunes", "Waymark Maps"), order())
+        assertTrue(r.widths().toString(), r.widths().getValue("Tunes") > r.widths().getValue("Waymark Maps"))
+        say("Swap both windows and show Waymark Maps full screen")
+        assertEquals("Waymark Maps", r.dashboard.view().let { it.pane(it.fullscreen!!)!!.label })
+        val wide = say("Exit full screen, then swap the windows and make Waymark Maps bigger")
+        assertTrue(wide, wide.startsWith("The other windows are back. "))
+        assertEquals(listOf("Tunes", "Waymark Maps"), order())
+        assertTrue("the model was never asked", model.requests.isEmpty())
 
-        // What the assistant does can still be kept.
-        r.ask(call("window_place", "app" to "Tunes"))
-        r.session.submit(UserInput.Typed("Remember that as Tunes too"))
-        assertEquals(listOf(WorkflowStep(WorkflowOp.PLACE, app("tunes"))), r.session.workflows.find("Tunes too")!!.steps)
+        // Somebody drags the line while the first change is made: what the rest was meant for is gone.
+        val before = r.widths()
+        val hears = r.session.addToolListener { r.touch(EditOp.SaveAs("Desk")) }
+        val stopped = say("swap the two windows and make Tunes bigger", TurnStatus.PARTIAL)
+        assertTrue(stopped, stopped.startsWith("Tunes and Waymark Maps changed places. Not changed. "))
+        assertEquals("nothing was made of it", before, r.widths())
+        hears.close()
+
+        assertEquals("nothing is told as done that wasn't", "It's the only set, so it stays. You can close its apps.", say("close this set", TurnStatus.NOT_DONE))
     }
 }

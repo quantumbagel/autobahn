@@ -27,11 +27,9 @@ import dev.quantumbagel.autobahn.assistant.metrics.MetricsSnapshot
 import dev.quantumbagel.autobahn.assistant.provider.Verbosity
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.TopicSayings
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
 import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.ways.WayBook
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -54,9 +52,6 @@ enum class CredentialField {
 enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
 
 data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long, val failure: String? = null)
-
-/** Why the last change to [workflow] was refused, in `WorkflowBook`'s words for the person. */
-data class WorkflowProblem(val workflow: String, val message: String)
 
 /** Why the last change to what is remembered was not made. */
 enum class MemoryProblem { VALUE, STORAGE }
@@ -134,10 +129,6 @@ data class AssistantSettingsUiState(
 
     /** The apps with a way that is known, and for each the sentences it is for. */
     val ways: List<KnownWays> = emptyList(),
-    /** Read only for the Memory page; empty on every other. */
-    val workflows: List<Workflow> = emptyList(),
-    val workflowsUnreadable: Boolean = false,
-    val workflowProblem: WorkflowProblem? = null,
     /** Forget everything left something behind. */
     val forgetAllFailed: Boolean = false,
     /** Read only for the Provider page; null on every other, and while no session runs. */
@@ -258,16 +249,7 @@ sealed interface SettingsIntent {
     /** Every way through [app], by its package. */
     data class ForgetWays(val app: String) : SettingsIntent
 
-    /**
-     * [selected] is the workflow as the person saw it when they chose it; without it, the one the page lists as [name].
-     * Another workflow saved under that name since is left alone.
-     */
-    data class RenameWorkflow(val name: String, val newName: String, val selected: Workflow? = null) : SettingsIntent
-
-    /** [selected] as for [RenameWorkflow]. */
-    data class ForgetWorkflow(val name: String, val selected: Workflow? = null) : SettingsIntent
-
-    /** What is remembered and the workflows, readable or not. */
+    /** Everything that is remembered, readable or not. */
     data object ForgetAllMemory : SettingsIntent
 }
 
@@ -293,7 +275,6 @@ class SettingsController(
     private val onChanged: (AssistantSettings) -> Unit = {},
     private val checkTools: (suspend () -> ToolCheck)? = null,
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
-    private val workflows: WorkflowBook = WorkflowBook(),
     private val people: PeopleBook = PeopleBook(),
     private val ways: WayBook = WayBook(),
     private val metrics: () -> MetricsSnapshot? = { null },
@@ -352,7 +333,7 @@ class SettingsController(
                     val opened = it.copy(
                         page = intent.page, atRecordings = intent.recordings, credentialProblem = null, taskAddressBlocked = false,
                         endpointProblems = it.endpointProblems - EndpointField.PROVIDER,
-                        memoryProblem = null, workflowProblem = null, forgetAllFailed = false,
+                        memoryProblem = null, forgetAllFailed = false,
                     )
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
@@ -516,10 +497,6 @@ class SettingsController(
             is SettingsIntent.ForgetMemory -> memoryOp { memory.forget(intent.key) }
             is SettingsIntent.ForgetName -> memoryOp { people.forget(intent.called) }
             is SettingsIntent.ForgetWays -> memoryOp { ways.forgetApp(intent.app) }
-            is SettingsIntent.RenameWorkflow ->
-                workflowOp(intent.name, intent.selected) { workflows.rename(intent.name, intent.newName) }
-
-            is SettingsIntent.ForgetWorkflow -> workflowOp(intent.name, intent.selected) { workflows.forget(intent.name) }
             SettingsIntent.ForgetAllMemory -> forgetAll()
         }
     }
@@ -657,27 +634,10 @@ class SettingsController(
         mutable.update { snapshot(it).copy(memoryProblem = problem, forgetAllFailed = false) }
     }
 
-    private fun workflowOp(name: String, selected: Workflow?, op: () -> Unit) {
-        val expected = selected ?: state.value.workflows.firstOrNull { it.name == name }
-        val problem = runCatching {
-            // The book's own lock: Talk can't save another workflow between the check and the change.
-            synchronized(workflows) {
-                val now = workflows.find(name)
-                require(now == null || now == expected) { "This workflow has changed. Check its steps and try again." }
-                op()
-            }
-        }.exceptionOrNull()?.let { WorkflowProblem(name, it.message.orEmpty()) }
-        mutable.update { snapshot(it).copy(workflowProblem = problem, forgetAllFailed = false) }
-    }
-
     /** All are tried, whatever becomes of the first. */
     private fun forgetAll() {
-        val results = listOf(runCatching { memory.forgetAll() }, runCatching { workflows.forgetAll() }, runCatching { people.forgetAll() }, runCatching { ways.forgetAll() })
-        mutable.update {
-            snapshot(it).copy(
-                memoryProblem = null, workflowProblem = null, forgetAllFailed = results.any { r -> r.isFailure },
-            )
-        }
+        val results = listOf(runCatching { memory.forgetAll() }, runCatching { people.forgetAll() }, runCatching { ways.forgetAll() })
+        mutable.update { snapshot(it).copy(memoryProblem = null, forgetAllFailed = results.any { r -> r.isFailure }) }
     }
 
     private fun knownWays(): List<KnownWays> {
@@ -688,28 +648,22 @@ class SettingsController(
     private fun usage(page: SettingsPage): SessionUsage? =
         if (page == SettingsPage.PROVIDER) runCatching(metrics).getOrNull()?.sessionUsage() else null
 
-    private fun snapshot(s: AssistantSettingsUiState): AssistantSettingsUiState {
-        val kept: Result<List<Workflow>> =
-            if (s.page == SettingsPage.MEMORY) runCatching { workflows.view() } else Result.success(emptyList())
-        return s.copy(
-            settings = store.state.value,
-            credentials = vaults.mapValues { it.value.state.value },
-            voices = runCatching(voices).getOrDefault(emptyList()),
-            recognition = runCatching(recognition).getOrDefault(RecognitionMode.UNAVAILABLE),
-            mediaAccess = access.mediaAccess(),
-            assistedControl = access.assistedControl(),
-            restrictedSettingsLikely = access.restrictedSettingsLikely(),
-            needs = needs.rows(),
-            memory = memory.view(),
-            peopleNames = if (s.page != SettingsPage.MEMORY) emptyList()
-            else runCatching { people.names().map { it.called to it.name } }.getOrDefault(emptyList()),
-            ways = if (s.page != SettingsPage.MEMORY) emptyList() else runCatching(::knownWays).getOrDefault(emptyList()),
-            workflows = kept.getOrDefault(emptyList()),
-            workflowsUnreadable = kept.isFailure,
-            usage = usage(s.page),
-            sayings = if (s.page == SettingsPage.SAYINGS) runCatching(sayings).getOrDefault(emptyList()) else emptyList(),
-            recordings = if (s.page == SettingsPage.PRIVACY) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
-            recordingProblem = recordings?.problem?.value,
-        )
-    }
+    private fun snapshot(s: AssistantSettingsUiState): AssistantSettingsUiState = s.copy(
+        settings = store.state.value,
+        credentials = vaults.mapValues { it.value.state.value },
+        voices = runCatching(voices).getOrDefault(emptyList()),
+        recognition = runCatching(recognition).getOrDefault(RecognitionMode.UNAVAILABLE),
+        mediaAccess = access.mediaAccess(),
+        assistedControl = access.assistedControl(),
+        restrictedSettingsLikely = access.restrictedSettingsLikely(),
+        needs = needs.rows(),
+        memory = memory.view(),
+        peopleNames = if (s.page != SettingsPage.MEMORY) emptyList()
+        else runCatching { people.names().map { it.called to it.name } }.getOrDefault(emptyList()),
+        ways = if (s.page != SettingsPage.MEMORY) emptyList() else runCatching(::knownWays).getOrDefault(emptyList()),
+        usage = usage(s.page),
+        sayings = if (s.page == SettingsPage.SAYINGS) runCatching(sayings).getOrDefault(emptyList()) else emptyList(),
+        recordings = if (s.page == SettingsPage.PRIVACY) runCatching { recordings?.kept() }.getOrNull().orEmpty() else emptyList(),
+        recordingProblem = recordings?.problem?.value,
+    )
 }

@@ -406,12 +406,10 @@ internal val RING_ROOM = 6.dp
  * The visible side of `ConfirmationPort`: exactly what will happen, then No and the affirmative answer side by side. A message has
  * who gets it and all of its words above them, and Change between them: on the phone it is typed over, in the car it is said.
  * Only a press on the affirmative or a spoken yes runs it. Stop answers No; closing Talk answers nothing.
- * That a step can cost money is said first: the question itself only names the control. In the car the buttons are not in here, but under it. [more] scrolls with it.
+ * That a step can cost money is said first: the question itself only names the control. In the car the buttons are not in here, but under it.
  */
 @Composable
-internal fun Question(
-    state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Modifier = Modifier, more: @Composable () -> Unit = {},
-) {
+internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     val draft = c.draft
     var typing by remember(c.id) { mutableStateOf(false) }
@@ -464,10 +462,9 @@ internal fun Question(
                     label = { Text(stringResource(R.string.assistant_draft_text)) }, textStyle = type.bodyLarge,
                 )
             }
-            confirmNote(c)?.let { Caption(stringResource(it), car) }
+            confirmNote(c.kind)?.let { Caption(stringResource(it), car) }
             // The car has them under all this.
             if (!car && !apart) answers()
-            more()
         }
         if (apart) answers()
     }
@@ -499,7 +496,7 @@ internal fun AnswerButtons(
             description = if (car) stringResource(R.string.assistant_draft_change_said) else null,
         )
         BigButton(
-            stringResource(confirmVerb(c)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
+            stringResource(confirmVerb(c.kind)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
             enabled = c.draft == null || !text.isNullOrBlank(),
         )
     }

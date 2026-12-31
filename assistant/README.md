@@ -33,7 +33,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models |
 | `voice` | `Microphone`, `AudioPort`, `Guesses` | The microphone's state machine, whose `StateFlow` the indicator reads |
 | `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `VehicleBridge`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
-| `day`, `people`, `memory`, `workflow`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `WorkflowBook`, `HtmlPage` | Timers and lists, who a name means, what was remembered, saved workflows, pages as text |
+| `day`, `people`, `memory`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `HtmlPage` | Timers and lists, who a name means, what was remembered, pages as text |
 | `ways` | `WayBook`, `WayWords` | [Ways through apps](#ways-that-are-known) that worked, taken again without a model |
 | `metrics`, `journal` | `AssistantMetrics`, `Journal`, `Unkept` | Numbers without text; everything, while the user records it |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant |
@@ -42,7 +42,7 @@ are grouped by benchmark, corpus, provider and timeline.
 
 ## One call, in order
 
-`ToolRunner` takes every call through these steps, whoever wants it (`Asker`): a turn, a command the phone understood, a saved workflow, or something scheduled (`runScheduled`, which nothing uses yet).
+`ToolRunner` takes every call through these steps, whoever wants it (`Asker`): a turn, a command the phone understood, or something scheduled (`runScheduled`, which nothing uses yet).
 
 1. **Parse.** An unknown tool or malformed JSON returns `ERROR` and nothing runs.
 2. **Resolve** reference arguments (`RefKind`) in code. An ambiguous or stale one returns `NEEDS_CLARIFICATION`, and the turn ends with a question. Spoken, it names up to three of the choices.
@@ -178,7 +178,7 @@ The defaults suit a new tool. Say these when they don't:
 - **Where it stops,** the result has what was done, why, the screen, and what could have been meant. The model gives the rest in one more call.
 - **Pictures.** With fewer than three named controls the result brings a picture of the window (`ToolResult.picture`), and a step is a place in it: `tap 50% 89% Claim`. One place a call. Not for a screen that isn't shared, an app about money or keys, or while
   something plays. **Nothing on the phone can check what the model says is there,** so its words alone decide whether a press asks. The bytes live in `Picture` only, until a newer one or the end of the turn.
-- `op`, `node`, `action`, `text` and `enter` do one step in a call. Saved workflows use them, and no model is told of them.
+- `op`, `node`, `action`, `text` and `enter` do one step in a call. Only tests use them, and no model is told of them.
 
 ### Music, places and routes
 
@@ -238,6 +238,8 @@ With `AssistantSession.localFirst` (on in the Android app), exact English comman
 fit exactly one thing, nothing that might answer a question or refer to something chosen. Everything else goes to the model whole. If a local command fails, the model isn't asked to repeat it. The history gets a sentence of `PlainResults` that names nothing.
 **The answer is said whole** (`Tool.told`): somebody who drives doesn't read the card.
 
+"Swap the two windows, then make Maps bigger" is several calls (`LocalWindows.several`). All are understood before the first is made, and each names the screen that the one before it left, so `:core` refuses if somebody else changed that. After one that wasn't seen to work none is made.
+
 ### Ways that are known
 
 When steps in an app worked, `WayBook` keeps them, and the next request of the same form needs no model (`AssistantSession.byKnownWay`): `play {1} season {#2} episode {#3} in {app}`.
@@ -247,15 +249,6 @@ When steps in an app worked, `WayBook` keeps them, and the next request of the s
   Nor is a way that began at something only the open page had, such as a result: it has to begin with `play`, a search, an address or a button that is everywhere ("Library").
 - **Taken** when the user names the app, its version is the same and all of the sentence is understood. A "but", a second request or "the last one" is for the model. A way that only plays something is good for every way to say that, in seven languages.
 - **The calls are ordinary ones,** with every check, and stand in the history as the model's would. If a step doesn't fit, the way is forgotten and the model goes on from the screen that is there.
-
-## Remembering a workflow
-
-"Remember that as Workbench" saves the last request; "Start recording workflow Workbench", several requests and "Finish recording" save more. "Run Workbench" replays the actions, not the final layout. "List workflows" and "Forget workflow Workbench" manage them.
-
-- Steps are kept by what they do (`WorkflowOp`), never by a tool's name, so tools can be renamed.
-- **All or nothing:** a call that can't be kept, an unclear target or a partial result discards the whole recording.
-- **At most one text or search,** with fresh words each time ("Run Library lookup with Interstellar"). It never picks a result.
-- `WorkflowBook` holds 50 of 12 steps, and `WorkflowRunner` checks each step's effect before the next. A workflow never grants anything, and stays out of the provider's history.
 
 ## When something is refused
 
@@ -286,7 +279,7 @@ After a question of the assistant's own that was heard to its end, `Microphone` 
 | Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app run) |
 | --- | --- | --- | --- | --- |
 | **Stop** (`stop`; the app's Close and Back are Stop, unless a question waits: `leaveQuestion`) | released | cancelled at once; a queued turn never starts | kept | selection and clarification kept; confirmation dismissed; run ended |
-| **Talk closes by itself** (`rest`) | released | nothing runs; if something does after all, as Stop | kept | as Stop, but the last request's steps and a recording are kept |
+| **Talk closes by itself** (`rest`) | released | nothing runs; if something does after all, as Stop | kept | as Stop, but what runs outside a turn (`runScheduled`) goes on |
 | **End** (`end`) | released | as Stop | cleared | cleared |
 | **Disconnect** (`onDisconnect`) | released | as Stop | kept | kept; confirmation dismissed; run ended |
 | **Reconnect** (`onReconnect`) | stays closed until a new Talk | nothing restarts | kept | kept |

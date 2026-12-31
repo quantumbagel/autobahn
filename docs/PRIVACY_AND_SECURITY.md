@@ -144,7 +144,6 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here |
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider |
 | Ways through apps that worked, so that the next time needs no AI provider | `noBackupFilesDir/assistant/ways.json` | The app, its version, when it was last used, and a sentence and steps such as "play … season … in …". Only words from a fixed list in Autobahn can be in them, never yours or an app's. Which apps are listed shows what you ask for by voice. Kept without asking you. See and forget them in Settings → Assistant → Memory. Never exported, or sent to a provider |
-| Workflows you saved (up to 50 of 12 steps) | `noBackupFilesDir/assistant/workflows.json` | App packages, saved layout names and action types. No entered text or search query |
 | Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant) |
 | Which calendar new events go to, if you had to choose | Preferences `assistant_calendar` | One number. Events themselves are never copied or kept |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text |
@@ -321,15 +320,12 @@ audio; Settings → Assistant → Voice says at any time who hears you. A recogn
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops previous messages, including replies that might quote the removed data. None of this retracts what a provider already received. **Forget
 everything** also removes the assistant's own damaged preference files set aside for recovery.
 
-**Workflows** are saved only when you say so; until then the last task is kept as draft steps in memory. No entered text, search query, grant or confirmation is saved, and they aren't added to the provider's history. Replaying text entry or search requires **May use this app**, and a submitted query goes to the target app, which may send
-it to its own service.
-
 **Tested so far.** Of the services at their makers' own addresses only Gemini has been used live, and for searching the web Tavily. The others and the places endpoints remain unverified.
 
 ### Words sent early
 
 To answer sooner, Autobahn sends your request once you seem to be done, about a second before the recognizer is sure. If you then go on or correct yourself, your AI service has already had the first words, which it wouldn't have got otherwise. That happens at most twice for one
-request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, with the same things left out. Commands the phone carries out itself, workflow commands and answers to a question aren't sent early, but the first part of such a command can be if you pause in it.
+request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, with the same things left out. Commands the phone carries out itself and answers to a question aren't sent early, but the first part of such a command can be if you pause in it.
 
 ### Recordings of the assistant
 

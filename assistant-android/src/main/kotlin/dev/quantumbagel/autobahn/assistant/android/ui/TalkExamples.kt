@@ -29,7 +29,7 @@ import dev.quantumbagel.autobahn.assistant.android.R
 /** Nothing was said yet, nothing is being said and nothing is wrong: then there is room for what could be said. */
 fun showsExamples(s: TalkUiState): Boolean =
     s.availability == TalkAvailability.READY && s.examples.isNotEmpty() && s.entries.isEmpty() && s.hearing == null && !s.busy &&
-            s.confirmation == null && s.clarification == null && s.recordedSteps == null && s.failure == null
+            s.confirmation == null && s.clarification == null && s.failure == null
 
 /** On the phone: a few sentences to press, as many beside each other as fit, and last the way to all of them ([onMore]). */
 @Composable

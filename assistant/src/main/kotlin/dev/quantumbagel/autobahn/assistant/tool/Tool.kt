@@ -71,7 +71,7 @@ data class Param(
      * is, too: it can be about something that no list has.
      */
     val only: ((ResultItem) -> Boolean)? = null,
-    /** False: understood, but not offered to a model. Saved workflows call a tool with it. */
+    /** False: understood, but not offered to a model. */
     val offered: Boolean = true,
 )
 
@@ -135,13 +135,13 @@ enum class ConsequenceKind {
     SEND_MESSAGE,
     SPEND_MONEY,
 
-    /** Keeping a preference or a workflow, under a name nothing has yet. */
+    /** Keeping a preference under a name nothing has yet. */
     REMEMBER_PREFERENCE,
 
     /** Keeping a preference in place of another one, which is lost. */
     REPLACE_PREFERENCE,
 
-    /** Losing a preference or a workflow for good. */
+    /** Losing a preference for good. */
     FORGET_PREFERENCE,
 
     /** A call from inside an app ("Call", "Dial"). */
@@ -277,8 +277,6 @@ data class Consequence(
     val app: String? = null,
     /** What it does besides, or may turn out to do. The person is asked unless they want no question about any of it. */
     val also: Set<ConsequenceKind> = emptySet(),
-    /** What a yes to these words has answered as well, for the rest of the task in [app]. */
-    val covers: Set<ConsequenceKind> = emptySet(),
     /**
      * The person's own words ask for exactly this. Where they don't, and the model has read a stranger's text, what takes the
      * person's wish ([dev.quantumbagel.autobahn.assistant.gate.AskingTopic.takesTheirWish]) asks whatever they chose.
@@ -406,7 +404,7 @@ interface ToolContext {
 
     /**
      * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did: a command the phone
-     * understood, a step of a workflow, something scheduled.
+     * understood, something scheduled.
      */
     val chosenIn: Long? get() = null
 

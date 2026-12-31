@@ -164,7 +164,7 @@ class AppActionTool(
         Param("steps", ParamType.STRINGS, "The whole way, in order. Without them you only look.", required = false),
         Param("then", ParamType.STRING, "What is so at the end: plays, sent, shows Season 2, Cancel is gone.", required = false),
         Param("find", ParamType.STRING, "For a look: only what has one of these words, also what didn't fit on the list.", required = false),
-        // One step in a call, by a control's id: how a saved workflow works in an app.
+        // One step in a call, by a control's id. The tests go through the presses with it.
         Param("pane", ParamType.STRING, "Instead of app: its window.", required = false, ref = RefKind.PANE, offered = false),
         Param("op", ParamType.STRING, "The step.", required = false, allowed = listOf("inspect", "act", "finish"), offered = false),
         Param("node", ParamType.STRING, "For act: the control's id.", required = false, offered = false),

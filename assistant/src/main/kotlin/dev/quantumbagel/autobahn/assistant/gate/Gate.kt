@@ -163,9 +163,6 @@ enum class Asker {
     /** The person, in words the phone understood without a model. */
     LOCAL_COMMAND,
 
-    /** The person, by starting a workflow they saved. */
-    WORKFLOW,
-
     /**
      * Nobody just now: it was set up earlier and is due, or something happened. What the person last said isn't about it, so a
      * tool that looks for their wish finds no words at all ([ToolContext.userText][dev.quantumbagel.autobahn.assistant.tool.ToolContext.userText]).
@@ -372,7 +369,7 @@ class Gate(
      * [task] tells one request from another, see [Asking.ONCE_PER_TASK]. [said]: the person's words in it, null where nobody has just
      * asked.
      */
-    suspend fun check(tool: Tool, assessment: Assessment, task: Long, by: Asker, said: String? = null): GateVerdict {
+    suspend fun check(tool: Tool, assessment: Assessment, task: Long, said: String? = null): GateVerdict {
         unavailable(tool)?.let { return it }
         // A mistake in the tool, found before anybody is asked anything: without the words there is no fair question.
         if (tool.sensitivity == Sensitivity.CONSEQUENTIAL && assessment.consequence == null &&
@@ -383,14 +380,8 @@ class Gate(
                 "I can't tell you what that would do, so I didn't do it.",
             )
         }
-        // Local replay never asks to regain a revoked grant or to share anything with a model.
-        notAllowed(assessment)?.let { app ->
-            if (by == Asker.WORKFLOW) return refusal("This workflow needs permission to control the app. Nothing was done there.")
-            allow(tool, app, assessment.readsScreen, task, said, assessment.meant)?.let { return it }
-        }
-        if (by != Asker.WORKFLOW) {
-            assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
-        }
+        notAllowed(assessment)?.let { app -> allow(tool, app, assessment.readsScreen, task, said, assessment.meant)?.let { return it } }
+        assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
         monitor.recheck()
         var text: String? = null
         assessment.consequence?.let { consequence ->
@@ -416,7 +407,7 @@ class Gate(
         End.APPROVED, End.DECLINED -> "Not confirmed. Nothing was done."
     }
 
-    /** [ask], for a tool or a command that asks by itself. */
+    /** [ask], for a tool that asks by itself. */
     suspend fun confirm(toolName: String, wanted: Consequence, task: Long): Boolean {
         require(wanted.draft == null) { "a draft belongs in the assessment, or what the person changed in it would be lost" }
         return ask(toolName, wanted, task).end == End.APPROVED
@@ -452,7 +443,6 @@ class Gate(
         val consequence = if (!once) wanted else wanted.copy(
             whatWillHappen = wanted.whatWillHappen +
                     " A yes also covers more steps like this in ${appName(wanted.app!!)} until this task is done.",
-            covers = wanted.covers + AskingTopic.APP_STEPS.kinds,
         )
         metrics.confirmationAsked(consequence.kind)
         pendingConfirmations++
@@ -465,9 +455,7 @@ class Gate(
             metrics.count(Counter.CONFIRMATIONS_DECLINED)
             return answer
         }
-        if (consequence.app != null && consequence.covers.isNotEmpty()) {
-            covered = covered.filter { it.task == task } + Covered(task, consequence.app, consequence.covers, choices)
-        }
+        if (once) covered = covered.filter { it.task == task } + Covered(task, wanted.app, AskingTopic.APP_STEPS.kinds, choices)
         return answer
     }
 

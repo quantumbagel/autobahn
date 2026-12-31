@@ -121,7 +121,7 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   | Cost of a request | 1.0 cent | 0.07 cents | 0.05 cents |
 
   Several faults it found were fixed after it. The tasks concerned were run again, the whole benchmark wasn't.
-- **How many requests a task takes.** Five window tasks took 22 requests [on the tablet](evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). With calls grouped in one response, 12 to 14 are enough (scripted model), and saved workflows need none.
+- **How many requests a task takes.** Five window tasks took 22 requests [on the tablet](evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). With calls grouped in one response, 12 to 14 are enough (scripted model).
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a computer (20 of 20).
 - **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle], without an account. An advertisement was pressed once instead of a video, which is fixed. Ways that are known were taken in YouTube there.
 - **Web search.** A real Tavily key, real sites and real models were used with the assistant's own code on a computer. In the last two rounds 7 answers named a score, and all 7 had a card for it. Search with an Anthropic or OpenRouter key, Google Places and

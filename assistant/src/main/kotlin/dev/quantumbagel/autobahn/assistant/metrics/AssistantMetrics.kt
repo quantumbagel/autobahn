@@ -56,7 +56,6 @@ enum class Counter {
     /** Requests done by a way through an app that is known, and ways that didn't fit any more. */
     KNOWN_WAYS_TAKEN,
     KNOWN_WAYS_FORGOTTEN,
-    WORKFLOW_RUNS,
 
     /** Calls of one model response that were not run because an earlier one in it did not succeed. */
     GROUPED_CALLS_SKIPPED,

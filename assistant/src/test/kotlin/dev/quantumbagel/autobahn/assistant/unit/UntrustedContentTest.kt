@@ -59,9 +59,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.result
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
@@ -760,12 +757,6 @@ class UntrustedContentTest {
         r.session.submit(UserInput.Typed("type hello, no, hello you"))
         assertEquals("hello you", field())
         assertEquals("its own words are nobody's draft", 2, confirmations.asked.size)
-
-        // A workflow's question says that it replaces what's there, so the step itself has nothing left to ask.
-        r.session.workflows.add(Workflow("Answer", listOf(WorkflowStep(WorkflowOp.TYPE, "app:$CHAT"))))
-        r.session.submit(UserInput.Typed("Run Answer with see you at eight"))
-        assertEquals("see you at eight", field())
-        assertEquals(3, confirmations.asked.size)
     }
 
     /** [text] with [MARK] in front of everything its [keys] hold. */

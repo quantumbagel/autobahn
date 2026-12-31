@@ -53,8 +53,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import dev.quantumbagel.autobahn.assistant.support.settle
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -706,24 +704,7 @@ class RecoveryTest {
         assertTrue(typed[3].message, typed[3].message.endsWith("The last text was typed and not submitted."))
         val searched = r.session.submit(UserInput.Typed("go on")).executions.last().result
         assertEquals("Finished. I saw 1 of 1 actions work.", searched.message)
-    }
-
-    @Test
-    fun aSearchTypedAndEnteredInOneStepIsOneThatCanBeRemembered() = runTest {
-        val provider = ScriptedProvider(
-            listOf(
-                step(call("app_action", "op" to "inspect", "app" to "Tunes")),
-                step(call("app_action", "op" to "act", "node" to "field_query", "action" to "type", "text" to "Lumen Drift")),
-                step(call("app_action", "op" to "finish")), say("Here is Lumen Drift."),
-            ),
-        )
-        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
-        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
-        r.control.ui("com.example.tunes")!!.screen = "search"
-        r.session.submit(UserInput.Typed("search for Lumen Drift inside Tunes"))
-        assertEquals(emptyList<String>(), r.confirmations.asked.map { it.whatWillHappen })
-        r.session.submit(UserInput.Typed("Remember that as Finder"))
-        assertEquals(listOf(WorkflowStep(WorkflowOp.SEARCH, "app:com.example.tunes")), r.session.workflows.view().single().steps)
+        assertEquals("a search needs no question", emptyList<String>(), r.confirmations.asked.map { it.whatWillHappen })
     }
 
     @Test

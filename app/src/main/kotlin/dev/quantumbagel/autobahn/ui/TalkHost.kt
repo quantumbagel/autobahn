@@ -134,7 +134,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
  */
 internal fun toRead(s: TalkUiState): Boolean {
     if (s.availability != TalkAvailability.READY || s.confirmation != null || s.clarification != null || s.failure != null) return true
-    if (s.micProblem != null || s.notice != null || s.recordedSteps != null || s.hearing != null || s.write != null) return true
+    if (s.micProblem != null || s.notice != null || s.hearing != null || s.write != null) return true
     // Who has never asked anything doesn't know what there is to ask.
     if (s.firstTime && showsExamples(s)) return true
     val said = s.entries.drop(s.entries.indexOfLast { it is ConversationEntry.You } + 1)

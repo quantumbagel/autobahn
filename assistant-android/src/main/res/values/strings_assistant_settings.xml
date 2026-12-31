@@ -2,6 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Settings, Assistant: states, choices and the short disclosures beside them. The long forms are in the feature files. -->
 <resources>
+    <!-- A row that opens in place, for a screen reader -->
+    <string name="assistant_ui_opened">Expanded</string>
+    <string name="assistant_ui_closed">Collapsed</string>
+
     <!-- Main page -->
     <string name="assistant_ui_provider_summary">%1$s · %2$s</string>
     <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
@@ -10,8 +14,8 @@
     <string name="assistant_ui_search_needs_setup">needs setup</string>
     <string name="assistant_ui_access_waiting">On, but not allowed in Android yet</string>
     <plurals name="assistant_ui_memory_summary">
-        <item quantity="one">%1$d thing remembered, and workflows</item>
-        <item quantity="other">%1$d things remembered, and workflows</item>
+        <item quantity="one">%1$d thing remembered</item>
+        <item quantity="other">%1$d things remembered</item>
     </plurals>
 
     <!-- Provider and key -->

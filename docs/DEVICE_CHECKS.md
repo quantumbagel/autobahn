@@ -388,8 +388,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 2. **Apps made for televisions,** whose buttons offer no click: a tap lands in the middle of what was named, also after the window was resized.
 3. **The accessibility service.** Install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
    service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the list must stay as they were. With App windows off, Ready for the car says to turn it off and on again.
-4. **Saved workflows.** Run the offline S27 method [here](../assistant-android/README.md#saved-workflows) with the real service. On a short display and with large text, the recording controls and the whole confirmation must be in reach
-   of touch and knob. Stop during a pending edit: the dashboard and the saved names are as before.
+4. **A question on a short display,** with large text: all of it and its answers must be in reach of touch and knob. Stop during a pending edit: the dashboard and the saved layouts are as before.
 5. **"Which apps do I have?"** gives the same list as Home's app picker, minus Autobahn.
 
 ### Route, places, weather and parking

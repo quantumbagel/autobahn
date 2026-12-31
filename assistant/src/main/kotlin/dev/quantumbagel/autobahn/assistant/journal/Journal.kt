@@ -24,7 +24,7 @@ enum class Noted {
     /** A turn starts with these words. */
     YOU,
 
-    /** Who takes the turn on: a workflow, the phone by itself, or the model. */
+    /** The phone takes the turn on by itself, without the model. */
     TAKEN,
 
     /** A group of tools joined the conversation, and why. */

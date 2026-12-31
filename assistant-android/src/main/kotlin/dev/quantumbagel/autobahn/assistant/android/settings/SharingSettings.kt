@@ -93,7 +93,7 @@ internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
     Box(Modifier.bringIntoViewRequester(place)) {
         Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
     }
-    Facts(R.string.assistant_ui_privacy_kept, R.string.assistant_workflows_local, R.string.assistant_privacy_never)
+    Facts(R.string.assistant_ui_privacy_kept, R.string.assistant_privacy_never)
 }
 
 /** Sentences for who wants to know more. */

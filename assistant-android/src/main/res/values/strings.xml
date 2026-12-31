@@ -114,7 +114,7 @@
     <string name="assistant_settings_voice">Voice</string>
     <string name="assistant_settings_search">Search</string>
     <string name="assistant_settings_memory">Memory</string>
-    <string name="assistant_settings_memory_detail">Saved preferences and workflows</string>
+    <string name="assistant_settings_memory_detail">Saved preferences</string>
     <string name="assistant_settings_apps">Apps</string>
     <string name="assistant_settings_apps_detail">What the assistant may do in which app</string>
     <string name="assistant_settings_privacy">Privacy</string>
@@ -220,6 +220,10 @@
     <string name="assistant_memory_value">Value</string>
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>
+    <string name="assistant_forget_all_title">Forget everything?</string>
+    <string name="assistant_forget_all_body">Everything remembered is deleted from this phone. This can’t be undone.</string>
+    <string name="assistant_forget_all_failed">Couldn’t forget everything. Try again.</string>
+    <string name="assistant_forget_cancel">Cancel</string>
 
     <!-- Settings: privacy, for who wants to know more -->
     <string name="assistant_privacy_off">While the assistant is off, it sends nothing unless you save and test your provider.</string>

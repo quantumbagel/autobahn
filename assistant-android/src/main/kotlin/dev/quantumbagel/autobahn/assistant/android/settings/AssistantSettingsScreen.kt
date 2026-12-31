@@ -23,12 +23,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -292,7 +294,7 @@ internal fun Disclosure(
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shown = stringResource(if (open) R.string.assistant_workflow_opened else R.string.assistant_workflow_closed)
+    val shown = stringResource(if (open) R.string.assistant_ui_opened else R.string.assistant_ui_closed)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             Modifier.settingsRow(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -953,7 +955,7 @@ private fun sentence(reason: String): String {
 @Composable
 private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     // Asked again when there is something else to forget than what the question was about.
-    var forgetting by remember(state.memory, state.workflows, state.workflowsUnreadable) { mutableStateOf(false) }
+    var forgetting by remember(state.memory) { mutableStateOf(false) }
     Note(stringResource(R.string.assistant_memory_intro))
     Note(stringResource(R.string.assistant_ui_memory_sent))
     Announced {
@@ -1012,7 +1014,6 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
             }
         }
     }
-    WorkflowsSection(state, onIntent)
     // A damaged memory file may have been kept aside even when the visible lists are empty.
     Spacer(Modifier.height(8.dp))
     BigButton(
@@ -1031,6 +1032,22 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
         onConfirm = { onIntent(SettingsIntent.ForgetAllMemory) },
     )
 }
+
+@Composable
+internal fun ConfirmForget(
+    title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit, confirm: Int = R.string.assistant_memory_forget,
+) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(body) },
+    confirmButton = {
+        TextButton(onClick = {
+            onDismiss()
+            onConfirm()
+        }) { Text(stringResource(confirm)) }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_forget_cancel)) } },
+)
 
 /** `favorite_music` as a person writes it. The stored key stays as it is. */
 internal fun memoryName(key: String): String = key.replace('_', ' ').replaceFirstChar { it.uppercase() }

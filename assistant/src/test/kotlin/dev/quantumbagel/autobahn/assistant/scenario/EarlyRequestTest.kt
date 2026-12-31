@@ -19,9 +19,6 @@ import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.assistant.voice.SameWords
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
@@ -157,13 +154,12 @@ class EarlyRequestTest {
     @Test
     fun whatStaysOnThePhoneIsNotSentEarlyEither() = runTest {
         val (r, provider) = talk(say("Which one?"), say("Fine."))
-        r.session.workflows.add(Workflow("Harbor evening", listOf(WorkflowStep(WorkflowOp.PLACE, "app:com.example.tunes"))))
         fun hears(words: String) {
             r.opens()
             pause(r, words, 1_300)
         }
-        // Commands the phone takes itself, a saved workflow, also half of its name, and a sentence that goes on.
-        for (words in listOf("set a timer for ten minutes", "undo that", "run Harbor evening", "run Harbor", "remember that as Morning", "never mind", "call Sam and", "play")) {
+        // Commands the phone takes itself, and a sentence that goes on.
+        for (words in listOf("set a timer for ten minutes", "undo that", "never mind", "call Sam and", "play")) {
             hears(words)
             r.session.stop()
         }

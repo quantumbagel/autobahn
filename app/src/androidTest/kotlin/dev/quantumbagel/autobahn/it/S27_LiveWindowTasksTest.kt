@@ -9,28 +9,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.assistant.android.AndroidAssistantPlatform
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedAppControl
 import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlHub
-import dev.quantumbagel.autobahn.assistant.android.ports.WorkflowFiles
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.Grant
-import dev.quantumbagel.autobahn.assistant.json.arrOrEmpty
-import dev.quantumbagel.autobahn.assistant.json.obj
-import dev.quantumbagel.autobahn.assistant.json.str
 import dev.quantumbagel.autobahn.assistant.port.*
 import dev.quantumbagel.autobahn.assistant.provider.*
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.SessionLimits
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
-import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tools.*
-import dev.quantumbagel.autobahn.assistant.workflow.Workflow
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowBook
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowOp
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStep
-import dev.quantumbagel.autobahn.assistant.workflow.preview
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.edit.*
 import dev.quantumbagel.autobahn.core.pane.PaneState
@@ -102,13 +92,7 @@ class S27_LiveWindowTasksTest {
         }
     }
 
-    /** Without a [model] this is the live, billable session. */
-    private fun session(
-        scope: CoroutineScope,
-        model: ModelProvider? = null,
-        confirmations: ConfirmationPort = ConfirmationPort { ConfirmationAnswer.DECLINED },
-        workflows: WorkflowBook = WorkflowBook(),
-    ): AssistantSession {
+    private fun session(scope: CoroutineScope): AssistantSession {
         val dashboard = checkNotNull(runtime.session?.dashboard)
         val grants = AppPermissions().apply { grant(PROBE, Grant.CONTROL) }
         val probeOnly = AssistedControlHub.host == null && Args.flag("probeRunner")
@@ -134,10 +118,9 @@ class S27_LiveWindowTasksTest {
             AppActionTool(restricted, dashboard, c.clock),
         ))
         return AssistantSession(
-            model ?: provider(), tools, c.deviceMonitor, confirmations, c.clock, scope,
+            provider(), tools, c.deviceMonitor, ConfirmationPort { ConfirmationAnswer.DECLINED }, c.clock, scope,
             dashboard, apps, permissions = grants,
             limits = SessionLimits(maxToolRounds = 4, maxAppRounds = 5, providerTimeoutMs = 20_000, turnTimeoutMs = 50_000, appTurnExtraMs = 10_000),
-            workflows = workflows,
         )
     }
 
@@ -256,179 +239,6 @@ class S27_LiveWindowTasksTest {
                 report("restored", true)
             }
             assertTrue("Missed checks: $failures", failures.isEmpty())
-        }
-    }
-
-    /** The pane showing [pkg], from the request the scripted model was sent. */
-    private fun sentPane(view: ScriptView, pkg: String): String =
-        view.request.context.getValue("screen").jsonObject.arrOrEmpty("windows").map { it.jsonObject }
-            .single { it.str("shows") == "app:$pkg" }.str("window")!!
-
-    /** The only field that takes text, from this turn's newest look at the app: node ids of an earlier one are stale. */
-    private fun sentField(view: ScriptView): String =
-        view.toolOutputsThisTurn.last { it.name == "app_action" }.content.arrOrEmpty("items").map { it.jsonObject }
-            .single { item ->
-                item.getValue("fields").jsonObject.arrOrEmpty("actions").any { it.jsonPrimitive.content == "type" }
-            }.str("id")!!
-
-    /**
-     * Offline: a scripted model arranges real windows in two recorded turns, then a new session replays the saved workflow
-     * with other text and no model. The saved file is in a directory of its own, never the app's workflow store.
-     */
-    @Test
-    fun savedWorkflowReplaysWithFreshText() {
-        assumeTrue("changes real App windows; pass -e offlineWorkflow true", Args.flag("offlineWorkflow"))
-
-        DeviceLock.requireUnlocked()
-        Probe.assumeInstalled()
-        check(listOf(PROBE, CALC).all { Device.instrumentation.targetContext.packageManager.getLaunchIntentForPackage(it) != null })
-        Device.launch().use {
-            Device.await("App windows and assistant ready", 20_000) {
-                hosting.on() && runtime.session != null && Device.home.ready && Device.home.document != null
-            }
-            check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
-            check(runtime.settings.value.settings.assistedControlOptIn)
-            if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
-            val original = onEditor { editor.live }
-            val named = onEditor { editor.namedScreenLayouts }
-            report("checkpoint", original.revision)
-
-            val temp = Device.instrumentation.targetContext.cacheDir.resolve("offline-workflow-${UUID.randomUUID()}")
-            check(temp.mkdirs())
-            val scope = CoroutineScope(SupervisorJob() + c.controller.editorDispatcher)
-            val sessions = mutableListOf<AssistantSession>()
-
-            // One question at a time may be approved, and only the exact one the next step should ask.
-            var expected: ((ConfirmationRequest) -> Boolean)? = null
-            var approved = 0
-            var declined = 0
-            val confirmations = ConfirmationPort { request ->
-                if (expected?.invoke(request) == true) {
-                    expected = null
-                    approved++
-                    ConfirmationAnswer.APPROVED
-                } else {
-                    declined++
-                    ConfirmationAnswer.DECLINED
-                }
-            }
-
-            // Every step builds on the one before it, so the first miss ends the run.
-            fun must(step: String, ok: Boolean) {
-                if (!ok) report("failed", step)
-                assertTrue("Missed check: $step", ok)
-            }
-            fun open(model: ScriptedProvider) = onEditor {
-                session(scope, model, confirmations, WorkflowBook(WorkflowFiles.store(temp))).also { sessions += it }
-            }
-            fun reset() {
-                val p = PaneId("p1")
-                val probe = PaneContent.App(PROBE, HostingMode.EMBEDDED, labels.getValue(PROBE))
-                onEditor { edit(EditOp.ReplaceScreen(ScreenLayout(listOf(Pane(p, probe)), LayoutNode.Leaf(p)))) }
-                Device.await("probe live", 25_000) { interactive(PROBE) }
-            }
-            fun arranged() = interactive(PROBE, CALC) && bounds(PROBE).x < bounds(CALC).x &&
-                    bounds(CALC).width > bounds(PROBE).width
-            fun savedFiles() = temp.walkTopDown().filter { it.isFile }.toList()
-
-            try {
-                reset()
-                // Typing what the field already shows would not be seen as a change.
-                val first = listOf("Orbit 42", "Orbit 58").first { !typed(it) }
-                val workbench = Workflow(
-                    "Workbench",
-                    listOf(
-                        WorkflowStep(WorkflowOp.PLACE, "app:$CALC", "app:$PROBE", "end"),
-                        WorkflowStep(WorkflowOp.RESIZE, "app:$CALC", option = "bigger"),
-                        WorkflowStep(WorkflowOp.TYPE, "app:$PROBE"),
-                    ),
-                )
-                val script = ScriptedProvider()
-                val recording = open(script)
-                must("start", turn(recording, "start", "Start recording workflow Workbench") { true })
-
-                script.enqueue(
-                    ScriptedProvider.react { view ->
-                        listOf(Move.Call("window_place", obj("app" to "app:$CALC", "beside" to sentPane(view, PROBE), "side" to "right")))
-                    },
-                    ScriptedProvider.say("Done."),
-                )
-                must("place", turn(recording, "place", "Open Calculator in a new window on the right of the probe.") {
-                    interactive(PROBE, CALC) && bounds(PROBE).x < bounds(CALC).x
-                })
-                must("placeScript", script.remainingSteps == 0)
-
-                script.enqueue(
-                    ScriptedProvider.react { view ->
-                        listOf(
-                            Move.Call("window_change", obj("action" to "bigger", "window" to sentPane(view, CALC))),
-                            Move.Call("app_action", obj("op" to "inspect", "pane" to sentPane(view, PROBE))),
-                        )
-                    },
-                    ScriptedProvider.react { view ->
-                        listOf(
-                            Move.Call("app_action", obj("op" to "act", "node" to sentField(view), "action" to "type", "text" to first)),
-                            Move.Call("app_action", obj("op" to "finish")),
-                        )
-                    },
-                    ScriptedProvider.say("Done."),
-                )
-                must("type", turn(
-                    recording, "type",
-                    "Make Calculator wider by one step. Then type $first into the probe's editable field. Don't press Enter or submit it.",
-                    first,
-                ) { arranged() && typed(first) })
-                must("typeScript", script.remainingSteps == 0)
-                val built = bounds(PROBE) to bounds(CALC)
-                val requests = script.requests.size
-                report("record.modelRequests", requests)
-                must("nothingApprovedYet", approved == 0 && savedFiles().isEmpty())
-
-                expected = {
-                    it.kind == ConsequenceKind.REMEMBER_PREFERENCE && it.tool == "workflow" &&
-                            workbench.name in it.whatWillHappen && it.whatWillHappen.endsWith("\n" + workbench.preview())
-                }
-                must("finish", turn(recording, "finish", "Finish recording") { true })
-                must("saveConfirmed", approved == 1 && script.requests.size == requests)
-                must("oneFile", savedFiles().size == 1)
-                val stored = savedFiles().single().readText()
-                report("stored.chars", stored.length)
-                must("noTextStored", first !in stored && !stored.contains("orbit", ignoreCase = true))
-                onEditor { recording.close() }
-
-                val silent = ScriptedProvider()
-                val replaying = open(silent)
-                must("reopened", onEditor { replaying.workflows.view() } == listOf(workbench))
-                reset()
-                val fresh = "Lunar 73"
-                must("freshTextAbsent", !typed(fresh))
-                expected = {
-                    it.kind == ConsequenceKind.UNCLASSIFIED_APP_ACTION && it.tool == "workflow" &&
-                            it.whatWillHappen.startsWith("Type \"$fresh\" into the only text field of ${labels.getValue(PROBE)},")
-                }
-                must("replay", turn(replaying, "replay", "Run Workbench with $fresh", fresh) {
-                    arranged() && (bounds(PROBE) to bounds(CALC)) == built && typed(fresh)
-                })
-                report("replay.modelRequests", silent.requests.size)
-                must("replayWithoutModel", silent.requests.isEmpty() && script.requests.size == requests)
-                must("typingConfirmed", approved == 2)
-                must("storeUnchanged", savedFiles().singleOrNull()?.readText() == stored)
-            } finally {
-                report("confirmed", approved)
-                report("declined", declined)
-                try {
-                    onEditor {
-                        sessions.forEach { it.close() }
-                        scope.cancel()
-                        if (!editor.live.sameContentAs(original)) edit(EditOp.RestoreRevision(original.revision))
-                        check(editor.live.sameContentAs(original) && editor.namedScreenLayouts == named)
-                    }
-                    Device.await("original screen restored") { Device.home.document?.sameContentAs(original) == true }
-                    report("restored", true)
-                } finally {
-                    report("tempDeleted", temp.deleteRecursively())
-                }
-            }
         }
     }
 

@@ -590,7 +590,7 @@ class AssistantHost(
 
     /**
      * Talk closes by itself, because what was asked is done. The microphone is held closed exactly as by [closeTalk], but
-     * nobody stopped anything: "Remember that as..." still works when Talk is opened next, and a recording goes on.
+     * nobody stopped anything: what runs outside a turn goes on, and a recording says who closed it.
      */
     fun restTalk() {
         opened.value = null

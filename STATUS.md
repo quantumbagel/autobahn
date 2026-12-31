@@ -33,7 +33,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | **Your car.** "How much fuel is left?" | Yes, with a simulated car | **Nothing** | All of it |
 | **The phone and Autobahn.** "Louder", "Use dark mode", "Why did the car disconnect?" | Yes | **Nothing** | All of it |
 | **Automations.** "Open Music whenever I park" | Yes, whole simulated drives | Emulator: a simulated drive | Real driving. Asking for one with a real model in the app |
-| **Memory and workflows.** "Remember that I like jazz" | Yes | **Nothing** | All of it |
+| **Memory.** "Remember that I like jazz" | Yes | **Nothing** | All of it |
 
 **Hearing and speaking**
 

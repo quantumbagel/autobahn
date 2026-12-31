@@ -79,10 +79,8 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControl
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessState
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
-import dev.quantumbagel.autobahn.assistant.android.ports.WorkflowFiles
 import dev.quantumbagel.autobahn.assistant.port.ContactsPort
 import dev.quantumbagel.autobahn.assistant.port.TextingPort
-import dev.quantumbagel.autobahn.assistant.workflow.WorkflowStore
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -170,8 +168,6 @@ class AndroidAssistantPlatform(
     private fun cipher(name: String) = KeystoreSecretCipher(KeystoreSecretCipher.aliasFor(name))
 
     override fun preferences(): PreferenceStore = PreferenceFiles.store(context.noBackupFilesDir)
-
-    override fun workflowStore(): WorkflowStore = WorkflowFiles.store(context.noBackupFilesDir)
 
     override fun peopleStore(): PreferenceStore = PreferenceFiles.people(context.noBackupFilesDir)
 

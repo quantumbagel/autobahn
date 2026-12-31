@@ -45,7 +45,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -119,12 +118,9 @@ fun TalkButton.intent(): TalkIntent = when (this) {
 /** A paused microphone can't be opened by a press; whatever runs can still be stopped. */
 internal fun canPress(s: TalkUiState): Boolean = talkButton(s) != TalkButton.TALK || s.mic != MicState.MUTED_BY_POLICY
 
-/**
- * "Start over" (End) is offered only when there is a conversation to forget and nothing is in progress, a recording
- * included: that is given up with its own button.
- */
+/** "Start over" (End) is offered only when there is a conversation to forget and nothing is in progress. */
 fun canStartOver(s: TalkUiState): Boolean = s.availability == TalkAvailability.READY && s.entries.isNotEmpty() &&
-        talkButton(s) == TalkButton.TALK && s.recordedSteps == null
+        talkButton(s) == TalkButton.TALK
 
 /** A separate, deliberate Talk press, never a change to the meaning of Stop. */
 internal fun canInterruptReply(s: TalkUiState): Boolean = s.availability == TalkAvailability.READY &&
@@ -159,20 +155,6 @@ internal fun answerHint(s: TalkUiState): Int = when {
     listening(s.mic) -> R.string.assistant_answer_say_draft
     else -> R.string.assistant_draft_hint
 }
-
-/** The steps to show for a workflow being recorded, or null when there is nothing to show. */
-internal fun recordingSteps(s: TalkUiState): Int? = s.recordedSteps.takeIf { s.availability == TalkAvailability.READY }
-
-/**
- * A command replaces a request in progress, and that discards the recording, so neither is offered until it is done. An
- * app run between requests does not count: waiting for it would leave only Stop, which discards the recording too.
- */
-internal fun canCancelRecording(s: TalkUiState): Boolean = recordingSteps(s) != null && s.confirmation == null &&
-        !s.busy && s.mic != MicState.THINKING
-
-/** Also not without a step, which would discard the recording, nor before an open question is answered. */
-internal fun canFinishRecording(s: TalkUiState): Boolean =
-    canCancelRecording(s) && s.recordedSteps != 0 && s.clarification == null
 
 /**
  * The few words of the header for [s], or null when there is nothing to say (idle). An ended attempt is idle too: the
@@ -279,23 +261,12 @@ fun confirmVerb(kind: ConsequenceKind): Int = when (kind) {
     ConsequenceKind.UNCLASSIFIED_APP_ACTION -> R.string.assistant_confirm_yes
 }
 
-/** [confirmVerb] for a whole question: a workflow is saved under a kind whose verb is another tool's. */
-internal fun confirmVerb(c: ConfirmationUi): Int = when {
-    c.tool == WORKFLOW && c.kind == ConsequenceKind.REMEMBER_PREFERENCE -> R.string.assistant_confirm_save
-    else -> confirmVerb(c.kind)
-}
-
 /** What a yes means beyond the step the question names. */
-internal fun confirmNote(c: ConfirmationUi): Int? = when {
-    c.kind == ConsequenceKind.ALLOW_APP -> R.string.assistant_confirm_lasts
-    c.kind == ConsequenceKind.REMEMBER_PREFERENCE && c.tool != WORKFLOW || c.kind == ConsequenceKind.REPLACE_PREFERENCE ->
-        R.string.assistant_confirm_shared
-
+internal fun confirmNote(kind: ConsequenceKind): Int? = when (kind) {
+    ConsequenceKind.ALLOW_APP -> R.string.assistant_confirm_lasts
+    ConsequenceKind.REMEMBER_PREFERENCE, ConsequenceKind.REPLACE_PREFERENCE -> R.string.assistant_confirm_shared
     else -> null
 }
-
-/** What `:assistant` calls itself when a workflow command asks. */
-private const val WORKFLOW = "workflow"
 
 /**
  * The person-facing part of one line of a turn's code-built report (`tool: status - message`): the message, or null
@@ -456,11 +427,10 @@ fun TalkSurface(
         }
         val body = Modifier.weight(1f, fill = false)
         if (state.confirmation != null) key(state.confirmation.id) {
-            Question(state, state.confirmation, onIntent, car = false, body) { RecordingStatus(state, car = false) }
+            Question(state, state.confirmation, onIntent, car = false, body)
         } else {
-            RecordingStatus(state, car = false)
             if (showsExamples(state)) Examples(state, onIntent, body, onSayings)
-            else if (state.entries.isNotEmpty() || state.clarification != null || recordingSteps(state) != null) Conversation(state, onIntent, body)
+            else if (state.entries.isNotEmpty() || state.clarification != null) Conversation(state, onIntent, body)
             ControlRun(state, car = false)
             Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
         }
@@ -490,10 +460,8 @@ fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modif
         } else if (says) Column(
             body.verticalScroll(key(question?.id) { rememberScrollState() }).padding(vertical = RING_ROOM), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (question != null) {
-                key(question.id) { Question(state, question, onIntent, car = true) }
-                RecordingStatus(state, car = true)
-            } else CarExchange(state, onIntent)
+            if (question != null) key(question.id) { Question(state, question, onIntent, car = true) }
+            else CarExchange(state, onIntent)
         }
         // Under what scrolls, so that it is in sight.
         if (question != null || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY || !says && !showsExamples(state)) {
@@ -509,13 +477,11 @@ fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modif
 
 /** There is something to read or to answer, besides what the microphone hears. */
 private fun carSays(s: TalkUiState): Boolean = s.confirmation != null || s.clarification != null || s.failure != null || s.micProblem != null || s.notice != null ||
-        s.controlling != null || recordingSteps(s) != null || s.entries.isNotEmpty()
+        s.controlling != null || s.entries.isNotEmpty()
 
 /** What went wrong, or what came back. What was said stands there only until then. */
 @Composable
 private fun CarExchange(state: TalkUiState, onIntent: (TalkIntent) -> Unit) {
-    RecordingStatus(state, car = true)
-    RecordingControls(state, onIntent, car = true)
     // A previous answer can fill the card. Keep what went wrong above it.
     Problem(state, onIntent, null, null, car = true)
     val latest = latestExchange(state)
@@ -736,84 +702,6 @@ private const val LOW_DP = 480
 @Composable
 internal fun lowPhone(): Boolean = LocalConfiguration.current.screenHeightDp < LOW_DP
 
-// ---------------------------------------------------------------------------------------- recording a workflow
-
-/**
- * That a workflow is being recorded, and how many steps it has. It has a mark and a place of its own: no microphone, no
- * red dot and nothing that moves, because no audio is recorded.
- */
-@Composable
-private fun RecordingStatus(state: TalkUiState, car: Boolean) {
-    val steps = recordingSteps(state) ?: return
-    val c = MaterialTheme.colorScheme
-    // A screen reader would say a new count into the open microphone.
-    val announce = !listening(state.mic)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(CONTROL_CORNER))
-            .background(c.surfaceVariant)
-            .semantics(mergeDescendants = true) { if (announce) liveRegion = LiveRegionMode.Polite }
-            .testTag(TAG_RECORDING)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StepsMark(c.primary, if (car) 6.dp else 4.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (steps == 0) stringResource(R.string.assistant_recording_armed)
-                else pluralStringResource(R.plurals.assistant_recording_steps, steps, steps),
-                style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                color = c.onSurface,
-            )
-        }
-    }
-}
-
-/** A list of three steps. */
-@Composable
-private fun StepsMark(color: Color, dot: Dp) {
-    Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(dot)) {
-        repeat(3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(dot), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(dot).clip(CircleShape).background(color))
-                Box(Modifier.width(dot * 3).height(dot / 2).background(color))
-            }
-        }
-    }
-}
-
-/** Finish and Discard as the commands a person can also type. Disabled, not gone, while a request runs: nothing moves. */
-@Composable
-private fun RecordingControls(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean) {
-    if (recordingSteps(state) == null) return
-    val height = if (car) 76 else 56
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton(
-                stringResource(R.string.assistant_recording_cancel), null,
-                { onIntent(TalkIntent.Send(CANCEL_RECORDING)) },
-                Modifier.weight(1f).testTag(TAG_CANCEL_RECORDING), minHeight = height,
-                description = stringResource(R.string.assistant_recording_cancel_description),
-                enabled = canCancelRecording(state),
-            )
-            BigButton(
-                stringResource(R.string.assistant_recording_finish), null,
-                { onIntent(TalkIntent.Send(FINISH_RECORDING)) },
-                Modifier.weight(1f).testTag(TAG_FINISH_RECORDING), minHeight = height,
-                description = stringResource(R.string.assistant_recording_finish_description),
-                enabled = canFinishRecording(state),
-            )
-        }
-        Caption(stringResource(R.string.assistant_recording_note), car)
-    }
-}
-
-const val TAG_RECORDING: String = "talk_recording"
-const val TAG_FINISH_RECORDING: String = "talk_finish_recording"
-const val TAG_CANCEL_RECORDING: String = "talk_cancel_recording"
-
 /** Stable handles for tests: the microphone in the field, and Start over. */
 const val TAG_MAIN_BUTTON: String = "talk_main_button"
 const val TAG_START_OVER: String = "talk_start_over"
@@ -1016,7 +904,6 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
                     CardView(e.shown, onIntent, car = false, next = talkButton(state) == TalkButton.TALK)
             }
         }
-        if (recordingSteps(state) != null) item(key = "recording") { RecordingControls(state, onIntent, car = false) }
         if (clarification != null) item(key = "clarification") { Choices(clarification, onIntent, car = false) }
     }
 }

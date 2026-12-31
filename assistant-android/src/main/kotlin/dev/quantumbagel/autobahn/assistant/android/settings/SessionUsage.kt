@@ -43,7 +43,6 @@ data class SessionUsage(
     /** Over the requests that were answered, failed or timed out; one that was stopped has no time. */
     val meanRoundMs: Long?,
     val localTurns: Long,
-    val workflowRuns: Long,
     val skippedCalls: Long,
     /** Responses with any token count. Each [TokenCount] has a coverage of its own. */
     val usageReported: Long,
@@ -63,7 +62,6 @@ internal fun MetricsSnapshot.sessionUsage(): SessionUsage {
         rateLimits = counter(Counter.PROVIDER_RATE_LIMITS),
         meanRoundMs = histograms[Histogram.PROVIDER_ROUND_MS]?.takeIf { it.count > 0 }?.let { it.sumMs / it.count },
         localTurns = counter(Counter.LOCAL_TURNS),
-        workflowRuns = counter(Counter.WORKFLOW_RUNS),
         skippedCalls = counter(Counter.GROUPED_CALLS_SKIPPED),
         usageReported = counter(Counter.PROVIDER_USAGE_REPORTED),
         promptTokens = tokens(Counter.PROVIDER_PROMPT_TOKENS, Counter.PROVIDER_PROMPT_TOKENS_REPORTED),
@@ -96,7 +94,6 @@ internal fun SessionUsageSection(usage: SessionUsage?, onIntent: (SettingsIntent
             UsageRow(R.string.assistant_metrics_rate_limits, number(usage.rateLimits))
             UsageRow(R.string.assistant_metrics_mean_round, duration(usage.meanRoundMs))
             UsageRow(R.string.assistant_metrics_local_turns, number(usage.localTurns))
-            UsageRow(R.string.assistant_metrics_workflow_runs, number(usage.workflowRuns))
             UsageRow(R.string.assistant_metrics_skipped_calls, number(usage.skippedCalls))
             if (usage.requests > 0) {
                 TokenRow(R.string.assistant_metrics_prompt_tokens, usage.promptTokens, usage.requests)
