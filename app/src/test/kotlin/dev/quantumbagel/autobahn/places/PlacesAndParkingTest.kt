@@ -46,8 +46,8 @@ class PlacesAndParkingTest {
 
     @Test
     fun aPlaceIsLostOnlyIfItIsStillTheOneThatWasNamed() = runTest {
-        val home = Place("Home", saved = true, address = "1 Main Street", pin = PlacePin.HOME)
-        val stored = listOf(home, Place("Gym", saved = true, address = "2 Main Street"), Place("Cafe"))
+        val home = Place("Home", address = "1 Main Street", pin = PlacePin.HOME)
+        val stored = listOf(home, Place("Gym", address = "2 Main Street"))
         var broken = false
         val disk = object : PlacesPersistence {
             var now = stored
@@ -75,9 +75,8 @@ class PlacesAndParkingTest {
         assertEquals(PlaceChange.NOT_STORED, kept.forget(kept.list()[1]))
         assertEquals("as it was", 2, kept.list().size)
         broken = false
-        assertEquals(listOf("Cafe"), kept.recent().map { it.name })
-        assertEquals(PlaceChange.DONE, kept.clearRecent())
-        assertEquals(listOf("Home", "Climbing"), disk.now.map { it.label })
+        assertEquals(PlaceChange.DONE, kept.forget(kept.list()[1]))
+        assertEquals(listOf("Home"), disk.now.map { it.label })
     }
 
     /** Google's link is the one a map app gets with a stop. Without it nothing goes out, never a route that lost its stops. */

@@ -26,7 +26,7 @@ class ToolGroup(
         /** Part of every request. It is for what most turns need. */
         val CORE = ToolGroup("core", "what most requests need")
 
-        val PLACES = ToolGroup("places", "opening hours of a place that was found, and which of several closes last", results = setOf("place"))
+        val PLACES = ToolGroup("places", "opening hours of a place that was found", results = setOf("place"))
 
         val WEB = ToolGroup("web", "read a web page, or open it in a browser window", results = setOf("web_page"))
 
@@ -42,7 +42,7 @@ class ToolGroup(
 
         val PHONE = ToolGroup(
             "phone",
-            "the phone's volume, Do Not Disturb, flashlight and brightness, and why Bluetooth, Wi-Fi and the hotspot can't be switched",
+            "the phone's volume, and why Bluetooth, Wi-Fi and the hotspot can't be switched",
         )
 
         val CALENDAR = ToolGroup(

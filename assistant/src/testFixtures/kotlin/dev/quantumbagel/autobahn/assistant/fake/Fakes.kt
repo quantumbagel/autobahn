@@ -319,14 +319,11 @@ class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatal
 /** The person's kept places. Going to one asks [navigation] for its name, as a place without an address does. */
 class FakeSavedPlaces(kept: List<SavedPlace>, private val navigation: NavigationPort) : SavedPlacesPort {
     val kept = kept.toMutableList()
-    val recent = ArrayList<SavedPlace>()
 
     override suspend fun list(): List<SavedPlace> = kept.toList()
 
-    override suspend fun recent(): List<SavedPlace> = recent.toList()
-
     override suspend fun go(name: String, avoid: Set<Avoid>): NavigationResponse =
-        navigation.navigate(NavDestination(null, (kept + recent).first { it.name == name }.name, null, null, null, Way(avoid = avoid)), preview = false)
+        navigation.navigate(NavDestination(null, kept.first { it.name == name }.name, null, null, null, Way(avoid = avoid)), preview = false)
 
     override suspend fun losing(place: SavedPlace): List<SavedPlace> =
         kept.filter { it != place && (it.name.equals(place.name, ignoreCase = true) || place.role != null && it.role == place.role) }
@@ -345,9 +342,7 @@ class FakeSavedPlaces(kept: List<SavedPlace>, private val navigation: Navigation
         return PlaceChange.DONE
     }
 
-    override suspend fun forget(place: SavedPlace): PlaceChange = if (kept.remove(place) || recent.remove(place)) PlaceChange.DONE else PlaceChange.GONE
-
-    override suspend fun clearRecent(): PlaceChange = PlaceChange.DONE.also { recent.clear() }
+    override suspend fun forget(place: SavedPlace): PlaceChange = if (kept.remove(place)) PlaceChange.DONE else PlaceChange.GONE
 }
 
 /** A map app's route, as its notification would tell it. Autobahn started it if [trip] is set. */

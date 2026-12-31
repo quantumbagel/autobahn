@@ -22,7 +22,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.places.LocationAccess
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OneDashboard
-import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.ui.AutobahnApp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,6 @@ class MainActivity : ComponentActivity() {
 
     private var pendingOthers: ((Boolean) -> Unit)? = null
     private lateinit var askOthers: ActivityResultLauncher<Array<String>>
-    private val brightness by lazy { WindowBrightness(this) }
 
     private val others = PermissionRequester { permissions, onResult ->
         pendingOthers = onResult
@@ -134,14 +132,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.inSight.value = true
-        brightness.start()
-        container.brightness = brightness
     }
 
     override fun onStop() {
         container.inSight.value = false
-        if (container.brightness === brightness) container.brightness = null
-        brightness.stop()
         super.onStop()
     }
 

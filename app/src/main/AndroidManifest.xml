@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The app itself declares two permissions: to ask Android's own question about battery limits, from Settings, Setup, when
-  the person taps Allow there; and to appear in Android's list of apps that may change Do Not Disturb, which the person
-  turns on there themselves, for "turn on do not disturb" by voice. The libraries merge in what they need, each explained on the Privacy page:
+  Besides those for ringing on time, the app itself declares one permission: to ask Android's own question about battery limits, from
+  Settings, Setup, when the person taps Allow there. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
   opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions; the same location permissions are
   asked for apart from it, for the weather, places nearby and the parking spot;
@@ -18,18 +17,16 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!--
       Timers, reminders and alarms that ring on time (day/). USE_EXACT_ALARM comes with the installation from Android 13 on, for apps whose
       timers and alarms people rely on. Android 12 only knows the other one. The service type is Android's own for an app with exact alarms
-      that goes on ringing. SET_ALARM asks the phone's clock app for a morning alarm.
+      that goes on ringing.
     -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <queries>
         <intent>

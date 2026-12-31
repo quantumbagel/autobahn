@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.fake
 
-import dev.quantumbagel.autobahn.assistant.day.ClockAnswer
-import dev.quantumbagel.autobahn.assistant.day.ClockApp
 import dev.quantumbagel.autobahn.assistant.day.DayDevice
 import dev.quantumbagel.autobahn.assistant.day.Wakeups
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
@@ -34,8 +32,8 @@ class MemoryFiles : StoreFiles {
     }
 }
 
-/** The phone around the timers, reminders and lists: its alarm, its clock app, its clocks and its share sheet. */
-class FakeDayPhone : DayDevice, Wakeups, ClockApp {
+/** The phone around the timers, reminders and lists: its alarm, its clocks and its share sheet. */
+class FakeDayPhone : DayDevice, Wakeups {
     /** When it would wake the app. */
     var wakesAtMs: Long? = null
 
@@ -43,8 +41,6 @@ class FakeDayPhone : DayDevice, Wakeups, ClockApp {
     var clockOffMs = 0L
     var zone: ZoneId = ZoneOffset.UTC
     var boot = "boot-1"
-    var clockAnswer: ClockAnswer = ClockAnswer.Set
-    val alarms = ArrayList<Triple<Int, Int, List<Int>>>()
     val shared = ArrayList<String>()
     var trouble: String? = null
     var canShare = true
@@ -58,9 +54,4 @@ class FakeDayPhone : DayDevice, Wakeups, ClockApp {
     override fun trouble(): String? = trouble
 
     override suspend fun share(title: String, text: String): Boolean = canShare.also { if (it) shared += text }
-
-    override suspend fun alarm(hour: Int, minute: Int, days: List<Int>): ClockAnswer {
-        if (clockAnswer !is ClockAnswer.No) alarms += Triple(hour, minute, days)
-        return clockAnswer
-    }
 }

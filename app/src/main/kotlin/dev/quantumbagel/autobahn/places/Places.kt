@@ -33,13 +33,12 @@ import java.nio.file.Path
 enum class PlacePin { HOME, WORK }
 
 /**
- * A place the person entered ([saved] when they kept it): a name and, where they gave one, an address or a position.
- * With neither, as every place was at first, the name is what the map app looks for.
+ * A place the person entered: a name and, where they gave one, an address or a position. With neither, the name is what the map app
+ * looks for.
  */
 @Serializable
 data class Place(
     val label: String,
-    val saved: Boolean = false,
     val address: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
@@ -56,7 +55,7 @@ data class Place(
     val alsoCalled: List<String> get() = listOfNotNull(pin?.name?.lowercase())
 
     // Where someone lives does not belong in a log.
-    override fun toString(): String = "Place(saved=$saved, pin=$pin)"
+    override fun toString(): String = "Place(pin=$pin)"
 }
 
 /** How a "go there" ended, in the navigation port's own terms. */
@@ -120,7 +119,7 @@ interface PlacesPersistence {
 }
 
 /**
- * Places: what was kept and gone to, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
+ * The places the person kept, and "go there" through `:assistant-android`'s `IntentNavigation` (the same public
  * intents the assistant uses). Nothing is read until [load], which the first use calls. The list is
  * private to this phone until a new one is set up from it (`data_extraction_rules.xml`).
  *
@@ -172,9 +171,8 @@ class PlacesService(
 
     /**
      * Starts navigation to a place of that name if there is one, else to the words themselves. In the map window of the
-     * display that asked, else in the person's navigation app on the phone. On success it goes to the top of the recents.
-     * While a route is running it asks first, unless the person has said already that this may end it ([replace]). Null for
-     * a label with nothing in it.
+     * display that asked, else in the person's navigation app on the phone. While a route is running it asks first, unless the
+     * person has said already that this may end it ([replace]). Null for a label with nothing in it.
      */
     suspend fun navigate(label: String, onCar: Boolean = false, replace: Boolean = false, avoid: Set<Avoid> = emptySet()): NavOutcome? {
         val clean = clean(label) ?: return null
@@ -228,7 +226,7 @@ class PlacesService(
         return withContext(io) {
             val to = place.destination().copy(way = Way(avoid = avoid))
             val here = window(to, onCar)
-            val outcome = if (here != null) NavOutcome.Opened(place.label, here.app, !here.route, inWindow = true)
+            if (here != null) NavOutcome.Opened(place.label, here.app, !here.route, inWindow = true)
             // The phone is in a pocket: on its own screen nobody would see the route.
             else if (onCar) NavOutcome.Failed(place.label, "the map didn't open on your car display")
             else when (val r = navigation.navigate(to, preview = false)) {
@@ -237,15 +235,6 @@ class PlacesService(
 
                 is NavigationResponse.Unavailable -> NavOutcome.Failed(place.label, r.reason)
             }
-            if (outcome is NavOutcome.Opened) withContext(serial) {
-                change { places ->
-                    val before = places.firstOrNull { same(it.label, place.label) }
-                    // Gone to by its name alone it keeps the address it has. One the person saved changes only when they say so.
-                    val now = if (before != null && (before.saved || place.address == null && !place.hasPosition)) before else place
-                    listOf(now) + places.filterNot { same(it.label, place.label) }
-                }
-            }
-            outcome
         }
     }
 
@@ -256,7 +245,7 @@ class PlacesService(
     suspend fun store(place: Place): Boolean = toTheEnd { withContext(serial) { put(place) } } == true
 
     private fun put(place: Place): Boolean {
-        val clean = clean(place)?.copy(saved = true) ?: return false
+        val clean = clean(place) ?: return false
         // The last of too many would be dropped, and that is this one.
         if (!ensureLoaded() || conflict(stored.orEmpty(), clean) == PlaceConflict.Full) return false
         return change { places ->
@@ -288,24 +277,14 @@ class PlacesService(
         val name = clean(to)
         when {
             name == null || place !in places -> PlaceChange.GONE
-            places.any { it.saved && it != place && (same(it.label, name) || it.alsoCalled.any { word -> same(word, name) }) } -> PlaceChange.TAKEN
+            places.any { it != place && (same(it.label, name) || it.alsoCalled.any { word -> same(word, name) }) } -> PlaceChange.TAKEN
             else -> stored { all ->
-                all.filterNot { it != place && same(it.label, name) }
-                    .map { if (it == place) it.copy(label = name, address = it.address ?: it.label.takeIf { _ -> !it.hasPosition }) else it }
+                all.map { if (it == place) it.copy(label = name, address = it.address ?: it.label.takeIf { _ -> !it.hasPosition }) else it }
             }
         }
     }
 
     suspend fun remove(place: Place): PlaceChange = onList { places -> if (place !in places) PlaceChange.GONE else stored { it - place } }
-
-    /** Forgets where the person went, and keeps what they saved. */
-    suspend fun clearRecent(): PlaceChange = onList { stored { all -> all.filter { it.saved } } }
-
-    /** Every place, those that were kept first. */
-    suspend fun all(): List<Place> = withContext(serial) {
-        ensureLoaded()
-        stored.orEmpty()
-    }
 
     private fun stored(block: (List<Place>) -> List<Place>) = if (change(block)) PlaceChange.DONE else PlaceChange.NOT_STORED
 
@@ -315,7 +294,7 @@ class PlacesService(
     /** The places the person kept. */
     suspend fun kept(): List<Place> = withContext(serial) {
         ensureLoaded()
-        stored.orEmpty().filter { it.saved }
+        stored.orEmpty()
     }
 
     /** On [serial]: reads the stored list once; false while it cannot be read or moved aside. */
@@ -361,7 +340,6 @@ class PlacesService(
 
     companion object {
         const val MAX_LABEL: Int = 80
-        const val MAX_RECENT: Int = 8
         const val MAX_SAVED: Int = 12
 
         fun clean(label: String, limit: Int = MAX_LABEL): String? =
@@ -382,8 +360,8 @@ class PlacesService(
 
         /** What keeping [place] would do to the other [places]; null: nothing. */
         fun conflict(places: List<Place>, place: Place): PlaceConflict? {
-            val clean = clean(place)?.copy(saved = true) ?: return null
-            val (gone, stay) = places.filter { it.saved }
+            val clean = clean(place) ?: return null
+            val (gone, stay) = places
                 .partition { same(it.label, clean.label) || (clean.pin != null && it.pin == clean.pin) }
             if (clean.pin == null && stay.count { it.pin == null } >= MAX_SAVED) return PlaceConflict.Full
             // Of a place that is only the same name nothing is lost.
@@ -393,19 +371,17 @@ class PlacesService(
 
         fun same(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
 
-        /** Home and Work, saved ones (in their order), then recent ones, without duplicates, each group capped. */
+        /** Home and Work, then the others in their order, without duplicates, and no more than there is room for. */
         fun order(places: List<Place>): List<Place> {
             val unique = places.sortedBy { it.pin == null }.distinctBy { it.label.trim().lowercase() }
-            val pinned = PlacePin.entries.mapNotNull { pin -> unique.firstOrNull { it.pin == pin && it.saved } }
-            val rest = unique - pinned.toSet()
-            return pinned + rest.filter { it.saved }.take(MAX_SAVED).map { it.copy(pin = null) } +
-                rest.filterNot { it.saved }.take(MAX_RECENT).map { it.copy(pin = null) }
+            val pinned = PlacePin.entries.mapNotNull { pin -> unique.firstOrNull { it.pin == pin } }
+            return pinned + (unique - pinned.toSet()).take(MAX_SAVED).map { it.copy(pin = null) }
         }
     }
 }
 
 /**
- * The list in one JSON file (`[{"label":"Home","saved":true}]`, with an address or a position where a place has one), written
+ * The list in one JSON file (`[{"label":"Home","pin":"HOME"}]`, with an address or a position where a place has one), written
  * through `:vehicle`'s [StoreFiles.replace]: forced to storage before it is renamed over the old file, so a power cut
  * leaves the old list or the new one. A file that cannot be read or decoded is an [IOException] from [load]; [keepAside]
  * then moves it to `places.json.unreadable` (`-2`, ...: an earlier one is never replaced). [pathOf] is resolved on first use

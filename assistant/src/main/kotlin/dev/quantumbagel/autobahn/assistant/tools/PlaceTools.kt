@@ -68,7 +68,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private val PLACES = ToolGroup(
     "addresses",
-    "what the person calls home, work and other places of their own: save, correct, rename or forget one, list them, and where they went lately; where the car is parked",
+    "what the person calls home, work and other places of their own: save, correct, rename or forget one, list them; where the car is parked",
     results = setOf(SAVED_PLACE),
 )
 
@@ -83,7 +83,7 @@ private fun roleOf(name: String): PlaceRole? = name.trim().lowercase().let { n -
 /** As the person is asked about it: "Home, 12 Example Street". */
 private fun SavedPlace.whole() = listOfNotNull(name, address?.takeIf { it != name }).joinToString(", ")
 
-/** The places the person keeps, and where they went lately. */
+/** The places the person keeps. */
 class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
     override val name = "saved_places"
     override val group = PLACES
@@ -91,10 +91,8 @@ class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
     override val plain = PlainWords("The saved places were looked up.", "looking at the saved places")
     override val outsideText = OutsideText.KEPT_PLACE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
-    override val description = "The places the person saved, with their addresses, or the last ones they went to without saving them."
-    override val params = listOf(
-        Param("which", ParamType.STRING, "saved (default) or recent.", required = false, allowed = listOf("saved", RECENT)),
-    )
+    override val description = "The places the person saved, with their addresses."
+    override val params = emptyList<Param>()
     override val capability = ToolCapability.NAVIGATION
     override val sensitivity = Sensitivity.READ
     override val ownFields = setOf("role", "count")
@@ -102,19 +100,18 @@ class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
     override val ownMessages = true
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val recent = args.string("which")?.lowercase() == RECENT
-        val found = if (recent) places.recent() else places.list()
+        val found = places.list()
         val items = found.map { it.item() }
         val message = when {
-            found.isEmpty() -> if (recent) "There are no recent places." else "No places are saved yet. You can say, for example, \"Home is\" and the address."
-            recent -> if (found.size == 1) "1 recent place:" else "${found.size} recent places:"
-            else -> if (found.size == 1) "1 saved place:" else "${found.size} saved places:"
+            found.isEmpty() -> "No places are saved yet. You can say, for example, \"Home is\" and the address."
+            found.size == 1 -> "1 saved place:"
+            else -> "${found.size} saved places:"
         }
         return ctx.result(
             this, if (found.isEmpty()) ResultStatus.EMPTY else ResultStatus.OK, message, items = items,
             facts = mapOf("count" to JsonPrimitive(found.size)), selectable = found.isNotEmpty(),
             card = Card(
-                if (recent) "Recent places" else "Saved places",
+                "Saved places",
                 Card.Rows(found.zip(items) { place, item -> Row(place.name, place.address?.takeIf { it != place.name }, item.id) }), about = "places",
             ),
         )
@@ -128,10 +125,6 @@ class SavedPlacesTool(private val places: SavedPlacesPort) : Tool {
             role?.let { put("role", JsonPrimitive(it.name.lowercase())) }
         },
     )
-
-    private companion object {
-        const val RECENT = "recent"
-    }
 }
 
 /**
@@ -146,18 +139,17 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         when ((it.facts["action"] as? JsonPrimitive)?.content) {
             SAVE -> "The place is saved."
             RENAME -> "The place has its new name."
-            FORGET -> "The place is forgotten."
-            else -> "The recent places are cleared."
+            else -> "The place is forgotten."
         }.takeIf { _ -> it.status == ResultStatus.OK }
     }
     override val outsideText = OutsideText.KEPT_PLACE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.CALENDAR)
     override val description =
-        "Keep the person's places, home and work too. save: under a name, also when they only tell you (\"home is 12 Example Street\") or correct one. rename, forget: a saved place. clear_recent: forget where they went lately. " +
+        "Keep the person's places, home and work too. save: under a name, also when they only tell you (\"home is 12 Example Street\") or correct one. rename, forget: a saved place. " +
                 "Autobahn asks before anything saved is lost."
     override val params = listOf(
-        Param("action", ParamType.STRING, "What to do.", allowed = listOf(SAVE, RENAME, FORGET, CLEAR_RECENT)),
-        Param("name", ParamType.STRING, "home, work, or what the person calls the place. Not for clear_recent.", required = false),
+        Param("action", ParamType.STRING, "What to do.", allowed = listOf(SAVE, RENAME, FORGET)),
+        Param("name", ParamType.STRING, "home, work, or what the person calls the place.", required = false),
         Param(
             "place", ParamType.STRING, "For save: a found place, the address as the person said it, $HERE for where they are (\"this place\", if none was found), or $DESTINATION for where the route goes.",
             required = false, ref = RefKind.ITEM, orName = true, only = { it.isPlace },
@@ -180,12 +172,7 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         return when (action) {
             SAVE -> save(args, ctx, facts)
             RENAME -> rename(args, ctx, facts)
-            FORGET -> forget(args, ctx, facts)
-            else -> {
-                val sure = PlaceIntent.forgetRecent(ctx.userText) ||
-                        ctx.confirm(Consequence(ConsequenceKind.FORGET_PLACE, "Forget where you went lately? Your saved places stay."))
-                if (sure) end(ctx, places.clearRecent(), "Your recent places are cleared. The saved ones stay.", facts) else declined(ctx, facts)
-            }
+            else -> forget(args, ctx, facts)
         }
     }
 
@@ -274,9 +261,8 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
     }
 
     private suspend fun forget(args: ToolArgs, ctx: ToolContext, facts: Map<String, JsonElement>): ToolResult {
-        val kept = find(args, places.list())
-        if (kept != null && !ctx.confirm(Consequence(ConsequenceKind.FORGET_PLACE, "Forget ${kept.whole()}? This can't be undone."))) return declined(ctx, facts)
-        val place = kept ?: find(args, places.recent()) ?: return unknown(args, ctx, facts)
+        val place = find(args, places.list()) ?: return unknown(args, ctx, facts)
+        if (!ctx.confirm(Consequence(ConsequenceKind.FORGET_PLACE, "Forget ${place.whole()}? This can't be undone."))) return declined(ctx, facts)
         return end(ctx, places.forget(place), "Forgot ${place.name}.", facts + ("name" to JsonPrimitive(place.name)))
     }
 
@@ -312,7 +298,6 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         const val SAVE: String = "save"
         const val RENAME: String = "rename"
         const val FORGET: String = "forget"
-        const val CLEAR_RECENT: String = "clear_recent"
         private const val HERE = "here"
         private const val DESTINATION = "destination"
         private const val MOST_NAMED = 12

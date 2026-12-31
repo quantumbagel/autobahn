@@ -16,7 +16,7 @@ can copy [a few files](#moving-to-a-new-phone) to it.
 
 ## Permissions of the release build
 
-Compared with the merged release manifest of `:app` on 2026-12-26; the rows for contacts, calls, text messages, the calendar, Do Not Disturb and location came on 2026-12-30, from the source. There is no background
+Compared with the merged release manifest of `:app` on 2026-12-26; the rows for contacts, calls, text messages, the calendar and location came on 2026-12-30, from the source. There is no background
 location, storage or camera permission, none to read text messages or the call log, and none to read the phone's state.
 
 | Permission | From | What it is for, and when it is first used |
@@ -27,7 +27,6 @@ location, storage or camera permission, none to read text messages or the call l
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number |
 | `SEND_SMS` | `:assistant-android` | Sends a text message you asked for. Android keeps it in your messages app. It gives no access to messages you have. From Android 15, a copy from outside a store needs **Allow restricted settings** first |
 | `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, going to an event, and adding, moving or deleting one. Android asks in Settings → Setup, or the first time you ask about your calendar on the phone, never because of something you did in the car. Nothing is read until you ask |
-| `ACCESS_NOTIFICATION_POLICY` | `:app` | Turning Do Not Disturb on and off by voice. It only puts Autobahn on Android's list of apps that may; you turn it on there |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the foreground service |
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | `:car`, `:assistant-android` | Whether there is a network, and whether Wi-Fi is on |
@@ -44,7 +43,6 @@ location, storage or camera permission, none to read text messages or the call l
 | `USE_EXACT_ALARM` (API 33+), `SCHEDULE_EXACT_ALARM` (API 31 and 32) | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. The first comes with the installation and is meant for apps whose alarms people rely on, so there is nothing to ask. Used only once you set one |
 | `RECEIVE_BOOT_COMPLETED` | `:app` | Android forgets alarms when the phone restarts. The receiver that sets them again is on only while a timer or a timed reminder waits |
 | `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | `:app` | Lets a timer or an alarm ring on with Autobahn closed, for ten minutes at most |
-| `com.android.alarm.permission.SET_ALARM` | `:app` | Asks your clock app for an alarm when you say "wake me at seven" |
 | `dev.quantumbagel.autobahn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | A signature-level permission so that Autobahn's dynamic receivers are not exported |
 | `moe.shizuku.manager.permission.API_V23` | `:windows`, from Shizuku's library | Shizuku's permission for apps that use its API. Used only to start App windows, after you allow Autobahn in Shizuku's dialog. Starting it from a computer needs no Shizuku |
 
@@ -138,7 +136,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model, year and head unit | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Part of the [report](#the-report) |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
-| Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
+| Saved places | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one |
 | Projection identity | `noBackupFilesDir/car-identity/` | Encrypted; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored) |
 | AI provider key, search key and access | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here |
@@ -163,7 +161,7 @@ When you set up a new phone from this one, Android can copy apps with their data
 ([the rules](../app/src/main/res/xml/data_extraction_rules.xml), pinned by `BackupRulesTest`), and from Android 10 and 11 none:
 
 - `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
-- `files/places/places.json`: saved places and the last eight you went to. A saved place can be your home address
+- `files/places/places.json`: your saved places. One of them can be your home address
 - `files/day/`: timers, reminders, lists and notes. They ring on the new phone once you have opened Autobahn there
 - `display` and `map-app`: units, keeping the screen on, each app's text size and alerts, and your map app
 
@@ -212,7 +210,7 @@ Your AI service answers better when it has what a request is about, so results m
 | Messages | For messages you ask about: who wrote, in which app, how long ago and what, up to ten conversations with 300 characters each, or 1,500 of one you want whole. The text and recipient of what you send |
 | Calls and contacts | Of the person you name, up to five contacts that fit, with their number and its kind. Who calls, or whom you called |
 | Calendar | The events a question is about, at most 20: title, time, place, and whether they repeat. Never notes, guests or which account they are in. With this off, your route, a place you save and the weather stay on the phone too, because an event's place can be in them |
-| Places and route | Places that a search found, with address, coordinates, opening hours and source. Your saved and recent places with their addresses, if you ask for them or change one. Which app a route was handed to. Of the route that runs: the next turn, road, arrival time, what is left, and its destination and stops if Autobahn started it. Automations that start a route, with the place they go to |
+| Places and route | Places that a search found, with address, coordinates, opening hours and source. Your saved places with their addresses, if you ask for them or change one. Which app a route was handed to. Of the route that runs: the next turn, road, arrival time, what is left, and its destination and stops if Autobahn started it. Automations that start a route, with the place they go to |
 | Where you are | The weather where you are, without the place's name. How far and in which direction the places are that you looked for near you. When you parked, and how far that is from you. No coordinates of yours. With this off, places are told by the phone too |
 | What plays | Titles, artists, and ids of what plays and of what was found in a music app |
 

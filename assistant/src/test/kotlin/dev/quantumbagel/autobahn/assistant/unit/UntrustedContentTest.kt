@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.unit
 
-import dev.quantumbagel.autobahn.assistant.day.ClockAnswer
 import dev.quantumbagel.autobahn.assistant.day.Deadline
 import dev.quantumbagel.autobahn.assistant.day.Due
 import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
@@ -17,7 +16,6 @@ import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.gate.SensitiveApps
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
-import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
@@ -46,7 +44,6 @@ import dev.quantumbagel.autobahn.assistant.support.corpus
 import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
-import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -66,7 +63,6 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
-import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -251,49 +247,6 @@ class UntrustedContentTest {
         assertEquals(GateStage.CONFIRMATION, out.exec("send_note").blockedAt)
         assertTrue("there was nothing to ask", r.confirmations.asked.isEmpty())
         assertFalse("the person hears that it was not done", "I sent it" in out.reply)
-    }
-
-    // ---- who asks
-
-    @Test
-    fun aCallNobodyJustAskedForMeetsTheSameQuestionAndIsRecordedButIsNeverThePersonsWish() = runTest {
-        val provider = ScriptedProvider(listOf(step(call("media_control", "app" to "Tunes", "action" to "play")), say("Playing.")))
-        val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.APPROVED))
-        r.park()
-        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
-        r.grant(TUNES, Grant.CONTROL)
-        val heard = ArrayList<String>()
-        r.session.addToolListener { heard += it.tool }
-        val play = obj("app" to "Tunes", "action" to "play")
-        r.session.submit(UserInput.Typed("play my Tunes"))
-        assertTrue("the person asked for it", r.confirmations.asked.isEmpty())
-        val said = r.session.messages
-
-        val declined = r.session.runScheduled("media_control", play)!!
-        assertEquals(GateStage.CONFIRMATION, declined.blockedAt)
-        assertEquals(1, r.media.controlCalls.size)
-        assertEquals(ResultStatus.OK, r.session.runScheduled("media_control", play)!!.result.status)
-        assertEquals(2, r.media.controlCalls.size)
-        assertEquals(List(2) { ConsequenceKind.START_PLAYBACK_UNASKED }, r.confirmations.asked.map { it.kind })
-        assertEquals("a tool that is off is off", GateStage.AVAILABILITY, r.apply { web.available = false }.session.runScheduled("web_search", obj("query" to "x"))!!.blockedAt)
-        assertEquals("nothing is chosen for it to mean", ResultStatus.NEEDS_CLARIFICATION, r.session.runScheduled("place_hours", obj("place" to "that one"))!!.result.status)
-
-        r.session.runScheduled("autobahn", obj("action" to "set", "setting" to "theme", "value" to "night"))
-        assertEquals(List(3) { "media_control" } + listOf("web_search", "place_hours", "autobahn"), heard)
-        assertEquals("the conversation is as it was", said, r.session.messages)
-        val before = r.editor.live.theme.mode
-        r.session.localFirst = true
-        r.session.submit(UserInput.Typed("undo that"))
-        assertTrue("undo reaches it", r.editor.live.theme.mode != before)
-
-        r.confirmations.hold = true
-        val waiting = async { r.session.runScheduled("media_control", play) }
-        settle(1_000)
-        assertEquals(1, r.session.pendingConfirmations)
-        r.session.stop()
-        assertEquals("Stop ends it too", null, waiting.await())
-        assertEquals(0, r.session.pendingConfirmations)
-        assertEquals(2, r.media.controlCalls.size)
     }
 
     // ---- words that leave
@@ -876,7 +829,6 @@ class UntrustedContentTest {
         use("media_control", "action" to "play")
         use("places_search", "query" to "garden", "near" to "Columbus", "open_on" to "saturday")
         use("place_hours", "place" to "the first one")
-        use("places_compare", "by" to "closes_latest")
         use("navigate", "destination" to "@{places_search.items[0].id}")
         r.web.pages.toList().filter { "Garden tips" in it.title }.forEach {
             r.publish(it.url, it.title, "$MARK Gulls beat Otters 3-1", null, "$MARK Gulls beat Otters 3-1.")
@@ -905,8 +857,7 @@ class UntrustedContentTest {
         use("timer", "action" to "add", "seconds" to 60)
         use("reminder", "action" to "list")
         use("reminder", "action" to "later", "in_seconds" to 60)
-        r.phoneDay.clockAnswer = ClockAnswer.HandedOver
-        use("wake_alarm", "at" to "07:00")
+        use("reminder", "action" to "add", "alarm" to true, "at" to "07:00")
         use("list", "action" to "read", "list" to "all")
         use("list", "action" to "check", "items" to "milk")
         use("undo")
@@ -917,9 +868,9 @@ class UntrustedContentTest {
         use("route_change", "action" to "add_stop", "stop" to "the old mill", "avoid" to "tolls")
         use("route_change", "action" to "end")
         use("map_app", "app" to "Maps")
-        r.savedPlaces.recent += SavedPlace("$MARK cafe", address = "$MARK street 1")
+        r.savedPlaces.kept += SavedPlace("$MARK cafe", address = "$MARK street 1")
         use("place_keep", "action" to "save", "name" to "cabin", "place" to "5 Old Road")
-        use("saved_places", "which" to "recent")
+        use("saved_places")
         use("place_keep", "action" to "forget", "name" to "cafe")
         use("place_keep", "action" to "forget", "name" to "cabin")
         r.here.here = Here.At(40.0, -83.0, 10.0, 0)
@@ -967,7 +918,7 @@ class UntrustedContentTest {
         assertEquals(
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
-                "places_search" to places + PrivateData.LOCATION, "place_hours" to places, "places_compare" to places, "navigate" to places, "automation_list" to places,
+                "places_search" to places + PrivateData.LOCATION, "place_hours" to places, "navigate" to places, "automation_list" to places,
                 "calendar_read" to setOf(PrivateData.CALENDAR), "calendar_change" to setOf(PrivateData.CALENDAR),
                 "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
                 "timer" to written, "reminder" to written, "list" to written,

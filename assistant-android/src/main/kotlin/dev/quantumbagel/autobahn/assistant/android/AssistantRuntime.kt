@@ -225,7 +225,7 @@ class AssistantDeps(
     val unreadable: Set<SignalId> = emptySet(),
     /** Asks Android for permissions where the person is now; null in the car, and while no phone Activity is in front. */
     val permissions: () -> PermissionRequester? = { null },
-    /** The phone's volume, Do Not Disturb, flashlight and brightness; null leaves their tool out. */
+    /** The phone's volume; null leaves its tool out. */
     val phoneControls: PhoneControlsPort? = null,
     /** The host's own settings, alerts, connection and pages. */
     val autobahn: AutobahnPort? = null,

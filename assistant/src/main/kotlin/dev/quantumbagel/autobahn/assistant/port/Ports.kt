@@ -285,14 +285,11 @@ enum class PlaceChange {
 }
 
 /**
- * The places the person keeps on this phone, those they went to last, and going to one as their own tap on it does. Nothing that was
- * kept is replaced or removed here without being named: whoever calls has asked the person about exactly that.
+ * The places the person keeps on this phone, and going to one as their own tap on it does. None is replaced or removed here without
+ * being named: whoever calls has asked the person about exactly that.
  */
 interface SavedPlacesPort {
     suspend fun list(): List<SavedPlace>
-
-    /** Where they went last without keeping it, the latest first. */
-    suspend fun recent(): List<SavedPlace> = emptyList()
 
     /** Goes to the place called [name], in place of a running route: whoever calls asks first, or says so. */
     suspend fun go(name: String, avoid: Set<Avoid> = emptySet()): NavigationResponse
@@ -306,9 +303,6 @@ interface SavedPlacesPort {
     suspend fun rename(place: SavedPlace, name: String): PlaceChange = PlaceChange.NOT_STORED
 
     suspend fun forget(place: SavedPlace): PlaceChange = PlaceChange.NOT_STORED
-
-    /** Forgets where they went, and keeps what they kept. */
-    suspend fun clearRecent(): PlaceChange = PlaceChange.NOT_STORED
 }
 
 data class NavDestination(

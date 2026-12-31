@@ -3,23 +3,6 @@ package dev.quantumbagel.autobahn.assistant.day
 
 import java.time.LocalDateTime
 
-/** What the phone's own clock app came to when it was asked for an alarm. */
-sealed interface ClockAnswer {
-    /** The phone's next alarm is now the one that was asked for. */
-    data object Set : ClockAnswer
-
-    /** It was handed over, and nothing says whether it was set. */
-    data object HandedOver : ClockAnswer
-
-    /** Nothing was set. [reason] is a sentence. */
-    data class No(val reason: String) : ClockAnswer
-}
-
-/** The phone's own clock app, which people trust to wake them. It takes a time of day, for the next one that comes or for days of the week. */
-fun interface ClockApp {
-    suspend fun alarm(hour: Int, minute: Int, days: List<Int>): ClockAnswer
-}
-
 /** What a phone adds to the timers, reminders and lists. */
 interface DayDevice {
     val hour24: Boolean get() = false
@@ -45,13 +28,7 @@ interface DayDevice {
 }
 
 /** The timers, reminders and lists there are, for whoever sets, tells or shows them. */
-class Day(
-    val book: DayBook,
-    val lists: ListBook,
-    val now: () -> Moment,
-    val device: DayDevice = DayDevice.NONE,
-    val clockApp: ClockApp? = null,
-) {
+class Day(val book: DayBook, val lists: ListBook, val now: () -> Moment, val device: DayDevice = DayDevice.NONE) {
     fun clock(at: LocalDateTime): String = DayWords.clock(at, device.hour24)
 
     /** "at 5:00 PM", "tomorrow at 7:30 AM". */

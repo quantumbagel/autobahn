@@ -20,8 +20,6 @@ internal object LocalPhrases {
 
     private const val SOUND = "(?:it|that|the (?:volume|music|sound))"
     private const val A_BIT = "(?:make it |a bit |a little |a lot |much )*"
-    private const val LIGHT = "(?:the |my )?(?:flashlight|flash light|torch)"
-    private const val DND = "do not disturb(?: mode)?"
     private const val DAY = "(today|tonight|tomorrow|(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|this week|this weekend)"
     private const val MEETING = "(?:meeting|appointment|event)"
 
@@ -31,8 +29,6 @@ internal object LocalPhrases {
         phone("mute(?: (?:it|the (?:sound|music|volume|phone)))?", "volume") { "mute" },
         phone("unmute(?: (?:it|the (?:sound|music|volume|phone)))?", "volume") { "unmute" },
         phone("(?:(?:set|turn|put) )?(?:the )?volume (?:to |at )?(\\d{1,3}|half)(?: percent)?", "volume") { it.first() },
-        phone("turn (on|off) $LIGHT|turn $LIGHT (on|off)|$LIGHT (on|off)", "flashlight") { it.first() },
-        phone("turn (on|off) $DND|turn $DND (on|off)|$DND(?: (on|off))?", "do_not_disturb") { it.firstOrNull() ?: "on" },
         phrase("(?:(?:turn on|switch to|use|change to|go to) )?(?:the )?(dark|night|light|day) (?:mode|theme)", "autobahn") {
             arrayOf("action" to "set", "setting" to "theme", "value" to it.first())
         },

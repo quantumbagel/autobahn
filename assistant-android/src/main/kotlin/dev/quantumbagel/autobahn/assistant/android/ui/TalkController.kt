@@ -198,7 +198,7 @@ class TalkController(
 
             TalkIntent.Stop, TalkIntent.Close, TalkIntent.Rest -> {
                 confirmations.decline()
-                if (intent == TalkIntent.Rest) session.rest() else session.stop()
+                session.stop()
                 mutable.update { TalkReducer.stopped(it) }
                 refreshRun()
             }

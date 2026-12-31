@@ -16,12 +16,9 @@ import dev.quantumbagel.autobahn.assistant.port.PlacesResponse
 import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
-import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
-import dev.quantumbagel.autobahn.assistant.select.ResultSet
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
-import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
@@ -416,7 +413,7 @@ class PlacesSearchTool(
 class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : Tool {
     override val name = "place_hours"
     override val group = ToolGroup.PLACES
-    override val sayings = Sayings(Topic.ROUTES, "When does it close?")
+    override val sayings = Sayings(Topic.ROUTES, "When does it close?", "Which one closes last?")
     override val plain = PlainWords("The opening hours were looked up.", "looking up opening hours")
     override val outsideText = OutsideText.PAGE
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
@@ -452,103 +449,6 @@ class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : T
                 "hours" to PlaceHours.toJson(hours).getValue(name), "searched_at_ms" to JsonPrimitive(target.set.atMs)),
             sources = listOfNotNull((item.fields["source"] as? JsonPrimitive)?.let { SourceLink(it.content) }),
         )
-    }
-}
-
-/** Compares the places of a result set by their structured hours on one day, in code. */
-class PlacesCompareTool(private val port: PlacesPort, private val today: Today) : Tool {
-    override val name = "places_compare"
-    override val group = ToolGroup.PLACES
-    override val sayings = Sayings(Topic.ROUTES, "Which one closes last?")
-    override val plain = PlainWords("The places were compared.", "comparing the places")
-    override val outsideText = OutsideText.PAGE
-    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
-    override val description =
-        "Tell which of the found places closes latest or opens earliest. That one is then \"that one\"."
-    override val params = listOf(
-        Param("by", ParamType.STRING, "What to compare.", allowed = listOf("closes_latest", "opens_earliest")),
-        Param(
-            "day",
-            ParamType.STRING,
-            "Default: the search day, otherwise today.",
-            required = false,
-            allowed = PlaceHours.DAY_WORDS
-        ),
-        Param("result_id", ParamType.STRING, "Which results, default the current ones.", required = false),
-    )
-    override val capability = ToolCapability.PLACES
-    override val sensitivity = Sensitivity.READ
-    override val ownFields =
-        setOf("day", "by", "compared_result_id", "ranking", "hours_unknown_ids", "closed_ids", "winner_id")
-    override val ownMessages = true
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        val requested = args.string("result_id")
-        val set: ResultSet = ctx.selection.activeSet
-            ?.takeIf { s -> (requested == null || requested == s.resultId) && s.items.any { it.kind == "place" } }
-            ?: return ctx.result(this, ResultStatus.REJECTED, "There are no places to compare yet.")
-        val places = set.items.filter { it.kind == "place" }
-        val day = PlaceHours.parseDay(args.string("day"), today)
-            ?: places.firstNotNullOfOrNull { (it.fields["day"] as? JsonPrimitive)?.content }
-                ?.let { PlaceHours.parseDay(it, today) }
-            ?: today.weekday()
-        val latest = args.string("by") != "opens_earliest"
-        val known = ArrayList<Pair<ResultItem, Int>>()
-        val unknown = ArrayList<ResultItem>()
-        val closed = ArrayList<ResultItem>()
-        for (p in places) {
-            when (val h = PlaceHours.fromJson(p.fields["hours"])?.on(day)) {
-                null -> unknown += p
-                DayHours.Closed -> closed += p
-                is DayHours.Open -> known += p to if (latest) h.closesMin else h.opensMin
-            }
-        }
-        val ranked = if (latest) known.sortedByDescending { it.second } else known.sortedBy { it.second }
-        val best = ranked.firstOrNull()?.second
-        val winners = ranked.filter { it.second == best }
-        val winner = winners.singleOrNull()?.first
-        val facts = linkedMapOf<String, JsonElement>(
-            "day" to JsonPrimitive(day.name.lowercase()),
-            "by" to JsonPrimitive(if (latest) "closes_latest" else "opens_earliest"),
-            "compared_result_id" to JsonPrimitive(set.resultId),
-            "ranking" to JsonArray(ranked.map {
-                obj(
-                    "id" to it.first.id,
-                    if (latest) "closes_at" to PlaceHours.clock(it.second) else "opens_at" to PlaceHours.clock(it.second)
-                )
-            }),
-            "hours_unknown_ids" to JsonArray(unknown.map { JsonPrimitive(it.id) }),
-            "closed_ids" to JsonArray(closed.map { JsonPrimitive(it.id) }),
-        )
-        winner?.takeIf { unknown.isEmpty() }?.let { facts["winner_id"] = JsonPrimitive(it.id) }
-        val message = when {
-            unknown.isNotEmpty() -> "I can’t verify a winner. Hours are unknown for ${unknown.size}."
-            closed.size == places.size -> "All the listed places are closed on ${dayWord(day.name.lowercase())}."
-            winner != null -> "${winner.id} ${if (latest) "closes latest" else "opens earliest"} on ${dayWord(day.name.lowercase())}, at ${
-                PlaceHours.clock(
-                    best!!
-                )
-            }."
-
-            winners.size > 1 -> "${winners.size} places tie at ${PlaceHours.clock(best!!)}."
-            else -> "No place has known hours on ${dayWord(day.name.lowercase())}."
-        }
-        return ctx.result(
-            this, if (winner != null || winners.size > 1) ResultStatus.OK else ResultStatus.EMPTY, message,
-            verified = unknown.isEmpty(),
-            unverifiedReason = if (unknown.isEmpty()) null else "Hours are unknown for some places, so they could not be compared.",
-            facts = facts, select = winner?.id?.takeIf { unknown.isEmpty() },
-            card = winner?.takeIf { unknown.isEmpty() }?.let {
-                val what = "${if (latest) "Closes" else "Opens"} on ${dayWord(day.name.lowercase())}"
-                Card(ReferenceResolver.label(it), Card.Facts(listOf(Fact(PlaceHours.clock(best!!), what))))
-            },
-        )
-    }
-
-    /** The message has the winner's id for the model. A person reads its name. */
-    override fun told(result: ToolResult): String {
-        val id = (result.facts["winner_id"] as? JsonPrimitive)?.content ?: return result.message
-        return result.card?.let { result.message.replaceFirst(id, it.title) } ?: result.message
     }
 }
 

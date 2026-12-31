@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
-import dev.quantumbagel.autobahn.assistant.day.ClockAnswer
 import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.day.DayBook
 import dev.quantumbagel.autobahn.assistant.day.DayEvent
@@ -25,7 +24,6 @@ import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
-import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
@@ -51,7 +49,7 @@ import java.time.OffsetDateTime
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
-/** What the tools for timers, reminders, alarms and lists have in common: they change only what is Autobahn's own, and can take it back. */
+/** What the tools for timers, reminders and lists have in common: they change only what is Autobahn's own, and can take it back. */
 abstract class DayTool(protected val day: Day) : Tool, TakesBack {
     override val sensitivity = Sensitivity.CHANGE
     override val ownMessages = true
@@ -304,26 +302,31 @@ internal inline fun saved(change: () -> Boolean): Boolean = try {
     false
 }
 
-/** Reminders by time or by what the car does. One is no automation: it needs no approval and does nothing except remind. */
+/**
+ * Reminders by time or by what the car does. One is no automation: it needs no approval and does nothing except remind. An alarm is one
+ * that rings.
+ */
 class ReminderTool(day: Day) : DayTool(day) {
     private val book: DayBook = day.book
     override val name = REMINDER
     override val group = ToolGroup.TIME
-    override val sayings = Sayings(Topic.TIME, "Remind me at five to call Sam", "Remind me to buy milk when I park")
+    override val sayings = Sayings(Topic.TIME, "Remind me at five to call Sam", "Remind me to buy milk when I park", "Wake me at seven")
     override val plain = PlainWords("The reminder is taken care of.", "the reminder") { r ->
         when ((r.facts[DID] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             "added" -> "A reminder was set."
+            "alarm" -> "An alarm was set."
             "removed", "done" -> "The reminder was dealt with."
             "later" -> "The reminder comes again later."
             LOOKED -> "The reminders were read out."
             else -> null
         }
     }
-    override val description = "Remind the person of something once at a time, after a while, or when their car does something; or again and again. " +
+    override val description = "Remind the person of something once at a time, after a while, or when their car does something; or again and again. Also wakes them. " +
             "Use it, not an automation, whenever they ask to be reminded. \"done\" and \"later\" answer the reminder that was told last."
     override val params = listOf(
         Param("action", ParamType.STRING, "What to do.", allowed = listOf("add", "list", "done", "later", "remove")),
         Param("text", ParamType.STRING, "For add: what of, in a few words, such as Call Sam.", required = false),
+        Param("alarm", ParamType.BOOLEAN, "For add: true to wake them, or if they ask for an alarm. Needs no text. \"Wake me at seven\" is 07:00, in the morning.", required = false),
         Param("at", ParamType.STRING, "For add and later: the local date and time, such as 2026-05-09T17:00, or just 17:00 for the next one that comes.", required = false),
         Param("in_seconds", ParamType.INTEGER, "For add and later, instead of at: after how long.", required = false),
         Param("days", ParamType.STRING, "For add with at: repeats at that time. every_day, weekdays, weekends, or days such as mon,wed.", required = false),
@@ -338,10 +341,16 @@ class ReminderTool(day: Day) : DayTool(day) {
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = trying(ctx) {
         when (args.string("action")) {
             "add" -> {
-                val text = args.string("text") ?: return ctx.result(this, ResultStatus.REJECTED, "Say what to remind you of.")
-                val due = due(args) ?: return ctx.result(this, ResultStatus.REJECTED, WHEN)
-                val (r, undo) = book.remind(text, due, ctx.own(text))
+                val rings = args.bool("alarm") == true
+                val given = args.string("text")
+                val text = given ?: if (rings) ALARM else return ctx.result(this, ResultStatus.REJECTED, "Say what to remind you of.")
+                val due = due(args, rings) ?: return ctx.result(this, ResultStatus.REJECTED, WHEN)
+                val (r, undo) = book.remind(text, due, given == null || ctx.own(text), rings)
                 day.device.waits()
+                if (rings) return ctx.result(
+                    this, ResultStatus.OK, withTrouble("I'll ring on your phone ${day.whenOf(r)}, for up to 10 minutes."), items = listOf(item(r)),
+                    facts = did("alarm"), card = day.remindersCard(REMINDER_ID + r.id), textFrom = from(r.said),
+                ).copy(undo = undo)
                 val car = if (r.due is Due.On && !day.device.inCar) " Your car has to be connected for that." else ""
                 ctx.result(
                     this, ResultStatus.OK, withTrouble("I'll remind you ${day.whenOf(r)}: ${ended(r.text)}$car"), items = listOf(item(r)),
@@ -395,7 +404,8 @@ class ReminderTool(day: Day) : DayTool(day) {
         mapOf("text" to JsonPrimitive(r.text), "when" to JsonPrimitive(state(r)), "state" to JsonPrimitive(if (r.toldAtMs != null && r.once && r.again == null) "told" else "waiting")),
     )
 
-    private fun due(args: ToolArgs): Due? {
+    /** [waking]: "at seven" is in the morning. */
+    private fun due(args: ToolArgs, waking: Boolean): Due? {
         val now = day.now()
         val event = args.string("event")
         val at = args.string("at")
@@ -405,10 +415,10 @@ class ReminderTool(day: Day) : DayTool(day) {
             args.long("in_seconds") != null -> end(args)?.let(Due::In)
             at == null -> null
             days != null -> {
-                val time = (time(at) ?: moment(at)?.toLocalTime()) ?: return null
+                val time = (time(at) ?: moment(at, waking)?.toLocalTime()) ?: return null
                 Due.Every(time.hour * 60 + time.minute, weekdays(days) ?: return null, now.local.toString())
             }
-            else -> moment(at)?.let { Due.At(it.toString()) }
+            else -> moment(at, waking)?.let { Due.At(it.toString()) }
         }
     }
 
@@ -428,7 +438,7 @@ class ReminderTool(day: Day) : DayTool(day) {
         }
         val k = said?.let(ListBook::key)
         val fits = if (k == null) emptyList() else all.filter { ID + it.id == said }.ifEmpty { all.filter { ListBook.key(it.text) == k } }
-            .ifEmpty { all.filter { " $k " in " ${ListBook.key(it.text)} " } }
+            .ifEmpty { all.filter { " $k " in " ${ListBook.key(it.text)} " } }.ifEmpty { all.filter { it.rings && ALARM.lowercase() in k } }
         fits.singleOrNull()?.let { return it to null }
         if (all.isEmpty()) return null to ctx.result(this, ResultStatus.EMPTY, "You have no reminders.")
         return null to ctx.result(
@@ -444,71 +454,11 @@ class ReminderTool(day: Day) : DayTool(day) {
     private companion object {
         const val WHEN = "Say when, such as \"at five\", \"in ten minutes\" or \"when I park\"."
         const val LATER_MS = 10 * 60_000L
+
+        /** What an alarm is for, where nobody said. */
+        const val ALARM = "Alarm"
         const val MOST_SAID = 5
         const val ID = REMINDER_ID
         const val YEARS_S = 400 * 86_400L
-    }
-}
-
-/** An alarm to wake somebody belongs into the phone's own clock app. Where that can't be reached, Autobahn says so and offers to ring itself. */
-class WakeTool(day: Day) : DayTool(day) {
-    override val name = "wake_alarm"
-    override val group = ToolGroup.TIME
-    override val sayings = Sayings(Topic.TIME, "Wake me at seven")
-    override val plain = PlainWords("The alarm was asked for.", "the alarm")
-    override val description = "An alarm to wake the person up, set in the phone's own clock app. \"Wake me at seven\" is seven in the morning, whatever time it is now."
-    override val params = listOf(
-        Param("at", ParamType.STRING, "The time, such as 07:00."),
-        Param("days", ParamType.STRING, "To repeat it: every_day, weekdays, weekends, or days such as mon,wed.", required = false),
-        Param("here", ParamType.BOOLEAN, "Only if the person agreed to it: Autobahn rings by itself instead of the clock app.", required = false),
-    )
-    override val capability = ToolCapability("alarms")
-    override val ownFields = setOf(DID, "when")
-
-    /** A time and a day, and nothing that anybody wrote. */
-    override val holds = emptySet<PrivateData>()
-    override val repeatable = false
-
-    override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult = trying(ctx) {
-        val at = moment(args.string("at")!!, waking = true) ?: return ctx.result(this, ResultStatus.REJECTED, "Say a time, such as seven in the morning.")
-        val days = args.string("days")?.let { weekdays(it) ?: return ctx.result(this, ResultStatus.REJECTED, "Say the days, such as weekdays or Monday.") }
-        val now = day.now()
-        if (!at.isAfter(now.local)) throw DayRefusal("That time has already passed.")
-        val words = if (days == null) day.at(now.wall(at)) else "${DayWords.days(days)} at ${day.clock(at)}"
-        val said = did("asked", "when" to JsonPrimitive(words))
-        if (args.bool("here") == true) {
-            val due = if (days == null) Due.At(at.toString()) else Due.Every(at.hour * 60 + at.minute, days, now.local.toString())
-            val (_, undo) = day.book.remind(WAKE_UP, due, rings = true)
-            day.device.waits()
-            return ctx.result(this, ResultStatus.OK, withTrouble("I'll ring on this phone $words, for up to 10 minutes."), facts = did("added", "when" to JsonPrimitive(words))).copy(undo = undo)
-        }
-        if (days == null && at.isAfter(now.local.plusDays(1))) {
-            return instead(ctx, args, "Your clock app only takes a time within a day, or days of the week.", ResultStatus.UNSUPPORTED)
-        }
-        when (val answer = day.clockApp?.alarm(at.hour, at.minute, days.orEmpty().ifEmpty { if (days == null) emptyList() else (1..7).toList() })) {
-            ClockAnswer.Set -> ctx.result(this, ResultStatus.OK, "Your phone's clock will wake you $words.", facts = said)
-            ClockAnswer.HandedOver -> ctx.result(
-                this, ResultStatus.OK, "I asked your phone's clock to wake you $words. I can't see whether it did, so please check there.", verified = false,
-                unverifiedReason = "The clock app doesn't say what it set.", facts = said,
-            )
-            is ClockAnswer.No -> instead(ctx, args, answer.reason, ResultStatus.UNAVAILABLE)
-            null -> instead(ctx, args, "I can't reach a clock app on this phone.", ResultStatus.UNAVAILABLE)
-        }
-    }
-
-    private fun instead(ctx: ToolContext, args: ToolArgs, why: String, status: ResultStatus) = ctx.result(
-        this, status, "No alarm was set. $why I can ring on this phone myself instead, for up to 10 minutes.",
-        card = Card(
-            "Alarm", Card.Facts(listOf(Fact("Not set"))),
-            action = CardAction("Ring here", name, obj("at" to args.string("at"), "days" to args.string("days"), "here" to true).let { o -> kotlinx.serialization.json.JsonObject(o.filterValues { it !is kotlinx.serialization.json.JsonNull }) }),
-            about = "wake",
-        ),
-    )
-
-    override suspend fun takeBack(token: String): TakenBack =
-        if (saved { day.book.takeBackReminders(token) }) TakenBack(true, "I won't ring.") else TakenBack(false, "The alarm stays as it is.")
-
-    companion object {
-        const val WAKE_UP: String = "Time to get up"
     }
 }

@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.assistant.scenario
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import kotlinx.coroutines.test.TestScope
-import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.examples.ReadOutTool
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -330,16 +329,6 @@ class RecoveryTest {
         settle(500)
         pressed.session.talk()
         assertEquals(MicState.REQUESTING, pressed.session.mic!!.state.value)
-
-        // A question of a scheduled call isn't the turn's, though somebody is talking to Autobahn.
-        val other = rig(provider = ScriptedProvider(listOf(step(Move.Hang))), confirmations = ScriptedConfirmations().apply { hold = true }, extraTools = listOf(SendNoteTool()))
-        other.hears("find a charger")
-        val scheduled = async { other.session.runScheduled("send_note", obj("to" to "Sam", "text" to "hi")) }
-        settle(100)
-        assertEquals(1, other.session.pendingConfirmations)
-        assertTrue(other.audio.spoken.isEmpty())
-        other.session.stop()
-        scheduled.await()
     }
 
     @Test

@@ -42,7 +42,7 @@ are grouped by benchmark, corpus, provider and timeline.
 
 ## One call, in order
 
-`ToolRunner` takes every call through these steps, whoever wants it (`Asker`): a turn, a command the phone understood, or something scheduled (`runScheduled`, which nothing uses yet).
+`ToolRunner` takes every call through these steps, whoever wants it (`Asker`): a turn, or a command the phone understood.
 
 1. **Parse.** An unknown tool or malformed JSON returns `ERROR` and nothing runs.
 2. **Resolve** reference arguments (`RefKind`) in code. An ambiguous or stale one returns `NEEDS_CLARIFICATION`, and the turn ends with a question. Spoken, it names up to three of the choices.
@@ -117,7 +117,7 @@ from Android is a port of its own, which the app implements.
   that names something from outside with `outsideWords = true`. `UntrustedContentTest` fails until a new built-in tool is used in it.
 - **Say what people say for it** (`Tool.sayings`, `Topic`): whole sentences that work. The page **What can I say?**, Talk's examples (`Tool.suggestion`) and the answer to "What can you do?" are made from these (`WhatToSay`). A built-in tool without them fails a test.
 - **Name a group:** `override val group = ToolGroup.AUTOMATIONS`, or `ToolGroup("trips", "what a trip costs")`. It counts only with [more than 50 tools](#which-tools-a-request-declares).
-- **Keep the description short:** what it does and when to use it, and nothing that the parameters, the results or the instructions say as well. Every request carries it.
+- **Keep the description short:** what it does and when to use it, and nothing that the parameters, the results or the instructions say as well. Every request carries it. One that is there is tuned to live tasks. Shorter ones, and even leaving out `additionalProperties` and an empty `required`, made models take the wrong tool in tasks that had nothing to do with it, so repeat those tasks ten to twenty times before and after.
 
 The defaults suit a new tool. Say these when they don't:
 
@@ -194,7 +194,7 @@ gate without the model. Set `source` and `asOfMs` for what Autobahn didn't find 
 - **A route never loses its end.** A map app takes a stop only as part of a whole new route, so `route_change` needs the destination, or asks. `RouteEnd.Told` is told as "it still shows one". `RoutesBefore` gives the route from before back.
 - **`HerePort` is asked only when a request needs a position,** and `NotHere` says why there is none.
 - **A saved address is no preference** (`Addresses`): preferences go out with every request.
-- **Unknown hours** are said to be unknown, and don't win a comparison.
+- **Unknown hours** are said to be unknown. Which place closes last, a model tells from the hours it was given.
 - **`weather` makes its answer in code** (`WeatherWords`), and tells a severe warning whatever was asked. Where it can't get any, it still says how cold it is if the car measures that.
 
 ### Messages, calls and contacts
@@ -211,7 +211,7 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 
 - **A change is on the disk before it counts,** and a file that can't be read is moved aside (`KeptFile`). What *ends* something counts even if it can't be saved.
 - **A timer is a length, "at five" a time of the calendar** (`Deadline`, `Due`), so changing the clock or the time zone moves only the second.
-- **"Wake me at seven" is in the morning** (`SpokenTime.moment` with `waking`). For everything else the next seven o'clock counts.
+- **"Wake me at seven" is in the morning** (`SpokenTime.moment` with `waking`), and a reminder that rings (`alarm`). For everything else the next seven o'clock counts.
 - **`Day.timersCard` and `Day.remindersCard`** have all of them, so that a surface can put a new one in the place of an old one.
 - **An entry remembers whether the user said it.** If not, reading it back counts as a stranger's text.
 
@@ -276,7 +276,7 @@ After a question of the assistant's own that was heard to its end, `Microphone` 
 
 - **All of these have to hold:** every sentence was heard, the sound is over (in the car, once the car has played it), and `captureAllowed`.
 - **It ends** after 8 s without a word, or with "never mind" (`SpokenAnswer.leaves`). A waiting question stays on the screen.
-- **Not for** a question that stands in what a tool found ("Sam: Where are you?"), or one of a scheduled call.
+- **Not for** a question that stands in what a tool found ("Sam: Where are you?").
 
 `SpokenAnswer` matches the whole utterance as yes, no or neither, in code. It never becomes a message to the model.
 
@@ -284,8 +284,7 @@ After a question of the assistant's own that was heard to its end, `Microphone` 
 
 | Event (session call) | Capture | Active work (provider, tools, spoken reply) | History | Transient context (selection, clarification, confirmation, app run) |
 | --- | --- | --- | --- | --- |
-| **Stop** (`stop`; the app's Close and Back are Stop, unless a question waits: `leaveQuestion`) | released | cancelled at once; a queued turn never starts | kept | selection and clarification kept; confirmation dismissed; run ended |
-| **Talk closes by itself** (`rest`) | released | nothing runs; if something does after all, as Stop | kept | as Stop, but what runs outside a turn (`runScheduled`) goes on |
+| **Stop** (`stop`; the app's Close and Back, and Talk that closes by itself, are Stop, unless a question waits: `leaveQuestion`) | released | cancelled at once; a queued turn never starts | kept | selection and clarification kept; confirmation dismissed; run ended |
 | **End** (`end`) | released | as Stop | cleared | cleared |
 | **Disconnect** (`onDisconnect`) | released | as Stop | kept | kept; confirmation dismissed; run ended |
 | **Reconnect** (`onReconnect`) | stays closed until a new Talk | nothing restarts | kept | kept |

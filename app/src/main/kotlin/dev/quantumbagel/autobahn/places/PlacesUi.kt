@@ -17,7 +17,7 @@ internal fun pinName(pin: PlacePin): Int = if (pin == PlacePin.HOME) R.string.pl
 
 /** [place] as Home or Work: called that, with what it was called as the address where it had none. */
 internal fun pinned(place: Place, pin: PlacePin, name: String): Place =
-    place.copy(label = name, saved = true, pin = pin, address = place.address ?: place.label.takeIf { !place.hasPosition })
+    place.copy(label = name, pin = pin, address = place.address ?: place.label.takeIf { !place.hasPosition })
 
 /** Keeps a place through a rotation. An empty text stands for none. */
 internal val PlaceSaver = Saver<Place?, String>(

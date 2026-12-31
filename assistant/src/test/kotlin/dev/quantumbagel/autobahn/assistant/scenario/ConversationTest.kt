@@ -77,19 +77,20 @@ class ConversationTest {
         call("places_search", "query" to "botanical gardens", "near" to city, "open_on" to day, "limit" to 2),
     )
 
+    private val hoursOfTheSecond = call("place_hours", "place" to "the second one")
     private val goToThatOne = step(call("navigate", "destination" to "that one"))
 
     private fun wentTo(r: AssistantRig): String? = r.navigation.requests.single().first.placeId
 
     @Test
-    fun directAnswerThenWeekdayFilteredPlacesThenWhichClosesLaterThenTheWayToThatOne() = runTest {
+    fun directAnswerThenWeekdayFilteredPlacesThenTheHoursOfTheSecondThenTheWayToThatOne() = runTest {
         val provider = ScriptedProvider(
             listOf(
                 say("Shorter days stop chlorophyll, and red pigments called anthocyanins show through."),
                 search("Columbus, Ohio", "saturday"),
                 ScriptedProvider.react { v -> listOf(Move.Say("I found ${(v.lastOutput("places_search")!!["items"] as JsonArray).size} gardens open on Saturday.")) },
-                step(call("places_compare", "by" to "closes_latest")),
-                say("That one closes later."),
+                step(hoursOfTheSecond),
+                say("It closes at eight."),
                 step(call("window_place", "app" to "that one", "beside" to "my trip")),
                 say("A place has no window."),
                 goToThatOne,
@@ -119,9 +120,8 @@ class ConversationTest {
         assertEquals(listOf("17:00", "20:00"), search.items.map { (it.fields["closes_at"] as JsonPrimitive).content })
         assertEquals(search.resultId, r.session.selection.activeSet?.resultId)
 
-        val later = r.session.submit(UserInput.Speech("Which closes later?"))
-        val compare = later.exec("places_compare").result
-        assertEquals(JsonPrimitive("place:cmh-orchid"), compare.facts["winner_id"])
+        val hours = r.session.submit(UserInput.Speech("When does the second one close?")).exec("place_hours").result
+        assertEquals(JsonPrimitive("place:cmh-orchid"), hours.facts["place_id"])
         assertEquals(Selection.Item(search.resultId, "place:cmh-orchid"), r.session.selection.selected)
 
         val before = r.editor.live
@@ -141,14 +141,14 @@ class ConversationTest {
         val provider = ScriptedProvider(
             listOf(
                 search("Columbus, OH", "saturday"), say("Two gardens."),
-                step(call("places_compare", "by" to "closes_latest")), say("Orchid Terrace closes later."),
+                step(hoursOfTheSecond), say("At eight."),
                 goToThatOne, say("Done."),
             ),
         )
         val r = conversationRig(provider)
         val search = r.session.submit(UserInput.Typed("botanical gardens in Columbus open Saturday"))
             .exec("places_search").result
-        r.session.submit(UserInput.Typed("which closes later"))
+        r.session.submit(UserInput.Typed("when does the second one close"))
         assertEquals("place:cmh-orchid", (r.session.selection.selected as Selection.Item).itemId)
 
         // The person taps the other garden in the list: the same selection API the voice path uses.
@@ -160,6 +160,9 @@ class ConversationTest {
 
         r.session.submit(UserInput.Speech("Take me to that one"))
         assertEquals("place:cmh-riverbend", wentTo(r))
+        val told = provider.requests.map { "mean that one" in it.system }
+        assertEquals("told what \"that one\" can mean only while there are several and none is chosen", listOf(false, false, true, false, false, false), told)
+        assertEquals(told, provider.requests.map { "selected" !in it.context })
     }
 
     @Test
@@ -167,7 +170,7 @@ class ConversationTest {
         val provider = ScriptedProvider(
             listOf(
                 search("Dayton", "sunday"), say("Two gardens are open Sunday."),
-                step(call("places_compare", "by" to "closes_latest")), say("Cedar Lantern closes later."),
+                step(hoursOfTheSecond), say("At half past six."),
                 step(call("navigate", "destination" to "the other one")), say("On the way."),
             ),
         )
@@ -178,8 +181,8 @@ class ConversationTest {
         assertEquals(JsonArray(listOf(JsonPrimitive("place:day-millrace"))), search.facts["excluded_closed_ids"])
         assertEquals(JsonArray(listOf(JsonPrimitive("place:day-fernway"))), search.facts["hours_unknown_ids"])
 
-        val later = r.session.submit(UserInput.Speech("Which one closes later?"))
-        assertEquals(JsonPrimitive("place:day-cedar"), later.exec("places_compare").result.facts["winner_id"])
+        val hours = r.session.submit(UserInput.Speech("When does the second one close?"))
+        assertEquals(JsonPrimitive("place:day-cedar"), hours.exec("place_hours").result.facts["place_id"])
 
         r.session.submit(UserInput.Speech("Take me to the other one"))
         assertEquals("place:day-wren", wentTo(r))
@@ -207,8 +210,8 @@ class ConversationTest {
             listOf(
                 search("Columbus", "saturday"),
                 say("Two."),
-                step(call("places_compare", "by" to "closes_latest")),
-                say("Orchid."),
+                step(hoursOfTheSecond),
+                say("At eight."),
                 step(call("places_search", "query" to "park", "near" to "Cleveland", "open_on" to "saturday")),
                 say("Parks."),
                 goToThatOne,
@@ -216,7 +219,7 @@ class ConversationTest {
         )
         val r = conversationRig(provider)
         r.session.submit(UserInput.Typed("gardens in Columbus open saturday"))
-        r.session.submit(UserInput.Typed("which closes later"))
+        r.session.submit(UserInput.Typed("when does the second one close"))
         r.session.submit(UserInput.Typed("and parks in Cleveland?"))
 
         val out = r.session.submit(UserInput.Typed("take me to that one"))
@@ -228,21 +231,13 @@ class ConversationTest {
     }
 
     @Test
-    fun unknownHoursAndMissingResultIdsNeverSelectAWinner() = runTest {
+    fun unknownHoursAreSaidToBeUnknown() = runTest {
         val provider = ScriptedProvider(listOf(
             step(call("places_search", "query" to "botanical gardens", "near" to "Columbus")), say("Found."),
-            step(call("places_compare", "by" to "closes_latest", "result_id" to "missing")), say("No list."),
-            step(call("places_compare", "by" to "closes_latest", "day" to "saturday")), say("Not sure."),
             step(call("place_hours", "place" to "place:cmh-prairie", "day" to "saturday")), say("Unknown."),
         ))
         val r = conversationRig(provider)
         r.session.submit(UserInput.Typed("gardens in Columbus"))
-        val missing = r.session.submit(UserInput.Typed("compare an older list")).exec("places_compare").result
-        assertEquals(ResultStatus.REJECTED, missing.status)
-        val comparison = r.session.submit(UserInput.Typed("which closes latest Saturday?")).exec("places_compare").result
-        assertFalse(comparison.verified)
-        assertFalse(comparison.facts.containsKey("winner_id"))
-        assertEquals(null, r.session.selection.selected)
         val hours = r.session.submit(UserInput.Typed("Prairie Glass on Saturday?")).exec("place_hours").result
         assertFalse(hours.verified)
         assertEquals(ResultStatus.EMPTY, hours.status)

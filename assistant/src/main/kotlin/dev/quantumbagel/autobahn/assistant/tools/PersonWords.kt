@@ -345,7 +345,7 @@ object RouteIntent {
     fun stop(text: String): Boolean = STOP.containsMatchIn(plain(text))
 }
 
-/** Whether the person's own words ask to keep a place, or to forget where they went. */
+/** Whether the person's own words ask to keep a place. */
 object PlaceIntent {
     private val SAVE = words(
         "(save|store|keep|remember|add|set|change|update|correct) ([\\p{L}\\p{N}',.]+ ){0,12}?(as|to|place|places|address|home|work|location)",
@@ -354,14 +354,6 @@ object PlaceIntent {
         "enregistre[rz]?", "(maison|travail|adresse) est", "(j'habite|je travaille)", "guarda[r]?", "(casa|trabajo|dirección) (es|está)", "vivo en",
         "salva[re]?", "(casa|lavoro|indirizzo) è", "abito", "(casa|trabalho|endereço|morada) (é|fica)", "moro", "bewaar", "(thuis|werk|adres) is", "ik woon",
     )
-    private val FORGET_RECENT = words(
-        "(clear|delete|forget|remove|erase|wipe) ([\\p{L}']+ ){0,4}?(recents?|history|destinations|(last|latest) places)",
-        "(lösche?|vergiss) ([\\p{L}]+ ){0,4}?(letzten|verlauf)", "(efface|supprime|oublie)[rz]? ([\\p{L}]+ ){0,4}?(récents?|historique)",
-        "(borra|elimina|olvida)r? ([\\p{L}]+ ){0,4}?(recientes?|historial)", "(cancella|elimina|dimentica) ([\\p{L}]+ ){0,4}?(recenti|cronologia)",
-        "(apaga|limpa|esquece)r? ([\\p{L}]+ ){0,4}?(recentes?|histórico)", "(wis|verwijder|vergeet) ([\\p{L}]+ ){0,4}?(recente|geschiedenis)",
-    )
 
     fun save(text: String): Boolean = SAVE.containsMatchIn(plain(text))
-
-    fun forgetRecent(text: String): Boolean = FORGET_RECENT.containsMatchIn(plain(text))
 }

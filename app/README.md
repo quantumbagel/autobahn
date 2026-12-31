@@ -148,9 +148,8 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 
 ## The phone and Autobahn by voice (`talk/`)
 
-- **`PhoneControls`** changes the phone's media volume, Do Not Disturb, flashlight and brightness. Other apps' sound reaches a car over Bluetooth, not through Autobahn, so it follows
+- **`PhoneControls`** changes the phone's media volume. Other apps' sound reaches a car over Bluetooth, not through Autobahn, so it follows
   that volume and then the car's knob. What Autobahn says goes to the car as samples and follows only the knob. From the background Android 17 ignores a volume change silently, so it is read back.
-- **Brightness** is that of Autobahn's own window (`WindowBrightness`), which needs no permission. It ends when Autobahn leaves the screen or the phone's slider is moved.
 - **`OwnAutobahn`** sends each setting to the owner a tap goes to, and reads it there. `ConnectionWords` has what happened to a connection and what helps, without a technical word.
 - **Only calls** (`BannerSlot.onlyCalls`) lists messages without popping them up until the car is gone. Alarms and missed calls still come up.
 

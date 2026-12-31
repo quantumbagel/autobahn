@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.NotHere
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
-import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.RouteApp
 import dev.quantumbagel.autobahn.assistant.port.RouteEnd
@@ -451,8 +450,7 @@ class RouteChangeTool(
         val said = args.string(param)
         if (item != null && item.kind != SAVED_PLACE) return item.destination()?.let { Meant.One(it) }
         val wanted = item?.let(ReferenceResolver::label) ?: said ?: return null
-        val kept = places?.let { it.list() + it.recent() }.orEmpty()
-        val found = SavedPlaces.match(wanted, kept)
+        val found = SavedPlaces.match(wanted, places?.list().orEmpty())
         return when (found.size) {
             0 -> Meant.One(NavDestination(null, wanted, wanted, null, null))
             1 -> Meant.One(found.single().destination())

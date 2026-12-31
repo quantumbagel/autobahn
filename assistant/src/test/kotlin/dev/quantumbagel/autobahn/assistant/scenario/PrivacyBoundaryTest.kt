@@ -185,11 +185,11 @@ class PrivacyBoundaryTest {
         assertEquals("the card has them", 2, (found.exec("places_search").result.shown!!.shape as Card.Rows).rows.size)
 
         val gone = ask(
-            "Take me to the one that closes last",
-            step(call("places_compare", "by" to "closes_latest", "completes_request" to false)),
+            "How long is the second one open? Then take me there.",
+            step(call("place_hours", "place" to "the second one", "completes_request" to false)),
             step(call("navigate", "destination" to "that one", "completes_request" to true)),
         )
-        assertEquals("Orchid Terrace Gardens closes latest on Saturday, at 20:00. Navigation requested in Maps.", gone.reply)
+        assertEquals("Regular hours on Saturday: 10:00 to 20:00. Navigation requested in Maps.", gone.reply)
         assertEquals("place:cmh-orchid", r.navigation.requests.single().first.placeId)
         ask("And the first one, when does it open?", step(call("place_hours", "place" to "the first one", "completes_request" to true)))
 

@@ -116,6 +116,6 @@ class ToolGroupsTest {
         assertEquals("declared or not, a tool runs", TurnStatus.COMPLETED, run { ask("go on", "timers_3" to null); r.session.lastOutcome!!.status })
         assertTrue("and its group is what this is about", "timers_1" in provider.tools)
         provider.enqueue(step(call("places_search", "query" to "garden", "near" to "Columbus")))
-        assertTrue("found places can be compared at once", "places_compare" in ask("gardens in Columbus?"))
+        assertTrue("a found place's hours can be asked for at once", "place_hours" in ask("gardens in Columbus?"))
     }
 }

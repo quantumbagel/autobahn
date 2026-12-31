@@ -2,15 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What the assistant says about the phone, the car connection and messages. It is heard more often than read: short, and no technical words. -->
 <resources>
-    <!-- Settings, Setup -->
-    <string name="need_quiet">Do Not Disturb</string>
-    <string name="need_quiet_why">Lets you turn Do Not Disturb on and off by voice.</string>
-
     <string name="phone_volume_fixed">This device has no volume of its own. Use the volume of what it plays through.</string>
-    <string name="phone_quiet_not_allowed">Autobahn may not change Do Not Disturb yet. You can allow it later on your phone, in Settings, Setup.</string>
-    <string name="phone_no_flashlight">This phone has no flashlight that can be used now.</string>
-    <string name="phone_brightness_car">Your car decides how bright its display is. I can’t change that.</string>
-    <string name="phone_brightness_away">I can only change the brightness while Autobahn is on the phone’s screen.</string>
 
     <string name="own_messages_off">Autobahn doesn’t show messages now, because that’s off. You can turn it on later on your phone, in Settings, Apps.</string>
     <string name="own_messages_no_access">Android doesn’t let Autobahn see your notifications, so no messages come up. You can allow it later on your phone, in Settings, Apps.</string>

@@ -275,7 +275,7 @@ class AssistantRig(
     /** The phone's clocks are the rig's: they went on since it was started at 0. */
     val day: Day = Day(
         DayBook(KeptFile(Path.of("day/time.json"), DayState.serializer(), DayState(), dayFiles), ::moment, phoneDay),
-        ListBook(KeptFile(Path.of("day/lists.json"), ListSerializer(DayList.serializer()), emptyList(), dayFiles), now), ::moment, phoneDay, phoneDay,
+        ListBook(KeptFile(Path.of("day/lists.json"), ListSerializer(DayList.serializer()), emptyList(), dayFiles), now), ::moment, phoneDay,
     )
 
     private fun moment() = Moment(now() + phoneDay.clockOffMs, now(), phoneDay.boot, phoneDay.zone)

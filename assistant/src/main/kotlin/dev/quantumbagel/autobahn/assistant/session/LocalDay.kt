@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.assistant.day.SpokenTime
 import dev.quantumbagel.autobahn.assistant.day.SpokenWhen
 import dev.quantumbagel.autobahn.assistant.json.obj
 import java.time.DayOfWeek
-import java.time.temporal.ChronoUnit
 
 /**
  * Timers, reminders, alarms, lists and notes in plain English, understood without a model: nobody waits for a service to start a timer, and
@@ -36,7 +35,7 @@ internal object LocalDay {
 
     // ---- what rings or was just told
 
-    private val STOP = Regex("(?:ok |okay )?(?:stop|quiet|silence|enough|got it|shut up|be quiet|stop (?:it|that|ringing)|turn it off|dismiss(?: it)?)")
+    private val STOP = Regex("(?:ok |okay )?(?:stop|quiet|silence|enough|got it|shut up|be quiet|stop (?:it|that|ringing)|turn it off|dismiss(?: it)?|(?:stop|end|turn off|dismiss|silence) (?:the |my )?alarm)")
     private val DONE = Regex("(?:it's |that's |i'm |i am |all |mark it (?:as )?|mark that (?:as )?)?(?:done|finished)|i (?:did|have done|already did) (?:it|that)|did it")
     private val LATER = Regex("(?:later|not now|snooze(?: it| that)?|remind me (?:again|later)|(?:a bit|a little) later)(?: (?:for )?(.+))?")
 
@@ -168,19 +167,16 @@ internal object LocalDay {
     // ---- alarms
 
     private val WAKE = Regex("wake (?:me|us)(?: up)? (.+)|(?:(?:set|make|create) )?(?:an |the |my )?alarm (?:for |to )?(.+)", RegexOption.IGNORE_CASE)
+    private val UNWAKE = Regex("(?:cancel|delete|remove|turn off) (?:the |my )?alarm", RegexOption.IGNORE_CASE)
 
     private fun alarm(said: String, day: Day, sure: Boolean): LocalCommands.Step? {
+        if (UNWAKE.matches(said) && day.book.view().reminders.any { it.rings }) return step("reminder", "action" to "remove", "reminder" to "alarm")
         val words = WAKE.of(said)?.let { (a, b) -> a + b } ?: return null
         val now = day.now().local
         // An alarm can be for anything, and the next one that comes is right for it.
         val waking = said.startsWith("wake", ignoreCase = true)
-        val at = SpokenTime.moment(words, now, waking) ?: SpokenTime.moment("at $words", now, waking)
-        return when (at) {
-            is SpokenWhen.At, is SpokenWhen.Every -> step("wake_alarm", *whenArgs(at)!!)
-            // A clock app counts in minutes.
-            is SpokenWhen.In -> step("wake_alarm", "at" to now.plus(at.ms + 59_999, ChronoUnit.MILLIS).truncatedTo(ChronoUnit.MINUTES).toString())
-            else -> if (sure) null else step("wake_alarm", "at" to words)
-        }
+        val at = whenArgs(SpokenTime.moment(words, now, waking) ?: SpokenTime.moment("at $words", now, waking)) ?: if (sure) return null else arrayOf("at" to words)
+        return step("reminder", "action" to "add", "alarm" to true, "text" to "Time to get up".takeIf { waking }, *at)
     }
 
     // ---- lists and notes

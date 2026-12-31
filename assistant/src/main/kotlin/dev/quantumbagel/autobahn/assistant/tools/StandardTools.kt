@@ -227,7 +227,7 @@ object StandardTools {
         val lock = dashboard?.lock ?: PhoneLockPort { null }
         val read = { Units(units(), Locale.ROOT, hour24()) }
         val tools = ArrayList<Tool>()
-        ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), WakeTool(it), ListTool(it)) }
+        ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), ListTool(it)) }
         val pages = WebSources()
         ports.web?.let { tools += WebSearchTool(it, WebAnswers(pages, ports.opener), ports.language) }
         ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
@@ -236,7 +236,6 @@ object StandardTools {
         }
         ports.places?.let {
             tools += PlacesSearchTool(it, ports.today, ports.here, ports.navigation, lock, ports.route, read)
-            tools += PlacesCompareTool(it, ports.today)
             tools += PlaceHoursTool(it, ports.today)
         }
         ports.apps?.let { tools += InstalledAppsTool(it) { ports.route?.app()?.label } }

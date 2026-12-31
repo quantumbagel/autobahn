@@ -69,8 +69,8 @@ code and in what is stored either: while App windows is off, one that is asked f
   window yet.
 - **An app that doesn't open says so in its window, 2026-12-31,** with the reason and what can be done there. No notice repeats it.
 - **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it; renaming and removing one is left to Talk.
-  A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. The last eight
-  places gone to are kept, because automations offer them.
+  A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. Where
+  somebody went isn't kept, 2026-12-31: a place is saved when they say so.
 - **One look, 2026-12-31.** One theme and one text size for the phone and every car. Automatic follows the phone's day and night, and in a car the car's night signal. The accent is one green, icons grow with the text, and Android's bars are hidden on
   Home, where a swipe brings them back. The edge goes left or right by choice, and along the bottom only by itself, on an upright display. Settings have one page for all of that, and no picture of it: the page shows it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car opens as it was left; an automation can switch its layout when it connects. Keep missing apps in saved layouts and offer a
@@ -195,7 +195,7 @@ simulation or parked.
   The text is read out, summed up or shown instead.
 - **The microphone opens on a press of Talk, and once by itself for the answer to the assistant's own question,** because each "Which one?" meant finding the button again. The question belongs
   to something the person has just asked by voice, was heard to its end, and Talk is open on a display that is on screen. It closes after 8 s without a word. After four replies in a row that ask
-  something, it waits for a press, so that a radio can't keep a conversation going. Never for a question that came from a message or a page, a scheduled call or an announcement, and never after a
+  something, it waits for a press, so that a radio can't keep a conversation going. Never for a question that came from a message, a page or an announcement, and never after a
   restart, a reconnect or Stop.
 - One microphone owner at a time. Never silently open capture. Stop cancels work; End also clears transient context. No background phone-microphone service for car Talk. Never replay a tool action after
   reconnection or treat a receipt as success.
@@ -259,6 +259,8 @@ simulation or parked.
 - **The position is looked up on request and kept only as the last parking spot.** Android's precise location is the yes to remembering that, decided 2026-12-31: Setup asks for it with those words, and once it is taken back the spot is deleted. No background location and no history.
 - **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
 - **No recorded or named series of steps.** Saved layouts, automations and the ways through apps that it learns by itself do that already.
+- **Of the phone, only its volume, 2026-12-31.** No flashlight, brightness or Do Not Disturb: the phone is away in the car, and "only calls" keeps messages quiet there.
+- **The descriptions of the tools stay as long as they are, 2026-12-31.** Cutting them by a twentieth, or leaving empty parts out of their schemas, made two models worse at tasks they did before. Only a tool less makes a request smaller.
 
 **The web, weather and places**
 
@@ -280,8 +282,8 @@ simulation or parked.
 ### Timers, reminders and lists
 
 - **Ours, not the clock app's** (2026-12-30). Android tells nothing back about a timer in the clock app, so nobody could answer "how long left?". Ours
-  ring in the car, count down on the card and work offline. A morning alarm goes to the phone's clock app, which people trust to wake
-  them. Where that can't be reached, as always in the car, the assistant says so and offers to ring itself.
+  ring in the car, count down on the card and work offline. "Wake me at seven" is a reminder of ours that rings, in the
+  morning, since 2026-12-31. The phone's clock app couldn't be reached from the car, and didn't say whether it had set anything.
 - **`USE_EXACT_ALARM`, not a question.** Timers and alarms are what Android has it for. The other permission is off for new installs from Android
   13 on, and nobody can turn it on while the phone is in a pocket. If Autobahn ever goes to Google Play, that has to be declared there.
 - **A reminder is no automation.** It uses the same triggers, but needs no approval and does nothing except remind.

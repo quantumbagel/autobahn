@@ -527,10 +527,7 @@ class AssistantHost(
         runtime.onTalkIntent(TalkIntent.Close)
     }
 
-    /**
-     * Talk closes by itself, because what was asked is done. The microphone is held closed exactly as by [closeTalk], but
-     * nobody stopped anything: what runs outside a turn goes on, and a recording says who closed it.
-     */
+    /** Talk closes by itself, because what was asked is done: as [closeTalk], but a recording says that nobody pressed anything. */
     fun restTalk() {
         opened.value = null
         runtime.onTalkIntent(TalkIntent.Rest)

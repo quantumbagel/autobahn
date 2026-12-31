@@ -445,8 +445,8 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
    time. Then change the time zone and the clock: a timer keeps its length, "at five" stays at five.
 4. **In the car** the panel answers to touch and to the knob, and the first turn of the knob only lights a button. Pressing Talk ends the ringing. "Stop", "done" and "later" work by voice.
 5. **During a call and with music:** nothing rings into the call, and it comes right after. Music goes quieter and comes back.
-6. **"Wake me at seven"** with Google's, Samsung's and another clock app: is the alarm there, and does the reply say that it is? With an earlier
-   alarm set, it should say that it can't see.
+6. **"Wake me at seven",** in the evening, asked on the phone and in the car: the reply says tomorrow at seven in the morning. It rings then with the phone locked and Autobahn
+   swept away, for ten minutes or until Stop.
 7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Reminders and lists offers it.
 8. **An alarm tone from a removed file or card,** and no offline voice installed: the other of the two is still heard.
 
@@ -454,9 +454,8 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 
 1. **Volume,** on Android 16 and 17, on the phone, in a car with music over Bluetooth, and with the phone locked: "volume to half", "mute", "unmute". Does the car follow the phone's volume or keep its own? What is said must match what is
    heard. With the phone muted, Autobahn's voice in the car is as loud as before.
-2. **Do Not Disturb** on and off, also when the phone's own switch or a schedule turned it on. The flashlight, with the phone locked. "Brighter" on the phone, then move Android's own slider: that one must win.
-3. **"Only calls for this drive",** then have a message, an alarm and a call come in. Disconnect: messages come up again.
-4. **"Exit"** on a cable and without one. Does its last word come through?
+2. **"Only calls for this drive",** then have a message, an alarm and a call come in. Disconnect: messages come up again.
+3. **"Exit"** on a cable and without one. Does its last word come through?
 
 ### Provider, cost and recordings
 

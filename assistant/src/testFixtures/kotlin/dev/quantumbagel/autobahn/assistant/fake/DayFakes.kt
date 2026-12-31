@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
 import dev.quantumbagel.autobahn.assistant.port.OwnStatus
-import dev.quantumbagel.autobahn.assistant.port.PhoneControl
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -87,20 +86,19 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     }
 }
 
-/** The phone's own controls. One in [ignored] takes no change and says nothing, as Android does. */
+/** The phone's volume. With [ignores] it takes no change and says nothing, as Android does. */
 class FakePhoneControls : PhoneControlsPort {
     var around = PhoneSurroundings()
-    val now = hashMapOf(PhoneControl.VOLUME to 40, PhoneControl.DO_NOT_DISTURB to 0, PhoneControl.FLASHLIGHT to 0, PhoneControl.BRIGHTNESS to 50)
-    val obstacles = HashMap<PhoneControl, String>()
-    val ignored = HashSet<PhoneControl>()
-    val sets = ArrayList<Pair<PhoneControl, Int>>()
+    var volume = 40
+    var ignores = false
+    val sets = ArrayList<Int>()
 
     override fun surroundings() = around
-    override suspend fun obstacle(control: PhoneControl) = obstacles[control]
-    override suspend fun read(control: PhoneControl) = now[control]
-    override suspend fun set(control: PhoneControl, percent: Int) {
-        sets += control to percent
-        if (control !in ignored) now[control] = percent
+    override fun obstacle(): String? = null
+    override fun volume() = volume
+    override suspend fun setVolume(percent: Int) {
+        sets += percent
+        if (!ignores) volume = percent
     }
 }
 

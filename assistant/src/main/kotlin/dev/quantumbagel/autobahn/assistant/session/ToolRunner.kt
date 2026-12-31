@@ -60,15 +60,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * One thing somebody wants done, with every tool call it takes and what came of them. A turn has one, and so has a call that
- * no turn makes.
+ * One thing somebody wants done, with every tool call it takes and what came of them. Each turn has one.
  */
 internal class Errand(
     /** Tells one request from another: for undo, and for a yes that covers more steps. */
     val id: Long,
     /** What the ids of its calls begin with in `:core`, so that they are unique across requests, sessions and restarts. */
     private val requestPrefix: String,
-    /** What the person said for it. Empty when nobody said anything. */
+    /** What the person said for it. */
     val words: String,
     /** What they said just before, in requests this one goes on from. The newest first. */
     val before: List<String> = emptyList(),
@@ -202,8 +201,7 @@ internal class Errand(
 
 /**
  * Runs tool calls, whoever wants them: read, resolve, drop repeats, ask the gate, execute, look at what happened, record it.
- * It knows nothing of turns, of the model or of the conversation's history, so what is scheduled goes the same way as what a
- * turn asks for.
+ * It knows nothing of turns, of the model or of the conversation's history.
  */
 internal class ToolRunner(
     private val registry: ToolRegistry,
@@ -480,10 +478,7 @@ internal class ToolRunner(
     private fun record(selection: SelectionContext, result: ToolResult) {
         val set = selection.record(result)
         val pick = result.select ?: return
-        val target = set?.takeIf { it.item(pick) != null }
-            ?: selection.activeSet?.takeIf { it.item(pick) != null }
-            ?: return
-        selection.select(Selection.Item(target.resultId, pick), SelectedBy.TOOL)
+        if (set?.item(pick) != null) selection.select(Selection.Item(set.resultId, pick), SelectedBy.TOOL)
     }
 
     /** One call of [errand], as the tool sees it. */
@@ -501,8 +496,8 @@ internal class ToolRunner(
         override val callId: String = request.id
         override val requestId: String = errand.requestId(request.id)
         override val nowMs: Long get() = clock.nowMillis()
-        override val userText: String get() = if (by == Asker.SCHEDULED) "" else errand.words
-        override val exchange: Exchange get() = if (by == Asker.SCHEDULED) Exchange() else Exchange(listOf(errand.words) + errand.before)
+        override val userText: String get() = errand.words
+        override val exchange: Exchange get() = Exchange(listOf(errand.words) + errand.before)
 
         override suspend fun mayCarry(doing: String, words: String): Boolean {
             val question = given?.question(WordsOut(doing), words, errand.agreed) ?: return true

@@ -59,6 +59,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
+import dev.quantumbagel.autobahn.assistant.tools.isPlace
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
 import dev.quantumbagel.autobahn.assistant.voice.Guesses
 import dev.quantumbagel.autobahn.assistant.voice.MicState
@@ -82,7 +83,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -177,8 +177,7 @@ class AssistantSession(
         asking = asking,
     )
     private val selectionContext = SelectionContext()
-    private val resolverFor = { selection: SelectionView -> ReferenceResolver(selection, dashboard, apps, tiles) }
-    private val resolver = resolverFor(selectionContext)
+    private val resolver = ReferenceResolver(selectionContext, dashboard, apps, tiles)
     private val toolListeners = Listeners<ToolExecution>()
     private val onPhone = OnPhone(sharing)
     private val tools = ToolRunner(registry, gate, permissions, dashboard, clock, metrics, limits, onPhone, toolListeners::emit)
@@ -190,9 +189,6 @@ class AssistantSession(
     private var turns = 0L
     private var requests = 0L
     private var current: Task? = null
-
-    /** What runs outside a turn. New words don't end it, Stop and End do. */
-    private val unasked = SupervisorJob(taskScope.coroutineContext[Job])
 
     /** Moves on at every cancellation except the one a new turn makes of the old (Stop, End, disconnect, barge-in). */
     private var epoch = 0L
@@ -538,30 +534,6 @@ class AssistantSession(
     }
 
     /**
-     * Runs one tool that no turn asks for: something that was set up earlier and is due, or an answer to an event. It passes
-     * the same checks as a turn's call, may ask the person the same questions, reaches the tool listeners and can be undone.
-     * But nobody has just asked for it ([Asker.SCHEDULED]). It leaves the conversation alone: its history, its results and
-     * "that one", and a turn that is running. Null when Stop or End came before its end.
-     */
-    suspend fun runScheduled(tool: String, args: JsonObject): ToolExecution? {
-        val id = ++turns
-        val selection = SelectionContext()
-        val work = CoroutineScope(taskScope.coroutineContext + unasked).async(start = CoroutineStart.LAZY) {
-            val job = coroutineContext.job
-            val errand = Errand(id, requestPrefix(conversation, id), "", emptyList(), selection, resolverFor(selection), clock) { job.isActive }
-            tools.run(errand, Asker.SCHEDULED, errand.withIds(0, listOf(ToolCallRequest("", tool, args.toString()))).single())
-        }
-        return try {
-            work.await()
-        } catch (e: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            null
-        } finally {
-            work.cancel()
-        }
-    }
-
-    /**
      * Talk pressed (rail or steering wheel). While a question waits it listens for its answer instead of a new request,
      * so it never silently cancels the action the person is being asked about. The question can as well be answered by
      * touch, and Stop answers No.
@@ -642,8 +614,8 @@ class AssistantSession(
     }
 
     /**
-     * A question came up in the running turn (it is said aloud when the turn was spoken), or is over. One of a scheduled call isn't the
-     * turn's. What [goes] ahead by itself is told in the same way and asks nothing, so no microphone opens for it.
+     * A question came up in the running turn (it is said aloud when the turn was spoken), or is over.
+     * What [goes] ahead by itself is told in the same way and asks nothing, so no microphone opens for it.
      */
     private fun question(consequence: Consequence?, of: Long, goes: Boolean) {
         val task = current?.takeIf { it.cancelCause == null && it.turnId == of } ?: return
@@ -658,23 +630,12 @@ class AssistantSession(
     /** Stop: cancel the task, release the microphone, keep the conversation. Returns at once. */
     fun stop() {
         cancel(CancelCause.STOP)
-        unasked.cancelChildren()
-        mic?.stop()
-    }
-
-    /**
-     * Talk closed by itself, because what was asked is done. Nobody stopped anything, so what runs outside a turn goes on
-     * ([runScheduled]). Everything else is as after Stop, also if a turn goes on after all.
-     */
-    fun rest() {
-        cancel(CancelCause.STOP)
         mic?.stop()
     }
 
     /** End: Stop, then forget the conversation's transient context. Long-term memory is untouched. */
     fun end() {
         cancel(CancelCause.END)
-        unasked.cancelChildren()
         mic?.stop()
         clearContext()
         gate.forgetRefusals()
@@ -1484,14 +1445,19 @@ class AssistantSession(
     }
 
     /** Everything a request says, whenever it is sent: the same is kept from the provider in each. */
-    private fun request(offered: ToolScope.Offered, messages: List<ModelMessage>, answerOnly: Boolean = false) = ModelRequest(
-        system = PromptBuilder.system(offered.off, answerOnly),
-        messages = messages,
-        tools = offered.tools,
-        context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, car(), onPhone::keeps),
-        answerOnly = answerOnly,
-        preferences = Disclosure.preferences(memory.view()),
-    )
+    private fun request(offered: ToolScope.Offered, messages: List<ModelMessage>, answerOnly: Boolean = false): ModelRequest {
+        // Not once a turn has begun to work: what it finds itself is what it goes on with.
+        val amongPlaces = messages.lastOrNull() is ModelMessage.User && selectionContext.selected == null &&
+                selectionContext.activeSet?.let { set -> set.items.size > 1 && set.items.all { it.isPlace } && !onPhone.keeps(registry[set.tool]) } == true
+        return ModelRequest(
+            system = PromptBuilder.system(offered.off, answerOnly, amongPlaces),
+            messages = messages,
+            tools = offered.tools,
+            context = Disclosure.context(dashboard, selectionContext, permissions, now(), registry, car(), onPhone::keeps, amongPlaces),
+            answerOnly = answerOnly,
+            preferences = Disclosure.preferences(memory.view()),
+        )
+    }
 
     /** For [task], or for none yet. */
     private fun send(request: ModelRequest, task: Task?): Underway {

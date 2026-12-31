@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.scenario
 
-import dev.quantumbagel.autobahn.assistant.day.ClockAnswer
 import dev.quantumbagel.autobahn.assistant.day.DayCall
 import dev.quantumbagel.autobahn.assistant.day.DayEvent
 import dev.quantumbagel.autobahn.assistant.day.SpokenTime
@@ -18,7 +17,6 @@ import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
-import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -176,28 +174,26 @@ class DayTest {
     private fun dev.quantumbagel.autobahn.assistant.day.Day.clock24() = now().local.toLocalTime().toString()
 
     @Test
-    fun anAlarmGoesToThePhonesClockAndNothingIsClaimedThatIsntKnown() = runTest {
-        val r = day()
-        assertEquals("Your phone's clock will wake you tomorrow at 7:00 AM.", r.hear("wake me at seven in the morning").reply)
-        assertEquals(Triple(7, 0, emptyList<Int>()), r.phoneDay.alarms.single())
-        assertEquals("the clock app has it now", "That can't be undone. It stays as it is.", r.hear("undo that").reply)
-        r.phoneDay.clockAnswer = ClockAnswer.HandedOver
-        val unseen = r.hear("set an alarm for 6:30 every weekday")
-        assertTrue(unseen.reply, "I can't see whether it did" in unseen.reply)
-        assertFalse(unseen.exec("wake_alarm").result.verified)
-
-        r.phoneDay.clockAnswer = ClockAnswer.No("Unlock your phone first, so that its clock app can open.")
-        val locked = r.hear("wake me at seven in the morning")
-        assertEquals(ResultStatus.UNAVAILABLE, locked.exec("wake_alarm").result.status)
-        assertTrue(locked.reply, "No alarm was set. Unlock your phone first" in locked.reply)
-        val here = r.session.submit(UserInput.Pressed(locked.exec("wake_alarm").result.shown!!.action!!))
-        assertEquals("I'll ring on this phone tomorrow at 7:00 AM, for up to 10 minutes.", here.reply)
+    fun anAlarmIsAReminderThatRingsAndWakingIsInTheMorning() = runTest {
+        val provider = ScriptedProvider()
+        val r = day(provider = provider)
+        assertEquals("I'll ring on your phone tomorrow at 7:00 AM, for up to 10 minutes.", r.hear("wake me at seven").reply)
+        assertEquals("Your reminders are as they were.", r.hear("undo that").reply)
+        r.hear("wake me at seven")
+        assertEquals("I'll ring on your phone every weekday at 6:30 AM, for up to 10 minutes.", r.hear("set an alarm for 6:30 every weekday").reply)
         wait(17 * 60.0)
-        val call = r.day.book.due().single() as DayCall.Remind
+        val call = r.day.book.due().last() as DayCall.Remind
         assertTrue(call.reminder.rings)
         assertEquals("It's 7:00 AM. Time to get up.", r.day.words(call))
-        r.hear("stop")
-        assertEquals(0, r.day.book.view().reminders.size)
+        r.hear("turn off the alarm")
+        assertEquals("the one that rang is over, the other comes again", listOf("Alarm"), r.day.book.view().reminders.map { it.text })
+        assertEquals("Removed: Alarm.", r.hear("cancel my alarm").reply)
+
+        // As a model asks for it.
+        r.session.localFirst = false
+        provider.enqueue(step(call("reminder", "action" to "add", "alarm" to true, "at" to "at seven")), say("I'll ring at seven."))
+        r.hear("I have to be up by seven")
+        assertEquals("07:00", r.day.now().local(r.day.book.view().reminders.single { it.rings }.nextAt(r.day.now())!!).toLocalTime().toString())
     }
 
     @Test

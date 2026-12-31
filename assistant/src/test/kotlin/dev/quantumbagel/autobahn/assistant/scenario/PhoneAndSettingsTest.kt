@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.OwnSetting
-import dev.quantumbagel.autobahn.assistant.port.PhoneControl
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.session.UserInput
@@ -41,22 +40,20 @@ class PhoneAndSettingsTest {
         r.session.localFirst = true
         assertEquals("The phone's volume is at 54 percent.", r.session.submit(UserInput.Speech("Louder!")).reply)
         r.session.submit(UserInput.Speech("Mute."))
-        assertEquals(0, r.phone.now[PhoneControl.VOLUME])
+        assertEquals(0, r.phone.volume)
         r.session.submit(UserInput.Speech("Unmute."))
-        assertEquals("as loud as it was", 54, r.phone.now[PhoneControl.VOLUME])
+        assertEquals("as loud as it was", 54, r.phone.volume)
         r.session.submit(UserInput.Speech("Undo."))
-        assertEquals(0, r.phone.now[PhoneControl.VOLUME])
+        assertEquals(0, r.phone.volume)
         assertTrue("none of it needs the model", provider.requests.isEmpty())
 
         r.phone.around = PhoneSurroundings(onCar = true, carIsWireless = true)
         assertTrue(r.use("phone_control", "what" to "volume", "to" to "50").second.endsWith("use the car's own volume."))
-        r.phone.ignored += PhoneControl.entries
+        r.phone.ignores = true
         assertEquals(
             ResultStatus.UNSUPPORTED to "Android didn't let me change the volume from here. Use your car's volume knob.",
             r.use("phone_control", "what" to "volume", "to" to "up"),
         )
-        r.phone.now[PhoneControl.DO_NOT_DISTURB] = 100
-        assertTrue(r.use("phone_control", "what" to "do_not_disturb", "to" to "off").second.startsWith("Do Not Disturb is still on."))
         r.use("phone_control", "what" to "wifi", "to" to "off").let { (status, words) ->
             assertEquals(ResultStatus.UNSUPPORTED, status)
             assertTrue(words, words.endsWith("turning it off would end that."))

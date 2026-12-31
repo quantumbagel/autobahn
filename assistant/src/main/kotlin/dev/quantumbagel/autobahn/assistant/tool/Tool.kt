@@ -395,8 +395,8 @@ interface ToolContext {
     suspend fun mayCarry(doing: String, words: String): Boolean = true
 
     /**
-     * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did: a command the phone
-     * understood, something scheduled.
+     * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did, for a command the
+     * phone understood.
      */
     val chosenIn: Long? get() = null
 

@@ -32,12 +32,10 @@ internal class KeptPlaces(
     private fun of(p: Place) = SavedPlace(p.label, p.alsoCalled, p.address, p.latitude, p.longitude, p.pin?.let { PlaceRole.valueOf(it.name) })
 
     private fun of(p: SavedPlace): Place = p.role?.let { PlacePin.valueOf(it.name) }.let { pin ->
-        Place(pin?.let(called) ?: p.name, saved = true, p.address, p.latitude, p.longitude, pin)
+        Place(pin?.let(called) ?: p.name, p.address, p.latitude, p.longitude, pin)
     }
 
     override suspend fun list(): List<SavedPlace> = places.kept().map(::of)
-
-    override suspend fun recent(): List<SavedPlace> = places.all().filterNot { it.saved }.map(::of)
 
     override suspend fun losing(place: SavedPlace): List<SavedPlace> = places.losing(of(place)).map(::of)
 
@@ -47,13 +45,11 @@ internal class KeptPlaces(
     }
 
     private suspend fun on(place: SavedPlace, change: suspend (Place) -> PlaceChange) =
-        places.all().firstOrNull { of(it) == place }?.let { change(it) } ?: PlaceChange.GONE
+        places.kept().firstOrNull { of(it) == place }?.let { change(it) } ?: PlaceChange.GONE
 
     override suspend fun rename(place: SavedPlace, name: String): PlaceChange = on(place) { places.rename(it, name) }
 
     override suspend fun forget(place: SavedPlace): PlaceChange = on(place, places::remove)
-
-    override suspend fun clearRecent(): PlaceChange = places.clearRecent()
 
     override suspend fun go(name: String, avoid: Set<Avoid>): NavigationResponse =
         when (val went = places.navigate(name, onCar(), replace = true, avoid)) {

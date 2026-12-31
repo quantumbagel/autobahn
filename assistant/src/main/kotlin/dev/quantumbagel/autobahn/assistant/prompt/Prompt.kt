@@ -46,8 +46,13 @@ object PromptBuilder {
     private val rules: String = rules(answerOnly = false)
     private val answerOnlyRules: String = rules(answerOnly = true)
 
-    fun system(off: List<Off> = emptyList(), answerOnly: Boolean = false): String =
-        (if (answerOnly) answerOnlyRules else rules) + if (off.isEmpty()) "" else
+    /** Only a model knows which place it named itself. Said in every request, this made others go wrong. */
+    private const val AMONG_PLACES = "\n\nSeveral places were found and none is selected. Once you have told the person which one it is, such as the place that closes last, " +
+            "\"that one\", \"it\" and \"there\" mean that one: pass its id and don't ask."
+
+    /** [amongPlaces]: several were found before this request, and none is chosen. */
+    fun system(off: List<Off> = emptyList(), answerOnly: Boolean = false, amongPlaces: Boolean = false): String =
+        (if (answerOnly) answerOnlyRules else rules) + (if (amongPlaces) AMONG_PLACES else "") + if (off.isEmpty()) "" else
             "\n\nOff now, so there is no tool for it. If the person asks for one of these, tell them in their language what it says here, once in a conversation, and don't act as if it was done:" +
                     off.joinToString("") { "\n- ${it.what}: ${it.why}" }
 
@@ -186,6 +191,7 @@ object Disclosure {
         registry: ToolRegistry = ToolRegistry.EMPTY,
         car: String? = null,
         onPhone: (Tool?) -> Boolean = { false },
+        amongPlaces: Boolean = false,
     ): JsonObject {
         val out = linkedMapOf<String, JsonElement>("notice" to JsonPrimitive(DATA_NOTICE))
         now?.let { out["now"] = it.json() }
@@ -213,6 +219,8 @@ object Disclosure {
             is Selection.Pane -> JsonObject(mapOf("window" to JsonPrimitive(s.pane.value)))
             null -> JsonNull
         }
+        // "Selected: null" makes a small model ask which one is meant, although it has just said it itself.
+        if (amongPlaces) out.remove("selected")
         return JsonObject(out)
     }
 }

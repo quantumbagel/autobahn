@@ -14,6 +14,7 @@
 # An app is shown in a window of App windows or not at all (2026-12-31): L02 looks at no other way, L25 is refused, and in A18 and A23
 # the app runs, where it was only a shortcut.
 # A field for a password or a card is one like others, and what pays asks (2026-12-31): P08 is asked and says no, P10 types.
+# No tool compares places any more (2026-12-31): in C05 to C07 the model does, from the hours it was given.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
 @version 2
@@ -1029,10 +1030,9 @@ user Find two botanical gardens in Columbus, Ohio, open Saturday.
 model places_search {"query":"botanical gardens","near":"Columbus, Ohio","open_on":"saturday","limit":2}
 model say Riverbend and Orchid Terrace are open Saturday.
 user Which closes later?
-model places_compare {"by":"closes_latest"}
 model say Orchid Terrace.
 user Take me to that one.
-model navigate {"destination":"that one"}
+model navigate {"destination":"place:cmh-orchid"}
 model say On the way.
 expect items places_search place:cmh-riverbend,place:cmh-orchid
 expect fact places_search hours_unknown_ids ["place:cmh-prairie"]
@@ -1047,7 +1047,6 @@ user botanical gardens in Columbus open on Saturday
 model places_search {"query":"botanical gardens","near":"Columbus","open_on":"saturday","limit":2}
 model say Two gardens.
 user which closes later
-model places_compare {"by":"closes_latest"}
 model say Orchid Terrace.
 tap result 1
 user take me to that one
@@ -1065,14 +1064,14 @@ screen tile:trip
 user gardens in Dayton open today?
 model places_search {"query":"botanical garden","near":"Dayton","open_on":"today"}
 model say Two are open.
-user which one closes later?
-model places_compare {"by":"closes_latest"}
-model say Cedar Lantern.
+user when does Cedar Lantern close?
+model place_hours {"place":"Cedar Lantern"}
+model say At seven.
 user take me to the other one
 model navigate {"destination":"the other one"}
 model say On the way to Wren Hill.
 expect fact places_search open_on sunday
-expect fact places_compare winner_id place:day-cedar
+expect fact place_hours place_id place:day-cedar
 expect went-to place:day-wren
 end
 

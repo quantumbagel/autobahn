@@ -280,9 +280,6 @@ class DriveTest {
         r.ask("Forget Riverside.", call("place_keep", "action" to "forget", "name" to "Riverside"))
         assertEquals(ConsequenceKind.FORGET_PLACE, r.confirmations.asked.last().kind)
         assertEquals("they said no", 2, r.savedPlaces.kept.size)
-        r.savedPlaces.recent += SavedPlace("Harbor Cafe")
-        r.ask("Clear my recent places.", call("place_keep", "action" to "clear_recent"))
-        assertTrue(r.savedPlaces.recent.isEmpty() && r.savedPlaces.kept.size == 2)
 
         // "This place" is where they are, unless a place was found. A song is none, whatever points at it.
         r.here.here = Here.At(39.96, -83.0, 20.0, 0)

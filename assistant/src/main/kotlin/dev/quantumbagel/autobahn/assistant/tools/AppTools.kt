@@ -715,7 +715,7 @@ class NavigateTool(
     override val params = listOf(
         Param("destination", ParamType.STRING, "A place result, or a calendar event to go to.", required = false, ref = RefKind.ITEM),
         Param("address", ParamType.STRING, "When there is no place result: the place in the person's words, without a street or city they didn't say. Put a name right that was clearly misheard.", required = false),
-        Param("place", ParamType.STRING, "A saved place or one they went to lately, as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
+        Param("place", ParamType.STRING, "A saved place, as the person calls it, such as home or work, or a candidate's ref. If they were asked which one, also 'the second one'.", required = false),
         Param("avoid", ParamType.STRING, "tolls, highways or ferries, if the person wants a route without them.", required = false),
         Param(
             "mode",
@@ -874,10 +874,10 @@ class NavigateTool(
         data object None : Kept
     }
 
-    /** [exactly]: the place of that very name, which may fit others too. One they only went to counts where none they keep fits. */
+    /** [exactly]: the place of that very name, which may fit others too. */
     private suspend fun keptPlace(name: String, exactly: Boolean = false): Kept {
-        fun fits(all: List<SavedPlace>) = if (exactly) all.filter { it.name == name } else SavedPlaces.match(name, all)
-        val found = fits(places?.list().orEmpty()).ifEmpty { fits(places?.recent().orEmpty()) }
+        val all = places?.list().orEmpty()
+        val found = if (exactly) all.filter { it.name == name } else SavedPlaces.match(name, all)
         return when (found.size) {
             0 -> Kept.None
             1 -> Kept.One(found.single())

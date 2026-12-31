@@ -135,12 +135,6 @@ enum class Asker {
 
     /** The person, in words the phone understood without a model. */
     LOCAL_COMMAND,
-
-    /**
-     * Nobody just now: it was set up earlier and is due, or something happened. What the person last said isn't about it, so a
-     * tool that looks for their wish finds no words at all ([ToolContext.userText][dev.quantumbagel.autobahn.assistant.tool.ToolContext.userText]).
-     */
-    SCHEDULED,
 }
 
 /** The gate's stages, in the order they run. */

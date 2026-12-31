@@ -158,10 +158,7 @@ sealed interface TalkIntent {
      */
     data object Close : TalkIntent
 
-    /**
-     * Talk closed by itself, because what was asked is done. As [Close], but nobody stopped anything: what runs outside a
-     * turn goes on.
-     */
+    /** Talk closed by itself, because what was asked is done. As [Close], but a recording says that nobody pressed anything. */
     data object Rest : TalkIntent
 
     /** [aloud]: an example pressed in the car, where the answer is for the ears. */

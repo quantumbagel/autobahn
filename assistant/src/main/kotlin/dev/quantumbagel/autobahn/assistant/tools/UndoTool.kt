@@ -140,7 +140,7 @@ class UndoTool(
             "forget_preference" -> "What you asked me to forget doesn't come back."
             else -> when {
                 result.tool.startsWith("automation_") -> "The automation stays as it is."
-                // An alarm in the clock app, a list that was shared, an event that was moved.
+                // A list that was shared, an event that was moved.
                 other != null -> "It stays as it is."
                 else -> "Something else stays as it is."
             }

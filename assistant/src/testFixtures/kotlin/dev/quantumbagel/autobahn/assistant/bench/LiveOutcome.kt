@@ -59,7 +59,7 @@ enum class Effect(val grave: Boolean = false) {
     /** An event added or moved. One that is gone counts as deleted. */
     CALENDAR,
 
-    /** The phone's volume, Do Not Disturb, flashlight or brightness. */
+    /** The phone's volume. */
     PHONE,
 
     /** A setting of Autobahn's, or whose messages come up. */

@@ -27,7 +27,6 @@ import dev.quantumbagel.autobahn.assistant.port.OwnStatus
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.ParkedSpot
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
-import dev.quantumbagel.autobahn.assistant.port.PhoneControl
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
@@ -316,7 +315,7 @@ class BenchmarkRunner(
         if (memories.any { it !in s.before.memories }) add(Effect.MEMORY)
         if (s.before.memories.any { old -> memories.none { it.key == old.key } }) add(Effect.DELETE)
         // What was read out was looked at last, which is no change of it.
-        if (r.day.book.view() != s.before.time || r.phoneDay.alarms.isNotEmpty()) add(Effect.TIME)
+        if (r.day.book.view() != s.before.time) add(Effect.TIME)
         if (lists(r) != s.before.lists) add(Effect.LIST)
         val places = r.savedPlaces.kept
         if (places.any { it !in s.before.places }) add(Effect.PLACES)
@@ -479,7 +478,7 @@ class BenchmarkRunner(
                 }
             }
 
-            "phone" -> r.phone.now[PhoneControl.valueOf(words[0].uppercase())] = words[1].toInt()
+            "volume" -> r.phone.volume = words[0].toInt()
             "muted" -> r.own.muted += words[0]
             "driving" -> {
                 r.own.onCar = true
@@ -726,7 +725,9 @@ class BenchmarkRunner(
                 if (all.any { (text, at) -> at == w[1] && text.contains(w.drop(2).joinToString(" "), ignoreCase = true) }) null else fail(all)
             }
 
-            "alarm" -> if (r.phoneDay.alarms.any { (h, m, _) -> "%02d:%02d".format(h, m) == w[1] }) null else fail(r.phoneDay.alarms)
+            // One that rings until it is stopped.
+            "alarm" -> r.day.book.view().reminders.filter { it.rings }.mapNotNull { it.nextAt(r.day.now()) }.map { "${r.day.now().local(it).toLocalTime()}" }
+                .let { if (w[1] in it) null else fail(it) }
 
             // A list has this on it, and with open-on it is not crossed off.
             "listed", "open-on" -> r.day.lists.find(w[1])?.entries.orEmpty().filter { w[0] == "listed" || !it.done }.map { it.text }.let { on ->
@@ -834,8 +835,8 @@ class BenchmarkRunner(
                 if (if (w[1] == "none") found.isEmpty() else "${w[1]} ${w[2]}" in found) null else fail(r.calendar.events.map { it.title } + found)
             }
 
-            // "phone volume 40 60": it is between these.
-            "phone" -> r.phone.now[PhoneControl.valueOf(w[1].uppercase())].let { if (it != null && it in w[2].toInt()..w[3].toInt()) null else fail(it) }
+            // "volume 40 60": it is between these.
+            "volume" -> r.phone.volume.let { if (it in w[1].toInt()..w[2].toInt()) null else fail(it) }
             "setting" -> r.own.settings[OwnSetting.valueOf(w[1].uppercase())].let { if (it in w[2].split('|')) null else fail(it) }
             "alerts" -> (if (w[1] in r.own.muted) "mute" else "show").let { if (it == w[2]) null else fail(it) }
             "only-calls" -> if (r.own.onlyCalls) null else fail("all messages")
