@@ -187,6 +187,9 @@ Talk is **as big as what it says**, and the apps stay in sight around it. It sta
 The Apps page stays out for as long as nothing is open: the same apps, in the same order, with the same gestures, on the phone and in the car. There is nothing to close and no
 **New set**, because the first app starts one. On a phone where the assistant was never set up, one line under the apps leads there. The first window takes its place.
 
+On an upright display the Apps page is an ordinary grid that scrolls up and down: as many equal columns as fit, rows only as high as an icon and its name, from the top. On a
+display on its side, as in a car, it is one run that goes sideways from the sets. Above 130 % text size there are fewer columns, and a name is as large as fits whole.
+
 ## App windows first
 
 The [required setup](../DECISIONS.md#app-windows) fills the phone before the first question or Home. Show the live connection

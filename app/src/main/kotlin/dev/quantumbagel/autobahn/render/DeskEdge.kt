@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -188,11 +189,18 @@ private fun Cell(
 private fun Said(edge: EdgeState, place: EdgePlace, vertical: Boolean, images: DashboardImages, ink: Color) {
     val small = if (vertical) 16f else 13f
     when (place) {
-        EdgePlace.NOW -> {
-            edge.time?.let { Words(it, if (vertical) 28f else 21f, FontWeight.SemiBold, ink, least = small) }
+        // Along the foot the time stands on the icons' middle line, with or without a sign under it.
+        EdgePlace.NOW -> if (!vertical) Box(Modifier.fillMaxSize()) {
+            edge.time?.let { Box(Modifier.align(Alignment.Center)) { Words(it, 21f, FontWeight.SemiBold, ink, least = small / maxOf(1f, LocalDensity.current.fontScale)) } }
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                if (edge.trouble) Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(18.dp), LocalPalette.current.warning.toColor())
+                else edge.message?.let { AppFace(it, images, 18.dp) }
+            }
+        } else {
+            edge.time?.let { Words(it, 28f, FontWeight.SemiBold, ink, least = small) }
             when {
                 edge.trouble -> Glyph(R.drawable.ic_warning, LocalPalette.current.warning.toColor(), vertical)
-                edge.message != null -> AppFace(edge.message, images, if (vertical) 28.dp else 20.dp)
+                edge.message != null -> AppFace(edge.message, images, 28.dp)
             }
         }
 
@@ -257,7 +265,7 @@ private data class WholeWords(val least: Float, val most: Float) : TextAutoSize 
 }
 
 @Composable
-private fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.66f, lines: Int = 1) = BasicText(
+internal fun Words(text: String, size: Float, weight: FontWeight, ink: Color, least: Float = size * 0.66f, lines: Int = 1) = BasicText(
     text, maxLines = lines, overflow = TextOverflow.Ellipsis,
     style = TextStyle(color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
     autoSize = remember(least, size) { WholeWords(minOf(least, size), size) },

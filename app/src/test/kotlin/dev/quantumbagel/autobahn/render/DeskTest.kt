@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
@@ -144,6 +145,20 @@ class DeskTest {
     }
 
     /** "Music full screen", said to the assistant: the edge has to bring the other one back, as when a hand made it so. */
+    @Test
+    fun uprightTheAppsAreAGridFromTheTopThatIsScrolledAndBesideTheEdgeTheyStayARun() {
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it", HostingMode.EMBEDDED), "Name $it") }
+        fun phone(count: Int, font: Float = 1f) = AppRun(FarPlan(RectDp(0.0, 0.0, 411.0, 842.0), DockPosition.BOTTOM), apps.take(count), emptyList(), sets = false, HEAD_DP, font = font)
+        val few = phone(6)
+        assertEquals(listOf(4, 2), few.cells.groupBy { it.y }.values.map { it.size })
+        assertEquals("nothing to scroll, and nowhere to go sideways", listOf(0.0, 0.0), listOf(few.cells.first().y, few.tall + few.end))
+        val many = phone(40)
+        assertTrue("no column is cut", many.cells.all { it.x + many.cellWidth <= many.view.width + 0.001 })
+        assertEquals("the last row can be reached", many.cells.last().let { it.y + it.height }, many.tall + many.view.height, 0.001)
+        assertEquals("large letters have room", 3, phone(40, font = 2f).cells.count { it.y == 0.0 })
+        assertTrue(!AppRun(FarPlan(RectDp(112.0, 0.0, 1051.0, 480.0), DockPosition.START), apps, emptyList(), sets = false, HEAD_DP).grid)
+    }
+
     @Test
     fun theAppsStayInSightUntilThereIsAWindow() {
         val strip = Strip(Desk().glides)

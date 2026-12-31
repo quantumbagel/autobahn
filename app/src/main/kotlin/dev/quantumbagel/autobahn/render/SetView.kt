@@ -426,13 +426,18 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
     val view = RectDp(plan.content.x, run.view.y, plan.content.width, run.view.height)
     val small = LocalDensity.current.let { run.cellWidth < 96 }
     Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat() }) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat()
+                if (run.grid) translationY = (-strip.rows.value * density).toFloat()
+            },
+        ) {
             for (cell in run.cells) key(cell.app.key) {
                 val app = cell.app
                 val lifted = (carry?.held == true && carry.content.key == app.key) || actions.taken?.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
-                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, run.cellHeight.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
+                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, cell.height.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
                     label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.key}",
                 ) {
                     Column(
@@ -440,10 +445,14 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
                         ContentIcon(app.content, images, if (small) 48.dp else 56.dp)
-                        Text(
-                            app.label, color = LocalPalette.current.onSurface.toColor(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                        )
+                        val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+                        // In large letters as large as it fits whole, and never smaller than in normal ones.
+                        Box(Modifier.weight(1f, fill = false)) {
+                            Words(
+                                app.label, style.fontSize.value, style.fontWeight ?: FontWeight.Medium, LocalPalette.current.onSurface.toColor(),
+                                least = style.fontSize.value / maxOf(1f, LocalDensity.current.fontScale), lines = labelLines(),
+                            )
+                        }
                         Box(
                             Modifier.size(5.dp).clip(CircleShape)
                                 .background(if (app.open) LocalPalette.current.onSurfaceMuted.toColor() else Color.Transparent),
@@ -497,6 +506,7 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
 
 /** The knob takes what it goes over along into sight. */
 private fun Strip.follow(cell: AppRun.Cell, run: AppRun, plan: FarPlan) {
+    if (run.grid) return rows.to(rows.target.coerceAtLeast(cell.y + cell.height - run.view.height).coerceAtMost(cell.y).coerceIn(0.0, run.tall))
     val x = run.view.x - plan.content.x + cell.x - run.by(this.run.target, plan)
     if (x >= 0 && x + run.cellWidth <= plan.content.width) return
     this.run.to(run.rest(cell.x + run.sets - plan.content.width / 2 + run.cellWidth / 2))

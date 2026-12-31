@@ -92,6 +92,8 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   | Phone on its side | 41 % | 16 % | | 58 % | 50 % |
 
   A long message covers more than before in the car, because all of it is shown now. The AI service, the recognizer and the voice were stand-ins. **Not looked at:** real apps behind it, an article, a recording of a workflow, TalkBack, a tablet, and any real device.
+- **The Apps page as a grid on an upright phone** (2026-12-30) was looked at on the emulator with 23 stand-in apps: normal, larger and the largest letters, day and night, scrolled, with nothing open and with a set under it. In the largest letters also on a
+  phone on its side and on a simulated small car display. Not looked at: a tablet held upright, and long names of two words.
 - **Private data on the phone.** No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
 - **What people can say** (2026-12-30). Of the 60 sentences on the page What can I say?, 15 are understood by the phone itself, and did what they say when they were run once on a computer with stand-ins. The other 45 need a model. As a list they haven't been
   tried with a live one, though the live benchmark and the voice runs below had many like them.

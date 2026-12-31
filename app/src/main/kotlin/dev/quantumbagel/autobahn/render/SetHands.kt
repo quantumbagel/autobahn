@@ -23,7 +23,7 @@ internal class Hands(
     val plan: FarPlan,
     val run: AppRun,
     val edge: RectDp,
-    /** Its apps, when they are listed: how many, and in how many columns. */
+    /** The open apps, when they are listed: how many, and in how many columns. */
     val rows: Pair<List<DeskApp>, Int>,
     val visit: (Int, speed: Double) -> Unit,
     val reordered: (key: Int, to: Int) -> Unit,
@@ -40,6 +40,7 @@ internal class Hands(
     val tick: () -> Unit,
 ) {
     fun mostRows(): Double {
+        if (!strip.listing) return run.tall
         val (apps, columns) = rows
         return (kotlin.math.ceil(apps.size / columns.toDouble()) * ROW_DP - run.view.height).coerceAtLeast(0.0)
     }
@@ -57,7 +58,8 @@ internal class Hands(
             return apps.getOrNull(((y - v.y + strip.rows.value) / ROW_DP).toInt() * columns + column)
         }
         val at = x - v.x + run.by(strip.run.value, plan)
-        return run.cells.firstOrNull { at >= it.x && at < it.x + run.cellWidth && y - v.y >= it.y && y - v.y < it.y + run.cellHeight }?.app
+        val down = y - v.y + if (run.grid) strip.rows.value else 0.0
+        return run.cells.firstOrNull { at >= it.x && at < it.x + run.cellWidth && down >= it.y && down < it.y + it.height }?.app
     }
 
     fun setAt(x: Double, y: Double): Int? = strip.order.firstOrNull { key ->
@@ -160,9 +162,10 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                             }
 
                             onEdge && !far -> if (strip.order.size > 1) Hold.SETS else null
-                            !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing) null else Hold.RUN
+                            !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing || hands.run.grid) null else Hold.RUN
                             !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
-                            !onEdge && inRows && !plan.upright && strip.listing -> Hold.ROWS
+                            // Apps that all fit have nothing to scroll, and a pull there closes the view as beside them.
+                            !onEdge && inRows && !plan.upright && (strip.listing || hands.run.tall > 0 && y0 >= hands.run.view.y) -> Hold.ROWS
                             !across -> Hold.ROLL
                             // With nothing open there is nothing to come near to.
                             strip.bare -> null

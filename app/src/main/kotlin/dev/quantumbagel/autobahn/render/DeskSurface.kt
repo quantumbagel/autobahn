@@ -135,7 +135,11 @@ fun DeskSurface(
     val bare = doc.layout.isBare
     // The strip learns of the first window a moment later than this.
     val alone = bare || strip.bare || strip.leaving
-    val run = remember(plan, apps, alone, way != null) { AppRun(plan, apps.all, apps.first, sets = !alone, HEAD_DP, foot = if (alone && way != null) WAY_DP else 0.0) }
+    val textScale = TextScaling.effective(doc.theme.textScale, androidFontScale())
+    val run = remember(plan, apps, alone, way != null, textScale) { AppRun(plan, apps.all, apps.first, sets = !alone, HEAD_DP, foot = if (alone && way != null) WAY_DP else 0.0, font = textScale) }
+
+    // Fewer apps or smaller letters: there may be nothing left where it was scrolled to.
+    if (run.grid && !strip.listing) LaunchedEffect(run) { if (strip.rows.target > run.tall) strip.rows.to(run.tall) }
 
     LaunchedEffect(desk, still) {
         desk.glides.scale = if (still) 0f else coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
@@ -174,7 +178,6 @@ fun DeskSurface(
             val byHeight = if (constraints.hasBoundedHeight) maxHeight.value / model.heightDp.toFloat() else byWidth
             val scale = minOf(byWidth, byHeight).takeIf { it.isFinite() && it > 0f } ?: 1f
             val outer = LocalDensity.current
-            val textScale = TextScaling.effective(doc.theme.textScale, androidFontScale())
             val inner = remember(outer.density, scale, textScale) { Density(outer.density * scale, textScale) }
             val haptics = LocalHapticFeedback.current.takeUnless { car }
             val resources = LocalResources.current

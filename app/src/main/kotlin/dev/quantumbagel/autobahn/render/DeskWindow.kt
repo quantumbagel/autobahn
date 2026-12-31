@@ -61,7 +61,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * How a window laid out at [home] is drawn where it is [now]. What the app shows keeps its size and, as far as its window lets it, its
- * place: a smaller window cuts it off at the far side, and in a larger one the new room is empty paper.
+ * place: a smaller window cuts it off at the far side, and in a larger one the new room is empty paper. On the way to a smaller size it is the
+ * field instead, which nobody sees: paper would be a white window for a moment.
  */
 internal data class Drawn(val now: RectDp, val home: RectDp) {
     /** How far the app's picture is from the window's own corner. */
@@ -177,7 +178,7 @@ internal fun DeskWindow(
             .drawWithContent {
                 val d = drawn()
                 keepPicture(d)
-                window(d, density, paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
+                window(d, density, paper, if (desk.run == null) field else paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
                     val left = if (wakes()) 1f else asleep.value
                     if (left > 0f) last()?.let { still(Rect(Offset.Zero, size), it, left) }
                 }
@@ -234,7 +235,7 @@ private fun TileWindow(pane: PaneModel, title: String, enabled: Boolean, send: (
 /** The `layoutId` of a window that is open but not shown: measured as at [rect], placed far outside. */
 internal data class ParkedAt(val rect: RectDp)
 
-private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean, over: DrawScope.() -> Unit) {
+private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, room: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean, over: DrawScope.() -> Unit) {
     val left = (-d.insetX * density).toFloat()
     val top = (-d.insetY * density).toFloat()
     val w = (d.now.width * density).toFloat()
@@ -242,7 +243,8 @@ private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, fiel
     if (w < 1f || h < 1f) return
     val content = this
     clipRect(left, top, left + w, top + h) {
-        drawRect(paper, Offset(left, top), Size(w, h))
+        drawRect(room, Offset(left, top), Size(w, h))
+        if (room != paper) drawRect(paper)
         content.drawContent()
         over()
         if (shade > 0.004f) drawRect(field.copy(alpha = shade), Offset(left, top), Size(w, h))
