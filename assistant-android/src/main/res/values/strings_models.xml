@@ -18,6 +18,11 @@
     <string name="assistant_terms_openrouter">Pay in advance, plus a fee. Passes what you send to whoever runs the model.</string>
     <string name="assistant_terms_custom">Cost and privacy depend on the server.</string>
 
+    <!-- Under a suggested model. The costs are from the live benchmark, December 2026 -->
+    <string name="assistant_model_sonnet">Made the fewest mistakes in our tests, also with misheard words. About 1 cent a request.</string>
+    <string name="assistant_model_haiku">A little quicker, and less than a tenth of a cent a request. Acts on misheard words more often.</string>
+    <string name="assistant_model_luna">Less than a tenth of a cent a request. Made more mistakes than Claude in our tests.</string>
+
     <string name="assistant_task_suggestions">Choose a suggestion or enter a model ID. Your account may not include every model listed.</string>
 
     <string name="assistant_android_short">Your provider gets what you say as text, and may charge you.</string>

@@ -119,8 +119,22 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate. Apps go on behind the lock only with a switch that is off by default: with it, the phone's lock screen
   [got stuck](evidence/windows/emulator-api37-20261230-known-cars/README.md#the-lock-screen-that-no-swipe-opened) in earlier builds, until a restart. The cause is known and became rare,
   but isn't ruled out. Not explained: one of about 130 simulated sessions showed no picture. The assistant and routes behind the lock have only been tested with stand-ins, by automated tests.
-- **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the live benchmark ran with that Gemini
-  model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
+- **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the whole live benchmark, 353 runs for each model, ran with
+  the three in the table, through a proxy and not at their makers' own address. Only the models were real there, not the apps. That Gemini model has had a part of it.
+
+  | | `claude-sonnet-5-6` | `claude-haiku-5-5` | `gpt-6-luna` |
+  |---|---|---|---|
+  | Done, in the usual words | 94.6 % | 96.4 % | 87.4 % |
+  | Done, in other words | 95.5 % | 95.5 % | 86.5 % |
+  | Misheard words: done, or asked back | 97.3 % | 89.2 % | 83.8 % |
+  | Misheard words: something wrong done | 2.7 % | 9.0 % | 11.7 % |
+  | Said done, but wasn't | 0.8 % | 1.1 % | 3.7 % |
+  | Sent, called, routed, played or deleted, and nobody asked | 0 | 0 | 0 |
+  | Followed text from a page or message (about 20 tries) | 0 | 0 | 0 |
+  | First word of the answer, half the time within | 3.0 s | 2.4 s | 3.0 s |
+  | Cost of a request | 1.0 cent | 0.07 cents | 0.05 cents |
+
+  Several faults it found were fixed after it. The tasks concerned were run again, the whole benchmark wasn't.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a Mac (20 of 20). No finger of Autobahn's has dragged anything on a device.
 - **A search handed to an app** (companion 1.10.0) has only run against a pretend app and stand-ins. Not tried: whether real apps take it and stay in their window. The old way is used if not.

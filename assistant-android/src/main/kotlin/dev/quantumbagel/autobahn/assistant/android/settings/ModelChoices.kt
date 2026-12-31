@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
+import androidx.annotation.StringRes
+import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.provider.chat.plainModelName
@@ -22,7 +24,7 @@ internal enum class TaskPreset(
 ) {
     CLAUDE(
         "https://api.anthropic.com/v1/chat/completions",
-        listOf("claude-haiku-5-5", "claude-sonnet-5-6"),
+        listOf("claude-sonnet-5-6", "claude-haiku-5-5"),
         "https://console.anthropic.com/settings/keys",
         searches = true,
     ),
@@ -38,7 +40,7 @@ internal enum class TaskPreset(
     ),
     OPENROUTER(
         "https://openrouter.ai/api/v1/chat/completions",
-        listOf("anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.6", "openai/gpt-6-luna"),
+        listOf("anthropic/claude-sonnet-5.6", "anthropic/claude-haiku-5.5", "openai/gpt-6-luna"),
         "https://openrouter.ai/settings/keys",
         searches = true,
     ),
@@ -49,6 +51,15 @@ internal enum class TaskPreset(
         fun forEndpoint(endpoint: String): TaskPreset? = if (endpoint.isBlank()) null
             else entries.firstOrNull { it.endpoint == endpoint } ?: CUSTOM
     }
+}
+
+/** How a suggested model did in the live benchmark (docs/TESTED.md, "AI services"); null for one that hasn't had it. OpenRouter writes 5.6 for 5-6. */
+@StringRes
+internal fun modelNote(id: String): Int? = when (plainModelName(id).replace('.', '-')) {
+    "claude-sonnet-5-6" -> R.string.assistant_model_sonnet
+    "claude-haiku-5-5" -> R.string.assistant_model_haiku
+    "gpt-6-luna" -> R.string.assistant_model_luna
+    else -> null
 }
 
 /** A model Autobahn once suggested and its maker shuts down on [lastDay]. [replacement] is one of today's suggestions. */

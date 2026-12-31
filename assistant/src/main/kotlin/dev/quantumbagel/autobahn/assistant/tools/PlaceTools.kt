@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.json.obj
+import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
+import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.port.Here
 import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
@@ -362,6 +364,7 @@ class ParkedCarTool(
     private val navigation: NavigationPort?,
     private val lock: PhoneLockPort,
     private val units: () -> Units,
+    private val memory: LongTermMemory? = null,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : Tool {
     override val name = "parked_car"
@@ -391,12 +394,19 @@ class ParkedCarTool(
 
     override fun changed(result: ToolResult): Boolean = (result.facts["action"] as? JsonPrimitive)?.content != WHERE
 
+    /** What they had it remember about the spot, such as the level. They mean that, too, and are asked as [ForgetPreferenceTool] asks. */
+    private val told = Assessed<Preference>()
+
+    private fun told(): Preference? = runCatching { memory?.view()?.firstOrNull { SPOT.containsMatchIn(it.key) } }.getOrNull()
+
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment = when (action(args)) {
         GO -> if (NavigationIntent.asked(ctx.userText) || WALK.containsMatchIn(ctx.userText)) Assessment(noConsequenceBecause = "The person asked for the way.")
         else Assessment(consequence = Consequence(ConsequenceKind.START_NAVIGATION, "Show the way to your car in the map app.", always = NavigationIntent.forbidden(ctx.userText)))
 
         // It is noted anew with every drive. Only a stranger's words could be behind it otherwise.
-        FORGET -> if (ctx.read.isEmpty()) Assessment(noConsequenceBecause = "The person asked, and the next drive notes a new one.")
+        FORGET -> told().also { told.put(ctx, it) }?.let {
+            Assessment(consequence = Consequence(ConsequenceKind.FORGET_PREFERENCE, "Forget ${it.key}: ${it.value}. This can't be undone."))
+        } ?: if (ctx.read.isEmpty()) Assessment(noConsequenceBecause = "The person asked, and the next drive notes a new one.")
         else Assessment(consequence = Consequence(ConsequenceKind.FORGET_PLACE, "Forget where your car is parked?"))
 
         else -> Assessment(noConsequenceBecause = "It only looks, or notes the last spot, which every drive does.")
@@ -411,6 +421,7 @@ class ParkedCarTool(
         val facts = mapOf<String, JsonElement>("action" to JsonPrimitive(action))
         if (action == FORGET) {
             parked.forget()
+            told.take(ctx)?.let { if (it == told()) memory?.forget(it.key) }
             return ctx.result(this, ResultStatus.OK, "The parking spot is forgotten.", facts = facts)
         }
         val spot = parked.spot()
@@ -487,6 +498,7 @@ class ParkedCarTool(
         const val GO = "go"
         const val REMEMBER = "remember"
         const val FORGET = "forget"
+        val SPOT = Regex("park(ed|ing)(_|$)")
 
         /** From here on it isn't the next parking space but the next street. */
         const val ROUGH_M = 100.0

@@ -470,7 +470,7 @@ internal class WebOpenTool(private val opener: PageOpener, private val lock: Pho
     override val sayings = Sayings(Topic.NEWS, "Open that page")
     override val plain = PlainWords("The page was handed to the browser.", "opening a web page")
     override val outsideText = OutsideText.NAMES
-    override val description = "Show a page that was found, a link the person gave or a site they named, in a browser window, which it opens too. Only when they ask to see it."
+    override val description = "Open a website they named, a link they gave or a page that was found, in one step: it opens the browser's window, too. Only when they ask to see it."
     override val params = listOf(PAGE, LINK, Param("app", ParamType.STRING, "The browser, if they named one.", required = false, ref = RefKind.APP))
     override val capability = ToolCapability.WEB_PAGES
     override val sensitivity = Sensitivity.CHANGE

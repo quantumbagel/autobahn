@@ -5,6 +5,8 @@
     <string name="assistant_setup_intro">Tell Autobahn what to do, by voice or in writing. An AI service on the internet works out what you mean. That’s your provider, and you choose it.</string>
     <!-- The three steps the first time -->
     <string name="assistant_setup_step_provider">1. Choose your provider</string>
+    <!-- By the live benchmark. Gemini has only had a part of it. -->
+    <string name="assistant_setup_not_sure">Not sure? Claude got more right than OpenAI in our tests. Gemini is free to try, but we’ve tested it less.</string>
     <string name="assistant_setup_step_key">2. Get a key</string>
     <string name="assistant_setup_step_paste">3. Paste the key here</string>
     <string name="assistant_setup_who">Provider</string>

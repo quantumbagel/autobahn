@@ -64,7 +64,7 @@ Press Talk and say what you want, in your own words. For example:
 **What can I say?** in Talk has all of it, with what isn't set up yet. It asks before it sends, calls, buys or deletes something, and **When to ask** lets you change that. In this early version it doesn't ask about buttons inside apps that it doesn't know.
 Not all of this has been tried for real. [STATUS.md](STATUS.md#what-the-assistant-does) says which parts.
 
-**What it needs.** It's off until you set it up in Settings → Assistant: choose an AI provider (Claude, OpenAI, Gemini, OpenRouter or a server of your own), and enter a key from their website. The setup shows how to get one and what each one costs.
+**What it needs.** It's off until you set it up in Settings → Assistant: choose an AI provider (Claude, OpenAI, Gemini, OpenRouter or a server of your own), and enter a key from their website. The setup shows how to get one and what each one costs. Not sure? In [our tests](docs/TESTED.md) Claude Sonnet made the fewest mistakes, for about 1 cent a request. Claude Haiku costs less than a tenth of a cent and is a little quicker, but acts on misheard words more often.
 Android asks for each thing it uses, such as the microphone or your calendar. **Ready for the car** has them in one place, so nothing asks for your phone while you drive.
 
 **What goes where**

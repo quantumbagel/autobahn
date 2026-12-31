@@ -103,6 +103,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     } else {
         Note(stringResource(R.string.assistant_setup_intro))
         Section(stringResource(R.string.assistant_setup_step_provider))
+        Note(stringResource(R.string.assistant_setup_not_sure))
         providers()
     }
 
@@ -158,7 +159,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         QueryCredentialWarning(address)
         Section(stringResource(R.string.assistant_setup_model))
         Note(stringResource(R.string.assistant_task_suggestions))
-        Choices { chosen.suggestions.forEach { id -> RadioRow(id, model == id) { model = id } } }
+        Choices { chosen.suggestions.forEach { id -> RadioRow(id, model == id, modelNote(id)?.let { stringResource(it) }) { model = id } } }
         OutlinedTextField(
             value = model, onValueChange = { model = it }, singleLine = true,
             label = { Text(stringResource(R.string.assistant_setup_model_id)) },

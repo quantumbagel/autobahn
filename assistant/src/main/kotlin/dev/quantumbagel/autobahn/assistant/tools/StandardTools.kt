@@ -253,7 +253,7 @@ object StandardTools {
             ports.route?.let { tools += listOf(RouteStatusTool(it), RouteChangeTool(it, nav, ports.savedPlaces, lock, before), MapAppTool(it)) }
         }
         ports.savedPlaces?.let { tools += listOf(SavedPlacesTool(it), PlaceKeepTool(it, ports.here, ports.route)) }
-        ports.parked?.let { tools += ParkedCarTool(it, ports.here, ports.navigation, lock, read) }
+        ports.parked?.let { tools += ParkedCarTool(it, ports.here, ports.navigation, lock, read, memory) }
         ports.weather?.let { tools += WeatherTool(it, ports.here, ports.savedPlaces, ports.route, read) }
         tools += VehicleReadingTool(monitor, units, unreadable)
         dashboard?.let { host ->

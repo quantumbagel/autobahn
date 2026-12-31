@@ -45,7 +45,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 **Its screens.** The settings, Talk and the cards were looked at on the emulator. Much was rebuilt after that and **nobody has seen it**: the setup in three steps, Ready for the car, Apps, Privacy, When to ask, the examples
 in Talk and "What can I say?".
 
-**AI models.** Tried with real requests: `claude-sonnet-5-6`, `claude-haiku-5-5` and `gpt-6-luna` (through a proxy, not at their makers' own address) and `gemini-3.5-flash-lite`. Not tried: `gemini-helium`, OpenRouter, a server of your own.
+**AI models.** The setup suggests `claude-sonnet-5-6` first for Claude, because it made the fewest mistakes ([numbers](docs/TESTED.md)). Tried with real requests: `claude-sonnet-5-6`, `claude-haiku-5-5` and `gpt-6-luna` (through a proxy, not at their makers' own address) and `gemini-3.5-flash-lite`. Not tried: `gemini-helium`, OpenRouter, a server of your own.
 
 ## Everything else
 

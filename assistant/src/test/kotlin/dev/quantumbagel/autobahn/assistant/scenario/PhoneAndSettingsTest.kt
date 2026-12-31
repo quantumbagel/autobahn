@@ -83,7 +83,7 @@ class PhoneAndSettingsTest {
         assertEquals(AlertChoice.SHOW, r.own.alerts[chat])
         r.own.messagesOff = "Messages are off."
         assertEquals("not \"they come up\" where they don't", "Messages are off.", r.use("autobahn", "action" to "alerts", "value" to "show").second)
-        r.use("autobahn", "action" to "alerts", "value" to "only_calls")
+        r.use("autobahn", "action" to "alerts", "app" to "all", "value" to "only_calls")
         assertTrue(r.own.onlyCalls)
     }
 
