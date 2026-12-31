@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: I have an idea
+description: Something you're missing.
+labels: ["enhancement", "not read yet"]
+body:
+  - type: markdown
+    attributes:
+      value: Have a look at the [roadmap](https://github.com/quantumbagel/autobahn/blob/main/ROADMAP.md) first. It may be there already.
+  - type: textarea
+    id: situation
+    attributes:
+      label: When did you miss it?
+      description: Tell us about the moment, not just the feature. "I was driving and wanted to..."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

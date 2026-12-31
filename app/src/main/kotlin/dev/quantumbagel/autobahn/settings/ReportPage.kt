@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -49,7 +50,7 @@ import dev.quantumbagel.autobahn.ui.appVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** What helps to find a fault, as one text that the person reads whole and can change. Only Share and Copy take it anywhere. */
+/** What helps to find a fault, as one text that the person reads whole and can change. Only Share and Post take it anywhere, and Post leaves the pasting to them. */
 @Composable
 internal fun ReportPage(container: AppContainer) {
     val context = LocalContext.current
@@ -67,6 +68,8 @@ internal fun ReportPage(container: AppContainer) {
     }
     var note by remember { mutableStateOf<Int?>(null) }
     val name = stringResource(R.string.report_text)
+    val browser = LocalUriHandler.current
+    val form = stringResource(R.string.about_source) + "/issues/new/choose"
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.space6, vertical = Dash.space2)) {
         // With the keyboard open on a phone held sideways there is only room to write.
         val roomy = maxHeight >= 280.dp
@@ -80,12 +83,14 @@ internal fun ReportPage(container: AppContainer) {
                 note?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                     SecondaryButton(
-                        stringResource(R.string.report_copy), { note = copy(context, report.text.toString()) }, Modifier.weight(1f), enabled = written,
-                    )
-                    PrimaryButton(
                         stringResource(R.string.report_share), { note = share(context, report.text.toString()) }, Modifier.weight(1f), enabled = written,
                         icon = R.drawable.ic_share,
                     )
+                    PrimaryButton(stringResource(R.string.report_post), {
+                        note = copy(context, report.text.toString())
+                        // The handler throws where no app opens web pages. The text is copied all the same.
+                        if (note == R.string.report_copied && runCatching { browser.openUri(form) }.isFailure) note = R.string.report_no_browser
+                    }, Modifier.weight(1f), enabled = written)
                 }
             }
         }
@@ -107,11 +112,11 @@ private suspend fun facts(context: Context, container: AppContainer): ReportFact
     )
 }
 
-/** What to say afterwards: from Android 13 on it shows itself what was copied. It refuses a text that is too long by throwing. */
+/** What to say afterwards. Android refuses a text that is too long by throwing. */
 @StringRes
-private fun copy(context: Context, text: String): Int? = try {
+private fun copy(context: Context, text: String): Int = try {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.report_text), text))
-    R.string.report_copied.takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU }
+    R.string.report_copied
 } catch (_: RuntimeException) {
     R.string.report_too_long
 }

@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: I tried it in a car
+description: It worked, or it didn't. Both help the next person with the same car.
+title: "[Car] make, model, year"
+labels: ["tried in a car", "not read yet"]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read what you write here. Leave out names, addresses and your license plate.
+  - type: input
+    id: car
+    attributes:
+      label: Car and screen
+      description: Make, model, year and country. For a screen you added, its name.
+      placeholder: Example Hatchback, 2023, Canada
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options:
+        - It works
+        - It works, but something is wrong
+        - There's a connection, but no picture
+        - It doesn't connect
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How was it connected?
+      options:
+        - Cable
+        - Wirelessly
+        - Tried both
+    validations:
+      required: true
+  - type: dropdown
+    id: certificate
+    attributes:
+      label: Which certificate?
+      options:
+        - The one Autobahn made on my phone
+        - One I imported
+        - I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report from the app
+      description: In Autobahn, open Settings → About → Report a problem and tap Post on GitHub. That copies the text. Paste it here.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: What did the car show? What had you tried before?

@@ -75,7 +75,7 @@ Only Android 17 has been tried.
 4. **App stores:** we don't know whether they'd accept accessibility control or a companion started through developer
    tools. Autobahn can't be used without the companion because an ordinary app can't have third-party windows
    ([why](docs/COMPATIBILITY.md)).
-5. **Security contact:** there's no private channel for reports.
+5. **Security contact:** reports go [privately to GitHub](SECURITY.md). That can only be switched on once the repository is public.
 6. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap and Private.coffee before many people use the weather and the places without a key.
 
 ## Known defects and gaps

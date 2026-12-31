@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/quantumbagel/autobahn/security/advisories/new
+    about: Please report it privately here, not in an issue.
+  - name: What works, and what doesn't yet
+    url: https://github.com/quantumbagel/autobahn/blob/main/STATUS.md
+    about: Known problems and what nobody has tried.

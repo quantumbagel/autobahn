@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Something doesn't work
+description: A crash, a wrong answer, or something that looks broken.
+labels: ["bug", "not read yet"]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read what you write here. Leave out names, addresses and keys.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do or say, what did you expect, and what came instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - On a phone
+        - On a tablet
+        - On a car display
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Sometimes
+        - Once
+  - type: textarea
+    id: report
+    attributes:
+      label: Report from the app
+      description: In Autobahn, open Settings → About → Report a problem and tap Post on GitHub. That copies the text. Paste it here.
+      render: text
