@@ -78,6 +78,8 @@ dependencies {
     // The instrumented suite drives the real activity through real touches and Home's state holder; no Compose UI
     // test artifacts are in the catalog, so none are used.
     androidTestImplementation(project(":headunit-sim"))
+    // The scripted model.
+    androidTestImplementation(testFixtures(project(":assistant")))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.junit)

@@ -20,18 +20,11 @@ interface AppPrefs {
 
     /** App windows was turned on, and not turned off since: its helper may be started again when Autobahn is opened. */
     var keepAppWindowsOn: Boolean
-
-    /**
-     * The one answer an earlier build kept for every car, if apps may go on there while the phone is locked. Null without one.
-     * Each car has its own now ([dev.quantumbagel.autobahn.carlink.CarsWhileLocked]), and this is cleared once it was moved there.
-     */
-    var earlierCarAnswer: Boolean?
 }
 
 class InMemoryAppPrefs(
     override var startChoice: StartChoice? = null,
     override var keepAppWindowsOn: Boolean = false,
-    override var earlierCarAnswer: Boolean? = null,
 ) : AppPrefs
 
 /** [AppPrefs] in a private [SharedPreferences] file, opened by [open] on first use. Reads the disk: not on Main. */
@@ -48,15 +41,10 @@ class SharedPreferencesAppPrefs(open: () -> SharedPreferences) : AppPrefs {
         get() = prefs.getBoolean(KEY_APP_WINDOWS, false)
         set(value) = prefs.edit { putBoolean(KEY_APP_WINDOWS, value) }
 
-    override var earlierCarAnswer: Boolean?
-        get() = if (prefs.contains(KEY_CAR_WHILE_LOCKED)) prefs.getBoolean(KEY_CAR_WHILE_LOCKED, false) else null
-        set(value) = prefs.edit { if (value == null) remove(KEY_CAR_WHILE_LOCKED) else putBoolean(KEY_CAR_WHILE_LOCKED, value) }
-
     companion object {
         const val FILE: String = "autobahn-prefs"
         private const val KEY_START = "start_choice"
         private const val KEY_APP_WINDOWS = "keep_app_windows_on"
-        private const val KEY_CAR_WHILE_LOCKED = "car_while_locked"
     }
 }
 
@@ -110,11 +98,5 @@ class PreloadedAppPrefs(open: () -> AppPrefs) : AppPrefs {
                 known.value = known.value?.copy(keepAppWindowsOn = value)
                 stored.keepAppWindowsOn = value
             }
-        }
-
-    override var earlierCarAnswer: Boolean?
-        get() = stored.earlierCarAnswer
-        set(value) {
-            stored.earlierCarAnswer = value
         }
 }

@@ -14,9 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** An app running in a window of the layout, or in the temporary one. [ready]: it is on screen and takes touches. */
+/** An app running in a window. [ready]: it is on screen and takes touches. [away]: its window is in another set. */
 internal data class AppWindow(
-    val packageName: String, val number: Int, val generation: Int, val ready: Boolean, val minimized: Boolean = false,
+    val packageName: String, val number: Int, val generation: Int, val ready: Boolean, val away: Boolean = false,
 )
 
 /** The windows one display shows now, in the layout's order. [large]: the one that fills the display, if one does. */
@@ -30,7 +30,7 @@ internal fun shownWindows(ui: HomeUiState, onCar: Boolean): ShownWindows {
     val document = ui.document
     val apps = ui.appContext(onPhone = !onCar)
     if (!ui.appWindowsOn || !apps.liveHere || (onCar && !ui.appsOnCar) || document == null) return ShownWindows()
-    val seen = document.layout.shownPanes.map { it.id }
+    val seen = document.layout.panes.map { it.id }
     return ShownWindows(
         ui.appPanes.values.filter { it.pane !in apps.elsewhere }.sortedBy { it.pane !in seen }.map {
             val away = it.pane !in seen
@@ -58,7 +58,7 @@ internal class RouteWindows(
     private val guiding: () -> String?,
     /** `WindowHost.openLink`: the index of the link the window's app took, or null. */
     private val open: suspend (number: Int, generation: Int, links: List<String>) -> Int?,
-    /** Brings a minimized window back, or opens the app in one. */
+    /** Goes to the window, or opens the app in one. */
     private val restore: (packageName: String, onCar: Boolean) -> Unit,
     /** The map app to open in the car when no window there has one; null while none can start there. */
     private val instead: (apps: List<MapApp>) -> MapApp? = { null },
@@ -82,7 +82,7 @@ internal class RouteWindows(
             val now = shown(onCar)
             val there = choose(now.first(), apps, wanted)
             val chosen = there?.packageName ?: otherwise ?: return@withContext null
-            if (there == null || there.minimized) restore(chosen, onCar)
+            if (there == null || there.away) restore(chosen, onCar)
             // Just added, restored or settling after a resize: a moment later it can take the place.
             val window = withTimeoutOrNull(READY_MS) {
                 now.first { s -> s.windows.any { it.packageName == chosen && it.ready } }

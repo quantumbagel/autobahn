@@ -123,7 +123,7 @@ class S22_NotificationsPageAndSettingsTest {
         Device.tapNode(Device.string(R.string.display_app_profiles))
         Device.awaitNode(Device.string(R.string.app_profile_search))
         Device.scrollToAndTap(activity, Device.CLOCK_LABEL)
-        Device.awaitNode(Device.string(R.string.display_open_mode))
+        Device.awaitNode(Device.string(R.string.display_window_options))
         val density = Device.string(R.string.display_density)
         val options = Device.string(R.string.display_window_options)
         Device.scrollTo(activity, options)

@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.panes
 
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.CapabilityPolicy
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
@@ -146,21 +145,4 @@ object AppPanePresenter {
      */
     fun densityDpi(slotDensityDpi: Int, profileDensityDpi: Int, drawnDensity: Float): Int =
         (slotDensityDpi * drawnDensity * 160.0 / profileDensityDpi).roundToInt().coerceIn(72, 960)
-}
-
-/** What choosing an app in the content picker will do, said on its row. */
-enum class AppRowAction {
-    /** App windows is on: the app runs in the pane. */
-    RUNS_IN_PANE,
-
-    /** App windows is off: choosing it opens the page that says how to turn it on. */
-    NEEDS_APP_WINDOWS,
-}
-
-data class AppPickerRow(val app: LaunchableApp, val action: AppRowAction)
-
-object AppPicker {
-    fun rows(apps: List<LaunchableApp>, modeOn: Boolean): List<AppPickerRow> = apps
-        .sortedBy { it.label.lowercase() }
-        .map { AppPickerRow(it, if (modeOn) AppRowAction.RUNS_IN_PANE else AppRowAction.NEEDS_APP_WINDOWS) }
 }

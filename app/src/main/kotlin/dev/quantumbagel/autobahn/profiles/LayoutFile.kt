@@ -2,12 +2,11 @@
 package dev.quantumbagel.autobahn.profiles
 
 import dev.quantumbagel.autobahn.core.Parsed
-import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ScreenRules
-import dev.quantumbagel.autobahn.core.screen.withoutTiles
+import dev.quantumbagel.autobahn.profiles.ProfileCodec.ofApps
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -29,8 +28,8 @@ enum class AppKind {
 
 /**
  * One layout to give to someone: its [name], its windows and how they are arranged on each display shape, and the [kinds]
- * of the apps in them by package name. **Never in it**: anything about a car, a person or this phone (the rail and its
- * pins, the theme and its picture, other layouts, places, settings of the app).
+ * of the apps in them by package name. **Never in it**: anything about a car, a person or this phone (the rail, the
+ * theme, other layouts, places, settings of the app).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -53,7 +52,6 @@ object LayoutFileCodec {
 
     private const val NOT_A_LAYOUT = "This isn't a shared layout."
     private const val DAMAGED = "This layout is damaged, so it can't be added."
-    private const val ONLY_WIDGETS = "This layout has only widgets from an earlier version, and Autobahn has none anymore."
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -91,10 +89,9 @@ object LayoutFileCodec {
             return Parsed.Invalid(DAMAGED)
         }
         val name = ScreenNames.normalize(file.name) ?: return Parsed.Invalid(DAMAGED)
-        val layout = plain(file.layout)
+        val layout = file.layout.ofApps() ?: return Parsed.Invalid(DAMAGED)
         if (ScreenRules.check(ScreenDocument(layout = layout)).isNotEmpty()) return Parsed.Invalid(DAMAGED)
-        val apps = layout.withoutTiles() ?: return Parsed.Invalid(ONLY_WIDGETS)
-        return Parsed.Ok(LayoutFile(name = name, layout = apps, kinds = file.kinds))
+        return Parsed.Ok(LayoutFile(name = name, layout = layout, kinds = file.kinds))
     }
 
     /** A kind a newer build added would refuse the whole file; its app is then simply one without a kind. */
@@ -102,10 +99,5 @@ object LayoutFileCodec {
         val kinds = root["kinds"] as? JsonObject ?: return JsonObject(root - "kinds")
         val known = setOf("maps", "music")
         return JsonObject(root + ("kinds" to JsonObject(kinds.filterValues { (it as? JsonPrimitive)?.content in known })))
-    }
-
-    /** What a layout is without the moment it was in: nothing minimized, and no widget, which is of one phone only. */
-    fun plain(layout: ScreenLayout): ScreenLayout = layout.restored().let { l ->
-        l.copy(panes = l.panes.map { if (it.content is PaneContent.Widget) it.copy(content = PaneContent.Empty) else it })
     }
 }

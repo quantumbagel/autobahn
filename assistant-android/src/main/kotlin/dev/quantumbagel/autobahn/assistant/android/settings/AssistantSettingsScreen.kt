@@ -467,11 +467,6 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
     val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
     val settingUp = !state.taskConfigured || unfinished
-    if (s.voiceServiceGone) {
-        Note(stringResource(R.string.assistant_voice_gone))
-        Note(stringResource(if (state.oldKeysLeft) R.string.assistant_voice_gone_key_left else R.string.assistant_voice_gone_key))
-        BigButton(stringResource(R.string.assistant_dismiss), null, { onIntent(SettingsIntent.VoiceServiceGoneRead) }, Modifier.fillMaxWidth())
-    }
     // Whatever is wrong with its setup, an assistant that is on can be turned off.
     if (s.enabled || !settingUp) SwitchRow(
         stringResource(R.string.assistant_settings_switch),
@@ -495,8 +490,6 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
-    } else {
-        RetiredModelNotice(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
     }
     SETTINGS_ORDER.forEach { page ->
         if (page == SettingsPage.PROVIDER && settingUp) return@forEach

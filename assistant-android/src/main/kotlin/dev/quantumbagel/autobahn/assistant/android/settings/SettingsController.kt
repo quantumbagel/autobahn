@@ -103,8 +103,6 @@ data class AssistantSettingsUiState(
     val atRecordings: Boolean = false,
     val settings: AssistantSettings = AssistantSettings(),
     val credentials: Map<CredentialField, VaultState> = emptyMap(),
-    /** The key of a voice service that is gone could not be verified removed yet. */
-    val oldKeysLeft: Boolean = false,
     val credentialProblem: Pair<CredentialField, SecretProblem>? = null,
     val endpointProblems: Map<EndpointField, EndpointProblem> = emptyMap(),
     val testing: Boolean = false,
@@ -171,11 +169,6 @@ sealed interface SettingsIntent {
 
     data class SetEndpoint(val field: EndpointField, val url: String) : SettingsIntent
 
-    /** Save the preview as one edit: a refused address must not change the model either. */
-    data class SetTaskProvider(val endpoint: String, val model: String) : SettingsIntent {
-        override fun toString(): String = "SetTaskProvider(<redacted>)"
-    }
-
     /**
      * Setup in one step: save the address, the model and [key] (blank: the saved one stays), test them, and turn the
      * assistant on if the test passes. The key is not kept anywhere but the vault.
@@ -185,9 +178,6 @@ sealed interface SettingsIntent {
     }
 
     data class SetModel(val model: String) : SettingsIntent
-
-    /** The person has read that their voice service is gone. */
-    data object VoiceServiceGoneRead : SettingsIntent
 
     data class SetSounds(val on: Boolean) : SettingsIntent
     data class SetListenAfterQuestions(val on: Boolean) : SettingsIntent
@@ -352,7 +342,7 @@ class SettingsController(
     fun onIntent(intent: SettingsIntent) {
         if (intent is SettingsIntent.Open || intent is SettingsIntent.SetEndpoint || intent is SettingsIntent.SetCredential ||
             intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetSearchMode || intent is SettingsIntent.SetEnabled ||
-            intent is SettingsIntent.SetModel || intent is SettingsIntent.SetStreaming || intent is SettingsIntent.SetTaskProvider ||
+            intent is SettingsIntent.SetModel || intent is SettingsIntent.SetStreaming ||
             intent is SettingsIntent.Connect
         ) cancelProbe()
         when (intent) {
@@ -393,8 +383,6 @@ class SettingsController(
             is SettingsIntent.SetEnabled -> change { it.copy(enabled = intent.on) }
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
-            is SettingsIntent.SetTaskProvider -> setEndpoint(EndpointField.PROVIDER, intent.endpoint, intent.model)
-            SettingsIntent.VoiceServiceGoneRead -> change { it.copy(voiceServiceGone = false) }
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
             is SettingsIntent.SetListenAfterQuestions -> change { it.copy(listenAfterQuestions = intent.on) }
             is SettingsIntent.SetSpeechLanguage -> if (intent.tag == null || intent.tag in state.value.speechLanguages.orEmpty()) {
@@ -616,7 +604,7 @@ class SettingsController(
     private fun canStartTaskTest(): Boolean = probe?.isActive != true && state.value.canTestTask &&
             state.value.settings.provider == store.state.value.provider && vaults[CredentialField.PROVIDER_KEY]?.isConfigured == true
 
-    private fun setEndpoint(field: EndpointField, url: String, model: String? = null) {
+    private fun setEndpoint(field: EndpointField, url: String) {
         val t = url.trim()
         val check = EndpointPolicy.check(t)
         val problem = (check as? EndpointCheck.Invalid)?.problem?.takeIf { t.isNotEmpty() }
@@ -654,12 +642,7 @@ class SettingsController(
         if (token == null) mutable.update { it.copy(lastTestFailure = null) }
         change {
             when (field) {
-                EndpointField.PROVIDER -> it.copy(
-                    provider = it.provider.copy(
-                        endpoint = t,
-                        model = model?.trim() ?: it.provider.model
-                    )
-                )
+                EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t))
 
                 EndpointField.SEARCH -> it.copy(searchEndpoint = t)
                 EndpointField.PLACES -> it.copy(placesEndpoint = t)
@@ -711,7 +694,6 @@ class SettingsController(
         return s.copy(
             settings = store.state.value,
             credentials = vaults.mapValues { it.value.state.value },
-            oldKeysLeft = store.oldKeysLeft,
             voices = runCatching(voices).getOrDefault(emptyList()),
             recognition = runCatching(recognition).getOrDefault(RecognitionMode.UNAVAILABLE),
             mediaAccess = access.mediaAccess(),

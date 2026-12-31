@@ -116,10 +116,6 @@ object CarPreflight {
         }
     }
 
-    /** Labels of the other apps that may take the car (for the L01 explanation). */
-    fun otherHandlerLabels(f: PreflightFacts): List<String> =
-        f.others.orEmpty().filter { it.mayTakeCar }.map { it.displayName }.distinct()
-
     private fun connection(f: PreflightFacts): PreflightLine {
         val listed = f.accessories
             ?: return PreflightLine(

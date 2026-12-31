@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ports
 
-import dev.quantumbagel.autobahn.assistant.memory.JsonFilePreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
@@ -20,8 +19,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /**
- * The long-term preferences file, in the format `:assistant`'s [JsonFilePreferenceStore] reads and writes
- * (`{"format":1,"preferences":[...]}`), so a file either one wrote loads in the other. Written through `:vehicle`'s
+ * The long-term preferences file (`{"format":1,"preferences":[...]}`). Written through `:vehicle`'s
  * [StoreFiles.replace]: a temporary file forced to storage (fsync), then an atomic rename, so a power cut leaves the old
  * file or the new one. A file that is too large or cannot be read or decoded is moved aside to `<name>.unreadable`
  * (`-2`, `-3`, ...: never replaced, and deleted only by [deleteKeptAside]) and the memory starts empty; if it cannot be
@@ -44,7 +42,7 @@ class LongTermMemoryFile(private val file: Path, private val files: StoreFiles =
                 return emptyList()
             }
             // Asked first, so that a huge file is never read into memory.
-            if (file.toFile().length() > JsonFilePreferenceStore.MAX_BYTES) return aside("is too large")
+            if (file.toFile().length() > MAX_BYTES) return aside("is too large")
             files.read(file)
         } catch (e: IOException) {
             return aside("could not be read (${e.message})")
@@ -68,11 +66,11 @@ class LongTermMemoryFile(private val file: Path, private val files: StoreFiles =
         // Only forgetting everything saves nothing while stuck: load() is empty then, so there is no last one to forget.
         if (preferences.isNotEmpty()) stuck?.let { throw UnreadableStoreException(it) }
         val form = buildJsonObject {
-            put("format", JsonPrimitive(JsonFilePreferenceStore.FORMAT))
+            put("format", JsonPrimitive(FORMAT))
             put("preferences", json.encodeToJsonElement(list, preferences))
         }
         val bytes = json.encodeToString(form).toByteArray(Charsets.UTF_8)
-        if (bytes.size > JsonFilePreferenceStore.MAX_BYTES) throw IOException("The preferences are too large to save")
+        if (bytes.size > MAX_BYTES) throw IOException("The preferences are too large to save")
         files.replace(file, bytes)
         stuck = null
     }
@@ -101,5 +99,12 @@ class LongTermMemoryFile(private val file: Path, private val files: StoreFiles =
             stuck = "${file.fileName} $problem and could not be moved aside (${e.message}); nothing is saved over it"
         }
         return emptyList()
+    }
+
+    companion object {
+        private const val FORMAT: Int = 1
+
+        /** Several times what `LongTermMemory.MAX_ENTRIES` of the longest preferences need, escapes included. */
+        const val MAX_BYTES: Int = 256 * 1024
     }
 }

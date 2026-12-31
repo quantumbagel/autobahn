@@ -4,29 +4,21 @@ package dev.quantumbagel.autobahn.core.edit
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
-import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.ScreenRules
-import dev.quantumbagel.autobahn.core.screen.Shortcut
-import dev.quantumbagel.autobahn.core.screen.DisplayShape
-import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.screen.adopted
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.arranged
 import dev.quantumbagel.autobahn.core.screen.closing
 import dev.quantumbagel.autobahn.core.screen.dockings
 import dev.quantumbagel.autobahn.core.screen.movingSet
-import dev.quantumbagel.autobahn.core.screen.nodeAt
-import dev.quantumbagel.autobahn.core.screen.freshId
-import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.freshId
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
@@ -42,10 +34,7 @@ import dev.quantumbagel.autobahn.core.screen.withSet
 import dev.quantumbagel.autobahn.core.screen.without
 import dev.quantumbagel.autobahn.core.screen.withoutSet
 
-/**
- * A change to the set of saved names that is not a layout edit. It is stored in its own transaction against the saved
- * screen (never the unsaved one) and does not count as an undo step.
- */
+/** A change to the set of saved names that is not a layout edit. It is no step for Undo. */
 internal sealed interface NamedChange {
     /** What the `activeScreen` of a document becomes. */
     fun remap(active: String?): String?
@@ -68,14 +57,13 @@ internal sealed interface NamedChange {
 /** A candidate document for an operation, or why the operation does not apply. */
 internal sealed interface Plan {
     /**
-     * [alwaysSave]: never temporary. [named]: also saved under a name in the same transaction. [namedChange]: the
+     * [named]: also saved under a name in the same transaction. [namedChange]: the
      * operation renames or deletes a saved name; [document] is then the live screen as it will look afterwards.
      * [noRoom]: what to say when [document] does not pass the fit stage, instead of the first problem's own words.
      */
     data class Ready(
         val document: ScreenDocument,
         val kind: EditKind,
-        val alwaysSave: Boolean = false,
         val named: NamedScreen? = null,
         val namedChange: NamedChange? = null,
         val noRoom: String? = null,
@@ -88,13 +76,12 @@ internal sealed interface Plan {
 
 /**
  * Turns one [EditOp] and the live document into a candidate document. Pure: nothing is checked for capability, driving
- * or fit here, and nothing is written. Save, Undo and Restore need history and are planned by [ScreenEditor].
+ * or fit here, and nothing is written. Undo and Restore need history and are planned by [ScreenEditor].
  */
 internal class EditPlanner(
     private val solver: LayoutSolver,
     private val fit: FitValidator,
 ) {
-    private val spans = DividerSpans(fit, solver)
     private val room = WindowRoom(fit, solver)
 
     /**
@@ -114,7 +101,7 @@ internal class EditPlanner(
         val layout = live.layout
         val shape = profile.shape
         return when (op) {
-            is EditOp.ReplaceContent -> ifShown(live, op.pane) {
+            is EditOp.ReplaceContent -> ifPane(live, op.pane) {
                 val plain = live.replacing(op.pane, op.content)
                 val sized = if (fits(plain)) null else room.reflowed(plain, displays)?.takeIf(fits)
                 Plan.Ready(sized ?: plain, EditKind.DETAILED)
@@ -156,22 +143,22 @@ internal class EditPlanner(
                 val doc = if (live.sets.others.isNotEmpty() && layout.content(op.pane) is PaneContent.App) {
                     // An app is one app: closed here it is closed in every set.
                     live.closing(op.pane)
-                } else if (layout.shownPanes.singleOrNull()?.id == op.pane) {
+                } else if (layout.panes.singleOrNull()?.id == op.pane) {
                     live.copy(layout = layout.withContent(op.pane, PaneContent.Empty))
                 } else {
                     live.copy(
                         layout = layout.copy(
                             panes = layout.panes.filterNot { it.id == op.pane },
-                        ).restoring(op.pane).mapArrangements { it.without(op.pane) ?: it })
+                        ).mapArrangements { it.without(op.pane) ?: it })
                 }
                 Plan.Ready(doc.copy(fullscreen = live.fullscreen?.takeIf { it != op.pane }), EditKind.SIMPLE)
             }
 
             is EditOp.MovePane -> when {
                 op.pane == op.beside -> Plan.Refused("Choose another window to move it next to.")
-                else -> ifShown(live, op.pane) {
-                    ifShown(live, op.beside) {
-                        val removed = layout.storedArrangementFor(shape).without(op.pane)
+                else -> ifPane(live, op.pane) {
+                    ifPane(live, op.beside) {
+                        val removed = layout.arrangementFor(shape).without(op.pane)
                         if (removed == null) {
                             Plan.Refused("That's the only window here.")
                         } else {
@@ -187,65 +174,16 @@ internal class EditPlanner(
 
             is EditOp.SwapPanes -> when {
                 op.first == op.second -> Plan.Refused("Choose two different windows to swap.")
-                else -> ifShown(live, op.first) {
-                    ifShown(live, op.second) {
-                        val swapped = layout.storedArrangementFor(shape).swapped(op.first, op.second)
+                else -> ifPane(live, op.first) {
+                    ifPane(live, op.second) {
+                        val swapped = layout.arrangementFor(shape).swapped(op.first, op.second)
                         Plan.Ready(live.copy(layout = layout.withArrangementFor(shape, swapped)), EditKind.DETAILED)
                     }
                 }
             }
 
-            is EditOp.DockPane -> ifShown(live, op.pane) { dock(op, live, profile, fits) }
-            is EditOp.MinimizePane -> ifPane(live, op.pane) { minimize(op, live) }
-            is EditOp.RestorePane -> ifPane(live, op.pane) {
-                if (!layout.isMinimized(op.pane)) Plan.Refused("That window isn't minimized.")
-                else Plan.Ready(live.copy(layout = layout.restoring(op.pane), fullscreen = null), EditKind.DETAILED)
-            }
-
-            is EditOp.ResizeDivider -> resize(op, live, profile)
-            is EditOp.BalanceDivider -> balance(op, live, profile)
-            is EditOp.SetWeights -> {
-                val arrangement = layout.arrangementFor(shape)
-                val split = arrangement.nodeAt(op.splitPath) as? LayoutNode.Split
-                when {
-                    split == null -> Plan.Refused("That part of the layout has changed.")
-                    op.weights.size != split.children.size || op.weights.any { !it.isFinite() || it <= 0.0 } ->
-                        Plan.Refused("Give each of the ${split.children.size} parts a size above zero.")
-
-                    else -> Plan.Ready(reweighted(live, shape, op.splitPath, op.weights), EditKind.DETAILED)
-                }
-            }
-
-            is EditOp.SetArrangement -> when {
-                op.sizeClass == SizeClass.WIDE && op.root == null -> Plan.Refused("The layout for wide screens can't be removed.")
-                op.sizeClass == SizeClass.WIDE -> Plan.Ready(
-                    live.copy(layout = layout.copy(wide = op.root!!)),
-                    EditKind.DETAILED
-                )
-
-                else -> Plan.Ready(live.copy(layout = layout.copy(compact = op.root)), EditKind.DETAILED)
-            }
-
-            is EditOp.SetShapeArrangement -> when {
-                op.shape == DisplayShape.WIDE && op.root == null -> Plan.Refused("The layout for wide screens can't be removed.")
-                op.shape == DisplayShape.WIDE -> Plan.Ready(
-                    live.copy(layout = layout.copy(wide = op.root!!)),
-                    EditKind.DETAILED
-                )
-
-                op.shape == DisplayShape.COMPACT_LANDSCAPE ->
-                    Plan.Ready(live.copy(layout = layout.copy(compact = op.root)), EditKind.DETAILED)
-
-                else -> Plan.Ready(live.copy(layout = layout.copy(portrait = op.root)), EditKind.DETAILED)
-            }
-
-            is EditOp.Fullscreen -> ifPane(live, op.pane) {
-                if (layout.isMinimized(op.pane)) {
-                    Plan.Ready(live.copy(layout = layout.restoring(op.pane), fullscreen = op.pane), EditKind.DETAILED)
-                } else {
-                    Plan.Ready(live.copy(fullscreen = op.pane), EditKind.SIMPLE)
-                }
-            }
+            is EditOp.DockPane -> ifPane(live, op.pane) { dock(op, live, profile, fits) }
+            is EditOp.Fullscreen -> ifPane(live, op.pane) { Plan.Ready(live.copy(fullscreen = op.pane), EditKind.SIMPLE) }
 
             EditOp.ExitFullscreen ->
                 if (live.fullscreen == null) Plan.Refused("No window is full screen.") else Plan.Ready(
@@ -254,8 +192,6 @@ internal class EditPlanner(
                     ), EditKind.SIMPLE
                 )
 
-            is EditOp.PinShortcut -> pin(op, live)
-            is EditOp.UnpinShortcut -> unpin(op, live)
             is EditOp.SetDockPosition -> Plan.Ready(
                 live.copy(rail = live.rail.copy(dock = op.position, autoDock = false)),
                 EditKind.DETAILED
@@ -285,7 +221,6 @@ internal class EditPlanner(
                     else -> Plan.Ready(
                         live.copy(activeScreen = name),
                         EditKind.SIMPLE,
-                        alwaysSave = true,
                         named = NamedScreen(name, layout)
                     )
                 }
@@ -323,7 +258,6 @@ internal class EditPlanner(
                         Plan.Ready(
                             live.copy(activeScreen = change.remap(live.activeScreen)),
                             EditKind.DETAILED,
-                            alwaysSave = true,
                             namedChange = change,
                         )
                     }
@@ -343,7 +277,6 @@ internal class EditPlanner(
                         Plan.Ready(
                             live.copy(activeScreen = change.remap(live.activeScreen)),
                             EditKind.DETAILED,
-                            alwaysSave = true,
                             namedChange = change,
                         )
                     }
@@ -368,7 +301,6 @@ internal class EditPlanner(
                     else -> Plan.Ready(
                         live,
                         EditKind.DETAILED,
-                        alwaysSave = true,
                         named = NamedScreen(existing?.name ?: name, sized(live, op.layout, displays)),
                         namedChange = NamedChange.Put(existing?.name ?: name),
                     )
@@ -376,7 +308,7 @@ internal class EditPlanner(
             }
 
             EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision), EditKind.SIMPLE)
-            EditOp.Save, EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
+            EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
         }
     }
 
@@ -394,11 +326,6 @@ internal class EditPlanner(
     private inline fun ifPane(live: ScreenDocument, pane: PaneId, then: () -> Plan): Plan =
         if (live.layout.content(pane) == null) Plan.Refused("That window isn't in this layout.") else then()
 
-    /** For edits that need to see the window they change. */
-    private inline fun ifShown(live: ScreenDocument, pane: PaneId, then: () -> Plan): Plan = ifPane(live, pane) {
-        if (live.layout.isMinimized(pane)) Plan.Refused("That window is minimized. Restore it first.") else then()
-    }
-
     private fun dock(
         op: EditOp.DockPane,
         live: ScreenDocument,
@@ -407,39 +334,12 @@ internal class EditPlanner(
     ): Plan {
         val layout = live.layout
         val shape = profile.shape
-        if (layout.shownPanes.size == 1) return Plan.Refused("That's the only window here.")
+        if (layout.panes.size == 1) return Plan.Refused("That's the only window here.")
         if (layout.arrangementFor(shape).spans(op.pane, op.edge)) return Plan.Refused("That window is already at that edge.")
-        val ways = layout.storedArrangementFor(shape).dockings(op.pane, op.edge)
+        val ways = layout.arrangementFor(shape).dockings(op.pane, op.edge)
             .map { live.copy(layout = layout.withArrangementFor(shape, it)) }
         // When none fits, the fit stage refuses the first and says why.
         return Plan.Ready(ways.firstOrNull(fits) ?: ways.first(), EditKind.DETAILED)
-    }
-
-    private fun minimize(op: EditOp.MinimizePane, live: ScreenDocument): Plan {
-        val layout = live.layout
-        return when {
-            layout.isMinimized(op.pane) -> Plan.Refused("That window is already minimized.")
-            layout.shownPanes.size == 1 -> Plan.Refused("That's the only window here.")
-            else -> Plan.Ready(
-                live.copy(
-                    layout = layout.minimizing(op.pane),
-                    fullscreen = live.fullscreen?.takeIf { it != op.pane },
-                ),
-                EditKind.DETAILED,
-            )
-        }
-    }
-
-    /** [doc] with the shown split at [path] given [weights], in the stored arrangement [shape] uses. */
-    private fun reweighted(
-        doc: ScreenDocument,
-        shape: DisplayShape,
-        path: List<Int>,
-        weights: List<Double>,
-    ): ScreenDocument {
-        val layout = doc.layout
-        val arrangement = layout.storedArrangementFor(shape).reweighted(layout.minimizedPanes, path, weights)
-        return doc.copy(layout = layout.withArrangementFor(shape, arrangement))
     }
 
     /**
@@ -455,7 +355,6 @@ internal class EditPlanner(
     ): Plan {
         val layout = live.layout
         if (op.beside != null && layout.content(op.beside) == null) return Plan.Refused("That window isn't in this layout.")
-        if (layout.isMinimized(op.beside)) return Plan.Refused("That window is minimized. Restore it first.")
         // An app is one app, whichever set it is in. Asked for by itself it is gone to; beside something here, it comes here too.
         val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
         val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }
@@ -504,66 +403,9 @@ internal class EditPlanner(
         for (depth in 0 until path.size) {
             val splitPath = path.take(depth)
             val weights = solver.pairedWeights(current, profile, splitPath) ?: continue
-            current = reweighted(current, shape, splitPath, weights)
+            val arrangement = current.layout.arrangementFor(shape).reweighted(splitPath, weights)
+            current = current.copy(layout = current.layout.withArrangementFor(shape, arrangement))
         }
         return current
-    }
-
-    private fun resize(op: EditOp.ResizeDivider, live: ScreenDocument, profile: DisplayProfile): Plan {
-        val span = spans.of(live, profile, op.divider) ?: return Plan.Refused(DIVIDER_GONE)
-        if (!span.movable) return Plan.Refused(NO_ROOM)
-        val first = span.after(op.deltaDp)
-        if (Math.abs(first - span.firstDp) < 0.01 && op.deltaDp != 0.0) {
-            return Plan.Refused("That window is already as small as it can be.")
-        }
-        return divided(live, profile, span, first)
-    }
-
-    private fun balance(op: EditOp.BalanceDivider, live: ScreenDocument, profile: DisplayProfile): Plan {
-        val span = spans.of(live, profile, op.divider) ?: return Plan.Refused(DIVIDER_GONE)
-        if (!span.movable) return Plan.Refused(NO_ROOM)
-        if (Math.abs(span.balancedDp - span.firstDp) < 0.01) {
-            return Plan.Refused("Those windows are already as even as they can be.")
-        }
-        return divided(live, profile, span, span.balancedDp)
-    }
-
-    /** The two sides of [span] sharing their present weight so that the first is [firstDp] long. */
-    private fun divided(live: ScreenDocument, profile: DisplayProfile, span: DividerSpan, firstDp: Double): Plan {
-        val split = live.layout.arrangementFor(profile.shape).nodeAt(span.ref.splitPath) as LayoutNode.Split
-        val i = span.ref.index
-        val weights = split.children.map { it.weight }.toMutableList()
-        val pair = weights[i] + weights[i + 1]
-        weights[i] = pair * firstDp / span.pairDp
-        weights[i + 1] = pair - weights[i]
-        return Plan.Ready(reweighted(live, profile.shape, span.ref.splitPath, weights), EditKind.DETAILED)
-    }
-
-    private fun pin(op: EditOp.PinShortcut, live: ScreenDocument): Plan {
-        if (!ScreenLimits.PACKAGE_NAME.matches(op.packageName)) return Plan.Refused("That isn't a valid app.")
-        val shortcuts = live.rail.shortcuts
-        if (shortcuts.any { it.packageName == op.packageName }) return Plan.Refused("${op.label ?: op.packageName} is pinned already.")
-        val at = (op.index ?: shortcuts.size).coerceIn(0, shortcuts.size)
-        val next = shortcuts.toMutableList().apply { add(at, Shortcut(op.packageName, op.label)) }
-        return Plan.Ready(live.copy(rail = live.rail.copy(shortcuts = next)), EditKind.DETAILED)
-    }
-
-    private fun unpin(op: EditOp.UnpinShortcut, live: ScreenDocument): Plan {
-        if (op.itemId == RailItem.Home.id || op.itemId == RailItem.Back.id || op.itemId == RailItem.Talk.id) {
-            return Plan.Refused("Home, Back and Talk can't be unpinned.")
-        }
-        val pkg = op.itemId.removePrefix(RailItem.APP_PREFIX)
-        if (!op.itemId.startsWith(RailItem.APP_PREFIX) || live.rail.shortcuts.none { it.packageName == pkg }) {
-            return Plan.Refused("That app isn't pinned.")
-        }
-        return Plan.Ready(
-            live.copy(rail = live.rail.copy(shortcuts = live.rail.shortcuts.filterNot { it.packageName == pkg })),
-            EditKind.DETAILED
-        )
-    }
-
-    companion object {
-        private const val DIVIDER_GONE = "That divider isn't there anymore."
-        private const val NO_ROOM = "No room to resize these windows here."
     }
 }

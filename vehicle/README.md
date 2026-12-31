@@ -17,7 +17,7 @@ and its [synthetic drive timelines](src/test/resources/timelines/).
 | Package | What it holds |
 | --- | --- |
 | `time` | `VehicleClock` (the only "now"), `ManualClock`, `MonotonicClock`. |
-| `signals` | `SignalDescriptor`/`SignalRegistry`, `SignalStore` (ages samples on read), `SignalReading` (value, unit, source, observation time, age), `SyntheticSignalSource`. Unknown is `SignalValue.Unknown(reason)`, never a number. |
+| `signals` | `SignalDescriptor`/`SignalRegistry`, `SignalStore` (ages samples on read), `SignalReading` (value, unit, source, observation time, age). Unknown is `SignalValue.Unknown(reason)`, never a number. |
 | `signals` | `Units`, `UnitSystem`: formats values for display (metric, US or UK, in the locale's numbers) and converts the engine's sentences and conditions (`Units.say`). Display only: signals, rules and stored data keep their own units. |
 | `policy` | `LinkState`/`LinkEvent`, `DrivingPolicy.decide` (pure), `DrivingDecision`, `CapabilityPolicy`, `DrivingMonitor` (recheck, subscribe, `guarded`). |
 | `expr` | The condition language: parser, checker, three-valued evaluator, `ExprNames.of(registry)`. |
@@ -354,7 +354,6 @@ it back only when it reports Park again, which for an on-change car means after 
 **Car data, for display only.** `onCarDataAlive` and trusted readings give `carDataAgeMs` and `noCarDataYet`, which the app shows
 ("Last data from your car 3 s ago."). With a limit above 30 s, `carDataQuiet` is true once the car has sent nothing for over
 30 s while Park is held, and the sentence says so ("No data from your car for 31 s. Park is kept for up to 1 min.").
-`not_held_car_data_quiet` is no longer produced; the name stays reserved.
 
 ### Why Park is (or is not) held: `VehicleView.gear`
 
@@ -571,7 +570,7 @@ read, see Storage below.
 ## Storage: rule changes, the run ledger and their files
 
 Both automation files and the per-car gear file go through `StoreFiles` (`automation/StoreFiles.kt`). `:app` (places,
-wallpapers, the profile backup) and `:assistant-android` (long-term memory) use it too. Its system implementation uses only
+the profile backup) and `:assistant-android` (long-term memory) use it too. Its system implementation uses only
 calls Android 10 (API 29) has: `java.io` streams and the `java.nio.file` calls of API 26.
 
 Every write is `replace()`: write `<name>.tmp`, force it to storage (fsync), rename it over the file. A crash at any step leaves

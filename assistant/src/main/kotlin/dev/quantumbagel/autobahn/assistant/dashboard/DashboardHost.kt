@@ -36,9 +36,7 @@ import dev.quantumbagel.autobahn.core.tile.TileRegistry
 /**
  * Waits for the observed outcome of a committed edit: the host reports panes appearing or failing to the editor
  * ([ScreenEditor.report]) and this returns [ScreenEditor.outcome] once it is no longer pending, or whatever it is at
- * the deadline. `:core` now waits by itself ([ScreenEditor.awaitOutcome]), so a renderer that calls
- * [ScreenEditor.report] needs no watcher of its own: use [fromEditor]. A host that reports panes in the same call (the
- * fakes) or that polls something else still implements this directly.
+ * the deadline.
  */
 fun interface OutcomeWatcher {
     /** Waits (bounded) for [panes] of [requestId] to be reported, then returns the editor's outcome. */
@@ -47,15 +45,6 @@ fun interface OutcomeWatcher {
     companion object {
         /** Returns the outcome as it is now, without waiting. */
         val IMMEDIATE: OutcomeWatcher = OutcomeWatcher { editor, id, _ -> editor.outcome(id) }
-
-        /**
-         * Waits in the caller's coroutine for the renderer's reports with [ScreenEditor.awaitOutcome]: the outcome as soon
-         * as every affected pane was reported, `PaneFailed` for a pane that failed or never appeared by the editor's own
-         * deadline, and `Pending` if [timeoutMillis] is shorter than that deadline. The renderer must call
-         * [ScreenEditor.report]; nothing here polls.
-         */
-        fun fromEditor(timeoutMillis: Long = ScreenEditor.OUTCOME_TIMEOUT_MILLIS): OutcomeWatcher =
-            OutcomeWatcher { editor, id, _ -> editor.awaitOutcome(id, timeoutMillis) }
     }
 }
 
@@ -68,10 +57,8 @@ data class PaneView(
     val boundsDp: RectDp,
     val path: List<Int>,
     val weight: Double,
-    /** On screen now: neither [minimized] nor behind a full-screen pane. */
+    /** On screen now: not behind a full-screen pane. */
     val visible: Boolean,
-    /** Open but off screen, with no place in the arrangement until it is restored: [boundsDp] and [path] are empty. */
-    val minimized: Boolean = false,
 )
 
 /** An app that is open, wherever it is. */
@@ -97,17 +84,10 @@ data class ScreenView(
     val shape: DisplayShape = if (sizeClass == SizeClass.COMPACT) DisplayShape.COMPACT_LANDSCAPE else DisplayShape.WIDE,
     /** Every set in its order, the one on screen among them. */
     val sets: List<SetView> = emptyList(),
-    /** Open, but in no set: what the edge brings back, the latest last. A window minimized by an earlier version is among them. */
+    /** Open, but in no set: what the edge brings back, the latest last. */
     val putAway: List<OpenApp> = emptyList(),
 ) {
-    /** The panes a person can point at by place, focus or "the other one": every one but the minimized. */
-    val shownPanes: List<PaneView> get() = panes.filterNot { it.minimized }
-
     fun pane(id: PaneId): PaneView? = panes.firstOrNull { it.id == id }
-
-    /** The first pane that [matches], the minimized one only when no other does. */
-    fun paneWhere(matches: (PaneView) -> Boolean): PaneView? =
-        shownPanes.firstOrNull(matches) ?: panes.firstOrNull(matches)
 
     /** The other child of [id]'s parent split when that split has exactly two children, the other a single pane. */
     fun oppositeOf(id: PaneId): PaneId? {
@@ -199,7 +179,7 @@ class DashboardHost(
         val doc = editor.live
         val same = asOpen(content)
         return if (!here) plans.going(doc, same, profile(), memory())
-        else if (doc.paneIdFor(same).let { it in doc.layout.ids && !doc.layout.isMinimized(it) }) null
+        else if (doc.paneIdFor(same) in doc.layout.ids) null
         else plans.seated(doc, same, profile(), memory()) ?: Going(EditOp.NewSet(same))
     }
 
@@ -257,27 +237,24 @@ class DashboardHost(
                 boundsDp = slot?.boundsDp ?: RectDp(0.0, 0.0, 0.0, 0.0),
                 path = path,
                 weight = arrangement.nodeAt(path)?.weight ?: 1.0,
-                visible = !doc.layout.isMinimized(pane.id) && (doc.fullscreen == null || doc.fullscreen == pane.id),
-                minimized = doc.layout.isMinimized(pane.id),
+                visible = doc.fullscreen == null || doc.fullscreen == pane.id,
             )
         }
         return ScreenView(
             doc.revision, p.sizeClass, arrangement, panes,
-            focus()?.takeIf { f -> panes.any { it.id == f && !it.minimized } },
+            focus()?.takeIf { f -> panes.any { it.id == f } },
             doc.fullscreen, doc.activeScreen, editor.namedScreens, p.shape,
             sets = doc.allSets.mapIndexed { i, set ->
-                val apps = set.layout.shownPanes.filter { it.content != PaneContent.Empty }.map(::open)
+                val apps = set.layout.panes.filter { it.content != PaneContent.Empty }.map(::open)
                 SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id)
             },
-            putAway = (doc.layout.minimizedPanes.asReversed().mapNotNull { id -> doc.layout.panes.firstOrNull { it.id == id } } + doc.sets.resting)
-                .filter { it.content != PaneContent.Empty }.map(::open),
+            putAway = doc.sets.resting.map(::open),
         )
     }
 
     fun label(content: PaneContent): String = when (content) {
         is PaneContent.Tile -> tiles[content.tileId]?.title ?: content.tileId
         is PaneContent.App -> content.label ?: appLabel(content.packageName) ?: content.packageName
-        is PaneContent.Widget -> content.label ?: content.provider.packageName
         PaneContent.Empty -> "Empty"
     }
 
@@ -289,7 +266,6 @@ class DashboardHost(
         fun descriptor(content: PaneContent): String = when (content) {
             is PaneContent.Tile -> "tile:${content.tileId}"
             is PaneContent.App -> "app:${content.packageName}"
-            is PaneContent.Widget -> "widget:${content.provider.packageName}"
             PaneContent.Empty -> "empty"
         }
     }

@@ -3,17 +3,14 @@ package dev.quantumbagel.autobahn.render
 
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.PaneSlot
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
-import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.lastSet
@@ -28,32 +25,15 @@ sealed interface PaneKind {
     /** An app that runs in the pane through App windows (`HostingMode.EMBEDDED`). */
     data class App(val packageName: String, val label: String) : PaneKind
 
-    /** A widget, or an app hosted some way this build does not have (from an import, say): the pane says so. */
+    /** An app hosted some way this build does not have (from an import, say): the pane says so. */
     data class External(val label: String) : PaneKind
 
     data object Empty : PaneKind
 }
 
-data class RailItemModel(val item: RailItem, val bounds: RectDp) {
-    val id: String get() = item.id
-}
-
-data class RailModel(
-    val dock: DockPosition,
-    val bounds: RectDp,
-    val items: List<RailItemModel>,
-    /** The leading status/notifications target. */
-    val clock: RectDp,
-) {
+data class RailModel(val dock: DockPosition, val bounds: RectDp) {
     val vertical: Boolean get() = dock == DockPosition.START || dock == DockPosition.END
-
-    /** Between status and Back: the pins, or the edit tools. */
-    val middle: RectDp get() = between(vertical, bounds, clock, items.first { it.item == RailItem.Back }.bounds)
 }
-
-private fun between(vertical: Boolean, rail: RectDp, status: RectDp, back: RectDp): RectDp =
-    if (vertical) RectDp(rail.x, status.bottom, rail.width, (back.y - status.bottom).coerceAtLeast(0.0))
-    else RectDp(status.right, rail.y, (back.x - status.right).coerceAtLeast(0.0), rail.height)
 
 /**
  * One pane: its cell [bounds] (hit-testing and fit), the [surface] its content is drawn in after `:core`'s per-app
@@ -67,8 +47,6 @@ data class PaneModel(
     val densityDpi: Int = 160,
 )
 
-data class DividerModel(val ref: DividerRef, val axis: Axis, val bounds: RectDp)
-
 /**
  * Everything one host draws: exact rectangles in the profile's dp, straight from `:core`'s [SolvedLayout]. Compose
  * places children at these rectangles (rounded to pixels by `:core`'s own `RectDp.toPx`), so the phone, the car output
@@ -80,14 +58,9 @@ data class SurfaceModel(
     val rail: RailModel,
     val content: RectDp,
     val panes: List<PaneModel>,
-    val dividers: List<DividerModel>,
-    val hidden: List<PaneId>,
 ) {
     val widthDp: Double get() = profile.widthDp
     val heightDp: Double get() = profile.heightDp
-
-    /** The pane shown alone, when the document asks for one that exists. */
-    val fullscreen: PaneId? get() = document.fullscreen?.takeIf { id -> panes.singleOrNull()?.id == id }
 
     fun pane(id: PaneId): PaneModel? = panes.firstOrNull { it.id == id }
 }
@@ -117,7 +90,7 @@ class RenderModelMapper(private val solver: LayoutSolver) {
      */
     internal fun outOfSight(doc: ScreenDocument, profile: DisplayProfile, seen: Map<PaneId, PaneModel> = emptyMap()): List<PaneModel> {
         val shown = build(doc, profile).panes.map { it.id }.toMutableSet()
-        val sets = listOf(doc.layout.restored()) + (listOfNotNull(doc.lastSet) + doc.sets.others).map { it.layout.restored() }.distinct()
+        val sets = listOf(doc.layout) + (listOfNotNull(doc.lastSet) + doc.sets.others).map { it.layout }.distinct()
         val inSets = sets.flatMap { build(doc.copy(layout = it, fullscreen = null), profile).panes }
         val resting = doc.sets.resting.mapNotNull { pane ->
             seen[pane.id] ?: build(doc.copy(layout = ScreenLayout.single(pane), fullscreen = null), profile).panes.singleOrNull()
@@ -128,16 +101,9 @@ class RenderModelMapper(private val solver: LayoutSolver) {
     fun map(doc: ScreenDocument, solved: SolvedLayout): SurfaceModel = SurfaceModel(
         profile = solved.profile,
         document = doc,
-        rail = RailModel(
-            dock = solved.rail.dock,
-            bounds = solved.rail.boundsDp,
-            items = solved.rail.items.map { RailItemModel(it.item, it.boundsDp) },
-            clock = solved.rail.clockDp,
-        ),
+        rail = RailModel(solved.rail.dock, solved.rail.boundsDp),
         content = solved.contentDp,
         panes = solved.panes.map(::paneOf),
-        dividers = solved.dividers.map { DividerModel(it.ref, it.axis, it.boundsDp) },
-        hidden = solved.hidden,
     )
 
     private fun paneOf(slot: PaneSlot) =
@@ -153,12 +119,7 @@ class RenderModelMapper(private val solver: LayoutSolver) {
                 )
                 else PaneKind.External(content.label ?: content.packageName)
 
-            is PaneContent.Widget -> PaneKind.External(content.label ?: content.provider.packageName)
             PaneContent.Empty -> PaneKind.Empty
         }
-
-        /** A rail shortcut's visible name: its label, else the last part of the package name. */
-        fun railLabel(item: RailItem.App): String =
-            item.shortcut.label?.takeIf { it.isNotBlank() } ?: item.shortcut.packageName.substringAfterLast('.')
     }
 }

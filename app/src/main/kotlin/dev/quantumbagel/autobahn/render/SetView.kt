@@ -306,7 +306,7 @@ private fun SetMarks(
 @Composable
 internal fun setTitle(set: AppSet, contents: List<PaneContent>): String {
     val names = contents.map { nameOf(it) }
-    val ground = set.layout.shownPanes.firstOrNull { it.id == set.ground }?.let { nameOf(it.content) } ?: names.firstOrNull().orEmpty()
+    val ground = set.layout.panes.firstOrNull { it.id == set.ground }?.let { nameOf(it.content) } ?: names.firstOrNull().orEmpty()
     return when (names.size) {
         0, 1 -> ground
         2 -> stringResource(R.string.desk_both, names[0], names[1])

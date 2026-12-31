@@ -42,14 +42,8 @@ data class HistoryEntry(
     val revision: Long get() = document.revision
 }
 
-/**
- * Everything a store holds: the saved revisions, oldest first (the last is the head), and the named screens.
- *
- * @param revisionFloor the highest revision number ever handed out, saved or not, as far as the store was told (see
- *   [ScreenStore.reserveRevisions]); an editor opened on this state numbers new content above it, so a number that
- *   once identified an unsaved screen never identifies a different one after a restart. 0 when nothing was reserved.
- */
-data class StoreState(val history: List<HistoryEntry>, val named: List<NamedScreen>, val revisionFloor: Long = 0) {
+/** Everything a store holds: the saved revisions, oldest first (the last is the head), and the named screens. */
+data class StoreState(val history: List<HistoryEntry>, val named: List<NamedScreen>) {
     init {
         require(history.isNotEmpty()) { "a store always has a head revision" }
     }
@@ -91,20 +85,12 @@ sealed interface CommitResult {
 
 /**
  * Persistence for the saved screen, its history and the named screens. A commit is all-or-nothing and only applies on
- * top of the head it was computed against. Temporary (unsaved) changes never reach a store.
+ * top of the head it was computed against.
  */
 interface ScreenStore {
     fun read(): StoreState
 
     fun commit(transaction: StoreTransaction): CommitResult
-
-    /**
-     * Records that revision numbers up to [upTo] may have been handed out for content that is not saved (temporary
-     * changes), so that after a restart [StoreState.revisionFloor] keeps them from being issued again for different
-     * content. Never lowers the floor. Returns false when it could not be recorded. A store that cannot persist this
-     * keeps the default (nothing recorded, true) and loses only that protection.
-     */
-    fun reserveRevisions(upTo: Long): Boolean = true
 
     /**
      * Replaces the saved layouts and nothing else: no new revision, and Undo is as it was. For a second screen that shares
@@ -132,8 +118,6 @@ class SharedNamesStore(private val own: ScreenStore, private val shared: ScreenS
         if (after != before) shared.putNamed(before)
         return result
     }
-
-    override fun reserveRevisions(upTo: Long): Boolean = own.reserveRevisions(upTo)
 
     override fun putNamed(named: List<NamedScreen>): Boolean = shared.putNamed(named)
 }
@@ -183,7 +167,7 @@ object StoreRules {
             named = named.filterNot { ScreenNames.same(it.name, name) }
         }
         return CommitResult.Committed(
-            StoreState((state.history + transaction.entry).takeLast(HISTORY_LIMIT), named, state.revisionFloor),
+            StoreState((state.history + transaction.entry).takeLast(HISTORY_LIMIT), named),
         )
     }
 }
@@ -207,11 +191,6 @@ class InMemoryScreenStore(initial: StoreState) : ScreenStore {
             commits++
         }
         return result
-    }
-
-    override fun reserveRevisions(upTo: Long): Boolean {
-        if (upTo > state.revisionFloor) state = state.copy(revisionFloor = upTo)
-        return true
     }
 
     override fun putNamed(named: List<NamedScreen>): Boolean {

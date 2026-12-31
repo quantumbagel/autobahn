@@ -66,7 +66,7 @@ class WindowsAndSetsTest {
     private val AssistantRig.shown get() = names(editor.live)[editor.live.sets.at]
     private val AssistantRig.sets get() = names(editor.live)
     private val AssistantRig.resting get() = editor.live.sets.resting.map { DashboardHost.descriptor(it.content).removePrefix("app:com.example.") }
-    private fun AssistantRig.widths() = dashboard.view().shownPanes.associate { it.label to Math.round(it.boundsDp.width) }
+    private fun AssistantRig.widths() = dashboard.view().panes.associate { it.label to Math.round(it.boundsDp.width) }
     private fun AssistantRig.touch(op: EditOp) =
         assertTrue("$op", editor.submit(EditRequest("t${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
 
@@ -172,7 +172,7 @@ class WindowsAndSetsTest {
     @Test
     fun anAppIsPutNextToOneThatIsntOnScreenYetAndBothGoAgainWithOneUndo() = runTest {
         fun beside(app: String, other: String, side: String? = null) = call("window_place", *listOfNotNull("app" to app, "beside" to other, side?.let { "side" to it }).toTypedArray())
-        fun AssistantRig.order() = dashboard.view().shownPanes.sortedBy { it.boundsDp.x }.map { it.label }
+        fun AssistantRig.order() = dashboard.view().panes.sortedBy { it.boundsDp.x }.map { it.label }
 
         // Neither is open: what is on screen stays as it is, in its own set.
         val r = windows("notes")
@@ -215,7 +215,7 @@ class WindowsAndSetsTest {
             for (app in listOf("Tunes", "PodCatch", "Notely", "Moonfin")) {
                 val before = names(r.editor.live)
                 val said = r.ask(call("window_place", "app" to app)).message
-                val at = r.dashboard.view().shownPanes.single { it.label == app }.boundsDp
+                val at = r.dashboard.view().panes.single { it.label == app }.boundsDp
                 assertTrue("$app on ${display.name}, edge $edge: $at", at.width >= 280 && at.height >= 426 || at.width >= 395 && at.height >= 320 || at.height >= display.heightDp - 80)
                 assertTrue("the others stay where they are: $before, ${r.sets}, $said", r.sets.filterNot { it == r.shown }.all { it in before })
                 val own = r.shown.size == 1
@@ -233,7 +233,7 @@ class WindowsAndSetsTest {
         r.profile = upright
         r.touch(EditOp.SetDockPosition(DockPosition.BOTTOM))
         for (app in listOf("tunes", "podcatch", "moonfin")) r.tap(app)
-        fun at(app: String) = r.dashboard.view().shownPanes.single { it.descriptor == "app:com.example.$app" }.boundsDp
+        fun at(app: String) = r.dashboard.view().panes.single { it.descriptor == "app:com.example.$app" }.boundsDp
         val large = at("waymark")
         assertTrue("$large ${at("moonfin")}", at("moonfin").height < 210 && large.height > 320)
 
@@ -241,7 +241,7 @@ class WindowsAndSetsTest {
         assertEquals("Moonfin moved from the bottom to the right.", right.message)
         assertEquals("changed", (right.facts["outcome"] as JsonPrimitive).content)
         assertNull("not a list that reads like nothing happened", right.facts["windows"])
-        val moved = (right.facts["changes"] as JsonArray).map { it as JsonObject }.single { it["window"] == JsonPrimitive(r.dashboard.view().shownPanes.single { p -> p.label == "Moonfin" }.id.value) }
+        val moved = (right.facts["changes"] as JsonArray).map { it as JsonObject }.single { it["window"] == JsonPrimitive(r.dashboard.view().panes.single { p -> p.label == "Moonfin" }.id.value) }
         assertTrue("$moved", moved["was"].toString().endsWith("at the bottom\"") && moved["is"].toString().endsWith("on the right\""))
         assertEquals("Not changed. That window is already at that edge.", r.ask(call("window_place", "app" to "Moonfin", "side" to "right")).message)
         assertEquals("Moonfin is bigger. That's as big as it gets beside the others. Full screen is bigger.", r.ask(call("window_change", "action" to "bigger", "window" to "Moonfin")).message)
@@ -274,7 +274,6 @@ class WindowsAndSetsTest {
 
         assertEquals("Tunes is put away. It's still open.", r.ask(call("window_change", "action" to "put_away", "window" to "Tunes")).message)
         assertEquals("it rests, as after a push into the edge", listOf("tunes"), r.resting)
-        assertFalse("and is not minimized", r.editor.live.layout.minimizedPanes.isNotEmpty())
         // Alone however it came to that, "exit full screen" brings back what stood beside it.
         assertEquals("Tunes is back beside it.", r.ask(call("window_change", "action" to "exit_full_screen")).message)
         assertEquals(setOf("waymark", "tunes"), r.shown)
@@ -287,14 +286,6 @@ class WindowsAndSetsTest {
             ask(call("sets", "action" to "new", "apps" to "Notely"))
             ask(call("window_change", "action" to "swap", "window" to "Notely", "with" to "Waymark Maps")).message
         })
-
-        // A window that an earlier version minimized is among what is put away, and comes back to its place.
-        r.ask(call("sets", "action" to "go", "set" to "1"))
-        val old = r.editor.live.layout
-        r.touch(EditOp.MinimizePane(old.panes.single { (it.content as PaneContent.App).label == "Tunes" }.id))
-        assertEquals(listOf("Tunes"), r.dashboard.view().putAway.map { it.label })
-        assertEquals("Tunes is back.", r.ask(call("window_change", "action" to "bring_back", "window" to "Tunes")).message)
-        assertEquals(old, r.editor.live.layout)
     }
 
     /** Going to another set is no step for the editor's Undo, so that one would take back an older change first. */

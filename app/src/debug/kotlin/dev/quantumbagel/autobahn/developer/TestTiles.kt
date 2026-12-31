@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.updateAndGet
 
 /**
  * Three windows for the acceptance tests, which need some that draw and answer a press without an app or a helper. People
- * get none of them. Their ids are new, so that what is left of an earlier version's widgets is dropped here too.
+ * get none of them.
  */
 class TestTiles {
     private val counts = MutableStateFlow<Map<PaneId, Long>>(emptyMap())

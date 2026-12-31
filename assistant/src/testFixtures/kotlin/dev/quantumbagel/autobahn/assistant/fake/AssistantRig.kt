@@ -202,7 +202,7 @@ class AssistantRig(
     }
     private val first = initialScreen(apps)
     val screenStore: ScreenStore =
-        storeDir?.let { FileScreenStore.open(it, clock, tiles) { first } } ?: InMemoryScreenStore(first, clock)
+        storeDir?.let { FileScreenStore.open(it, clock) { first } } ?: InMemoryScreenStore(first, clock)
 
     /** Hosting modes the device supports per app; an app not installed is left to fail visibly when shown. */
     private val capability = CapabilityCheck { content ->

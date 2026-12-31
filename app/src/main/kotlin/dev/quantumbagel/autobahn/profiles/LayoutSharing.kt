@@ -76,12 +76,11 @@ class LayoutSharing(
     /** The saved layout [name] as a file, or null when there is none. */
     suspend fun export(name: String): SharedFile? = withContext(worker) {
         val saved = editor()?.namedScreenLayouts?.firstOrNull { ScreenNames.same(it.name, name) } ?: return@withContext null
-        val layout = LayoutFileCodec.plain(saved.layout)
-        val packages = layout.panes.mapNotNull { (it.content as? PaneContent.App)?.packageName }
+        val packages = saved.layout.panes.mapNotNull { (it.content as? PaneContent.App)?.packageName }
         val known = packages.mapNotNull { pkg -> kinds.kindOf(pkg)?.let { pkg to it } }.toMap()
         SharedFile(
             "${ProfileCodec.fileNamePart(saved.name)}.autobahn.json",
-            LayoutFileCodec.encode(LayoutFile(name = saved.name, layout = layout, kinds = known)),
+            LayoutFileCodec.encode(LayoutFile(name = saved.name, layout = saved.layout, kinds = known)),
         )
     }
 

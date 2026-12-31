@@ -13,14 +13,12 @@ import dev.quantumbagel.autobahn.link.state.LinkController
 import dev.quantumbagel.autobahn.link.state.ReconnectPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 
 /**
@@ -64,22 +62,6 @@ class LinkSignals : ReceiptListener {
      * else is, by this signal, indistinguishable from a dead one.
      */
     val heard: SharedFlow<Long> = _heard.asSharedFlow()
-
-    private val _carData = MutableSharedFlow<Long>(
-        replay = 0,
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
-
-    /**
-     * Car-data liveness: fires only for messages the head unit sends on its own on the sensor channel (sensor batches
-     * and sensor error reports); the value is that session's running count of them. Never fires for ping answers,
-     * video or audio acknowledgements, or answers to this side's requests, so [heard] can keep ticking on pings while
-     * this is silent. Cars report sensors on change: silence here means "no new car data", which only together with
-     * [sensorStatus] says whether a sensor is quiet ([SensorChannelEvent.Started]) or not provided at all. Same
-     * delivery rules as [heard] (hot, no replay, conflated).
-     */
-    val carDataHeard: SharedFlow<Long> = _carData.asSharedFlow()
 
     private val _sensorChannel = MutableSharedFlow<SensorChannelEvent>(
         replay = 0,
@@ -127,7 +109,12 @@ class LinkSignals : ReceiptListener {
 
     private val _lastCarDataAt = MutableStateFlow<Long?>(null)
 
-    /** The receipt time of the latest car-data message (what [carDataHeard] counts); same rules as [lastHeardAtMs]. */
+    /**
+     * The receipt time of the latest car-data message: one the head unit sends on its own on the sensor channel (sensor
+     * batches and sensor error reports), never an answer to this side's pings, video or requests. Cars report sensors on
+     * change: silence here means "no new car data", which only together with [sensorStatus] says whether a sensor is quiet
+     * ([SensorChannelEvent.Started]) or not provided at all. Same rules as [lastHeardAtMs].
+     */
     val lastCarDataAtMs: StateFlow<Long?> = _lastCarDataAt.asStateFlow()
 
     /** Routes one session event; returns whether it was one of the app-facing kinds handled here. */
@@ -157,11 +144,6 @@ class LinkSignals : ReceiptListener {
         _heard.tryEmit(messageCount)
     }
 
-    /** The session has now received [count] car-data messages in total. */
-    fun onCarData(count: Long) {
-        _carData.tryEmit(count)
-    }
-
     override fun onMessageReceivedAt(count: Long, receivedAtMs: Long) {
         _lastHeardAt.update { advance(it, receivedAtMs) }
     }
@@ -171,18 +153,6 @@ class LinkSignals : ReceiptListener {
     }
 
     private fun advance(previous: Long?, next: Long): Long = if (previous == null || next > previous) next else previous
-
-    /**
-     * Follows the current session's received-message count for as long as it is collected: [sessions] emits the count
-     * of each new session (null while there is none) and the previous one is dropped.
-     *
-     * Not used by the host: an inner flow that does not complete when its session ends (a session's `messagesReceived`
-     * is a `StateFlow`, which never completes) keeps a coroutine collecting the ended session until the next one
-     * starts, plus `collectLatest`'s own three. The host uses [hostLinkController] instead, which needs no coroutine.
-     */
-    suspend fun followLiveness(sessions: Flow<Flow<Long>?>) {
-        sessions.collectLatest { counts -> counts?.collect { onHeard(it) } }
-    }
 
     companion object {
         /** A batch is a few hundred bytes and a car sends a handful a second; this is seconds of slack. */
@@ -217,7 +187,6 @@ internal fun hostLinkController(
 ): LinkController = LinkController(
     scope, port, identity, config, clock, reconnect,
     onMessageReceived = signals::onHeard,
-    onCarData = signals::onCarData,
     receipts = signals,
 )
 

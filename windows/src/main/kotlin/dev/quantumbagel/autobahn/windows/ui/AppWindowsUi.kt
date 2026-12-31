@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,23 +57,6 @@ import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.R
 import dev.quantumbagel.autobahn.windows.label
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
-
-/** "App windows: off / starting / on / needs restart / not supported". Tapping it usually opens the App windows page. */
-@Composable
-fun AppWindowsChip(mode: ModeState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    AssistChip(onClick = onClick, label = { Text(chipText(mode)) }, modifier = modifier)
-}
-
-@Composable
-fun chipText(mode: ModeState): String = stringResource(
-    when (mode.label()) {
-        ModeLabel.OFF -> R.string.windows_chip_off
-        ModeLabel.CONNECTING -> R.string.windows_chip_connecting
-        ModeLabel.ON -> R.string.windows_chip_on
-        ModeLabel.NEEDS_RESTART -> R.string.windows_chip_needs_restart
-        ModeLabel.UNSUPPORTED -> R.string.windows_chip_unsupported
-    },
-)
 
 /** Short App windows status for rows and headings. */
 @Composable

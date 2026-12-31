@@ -50,7 +50,6 @@ import dev.quantumbagel.autobahn.link.message.VersionRequest
 import dev.quantumbagel.autobahn.link.message.VersionResponse
 import dev.quantumbagel.autobahn.link.message.VideoFocusNotification
 import dev.quantumbagel.autobahn.link.message.VideoFrameRate
-import dev.quantumbagel.autobahn.link.message.VoiceSessionNotification
 import dev.quantumbagel.autobahn.link.secure.ProjectionIdentity
 import dev.quantumbagel.autobahn.link.secure.SecureChannel
 import dev.quantumbagel.autobahn.link.secure.SecureChannelException
@@ -116,11 +115,6 @@ class CarSession(
      * [messagesReceived], it needs no coroutine of the caller's, so nothing of the caller's outlives the session.
      */
     private val onMessageReceived: ((Long) -> Unit)? = null,
-    /**
-     * Called by the engine with the new [carDataReceived] count for every car-data message: same rules as
-     * [onMessageReceived] (must not block or suspend).
-     */
-    private val onCarData: ((Long) -> Unit)? = null,
     /** Receipt times of every message and of car data, as they are stamped (see [ReceiptListener]). */
     private val receipts: ReceiptListener? = null,
 ) {
@@ -181,21 +175,17 @@ class CarSession(
 
     private var receivedCount = 0L
 
-    private val _lastReceivedAt = MutableStateFlow<Long?>(null)
-
     /**
      * The receipt time of the latest message from the head unit (any channel), on this session's clock; null before
-     * the first. Stamped by the reader when the message is whole, before the engine sees it, so a busy consumer does not
-     * move it; a conflated collector sees the newest time, which never goes backwards.
+     * the first. Stamped by the reader when the message is whole, before the engine sees it. Never goes backwards.
      */
-    val lastReceivedAtMs: StateFlow<Long?> = _lastReceivedAt.asStateFlow()
+    @Volatile
+    private var lastReceivedAt: Long? = null
 
     private val _lastCarDataAt = MutableStateFlow<Long?>(null)
 
-    /** The receipt time of the latest car-data message ([carDataReceived]), on this session's clock; null before. */
+    /** The receipt time of the latest car-data message ([carDataCount]), on this session's clock; null before. */
     val lastCarDataAtMs: StateFlow<Long?> = _lastCarDataAt.asStateFlow()
-
-    private val _carData = MutableStateFlow(0L)
 
     /**
      * Car-data liveness: how many messages the head unit sent on its own on the sensor channel (sensor batches and
@@ -205,7 +195,6 @@ class CarSession(
      * A car reports sensors when they change, so a parked car may be quiet here for long spells; read silence together
      * with [SensorChannelEvent] (a [SensorChannelEvent.Started] sensor that is quiet is unchanged).
      */
-    val carDataReceived: StateFlow<Long> = _carData.asStateFlow()
     private var carDataCount = 0L
 
     /** The furthest step this session has come to; still there after the end. */
@@ -414,14 +403,6 @@ class CarSession(
         inbox.trySend(Input.CloseMic("closed by the app"))
     }
 
-    fun requestNavigationFocus(projected: Boolean = true) {
-        inbox.trySend(Input.NavFocus(projected))
-    }
-
-    fun voiceSession(active: Boolean) {
-        inbox.trySend(Input.Voice(active))
-    }
-
     private suspend fun <T> awaitOrEnded(reply: CompletableDeferred<T>): T? = select {
         reply.onAwait { it }
         ended.onAwait { null }
@@ -439,8 +420,6 @@ class CarSession(
         class CloseMic(val reason: String) : Input
         class StartAudio(val reply: CompletableDeferred<Boolean>) : Input
         data object StopAudio : Input
-        class NavFocus(val projected: Boolean) : Input
-        class Voice(val active: Boolean) : Input
     }
 
     private enum class Kind { DISPLAY, INPUT, AUDIO, MICROPHONE, SENSORS }
@@ -576,11 +555,11 @@ class CarSession(
             while (true) {
                 val message = io.receive()
                 // Stamped here, once the message is whole: everything downstream carries this time, not its own.
-                val at = clock.nowMillis().coerceAtLeast(_lastReceivedAt.value ?: Long.MIN_VALUE)
+                val at = clock.nowMillis().coerceAtLeast(lastReceivedAt ?: Long.MIN_VALUE)
                 note(sent = false, at, message.channel, message.id, message.body.size)
                 if (!authenticated) checkPreAuth(message)
                 _received.value = ++receivedCount // only this coroutine writes it
-                _lastReceivedAt.value = at
+                lastReceivedAt = at
                 onMessageReceived?.invoke(receivedCount)
                 receipts?.onMessageReceivedAt(receivedCount, at)
                 incoming.send(Input.Message(message, at))
@@ -679,21 +658,6 @@ class CarSession(
             is Input.CloseMic -> closeMic(input.reason, sendClose = true, tell = false)
             is Input.StartAudio -> onStartAudio(input.reply)
             Input.StopAudio -> onStopAudio()
-            is Input.NavFocus -> if (secure?.isEstablished == true) {
-                send(
-                    NavFocus(
-                        ControlId.NAV_FOCUS_REQUEST,
-                        if (input.projected) NavFocus.PROJECTED else NavFocus.NATIVE
-                    ), CONTROL_CHANNEL
-                )
-            }
-
-            is Input.Voice -> if (secure?.isEstablished == true) {
-                send(
-                    VoiceSessionNotification(if (input.active) VoiceSessionNotification.START else VoiceSessionNotification.END),
-                    CONTROL_CHANNEL
-                )
-            }
         }
     }
 
@@ -1174,7 +1138,7 @@ class CarSession(
                     touchSeen = true
                     val points = t.pointers.map { p ->
                         val mapped = touchMapper?.map(p.x, p.y)
-                        TouchPoint(p.pointerId, p.x, p.y, mapped?.x ?: p.x, mapped?.y ?: p.y, mapped?.outside ?: false)
+                        TouchPoint(p.pointerId, mapped?.x ?: p.x, mapped?.y ?: p.y, mapped?.outside ?: false)
                     }
                     emit(CarEvent.Touch(t.action, t.actionIndex, points, report.timestamp))
                     if (hintRaised) clearHintIfResolved()
@@ -1380,9 +1344,8 @@ class CarSession(
 
     private fun carDataHeard() {
         val at = decidedAt().coerceAtLeast(_lastCarDataAt.value ?: Long.MIN_VALUE)
-        _carData.value = ++carDataCount
+        carDataCount++
         _lastCarDataAt.value = at
-        onCarData?.invoke(carDataCount)
         receipts?.onCarDataAt(carDataCount, at)
     }
 
@@ -1433,7 +1396,7 @@ class CarSession(
     private fun keepingAlive(): Boolean = stage == SessionStage.STREAMING || (stage == SessionStage.DISPLAY && videoStarted)
 
     /** When anything last arrived, messages read and not yet handled included. */
-    private fun heardAt(): Long = maxOf(lastHeard, _lastReceivedAt.value ?: Long.MIN_VALUE)
+    private fun heardAt(): Long = maxOf(lastHeard, lastReceivedAt ?: Long.MIN_VALUE)
 
     private fun silentSincePing(): Boolean = pingSentAt >= 0 && heardAt() <= pingSentAt
 

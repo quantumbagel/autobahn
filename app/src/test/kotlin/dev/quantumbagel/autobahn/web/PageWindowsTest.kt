@@ -20,7 +20,7 @@ class PageWindowsTest {
     private val pages = PageWindows(
         shown, { listOf(Browser("com.example.surfer", "Surfer"), Browser("com.example.reader", "Reader")) }, { number, generation -> 100 * number + generation },
         // As Home does it: one that is there already keeps its window.
-        restore = { b -> if (comesUp && shown.value.windows.none { it.packageName == b.packageName && !it.minimized }) shown.value = ShownWindows(shown.value.windows.filter { it.packageName != b.packageName } + AppWindow(b.packageName, 3, 1, ready = true)) },
+        restore = { b -> if (comesUp && shown.value.windows.none { it.packageName == b.packageName && !it.away }) shown.value = ShownWindows(shown.value.windows.filter { it.packageName != b.packageName } + AppWindow(b.packageName, 3, 1, ready = true)) },
         start = { app, url, display -> started.add("$app $url $display") }, main = EmptyCoroutineContext, io = EmptyCoroutineContext,
     )
 
@@ -28,7 +28,7 @@ class PageWindowsTest {
     fun aPageGoesToTheBrowserThatIsThereElseToTheUsualOneAndOnlyIntoItsWindow() = runTest {
         shown.value = ShownWindows(listOf(AppWindow("com.example.reader", 1, 2, ready = true)))
         assertEquals(PageOpening.HandedOver("Reader"), pages.open("https://paper.example.test/a"))
-        shown.value = ShownWindows(listOf(AppWindow("com.example.surfer", 2, 1, ready = false, minimized = true)))
+        shown.value = ShownWindows(listOf(AppWindow("com.example.surfer", 2, 1, ready = false, away = true)))
         assertEquals(PageOpening.HandedOver("Surfer"), pages.open("https://paper.example.test/b"))
         assertEquals(listOf("com.example.reader https://paper.example.test/a 102", "com.example.surfer https://paper.example.test/b 301"), started)
 

@@ -14,7 +14,6 @@ import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -64,7 +63,6 @@ class S21_ArrangeWindowsTest {
     private fun assertSavedOnce(before: ScreenDocument) {
         SystemClock.sleep(SETTLE_MILLIS)
         assertEquals("one release is one saved change", before.revision + 1, document.revision)
-        assertFalse("nothing is left unsaved", Device.home.unsaved)
     }
 
     private fun undoOnce(before: ScreenDocument) {

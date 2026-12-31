@@ -2,10 +2,7 @@
 package dev.quantumbagel.autobahn.home
 
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
-import dev.quantumbagel.autobahn.core.geometry.PaneSlot
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
-import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
@@ -26,23 +23,6 @@ data class DriveStatus(
     /** Always false: driving state restricts nothing. [restricted] and [summary] still describe the real decision. */
     val homeRestricted: Boolean = false,
 )
-
-/**
- * The window that is open but off screen. [app] is its running attempt when it is an app window: the same number and
- * generation as before it was minimized, which is what keeps the app's task.
- */
-data class MinimizedWindow(val pane: PaneId, val content: PaneContent, val app: AppPaneSlot? = null)
-
-/**
- * Where each minimized window belongs on [profile]: the cell it had, and gets back when it is restored. `:windows` closes an app whose view leaves the composition, so a host that runs app windows live keeps them
- * composed under their pane ids at exactly this size, off screen and without input; another size would resize the app.
- */
-fun ScreenDocument.minimizedSlots(solver: LayoutSolver, profile: DisplayProfile): List<PaneSlot> {
-    // Each as the next one to come back, while the others are still away.
-    return layout.minimizedPanes.mapNotNull { pane ->
-        solver.solve(copy(layout = layout.restoring(pane), fullscreen = null), profile).pane(pane)
-    }
-}
 
 /**
  * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
@@ -71,7 +51,6 @@ data class HomeUiState(
     val undoAvailable: Boolean = false,
     /** What can be taken back on the edge at this moment. */
     val offer: UndoOffer? = null,
-    val unsaved: Boolean = false,
     val savedScreens: List<NamedScreen> = emptyList(),
     val drive: DriveStatus = DriveStatus(restricted = false, summary = "", simulated = false),
     /** Every app pane on the live screen, with its `:windows` id and current attempt. */
@@ -118,10 +97,6 @@ data class HomeUiState(
     fun sheetFor(onCar: Boolean): Sheet? = sheet?.takeIf { sheetOnCar == onCar }
 
 }
-
-/** The same picture, whatever it is called. */
-internal fun DisplayProfile.sameSize(other: DisplayProfile): Boolean =
-    widthPx == other.widthPx && heightPx == other.heightPx && densityDpi == other.densityDpi
 
 /** Something Home starts only after the saved layout has been published (tickers, feeds, later: media, maps). */
 fun interface OptionalService {

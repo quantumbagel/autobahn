@@ -12,9 +12,7 @@ import dev.quantumbagel.autobahn.assistant.android.provider.ProviderTarget
 import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.UrlConnectionHttpPort
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
-import dev.quantumbagel.autobahn.assistant.android.settings.ProviderSettings
 import dev.quantumbagel.autobahn.assistant.android.settings.TaskPreset
-import dev.quantumbagel.autobahn.assistant.android.settings.retirement
 import dev.quantumbagel.autobahn.assistant.android.vault
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.LoopbackServer
@@ -358,19 +356,7 @@ class ProviderLoopbackTest {
     }
 
     @Test
-    fun aRetiredModelHasASuccessorAtItsOwnServiceAndNoOtherModelIsCalledRetired() {
-        fun successor(preset: TaskPreset, model: String) =
-            ProviderSettings(preset.endpoint ?: "https://models.example/v1/chat/completions", model).retirement?.replacement
-
-        assertEquals("gpt-6-luna", successor(TaskPreset.OPENAI, "gpt-4.1-2025-04-14"))
-        assertEquals("openai/gpt-6-luna", successor(TaskPreset.OPENROUTER, "openai/gpt-4.1-mini"))
-        assertEquals("gemini-helium", successor(TaskPreset.GEMINI, "models/gemini-2.5-pro"))
-        assertEquals("gemini-3.5-flash-lite", successor(TaskPreset.GEMINI, "gemini-2.5-flash"))
-        assertNull("still running", successor(TaskPreset.GEMINI, "gemini-2.5-flash-lite"))
-        assertNull("the maker's date says nothing about another server", successor(TaskPreset.CUSTOM, "gpt-4.1"))
-        TaskPreset.entries.forEach { preset -> preset.suggestions.forEach { assertNull(it, successor(preset, it)) } }
-        assertNull("nobody but the person chooses a service", TaskPreset.forEndpoint(""))
-    }
+    fun nobodyButThePersonChoosesAService() = assertNull(TaskPreset.forEndpoint(""))
 
     // credentials
     @Test

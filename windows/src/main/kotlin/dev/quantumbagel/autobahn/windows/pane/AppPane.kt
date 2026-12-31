@@ -59,11 +59,6 @@ class AppPaneController {
         view?.crop(part)
     }
 
-    /** Cancel only an unused copy, never uncover an earlier resize still in progress. */
-    fun discardPreparedResize() {
-        view?.resizeCover?.discardPrepared()
-    }
-
     fun back() {
         view?.back()
     }

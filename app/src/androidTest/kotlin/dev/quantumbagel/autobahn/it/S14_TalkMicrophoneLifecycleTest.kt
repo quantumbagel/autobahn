@@ -274,8 +274,6 @@ class S14_TalkMicrophoneLifecycleTest {
         val after = Device.activity(scenario)
         assertTrue("the activity was recreated", before !== after)
         assertReleased("recreation", talkOpen = TalkSurfaceKind.PHONE, after)
-        // The recreated page is out again, with the indicator saying the microphone is off.
-        Device.awaitNode(Device.string(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_mic_off))
         observe(name, "after recreation, texts", Device.texts())
         assertEquals("one capture in all", 1, recognizer.starts.get())
     }

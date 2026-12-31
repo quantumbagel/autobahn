@@ -62,10 +62,10 @@ interface PersonalSettings {
     fun apply(units: UnitChoice)
 }
 
-/** An app the profile names that is not installed here. Its window, or its [pinned] place on the rail, waits for it. */
-data class MissingApp(val screen: String, val packageName: String, val label: String, val pinned: Boolean = false)
+/** An app the profile names that is not installed here. Its window waits for it. */
+data class MissingApp(val screen: String, val packageName: String, val label: String)
 
-/** Content this build cannot show now. An app window waits for App windows; anything else (a widget) becomes empty. */
+/** Content this build cannot show now. An app window waits for App windows. */
 data class UnsupportedContent(val screen: String, val label: String, val reason: String)
 
 /** A screen that does not fit a display: it is still imported where it is the live screen, refused as a saved one. */
@@ -142,7 +142,7 @@ class ProfileService(
 ) {
     suspend fun export(): ProfileFile {
         val e = checkNotNull(editor()) { "Home has not opened its screens yet" }
-        val live = e.saved
+        val live = e.live
         return ProfileFile(
             live = ProfileScreen(live.layout, live.rail, live.theme, live.activeScreen),
             screens = e.namedScreenLayouts.map { ProfileNamedScreen(it.name, it.layout) },
@@ -176,12 +176,7 @@ class ProfileService(
         val missing = mutableListOf<MissingApp>()
         val unsupported = mutableListOf<UnsupportedContent>()
         val liveLayout = prepare(PROFILE_LIVE, profile.live.layout, missing, unsupported)
-        val rail = profile.live.rail
-        rail.shortcuts.filterNot { installed.isInstalled(it.packageName) }
-            .mapTo(missing) { MissingApp(PROFILE_LIVE, it.packageName, it.label ?: it.packageName, pinned = true) }
-        // Earlier versions had a background picture. There is none any more.
-        val theme = profile.live.theme.copy(wallpaper = null)
-        val live = e.live.copy(layout = liveLayout, rail = rail, theme = theme)
+        val live = e.live.copy(layout = liveLayout, rail = profile.live.rail, theme = profile.live.theme)
 
         val existing = e.namedScreens
         val fitLines = mutableListOf<FitLine>()
@@ -345,7 +340,6 @@ class ProfileService(
 
     private fun label(c: PaneContent): String = when (c) {
         is PaneContent.App -> c.label ?: c.packageName
-        is PaneContent.Widget -> c.label ?: c.provider.packageName
         is PaneContent.Tile -> c.tileId
         PaneContent.Empty -> "empty"
     }

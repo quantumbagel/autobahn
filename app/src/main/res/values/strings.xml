@@ -57,14 +57,12 @@
     <string name="notice_revision">The layout just changed. Try again</string>
     <string name="notice_save_failed">Couldn\'t save</string>
     <string name="notice_changed">Layout changed</string>
-    <string name="notice_saved">Saved</string>
     <string name="notice_saved_as">Saved as %1$s</string>
     <string name="notice_switched">Switched to %1$s</string>
     <string name="notice_reset">Layout reset</string>
     <string name="notice_renamed">Renamed to %1$s</string>
     <string name="notice_deleted">Deleted %1$s</string>
     <string name="notice_undone">Undone</string>
-    <string name="notice_restored">Change undone</string>
     <string name="notice_pane_failed">%1$s didn\'t open</string>
     <string name="notice_pane_retrying">Opening %1$s again</string>
     <string name="pane_failure_no_surface">The window wasn\'t ready.</string>
@@ -82,7 +80,6 @@
     <string name="capability_not_installed">%1$s isn\'t installed.</string>
     <string name="capability_app_panes_later">%1$s can\'t run in a window yet.</string>
     <string name="capability_needs_app_windows">Turn on App windows to run %1$s here.</string>
-    <string name="capability_widgets_later">Widgets aren\'t supported.</string>
     <!-- Autobahn's edge -->
     <string name="edge_now">Notifications</string>
     <string name="edge_turn">Next turn</string>

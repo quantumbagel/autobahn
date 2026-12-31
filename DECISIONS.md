@@ -64,14 +64,12 @@ arbitrary apps this way, so the companion is a prerequisite.
   the edge only shows a sign when the connection has a problem.
 - **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does
   the rest. Navigation, Trip, Vehicle, Tire pressure, Clock, Media and Counter are gone with nothing in their place, for a simpler product
-  and less code to keep working. Extensions can add signals and assistant tools, not windows. A widget in a layout, backup or shared layout
-  from an earlier version is dropped when it is read, since nothing could repair it, and the other windows take its room. No small video
-  window yet.
+  and less code to keep working. Extensions can add signals and assistant tools, not windows. No small video window yet.
 - **No "Where to?", 2026-12-30.** The page for typing, saying or picking a destination is gone, with its place editor, its choice of map
   app and Autobahn's own keyboard on the car display. Only the Navigation widget opened it. Saved places stay, Home and Work too: Talk and
   automations go to them, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it.
   Renaming and removing one is left to Talk. A route goes to a map window on the same display. The car opens one if
-  none is there, because the phone is meant to be away while it is connected. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. An app chosen on the page before no longer counts. The last eight places gone to are
+  none is there, because the phone is meant to be away while it is connected. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. The last eight places gone to are
   still kept, because automations offer them and use their addresses.
 - Background pictures are gone: apps fill the display, and the field between them is one tone so that window corners can be drawn on it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car resumes its sets
@@ -149,8 +147,8 @@ simulation or parked.
   conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
-- `open_app` requires an available window even for a legacy shortcut rule. Don't mutate a stored approval or substitute
-  a shortcut on failure. It goes where a tap on the app would. A window that an earlier version minimized is restored as it was.
+- `open_app` requires an available window, also for a rule that says shortcut. Don't mutate a stored approval or substitute
+  a shortcut on failure. It goes where a tap on the app would.
 - Persist enabling changes before applying them. A failed pause, deletion or approval withdrawal still stops the rule
   in memory; warn that it may return on restart and offer Retry. Preserve execution claims across recovery rather than
   replaying an action that might already have happened. See [storage](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files).
@@ -164,8 +162,7 @@ simulation or parked.
 - **One voice path, 2026-12-30.** Android's speech recognition hears, the chosen AI service gets text, and Android's speech engine reads the
   replies. Three ways to listen meant three sets of faults. Duplex Talk went first. Gemini Live went once Android speech had passed
   [its voice test](docs/TESTED.md#results-worth-knowing) on the tablet: every request, check and answer is in one place now, whoever the provider is.
-  Autobahn itself sends no sound to any service. Whoever used one of the two gets Android speech, never another paid service, and reads so once. Their old
-  key is destroyed.
+  Autobahn itself sends no sound to any service.
 - **Private data may go to the AI service, and the person decides by kind.** Decided 2026-12-30, because the assistant is of little use
   without messages, places or a calendar. Each kind has a switch, on by default, and the page names the service. With a switch off the phone
   tells the result in code's words, and the service learns only that it did and whether it worked; the model's own words are used only
@@ -364,7 +361,6 @@ one switch for all cars and needed one unlock at every connection. The same day 
   after 50 connections and 610 displays, two of them never forgotten.** Restarting the phone cures it, disconnecting the car doesn't, and the Emergency button is on the PIN screen that can't be reached. By the time
   Autobahn could notice, the next lock can already get stuck. A phone must never get stuck behind its lock because of us. *To offer it, windows would have to keep two displays each and change between them, so that
   none goes away during a drive.*
-- **From the one switch:** a yes or no stays with the cars Autobahn had seen, a yes with the unlock at each connection it had then. New cars are asked about.
 - **The phone stays locked.** System screens such as Settings and permission questions still wait for it.
 - **Not a virtual device.** Android's own way needs a stored companion-device record and a role for the shell user, which would
   outlast Autobahn. We use the display flags, a display that is replaced when the phone's screen goes off, and a virtual
@@ -444,7 +440,7 @@ rarely needed, Last set stays there and Back gets a quieter place.
 | 2026-12-30 | Removed the "Where to?" page. Before, it also edited and removed saved places, cleared recent ones and chose the map app for routes.     |
 | 2026-12-30 | Replaced "ask before consequential actions" and "each automation is approved" as fixed rules: the person can turn these questions off, by kind. What always asks is under [Assistant](#assistant). |
 | 2026-12-30 | Replaced "it asks about everything until the person chooses, and always while the phone is locked". It asks only about what does harm, locked or not. See [Assistant](#assistant). |
-| 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. Pins stay in the file unused, and a minimized window counts as put away. |
+| 2026-12-30 | The assistant opens, sizes and puts away windows by the rules of a tap and a line, in the words of the interface. Before, it had its own placement, size steps, minimizing and pins. |
 | 2026-12-30 | An app asked for by voice, or opened to show something, gets a window it can be used in, else a set of its own. Before, it went where a tap puts it, which on a tablet held upright made each new app one more strip of 200 dp. |
 | 2026-12-30 | Replaced "messages, the next turn and what plays never reach the assistant's provider" by a switch for each kind of private data. See [Assistant](#assistant). |
 | 2026-12-30 | Replaced "only a fresh Talk opens the microphone". It also opens once for the answer to the assistant's own spoken question. See [Assistant](#assistant). |

@@ -57,7 +57,7 @@ private const val UNDO_BY_HAND_MS = 5_000L
 
 /** Whether [pkg] can be seen in a window of the set on screen. */
 private fun ScreenDocument.shows(pkg: String): Boolean =
-    layout.shownPanes.any { (it.content as? PaneContent.App)?.packageName == pkg && (fullscreen == null || fullscreen == it.id) }
+    layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg && (fullscreen == null || fullscreen == it.id) }
 
 /** What the edge of one display says now, from the services that know it. An app that can be seen says it itself. */
 @Composable
@@ -94,7 +94,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
             playing = going?.let { EdgeState.Playing(it.packageName, it.who ?: resources.getString(R.string.edge_call), null, on = true, call = true) } ?: session?.takeUnless { doc.shows(it.packageName) }?.let {
                 EdgeState.Playing(it.packageName, it.title ?: it.appLabel, it.artwork?.image, it.playback == Playback.PLAYING)
             },
-            last = doc.lastSet?.layout?.takeUnless { it.isBare }?.shownPanes?.map { it.content }.orEmpty(),
+            last = doc.lastSet?.layout?.takeUnless { it.isBare }?.panes?.map { it.content }.orEmpty(),
             back = car,
             // Whoever opened it, an open microphone is seen here.
             talk = if (projection.microphoneOpen) RailTalk.LISTENING else talk.takeIf { frame.talkEnabled },
@@ -122,7 +122,7 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             val id = open[pkg] ?: return null
             if (pkg == playing) return resources.getString(R.string.where_playing)
             if (pkg == guiding) return resources.getString(R.string.where_guiding)
-            if (doc.layout.shownPanes.any { it.id == id }) return resources.getString(R.string.where_on_screen)
+            if (doc.layout.panes.any { it.id == id }) return resources.getString(R.string.where_on_screen)
             val home = doc.sets.others.firstOrNull { id in it.layout.ids } ?: return resources.getString(R.string.where_resting)
             val with = home.layout.panes.filter { it.id != id }
             return when (with.size) {

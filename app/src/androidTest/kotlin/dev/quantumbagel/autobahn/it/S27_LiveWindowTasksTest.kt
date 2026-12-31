@@ -216,7 +216,7 @@ class S27_LiveWindowTasksTest {
             check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
             check(runtime.settings.value.settings.assistedControlOptIn)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
-            val original = onEditor { check(!editor.hasUnsavedChanges); editor.live }
+            val original = onEditor { editor.live }
             val named = onEditor { editor.namedScreenLayouts }
             report("checkpoint", original.revision)
             val scope = CoroutineScope(SupervisorJob() + c.controller.editorDispatcher)
@@ -250,7 +250,7 @@ class S27_LiveWindowTasksTest {
                     session.close()
                     scope.cancel()
                     if (!editor.live.sameContentAs(original)) edit(EditOp.RestoreRevision(original.revision))
-                    check(editor.saved.sameContentAs(original) && !editor.hasUnsavedChanges && editor.namedScreenLayouts == named)
+                    check(editor.live.sameContentAs(original) && editor.namedScreenLayouts == named)
                 }
                 Device.await("original screen restored") { Device.home.document?.sameContentAs(original) == true }
                 report("restored", true)
@@ -289,7 +289,7 @@ class S27_LiveWindowTasksTest {
             check(c.car.state.value.phase == CarLinkPhase.NONE && !runtime.session!!.busy)
             check(runtime.settings.value.settings.assistedControlOptIn)
             if (!Args.flag("probeRunner")) Device.await("assisted control service", 10_000) { AssistedControlHub.host != null }
-            val original = onEditor { check(!editor.hasUnsavedChanges); editor.live }
+            val original = onEditor { editor.live }
             val named = onEditor { editor.namedScreenLayouts }
             report("checkpoint", original.revision)
 
@@ -421,7 +421,7 @@ class S27_LiveWindowTasksTest {
                         sessions.forEach { it.close() }
                         scope.cancel()
                         if (!editor.live.sameContentAs(original)) edit(EditOp.RestoreRevision(original.revision))
-                        check(editor.saved.sameContentAs(original) && !editor.hasUnsavedChanges && editor.namedScreenLayouts == named)
+                        check(editor.live.sameContentAs(original) && editor.namedScreenLayouts == named)
                     }
                     Device.await("original screen restored") { Device.home.document?.sameContentAs(original) == true }
                     report("restored", true)

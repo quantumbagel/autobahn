@@ -68,7 +68,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PreferenceFiles
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.FileSecretStorage
 import dev.quantumbagel.autobahn.assistant.android.provider.KeystoreSecretCipher
-import dev.quantumbagel.autobahn.assistant.android.provider.RemoveResult
 import dev.quantumbagel.autobahn.assistant.android.ports.HttpsPageFetcher
 import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
 import dev.quantumbagel.autobahn.assistant.android.provider.UrlConnectionHttpPort
@@ -165,8 +164,6 @@ class AndroidAssistantPlatform(
 
     override fun vault(field: CredentialField): CredentialVault =
         field.name.lowercase().let { CredentialVault(sealedFile(it), cipher(it)) }
-
-    override fun removeOldKey(name: String): Boolean = CredentialVault.erase(sealedFile(name), cipher(name)) == RemoveResult.Removed
 
     private fun sealedFile(name: String) = FileSecretStorage(File(dir, "vault-$name.bin"))
 

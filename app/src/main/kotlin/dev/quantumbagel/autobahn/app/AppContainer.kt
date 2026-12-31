@@ -159,7 +159,6 @@ import dev.quantumbagel.autobahn.places.Parking
 import dev.quantumbagel.autobahn.places.ParkingWatch
 import dev.quantumbagel.autobahn.places.PlacesService
 import dev.quantumbagel.autobahn.places.RouteWindows
-import dev.quantumbagel.autobahn.places.SharedPreferencesLegacyPlaces
 import dev.quantumbagel.autobahn.places.SharedPreferencesMapChoice
 import dev.quantumbagel.autobahn.places.SharedPreferencesParking
 import dev.quantumbagel.autobahn.places.ShownWindows
@@ -404,17 +403,11 @@ class AppContainer(
 
     /**
      * Places, through the assistant library's `IntentNavigation` (public intents; the navigation app opens as its own
-     * app). The list file (and the preferences entry it replaced) is opened on the first load, on the service's
-     * worker.
+     * app). The list file is opened on the first load, on the service's worker.
      */
     val places: PlacesService by lazy {
         PlacesService(
-            FilePlaces(
-                pathOf = { context.filesDir.toPath().resolve(PLACES_FILE) },
-                legacy = SharedPreferencesLegacyPlaces {
-                    context.getSharedPreferences(SharedPreferencesLegacyPlaces.FILE, Context.MODE_PRIVATE)
-                },
-            ),
+            FilePlaces({ context.filesDir.toPath().resolve(PLACES_FILE) }),
             // The window is tried by the service, which knows the display that asked.
             IntentNavigation(AndroidIntentLauncher(context), {
                 MapHost(guiding = ::routeApp, phoneAway = phoneLock::hidesApps, started = routeAhead::started)
@@ -724,7 +717,6 @@ class AppContainer(
         override fun notInstalled(label: String) = context.getString(R.string.capability_not_installed, label)
         override fun appPanesLater(label: String) = context.getString(R.string.capability_app_panes_later, label)
         override fun needsAppWindows(label: String) = context.getString(R.string.capability_needs_app_windows, label)
-        override fun widgetsLater() = context.getString(R.string.capability_widgets_later)
     }
 
     /** What this build can show, live; the edit pipeline and the automations' hosting choice both ask it. */
@@ -743,7 +735,7 @@ class AppContainer(
         io = Dispatchers.IO,
         openStore = {
             if (safeStart) OpenedStore(InMemoryScreenStore(SafeStart.layout(), clock), null)
-            else Storage.open(context.filesDir.toPath().resolve(SCREENS_DIR), clock, tileRegistry, ::defaultScreen)
+            else Storage.open(context.filesDir.toPath().resolve(SCREENS_DIR), clock, ::defaultScreen)
         },
         registry = tileRegistry,
         compat = compat,
@@ -825,14 +817,7 @@ class AppContainer(
         scope.launchKept { keptApps.watch() }
         phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))
         scope.launchKept { phoneLock.repairWindows(controller::onIntent) }
-        // Each by itself: an old answer that can't be moved must not leave every car waiting for the new ones.
         scope.launchKept(Dispatchers.IO) { carsWhileLocked.load() }
-        scope.launchKept(Dispatchers.IO) {
-            if (!safeStart) prefs.earlierCarAnswer?.let { answer ->
-                carsWhileLocked.carryOver(answer, carPreferences.all().keys.filter { CarDefaultScreens.label(it) is CarLabel.Named }.toSet())
-                prefs.earlierCarAnswer = null
-            }
-        }
         scope.launchKept { carWhileLocked.follow() }
         // For a car that shows nothing: whether it may, and how far its picture is. No word about which car it is.
         scope.launchKept {
@@ -1030,7 +1015,6 @@ class AppContainer(
         preferences = carPreferences,
         home = controller.carState,
         send = controller::onIntent,
-        gearStore = gearStore,
         listener = object : CarLinkListener {
             override fun onConnected(generation: Int) {
                 // A car (real or bench) replaces a simulated drive: one source of vehicle data at a time, so a
@@ -1276,8 +1260,6 @@ class AppContainer(
 
     init {
         if (!safeStart) scope.launchKept(controller.editorDispatcher) { car.state.collectKept(carDisplays::follow) }
-        // Earlier versions kept a copy of a background picture. Nothing shows it any more.
-        scope.launch(Dispatchers.IO) { context.filesDir.resolve("wallpapers").deleteRecursively() }
         scope.launchKept {
             car.state.map { it.projecting }.distinctUntilChanged().collectKept { homeBanners.carSession = it }
         }

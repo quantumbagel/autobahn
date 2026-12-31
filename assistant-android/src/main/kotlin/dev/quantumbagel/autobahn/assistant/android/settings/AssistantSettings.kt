@@ -112,8 +112,6 @@ data class AssistantSettings(
     val listenAfterQuestions: Boolean = true,
     /** The language to recognize speech in, as a tag; null: the phone's. */
     val speechLanguage: String? = null,
-    /** Talk listened through a voice service that Autobahn no longer has, and the person has not read that yet. */
-    val voiceServiceGone: Boolean = false,
     /** They have asked it something before. Until then Talk shows by itself what can be said. */
     val asked: Boolean = false,
     /** Everything the assistant hears, says and does is written to files on this phone, for testing. */
@@ -165,12 +163,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in state.value.withdrawn[packageName].orEmpty()
     }
 
-    /** Copies the stored grants into a fresh [AppPermissions]. Prefer `AppPermissions(grantStore)`. */
-    @Deprecated("Build AppPermissions(grantStore); it reads and writes these settings itself")
-    fun bind(permissions: AppPermissions) {
-        for ((pkg, grants) in state.value.grants) grants.forEach { permissions.grant(pkg, it) }
-    }
-
     /**
      * A versioned, secret-free export for profiles: no key, no token, endpoint queries dropped (a query may carry a
      * token), no grants (they belong to this phone's apps), no choice of when to ask, of what the provider gets or of recording (they are made on this phone).
@@ -196,17 +188,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         )
     }
 
-    // A pre-selector install with a saved address was already opted into that custom service only.
-    private fun mode(key: String): SearchMode {
-        val saved = kv.get("$key.mode")
-        if (saved == null && !kv.get(key).isNullOrBlank()) return SearchMode.CUSTOM
-        return SearchMode.entries.firstOrNull { it.name == saved } ?: SearchMode.OFF
-    }
-
-    /** Before there was [SearchMode.OPEN], "off" was only what nobody had chosen anything else than. */
-    private fun placesMode(): SearchMode =
-        if (kv.get(PLACES_SOURCE) == null) mode(PLACES).takeIf { it != SearchMode.OFF } ?: SearchMode.OPEN
-        else SearchMode.entries.firstOrNull { it.name == kv.get(PLACES_SOURCE) } ?: SearchMode.OFF
+    private fun mode(key: String, otherwise: SearchMode): SearchMode =
+        SearchMode.entries.firstOrNull { it.name == kv.get(key) } ?: otherwise
 
     private fun loadGrants(prefix: String): Map<String, Set<Grant>> = kv.keys().filter { it.startsWith(prefix) }.associate { key ->
         key.removePrefix(prefix) to kv.get(key).orEmpty().split(',')
@@ -231,28 +214,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         runCatching { kv.get(ON_PHONE + kind.name) }.fold({ it != null }, { true })
     }.toSet()
 
-    /** Whoever used Gemini Live or duplex Talk gets Android speech, and is told so once ([AssistantSettings.voiceServiceGone]). */
-    private fun endOldVoices() {
-        if (kv.get(GEMINI_LIVE) == "true" || kv.get(DUPLEX) !in setOf(null, "OFF")) kv.put(VOICE_SERVICE_GONE, "true")
-        kv.keys().filter { it.startsWith("live.") || it.startsWith("duplex.") }.forEach { kv.put(it, null) }
-    }
-
-    /** The keys of those services may still be on this phone, sealed. */
-    internal val oldKeysLeft: Boolean get() = kv.get(OLD_KEYS_GONE) == null
-
-    /**
-     * Has the keys of those services removed, once: [remove] says whether the one of that name is verified gone, and as long as one
-     * is not, the next start tries again. Also where no setting says there was one: a key could be saved by itself. True if that
-     * changed anything.
-     */
-    internal fun dropOldKeys(remove: (String) -> Boolean): Boolean {
-        if (!oldKeysLeft || OLD_KEYS.map(remove).any { !it }) return false
-        kv.put(OLD_KEYS_GONE, "true")
-        return true
-    }
-
     private fun load(): AssistantSettings {
-        endOldVoices()
         return AssistantSettings(
             enabled = kv.get(ENABLED) == "true",
             provider = ProviderSettings(
@@ -262,8 +224,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
                 voice = kv.get(VOICE),
                 verbosity = Verbosity.entries.firstOrNull { it.name == kv.get(VERBOSITY) } ?: Verbosity.NORMAL,
             ),
-            webMode = mode(SEARCH),
-            placesMode = placesMode(),
+            webMode = mode("$SEARCH.mode", SearchMode.OFF),
+            placesMode = mode(PLACES_SOURCE, SearchMode.OPEN),
             searchEndpoint = kv.get(SEARCH).orEmpty(),
             placesEndpoint = kv.get(PLACES).orEmpty(),
             mediaAccessOptIn = kv.get(MEDIA_ACCESS) == "true",
@@ -275,7 +237,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             sounds = kv.get(SOUNDS) != "false",
             listenAfterQuestions = kv.get(LISTEN_AFTER_QUESTIONS) != "false",
             speechLanguage = kv.get(SPEECH_LANGUAGE),
-            voiceServiceGone = kv.get(VOICE_SERVICE_GONE) == "true",
             asked = kv.get(ASKED) == "true",
             record = kv.get(RECORD) == "true",
         )
@@ -291,7 +252,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(SOUNDS, s.sounds.toString())
         kv.put(LISTEN_AFTER_QUESTIONS, s.listenAfterQuestions.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
-        kv.put(VOICE_SERVICE_GONE, if (s.voiceServiceGone) "true" else null)
         kv.put(ASKED, if (s.asked) "true" else null)
         kv.put(RECORD, if (s.record) "true" else null)
         kv.put("$SEARCH.mode", s.webMode.name)
@@ -314,13 +274,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val ASKED = "talk.asked"
         private const val LISTEN_AFTER_QUESTIONS = "talk.listen_after_questions"
         private const val SPEECH_LANGUAGE = "talk.language"
-        private const val VOICE_SERVICE_GONE = "talk.voice_service_gone"
-
-        /** Of voice services Autobahn no longer has: whether one was in use, and the names their keys were kept under. */
-        private const val GEMINI_LIVE = "live.enabled"
-        private const val DUPLEX = "duplex.provider"
-        private val OLD_KEYS = listOf("gemini_live_key", "duplex_key")
-        private const val OLD_KEYS_GONE = "talk.old_keys_gone"
         private const val RECORD = "record"
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"

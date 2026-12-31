@@ -208,7 +208,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         val failures = outcomes.filterIsInstance<EditOutcome.PaneFailed>()
         val pending = outcomes.filterIsInstance<EditOutcome.Pending>()
         // Put away or closed while it was awaited: `:core` stops waiting for it, which is not the same as it appearing.
-        val gone = affected.any { it !in editor.live.layout.ids || editor.live.layout.isMinimized(it) }
+        val gone = affected.any { it !in editor.live.layout.ids }
         facts["outcome"] = JsonPrimitive(
             when {
                 failures.isNotEmpty() -> "window_failed"
@@ -358,7 +358,7 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val v = host.view()
         val screen = host.editor.live
-        val shown = v.shownPanes.filter { it.content != PaneContent.Empty }
+        val shown = v.panes.filter { it.content != PaneContent.Empty }
         val more = listOfNotNull(
             (v.sets.size - 1).takeIf { it > 0 }?.let { if (it == 1) "1 other set" else "$it other sets" },
             v.putAway.size.takeIf { it > 0 }?.let { if (it == 1) "1 app put away" else "$it apps put away" },
@@ -376,7 +376,6 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
                 "full_screen" to toJson(v.fullscreen?.value),
                 "layout" to toJson(v.activeScreen),
                 "saved_layouts" to toJson(v.namedScreens),
-                "unsaved_changes" to JsonPrimitive(host.editor.hasUnsavedChanges),
                 "edge_side" to JsonPrimitive(
                     when (screen.rail.dockFor(v.shape)) {
                         DockPosition.START -> "left"
@@ -437,7 +436,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val beside = args.pane("beside")
         val other = args.content("beside")?.let { host.asOpen(it.content) }
         val instead = args.pane("instead_of")
-        val shown = app.existingPane?.let(v::pane)?.takeIf { !it.minimized }
+        val shown = app.existingPane?.let(v::pane)
         val open = (v.sets.flatMap { it.apps } + v.putAway).any { it.descriptor == descriptor }
         fun name(id: PaneId) = v.pane(id)?.label ?: "that window"
         return when {
@@ -474,10 +473,8 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
                         facts = facts + away?.fact().orEmpty(), outsideWords = true,
                     )
                 }
-                val minimized = app.existingPane?.takeIf(host.editor.live.layout::isMinimized)
                 val (said, more) = said(going, label, open)
-                if (minimized != null) edit(ctx, args, EditOp.RestorePane(minimized), facts + more, said)
-                else edit(ctx, args, going.op, facts + more, said, then = larger(going, content))
+                edit(ctx, args, going.op, facts + more, said, then = larger(going, content))
             }
         }
     }
@@ -495,8 +492,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         fun put(new: PaneContent, at: PaneContent, side: Side) = { doc: ScreenDocument -> EditOp.AddPane(new, doc.paneIdFor(at), side).takeIf { doc.paneIdFor(new) !in doc.layout.ids } }
         val doc = host.editor.live
         val said = Said(if (on.axis == Axis.ROW) "$label and $name are side by side" else "$label is ${if (on.before) "above" else "below"} $name")
-        // Without a place to give it one: minimized by an earlier version, it has its own.
-        if (shown) return edit(ctx, args, put(other, content, opposite)(doc) ?: EditOp.RestorePane(doc.paneIdFor(other)), facts, said)
+        if (shown) return edit(ctx, args, put(other, content, opposite)(doc) ?: EditOp.MovePane(doc.paneIdFor(other), doc.paneIdFor(content), opposite), facts, said)
         fun setOf(app: PaneContent) = doc.sets.others.firstOrNull { doc.paneIdFor(app) in it.layout.ids }?.let { EditOp.VisitSet(it.id) }
         val there = setOf(other)
         val here = if (there == null) setOf(content) else null
@@ -548,15 +544,15 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
                     val next = rules.evened(now)
                     val (a, b) = rules.places(now) to rules.places(next)
                     next.takeIf { a.any { (id, r) -> !r.approximately(b.getValue(id), 1.0) } }
-                } ?: return ctx.no(ResultStatus.EMPTY, if (v.shownPanes.size < 2 || v.fullscreen != null) ALONE else "They're even already.")
+                } ?: return ctx.no(ResultStatus.EMPTY, if (v.panes.size < 2 || v.fullscreen != null) ALONE else "They're even already.")
                 return edit(ctx, args, even, facts, Said("The windows are even now", outsideWords = false))
             }
         }
-        val id = named ?: v.focused ?: v.shownPanes.singleOrNull()?.id
+        val id = named ?: v.focused ?: v.panes.singleOrNull()?.id
             // Two windows can only trade places with each other.
-            ?: v.shownPanes.takeIf { action == SWAP && it.size == 2 }?.first()?.id
-            ?: return ctx.ask("Which window?", v.shownPanes.map { Candidate(it.id.value, it.label) })
-        val pane = v.shownPanes.firstOrNull { it.id == id }
+            ?: v.panes.takeIf { action == SWAP && it.size == 2 }?.first()?.id
+            ?: return ctx.ask("Which window?", v.panes.map { Candidate(it.id.value, it.label) })
+        val pane = v.panes.firstOrNull { it.id == id }
         val label = pane?.label ?: host.editor.live.openPanes.firstOrNull { it.id == id }?.let { host.label(it.content) } ?: "That window"
         val about = facts + ("window" to JsonPrimitive(id.value))
         if (action == FULL) {
@@ -575,8 +571,8 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
             }
 
             SWAP -> {
-                val with = args.pane("with") ?: v.oppositeOf(id) ?: v.shownPanes.takeIf { it.size == 2 }?.first { it.id != id }?.id
-                    ?: return ctx.ask("Swap with which window?", v.shownPanes.filter { it.id != id }.map { Candidate(it.id.value, it.label) })
+                val with = args.pane("with") ?: v.oppositeOf(id) ?: v.panes.takeIf { it.size == 2 }?.first { it.id != id }?.id
+                    ?: return ctx.ask("Swap with which window?", v.panes.filter { it.id != id }.map { Candidate(it.id.value, it.label) })
                 edit(
                     ctx, args, EditOp.SwapPanes(id, with), about + ("with" to JsonPrimitive(with.value)),
                     Said("$label and ${v.pane(with)?.label ?: "the other window"} changed places"),
@@ -588,7 +584,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
                 val op = host.rearrange { rules, now -> rules.sized(now, id, size) } ?: return ctx.no(
                     ResultStatus.EMPTY,
                     when {
-                        v.shownPanes.size < 2 || v.fullscreen != null -> ALONE
+                        v.panes.size < 2 || v.fullscreen != null -> ALONE
                         size == WindowSize.EVEN -> "$label is even with its neighbor already."
                         size == WindowSize.BIGGER || size == WindowSize.BIGGEST -> "$label is as big as it goes beside the others."
                         else -> "$label is as small as it goes."
@@ -618,7 +614,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
     /** What stood beside a window that is alone now, whether it was asked for alone or a line was pushed. */
     private suspend fun othersBack(ctx: ToolContext, args: ToolArgs, v: ScreenView, facts: Map<String, JsonElement>): ToolResult {
         if (v.fullscreen != null) return edit(ctx, args, EditOp.ExitFullscreen, facts, Said("The other windows are back", outsideWords = false))
-        if (v.shownPanes.size > 1) return ctx.no(ResultStatus.EMPTY, "No window is full screen.")
+        if (v.panes.size > 1) return ctx.no(ResultStatus.EMPTY, "No window is full screen.")
         val op = beside(v) ?: return ctx.no(ResultStatus.EMPTY, "That's the only window in this set.")
         return edit(ctx, args, op, facts, Said("${brought(op, v)} back beside it"))
     }
@@ -626,7 +622,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
     private suspend fun bringBack(
         ctx: ToolContext, args: ToolArgs, v: ScreenView, named: PaneId?, facts: Map<String, JsonElement>,
     ): ToolResult {
-        val pane = named?.let { id -> v.shownPanes.firstOrNull { it.id == id } }
+        val pane = named?.let { id -> v.panes.firstOrNull { it.id == id } }
         if (pane != null && pane.visible) return ctx.no(ResultStatus.EMPTY, "${pane.label} is already on screen.", outsideWords = true)
         if (v.fullscreen != null && (named == null || pane != null)) return othersBack(ctx, args, v, facts)
         if (named == null) {
@@ -635,8 +631,6 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         val app = if (named == null) v.putAway.lastOrNull() else (v.putAway + v.sets.flatMap { it.apps }).firstOrNull { it.id == named }
         if (app == null) return ctx.no(ResultStatus.EMPTY, "Nothing is put away.")
         val about = facts + ("window" to JsonPrimitive(app.id.value))
-        // From an earlier version, which kept its place.
-        if (host.editor.live.layout.isMinimized(app.id)) return edit(ctx, args, EditOp.RestorePane(app.id), about, Said("${app.label} is back"))
         val going = host.asked(app.content) ?: return ctx.no(ResultStatus.EMPTY, "${app.label} is already on screen.", outsideWords = true)
         val (said, more) = said(going, app.label, wasOpen = true)
         return edit(ctx, args, going.op, about + more, said, then = larger(going, app.content))
@@ -644,7 +638,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
 
     /** What the line at the edge brings back beside a single window, only if something was put away: not an app of another set. */
     private fun beside(v: ScreenView): EditOp.Arrange? {
-        if (v.shownPanes.size != 1) return null
+        if (v.panes.size != 1) return null
         val away = v.putAway.map { it.id }.toSet()
         return host.rearrange { rules, now ->
             rules.broughtBack(now)?.takeIf { next -> next.tree.leaves().all { it in now.tree.leaves() || it in away || now.back?.leaves()?.contains(it) == true } }
@@ -653,7 +647,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
 
     /** "Tunes is", "Tunes and Notes are": the windows that [op] adds to [v]. */
     private fun brought(op: EditOp.Arrange, v: ScreenView): String {
-        val new = op.root.leaves().filter { id -> v.shownPanes.none { it.id == id } }
+        val new = op.root.leaves().filter { id -> v.panes.none { it.id == id } }
         val names = new.map { id -> host.editor.live.openPanes.firstOrNull { it.id == id }?.let { host.label(it.content) } ?: "a window" }
         return ReferenceResolver.said(names) + if (names.size == 1) " is" else " are"
     }
@@ -727,9 +721,9 @@ class WindowAppTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val action = args.string("action")!!.lowercase()
         if (action == "retry") return retry(ctx, args, v)
         // "This app" is the one they touched, or that was just used for them. A step back in the wrong one does no harm, and is told.
-        val used = ctx.tools.firstNotNullOfOrNull { (it as? AppActionTool)?.lastWindow }?.takeIf { id -> v.shownPanes.any { it.id == id } }
-        val id = args.pane("window") ?: v.focused ?: v.shownPanes.singleOrNull()?.id ?: used
-            ?: return ctx.ask("Which window?", v.shownPanes.map { Candidate(it.id.value, it.label) })
+        val used = ctx.tools.firstNotNullOfOrNull { (it as? AppActionTool)?.lastWindow }?.takeIf { id -> v.panes.any { it.id == id } }
+        val id = args.pane("window") ?: v.focused ?: v.panes.singleOrNull()?.id ?: used
+            ?: return ctx.ask("Which window?", v.panes.map { Candidate(it.id.value, it.label) })
         val label = v.pane(id)?.label ?: "That window"
         val apps = host.apps() ?: return ctx.no(ResultStatus.UNAVAILABLE, "That isn't possible here.")
         val facts = mapOf("action" to JsonPrimitive(action), "window" to JsonPrimitive(id.value))
@@ -742,7 +736,7 @@ class WindowAppTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val named = args.pane("window")
         val request = log.lastFailed?.takeIf { it.first === host.editor }?.second
         val edit = request?.let { host.editor.outcome(it) as? EditOutcome.PaneFailed }
-        val failed = edit?.failures.orEmpty().map { it.pane }.filter { (named == null || it == named) && it in v.shownPanes.map { p -> p.id } }
+        val failed = edit?.failures.orEmpty().map { it.pane }.filter { (named == null || it == named) && it in v.panes.map { p -> p.id } }
         val facts = mutableMapOf<String, JsonElement>("action" to JsonPrimitive("retry"))
         if (edit != null && failed.isNotEmpty()) {
             // Without that hook nothing would happen, so say so.
@@ -757,7 +751,7 @@ class WindowAppTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         }
         // One that failed for another reason than an edit of ours: opened by hand, or gone since.
         val apps = host.apps()
-        val gone = apps?.failed().orEmpty().filter { id -> (named == null || id == named) && v.shownPanes.any { it.id == id } }
+        val gone = apps?.failed().orEmpty().filter { id -> (named == null || id == named) && v.panes.any { it.id == id } }
         if (apps == null || gone.isEmpty()) return ctx.no(ResultStatus.REJECTED, if (named == null) "Every app here is running." else "That app is running.")
         facts["windows"] = JsonArray(gone.map { JsonPrimitive(it.value) })
         val seen = gone.map { apps.retry(it) }

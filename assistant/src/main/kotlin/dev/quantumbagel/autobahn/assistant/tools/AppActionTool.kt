@@ -42,7 +42,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
-import dev.quantumbagel.autobahn.assistant.tool.WINDOW_AWAY
 import dev.quantumbagel.autobahn.assistant.tool.WayTaken
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
@@ -93,7 +92,6 @@ enum class RunEnd {
     STOPPED,
     STARTED_MOVING,
     PANE_REPLACED,
-    PANE_MINIMIZED,
     HANDED_OVER_SENSITIVE,
     STEP_LIMIT,
     TIME_LIMIT,
@@ -115,8 +113,7 @@ enum class RunEnd {
  * at the start; all three, the control grant and the driving policy are re-checked before every step. The token stands for
  * the app in that place, so a new activity or a dialog of the same app is followed. After each action the port waits,
  * bounded, for the screen to stop changing before it is read. Manual touch in
- * the pane, a lost permission, disconnect, Stop, moving off, or the pane being replaced or minimized end the run (a
- * minimized pane stays attached, so its generation alone would not say so). Password and payment fields are never operated and
+ * the pane, a lost permission, disconnect, Stop, moving off, or the pane being replaced end the run. Password and payment fields are never operated and
  * never read: touching one ends the run and hands over to the person, that one is on the screen stops nothing. A permission
  * dialog of Android's ends it at once, because it lies over everything.
  *
@@ -473,10 +470,6 @@ class AppActionTool(
             }
 
             ActOutcome.Done -> Unit
-        }
-        if (minimized(current)) {
-            current.steps += Step(current.steps.size + 1, kind.name.lowercase(), node?.id, observed = false)
-            return end(current, ctx, RunEnd.PANE_MINIMIZED)
         }
         control.settle(current.binding)
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(current))
@@ -908,9 +901,6 @@ class AppActionTool(
             is ControlAvailability.Available -> Unit
         }
         behindLock(ctx)?.let { return null to it }
-        if (view.pane(pane)?.minimized == true) {
-            return null to ctx.result(this, ResultStatus.REJECTED, WINDOW_AWAY)
-        }
         // An app that was just opened gets a moment to appear. One the mechanism cannot see is refused with the reason.
         val token = (if (startedAgain(pane)) null else control.windowToken(pane)) ?: control.awaitWindow(pane)
             ?: if (startedAgain(pane)) control.awaitWindow(pane) else null
@@ -947,8 +937,6 @@ class AppActionTool(
         ctx.result(this, ResultStatus.UNAVAILABLE, "${it.todo} first. Nothing was done in the app.", facts = facts + it.fact())
     }
 
-    private fun minimized(r: Run): Boolean = host.editor.live.layout.isMinimized(r.binding.pane)
-
     /** Everything re-checked before a step. Returns a result when the run must not continue. */
     private fun precheck(r: Run, ctx: ToolContext, cost: Int): ToolResult? {
         r.ended?.let { return ended(r, ctx) }
@@ -957,7 +945,6 @@ class AppActionTool(
         if (!ctx.permissions.controlGranted(r.binding.packageName)) return end(r, ctx, RunEnd.PERMISSION_LOST)
         val content = host.editor.live.layout.content(r.binding.pane) as? PaneContent.App
         if (content?.packageName != r.binding.packageName) return end(r, ctx, RunEnd.PANE_REPLACED)
-        if (minimized(r)) return end(r, ctx, RunEnd.PANE_MINIMIZED)
         behindLock(ctx, report(r))?.let { return it }
         val runtime = host.panes
         val generation =
@@ -1085,7 +1072,6 @@ class AppActionTool(
             RunEnd.MANUAL_TAKEOVER -> "Stopped because you touched the app."
             RunEnd.PERMISSION_LOST -> "Stopped. Permission to control the app was turned off."
             RunEnd.PANE_REPLACED -> "Stopped. The app's window changed."
-            RunEnd.PANE_MINIMIZED -> "Stopped. The app's window was minimized."
             RunEnd.STEP_LIMIT -> "Stopped. That took too many steps."
             RunEnd.TIME_LIMIT -> "Stopped. That took too long."
             RunEnd.COST_LIMIT -> "Stopped. That was getting too long."

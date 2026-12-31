@@ -12,9 +12,6 @@ object ScreenLimits {
     /** Split levels above the deepest pane. */
     const val MAX_DEPTH: Int = 3
 
-    /** Pinned shortcuts. A rail may have room for fewer: `RailLayout.pinLimit`. */
-    const val MAX_SHORTCUTS: Int = 8
-
     const val MAX_NAMED_SCREENS: Int = 16
 
     /** Sets of windows on one display. */
@@ -32,7 +29,6 @@ object ScreenLimits {
     val PACKAGE_NAME: Regex = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
     val TILE_ID: Regex = Regex("[a-z][a-z0-9_]{0,31}")
     val ACCENT: Regex = Regex("#[0-9A-Fa-f]{6}")
-    val WALLPAPER: Regex = Regex("[a-z0-9][a-z0-9_-]{0,39}")
 }
 
 /** What kind of problem a [ScreenProblem] is. */
@@ -47,7 +43,7 @@ enum class ProblemCode {
     /** A pane is smaller than its content needs on a display. */
     TOO_SMALL,
 
-    /** The rail's items are below the touch-target size on a display. */
+    /** The rail's targets are below the touch-target size on a display. */
     RAIL_CROWDED,
 
     /** A value out of range (theme, config, names). */
@@ -143,19 +139,7 @@ object ScreenRules {
                 )
             )
         }
-        val minimized = layout.minimizedPanes
-        minimized.forEach {
-            val problem = when {
-                it !in ids -> "The minimized window isn't in this layout."
-                minimized.count { other -> other == it } > 1 -> "A window is minimized twice."
-                minimized.containsAll(ids) -> "The only window can't be minimized."
-                it == doc.fullscreen -> "A window can't be minimized and full screen."
-                else -> null
-            }
-            if (problem != null) add(ScreenProblem(ProblemCode.STRUCTURE, problem, it))
-        }
         setProblems(doc)
-        railProblems(doc.rail)
         themeProblems(doc.theme)
         doc.activeScreen?.let {
             if (ScreenNames.normalize(it) != it) add(
@@ -238,34 +222,7 @@ object ScreenRules {
                 add(ScreenProblem(ProblemCode.VALUE, "${c.packageName} isn't a valid app.", pane.id))
             }
 
-            is PaneContent.Widget -> if (!ScreenLimits.PACKAGE_NAME.matches(c.provider.packageName)) {
-                add(
-                    ScreenProblem(
-                        ProblemCode.VALUE,
-                        "${c.provider.packageName} isn't a valid app.",
-                        pane.id
-                    )
-                )
-            }
-
             PaneContent.Empty -> Unit
-        }
-    }
-
-    private fun MutableList<ScreenProblem>.railProblems(rail: RailConfig) {
-        if (rail.shortcuts.size > ScreenLimits.MAX_SHORTCUTS) {
-            add(
-                ScreenProblem(
-                    ProblemCode.RAIL_CROWDED,
-                    "At most ${ScreenLimits.MAX_SHORTCUTS} apps can be pinned."
-                )
-            )
-        }
-        rail.shortcuts.groupBy { it.packageName }.filter { it.value.size > 1 }.keys.forEach {
-            add(ScreenProblem(ProblemCode.STRUCTURE, "$it is pinned twice."))
-        }
-        rail.shortcuts.filterNot { ScreenLimits.PACKAGE_NAME.matches(it.packageName) }.forEach {
-            add(ScreenProblem(ProblemCode.VALUE, "${it.packageName} isn't a valid app."))
         }
     }
 
@@ -289,14 +246,6 @@ object ScreenRules {
                 ScreenProblem(
                     ProblemCode.VALUE,
                     "Icon size must be between ${ScreenLimits.MIN_ICON_SCALE} and ${ScreenLimits.MAX_ICON_SCALE}."
-                )
-            )
-        }
-        theme.wallpaper?.let {
-            if (!ScreenLimits.WALLPAPER.matches(it)) add(
-                ScreenProblem(
-                    ProblemCode.VALUE,
-                    "$it isn't a wallpaper."
                 )
             )
         }

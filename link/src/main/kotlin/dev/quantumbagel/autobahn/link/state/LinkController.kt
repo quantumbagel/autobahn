@@ -64,8 +64,6 @@ class LinkController(
      * that would have to be stopped when each session ends. Must not block.
      */
     private val onMessageReceived: ((Long) -> Unit)? = null,
-    /** Given to every session as its `onCarData` (car-data liveness, see `CarSession.carDataReceived`). Must not block. */
-    private val onCarData: ((Long) -> Unit)? = null,
     /** Given to every session as its `receipts` (receipt times; see [dev.quantumbagel.autobahn.link.session.ReceiptListener]). */
     private val receipts: dev.quantumbagel.autobahn.link.session.ReceiptListener? = null,
     /** Includes any identity lookup inside open, but never time spent on the permission dialog. */
@@ -268,7 +266,7 @@ class LinkController(
         )
         val attempt = epoch
         val gen = ++generation
-        val s = CarSession(t, identity(), config, clock, timeline, gen, onMessageReceived, onCarData, receipts)
+        val s = CarSession(t, identity(), config, clock, timeline, gen, onMessageReceived, receipts)
         _session.value = s
         s.start(scope)
         scope.launch(CoroutineName("link-events-$gen")) {

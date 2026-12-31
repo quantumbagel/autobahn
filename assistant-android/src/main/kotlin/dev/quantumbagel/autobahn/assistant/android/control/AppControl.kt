@@ -839,8 +839,6 @@ class AssistedAppControl(
         epochs[pkg] = (epochs[pkg] ?: 0) + 1
         if (active == null) return
         inspected = null
-        takeovers++
-        lastSignal = event.signal
         onTakeover(pkg)
     }
 
@@ -858,12 +856,6 @@ class AssistedAppControl(
         if (signal == TouchSignal.CLICKED) own.clickSeen = true
         return late || clock.nowMillis() - own.at <= bounds.ownActionWindowMs
     }
-
-    /** How many runs were stopped by the person's touch (for tests and the settings page). */
-    var takeovers: Int = 0
-        private set
-    var lastSignal: TouchSignal? = null
-        private set
 
     /** Which packages the service should hear about. */
     fun watchedPackages(granted: Set<String>) = watch(granted)

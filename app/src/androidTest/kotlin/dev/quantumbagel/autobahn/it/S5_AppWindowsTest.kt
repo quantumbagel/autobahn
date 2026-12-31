@@ -123,7 +123,7 @@ class S5b_AppWindowsOnTest {
         // Open stock Clock by touch, from Apps.
         Device.openFromApps(clockApp, Device.CLOCK_LABEL)
         Device.await("Clock app pane beside the counter") {
-            Device.home.document!!.layout.shownPanes.let { p -> p.size == 2 && p.any { it.content is PaneContent.App } }
+            Device.home.document!!.layout.panes.let { p -> p.size == 2 && p.any { it.content is PaneContent.App } }
         }
         val target = appPane()
         observe(name, "pane content", Device.home.document!!.layout.content(target))
@@ -160,14 +160,6 @@ class S5b_AppWindowsOnTest {
             assertEquals(display, Device.onMain { controls.displayFor(Device.CLOCK_APP) })
         }
         val controller = Device.container.controller
-        controller.onIntent(EditIntent.MinimizePane(target))
-        Device.await("Clock minimized") { Device.home.document!!.layout.minimized == target }
-        Device.awaitDashboard()
-        SystemClock.sleep(450)
-        controller.onIntent(EditIntent.RestorePane(target))
-        Device.await("Clock restored") { Device.home.document!!.layout.minimized == null }
-        SystemClock.sleep(450)
-        sameClock()
         controller.onIntent(EditIntent.Fullscreen(counter))
         Device.await("counter in front") { Device.home.document!!.fullscreen == counter }
         SystemClock.sleep(450)

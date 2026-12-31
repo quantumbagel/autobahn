@@ -52,8 +52,7 @@ object VehicleBridge {
  * Runs automation actions by editing the screen through the one [dev.quantumbagel.autobahn.core.edit.ScreenEditor].
  *
  * - `open_app` (`package`, optional `label`, `mode`): goes to the app as a tap on it does ([DashboardHost.going]) unless it is already on
- *   screen: to the set that has it, or into a window beside the others, also when the set is full. A window that an earlier version
- *   minimized is restored as it is (`mode` is for an app that isn't open).
+ *   screen: to the set that has it, or into a window beside the others, also when the set is full (`mode` is for an app that isn't open).
  * - `switch_screen` (`name`): switches to a saved screen.
  * - `previous_screen`: switches back to the saved screen shown before this one ([previousScreen]).
  * - `full_screen` (`package`, optional `label`): shows that app's window alone; `exit_full_screen` puts it back.
@@ -93,28 +92,22 @@ class ScreenEditorActionExecutor(
     private suspend fun run(action: ActionSpec, requestId: String): ActionResult {
         val h = host()
         val editor = h.editor
-        // The app the edit puts on screen: in a new window, in its own in another set, or in the minimized one it restores.
+        // The app the edit puts on screen: in a new window, or in its own in another set.
         var app: PaneContent.App? = null
         val op = when (action.command) {
             OPEN_APP -> {
                 val pkg = action.parameters["package"] ?: return ActionResult.Failed("No app was named.")
-                val layout = editor.live.layout
-                val window = layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }
-                if (window != null && !layout.isMinimized(window.id)) {
+                val window = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }
+                if (window != null) {
                     return ActionResult.Done("${name(action, pkg)} is already on your layout as ${withArticle(window.content.presentation.words)}.")
                 }
-                if (window != null) {
-                    app = window.content as PaneContent.App
-                    EditOp.RestorePane(window.id)
-                } else {
-                    val mode = action.parameters["mode"]?.let { m ->
-                        HostingMode.entries.firstOrNull { it.name.equals(m, ignoreCase = true) }
-                    } ?: HostingMode.SHORTCUT
-                    val added = PaneContent.App(pkg, mode, action.parameters["label"])
-                    val going = checkNotNull(h.going(added)) { "it is not on screen" }
-                    app = editor.live.openPanes.map { it.content }.filterIsInstance<PaneContent.App>().firstOrNull { it.packageName == pkg } ?: added
-                    going.op
-                }
+                val mode = action.parameters["mode"]?.let { m ->
+                    HostingMode.entries.firstOrNull { it.name.equals(m, ignoreCase = true) }
+                } ?: HostingMode.SHORTCUT
+                val added = PaneContent.App(pkg, mode, action.parameters["label"])
+                val going = checkNotNull(h.going(added)) { "it is not on screen" }
+                app = editor.live.openPanes.map { it.content }.filterIsInstance<PaneContent.App>().firstOrNull { it.packageName == pkg } ?: added
+                going.op
             }
 
             SWITCH_SCREEN -> EditOp.SwitchTo(
@@ -163,9 +156,7 @@ class ScreenEditorActionExecutor(
                         "${shown(app)} was requested but hasn't appeared yet.",
                     )
 
-                    else -> if (shortcut && op is EditOp.RestorePane) {
-                        ActionResult.Partial("${shown(app)} is back on your layout as ${withArticle(app.presentation.words)}.")
-                    } else if (op is EditOp.VisitSet) {
+                    else -> if (op is EditOp.VisitSet) {
                         ActionResult.Done("${shown(app)} was open in another set, which is on screen now.")
                     } else if (shortcut) {
                         ActionResult.Partial(

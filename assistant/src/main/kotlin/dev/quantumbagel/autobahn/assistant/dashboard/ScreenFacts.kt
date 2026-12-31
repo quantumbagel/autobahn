@@ -47,7 +47,7 @@ fun DashboardHost.context(): JsonObject = view().let { v ->
         if (v.fullscreen != null) put("full_screen", JsonPrimitive(v.fullscreen.value))
         put("layout", toJson(v.activeScreen))
         put("saved_layouts", toJson(v.namedScreens))
-        put("windows", toJson(v.shownPanes.filter { it.content != PaneContent.Empty }.map { it.facts() }))
+        put("windows", toJson(v.panes.filter { it.content != PaneContent.Empty }.map { it.facts() }))
         putAll(v.setFacts())
     })
 }

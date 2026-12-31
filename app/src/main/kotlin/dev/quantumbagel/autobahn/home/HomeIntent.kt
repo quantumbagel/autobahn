@@ -2,12 +2,10 @@
 package dev.quantumbagel.autobahn.home
 
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
-import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 
 /** Everything the UI can ask the Home state holder to do. */
@@ -63,12 +61,6 @@ sealed interface AppPaneIntent : HomeIntent {
 
     /** An app was chosen on the car display while the phone's lock keeps apps from running in windows. */
     data object PhoneLocked : AppPaneIntent
-
-    /** Retry from a "saved, but the app did not appear" notice: the same content, a new attempt. */
-    data class Retry(val requestId: String, val pane: PaneId) : AppPaneIntent
-
-    /** Restore from that notice: the screen as it was before the edit, through the editor like any edit. */
-    data class Restore(val requestId: String) : AppPaneIntent
 }
 
 /** What is asked over the windows, one at a time. */
@@ -149,30 +141,6 @@ sealed interface EditIntent : HomeIntent {
     data class SwapPanes(val first: PaneId, val second: PaneId) : ArrangeIntent
 
     /**
-     * Moves [pane] along the whole outer [edge] of the display it is sent from (START is left, END is right). Offer
-     * START and END on landscape, TOP and BOTTOM on portrait.
-     */
-    data class DockPane(val pane: PaneId, val edge: Side) : ArrangeIntent
-
-    /** Takes [pane] off screen without closing it ([HomeUiState.minimizedWindows]). */
-    data class MinimizePane(val pane: PaneId) : ArrangeIntent
-
-    /** Puts a minimized [pane] back in its place. Closes a sheet it was sent from, so the window is seen. */
-    data class RestorePane(val pane: PaneId) : ArrangeIntent
-
-    /**
-     * A finished divider drag or one step of it, saved as a single change: [deltaDp] from where the divider is in the
-     * document of [shownRevision]. Refused when the layout has changed since, because [divider] is a position and may
-     * mean another one now. A cancelled drag sends nothing.
-     */
-    data class MoveDivider(val divider: DividerRef, val deltaDp: Double, val shownRevision: Long) : ArrangeIntent
-
-    /** Makes the two sides of [divider] as equal as their minimums allow. [shownRevision] as in [MoveDivider]. */
-    data class BalanceDivider(val divider: DividerRef, val shownRevision: Long) : ArrangeIntent
-
-    data class ClosePane(val pane: PaneId) : EditIntent
-
-    /**
      * The windows of [root], and only those, in [set], or in the one on screen: what a line, a hand or a tap came to. [new] is what is not
      * open yet. Refused when the layout is not the one of [shownRevision] any more.
      */
@@ -206,26 +174,11 @@ sealed interface EditIntent : HomeIntent {
 
     data object ExitFullscreen : EditIntent
 
-    data class Pin(val packageName: String, val label: String?) : EditIntent
-
-    data class Unpin(val itemId: String) : EditIntent
-
     data object Undo : EditIntent
-
-    data object Save : EditIntent
 
     data class SaveAs(val name: String) : EditIntent
 
     data class SwitchTo(val name: String) : EditIntent
-
-    /** Saves what is on screen over the saved layout [name] it came from. */
-    data class UpdateScreen(val name: String) : EditIntent
-
-    /** Brings back the saved layout [name] over the changes made to it since. */
-    data class RevertScreen(val name: String) : EditIntent
-
-    /** The saved copy of [name] as it was before an update: that update's Undo. What is on screen stays. */
-    data class RestoreSaved(val name: String, val layout: dev.quantumbagel.autobahn.core.screen.ScreenLayout) : EditIntent
 
     data class RenameScreen(val from: String, val to: String) : EditIntent
 
@@ -240,15 +193,6 @@ sealed interface EditIntent : HomeIntent {
 
     /** Hands the rail edge back to the display's shape: the side, and the bottom on portrait. */
     data object UseDefaultDock : EditIntent
-
-    /** Sets ([root]) or removes (null) the arrangement a display [shape] has of its own. */
-    data class SetShapeArrangement(
-        val shape: dev.quantumbagel.autobahn.core.screen.DisplayShape,
-        val root: dev.quantumbagel.autobahn.core.screen.LayoutNode?,
-    ) : EditIntent
-
-    /** A divider drag step, already converted to the editor's dp; always a temporary change. */
-    data class Resize(val divider: DividerRef, val deltaDp: Double) : EditIntent
 
     /**
      * Replaces the whole live layout with [layout] (a starting layout, the developer's test layout), keeping the rail
@@ -270,19 +214,4 @@ sealed interface HomeEffect {
 
     /** Show the app's page in the store, on the phone. */
     data class InstallApp(val packageName: String, val label: String) : HomeEffect
-}
-
-/** How a pinned app on the rail stands now, so the rail can show it. */
-enum class RailAppState {
-    /** Pinned, nothing more. */
-    IDLE,
-
-    /** It is in a window of this layout. */
-    IN_WINDOW,
-
-    /** Its window fills the screen now. */
-    FRONT,
-
-    /** Its window is minimized: the app is still open, and tapping the pin restores it. */
-    MINIMIZED,
 }

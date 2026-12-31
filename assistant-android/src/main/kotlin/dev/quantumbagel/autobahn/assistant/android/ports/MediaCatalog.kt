@@ -17,7 +17,6 @@ class BrowsedItem(
     val mediaId: String?,
     val title: String?,
     val subtitle: String?,
-    val browsable: Boolean,
     val playable: Boolean,
     /** `MediaDescriptionCompat.EXTRA_BT_FOLDER_TYPE`, when the service set it. */
     val folderType: Long? = null,

@@ -97,13 +97,6 @@ internal fun pressOf(key: Key, type: KeyEventType, repeat: Int): Boolean? = when
     else -> null
 }
 
-/** Escape takes the same step out as Back while there is one ([active]). */
-internal fun Modifier.onEscape(active: Boolean, action: () -> Unit): Modifier = onKeyEvent { event ->
-    val mine = active && event.key == Key.Escape
-    if (mine && event.type == KeyEventType.KeyDown) action()
-    mine
-}
-
 /** Nothing in here can be reached with the keyboard: it is not on screen, or something is over it. */
 internal fun Modifier.outOfReach(): Modifier =
     focusProperties { canFocus = false; onEnter = { cancelFocusChange() } }.focusGroup()

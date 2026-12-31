@@ -150,12 +150,6 @@ class SignalRegistry private constructor(private val byId: Map<SignalId, SignalD
         return SignalRegistry(byId + (descriptor.id to descriptor))
     }
 
-    /** The same registry with [id]'s freshness changed (safety-relevant signals keep their ceiling). */
-    fun withFreshness(id: SignalId, freshnessMs: Long): SignalRegistry {
-        val old = requireNotNull(byId[id]) { "signal $id is not registered" }
-        return SignalRegistry(byId + (id to old.copy(freshnessMs = freshnessMs)))
-    }
-
     companion object {
         fun of(descriptors: List<SignalDescriptor>): SignalRegistry =
             descriptors.fold(SignalRegistry(emptyMap())) { registry, d -> registry.with(d) }

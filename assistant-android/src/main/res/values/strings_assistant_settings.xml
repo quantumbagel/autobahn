@@ -19,10 +19,6 @@
     <string name="assistant_ui_need_key">Enter a key to continue.</string>
     <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. After that, your requests and what’s needed to answer them, like your layout and saved memories, go there too.</string>
 
-    <!-- Once, for people whose voice service (Gemini Live or duplex Talk) went away. The key line says how far that is. -->
-    <string name="assistant_voice_gone">The voice service you used is no longer part of Autobahn. Talk now listens with Android speech, and your provider answers.</string>
-    <string name="assistant_voice_gone_key">Its key was deleted from this phone.</string>
-    <string name="assistant_voice_gone_key_left">Its key couldn’t be deleted yet. Autobahn tries again the next time it starts.</string>
 
     <!-- Voice -->
     <string name="assistant_settings_voice_detail">Listening, language, reply voice and sounds</string>

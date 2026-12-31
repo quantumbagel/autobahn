@@ -78,7 +78,7 @@ private val RouteSaver = Saver<Route, String>(
     },
 )
 
-/** The activity's content: routes, theme from the document, notices, Back, and launching pinned apps. */
+/** The activity's content: routes, theme from the document, notices, Back, and launching apps. */
 @Composable
 fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val controller = container.controller
@@ -292,10 +292,6 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     }
 }
 
-/**
- * "Saved, but <app> did not appear", with `:core`'s reason and its two recovery actions: Retry (a new attempt of the
- * same content) and Restore (the screen as it was before the change). Stays until acted on or dismissed.
- */
 /** `:windows`' typed reason for a pane that did not appear, in words. */
 fun paneFailureText(f: dev.quantumbagel.autobahn.windows.pane.PaneFailure): Int = when (f) {
     dev.quantumbagel.autobahn.windows.pane.PaneFailure.NO_SURFACE -> R.string.pane_failure_no_surface
@@ -337,17 +333,13 @@ private fun noticeText(notice: Notice): String {
         // `:vehicle`'s own sentence says what to do: "Park to edit your layout."
         NoticeKind.EDITING_BLOCKED, NoticeKind.LAUNCH_BLOCKED, NoticeKind.MESSAGE -> detail.orEmpty()
         NoticeKind.CHANGED -> stringResource(R.string.notice_changed)
-        NoticeKind.SAVED -> stringResource(R.string.notice_saved)
         NoticeKind.SAVED_AS -> stringResource(R.string.notice_saved_as, subject)
         NoticeKind.SWITCHED -> stringResource(R.string.notice_switched, subject)
         NoticeKind.SWITCH_REFUSED -> stringResource(R.string.notice_switch_refused, subject, detail.orEmpty())
-        NoticeKind.UPDATED -> stringResource(R.string.notice_updated, subject)
-        NoticeKind.REVERTED -> stringResource(R.string.notice_reverted, subject)
         NoticeKind.RESET -> stringResource(R.string.notice_reset)
         NoticeKind.RENAMED -> stringResource(R.string.notice_renamed, subject)
         NoticeKind.DELETED -> stringResource(R.string.notice_deleted, subject)
         NoticeKind.UNDONE -> stringResource(R.string.notice_undone)
-        NoticeKind.RESTORED -> stringResource(R.string.notice_restored)
         NoticeKind.PANE_FAILED -> stringResource(R.string.notice_pane_failed, subject)
         NoticeKind.PANE_RETRYING -> stringResource(R.string.notice_pane_retrying, subject)
         NoticeKind.STORE_RECOVERED -> detail ?: stringResource(R.string.notice_store_recovered)

@@ -78,9 +78,8 @@ data class DisplayProfile(
         const val WIDE_MIN_WIDTH_DP: Double = 960.0
         const val LARGE_SHORT_DP: Double = 600.0
 
-        /** The windows, and the pins, of a display that is not large. */
+        /** The windows of a display that is not large. */
         const val USUAL_WINDOWS: Int = 4
-        const val USUAL_PINS: Int = 4
     }
 }
 

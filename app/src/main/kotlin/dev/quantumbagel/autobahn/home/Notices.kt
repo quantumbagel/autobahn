@@ -19,21 +19,15 @@ enum class NoticeKind(val undoable: Boolean = false) {
     /** Edit mode or a picker was refused by the driving policy; the detail is the policy's summary. */
     EDITING_BLOCKED,
 
-    /** Opening another app (a rail shortcut) was refused by the driving policy; the detail is `:vehicle`'s sentence. */
+    /** Opening another app was refused by the driving policy; the detail is `:vehicle`'s sentence. */
     LAUNCH_BLOCKED,
     CHANGED(undoable = true),
-    SAVED(undoable = true),
     SAVED_AS(undoable = true),
     SWITCHED(undoable = true),
-
-    /** A saved layout now holds what is on screen; [Notice.undo] puts its old copy back. */
-    UPDATED(undoable = true),
 
     /** A car's own layout could not be opened on connecting; the detail is the reason. */
     SWITCH_REFUSED,
 
-    /** The changes to a saved layout were dropped. */
-    REVERTED(undoable = true),
     RESET(undoable = true),
 
     /** A saved screen got a new name (not an undo step in `:core`). */
@@ -43,16 +37,13 @@ enum class NoticeKind(val undoable: Boolean = false) {
     DELETED,
     UNDONE,
 
-    /** The screen was put back as it was before a change whose app did not appear. */
-    RESTORED,
-
     /** The stored screens could not be read; the detail says what was used instead. */
     STORE_RECOVERED,
 
     /** Storage could not be opened at all; changes last only until the app closes. */
     STORE_UNAVAILABLE,
 
-    /** The change was saved but an app pane did not appear; [Notice.recovery] offers Retry and Restore. */
+    /** The change was saved but an app pane did not appear; [Notice.recovery] says which. */
     PANE_FAILED,
 
     /** An app pane missed a stage's deadline and `:windows` is trying once more; the detail is its sentence. */
@@ -66,13 +57,12 @@ enum class NoticeKind(val undoable: Boolean = false) {
 }
 
 /**
- * Retry and Restore for a saved change whose app pane did not appear (`:core`'s `EditOutcome.PaneFailed`), with
- * `:windows`' typed reason when the failure came from there.
+ * The saved change whose app pane did not appear (`:core`'s `EditOutcome.PaneFailed`), so that a retry in the window itself
+ * counts for that change, with `:windows`' typed reason when the failure came from there.
  */
 data class PaneRecovery(
     val requestId: String,
     val pane: dev.quantumbagel.autobahn.core.screen.PaneId,
-    val canRestore: Boolean,
     val failure: dev.quantumbagel.autobahn.windows.pane.PaneFailure? = null,
 )
 

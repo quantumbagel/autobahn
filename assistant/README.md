@@ -148,8 +148,7 @@ The defaults suit a new tool. Say these when they don't:
 - **One request closes one thing.** After the first closed window the next one needs its name in the user's words, or a word for several (`CloseIntent`).
 - **Only the display Talk was opened on** is changed. Sets have no names; `RefKind.SET` takes last, next, previous, a number or an app in it.
 - **`undo` takes back everything the last request changed,** however many tools it used, in one step. `ChangeAware` tools hear of each change with its turn, and `TakesBack` tools undo their own. What can't be taken back is named in the reply. Requests are remembered per display.
-- **Minimized windows and pins** come from earlier versions. They count as put away, and nothing makes new ones.
-- **A renderer has to report panes** (`ScreenEditor.report`, `OutcomeWatcher.fromEditor`), or `DashboardHost` doesn't wait for them.
+- **A renderer has to report panes** (`ScreenEditor.report`), or `DashboardHost` doesn't wait for them.
 
 ### Inside an app
 

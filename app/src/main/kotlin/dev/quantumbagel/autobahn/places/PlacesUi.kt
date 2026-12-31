@@ -1,32 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.places
 
-import android.content.SharedPreferences
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.edit
 import dev.quantumbagel.autobahn.R
 import kotlinx.serialization.json.Json
-
-/**
- * The list as Autobahn kept it before it moved to [FilePlaces]: one private preferences entry holding the JSON. Opened
- * on first use (the service's first load, on its I/O worker), never while the app starts.
- */
-class SharedPreferencesLegacyPlaces(open: () -> SharedPreferences) : LegacyPlaces {
-    private val prefs by lazy(open)
-
-    override fun read(): String? = prefs.getString(KEY, null)
-
-    override fun clear() = prefs.edit { remove(KEY) }
-
-    companion object {
-        const val FILE: String = "autobahn-places"
-        private const val KEY = "places"
-    }
-}
 
 @DrawableRes
 internal fun pinIcon(pin: PlacePin): Int = if (pin == PlacePin.HOME) R.drawable.ic_home else R.drawable.ic_work

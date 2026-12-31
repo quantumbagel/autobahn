@@ -246,7 +246,7 @@ class ReferenceResolver(
         if (PaneId.PATTERN.matches(raw.trim()) && PANE_ID_SHAPE.matches(raw.trim())) {
             return Resolution.NeedsClarification(
                 "That window isn't on screen anymore. Which one do you mean?",
-                paneCandidates(v.shownPanes),
+                paneCandidates(v.panes),
                 stale = true
             )
         }
@@ -255,25 +255,25 @@ class ReferenceResolver(
         if (n in OPPOSITE_WORDS) return opposite(v, anchor)
         POSITIONS[n]?.let { return byPosition(v, it) }
         ordinal(n)?.let { i ->
-            val ordered = v.shownPanes.sortedWith(compareBy({ it.boundsDp.y }, { it.boundsDp.x }))
+            val ordered = v.panes.sortedWith(compareBy({ it.boundsDp.y }, { it.boundsDp.x }))
             val p = (if (i == LAST) ordered.lastOrNull() else ordered.getOrNull(i))
-                ?: return Resolution.NeedsClarification("Which window do you mean?", paneCandidates(v.shownPanes))
+                ?: return Resolution.NeedsClarification("Which window do you mean?", paneCandidates(v.panes))
             return Resolution.Ok(Resolved.Pane(p.id))
         }
-        // Prefer an exact match, even a minimized window, over a spoken shorthand like "Notes" for "Notes (Beta)".
-        val matches = named(v.shownPanes, n).ifEmpty { named(v.panes, n) }.ifEmpty {
+        // Prefer an exact match over a spoken shorthand like "Notes" for "Notes (Beta)".
+        val matches = named(v.panes, n).ifEmpty {
             v.panes.filter { pane ->
                 pane.content is PaneContent.App && pane.label.endsWith(')') &&
                         normalize(pane.label.substringBeforeLast(" (", "")) == n && n.isNotBlank()
             }
-        }.ifEmpty { if (unseen(v, n) == null) ofKind(n, v.shownPanes) { it.content } else emptyList() }
+        }.ifEmpty { if (unseen(v, n) == null) ofKind(n, v.panes) { it.content } else emptyList() }
         if (matches.isEmpty()) unseen(v, n)?.let { (app, where) ->
             return if (anywhere) Resolution.Ok(Resolved.Pane(app.id)) else Resolution.Invalid("${app.label} isn't on screen. $where", outsideWords = true)
         }
         return when (matches.size) {
             1 -> Resolution.Ok(Resolved.Pane(matches.single().id))
             0 -> if (anywhere) Resolution.NeedsClarification("\"$n\" isn't open. Which one do you mean?", v.everythingOpen().map { Candidate(it.descriptor, it.label) })
-            else Resolution.NeedsClarification("No window shows \"$n\". Which window do you mean?", paneCandidates(v.shownPanes))
+            else Resolution.NeedsClarification("No window shows \"$n\". Which window do you mean?", paneCandidates(v.panes))
             else -> Resolution.NeedsClarification("More than one window matches. Which one?", paneCandidates(matches))
         }
     }
@@ -282,7 +282,7 @@ class ReferenceResolver(
     private fun unseen(v: ScreenView, n: String): Pair<OpenApp, String>? {
         val away = v.putAway.map { it to "It's put away." }
         val others = v.sets.filterNot { it.current }.flatMap { set -> set.apps.map { it to "It's in set ${set.number}." } }
-        val all = (away + others).filter { (app, _) -> v.shownPanes.none { it.id == app.id } }.distinctBy { it.first.id }
+        val all = (away + others).filter { (app, _) -> v.panes.none { it.id == app.id } }.distinctBy { it.first.id }
         fun by(matches: (OpenApp) -> Boolean) = all.filter { matches(it.first) }.takeIf { it.isNotEmpty() }
         return (by { it.descriptor == n || it.descriptor.substringAfter(':') == n } ?: by { normalize(it.label) == n }
             ?: by { normalize(it.label).contains(n) } ?: ofKind(n, all) { it.first.content }.takeIf { it.isNotEmpty() })?.singleOrNull()
@@ -293,7 +293,7 @@ class ReferenceResolver(
         val here = pane(n, raw, anchor)
         if (here is Resolution.Ok || here is Resolution.NeedsClarification && here.stale) return here
         val there = content(n, raw)
-        val shown = ((there as? Resolution.Ok)?.value as? Resolved.Content)?.existingPane?.takeIf { id -> view()?.shownPanes?.any { it.id == id } == true }
+        val shown = ((there as? Resolution.Ok)?.value as? Resolved.Content)?.existingPane?.takeIf { id -> view()?.panes?.any { it.id == id } == true }
         return if (there is Resolution.Invalid) here else if (shown != null) Resolution.Ok(Resolved.Pane(shown)) else there
     }
 
@@ -305,10 +305,10 @@ class ReferenceResolver(
 
     private fun focusedPane(v: ScreenView): Resolution {
         v.focused?.let { return Resolution.Ok(Resolved.Pane(it)) }
-        v.shownPanes.singleOrNull()?.let { return Resolution.Ok(Resolved.Pane(it.id)) }
+        v.panes.singleOrNull()?.let { return Resolution.Ok(Resolved.Pane(it.id)) }
         return Resolution.NeedsClarification(
             "No window has focus. Which window do you mean?",
-            paneCandidates(v.shownPanes)
+            paneCandidates(v.panes)
         )
     }
 
@@ -317,18 +317,16 @@ class ReferenceResolver(
             is Selection.Pane -> {
                 val p = v.pane(s.pane) ?: return Resolution.NeedsClarification(
                     "That window isn't on screen anymore. Which one do you mean?",
-                    paneCandidates(v.shownPanes),
+                    paneCandidates(v.panes),
                     stale = true
                 )
-                return if (p.minimized) minimized(v) else Resolution.Ok(Resolved.Pane(p.id))
+                return Resolution.Ok(Resolved.Pane(p.id))
             }
 
             is Selection.Item -> {
                 val item = selection.set(s.resultId)?.item(s.itemId)
                 val showing = item?.placeAs?.let { c -> v.panes.filter { it.content == c } }.orEmpty()
-                showing.singleOrNull { !it.minimized }?.let { return Resolution.Ok(Resolved.Pane(it.id)) }
-                // Only the minimized window has it: never fall through to whichever window has focus.
-                if (showing.singleOrNull()?.minimized == true) return minimized(v)
+                showing.singleOrNull()?.let { return Resolution.Ok(Resolved.Pane(it.id)) }
             }
 
             null -> Unit
@@ -336,14 +334,8 @@ class ReferenceResolver(
         return focusedPane(v)
     }
 
-    private fun minimized(v: ScreenView): Resolution = Resolution.NeedsClarification(
-        "That window is put away. Which one do you mean?",
-        paneCandidates(v.shownPanes),
-        stale = true
-    )
-
     private fun opposite(v: ScreenView, anchor: PaneId?): Resolution {
-        val shown = v.shownPanes
+        val shown = v.panes
         val ref = anchor
             ?: (selection.selected as? Selection.Pane)?.pane?.takeIf { id -> shown.any { it.id == id } }
             ?: v.focused
@@ -354,7 +346,6 @@ class ReferenceResolver(
             )
             else Resolution.NeedsClarification("Which window do you mean?", paneCandidates(shown))
         }
-        // A minimized anchor has no side, so neither of two shown windows is opposite it.
         val other = v.oppositeOf(ref)
             ?: shown.takeIf { it.size == 2 && it.any { p -> p.id == ref } }?.first { it.id != ref }?.id
         return if (other != null) Resolution.Ok(Resolved.Pane(other))
@@ -405,7 +396,7 @@ class ReferenceResolver(
         }
         // With nothing found or chosen it is the window that was touched last, or the only one.
         if (n in SELECTION_WORDS && selection.selected == null && selection.activeSet == null) {
-            val window = v?.let { it.focused?.let(it::pane) ?: it.shownPanes.singleOrNull() }?.takeIf { it.content != PaneContent.Empty }
+            val window = v?.let { it.focused?.let(it::pane) ?: it.panes.singleOrNull() }?.takeIf { it.content != PaneContent.Empty }
             if (window != null) return Resolution.Ok(Resolved.Content(window.content, window.id))
         }
         val looksLikeItem =
@@ -417,7 +408,7 @@ class ReferenceResolver(
                 is Resolution.Ok -> {
                     val item = (r.value as Resolved.Item).item
                     val placed = item.placeAs ?: return NOT_FOR_A_WINDOW
-                    Resolution.Ok(Resolved.Content(placed, v?.paneWhere { it.content == placed }?.id, item))
+                    Resolution.Ok(Resolved.Content(placed, v?.panes?.firstOrNull { it.content == placed }?.id, item))
                 }
 
                 else -> r
@@ -443,7 +434,7 @@ class ReferenceResolver(
 
     private fun tile(id: String, v: ScreenView?): Resolution {
         val def = tiles?.get(id) ?: return Resolution.Invalid("There's no tile called \"$id\".")
-        val existing = v?.paneWhere { (it.content as? PaneContent.Tile)?.tileId == def.id }
+        val existing = v?.panes?.firstOrNull { (it.content as? PaneContent.Tile)?.tileId == def.id }
         return Resolution.Ok(Resolved.Content(existing?.content ?: PaneContent.Tile(def.id), existing?.id))
     }
 

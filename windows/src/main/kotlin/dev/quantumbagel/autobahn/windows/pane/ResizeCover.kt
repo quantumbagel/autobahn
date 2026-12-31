@@ -108,10 +108,6 @@ internal class ResizeCover(
         }
     }
 
-    fun discardPrepared() {
-        if (armed) clear()
-    }
-
     private fun deadline() {
         removeCallbacks(expire)
         postDelayed(expire, 1800)

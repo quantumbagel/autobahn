@@ -266,12 +266,6 @@ class AppPaneTracker(
     /** The app in [pane] failed and stays so until it is tried again. */
     fun hasFailed(pane: PaneId, on: AppDisplay = AppDisplay.PHONE): Boolean = slot(pane, on)?.state == PaneState.FAILED
 
-    /** Choosing [content] for [pane] is choosing the app that failed there once more. */
-    fun isRetry(pane: PaneId, content: PaneContent, on: AppDisplay = AppDisplay.PHONE): Boolean {
-        val app = content as? PaneContent.App ?: return false
-        return same(slot(pane, on)?.content, app) && hasFailed(pane, on)
-    }
-
     /** A new attempt of the same content that no edit waits for. */
     fun again(pane: PaneId, on: AppDisplay = AppDisplay.PHONE): Boolean {
         val slot = slot(pane, on) ?: return false
@@ -302,11 +296,11 @@ class AppPaneTracker(
         }
         .keys.mapNotNull { key -> keys.entries.filter { it.value == key }.minByOrNull { it.key.on }?.key }
 
-    /** App windows came (back) on: panes that failed or were suspended while it was off get a new attempt. */
+    /** App windows came (back) on: panes that failed while it was off get a new attempt. */
     fun modeTurnedOn(): Boolean {
         var any = false
         for ((pane, slot) in current) {
-            if (slot.state == PaneState.FAILED || slot.state == PaneState.SUSPENDED) {
+            if (slot.state == PaneState.FAILED) {
                 runtime.request(pane, slot.content)
                 any = true
             }
@@ -404,9 +398,6 @@ class AppPaneTracker(
         return waiting.keys.filter { keys[it] == key }
             .map { window -> PaneReport(checkNotNull(waiting.remove(window)), window.pane, observation, window.on) }
     }
-
-    /** Failures still remembered: at most one per app pane on screen (those of its current attempt). */
-    internal val rememberedFailures: Int get() = failures.size
 
     private fun rebuild(apps: Map<PaneId, PaneContent.App> = current.mapValues { it.value.content }): Boolean {
         // Only the current attempt's failure is ever shown; older attempts' and gone panes' are dropped (audit U3).

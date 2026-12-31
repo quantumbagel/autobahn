@@ -397,8 +397,6 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 2. **Privacy.** The service's name is right, also for a server of your own. With a Google address the note about the free tier is there, and in the setup too. Turn **Places and route** off and ask for a café: the card shows, the
    answer is read out, and "take me to the second one" goes there.
 3. **Every card on the phone,** and each assistant page on a phone on its side.
-4. **A device that used Gemini Live** before it was removed: Settings, Assistant says once that the voice service is gone and its key was deleted, and
-   `adb shell run-as dev.quantumbagel.autobahn ls no_backup/assistant` lists no `vault-gemini_live_key.bin`.
 
 ### Inside apps
 

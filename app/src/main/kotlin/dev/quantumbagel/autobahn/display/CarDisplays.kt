@@ -62,7 +62,6 @@ class CarDisplays(open: () -> CarDisplayStore) {
         if (known.remove(key) != null) store.put(key, null)
     }
 
-    // An earlier build that reads the mark takes the display for unreadable, and knows it again when the car connects.
     private fun write(d: DisplayProfile) =
         "${d.widthPx}x${d.heightPx}@${d.densityDpi}${if (d.driverOnRight) RIGHT else ""} ${d.name}"
 

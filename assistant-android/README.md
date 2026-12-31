@@ -44,11 +44,7 @@ and key**, select it, enter its API key and choose **Save and test**. This repla
 `S27_LiveWindowTasksTest` needs **Gemini chat (Google)** with `gemini-3.5-flash-lite`; see the [tablet test
 command](../docs/evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks).
 
-**A model that shuts down.** `retiredModels`, next to the suggestions, names the ones Autobahn used to suggest, with their
-last day. If one is saved, the main page and **Provider and key** say so and offer today's suggestion. Pressing it goes
-through `SettingsIntent.Connect` with the saved key, so it is saved, tested and turned on like any other choice. The model
-never changes without that press. When a service answers 404 to a request, Talk says that the model may have shut down
-and opens these settings.
+When a service answers 404 to a request, Talk says that the model may have shut down and opens these settings.
 
 The test declares one tool and carries the model's
 [`reasoning_effort`](../assistant/README.md#provider-compatibility-caveats), as every request does. So a model that only
@@ -60,11 +56,6 @@ in memory only. An assistant that is on can be turned off whatever is wrong with
 **The voice.** Android's speech recognition hears you and Android's speech engine reads the replies; the provider gets text. There is
 [one voice path](../DECISIONS.md#assistant), so nothing has to be chosen. **Voice** has the language, the reply voice and length, Talk's sounds and whether
 the microphone opens for the answer to a question.
-
-**Voice services that are gone.** Gemini Live and duplex Talk were ways to listen until December 2026. `AssistantSettingsStore` drops their settings
-as it loads. Whoever used one reads so once on the assistant's main page (`AssistantSettings.voiceServiceGone`). `AssistantPlatform.removeOldKey`
-destroys their two keys at the first start, by name and without opening them, and each later start tries again until that is verified. Every credential
-has its own file and Keystore key, so a task key with the same text stays.
 
 **Local commands and cost.** Exact playback controls, undo, explicit saved-layout
 switches, supported window edits and saved workflows run without the model. **Provider and key → Session usage** shows task requests, latency, local turns, rate
@@ -294,7 +285,7 @@ the first question (`AssistantDeps.permissions`; null in the car). A new event g
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,
 `CallbackRailNavigator` calls back into the app, and `PollingOutcomeWatcher` polls `ScreenEditor.outcome` until it isn't
-pending (5 s). `LongTermMemoryFile` lives in `noBackupFilesDir`, uses `:assistant`'s `JsonFilePreferenceStore` format
+pending (5 s). `LongTermMemoryFile` lives in `noBackupFilesDir`, is a JSON file
 and is written through `:vehicle`'s `StoreFiles.replace` (fsync before the rename). An unreadable file is set aside
 (`.unreadable`, `-2`, ...) and never replaced; if it can't be moved, nothing is saved over it.
 
@@ -478,9 +469,7 @@ kept out of exports in the same way). A new kind of a built-in tool goes into `B
 the two. Turning one off is an End first, as for a shared screen. The page and the setup say what Google's free tier does with the data when the address
 is Google's (`EndpointPolicy.isGoogle`). [`:assistant`](../assistant/README.md#what-stays-on-the-phone) has the rules.
 
-Unless the user turns on [Record what happens](#recordings), this module never stores transcripts or conversations. It never stores sound or location, and never stores or sends screenshots or account data. Diagnostics are only `:assistant`'s numeric/enum metrics. For backups,
-`res/xml/assistant_data_extraction_rules.xml` and `assistant_full_backup_content.xml` hold the exclusions for the app to
-reference or copy.
+Unless the user turns on [Record what happens](#recordings), this module never stores transcripts or conversations. It never stores sound or location, and never stores or sends screenshots or account data. Diagnostics are only `:assistant`'s numeric/enum metrics.
 
 ## Assisted control (shipped, opt-in, off by default)
 
@@ -766,7 +755,7 @@ the main page Back is the host's.
 
 Also pass `captureAllowed` = "Talk is open on a surface that is on screen", and use `assistant.rail` for
 Home/Back/Talk/Stop. The UI reads only `MaterialTheme`, so inside the app's `AutobahnTheme` it follows day, night and
-high contrast. `AssistantTheme` supplies the same tokens elsewhere.
+high contrast.
 
 **What the app passes today:** `focus` (Home's focused app pane) and `showAgain` (`HomeController.showAgain`: a new
 attempt for a window's app, on the display Talk was last opened on, so "try again" works after an app failed to appear), but no

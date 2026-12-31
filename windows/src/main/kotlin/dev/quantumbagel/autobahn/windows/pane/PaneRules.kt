@@ -469,8 +469,6 @@ internal class PaneOwnership<O : Any> {
         e.kept = false
     }
 
-    fun holderOf(paneId: Int, generation: Int): O? = entries[paneId]?.takeIf { it.generation == generation }?.holder
-
     fun waitingFor(paneId: Int, generation: Int): List<O> =
         entries[paneId]?.takeIf { it.generation == generation }?.waiting?.toList().orEmpty()
 }

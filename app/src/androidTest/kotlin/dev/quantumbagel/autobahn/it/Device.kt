@@ -742,7 +742,7 @@ object Device {
     /** The phone's windows can be changed now, [whenever] that is: two of them trade places, and Undo puts them back. */
     fun changeWindows(whenever: String) {
         val before = home.document!!
-        val (first, second) = before.layout.shownPanes.map { it.id }
+        val (first, second) = before.layout.panes.map { it.id }
         container.controller.onIntent(EditIntent.SwapPanes(first, second))
         await("two windows trade places $whenever") { home.document!!.layout != before.layout }
         container.controller.onIntent(EditIntent.Undo)

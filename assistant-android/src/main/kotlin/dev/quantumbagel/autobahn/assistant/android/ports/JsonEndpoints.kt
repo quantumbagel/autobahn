@@ -224,12 +224,3 @@ class JsonPlaces(
         const val NOT_CONFIGURED: String = "no places service is set up (Assistant settings, Search)"
     }
 }
-
-/**
- * Weekday hours. `:assistant`'s [PlaceHours.fromJson] now reads one weekday at a time (a bad day is unknown, the rest
- * survive), so this is only a name kept for existing callers.
- */
-object Hours {
-    @Deprecated("PlaceHours.fromJson reads one weekday at a time now", ReplaceWith("PlaceHours.fromJson(json)"))
-    fun parse(json: JsonElement?): WeeklyHours? = PlaceHours.fromJson(json)
-}

@@ -555,7 +555,7 @@ class DeskAsk(val open: Boolean)
 
 /** The apps of [set] as its icons show them: with the one in the hand once it is over it. */
 private fun seenIn(set: AppSet, aim: Aim?, hand: Carry?, content: Map<PaneId, PaneContent>): List<PaneContent> {
-    val next = aim?.takeIf { it.set == set.id }?.next ?: return set.layout.shownPanes.map { it.content }.filter { it != PaneContent.Empty }
+    val next = aim?.takeIf { it.set == set.id }?.next ?: return set.layout.panes.map { it.content }.filter { it != PaneContent.Empty }
     return next.tree.leaves().mapNotNull { if (it == hand?.id) hand.content else content[it] }
 }
 

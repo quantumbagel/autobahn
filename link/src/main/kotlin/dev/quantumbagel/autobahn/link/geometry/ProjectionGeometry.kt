@@ -50,18 +50,6 @@ object ProjectionGeometry {
         val y = if (split == MarginSplit.CEIL_FIRST) (heightMargin + 1) / 2 else heightMargin / 2
         return Rect(x, y, w, h)
     }
-
-    /** [inner] scaled to fit [outer] keeping its aspect, centred (letterbox primitive). Null for an empty size. */
-    fun fitCentred(inner: Size, outer: Size): Rect? {
-        if (inner.width <= 0 || inner.height <= 0 || outer.width <= 0 || outer.height <= 0) return null
-        val (w, h) = if (outer.width.toLong() * inner.height <= outer.height.toLong() * inner.width) {
-            outer.width to (inner.height.toLong() * outer.width / inner.width).toInt()
-        } else {
-            (inner.width.toLong() * outer.height / inner.height).toInt() to outer.height
-        }
-        if (w <= 0 || h <= 0) return null
-        return Rect((outer.width - w) / 2, (outer.height - h) / 2, w, h)
-    }
 }
 
 /**

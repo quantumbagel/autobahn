@@ -3,11 +3,6 @@ package dev.quantumbagel.autobahn.assistant.memory
 
 import dev.quantumbagel.autobahn.core.Clock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 /** One long-term preference the person chose to keep ("I prefer the wide layout on weekends"). */
 @Serializable
@@ -33,59 +28,6 @@ class InMemoryPreferenceStore(initial: List<Preference> = emptyList()) : Prefere
 
     override fun save(preferences: List<Preference>) {
         all = preferences
-    }
-}
-
-@Serializable
-private class PreferenceFile(val format: Int, val preferences: List<Preference>)
-
-/**
- * Preferences in one JSON file, written to a temporary file and renamed. An unreadable or too large file is moved aside
- * to `<name>.unreadable`, which only [deleteKeptAside] deletes, and the store starts empty.
- */
-class JsonFilePreferenceStore(private val file: Path) : PreferenceStore {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
-    private val keptAside: Path get() = file.resolveSibling(file.fileName.toString() + ".unreadable")
-
-    override fun load(): List<Preference> {
-        if (!Files.exists(file)) return emptyList()
-        return try {
-            require(Files.size(file) <= MAX_BYTES)
-            json.decodeFromString(
-                PreferenceFile.serializer(),
-                String(Files.readAllBytes(file), Charsets.UTF_8)
-            ).preferences
-        } catch (e: Exception) {
-            Files.move(file, keptAside, StandardCopyOption.REPLACE_EXISTING)
-            emptyList()
-        }
-    }
-
-    override fun save(preferences: List<Preference>) {
-        file.parent?.let { Files.createDirectories(it) }
-        val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
-        // Files.writeString is Java 11 and absent on Android API 29; bytes work everywhere.
-        Files.write(
-            tmp,
-            json.encodeToString(PreferenceFile.serializer(), PreferenceFile(FORMAT, preferences))
-                .toByteArray(Charsets.UTF_8)
-        )
-        try {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (e: AtomicMoveNotSupportedException) {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
-
-    override fun deleteKeptAside() {
-        Files.deleteIfExists(keptAside)
-    }
-
-    companion object {
-        const val FORMAT: Int = 1
-
-        /** Several times what [LongTermMemory.MAX_ENTRIES] of the longest preferences need, escapes included. */
-        const val MAX_BYTES: Int = 256 * 1024
     }
 }
 

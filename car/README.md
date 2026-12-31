@@ -254,7 +254,7 @@ CarProjection.install(CarProjectionConfig(
         override fun onHome() = goHome()                          // never routed to Android's Home
         override fun onTalk(event: TalkEvent) = talk(event)       // act on Pressed; Released(heldMillis, longPress) only reports
     }),                                                             // car Back → the app's ordinary BackHandler
-    identitySource = VaultIdentitySource(vault),
+    identitySource = { vault.loadForSession() },                    // off the main thread
     carModeEnabled = { settings.carScreenChosen },
     onFailure = problems::record,                    // what nothing else handled: told, and the rest of the session goes on
     onPictureFailure = recovery::pictureFailed,      // before the content is composed again, so its cause can be left out
@@ -266,7 +266,6 @@ CarProjection.state.value.surface              // SurfaceStatus(generation, phas
 CarProjection.surfaceEvents.collect { e -> }  // the same phases, each once, in order
 CarProjection.sensors.collect { batch -> }   // head-unit speed, gear, parking brake, driving status, night mode, fuel, odometer, outside temperature
 CarProjection.liveness.collect { count -> }  // fires for every message heard from the head unit (any channel)
-CarProjection.carDataLiveness.collect { n -> } // fires only for car data (sensor batches / errors), never for pings or acks
 CarProjection.sensorChannelEvents.collect { e -> }  // per sensor type: Started, or Unavailable(reason) (no gear vs quiet gear)
 CarProjection.sensorStatus.value             // the latest of those per sensor type, this session; empty without one
 CarProjection.timedSensors.collect { t -> }   // TimedSensorBatch(batch, receivedAtMs): stamp samples with receivedAtMs
@@ -300,9 +299,6 @@ car that sends none. They go into the car screen's own views as `KeyEvent`s, as 
 `CarInputMode` is the content's `LocalInputModeManager`: `Touch` after a touch, so nothing stays lit, and `Keyboard`
 after a key. While nothing has focus, a key is not delivered; it only increments `asked`, and the content then puts the
 focus somewhere and reports that in `hasFocus`.
-
-The app's manifest must reference `@xml/car_data_extraction_rules` (`dataExtractionRules`) and
-`@xml/car_full_backup_content` (`fullBackupContent`).
 
 `POST_NOTIFICATIONS` is optional. Without it (the Android 13+ default), Android hides the projection notification and
 its Disconnect, and projection still runs. The app asks for it on its Car screen page when the user turns the car
@@ -370,7 +366,7 @@ s plus its reply time, so reporting "alive" every 2 s is safe. A head unit that 
 looks silent. Pass your own `session = SessionConfig(...)` to change it (and keep your own keepalive).
 
 **Car data versus link.** `liveness` keeps ticking on the keepalive's ping answers even when the car has stopped sending
-data. `CarProjection.carDataLiveness` fires only for messages the head unit sends on its own on the sensor channel
+data. `CarProjection.lastCarDataAtMs` moves only for messages the head unit sends on its own on the sensor channel
 (batches and sensor error reports), so a driving monitor can tell "link alive, car data stopped".
 
 Cars send sensors on change, so read silence together with `CarProjection.sensorChannelEvents` / `sensorStatus`. For
@@ -385,8 +381,8 @@ consumer gets to it. That time is carried through in:
 - `CarProjection.timedSensors`: `TimedSensorBatch.receivedAtMs`, the same batches as `sensors`.
 - `SensorChannelEvent.atMs`: the receipt time of the message that decided it, or the deadline instant for the
   `*_UNANSWERED` reasons.
-- `lastHeardAtMs` / `lastCarDataAtMs`: `StateFlow<Long?>`, the receipt time of the latest message behind `liveness` /
-  `carDataLiveness`. A conflated or slow collector gets the newest time, and the value never goes backwards. Compare it
+- `lastHeardAtMs` / `lastCarDataAtMs`: `StateFlow<Long?>`, the receipt time of the latest message of any kind, and of the latest
+  car data. A conflated or slow collector gets the newest time, and the value never goes backwards. Compare it
   with now; it is not a "fresh" flag.
 
 **Clock:** the host's sessions (the service's and the debug bench's) run on `SystemClock.elapsedRealtime()`

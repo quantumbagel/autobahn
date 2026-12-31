@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="notice_updated">%1$s updated</string>
-    <string name="notice_reverted">Back to the saved %1$s</string>
 
     <!-- A saved layout named after its windows: "Maps and Music", "Maps, Music and Clock". -->
     <string name="layout_name_and">%1$s and %2$s</string>

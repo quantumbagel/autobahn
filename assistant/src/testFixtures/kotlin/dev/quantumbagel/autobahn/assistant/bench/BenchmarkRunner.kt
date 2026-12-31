@@ -693,7 +693,7 @@ class BenchmarkRunner(
             "sets" -> if (r.editor.live.allSets.size == w[1].toInt()) null else fail(r.editor.live.allSets.size)
             "put-away" -> r.dashboard.view().putAway.map { it.descriptor }.let { if (w[1] in it) null else fail(it) }
             "not-open" -> r.editor.live.openPanes.map { DashboardHost.descriptor(it.content) }.let { if (w[1] !in it) null else fail(it) }
-            "even" -> r.dashboard.view().shownPanes.map { it.boundsDp.width * it.boundsDp.height }.let {
+            "even" -> r.dashboard.view().panes.map { it.boundsDp.width * it.boundsDp.height }.let {
                 if (it.size > 1 && it.max() - it.min() < it.max() / 50) null else fail(it)
             }
 
@@ -813,7 +813,7 @@ class BenchmarkRunner(
             "playing" -> r.media.playback(w[1]).let { if (it.status == PlaybackStatus.PLAYING && it.itemId == w[2]) null else fail(it) }
             "skipped" -> (r.media.controlCalls.map { it.second } + r.player.presses).let { if (it == listOf(MediaAction.NEXT)) null else fail(it) }
             "larger", "left-of" -> {
-                val (a, b) = w.drop(1).map { d -> r.dashboard.view().shownPanes.firstOrNull { it.id == paneOf(d)?.id } }
+                val (a, b) = w.drop(1).map { d -> r.dashboard.view().panes.firstOrNull { it.id == paneOf(d)?.id } }
                 val so = a != null && b != null && if (w[0] == "larger") {
                     a.boundsDp.width * a.boundsDp.height > b.boundsDp.width * b.boundsDp.height
                 } else a.boundsDp.x + a.boundsDp.width <= b.boundsDp.x

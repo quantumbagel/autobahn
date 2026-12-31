@@ -49,8 +49,6 @@ class TouchSequencer(private val now: () -> Long) {
     var droppedOutside: Int = 0
         private set
 
-    val gestureOpen: Boolean get() = tracked.isNotEmpty()
-
     private fun time(): Long {
         val t = maxOf(now(), lastTime)
         lastTime = t

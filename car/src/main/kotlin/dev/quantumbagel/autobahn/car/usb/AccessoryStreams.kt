@@ -31,10 +31,6 @@ class AccessoryInput(
     private val read: DescriptorRead,
     private val pause: () -> Unit = { Thread.sleep(PAUSE_MILLIS) },
 ) : InputStream() {
-    @Volatile
-    var zeroLengthReads: Long = 0
-        private set
-
     override fun read(): Int {
         val one = ByteArray(1)
         return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
@@ -46,7 +42,6 @@ class AccessoryInput(
         while (true) {
             val n = read.read(b, off, len)
             if (n != 0) return n
-            zeroLengthReads++
             if (++inARow > RETRIES_AT_ONCE) pause()
         }
     }
@@ -59,14 +54,10 @@ class AccessoryInput(
 
 /**
  * The accessory descriptor's output: a frame `StreamTransport` hands over in one call is one `write(2)`. Should the
- * descriptor ever write less, the rest is written at once after it (counted in [shortWrites]) rather than dropped.
+ * descriptor ever write less, the rest is written at once after it rather than dropped.
  * Closing does not touch the descriptor.
  */
 class AccessoryOutput(private val write: DescriptorWrite) : OutputStream() {
-    @Volatile
-    var shortWrites: Long = 0
-        private set
-
     override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
 
     override fun write(b: ByteArray, off: Int, len: Int) {
@@ -74,7 +65,6 @@ class AccessoryOutput(private val write: DescriptorWrite) : OutputStream() {
         while (done < len) {
             val n = write.write(b, off + done, len - done)
             if (n <= 0) throw IOException("write wrote $n of ${len - done} bytes")
-            if (done == 0 && n < len) shortWrites++
             done += n
         }
     }

@@ -68,7 +68,7 @@ class S23_KnobOnlyCarTest {
         turnTo(Device.CLOCK_LABEL, most = ALL_APPS)
         press()
         Device.await("Clock in a window") {
-            Device.onCar.document!!.layout.shownPanes.any { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
+            Device.onCar.document!!.layout.panes.any { (it.content as? PaneContent.App)?.packageName == Device.CLOCK_APP }
         }
         Device.await("the apps have gone") { !appsShown() }
         Device.await("the focus is somewhere again") { focused() != null }

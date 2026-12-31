@@ -61,9 +61,8 @@ private const val OPENS_WITHIN_MS = 10_000L
  * over, and remembers what the car shows.
  *
  * **Opening.** The car's layout is as it was the last time, also after a dropped link. A layout the person chose for the car
- * to open with comes first, once per session: after that whatever is picked on the car stays. What the car showed under an
- * earlier build ([CarPreference.lastScreen]) is what a car without a layout of its own starts with. It is still written, for
- * backups and for such a build.
+ * to open with comes first, once per session: after that whatever is picked on the car stays. What the car showed last
+ * ([CarPreference.lastScreen]) goes into backups, and is what a car without a layout of its own starts with.
  *
  * All work runs in [scope] (the editor's worker), one coroutine at a time; the bridge is only touched from there. A
  * message or a state that cannot be handled is reported and the next one is handled as usual ([launchKept]).
@@ -79,30 +78,7 @@ class CarCoordinator(
     private val send: (HomeIntent) -> Unit,
     private val listener: CarLinkListener = object : CarLinkListener {},
     private val refreshMs: Long = 500,
-    /** `:vehicle`'s per-car gear delivery store, for moving records kept under an old key form ([CarKeysFor.legacy]). */
-    private val gearStore: GearDeliveryStore? = null,
 ) {
-    private val migrated = HashSet<String>()
-
-    /**
-     * Earlier builds kept per-car preferences under `:car`'s `carKey()` and, for a head unit without make and model,
-     * the gear delivery too. On the first connection of such a car its records move to the one key [CarKeysFor.of]
-     * (only where the new key has nothing yet), and the old ones are removed. Before the bridge identifies the car.
-     */
-    private fun migrate(identity: HeadUnitIdentity?) {
-        val to = CarKeysFor.of(identity) ?: return
-        val from = CarKeysFor.legacy(identity) ?: return
-        if (!migrated.add(from)) return
-        preferences.migrate(from, to)
-        gearStore?.let { store ->
-            val old = store.read(from)
-            if (!old.isDefault) {
-                if (store.read(to).isDefault) store.write(to, old)
-                store.write(from, CarGearRecord())
-            }
-        }
-    }
-
     private val status = MutableStateFlow(CarStatus())
     private val carProfile = MutableStateFlow<DisplayProfile?>(null)
 
@@ -131,7 +107,6 @@ class CarCoordinator(
         scope.launchKept {
             sources.flatMapLatest { src -> src.state.map { src to CarLinkSnapshot.of(it) } }.collectKept { (src, snap) ->
                 // Even if either fails, the car's state is shown as it is.
-                kept { migrate(snap.identity) }
                 kept { bridge.onState(snap, src.simulated, src.sensorStatus.value) }
                 val identity = snap.identity.takeIf { snap.phase != CarLinkPhase.NONE }
                 status.value = status.value.copy(

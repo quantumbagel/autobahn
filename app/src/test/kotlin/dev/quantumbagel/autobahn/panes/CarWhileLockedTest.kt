@@ -274,20 +274,6 @@ class CarWhileLockedTest {
         assertEquals(Leave.EACH_TIME, rig.cars.leaveFor(bare))
     }
 
-    /** What was answered for all cars at once counts only for one that is there while the phone is unlocked. */
-    @Test
-    fun anEarlierAnswerIsTiedToACarOnlyWhileThePhoneIsUnlocked() = runTest {
-        val rig = Rig(this)
-        rig.cars.carryOver(true, setOf(mark(mine).key!!))
-        assertEquals(Leave.EACH_TIME to false, rig.plugIn(1).let { it.leave to it.open })
-        assertTrue(rig.cars.state.value!!.rules.isEmpty())
-        rig.unlock()
-        assertEquals("as strict as it was", Leave.EACH_TIME, rig.now.leave)
-        assertEquals(1, rig.cars.state.value!!.rules.size)
-        rig.unplug()
-        assertEquals("the names are spoken for", Leave.ASK, rig.plugIn(2, mine.copy(certificate = "certificate B")).leave)
-    }
-
     @Test
     fun carsThatDifferOnlyInTheirPairingHaveAnAnswerEach() = runTest {
         val rig = Rig(this)

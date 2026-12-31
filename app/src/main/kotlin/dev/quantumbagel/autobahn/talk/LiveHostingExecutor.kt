@@ -17,7 +17,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
  * Runs automation actions through [inner] (`:assistant`'s executor on the one editor), opening an `open_app` action's
  * app running in its pane. App windows is required for that: there is no fallback to a shortcut.
  *
- * Rules stored by earlier builds, or proposed while App windows was off, say `mode=shortcut`; they open the app in its
+ * Rules proposed while App windows was off say `mode=shortcut`; they open the app in its
  * pane too, as do rules with no mode or one this build does not know (which [inner] would place as a shortcut). The
  * hosting modes this build knows but does not choose (`system_split`, `mirror`) are passed as they are, for the
  * pipeline to answer. The stored rule is not changed, so its approval and fingerprint stay as they were.
@@ -26,8 +26,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
  * same object `ScreenEditor` asks). If it can't, the action is [ActionResult.Failed] with that check's reason and
  * [inner] is not called, so the layout stays as it was. If App windows goes off just after, the pipeline refuses the
  * edit itself.
- *
- * The inner executor restores an existing minimized window as it is, but only after this same availability check.
  */
 class LiveHostingExecutor(
     private val inner: ActionExecutor,

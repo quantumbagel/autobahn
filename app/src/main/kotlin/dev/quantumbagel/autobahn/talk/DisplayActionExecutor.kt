@@ -11,7 +11,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 
 /**
  * Runs an automation's action on the layout of the display it was asked for on, and says which. An action that names none
- * (made by an earlier build, or by hand) is for the car display, where automations run, and for the phone while no car is
+ * (made by hand) is for the car display, where automations run, and for the phone while no car is
  * connected. One that is for the car display does not change the phone instead when the car is not there, and neither does
  * one that runs just as the car connects: [awaitCar] returns once its display has opened.
  */

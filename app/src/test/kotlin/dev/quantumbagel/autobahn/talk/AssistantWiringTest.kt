@@ -103,18 +103,8 @@ class AssistantWiringTest {
         /** The sealed keys by the names they are kept under. */
         val sealed = HashMap<String, MemorySecrets>()
 
-        /** Starts of the app that tried to remove old keys. The first one fails. */
-        val removals = ArrayList<String>()
-
         override fun settings(): KeyValueStore = kv
         override fun vault(field: CredentialField) = CredentialVault(sealed.getOrPut(field.name.lowercase()) { MemorySecrets() }, PlainCipher())
-        override fun removeOldKey(name: String): Boolean {
-            removals += name
-            if (removals.count { it == name } < 2) return false
-            sealed.remove(name)
-            return true
-        }
-
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = SpecialAccessState()
@@ -254,38 +244,6 @@ class AssistantWiringTest {
         s.host.runtime.onSettingsIntent(SettingsIntent.SetEndpoint(EndpointField.PROVIDER, "https://llm.example.test/v1/chat/completions"))
         runCurrent()
         assertFalse("set up and off, it is gone from there", s.host.offered.value)
-    }
-
-    @Test
-    fun whoeverUsedAVoiceServiceGetsAndroidSpeechIsToldOnceAndOnlyItsKeyGoes() = runTest {
-        for (used in listOf("live.enabled" to "true", "duplex.provider" to "REALTIME", null)) {
-            val platform = CountingPlatform(backgroundScope)
-            // Every settings file has these. A key could be saved without using it.
-            platform.kv.put("live.enabled", "false")
-            platform.kv.put("live.model", "voice-x")
-            platform.kv.put("duplex.provider", "OFF")
-            used?.let { (key, value) -> platform.kv.put(key, value) }
-            // The same key for both, as Google lets people have it.
-            platform.vault(CredentialField.PROVIDER_KEY).set(RIG_KEY)
-            platform.sealed["gemini_live_key"] = MemorySecrets().also { CredentialVault(it, PlainCipher()).set(RIG_KEY) }
-            for (start in 1..3) {
-                val s = Setup(this, temp.newFolder().toPath(), platform = platform)
-                s.home.controller.start()
-                s.host.start()
-                runCurrent()
-                val now = s.host.runtime.settings.value
-                assertEquals("$used, start $start", used != null && start < 3, now.settings.voiceServiceGone)
-                assertEquals("$used, start $start", start == 1, now.oldKeysLeft)
-                assertTrue(now.credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured)
-                assertEquals(emptyList<String>(), platform.created)
-                if (start == 2) s.host.runtime.onSettingsIntent(SettingsIntent.VoiceServiceGoneRead)
-                runCurrent()
-            }
-            assertEquals("asked for again only until it worked", 2, platform.removals.count { it == "gemini_live_key" })
-            assertEquals(2, platform.removals.count { it == "duplex_key" })
-            assertNull(platform.sealed["gemini_live_key"])
-            assertEquals(emptyList<String>(), platform.kv.keys().filter { it.startsWith("live") || it.startsWith("duplex") })
-        }
     }
 
     @Test
@@ -740,41 +698,6 @@ class AssistantWiringTest {
         after(1_000)
         assertEquals("the car's layout stays as it was left", "Drive", s.home.controller.carEditor!!.live.activeScreen)
         assertEquals("Desk", s.home.state.document!!.activeScreen)
-    }
-
-    @Test
-    fun anOpenAppAutomationBringsBackAMinimizedWindowWithoutCallingItPlaced() = runTest {
-        val s = Setup(this, temp.root.toPath())
-        s.home.appWindowsOn = true
-        s.home.controller.start()
-        s.host.start()
-        runCurrent()
-        val music = PaneContent.App("com.example.music", HostingMode.SHORTCUT, "Music")
-        s.home.send(EditIntent.ChooseContent(PaneId("p1"), music), EditIntent.MinimizePane(PaneId("p1")))
-        runCurrent()
-        val before = s.home.state.document!!.layout
-        assertEquals(PaneId("p1"), before.minimized)
-
-        val rule = AutomationRule(
-            id = "on-park", name = "Music when I park", trigger = Trigger.BecameParked(),
-            actions = listOf(
-                ActionSpec(
-                    ScreenEditorActionExecutor.OPEN_APP,
-                    mapOf("package" to music.packageName, "label" to "Music", "mode" to "shortcut"),
-                ),
-            ),
-            limits = Limits(cooldownMs = 0),
-        )
-        s.host.engine.propose(rule)
-        s.host.engine.approve(rule.id, rule.fingerprint)
-        val player = TimelinePlayer(SyntheticDrives.DRIVE, s.home.vehicleClock, s.home.localMonitor, s.host.engine)
-        s.editorScope.launch { player.runTo("parked-again"); player.advanceBy(2_000) }
-        runCurrent()
-
-        assertEquals(before.copy(minimized = null), s.home.controller.editor!!.live.layout)
-        s.host.refreshAutomations()
-        runCurrent()
-        assertEquals("Music is back on your layout as a shortcut.", s.host.automations.value.rules.single().reducedDetail)
     }
 
     /**

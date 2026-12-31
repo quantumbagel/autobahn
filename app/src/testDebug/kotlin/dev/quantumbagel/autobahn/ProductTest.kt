@@ -346,7 +346,7 @@ private val CAR_BUTTONS = setOf(CoverAction.TRY_AGAIN, CoverAction.BACK, CoverAc
 private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPreferenceStore) {
     val home = HomeFixture(
         scope,
-        openStore = { Storage.open(dir.resolve("screens"), Clock { 1_000L }, TestTiles.registry(), TestTiles::screen) },
+        openStore = { Storage.open(dir.resolve("screens"), Clock { 1_000L }, TestTiles::screen) },
         appWindowsOn = true,
     )
     val model = ScriptedModel()
@@ -376,7 +376,7 @@ private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPref
             }
         },
         { phone }, CarProjectionConfig.DEFAULT_SESSION, clock, ReconnectPolicy.NONE,
-        onMessageReceived = signals::onHeard, onCarData = signals::onCarData, receipts = signals,
+        onMessageReceived = signals::onHeard, receipts = signals,
     )
     val car = CarCoordinator(
         scope = scope.backgroundScope,

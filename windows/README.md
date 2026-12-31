@@ -530,7 +530,6 @@ AppPane(paneId = 1, generation = 1, target = PaneTarget("com.android.deskclock")
     onCoverAction = { /* bump the generation */ })
 host.paneDeadlines = PaneDeadlines()             // the stage deadlines, settling and the re-attach grace (main thread)
 host.inputCounts(paneId)                         // InputCounts (blocks): delivered + declined + abandoned + inFlight == forwarded
-AppWindowsChip(mode, onClick = { /* open the page */ })
 appWindowsStateWord(mode)                       // "On", "Off", "Starting", "Needs restart", "Not supported"
 TurnOnAppWindowsPage(host.guide, mode, onTurnOff = host::stopCompanion)   // shizuku = rememberShizukuController(apk) by default
 ShizukuController(gateway, apkPath, scope)      // state: StateFlow<ShizukuState>; attach, detach, refresh, onMode, allow, turnOn, openShizuku

@@ -43,9 +43,8 @@ data class SurfaceAdjustment(val surface: RectDp, val densityDpi: Int)
 data class RailSlot(val item: RailItem, val boundsDp: RectDp, val boundsPx: RectPx)
 
 /**
- * [clockDp] is the host's status/notifications target, not a document command. [items] are the visible shortcuts
- * followed by Back and Home. Talk remains a logical command only. [pinLimit] is how many pins may be saved for this display;
- * a short rail shows fewer.
+ * [clockDp] is the host's status/notifications target, not a document command. [items] are Back and Home. Talk remains
+ * a logical command only.
  */
 data class RailLayout(
     val dock: DockPosition,
@@ -53,7 +52,6 @@ data class RailLayout(
     val boundsPx: RectPx,
     val items: List<RailSlot>,
     val clockDp: RectDp,
-    val pinLimit: Int = DisplayProfile.USUAL_PINS,
 )
 
 /**
@@ -100,8 +98,6 @@ data class SolvedLayout(
     val panes: List<PaneSlot>,
     val dividers: List<DividerSlot>,
     val splits: List<SplitSlot>,
-    /** Panes that are open but not drawn because another is full screen. */
-    val hidden: List<PaneId>,
     /** The display's shape, which chose the arrangement and (unless the document chose an edge) the rail position. */
     val shape: DisplayShape = profile.shape,
 ) {
@@ -153,12 +149,11 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
         return SolvedLayout(
             profile = profile,
             sizeClass = sizeClass,
-            rail = railLayout(railRect, dock, doc.rail, density, profile.isLarge),
+            rail = railLayout(railRect, dock, density, profile.isLarge),
             contentDp = content,
             panes = panes,
             dividers = dividers,
             splits = splits,
-            hidden = if (full != null) doc.layout.ids - full else emptyList(),
         )
     }
 
@@ -287,29 +282,18 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
         }
     }
 
-    private fun railLayout(rail: RectDp, dock: DockPosition, config: RailConfig, density: Double, large: Boolean): RailLayout {
+    private fun railLayout(rail: RectDp, dock: DockPosition, density: Double, large: Boolean): RailLayout {
         val vertical = dock == DockPosition.START || dock == DockPosition.END
         val length = if (vertical) rail.height else rail.width
-        // Size the fixed controls for this display, not today's pins. Overflow stays in the document for wider rails.
-        // A large display has more pins only where every item keeps its full slot.
-        val pinLimit = if (!large) DisplayProfile.USUAL_PINS
-        else ((length / RAIL_SLOT_DP).toInt() - FIXED).coerceIn(DisplayProfile.USUAL_PINS, ScreenLimits.MAX_SHORTCUTS)
-        val capacity = (length / PaneMinimums.TOUCH_TARGET_DP).toInt().coerceIn(FIXED, FIXED + pinLimit)
+        // A short rail has smaller targets, so that there is room between them.
+        val between = if (!large) USUAL_BETWEEN else ((length / RAIL_SLOT_DP).toInt() - FIXED).coerceIn(USUAL_BETWEEN, MOST_BETWEEN)
+        val capacity = (length / PaneMinimums.TOUCH_TARGET_DP).toInt().coerceIn(FIXED, FIXED + between)
         val slot = minOf(RAIL_SLOT_DP, length / capacity)
-        val pins = config.shortcuts.take(capacity - FIXED)
-        val first = slot + (length - (pins.size + FIXED) * slot) / 2
         fun rect(at: Double) = if (vertical) RectDp(rail.x, rail.y + at, rail.width, slot)
             else RectDp(rail.x + at, rail.y, slot, rail.height)
-        fun target(item: RailItem, at: Double): RailSlot {
-            val bounds = rect(at)
-            return RailSlot(item, bounds, bounds.toPx(density))
-        }
-        val items = buildList {
-            pins.forEachIndexed { i, pin -> add(target(RailItem.App(pin), first + i * slot)) }
-            add(target(RailItem.Back, length - 2 * slot))
-            add(target(RailItem.Home, length - slot))
-        }
-        return RailLayout(dock, rail, rail.toPx(density), items, clockDp = rect(0.0), pinLimit)
+        fun target(item: RailItem, at: Double): RailSlot = rect(at).let { RailSlot(item, it, it.toPx(density)) }
+        val items = listOf(target(RailItem.Back, length - 2 * slot), target(RailItem.Home, length - slot))
+        return RailLayout(dock, rail, rail.toPx(density), items, clockDp = rect(0.0))
     }
 
     companion object {
@@ -330,5 +314,9 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
 
         /** Status, Back and Home. */
         private const val FIXED = 3
+
+        /** Targets there is to be room for between them, on a usual and on a large display. */
+        private const val USUAL_BETWEEN = 4
+        private const val MOST_BETWEEN = 8
     }
 }

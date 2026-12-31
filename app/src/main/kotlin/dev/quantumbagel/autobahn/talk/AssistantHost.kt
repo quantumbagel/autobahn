@@ -95,7 +95,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 
 /** Which surface opened Talk, so confirmations and controls appear where the request came from. */
 enum class TalkSurfaceKind { PHONE, CAR }
@@ -522,10 +521,6 @@ class AssistantHost(
     @Volatile
     private var microphoneSaid = false
 
-    /** How often the engine was stepped since [start] (diagnostics; tests check what ticks without a car). */
-    val engineTicks: Long get() = ticks.get()
-    private val ticks = AtomicLong()
-
     /**
      * The engine's clock. In a car session it wakes every [tickMs] and steps only while an approved, unpaused rule
      * exists. One step is still taken when the last active rule goes inactive and when the session ends, so every
@@ -553,7 +548,6 @@ class AssistantHost(
             if (automationsLive()) {
                 if (engine.rules().any { it.isActive }) {
                     kept { engine.tick() }
-                    ticks.incrementAndGet()
                     stepped = true
                 } else if (stepped) {
                     kept { engine.step() }

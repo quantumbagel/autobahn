@@ -27,7 +27,7 @@ class PersistenceTest {
 
     private val clock = Clock { 5_000L }
 
-    private fun open(dir: Path): () -> OpenedStore = { Storage.open(dir, clock, TestTiles.registry(), TestTiles::screen) }
+    private fun open(dir: Path): () -> OpenedStore = { Storage.open(dir, clock, TestTiles::screen) }
 
     @Test
     fun aSavedChangeIsRestoredByANewProcess() = runTest {

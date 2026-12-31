@@ -56,17 +56,6 @@ data class VehicleProfile(
         }
     }
 
-    fun deliveryOf(id: SignalId): SignalDelivery = delivery[id] ?: SignalDelivery.PERIODIC
-
-    /** The signals this profile declares on-change. */
-    val onChangeSignals: Set<SignalId> get() = delivery.filterValues { it == SignalDelivery.ON_CHANGE }.keys
-
-    /** This profile with the gear declared on-change. */
-    fun withOnChangeGear(): VehicleProfile = copy(delivery = delivery + (Signals.GEAR to SignalDelivery.ON_CHANGE))
-
-    /** This profile with the gear declared periodic: the strict behaviour, whatever the car turns out to do. */
-    fun withPeriodicGear(): VehicleProfile = copy(delivery = delivery + (Signals.GEAR to SignalDelivery.PERIODIC))
-
     /**
      * What this profile states about the gear as a setting: [GearDeliverySetting.ON_CHANGE] or [GearDeliverySetting.PERIODIC]
      * when it has an entry, [GearDeliverySetting.AUTOMATIC] when it says nothing (the default), in which case the gear
@@ -82,8 +71,7 @@ data class VehicleProfile(
     companion object {
         /**
          * Says nothing about any signal. Every signal but the gear is periodic; the gear is **automatic**: worked out per
-         * car ([GearDeliveryResolver]). (Before automatic mode this meant a periodic gear; ask for that with
-         * [withPeriodicGear] or a per-car setting.)
+         * car ([GearDeliveryResolver]).
          */
         val DEFAULT: VehicleProfile = VehicleProfile()
 

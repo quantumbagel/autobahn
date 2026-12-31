@@ -108,47 +108,11 @@ fun LayoutNode.without(pane: PaneId): LayoutNode? = when (this) {
     }
 }
 
-/**
- * A split of the tree shown without some panes ([without]), found again in the whole tree: its [path] there, and the indexes
- * of the [children] that are shown. The others belong to the panes left out.
- */
-data class ShownSplit(val path: List<Int>, val children: List<Int>)
-
-/**
- * The split at [path] of `without(hidden)`, in this whole tree; null when there is no split there. The two trees number
- * their nodes differently, because leaving a pane out can collapse the split it was in.
- */
-fun LayoutNode.shownSplit(hidden: Collection<PaneId>, path: List<Int>): ShownSplit? {
-    val whole = mutableListOf<Int>()
-    var node = this
-    var depth = 0
-    while (true) {
-        val split = node as? LayoutNode.Split ?: return null
-        val shown = split.children.indices.filterNot { i -> hidden.containsAll(split.children[i].leaves()) }
-        val next = when {
-            // This split is not shown at all: its one remaining child stands in for it.
-            shown.size == 1 -> shown[0]
-            depth == path.size -> return ShownSplit(whole, shown)
-            else -> shown.getOrNull(path[depth++]) ?: return null
-        }
-        whole += next
-        node = split.children[next]
-    }
-}
-
-/**
- * This whole tree with the children of the split at [path] of `without(hidden)` given [weights]. A hidden sibling keeps
- * its share of the split, whatever scale [weights] are in.
- */
-fun LayoutNode.reweighted(hidden: Collection<PaneId>, path: List<Int>, weights: List<Double>): LayoutNode {
-    val at = requireNotNull(shownSplit(hidden, path)) { "path $path is not a split" }
-    require(weights.size == at.children.size) { "${at.children.size} parts, ${weights.size} weights" }
-    val split = nodeAt(at.path) as LayoutNode.Split
-    val scale = if (at.children.size == split.children.size) 1.0
-    else at.children.sumOf { split.children[it].weight } / weights.sum()
-    val children = split.children.toMutableList()
-    at.children.forEachIndexed { i, child -> children[child] = children[child].withWeight(weights[i] * scale) }
-    return replaceAt(at.path, split.copy(children = children))
+/** This tree with the children of the split at [path] given [weights]. */
+fun LayoutNode.reweighted(path: List<Int>, weights: List<Double>): LayoutNode {
+    val split = requireNotNull(nodeAt(path) as? LayoutNode.Split) { "path $path is not a split" }
+    require(weights.size == split.children.size) { "${split.children.size} parts, ${weights.size} weights" }
+    return replaceAt(path, split.copy(children = split.children.mapIndexed { i, child -> child.withWeight(weights[i]) }))
 }
 
 /** Whether [pane] takes up the whole of this tree's [edge]. */

@@ -19,10 +19,6 @@ data class PaneDisplayParams(
         require(insetLeft >= 0 && insetTop >= 0 && insetRight >= 0 && insetBottom >= 0) { "insets must not be negative" }
         require(densityDpi == null || densityDpi in 72..960) { "densityDpi must be in 72..960" }
     }
-
-    companion object {
-        fun uniformInset(px: Int, densityDpi: Int? = null) = PaneDisplayParams(px, px, px, px, densityDpi)
-    }
 }
 
 /**

@@ -36,13 +36,6 @@ import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The live screen (what is shown, temporary changes included) and the saved screen (what survives a restart) at one
- * moment. [hasUnsavedChanges] is true while the live screen is a temporary one; after a Save the two documents are equal
- * and it is false again.
- */
-data class ScreenSnapshot(val live: ScreenDocument, val saved: ScreenDocument, val hasUnsavedChanges: Boolean)
-
-/**
  * The one path every screen change takes, whatever its source. Stages, in order:
  *
  * 1. **plan** the operation against the live document (unknown panes or names are rejected at [Stage.REQUEST], or at
@@ -51,40 +44,28 @@ data class ScreenSnapshot(val live: ScreenDocument, val saved: ScreenDocument, v
  *    an app in a layout that is brought back whole ([EditOp.keepsMissingApps]), which keeps its window;
  * 3. **driving**: [driving] decides from the edit's [EditKind] and new apps;
  * 4. **fit**: document rules and fit on every display in [fitProfiles]; only problems the live screen does not already
- *    have reject the edit, so a screen that stopped fitting (a smaller car) can still be repaired step by step. While a
- *    window is minimized the screen is judged with it back in its place too, so restoring it always fits;
+ *    have reject the edit, so a screen that stopped fitting (a smaller car) can still be repaired step by step;
  * 5. **revision**: the request's base revision must be the live revision;
- * 6. **execution**: one store transaction (or, for a temporary change, the in-memory live screen);
+ * 6. **execution**: one store transaction;
  * 7. **observed outcome**: the host reports each affected pane through [report]; [outcome] resolves to all-appeared
- *    or pane-failed with Retry and Restore.
+ *    or pane-failed ([retry]).
  *
  * A request id that has completed returns its recorded result and is not executed again while it is remembered (an id
  * older than both windows below is a new request). **Memory across a restart,
  * precisely:** a *committed* request id is remembered for as long as its revision is in the retained history
- * ([StoreRules.HISTORY_LIMIT]); a request that was *rejected* is not remembered at all, and nor is a committed
- * *temporary* change (it never reached the store). That is safe because a rejected request changed nothing: replaying
+ * ([StoreRules.HISTORY_LIMIT]); a request that was *rejected* is not remembered at all. That is safe because it changed nothing: replaying
  * it after a restart is simply judged afresh against the screen and the car as they are then (its base revision may be
  * stale, in which case it is rejected as stale). While the editor lives, both kinds are remembered for the last
  * [MEMORY_LIMIT] ids.
  *
- * **Undo**: discards unsaved temporary changes if there are any; otherwise writes a new revision with the content the
- * head's undo target had. Up to [StoreRules.UNDO_DEPTH] consecutive Undos walk back through earlier saved states
+ * **Undo**: writes a new revision with the content the head's undo target had. Up to [StoreRules.UNDO_DEPTH] consecutive Undos walk back through earlier saved states
  * (bounded by the [StoreRules.HISTORY_LIMIT] retained revisions). Undo of an Undo steps further back; it is not Redo.
  * To reverse an Undo, use [EditOp.RestoreRevision] with the result's [EditResult.Committed.previousRevision].
  *
- * **Revisions**: every content gets a new number, temporary ones included. Discarding temporary changes returns the
- * live screen to the saved revision's number, which identifies the same content. Numbers handed out to temporary
- * changes are reserved in the store ([ScreenStore.reserveRevisions], in blocks of [REVISION_RESERVE_BLOCK]) before they
- * are used, so after a restart a number that once named an unsaved screen is never given to a different one: a request
- * prepared against the lost screen (by a queued automation, a remote view) is rejected as stale instead of being
- * applied to unrelated content. The cost is a gap in the numbers after a restart that lost unsaved changes.
- *
- * **Observing change**: [snapshots], [liveDocument] and [savedDocument] are `StateFlow`s with a current value, so a host
- * (the renderer, a car presentation) can follow the screen instead of republishing it by hand after every edit. Each
- * edit that succeeds (committed, temporary, saved, undone, restored, renamed, deleted, whoever made it) is published once,
- * after it is fully applied and its outcome is being tracked; an edit that is refused publishes nothing, except that a
- * save that lost a race with another writer refreshes the saved screen and publishes that. See [snapshots] for what is
- * atomic.
+ * **Observing change**: [liveDocument] is a `StateFlow` with a current value, so a host (the renderer, a car presentation) can
+ * follow the screen instead of republishing it by hand after every edit. Each edit that succeeds is published once, after it is
+ * fully applied and its outcome is being tracked; an edit that is refused publishes nothing, except that a save that lost a
+ * race with another writer refreshes the screen and publishes that.
  *
  * Not thread-safe: call from one thread (the flows may be collected from any).
  */
@@ -114,42 +95,20 @@ class ScreenEditor(
     private val planner = EditPlanner(solver, fit)
 
     private var state: StoreState = store.read()
-    private var temp: ScreenDocument? = null
-    private var highestRevision: Long = maxOf(state.head.revision, state.revisionFloor)
-    private var reservedUpTo: Long = state.revisionFloor
     private val completed = LinkedHashMap<String, EditResult>()
     private val tracked = LinkedHashMap<String, Tracked>()
     private val recentLive = LinkedHashMap<Long, ScreenDocument>()
 
-    private val _snapshots = MutableStateFlow(ScreenSnapshot(live, saved, hasUnsavedChanges = false))
     private val _liveDocument = MutableStateFlow(live)
-    private val _savedDocument = MutableStateFlow(saved)
 
-    /**
-     * The live and the saved screen together, as of the last published change. Both are replaced in one step, so a
-     * collector never sees the new saved screen next to the old live one (Save, Undo of unsaved changes, a rename with
-     * unsaved changes pending). Equal values are not re-published, but every successful edit changes this one.
-     */
-    val snapshots: StateFlow<ScreenSnapshot> = _snapshots.asStateFlow()
-
-    /**
-     * What is on screen now (see [live]), as a flow with a current value. Emits when the live screen changes: a committed or
-     * temporary edit, an Undo, a Restore, a rename. Not when the live screen stays the same: Save writes what is already
-     * on screen. Updated in the same step as [snapshots].
-     */
+    /** What is on screen now (see [live]), as a flow with a current value. */
     val liveDocument: StateFlow<ScreenDocument> = _liveDocument.asStateFlow()
 
     /** False on a display whose theme is another's: it is no part of this screen, and no edit here changes it. */
     val ownsTheme: Boolean get() = look == null
 
-    /** What survives a restart (see [saved]), as a flow with a current value. Emits when a save, Undo, Restore or rename writes. */
-    val savedDocument: StateFlow<ScreenDocument> = _savedDocument.asStateFlow()
-
-    private fun publishScreens() {
-        val snapshot = ScreenSnapshot(live, saved, hasUnsavedChanges)
-        _snapshots.value = snapshot
-        _liveDocument.value = snapshot.live
-        _savedDocument.value = snapshot.saved
+    private fun publishScreen() {
+        _liveDocument.value = live
     }
 
     private class Tracked(
@@ -165,29 +124,20 @@ class ScreenEditor(
         val flow = MutableStateFlow<EditOutcome>(EditOutcome.Pending(requestId, pending.toSet()))
     }
 
-    /** What is on screen now, including temporary changes. */
-    val live: ScreenDocument get() = (temp ?: state.head.document).looked()
-
-    /** What survives a restart. */
-    val saved: ScreenDocument get() = state.head.document.looked()
+    /** What is on screen now, and after a restart. */
+    val live: ScreenDocument get() = state.head.document.looked()
 
     private fun ScreenDocument.looked(): ScreenDocument =
         look?.invoke()?.let { copy(theme = it) } ?: this
 
-    val hasUnsavedChanges: Boolean get() = temp != null
-
-    val undoAvailable: Boolean get() = temp != null || state.undoAvailable
+    val undoAvailable: Boolean get() = state.undoAvailable
 
     /** The screen that [steps] Undos in a row would lead to, or null when there are not so many. Nothing changes. */
     fun undone(steps: Int): ScreenDocument? {
         var doc = live
         var target = state.head.undoTarget
         var left = state.head.undoSteps
-        for (i in 1..steps) {
-            if (i == 1 && temp != null) {
-                doc = saved
-                continue
-            }
+        repeat(steps) {
             val entry = target?.takeIf { left > 0 }?.let { state.entry(it) } ?: return null
             doc = entry.document.withoutDanglingName().looked()
             target = entry.undoTarget
@@ -207,21 +157,12 @@ class ScreenEditor(
      */
     fun liveProblems(displays: List<DisplayProfile> = fitProfiles()): List<ScreenProblem> = fit.validate(live, displays)
 
-    /** The problems of [doc] as it is shown and, while windows are minimized, as it will be once they are restored. */
-    private fun problemsOf(doc: ScreenDocument, profiles: List<DisplayProfile>): List<ScreenProblem> {
-        val shown = fit.validate(doc, profiles)
-        // Any of them can come back alone, and with the others still away the rest have more room, never less.
-        if (doc.layout.minimized == null) return shown
-        return (shown + fit.validate(doc.copy(layout = doc.layout.restored()), profiles)).distinctBy { it.key }
-    }
-
     fun submit(request: EditRequest): EditResult {
         completed[request.requestId]?.let { return it }
         state.history.lastOrNull { it.requestId == request.requestId }?.let { entry ->
             val recorded = EditResult.Committed(
                 request.requestId,
                 entry.revision,
-                false,
                 emptySet(),
                 entry.undoTarget ?: entry.revision
             )
@@ -259,29 +200,6 @@ class ScreenEditor(
             publish(t)
         }
         return t.flow.value
-    }
-
-    /** Fails every pane still awaited [OUTCOME_TIMEOUT_MILLIS] after its edit (or retry); returns changed outcomes. */
-    fun expireOutcomes(): List<EditOutcome> {
-        val now = clock.nowMillis()
-        return tracked.values.toList().onEach { settle(it) }
-            .filter { t -> t.pending.isNotEmpty() && now - t.startedAt >= OUTCOME_TIMEOUT_MILLIS }
-            .map { t -> expire(t); t.flow.value }
-    }
-
-    /**
-     * The outcome of [requestId] as a stream: the current one first, then each change, ending after the first that is
-     * not [EditOutcome.Pending] (all appeared, or pane failed with which pane and why). Empty for unknown or rejected
-     * ids. Changes are caused by [report], [retry] and [expireOutcomes] (or [awaitOutcome], which expires by itself), and
-     * by a later edit replacing a pane that was still awaited. Intermediate states may be skipped for a slow collector;
-     * the last one never is.
-     *
-     * Like every member, call this on the editor's thread; the returned flow may be collected anywhere.
-     */
-    fun outcomeUpdates(requestId: String): Flow<EditOutcome> {
-        val t = tracked[requestId] ?: return emptyFlow()
-        settle(t)
-        return t.flow.transformWhile { emit(it); it is EditOutcome.Pending }
     }
 
     /**
@@ -325,7 +243,6 @@ class ScreenEditor(
         else -> EditOutcome.PaneFailed(
             t.requestId,
             t.failures.map { (pane, why) -> PaneFailure(pane, why) },
-            t.failures.keys.map { RecoveryAction.Retry(it) } + RecoveryAction.Restore(t.previousRevision),
         )
     }
 
@@ -340,14 +257,13 @@ class ScreenEditor(
     }
 
     /**
-     * Stops awaiting panes whose content is no longer what this request put there: a later edit replaced, closed or
-     * minimized them, or discarding unsaved changes took them away. Whatever the host says about them now belongs to another
-     * request. Failures already recorded are kept.
+     * Stops awaiting panes whose content is no longer what this request put there, because a later edit replaced or closed
+     * them. Whatever the host says about them now belongs to another request. Failures already recorded are kept.
      */
     private fun settle(t: Tracked) {
         if (t.pending.isEmpty()) return
         val superseded = t.pending
-            .filter { live.layout.content(it) != t.expected[it] || live.layout.isMinimized(it) }.toSet()
+            .filter { live.layout.content(it) != t.expected[it] }.toSet()
         if (superseded.isEmpty()) return
         t.pending -= superseded
         t.affected = t.affected - superseded
@@ -369,13 +285,6 @@ class ScreenEditor(
         return content
     }
 
-    /** The Restore action for a failed request, as a request to submit like any other. */
-    fun restoreRequest(requestId: String, newRequestId: String, source: EditSource): EditRequest? {
-        val failed = outcome(requestId) as? EditOutcome.PaneFailed ?: return null
-        val restore = failed.actions.filterIsInstance<RecoveryAction.Restore>().single()
-        return EditRequest(newRequestId, source, live.revision, EditOp.RestoreRevision(restore.revision))
-    }
-
     private fun execute(request: EditRequest): EditResult {
         if (look != null && request.op is EditOp.SetTheme) {
             return reject(request, Stage.REQUEST, "Change the colors in Settings on your phone.")
@@ -395,38 +304,32 @@ class ScreenEditor(
 
         val introduced = (candidate.openPanes + candidate.layout.panes).map { it.content }.distinct()
             .filter { c -> c != PaneContent.Empty && before.openPanes.none { it.content == c } }
-        val newShortcuts =
-            candidate.rail.shortcuts.filter { s -> before.rail.shortcuts.none { it.packageName == s.packageName } }
         val keeps = request.op.keepsMissingApps
-        capabilityReason(
-            introduced.filterNot { keeps && it is PaneContent.App },
-            if (keeps) emptyList()
-            else newShortcuts.map { PaneContent.App(it.packageName, HostingMode.SHORTCUT, it.label) })
+        capabilityReason(introduced.filterNot { keeps && it is PaneContent.App })
             ?.let { return reject(request, Stage.CAPABILITY, it) }
 
-        // A window coming back from being minimized (Undo, a saved screen) is as new to the driver as an added one.
-        val shownBefore = before.layout.shownPanes.map { it.content }
-        val appearing = (introduced + candidate.layout.shownPanes.map { it.content }
+        // A window that comes from another set (Undo, a saved screen) is as new to the driver as an added one.
+        val shownBefore = before.layout.panes.map { it.content }
+        val appearing = (introduced + candidate.layout.panes.map { it.content }
             .filter { it != PaneContent.Empty && it !in shownBefore }).distinct()
         val query = DrivingQuery(
             source = request.source,
             kind = planned.kind,
             newAppPackages = appearing.filterIsInstance<PaneContent.App>().filter { it.mode != HostingMode.SHORTCUT }
-                .map { it.packageName } +
-                    appearing.filterIsInstance<PaneContent.Widget>().map { it.provider.packageName },
+                .map { it.packageName },
         )
         (driving.check(query) as? DrivingVerdict.Restricted)?.let { return reject(request, Stage.DRIVING, it.reason) }
 
         val profiles = fitProfiles()
         // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
         val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
-            .flatMap { (layout, full) -> problemsOf(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
+            .flatMap { (layout, full) -> fit.validate(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
         // A layout saved under a name without becoming live (PutNamedScreen) passes the same rules and fit.
         val stored = planned.named?.takeIf { it.layout != candidate.layout }
         val changed = candidate.sets.others.filter { it !in before.sets.others && it.layout != before.layout }
-        val problems = problemsOf(candidate, profiles).filter { it.key !in existing } +
-                changed.flatMap { problemsOf(candidate.copy(layout = it.layout, fullscreen = null, sets = SetShelf()), profiles) } +
-                (stored?.let { problemsOf(candidate.copy(layout = it.layout, fullscreen = null), profiles) }
+        val problems = fit.validate(candidate, profiles).filter { it.key !in existing } +
+                changed.flatMap { fit.validate(candidate.copy(layout = it.layout, fullscreen = null, sets = SetShelf()), profiles) } +
+                (stored?.let { fit.validate(candidate.copy(layout = it.layout, fullscreen = null), profiles) }
                     ?: emptyList())
         if (problems.isNotEmpty()) {
             val more = if (problems.size > 1) " Plus ${problems.size - 1} more." else ""
@@ -443,16 +346,11 @@ class ScreenEditor(
         data class Ready(
             val document: ScreenDocument,
             val kind: EditKind,
-            val alwaysSave: Boolean,
             val origin: Origin,
             val undoTarget: Long?,
             val undoSteps: Int,
             val named: dev.quantumbagel.autobahn.core.screen.NamedScreen? = null,
-            /** Undo of temporary changes: nothing is written, the live screen returns to the saved one. */
-            val discardTemporary: Boolean = false,
-            /** Save: write the temporary screen under its own revision number. */
-            val keepRevision: Boolean = false,
-            /** Rename or delete of a saved name: stored against the saved screen, not an undo step, unsaved changes kept. */
+            /** Rename or delete of a saved name: no step for Undo. */
             val namedChange: NamedChange? = null,
             /** Said instead of the first fit problem ([Plan.Ready.noRoom]). */
             val noRoom: String? = null,
@@ -476,34 +374,16 @@ class ScreenEditor(
         val head = state.head
         val nextSteps = minOf(StoreRules.UNDO_DEPTH, head.undoSteps + 1)
         return when (op) {
-            EditOp.Save -> {
-                val t = temp ?: return Planned.Refused("Nothing to save.")
-                Planned.Ready(t, EditKind.SIMPLE, true, Origin.EDIT, head.revision, nextSteps, keepRevision = true)
-            }
-
             EditOp.Undo -> {
-                if (temp != null) {
-                    Planned.Ready(
-                        saved,
-                        EditKind.SIMPLE,
-                        true,
-                        Origin.UNDO,
-                        head.undoTarget,
-                        head.undoSteps,
-                        discardTemporary = true
-                    )
-                } else {
-                    val target = head.undoTarget?.takeIf { head.undoSteps > 0 }?.let { state.entry(it) }
-                        ?: return Planned.Refused("Nothing to undo.")
-                    Planned.Ready(
-                        target.document.withoutDanglingName().looked(),
-                        EditKind.SIMPLE,
-                        true,
-                        Origin.UNDO,
-                        target.undoTarget,
-                        minOf(head.undoSteps - 1, target.undoSteps)
-                    )
-                }
+                val target = head.undoTarget?.takeIf { head.undoSteps > 0 }?.let { state.entry(it) }
+                    ?: return Planned.Refused("Nothing to undo.")
+                Planned.Ready(
+                    target.document.withoutDanglingName().looked(),
+                    EditKind.SIMPLE,
+                    Origin.UNDO,
+                    target.undoTarget,
+                    minOf(head.undoSteps - 1, target.undoSteps)
+                )
             }
 
             is EditOp.RestoreRevision -> {
@@ -512,7 +392,6 @@ class ScreenEditor(
                 Planned.Ready(
                     doc.withoutDanglingName().looked(),
                     EditKind.SIMPLE,
-                    true,
                     Origin.RESTORE,
                     head.revision,
                     nextSteps
@@ -527,7 +406,6 @@ class ScreenEditor(
                 is Plan.Ready -> Planned.Ready(
                     p.document,
                     p.kind,
-                    p.alwaysSave,
                     Origin.EDIT,
                     // Renaming or deleting a name is not a step Undo walks through: it keeps the head's undo chain.
                     // Nor is going to another set.
@@ -547,85 +425,48 @@ class ScreenEditor(
         val profiles = fitProfiles()
         // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
         val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
-            .flatMap { (layout, full) -> problemsOf(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
-        return problemsOf(candidate, profiles).all { it.key in existing }
+            .flatMap { (layout, full) -> fit.validate(before.copy(layout = layout, fullscreen = full, sets = SetShelf()), profiles) }.map { it.key }.toSet()
+        return fit.validate(candidate, profiles).all { it.key in existing }
     }
 
     private fun commit(request: EditRequest, before: ScreenDocument, planned: Planned.Ready): EditResult {
-        val result: EditResult.Committed
-        if (planned.discardTemporary) {
-            temp = null
-            result =
-                EditResult.Committed(request.requestId, saved.revision, false, affected(before, saved), before.revision)
-        } else if (request.temporary && !planned.alwaysSave) {
-            val doc = planned.document.copy(revision = nextTemporaryRevision())
-            temp = doc
-            result = EditResult.Committed(request.requestId, doc.revision, true, affected(before, doc), before.revision)
-        } else {
-            val change = planned.namedChange
-            val revision = if (planned.keepRevision) planned.document.revision else nextRevision()
-            // A rename or delete changes the saved screen's name link only; what is unsaved is not saved by it.
-            val doc = if (change != null) {
-                saved.copy(activeScreen = change.remap(saved.activeScreen), revision = revision)
-            } else {
-                planned.document.copy(revision = revision)
-            }
-            val entry = HistoryEntry(
-                doc,
-                planned.origin,
-                request.source.name,
-                request.requestId,
-                planned.undoTarget,
-                planned.undoSteps,
-                clock.nowMillis()
-            )
-            val transaction = StoreTransaction(
-                state.head.revision,
-                entry,
-                planned.named,
-                renamed = (change as? NamedChange.Rename)?.let { NamedRename(it.from, it.to) },
-                deleted = (change as? NamedChange.Delete)?.name,
-            )
-            when (val r = store.commit(transaction)) {
-                is CommitResult.Conflict -> {
-                    state = store.read()
-                    publishScreens() // the saved screen is now what the other writer left
-                    return reject(
-                        request,
-                        Stage.REVISION,
-                        "Your layout changed somewhere else. Check it and try again."
-                    )
-                }
-
-                is CommitResult.Failed -> return reject(
+        val doc = planned.document.copy(revision = nextRevision())
+        val entry = HistoryEntry(
+            doc,
+            planned.origin,
+            request.source.name,
+            request.requestId,
+            planned.undoTarget,
+            planned.undoSteps,
+            clock.nowMillis()
+        )
+        val transaction = StoreTransaction(
+            state.head.revision,
+            entry,
+            planned.named,
+            renamed = (planned.namedChange as? NamedChange.Rename)?.let { NamedRename(it.from, it.to) },
+            deleted = (planned.namedChange as? NamedChange.Delete)?.name,
+        )
+        when (val r = store.commit(transaction)) {
+            is CommitResult.Conflict -> {
+                state = store.read()
+                publishScreen() // what the other writer left
+                return reject(
                     request,
-                    Stage.EXECUTION,
-                    "Couldn't save your layout."
+                    Stage.REVISION,
+                    "Your layout changed somewhere else. Check it and try again."
                 )
+            }
 
-                is CommitResult.Committed -> {
-                    state = r.state
-                    if (change == null) temp = null
-                }
-            }
-            if (change != null) {
-                // Unsaved changes stay unsaved but follow the name; they are different content, so a new number.
-                temp = temp?.let {
-                    it.copy(
-                        activeScreen = change.remap(it.activeScreen),
-                        revision = nextTemporaryRevision()
-                    )
-                }
-                result =
-                    EditResult.Committed(request.requestId, live.revision, temp != null, emptySet(), before.revision, step = false)
-            } else {
-                result = EditResult.Committed(
-                    request.requestId, revision, false, affected(before, doc), before.revision,
-                    step = planned.step,
-                )
-            }
+            is CommitResult.Failed -> return reject(
+                request,
+                Stage.EXECUTION,
+                "Couldn't save your layout."
+            )
+
+            is CommitResult.Committed -> state = r.state
         }
-        highestRevision = maxOf(highestRevision, result.revision)
+        val result = EditResult.Committed(request.requestId, doc.revision, affected(before, doc), before.revision, planned.step)
         remember(recentLive, before.revision, before)
         val awaited = Tracked(
             request.requestId,
@@ -639,7 +480,7 @@ class ScreenEditor(
         remember(tracked, request.requestId, awaited)
         // This edit may have replaced panes an earlier one was still waiting for.
         tracked.values.forEach { if (it !== awaited) settle(it) }
-        publishScreens()
+        publishScreen()
         return result
     }
 
@@ -658,42 +499,18 @@ class ScreenEditor(
             )
             (store.commit(StoreTransaction(head.revision, entry)) as? CommitResult.Committed)?.let { state = it.state }
         }
-        temp = temp?.let { unsaved ->
-            val renamed = change?.remap(unsaved.activeScreen) ?: unsaved.activeScreen.takeIf { change == null }
-            if (renamed == unsaved.activeScreen) unsaved
-            else unsaved.copy(activeScreen = renamed, revision = nextTemporaryRevision())
-        }
-        publishScreens()
+        publishScreen()
     }
 
-    /** A number for unsaved content, reserved in the store first so a restart cannot reissue it (see the class doc). */
-    private fun nextTemporaryRevision(): Long {
-        val revision = nextRevision()
-        if (revision > reservedUpTo) {
-            val target = revision + REVISION_RESERVE_BLOCK
-            // If it cannot be recorded the change still works; only the restart protection is lost.
-            if (store.reserveRevisions(target)) reservedUpTo = target
-        }
-        return revision
-    }
+    private fun nextRevision(): Long = state.head.revision + 1
 
-    private fun nextRevision(): Long {
-        highestRevision = maxOf(highestRevision, state.head.revision, live.revision) + 1
-        return highestRevision
-    }
-
-    /**
-     * Panes whose content is new, changed or back from being minimized, and must therefore be observed appearing. A
-     * minimized pane is not: no host draws it.
-     */
+    /** Panes whose content is new or changed, and must therefore be observed appearing. */
     private fun affected(before: ScreenDocument, after: ScreenDocument): Set<PaneId> =
-        after.layout.shownPanes.filter {
-            it.content != PaneContent.Empty &&
-                    (before.layout.content(it.id) != it.content || before.layout.isMinimized(it.id))
-        }.map { it.id }.toSet()
+        after.layout.panes.filter { it.content != PaneContent.Empty && before.layout.content(it.id) != it.content }
+            .map { it.id }.toSet()
 
-    private fun capabilityReason(contents: List<PaneContent>, shortcuts: List<PaneContent>): String? {
-        for (c in contents + shortcuts) {
+    private fun capabilityReason(contents: List<PaneContent>): String? {
+        for (c in contents) {
             if (c is PaneContent.Tile && registry[c.tileId] == null) return "There's no tile called ${c.tileId}."
             val verdict = capability.check(c)
             if (verdict is CapabilityVerdict.Unsupported) return verdict.reason
@@ -718,8 +535,5 @@ class ScreenEditor(
 
         /** Completed request ids, outcomes and recent live screens kept in memory. */
         const val MEMORY_LIMIT: Int = 256
-
-        /** How many revision numbers are reserved ahead at a time for unsaved changes (one store write per block). */
-        const val REVISION_RESERVE_BLOCK: Long = 64
     }
 }

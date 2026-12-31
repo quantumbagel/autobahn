@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.edit.DisplayScreens
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
-import dev.quantumbagel.autobahn.core.edit.RecoveryAction
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.edit.Stage
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
@@ -226,13 +225,6 @@ class HomeController(
         intents.trySend(intent)
     }
 
-    /**
-     * The headless path for another host: `:core`'s dashboard on the phone's live layout (temporary changes included),
-     * hit-tested on [display]. A tap through it is handled like one on the phone.
-     */
-    fun headlessFor(display: DisplayProfile): HeadlessDashboard =
-        HeadlessDashboard(checkNotNull(editor) { "Home is not ready" }, registry, display, compat)
-
     /** Idempotent. Publishes the saved layout first, then starts the optional services. */
     fun start() {
         if (started) return
@@ -250,9 +242,9 @@ class HomeController(
             // Beside the loop below: whatever fails here, input goes on.
             optionalServices.forEach { service -> guarded { service.start(scope) } }
             launchKept(report) { observeDriving() }
-            // Every accepted edit, whoever submitted it (the assistant, an automation, a temporary preview), is
+            // Every accepted edit, whoever submitted it (the assistant, an automation), is
             // published by the editor itself; this collector runs on the same worker as the edits.
-            launchKept(report) { editor.snapshots.collectKept { sync() } }
+            launchKept(report) { editor.liveDocument.collectKept { sync() } }
             for (intent in intents) {
                 // One bad intent must not stop the loop: Home, the rail and Back keep working.
                 try {
@@ -341,10 +333,6 @@ class HomeController(
                 else -> live.forDisplay { layout ->
                     fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
                 } ?: live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
-            }.let { doc ->
-                // A tablet's rail may hold more than this one.
-                val room = solver.solve(doc, to.display).rail.pinLimit
-                doc.copy(rail = doc.rail.copy(shortcuts = doc.rail.shortcuts.take(room)))
             }
         }
         opening = to.display
@@ -364,7 +352,7 @@ class HomeController(
             opening = null
         }
         carEditor = editor
-        val followed = scope.launchKept(worker + report) { editor.snapshots.collectKept { sync() } }
+        val followed = scope.launchKept(worker + report) { editor.liveDocument.collectKept { sync() } }
         car = CarScreen(to.key, to.display, editor, followed)
         carUi.update { shared(it).copy(profile = to.display, carKey = to.key, sheetOnCar = true) }
         val problem = failed?.let(StoreProblem::Unavailable)
@@ -522,19 +510,6 @@ class HomeController(
 
             AppPaneIntent.PhoneLocked -> declined(UNLOCK_PHONE)
 
-            is AppPaneIntent.Retry -> layoutOf(intent.requestId)?.let { layout ->
-                retryFor(layout, intent.requestId, intent.pane)
-            }
-
-            is AppPaneIntent.Restore -> layoutOf(intent.requestId)?.let { layout ->
-                val request = layout.restoreRequest(intent.requestId, nextRequestId(), EditSource.TOUCH) ?: return
-                when (val r = screens.submit(carKeyOf(layout), request)) {
-                    is EditResult.Rejected -> notice(RejectionPresenter.present(nextId(), r))
-                    is EditResult.Committed -> notice(Notice(nextId(), NoticeKind.RESTORED))
-                }
-                sync()
-            }
-
             is ShellIntent.ProfileChanged -> {
                 profile = intent.profile
                 deviceProfile = intent.profile
@@ -566,14 +541,9 @@ class HomeController(
             }
 
             is EditIntent -> {
-                // The other display may have taken the name since the last frame. Only Update replaces a saved layout.
+                // The other display may have taken the name since the last frame.
                 if (intent is EditIntent.SaveAs && here.value.namedScreens.hasLayoutNamed(intent.name)) {
                     return
-                }
-                if (intent is EditIntent.ChooseContent && appPanes.isRetry(intent.pane, intent.content, on)) {
-                    // The same app again in a window where it failed: nothing to change, so try it again.
-                    closeSheets()
-                    return retryApp(editor, intent.pane)
                 }
                 edit(editor, intent, successKind(intent), subject(intent))
             }
@@ -595,36 +565,27 @@ class HomeController(
     }
 
     private fun successKind(intent: EditIntent): NoticeKind? = when (intent) {
-        is EditIntent.ChooseContent, is EditIntent.SwapPanes, is EditIntent.ClosePane, is EditIntent.Pin,
-        is EditIntent.Unpin, is EditIntent.SetDock, EditIntent.UseDefaultDock, EditIntent.AddWindow,
-        is EditIntent.DockPane, is EditIntent.MinimizePane, is EditIntent.RestorePane, is EditIntent.MoveDivider,
-        is EditIntent.BalanceDivider -> NoticeKind.CHANGED
+        is EditIntent.ChooseContent, is EditIntent.SwapPanes, is EditIntent.SetDock, EditIntent.UseDefaultDock,
+        EditIntent.AddWindow -> NoticeKind.CHANGED
 
         // You see these happen, and the edge has their Undo.
         is EditIntent.Arrange, is EditIntent.VisitSet, is EditIntent.NewSet, is EditIntent.CloseSet, is EditIntent.MoveSet,
         is EditIntent.CloseApp, is EditIntent.TakeBack -> null
 
-        is EditIntent.SetShapeArrangement -> NoticeKind.CHANGED
         is EditIntent.UseLayout -> NoticeKind.CHANGED.takeIf { intent.announce }
         is EditIntent.RenameScreen -> NoticeKind.RENAMED
         is EditIntent.DeleteScreen -> NoticeKind.DELETED
 
         EditIntent.Undo -> NoticeKind.UNDONE
-        EditIntent.Save -> NoticeKind.SAVED
         is EditIntent.SaveAs -> NoticeKind.SAVED_AS
         is EditIntent.SwitchTo -> NoticeKind.SWITCHED
-        is EditIntent.UpdateScreen -> NoticeKind.UPDATED
-        is EditIntent.RevertScreen -> NoticeKind.REVERTED
-        is EditIntent.RestoreSaved -> NoticeKind.UNDONE
         EditIntent.Reset -> NoticeKind.RESET
-        is EditIntent.Fullscreen, EditIntent.ExitFullscreen, is EditIntent.SetTheme, is EditIntent.Resize -> null
+        is EditIntent.Fullscreen, EditIntent.ExitFullscreen, is EditIntent.SetTheme -> null
     }
 
     private fun subject(intent: EditIntent): String? = when (intent) {
         is EditIntent.SaveAs -> intent.name.trim()
         is EditIntent.SwitchTo -> intent.name.trim()
-        is EditIntent.UpdateScreen -> intent.name
-        is EditIntent.RevertScreen -> intent.name
         is EditIntent.RenameScreen -> intent.to.trim()
         is EditIntent.DeleteScreen -> intent.name.trim()
         else -> null
@@ -657,8 +618,6 @@ class HomeController(
                     hook.talk(fromCar)
                 }
             }
-
-            is RailItem.App -> openApp(editor, item.shortcut.packageName, RenderModelMapper.railLabel(item))
         }
     }
 
@@ -759,7 +718,7 @@ class HomeController(
         }
         when (result) {
             is EditResult.Rejected -> if (announceRejection) {
-                // A drag produces many requests; say a repeated reason once (the same kind with the same sentence).
+                // A repeated reason is said once (the same kind with the same sentence).
                 val n = RejectionPresenter.present(nextId(), result)
                 val last = here.value.notice
                 if (last?.kind != n.kind || last.detail != n.detail) notice(n)
@@ -872,18 +831,17 @@ class HomeController(
         return true
     }
 
-    /** Saved, but an app did not appear: say so, with Retry and Restore. */
+    /** Saved, but an app did not appear. */
     private fun watchOutcome(editor: ScreenEditor, requestId: String) {
         val onCar = fromCar
         scope.launch(worker) {
             val outcome = editor.awaitOutcome(requestId) as? EditOutcome.PaneFailed ?: return@launch
             val failure = outcome.failures.firstOrNull() ?: return@launch
             val slot = appPanes.slots(displayOf(editor))[failure.pane]
-            val canRestore = outcome.actions.any { it is RecoveryAction.Restore }
             say(
                 Notice(
                     nextId(), NoticeKind.PANE_FAILED, subject = slot?.label, detail = failure.reason,
-                    recovery = PaneRecovery(requestId, failure.pane, canRestore, slot?.failure),
+                    recovery = PaneRecovery(requestId, failure.pane, slot?.failure),
                 ),
                 onCar,
             )
@@ -943,7 +901,7 @@ class HomeController(
     private fun follow(editor: ScreenEditor?, on: AppDisplay) {
         val live = editor?.live
         appPanes.follow(live, on, closing[on]?.panes.orEmpty())
-        val shown = live?.layout?.shownPanes.orEmpty().map { it.id }.filter { live?.fullscreen == null || it == live.fullscreen }
+        val shown = live?.layout?.panes.orEmpty().map { it.id }.filter { live?.fullscreen == null || it == live.fullscreen }
         // Back and the keyboard must not go to an app nobody can see.
         if (appPanes.focused(on).let { it != null && it !in shown }) appPanes.clearFocus(on)
         // Where it is seen again, they go to the one touched last there. The other display's app keeps them.
@@ -957,7 +915,6 @@ class HomeController(
             s.copy(
                 document = live,
                 undoAvailable = screens.undoAvailable(carKeyOf(editor)),
-                unsaved = editor.hasUnsavedChanges,
             )
         }
     }

@@ -78,10 +78,9 @@ redistributed here.
 
 ## Fonts and other assets
 
-**We bundle no fonts, pictures or sounds of others.** Text uses the system's typefaces. Built-in backgrounds are drawn by code,
-and a wallpaper is a picture the user picks at run time; it's stored privately and never bundled.
+**We bundle no fonts, pictures or sounds of others.** Text uses the system's typefaces.
 
-This was checked 2026-12-19, and again after backgrounds and wallpapers were added, by listing every tracked
+This was checked 2026-12-19 by listing every tracked
 resource directory: `app/src/main/res`, `app/src/debug/res`, `assistant-android/src/main/res`, `car/src/main/res`,
 `car/src/debug/res`, `windows/src/main/res` and `probe/src/main/res`. They hold only XML: vector drawables (the icons and the
 launcher icon), string and theme values, and backup and accessory rules. There is no `font`, `raw` or bitmap

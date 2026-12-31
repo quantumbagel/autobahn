@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.core.screen
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -39,75 +40,32 @@ enum class DisplayShape {
  * Arrangements, most specific first: [portrait] for portrait displays, [compact] for compact displays, [wide] for the
  * rest. Both optional ones fall back: a portrait display without a [portrait] arrangement shows [compact], and one
  * without that shows [wide]; a compact landscape display without [compact] shows [wide]. A document that has only
- * [wide] and [compact] (every document written before [portrait] existed) therefore shows exactly what it always did.
- *
- * @param minimized the window that was minimized last: open but not shown, on any display. It stays in [panes] with its
- *   id and content, and in every stored arrangement with its place and size; [arrangementFor] leaves it out, so the others
- *   use its room. Clearing this field ([restoring]) is therefore the whole of restoring it, and a build that does not know
- *   the field shows the window where it was.
- * @param alsoMinimized those minimized before it, the latest first. An earlier build shows them where they were.
+ * [wide] and [compact] therefore needs no third.
  */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
 @Serializable(with = ScreenLayoutSerializer::class)
 data class ScreenLayout(
     val panes: List<Pane>,
     val wide: LayoutNode,
     val compact: LayoutNode? = null,
     val portrait: LayoutNode? = null,
-    val minimized: PaneId? = null,
-    val alsoMinimized: List<PaneId> = emptyList(),
 ) {
     val ids: List<PaneId> get() = panes.map { it.id }
 
-    /** Every minimized window, the latest first. */
-    val minimizedPanes: List<PaneId> get() = listOfNotNull(minimized) + alsoMinimized
-
-    fun isMinimized(id: PaneId?): Boolean = id != null && (id == minimized || id in alsoMinimized)
-
-    /** The panes that are not minimized. */
-    val shownPanes: List<Pane> get() = panes.filterNot { isMinimized(it.id) }
-
     fun content(id: PaneId): PaneContent? = panes.firstOrNull { it.id == id }?.content
 
-    /** This layout with every minimized window back in its place. */
-    fun restored(): ScreenLayout = copy(minimized = null, alsoMinimized = emptyList())
-
-    /** This layout with [id] back in its place, or without it as a minimized window when it is closed. */
-    fun restoring(id: PaneId): ScreenLayout = minimizing(minimizedPanes - id)
-
-    fun minimizing(id: PaneId): ScreenLayout = minimizing(listOf(id) + (minimizedPanes - id))
-
-    private fun minimizing(ids: List<PaneId>) = copy(minimized = ids.firstOrNull(), alsoMinimized = ids.drop(1))
-
-    /** The arrangement a display of [sizeClass] shows. Width only; prefer [arrangementFor] with a [DisplayShape]. */
-    fun arrangementFor(sizeClass: SizeClass): LayoutNode =
-        shown(if (sizeClass == SizeClass.COMPACT) compact ?: wide else wide)
-
-    /**
-     * This layout with the arrangement [sizeClass] uses replaced (the shared one when there is no compact one). [node]
-     * has every pane, the minimized ones too.
-     */
-    fun withArrangementFor(sizeClass: SizeClass, node: LayoutNode): ScreenLayout =
-        if (sizeClass == SizeClass.COMPACT && compact != null) copy(compact = node) else copy(wide = node)
-
-    /**
-     * The arrangement a display of [shape] shows, with the fallbacks described on [ScreenLayout] and without the
-     * minimized windows. Paths into it (dividers, splits) are what edits take.
-     */
-    fun arrangementFor(shape: DisplayShape): LayoutNode = shown(storedArrangementFor(shape))
-
-    /** The arrangement behind [arrangementFor], with every pane in it: what an edit changes. */
-    fun storedArrangementFor(shape: DisplayShape): LayoutNode = when (shape) {
+    /** The arrangement a display of [shape] shows, with the fallbacks described on [ScreenLayout]. */
+    fun arrangementFor(shape: DisplayShape): LayoutNode = when (shape) {
         DisplayShape.WIDE -> wide
         DisplayShape.COMPACT_LANDSCAPE -> compact ?: wide
         DisplayShape.PORTRAIT -> portrait ?: compact ?: wide
     }
 
-    private fun shown(stored: LayoutNode): LayoutNode = minimizedPanes.fold(stored) { tree, id -> tree.without(id) ?: tree }
-
     /**
      * This layout with the arrangement [shape] uses replaced: the stored one it falls back to when it has no
      * arrangement of its own, so an edit on a portrait phone without a portrait arrangement changes the shared compact
-     * one, exactly as before. [node] has every pane, the minimized ones too ([storedArrangementFor]).
+     * one.
      */
     fun withArrangementFor(shape: DisplayShape, node: LayoutNode): ScreenLayout = when (shape) {
         DisplayShape.WIDE -> copy(wide = node)
@@ -162,11 +120,7 @@ enum class DockPosition {
     }
 }
 
-/** A pinned app on the rail. */
-@Serializable
-data class Shortcut(val packageName: String, val label: String? = null)
-
-/** One place on the rail. [id] is how edits refer to it: `home`, `back`, `talk` or `app:<package>`. */
+/** One place on the rail. [id] is how edits refer to it: `home`, `back` or `talk`. */
 sealed interface RailItem {
     val id: String
 
@@ -182,41 +136,23 @@ sealed interface RailItem {
     data object Talk : RailItem {
         override val id: String get() = "talk"
     }
-
-    data class App(val shortcut: Shortcut) : RailItem {
-        override val id: String get() = APP_PREFIX + shortcut.packageName
-    }
-
-    companion object {
-        const val APP_PREFIX: String = "app:"
-    }
 }
 
 /**
- * The rail: its [dock] edge and the user's ordered [shortcuts]. Home, Back and Talk are not stored; [items] always
- * adds them, so no edit or stored file can remove them.
+ * The rail: its [dock] edge. Home, Back and Talk are not stored; it always has them.
  *
  * @param autoDock true when nobody has chosen an edge: the rail then sits at [DockPosition.defaultFor] each display's
- *   shape (the side, or the bottom on portrait) and [dock] is only what older readers show. False (the default, and
- *   what every document written before this field means) is an explicit choice: the rail is at [dock] on every
- *   display. `SetDockPosition` makes the choice explicit; `UseDefaultDock` hands it back to the shape.
+ *   shape (the side, or the bottom on portrait). False is an explicit choice: the rail is at [dock] on every display.
+ *   `SetDockPosition` makes the choice explicit; `UseDefaultDock` hands it back to the shape.
  */
-@Serializable(with = RailConfigSerializer::class)
+@Serializable
 data class RailConfig(
     val dock: DockPosition = DockPosition.START,
-    val shortcuts: List<Shortcut> = emptyList(),
     val autoDock: Boolean = false,
 ) {
     /** The edge the rail is drawn at on a display of [shape]. The one place that resolves it: a choice wins everywhere. */
     fun dockFor(shape: DisplayShape, driverOnRight: Boolean = false): DockPosition =
         if (autoDock) DockPosition.defaultFor(shape, driverOnRight) else dock
-
-    /**
-     * Logical commands, not physical slots. The solver reserves the ends for status and Back/Home, fits the
-     * shortcuts between them, and leaves Talk available through a Home hold or a hardware key.
-     */
-    val items: List<RailItem>
-        get() = listOf(RailItem.Home) + shortcuts.map { RailItem.App(it) } + RailItem.Back + RailItem.Talk
 }
 
 @Serializable
@@ -236,8 +172,7 @@ enum class ThemeMode {
 }
 
 /**
- * The look, by reference only: no binary data travels in a screen document. [wallpaper] names an asset the renderer
- * owns. [textScale] also scales tile minimum sizes in fit validation.
+ * The look. [textScale] also scales tile minimum sizes in fit validation.
  */
 @Serializable
 data class ThemeRef(
@@ -245,7 +180,6 @@ data class ThemeRef(
     val accent: String = "#3D7BFF",
     val textScale: Double = 1.0,
     val iconScale: Double = 1.0,
-    val wallpaper: String? = null,
 )
 
 /**
@@ -283,8 +217,8 @@ data class NamedScreen(val name: String, val layout: ScreenLayout)
 
 /**
  * The saved layout this screen came from, when what is on screen is no longer the same: "Weekend, changed". Null when it
- * is still the same, or came from none of [saved]. Minimizing a window is not a change: it is put away, not taken out.
+ * is still the same, or came from none of [saved].
  */
 fun ScreenDocument.changedFrom(saved: List<NamedScreen>): NamedScreen? =
     activeScreen?.let { name -> saved.firstOrNull { ScreenNames.same(it.name, name) } }
-        ?.takeIf { it.layout.restored() != layout.restored() }
+        ?.takeIf { it.layout != layout }

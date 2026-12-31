@@ -383,11 +383,11 @@ internal class WorkflowRecorder {
             revision == before.revision && shape == before.shape && fullscreen == before.fullscreen &&
                 arrangement == before.arrangement && panes.map { it.id to it.content } == before.panes.map { it.id to it.content }
 
-        /** What [id] shows, if that names no other window as well, minimized ones included. */
+        /** What [id] shows, if that names no other window as well. */
         fun ScreenView.reference(id: PaneId): String? = pane(id)?.let { reference(it.content) }
             ?.takeIf { name -> panes.count { reference(it.content) == name } == 1 }
 
         /** The window the layout tools take when none is given. */
-        fun ScreenView.focusedOrOnly(): PaneId? = focused ?: shownPanes.singleOrNull()?.id
+        fun ScreenView.focusedOrOnly(): PaneId? = focused ?: panes.singleOrNull()?.id
     }
 }

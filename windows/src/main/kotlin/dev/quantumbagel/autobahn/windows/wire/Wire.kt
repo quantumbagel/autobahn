@@ -6,12 +6,7 @@ package dev.quantumbagel.autobahn.windows.wire
  * one APK; [PROTOCOL] and the APK path in the hello tell an app apart from a companion left over from an older one.
  */
 object Wire {
-    /**
-     * Bumped whenever the AIDL interfaces or a key below change meaning. 6 has both what two development builds each
-     * called 5: keys into an app, and places and routes for a map app. 7: apps in the car's windows behind the phone's lock.
-     * 8: every connected car is told, with what the person lets it do, and answered by its number; the accessibility service is
-     * connected again after an update. 9: an app can be handed words to search for.
-     */
+    /** Bumped whenever the AIDL interfaces or a key below change meaning. */
     const val PROTOCOL = 9
 
     /** Shown to the owner ("companion 1.0.0"). */
@@ -100,13 +95,13 @@ object Wire {
     const val EV_FIRST_TOUCH = 10
 
     /**
-     * A touch gesture the companion declined or abandoned (protocol 3): [KEY_INPUT], [KEY_DECLINE] (a `DeclineReason`
+     * A touch gesture the companion declined or abandoned: [KEY_INPUT], [KEY_DECLINE] (a `DeclineReason`
      * name: `SETTLING`, `NO_TARGET`, `BACKLOG`, `DENIED_SURFACE`) and [KEY_MESSAGE]. Once per gesture.
      */
     const val EV_INPUT_DECLINED = 11
 
     /**
-     * The answer to `explainPicture` (protocol 4): [KEY_PROTECTED], and [KEY_PACKAGE] of the app on top. "Cannot tell" is
+     * The answer to `explainPicture`: [KEY_PROTECTED], and [KEY_PACKAGE] of the app on top. "Cannot tell" is
      * sent as not protected.
      */
     const val EV_PICTURE = 12
@@ -150,7 +145,7 @@ object Wire {
     const val KEY_INPUT_REASON = "inputReason"
 
     /**
-     * In EV_TOP (with inputReady false), EV_RESIZED, EV_RESUMED and EV_TASK_MOVED (protocol 3): the display's size
+     * In EV_TOP (with inputReady false), EV_RESIZED, EV_RESUMED and EV_TASK_MOVED: the display's size
      * changed and the app's window is settling on it; touches are declined until an EV_TOP says ready.
      */
     const val KEY_SETTLING = "settling"
@@ -159,7 +154,7 @@ object Wire {
     const val KEY_DECLINE = "decline"
 
     /**
-     * In liveCounts (protocol 3): a Bundle per pane id (key: the id as text) with [KEY_FORWARDED], [KEY_DELIVERED],
+     * In liveCounts: a Bundle per pane id (key: the id as text) with [KEY_FORWARDED], [KEY_DELIVERED],
      * [KEY_ABANDONED], [KEY_IN_FLIGHT] and one `declined.<REASON>` int per reason.
      */
     const val KEY_INPUT_COUNTS = "inputCounts"
@@ -205,7 +200,7 @@ object Wire {
     }
 }
 
-/** What the person lets the connected car do while the phone is locked. Names travel in `carConnected` (protocol 8). */
+/** What the person lets the connected car do while the phone is locked. Names travel in `carConnected`. */
 enum class CarMay {
     /** Its apps stop with the lock. */
     STOP_WITH_THE_LOCK,
@@ -215,7 +210,7 @@ enum class CarMay {
     GO_ON,
 }
 
-/** Whether the apps in the car's windows go on while the phone is locked. Names travel in `onWhileLocked` (protocol 7). */
+/** Whether the apps in the car's windows go on while the phone is locked. Names travel in `onWhileLocked`. */
 enum class WhileLocked {
     /** They are not to, or no car is connected. */
     OFF,
@@ -231,7 +226,7 @@ enum class WhileLocked {
     UNLOCK_FIRST,
 }
 
-/** What else than its lock keeps the phone closed, whatever the car may do. Names travel in `onWhileLocked` (protocol 8). */
+/** What else than its lock keeps the phone closed, whatever the car may do. Names travel in `onWhileLocked`. */
 enum class LockBar {
     NONE,
 

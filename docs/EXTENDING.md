@@ -69,7 +69,7 @@ scale). The rest is in `:app`'s `theme/ThemeResolver.kt`:
   `ThemeResolver` darkens or lightens it until it's readable in every appearance.
 - **A new appearance (a new palette):** add a `Palette` and an `Appearance`, handle them in `ThemeResolver.appearance` and
   `palette`, and offer it on the settings page. You also need a `ThemeMode` in `:core`'s `ScreenDocument.kt` with a stable
-  `@SerialName`. That changes the stored document, so work out the migration first.
+  `@SerialName`. That changes the stored document.
   Check the palette's text contrast yourself (4.5:1).
 
 Palettes could become registry entries like signals, but that hasn't been built.

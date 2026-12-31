@@ -16,18 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -38,72 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * The assistant UI reads only `MaterialTheme.colorScheme` and typography, so inside the app's `AutobahnTheme` it
- * follows the app's day, night or high-contrast palette and accent exactly. For a host without that theme,
- * [AssistantTheme] supplies the same token values.
- */
-enum class AssistantAppearance { DAY, NIGHT, HIGH_CONTRAST }
+// The assistant UI reads only `MaterialTheme.colorScheme` and typography, so it follows the app's palette and accent.
 
-object AssistantSchemes {
-    /** For a host that gives no accent: it can be read as text on every ground of [of] (4.5:1). */
-    fun accent(appearance: AssistantAppearance): Color =
-        if (appearance == AssistantAppearance.DAY) Color(0xFF2A5FD2) else Color(0xFF6C9BFF)
-
-    fun onAccent(appearance: AssistantAppearance): Color =
-        if (appearance == AssistantAppearance.DAY) Color.White else Color.Black
-
-    // Outline is the edge of a text field, so it is seen on every ground (3:1); nothing here draws hairlines in it.
-    fun of(appearance: AssistantAppearance, accent: Color, onAccent: Color): ColorScheme = when (appearance) {
-        AssistantAppearance.DAY -> lightColorScheme(
-            primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent,
-            background = Color(0xFFF2F3F5), onBackground = Color(0xFF111418),
-            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111418),
-            surfaceVariant = Color(0xFFE6E8EC), onSurfaceVariant = Color(0xFF4A5260),
-            outline = Color(0xFF747981), error = Color(0xFF9A4A00),
-        )
-
-        AssistantAppearance.NIGHT -> darkColorScheme(
-            primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent,
-            background = Color(0xFF0A0C0F), onBackground = Color(0xFFE8EAED),
-            surface = Color(0xFF171A1F), onSurface = Color(0xFFE8EAED),
-            surfaceVariant = Color(0xFF242830), onSurfaceVariant = Color(0xFFA9B0BB),
-            outline = Color(0xFF757C86), error = Color(0xFFFFB86B),
-        )
-
-        AssistantAppearance.HIGH_CONTRAST -> darkColorScheme(
-            primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent,
-            background = Color(0xFF000000), onBackground = Color(0xFFFFFFFF),
-            surface = Color(0xFF000000), onSurface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFF1C1C1C), onSurfaceVariant = Color(0xFFE6E6E6),
-            outline = Color(0xFFFFFFFF), error = Color(0xFFFFD54F),
-        )
-    }
-}
-
-@Composable
-fun AssistantTheme(
-    appearance: AssistantAppearance,
-    accent: Color = AssistantSchemes.accent(appearance),
-    onAccent: Color = AssistantSchemes.onAccent(appearance),
-    content: @Composable () -> Unit,
-) {
-    MaterialTheme(
-        colorScheme = AssistantSchemes.of(appearance, accent, onAccent),
-        // The app's three corner sizes (docs/DESIGN.md): 14 dp rows and buttons, 20 dp sheets.
-        shapes = Shapes(
-            small = RoundedCornerShape(CONTROL_CORNER),
-            medium = RoundedCornerShape(CONTROL_CORNER),
-            large = RoundedCornerShape(SHEET_CORNER),
-            extraLarge = RoundedCornerShape(SHEET_CORNER),
-        ),
-        content = content,
-    )
-}
-
-/** The numbers of docs/DESIGN.md, which this module cannot read from `:app`. */
+/** The number of docs/DESIGN.md, which this module cannot read from `:app`. */
 internal val CONTROL_CORNER = 14.dp
-internal val SHEET_CORNER = 20.dp
 
 /** With large text a name takes a second line instead of being cut off, as on the app's own pages. */
 @Composable

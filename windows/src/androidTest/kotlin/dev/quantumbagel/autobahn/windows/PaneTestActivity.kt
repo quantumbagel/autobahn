@@ -19,7 +19,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import dev.quantumbagel.autobahn.windows.ui.AppWindowsChip
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -96,7 +95,6 @@ class PaneTestActivity : ComponentActivity() {
             val host = WindowHost.get(this)
             val mode by host.mode.collectAsState()
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)) {
-                AppWindowsChip(mode, onClick = {})
                 TurnOnAppWindowsPage(host.guide, mode, onTurnOff = { host.stopCompanion() })
             }
             return

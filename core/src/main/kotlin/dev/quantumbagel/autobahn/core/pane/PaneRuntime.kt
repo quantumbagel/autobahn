@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.core.pane
 
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.ComponentRef
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -16,11 +15,10 @@ import dev.quantumbagel.autobahn.core.screen.Presentation
  * - [VISIBLE]: a real frame was observed, but the content's identity is not yet verified.
  * - [INTERACTIVE]: a frame was observed **and** the intended content was verified; only now may input be directed to
  *   the pane or success be reported.
- * - [SUSPENDED]: released to save memory; a new request (new generation) brings it back.
  * - [FAILED]: the attempt failed, the wrong content appeared, or the app kept leaving; Retry is a new request.
  * - [CLOSED]: the pane left the screen.
  */
-enum class PaneState { REQUESTED, ATTACHED, VISIBLE, INTERACTIVE, SUSPENDED, FAILED, CLOSED }
+enum class PaneState { REQUESTED, ATTACHED, VISIBLE, INTERACTIVE, FAILED, CLOSED }
 
 /** One attach attempt. Every host callback carries the generation it belongs to. */
 @JvmInline
@@ -32,8 +30,6 @@ value class Generation(val value: Long)
  */
 sealed interface ContentIdentity {
     data class OwnTile(val tileId: String) : ContentIdentity
-
-    data class Widget(val provider: ComponentRef) : ContentIdentity
 
     /** The app itself, running in the pane or in Android's split screen. */
     data class RunningApp(val packageName: String) : ContentIdentity
@@ -48,7 +44,6 @@ sealed interface ContentIdentity {
         /** The identity a host must observe for [content]. */
         fun expectedFor(content: PaneContent): ContentIdentity = when (content) {
             is PaneContent.Tile -> OwnTile(content.tileId)
-            is PaneContent.Widget -> Widget(content.provider)
             is PaneContent.App -> when (content.mode) {
                 HostingMode.EMBEDDED, HostingMode.SYSTEM_SPLIT -> RunningApp(content.packageName)
                 HostingMode.MIRROR -> Mirror(content.packageName)
@@ -64,7 +59,7 @@ sealed interface ContentIdentity {
 sealed interface CallbackResult {
     data class Applied(val state: PaneState) : CallbackResult
 
-    /** From a replaced, suspended, failed or closed generation, or for an unknown pane: dropped and counted. */
+    /** From a replaced, failed or closed generation, or for an unknown pane: dropped and counted. */
     data class Ignored(val why: String) : CallbackResult
 }
 
@@ -101,7 +96,7 @@ data class PaneStatus(
 
 /**
  * Runtime state of every pane, keyed by [PaneId]: generations, the frame-and-identity gate on input, keyboard focus
- * (at most one pane), full screen, and memory-pressure suspension. Not thread-safe: call it from one thread (the
+ * (at most one pane). Not thread-safe: call it from one thread (the
  * renderer's), as hosts post their callbacks there.
  *
  * The rules it keeps: input and success only after a real frame on the
@@ -121,7 +116,6 @@ class PaneRuntime(
         var frameSeen: Boolean = false,
         var identityVerified: Boolean = false,
         var reason: String? = null,
-        var lastInteractiveAt: Long = Long.MIN_VALUE,
         val leaves: MutableList<Long> = mutableListOf(),
     )
 
@@ -133,9 +127,6 @@ class PaneRuntime(
         private set
 
     var focused: PaneId? = null
-        private set
-
-    var fullscreen: PaneId? = null
         private set
 
     fun status(pane: PaneId): PaneStatus? = panes[pane]?.let {
@@ -211,7 +202,6 @@ class PaneRuntime(
         val r = panes[pane] ?: return
         r.state = PaneState.CLOSED
         if (focused == pane) focused = null
-        if (fullscreen == pane) fullscreen = null
     }
 
     /** Input may go to [pane] only while it is interactive in its current generation. */
@@ -225,61 +215,15 @@ class PaneRuntime(
         }
     }
 
-    /** Records input delivered under [permit]; false if the permit's generation is no longer current. */
-    fun inputDelivered(permit: InputPermit.Granted): Boolean {
-        val r = panes[permit.pane]
-        if (r == null || r.generation != permit.generation || r.state != PaneState.INTERACTIVE) {
-            ignoredCallbacks++
-            return false
-        }
-        r.lastInteractiveAt = clock.nowMillis()
-        return true
-    }
-
     /** Moves keyboard focus to [pane]; only an interactive pane can hold it. */
     fun focus(pane: PaneId): Boolean {
         if (panes[pane]?.state != PaneState.INTERACTIVE) return false
         focused = pane
-        panes.getValue(pane).lastInteractiveAt = clock.nowMillis()
         return true
     }
 
     fun clearFocus() {
         focused = null
-    }
-
-    /** Shows [pane] alone; it also takes focus when it can. */
-    fun enterFullscreen(pane: PaneId): Boolean {
-        val r = panes[pane] ?: return false
-        if (r.state == PaneState.CLOSED) return false
-        fullscreen = pane
-        if (r.state == PaneState.INTERACTIVE) focus(pane)
-        return true
-    }
-
-    /** Back to the arrangement; focus stays where it was. */
-    fun exitFullscreen() {
-        fullscreen = null
-    }
-
-    /**
-     * Suspends up to [count] live panes to free memory and returns them, in order: panes hidden behind a full-screen
-     * pane first, then the least recently interactive. The focused pane and the full-screen pane are never suspended.
-     */
-    fun onMemoryPressure(count: Int): List<PaneId> {
-        val candidates = panes.entries
-            .filter { (id, r) -> r.state in LIVE && id != focused && id != fullscreen }
-            .sortedWith(
-                compareBy<Map.Entry<PaneId, Record>> { (id, _) -> if (fullscreen != null && id != fullscreen) 0 else 1 }
-                    .thenBy { it.value.lastInteractiveAt }
-                    .thenBy { it.key.value },
-            )
-            .take(maxOf(0, count))
-        candidates.forEach { (_, r) ->
-            r.state = PaneState.SUSPENDED
-            r.reason = "Suspended to free memory."
-        }
-        return candidates.map { it.key }
     }
 
     /** What became of [pane] so far: appeared, failed, or null while still pending. */
@@ -309,14 +253,12 @@ class PaneRuntime(
     }
 
     private fun advance(r: Record) {
-        val wasInteractive = r.state == PaneState.INTERACTIVE
         r.state = when {
             r.frameSeen && r.identityVerified -> PaneState.INTERACTIVE
             r.frameSeen -> PaneState.VISIBLE
             r.attached -> PaneState.ATTACHED
             else -> PaneState.REQUESTED
         }
-        if (r.state == PaneState.INTERACTIVE && !wasInteractive) r.lastInteractiveAt = clock.nowMillis()
     }
 
     private fun fail(pane: PaneId, r: Record, reason: String) {
@@ -327,7 +269,6 @@ class PaneRuntime(
 
     private fun describe(identity: ContentIdentity): String = when (identity) {
         is ContentIdentity.OwnTile -> "the ${identity.tileId} tile"
-        is ContentIdentity.Widget -> "a widget from ${identity.provider.packageName}"
         is ContentIdentity.RunningApp -> identity.packageName
         is ContentIdentity.Mirror -> "a mirror of ${identity.packageName}"
         is ContentIdentity.Shortcut -> "a shortcut to ${identity.packageName}"
@@ -337,6 +278,6 @@ class PaneRuntime(
     private companion object {
         val LIVE: Set<PaneState> =
             setOf(PaneState.REQUESTED, PaneState.ATTACHED, PaneState.VISIBLE, PaneState.INTERACTIVE)
-        val RETIRED: Set<PaneState> = setOf(PaneState.SUSPENDED, PaneState.FAILED, PaneState.CLOSED)
+        val RETIRED: Set<PaneState> = setOf(PaneState.FAILED, PaneState.CLOSED)
     }
 }

@@ -55,7 +55,7 @@ Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is a
 `CarWhileLocked` follows the connected car. It knows it by a `CarMark`, looks up the person's answer in `CarsWhileLocked` (in `carlink/`) and says whether
 the car may be used now: `CarNow.open`. Every session over a cable is a new stay (`CarStay`), and so is another car over wireless. Until it is
 open the car display shows only `CarLocked`. `CarDashboard` isn't composed then, so no car display exists for the rest of the app: no
-Talk, no messages, no sound. The one answer there was for all cars before is tied to a car only while the phone is unlocked.
+Talk, no messages, no sound.
 
 It tells `:windows`' companion of every car and goes by its word. A trusted car shows nothing until the companion has answered, for 3 s at most. Its apps stop with the lock as in every other car: that they may go on is built (`apps` of `CarWhileLocked`) but [not offered](../DECISIONS.md#4-locked-phones). What Android wants beyond a lock
 closes every car, and is remembered until the phone is unlocked (`barred`), whatever becomes of the companion or the cable. A car that is open stays open when the companion starts
@@ -95,8 +95,8 @@ One renderer, `DeskSurface`, draws the phone, the car display and every picture 
   for equal, so the old one, with the document it saw, would stay.
 
 - **Every window is an app.** `OwnTile` is for the few Autobahn draws itself: the notice of a safe start, and three in debug builds
-  (`TestTiles`) that the device tests press. Nothing offers them. A widget in a layout from an earlier version is dropped when the
-  layout is [read](../core/README.md#storage), in a backup or a shared layout too.
+  (`TestTiles`) that the device tests press. Nothing offers them, and a
+  backup or shared layout with one isn't imported.
 
 ## What the edge says (`ui/DeskHost.kt`)
 

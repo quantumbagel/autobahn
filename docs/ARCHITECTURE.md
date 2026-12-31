@@ -82,16 +82,16 @@ Touch, voice, automations and imports all change a screen the same way: they sub
 
 1. **Request**: plan the operation on the live document. This fails for an unknown pane or when there's nothing to undo.
    If the base revision is stale, the failure is reported as a revision problem.
-2. **Capability**: every pane or rail shortcut the edit adds must be supported and registered. App panes are accepted only
+2. **Capability**: every pane the edit adds must be supported and registered. App panes are accepted only
    while App windows is available. A layout brought back whole (a switch, Undo, a backup) keeps the window of an app that
    can't run here, and the window says why.
 3. **Driving**: ask a `DrivingCheck` about this kind of edit. `:app`'s always allows it (see
    [below](#what-the-driving-decision-is-used-for)).
 4. **Fit**: the result must fit the display the layout is for, unless it already didn't.
 5. **Revision**: the request's base revision must equal the live revision. Edits are never merged.
-6. **Execution**: one store transaction, or only the live screen for a temporary change.
+6. **Execution**: one store transaction.
 7. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
-   `PaneFailed` with Retry and Restore. A completed request id never executes twice.
+   `PaneFailed`. A completed request id never executes twice.
 
 Save, Undo (20 steps), Reset, named screens and delete (which needs confirmation) use the same path. The editor publishes
 the live and saved screens as flows, once per accepted edit, and both the phone and the car follow them.

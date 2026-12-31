@@ -230,12 +230,6 @@ class AssistantSession(
     val pendingConfirmations: Int get() = gate.pendingConfirmations
 
     /**
-     * Called with each piece of reply text as it arrives (for the on-screen reply). One slot, as it always was: assigning
-     * replaces the previous one. For several listeners use [addReplyTextListener]; this one is called first.
-     */
-    var onReplyText: (String) -> Unit = {}
-
-    /**
      * Called with every finished turn, including voice turns started by the microphone. One slot, as it always was; for
      * several listeners use [addTurnListener]; this one is called first.
      */
@@ -254,7 +248,7 @@ class AssistantSession(
     /** Hears each tool call as it finishes, during the turn (for the UI to show work in progress, such as an app run). */
     fun addToolListener(listener: (ToolExecution) -> Unit): Subscription = toolListeners.add(listener)
 
-    /** Another listener for reply text pieces (see [onReplyText]); close the returned [Subscription] to remove it. */
+    /** Hears each piece of reply text as it arrives (for the on-screen reply); close the returned [Subscription] to remove it. */
     fun addReplyTextListener(listener: (String) -> Unit): Subscription = replyTextListeners.add(listener)
 
     /** Another listener for finished turns (see [onTurn]); close the returned [Subscription] to remove it. */
@@ -268,10 +262,7 @@ class AssistantSession(
      */
     fun addTranscriptListener(listener: (String) -> Unit): Subscription = transcriptListeners.add(listener)
 
-    private fun replyText(text: String) {
-        onReplyText(text)
-        replyTextListeners.emit(text)
-    }
+    private fun replyText(text: String) = replyTextListeners.emit(text)
 
     /** What the person said in this conversation, the newest first, and when the last of it was dealt with. */
     private val said = ArrayDeque<String>()
@@ -1264,7 +1255,7 @@ class AssistantSession(
         dropEarly("not_needed")
         journal.note(Noted.TAKEN, task.turnId) { mapOf("by" to "known_way", "app" to known.way.app, "steps" to known.way.steps) }
         task.operatedApp = true
-        val shown = checkNotNull(dashboard).view().shownPanes.any { (it.content as? PaneContent.App)?.packageName == known.way.app }
+        val shown = checkNotNull(dashboard).view().panes.any { (it.content as? PaneContent.App)?.packageName == known.way.app }
         val place = (WINDOW_PLACE to obj("app" to known.label)).takeIf { !shown }
         for ((tool, args) in listOfNotNull(place, APP_ACTION to obj("app" to known.label, "steps" to known.steps, "then" to known.then))) {
             val call = task.errand.withIds(task.executions.size, listOf(ToolCallRequest("", tool, args.toString()))).single()

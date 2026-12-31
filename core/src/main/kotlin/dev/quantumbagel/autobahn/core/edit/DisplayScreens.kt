@@ -15,13 +15,13 @@ import dev.quantumbagel.autobahn.core.store.SharedNamesStore
 import java.io.IOException
 
 /**
- * A current layout for the phone and one for each car, each with its own editor, unsaved changes and Undo.
+ * A current layout for the phone and one for each car, each with its own editor and Undo.
  *
  * | Kept per display                                    | The same on all of them |
  * | --------------------------------------------------- | ----------------------- |
  * | the layout on screen, which saved one it came from, | the saved layouts       |
- * | the rail with its pins, full screen, unsaved        | the theme, except day   |
- * | changes, history and Undo                           | or night, see [open]    |
+ * | the rail, full screen, history and Undo             | the theme, except day   |
+ * |                                                     | or night, see [open]    |
  *
  * The shared things live in the phone's store. An edit made on a car that changes the theme is therefore carried out by
  * the [phone]'s editor, and the car's Undo right after it takes back that edit and not an older one of the car's layout. A
@@ -89,18 +89,15 @@ class DisplayScreens(
         if (car == null) phone.undoAvailable else cars[car]?.undoAvailable == true || undoesLook(car)
 
     private fun undoesLook(car: String): Boolean =
-        cars[car]?.hasUnsavedChanges == false && lookChanges[car] == phone.live.revision && phone.undoAvailable
+        car in cars && lookChanges[car] == phone.live.revision && phone.undoAvailable
 
-    /** [car] disconnected: what it showed is saved for the next time, and its unsaved changes with it. */
+    /** [car] disconnected. What it showed is there the next time. */
     fun close(car: String) {
         val editor = cars.remove(car) ?: return
         editor.committed = null
         reports.remove(car)
         lookChanges.remove(car)
         modes.remove(car)
-        if (editor.hasUnsavedChanges) {
-            editor.submit(EditRequest("close-$car-${editor.live.revision}", EditSource.SYSTEM, editor.live.revision, EditOp.Save))
-        }
     }
 
     /** The car is gone for good, with its layout. */
@@ -133,7 +130,7 @@ class DisplayScreens(
         return result
     }
 
-    /** An accent or a wallpaper picked while [car]'s look is shown leaves day or night out of it: that one is the car's. */
+    /** An accent picked while [car]'s look is shown leaves day or night out of it: that one is the car's. */
     private fun withoutOwnMode(car: String?, op: EditOp): EditOp {
         if (car == null || op !is EditOp.SetTheme || car !in modes) return op
         val shown = look(car)

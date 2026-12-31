@@ -5,9 +5,9 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.tile.TestTiles
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -70,31 +70,31 @@ class TwoDisplaysHomeTest {
     @Test
     fun connectingAndDisconnectingLeavesThePhoneAsItWas() = runTest {
         val f = home()
-        f.send(EditIntent.SaveAs("Work"), EditIntent.Pin(maps.packageName, "Maps"))
+        f.send(EditIntent.SaveAs("Work"), EditIntent.SetDock(DockPosition.END))
         runCurrent()
         val phone = f.state
 
         f.connectCar()
         runCurrent()
-        assertEquals("a new car starts with the phone's layout and pins", phone.document!!.layout, f.onCar.document!!.layout)
+        assertEquals("a new car starts with the phone's layout and edge", phone.document!!.layout, f.onCar.document!!.layout)
         assertEquals(phone.document.rail, f.onCar.document!!.rail)
         f.sendOnCar(
-            EditIntent.ChooseContent(p1, PaneContent.Tile("vehicle")), EditIntent.Pin(music.packageName, "Music"),
+            EditIntent.ChooseContent(p1, PaneContent.Tile("vehicle")), EditIntent.SetDock(DockPosition.TOP),
             EditIntent.SaveAs("Drive"),
         )
         runCurrent()
         val car = f.onCar.document!!
-        assertEquals(2, car.rail.shortcuts.size)
+        assertEquals(DockPosition.TOP, car.rail.dock)
         f.disconnectCar()
         runCurrent()
         assertEquals(phone.document, f.state.document)
         assertEquals("saved layouts are for both", listOf("Work", "Drive"), f.state.namedScreens)
         assertNull(f.onCar.document)
 
-        // Its Undo is its own too: the phone's goes back before the pin, not to anything the car did.
+        // Its Undo is its own too: the phone's goes back before the new edge, not to anything the car did.
         f.send(EditIntent.Undo)
         runCurrent()
-        assertTrue(f.state.document!!.rail.shortcuts.isEmpty())
+        assertTrue(f.state.document!!.rail.autoDock)
 
         f.connectCar()
         runCurrent()
@@ -144,16 +144,14 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun aTabletsManyWindowsAndPinsStayOnTheTablet() = runTest {
+    fun aTabletsManyWindowsStayOnTheTablet() = runTest {
         val f = home()
         while (f.state.document!!.layout.panes.size < 7) {
             f.send(EditIntent.AddWindow, ShellIntent.CloseSheet)
             runCurrent()
         }
-        f.send(EditIntent.MinimizePane(p1), EditIntent.MinimizePane(p2))
         f.send(EditIntent.SaveAs("Desk"))
         runCurrent()
-        assertEquals(listOf(p2, p1), f.state.document!!.layout.minimizedPanes)
         val desk = f.state.document!!
         f.connectCar()
         f.sendOnCar(EditIntent.SwitchTo("Desk"))
@@ -245,9 +243,9 @@ class TwoDisplaysHomeTest {
         assertEquals(NoticeKind.PANE_FAILED, notice.kind)
         assertEquals("Music", notice.subject)
         assertNull(f.state.notice)
-        f.sendOnCar(AppPaneIntent.Retry(notice.recovery!!.requestId, p1))
+        f.sendOnCar(SurfaceIntent.AppPaneButton(p1, AppPaneAction.RETRY))
         runCurrent()
-        assertTrue(f.controller.carEditor!!.outcome(notice.recovery.requestId) is EditOutcome.Pending)
+        assertTrue(f.controller.carEditor!!.outcome(notice.recovery!!.requestId) is EditOutcome.Pending)
         f.shown(f.onCar.appPanes.getValue(p1))
         runCurrent()
         assertTrue(f.controller.carEditor!!.outcome(notice.recovery.requestId) is EditOutcome.AllAppeared)
@@ -330,9 +328,7 @@ class TwoDisplaysHomeTest {
 
         // One that fails as it is put away is gone all the same.
         f.connectCar(key = "a")
-        f.sendOnCar(EditIntent.Resize(DividerRef(emptyList(), 0), 40.0))
         runCurrent()
-        assertTrue(f.controller.carEditor!!.hasUnsavedChanges)
         f.disconnectCar()
         runCurrent()
         assertNull(f.controller.carEditor)

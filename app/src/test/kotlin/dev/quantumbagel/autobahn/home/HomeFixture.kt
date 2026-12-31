@@ -24,7 +24,6 @@ object FakeMessages : CapabilityMessages {
     override fun notInstalled(label: String) = "$label is not installed"
     override fun appPanesLater(label: String) = "$label in a pane arrives later"
     override fun needsAppWindows(label: String) = "$label needs App windows"
-    override fun widgetsLater() = "widgets arrive later"
 }
 
 /**

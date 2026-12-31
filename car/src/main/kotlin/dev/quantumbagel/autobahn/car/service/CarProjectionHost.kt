@@ -224,9 +224,6 @@ class CarProjectionHost(
     /** Fires for every message heard from the head unit; see [LinkSignals.heard]. */
     val liveness: SharedFlow<Long> get() = signals.heard
 
-    /** Fires only for car data the head unit sends on its own; see [LinkSignals.carDataHeard]. */
-    val carDataLiveness: SharedFlow<Long> get() = signals.carDataHeard
-
     /** Per-sensor started / unavailable events; see [LinkSignals.sensorChannel]. */
     val sensorChannelEvents: SharedFlow<SensorChannelEvent> get() = signals.sensorChannel
 

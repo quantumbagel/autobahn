@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -35,13 +34,9 @@ class InMemoryCarScreenStores(private val clock: Clock) : CarScreenStores {
 
 /**
  * One [FileScreenStore] per car, each in a directory of its own under [directory]`/`[DIRECTORY], beside the phone's
- * `screens.json`. That file does not change: a build that knows nothing of this reads the phone's screen and the saved
- * layouts exactly as before and leaves these directories alone, so nothing is lost going back or coming forward again.
- * A damaged car file is recovered by its own store and touches neither the phone's screen nor another car's.
+ * `screens.json`. A damaged car file is recovered by its own store and touches neither the phone's screen nor another car's.
  */
-class FileCarScreenStores(
-    directory: Path, private val clock: Clock, private val tiles: TileRegistry = TileRegistry.EMPTY,
-) : CarScreenStores {
+class FileCarScreenStores(directory: Path, private val clock: Clock) : CarScreenStores {
     private val root: Path = directory.resolve(DIRECTORY)
 
     override fun cars(): Set<String> {
@@ -60,7 +55,7 @@ class FileCarScreenStores(
         val home = home(car)
         Files.createDirectories(home)
         if (!Files.exists(home.resolve(KEY))) Files.write(home.resolve(KEY), car.toByteArray(Charsets.UTF_8))
-        return FileScreenStore.open(home, clock, tiles, first)
+        return FileScreenStore.open(home, clock, first)
     }
 
     override fun forget(car: String) {

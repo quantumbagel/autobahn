@@ -405,8 +405,7 @@ class WindowHost private constructor(private val appContext: Context) {
     }
 
     /**
-     * A companion from before `onCompanionReady` existed does not send it, and a ready that was lost must not leave the
-     * mode in Connecting: [info] is retried until the companion answers it (it answers only once its side is done).
+     * A ready that was lost must not leave the mode in Connecting: [info] is retried until the companion answers it (it answers only once its side is done).
      */
     private fun awaitReady(c: IWindowsCompanion, on: ModeState.On) {
         val deadline = android.os.SystemClock.uptimeMillis() + READY_TIMEOUT_MS

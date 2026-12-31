@@ -28,7 +28,6 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Editing, saving and restoring layouts | Yes | [Yes][e24] | | | |
 | Backup and import | Yes | [Yes][e24] | | | |
 | Keeping a layout and its automations after a restart | Yes | | | | |
-| Opening layouts with widgets from an earlier version | Yes | Headfake API 37 and simulated wide car. Local stills only. | | | |
 | Opening, resizing and pairing app windows | | [Clock, our test app][ewin] | [Amazon Music, Moonfin, Google Maps][twin] | | |
 | Lines: drag, throw, catch, press for sizes | Frame-clock test | Clock, Files, Messaging, Calendar and our stand-ins, headfake API 37, tablet, wide and compact, 1×. Local recordings only. | Calculator and Amazon Music, local recordings only | | |
 | Sets: new, last, along the edge, reorder, drag an app in | Yes, without the drawing | As above, also phone and simulated car. Local recordings only. | | | |
@@ -117,8 +116,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   with stand-ins. Nobody has heard them, and [Talk's page](DEVICE_CHECKS.md#speech-and-sound) with the words so far hasn't been looked at. The car
   recognizer's check was repeated on the tablet after it was asked for words so far: every word right, as fast as before. In a simulated car there, the sound of work
   cut the longest silence before an answer from up to 19 s to 3.7 s at most ([record][tvoice]).
-- **Voice services that are gone.** The [tablet results][tai] about Gemini Live and duplex Talk are about code that was removed on 2026-12-30. That their settings and
-  keys go away has only been tested on the JVM with stand-ins, not with a real Keystore.
+- **Voice services that are gone.** The [tablet results][tai] about Gemini Live and duplex Talk are about code that was removed on 2026-12-30.
 - **Accessibility service.** Android reported it as crashed during the tablet run, so the test supplied its own connection.
   It worked on the emulator, with some timeouts. An update of Autobahn left it on but not connected in five of eight installs on the tablet. With App windows on, Autobahn reconnected it by itself in four of the last five installs, all that needed it, about 10 s after the install; Android's list and the permissions stayed the same (2026-12-30). With App windows off it only says so, which was tested on the JVM.
 - **Latest full emulator run** (2026-12-24): 54 of 55 app tests, 26 of 31 car tests and 49 of 52 App windows tests passed.

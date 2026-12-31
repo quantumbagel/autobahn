@@ -94,11 +94,7 @@ class CarsWhileLocked(
     }
 
     /** [rules] newest first. */
-    data class Known(
-        val rules: List<CarRule> = emptyList(),
-        /** Cars from before they were told apart, by [CarMark.key], with the one answer there was for all of them. */
-        val earlier: Map<String, Boolean> = emptyMap(),
-    )
+    data class Known(val rules: List<CarRule> = emptyList())
 
     private val known = MutableStateFlow<Known?>(null)
 
@@ -118,10 +114,7 @@ class CarsWhileLocked(
             failed(e)
             emptyMap()
         }
-        known.value = Known(
-            rules = all.mapNotNull { (entry, text) -> if (entry.startsWith(EARLIER)) null else decode(entry, text) }.sortedByDescending { it.lastUsedAt },
-            earlier = all.filterKeys { it.startsWith(EARLIER) }.mapNotNull { (k, v) -> v.toBooleanStrictOrNull()?.let { k.removePrefix(EARLIER) to it } }.toMap(),
-        )
+        known.value = Known(all.mapNotNull { (entry, text) -> decode(entry, text) }.sortedByDescending { it.lastUsedAt })
     }
 
     /** The answers that can be about [mark]'s car. Over a cable nothing shows which of two cars that are alike but for their pairing it is. */
@@ -136,11 +129,11 @@ class CarsWhileLocked(
 
     /** What [mark]'s car may do now. Null while nothing is loaded. */
     fun leaveFor(mark: CarMark): Leave? {
-        val all = known.value ?: return null
+        if (known.value == null) return null
         val rule = ruleFor(mark)
         return when {
             mark.id == null -> Leave.NO
-            rule == null -> if (all.earlier[mark.key] == true) Leave.EACH_TIME else if (all.earlier[mark.key] == false) Leave.NO else Leave.ASK
+            rule == null -> Leave.ASK
             !rule.allowed -> Leave.NO
             // The other half of what a wireless car is known by isn't remembered yet: see [phoneOpened].
             rule.eachTime || !mark.certified || (mark.paired != null && rule.paired == null) -> Leave.EACH_TIME
@@ -155,26 +148,20 @@ class CarsWhileLocked(
     }
 
     /**
-     * [mark]'s car is connected and the phone is unlocked. Only then is the answer that was given for all cars tied to this
-     * car, and a car known from the cable also known by its Bluetooth pairing. Behind the lock, anything could be connected.
+     * [mark]'s car is connected and the phone is unlocked. Only then is a car known from the cable also known by its Bluetooth
+     * pairing. Behind the lock, anything could be connected.
      */
     @Synchronized
     fun phoneOpened(mark: CarMark) {
-        val all = known.value ?: return
-        val id = mark.id ?: return
-        val rule = ruleFor(mark)
-        val before = all.earlier[mark.key]
-        when {
-            rule != null -> put(rule.copy(paired = rule.paired ?: mark.paired, key = mark.key, name = mark.name), was = rule)
-            before != null -> put(CarRule(id, before, eachTime = before, mark.paired, mark.key, mark.name), done = EARLIER + mark.key)
-        }
+        val rule = ruleFor(mark) ?: return
+        put(rule.copy(paired = rule.paired ?: mark.paired, key = mark.key, name = mark.name), was = rule)
     }
 
     /** The person's answer for [mark]'s car, which is connected. */
     @Synchronized
     fun answer(mark: CarMark, allowed: Boolean) {
         load()
-        put(CarRule(mark.id ?: return, allowed, false, mark.paired, mark.key, mark.name), done = EARLIER + mark.key)
+        put(CarRule(mark.id ?: return, allowed, false, mark.paired, mark.key, mark.name))
     }
 
     /** A switch of a car that is on the list. */
@@ -183,33 +170,24 @@ class CarsWhileLocked(
         if (known.value?.rules?.any { it.entry == rule.entry } == true) put(rule, at = rule.lastUsedAt)
     }
 
-    /** The one switch there was before, [allowed], now belongs to each of the cars it was used with ([keys]). */
-    @Synchronized
-    fun carryOver(allowed: Boolean, keys: Set<String>) {
-        load()
-        val cars = keys.associateWith { allowed }
-        write(cars.mapKeys { EARLIER + it.key }.mapValues { it.value.toString() }) { it.copy(earlier = it.earlier + cars) }
-    }
-
-    private fun put(rule: CarRule, done: String? = null, was: CarRule? = null, at: Long = now()) {
+    private fun put(rule: CarRule, was: CarRule? = null, at: Long = now()) {
         val new = rule.copy(lastUsedAt = at)
         val rules = (known.value!!.rules.filter { it.entry != rule.entry && it.entry != was?.entry } + new).sortedByDescending { it.lastUsedAt }
         val changes = HashMap<String, String?>()
         if (was != null) changes[was.entry] = null
         changes[new.entry] = encode(new)
         rules.drop(LIMIT).forEach { changes[it.entry] = null }
-        if (done != null) changes[done] = null
-        write(changes) { before -> Known(rules.take(LIMIT), before.earlier.filterKeys { EARLIER + it != done }) }
+        write(changes, Known(rules.take(LIMIT)))
     }
 
     /** What can't be stored holds until Autobahn ends. */
-    private fun write(changes: Map<String, String?>, then: (Known) -> Known) {
+    private fun write(changes: Map<String, String?>, then: Known) {
         try {
             store.write(changes)
         } catch (e: Exception) {
             failed(e)
         }
-        known.value = then(known.value!!)
+        known.value = then
     }
 
     private fun encode(r: CarRule) =
@@ -243,7 +221,6 @@ class CarsWhileLocked(
     companion object {
         const val FILE = "autobahn-cars-while-locked"
         const val LIMIT = 24
-        private const val EARLIER = "earlier:"
         private const val SPLIT = '|'
         private const val MAX_NAME = 80
     }

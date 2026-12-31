@@ -2,11 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <!-- Status chip -->
-    <string name="windows_chip_off">App windows: off</string>
-    <string name="windows_chip_connecting">App windows: starting</string>
-    <string name="windows_chip_on">App windows: on</string>
-    <string name="windows_chip_needs_restart">App windows: turn on again</string>
-    <string name="windows_chip_unsupported">App windows: not supported</string>
 
     <!-- The state in a word (the App windows page, and the row on the Car page) -->
     <string name="windows_state_off">Off</string>

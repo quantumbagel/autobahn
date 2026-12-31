@@ -42,7 +42,7 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
     /** Whether [pane] of [doc] could hold any content on all of [displays]. */
     fun holdsAnything(doc: ScreenDocument, pane: PaneId, displays: List<DisplayProfile>): Boolean {
         val min = fit.minimumFor(ANY_CONTENT.first(), doc.theme)
-        val shown = doc.copy(layout = doc.layout.restored(), fullscreen = null)
+        val shown = doc.copy(fullscreen = null)
         return displays.all { display ->
             solver.solve(shown, display).pane(pane)?.boundsDp?.let { it.width >= min.width && it.height >= min.height } == true
         }
@@ -54,7 +54,7 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
         for (owner in owners(layout)) {
             val real = displays.filter { ownerOf(it.shape, layout) == owner }
             if (real.isEmpty()) continue
-            val tree = layout.storedArrangementFor(owner)
+            val tree = layout.arrangementFor(owner)
             val sized = weighed(tree, doc, layout, real) ?: return null
             layout = layout.withArrangementFor(owner, sized.tree)
         }
@@ -84,7 +84,7 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
         return doc.copy(
             layout = doc.layout.copy(
                 panes = doc.layout.panes.filterNot { it.id == pane },
-            ).restoring(pane).mapArrangements { it.without(pane) ?: it },
+            ).mapArrangements { it.without(pane) ?: it },
         )
     }
 
@@ -93,7 +93,7 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
     ): ScreenLayout? {
         var next = layout.copy(panes = layout.panes + wanted.pane)
         for (owner in owners(layout)) {
-            val tree = layout.storedArrangementFor(owner)
+            val tree = layout.arrangementFor(owner)
             val real = displays.filter { ownerOf(it.shape, layout) == owner }
             val usual = DisplayProfiles.ALL.filter { ownerOf(it.shape, layout) == owner }
             val found = best(doc, layout, tree, wanted, real, usual)
@@ -111,9 +111,9 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
         val shapes = sharing.map { it.shape }.distinct()
         if (shapes.size < 2) return null
         return if (DisplayShape.PORTRAIT in shapes) {
-            layout.copy(portrait = layout.storedArrangementFor(DisplayShape.PORTRAIT))
+            layout.copy(portrait = layout.arrangementFor(DisplayShape.PORTRAIT))
         } else {
-            layout.copy(compact = layout.storedArrangementFor(DisplayShape.COMPACT_LANDSCAPE))
+            layout.copy(compact = layout.arrangementFor(DisplayShape.COMPACT_LANDSCAPE))
         }
     }
 
@@ -158,13 +158,12 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
 
     /**
      * [tree] with each split's weights moved as little as possible so that every window has its minimum on all of
-     * [displays] at once; the same tree when it does already, null when it cannot. The minimized windows count, so they
-     * still fit once they are restored.
+     * [displays] at once; the same tree when it does already, null when it cannot.
      */
     private fun weighed(
         tree: LayoutNode, doc: ScreenDocument, layout: ScreenLayout, displays: List<DisplayProfile>,
     ): Sized? {
-        val whole = doc.copy(layout = layout.restored(), fullscreen = null)
+        val whole = doc.copy(layout = layout, fullscreen = null)
         val least = layout.panes.associate { it.id to fit.minimumFor(it.content, doc.theme) }
         // The windows' area depends on the display, the rail and whether an app runs, not on the arrangement.
         val rooms = displays.map { d -> solver.contentFor(whole, d).size }

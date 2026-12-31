@@ -14,9 +14,6 @@ class InteractionGate {
     /** The live predicate (cheap: it is called per event), or null to use [fixed]. */
     var provider: (() -> Boolean)? = null
 
-    /** Whether the caller has said anything yet. */
-    val isSet: Boolean get() = provider != null || fixed != null
-
     /** Evaluates the gate now. */
     fun allowed(): Boolean {
         val p = provider ?: return fixed ?: false

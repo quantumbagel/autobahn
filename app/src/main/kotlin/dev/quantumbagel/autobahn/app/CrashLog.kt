@@ -65,21 +65,20 @@ class CrashLog(private val file: Path, private val files: StoreFiles = StoreFile
     }
 
     private fun line(r: CrashRecord): String = listOf(
-        // The fourth is the widget it came from, which only earlier versions had.
-        r.atMillis.toString(), if (r.ended) ENDED else CARRIED_ON, r.version, "",
+        r.atMillis.toString(), if (r.ended) ENDED else CARRIED_ON, r.version,
         r.kinds.joinToString(LIST), r.frames.joinToString(LIST),
     ).joinToString(FIELD) { it.replace(BREAKS, " ") }
 
     private fun parse(line: String): CrashRecord? {
         val f = line.split(FIELD)
-        if (f.size != 6) return null
+        if (f.size != 5) return null
         val at = f[0].toLongOrNull() ?: return null
         val ended = when (f[1]) {
             ENDED -> true
             CARRIED_ON -> false
             else -> return null
         }
-        return CrashRecord(at, f[2], ended, items(f[4]), items(f[5]))
+        return CrashRecord(at, f[2], ended, items(f[3]), items(f[4]))
     }
 
     private fun items(text: String): List<String> = text.split(LIST).filter { it.isNotEmpty() }

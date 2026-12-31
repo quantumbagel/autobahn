@@ -49,7 +49,7 @@ internal class PageWindows(
         val named = app?.let { a -> installed.firstOrNull { it.packageName == a } ?: return PageOpening.NotOpened("that app doesn't open web pages") }
         return withContext(main) {
             val now = shown.first().windows
-            val chosen = named ?: installed.firstOrNull { b -> now.any { it.packageName == b.packageName && !it.minimized } } ?: usual
+            val chosen = named ?: installed.firstOrNull { b -> now.any { it.packageName == b.packageName && !it.away } } ?: usual
             restore(chosen)
             val window = withTimeoutOrNull(READY_MS) {
                 shown.first { s -> s.windows.any { it.packageName == chosen.packageName && it.ready } }

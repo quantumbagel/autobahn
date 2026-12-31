@@ -175,8 +175,6 @@ internal fun selectVideoFormat(candidates: List<VideoFormat>, preferred: List<Si
 
 data class TouchPoint(
     val pointerId: Int,
-    val rawX: Int,
-    val rawY: Int,
     val uiX: Int,
     val uiY: Int,
     val outside: Boolean

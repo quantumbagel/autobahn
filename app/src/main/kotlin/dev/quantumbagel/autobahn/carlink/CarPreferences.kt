@@ -88,7 +88,7 @@ class SharedPreferencesCarPreferenceStore(private val prefs: SharedPreferences) 
 
 /**
  * What a car opens with, and what it showed last. The car's current layout itself is `:core`'s to keep; this is the choice
- * a person made for it, and the names an earlier build and a backup go by.
+ * a person made for it, and what a backup goes by.
  */
 class CarPreferences(private val store: CarPreferenceStore) {
     /**
@@ -99,18 +99,6 @@ class CarPreferences(private val store: CarPreferenceStore) {
         val wanted = store.get(key)?.defaultScreen ?: return null
         val name = namedScreens.firstOrNull { ScreenNames.same(it, wanted) } ?: return null
         return EditIntent.SwitchTo(name).takeIf { doc.activeScreen?.let { ScreenNames.same(it, name) } != true }
-    }
-
-    /**
-     * Moves what an earlier build stored under [from] (the old key form) to [to], once: only when nothing is stored
-     * under [to] yet; the old entry is removed either way, so it can never come back. True when something moved.
-     */
-    fun migrate(from: String, to: String): Boolean {
-        val old = store.get(from) ?: return false
-        store.remove(from)
-        if (store.get(to) != null) return false
-        store.put(to, old)
-        return true
     }
 
     /** Records what [doc] shows as [key]'s car's preference; keeps a remembered screen when none is active. */

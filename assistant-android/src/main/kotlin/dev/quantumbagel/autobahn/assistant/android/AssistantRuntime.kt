@@ -267,11 +267,11 @@ class AssistantDeps(
 }
 
 /**
- * The app in [pane], for assisted control. Null while the window is minimized: it is still attached, but not there to
+ * The app in [pane], for assisted control. Null while the window is in another set: it is still attached, but not there to
  * operate. The app's grants are kept for when it is restored.
  */
 internal fun ScreenEditor.shownApp(pane: PaneId): PaneContent.App? =
-    live.layout.shownPanes.firstOrNull { it.id == pane }?.content as? PaneContent.App
+    live.layout.panes.firstOrNull { it.id == pane }?.content as? PaneContent.App
 
 /** Every tool name `:assistant`'s `StandardTools.registry` can register (pinned by a test against the real registry). */
 object BuiltInToolNames {
@@ -344,9 +344,6 @@ interface AssistantPlatform {
     fun settings(): KeyValueStore
 
     fun vault(field: CredentialField): CredentialVault
-
-    /** Destroys the key kept as [name] for a voice service Autobahn no longer has, without opening it. True once it is verified gone. */
-    fun removeOldKey(name: String): Boolean = true
 
     fun preferences(): PreferenceStore
 
@@ -549,10 +546,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         platform.bindSounds(this.scope) { store.state.value.sounds && !deps.ringing() }
         platform.bindSpeech(::speechPreferences)
         platform.bindCalls(deps.calling)
-        confined {
-            apply(store.state.value)
-            if (store.dropOldKeys(platform::removeOldKey)) settingsController.refresh()
-        }
+        confined { apply(store.state.value) }
         recordings?.let { files ->
             // It ends by itself, and the page says why.
             this.scope.launch { files.problem.collect { if (it != null) settingsController.onIntent(SettingsIntent.SetRecording(false)) else settingsController.refresh() } }

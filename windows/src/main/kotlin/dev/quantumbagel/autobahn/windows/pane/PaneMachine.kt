@@ -333,8 +333,6 @@ class GenerationGate {
         if (current[paneId] == generation) current.remove(paneId)
     }
 
-    fun currentOf(paneId: Int): Int? = current[paneId]
-
     /** True if the event belongs to the current generation; false (and counted) otherwise. */
     fun admit(paneId: Int, generation: Int): Boolean {
         val ok = current[paneId] == generation

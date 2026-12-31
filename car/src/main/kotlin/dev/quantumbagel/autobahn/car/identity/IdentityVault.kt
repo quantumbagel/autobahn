@@ -8,12 +8,9 @@ import dev.quantumbagel.autobahn.link.secure.IdentityResult
 import dev.quantumbagel.autobahn.link.secure.IdentityWarning
 import dev.quantumbagel.autobahn.link.secure.ProjectionIdentity
 import dev.quantumbagel.autobahn.link.secure.SelfMadeIdentity
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -89,14 +86,6 @@ sealed interface IdentityLookup {
 /** Asked by the session owner for the identity each time a session starts. */
 fun interface ProjectionIdentitySource {
     suspend fun identityForSession(): IdentityLookup
-}
-
-/** The vault as a [ProjectionIdentitySource]; decryption runs on [dispatcher]. */
-class VaultIdentitySource(
-    private val vault: IdentityVault,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : ProjectionIdentitySource {
-    override suspend fun identityForSession(): IdentityLookup = withContext(dispatcher) { vault.loadForSession() }
 }
 
 /**

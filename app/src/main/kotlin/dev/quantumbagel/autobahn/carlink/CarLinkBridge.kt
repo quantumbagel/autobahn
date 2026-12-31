@@ -77,13 +77,6 @@ object CarKeysFor {
     /** The key per-car preferences are stored under: [of], else the picture (same-size pictures share them). */
     fun preferences(identity: HeadUnitIdentity?, profile: DisplayProfile): String =
         of(identity) ?: CarProfiles.preferenceKey(profile)
-
-    /**
-     * What earlier builds stored things under for [identity], when it differs from [of]: `:car`'s `carKey()`
-     * (`car:make=…;…`), used for per-car preferences of every identified car and for the gear delivery of a head unit
-     * that did not give make and model.
-     */
-    fun legacy(identity: HeadUnitIdentity?): String? = identity?.carKey()?.takeIf { it != of(identity) }
 }
 
 /** What the bridge tells the rest of the app, beyond the driving monitor. */

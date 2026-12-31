@@ -82,7 +82,7 @@ class SetPlans(private val solver: LayoutSolver, private val fit: FitValidator?)
     /** To [content] wherever it is: here, in the set that has it, or, if none has, beside what is here. Null: it is on screen. */
     fun going(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): Going? {
         val id = doc.paneIdFor(content)
-        if (id in doc.layout.ids && !doc.layout.isMinimized(id)) return null
+        if (id in doc.layout.ids) return null
         val there = doc.sets.others.filter { id in it.layout.ids }
         if (there.isNotEmpty()) return Going(EditOp.VisitSet((there.firstOrNull { it.id == doc.lastSet?.id } ?: there.first()).id))
         return seated(doc, content, profile, memory) ?: Going(EditOp.NewSet(content))
@@ -101,7 +101,7 @@ class SetPlans(private val solver: LayoutSolver, private val fit: FitValidator?)
         fun enough(set: AppSet) = standing(doc, set, rules, profile)?.let { id !in it.tree.leaves() || rules.usable(it, id) } != false
         val own = Going(EditOp.NewSet(content))
         val here = doc.allSets.first { it.id == doc.sets.current }
-        if (id in here.layout.ids && !here.layout.isMinimized(id)) {
+        if (id in here.layout.ids) {
             if (enough(here)) return null
             val seat = larger(memory.standing(here.id, standing(doc, here, rules, profile)!!)) ?: return own
             memory.remember(here.id, seat.next)

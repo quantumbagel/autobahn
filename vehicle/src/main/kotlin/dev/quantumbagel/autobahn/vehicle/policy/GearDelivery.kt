@@ -98,12 +98,6 @@ enum class GearHoldCode(val wire: String) {
     NOT_HELD_NO_MOVEMENT_SIGNAL("not_held_no_movement_signal"),
 
     /**
-     * No longer produced: the optional "car data" rule it belonged to became the always-on movement-data limit
-     * ([NOT_HELD_MOVEMENT_DATA_STALE]). Kept so the wire name is never reused.
-     */
-    NOT_HELD_CAR_DATA_QUIET("not_held_car_data_quiet"),
-
-    /**
      * Movement could be seen earlier in this connection, but every movement sensor that was providing (speed, driving
      * status) has since been reported unavailable: nothing is kept until one delivers again.
      */
@@ -250,7 +244,6 @@ data class GearExplanation(
                 GearHoldCode.NOT_HELD_NO_MOVEMENT_SIGNAL -> "Your car doesn't send speed or driving status."
                 GearHoldCode.NOT_HELD_MOVEMENT_LOST -> "Speed and driving status stopped."
                 GearHoldCode.NOT_HELD_GEAR_NOT_REESTABLISHED -> "Movement data is back. Gear not reported since."
-                GearHoldCode.NOT_HELD_CAR_DATA_QUIET -> quiet
                 GearHoldCode.NOT_HELD_MOVED_SINCE_PARK -> "Your car moved after it reported Park."
                 GearHoldCode.NOT_HELD_MOVEMENT_DATA_STALE -> {
                     val limit = ageText(movementRequiredWithinMs)

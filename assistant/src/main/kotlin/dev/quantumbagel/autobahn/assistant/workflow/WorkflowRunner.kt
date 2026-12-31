@@ -164,10 +164,10 @@ internal class WorkflowRunner(
                 WorkflowOp.RESIZE -> screen.missing(step.target) ?: screen.covered()
                     ?: edit(step, screen, "window_change", "action" to step.option, "window" to screen.id(step.target))
 
-                WorkflowOp.CLOSE -> screen.missing(step.target, mayBeMinimized = true)
+                WorkflowOp.CLOSE -> screen.missing(step.target)
                     ?: edit(step, screen, "window_close", "window" to screen.id(step.target))
 
-                WorkflowOp.FULLSCREEN -> screen.missing(step.target, mayBeMinimized = true)
+                WorkflowOp.FULLSCREEN -> screen.missing(step.target)
                     ?: edit(step, screen, "window_change", "action" to "full_screen", "window" to screen.id(step.target))
 
                 WorkflowOp.RESTORE ->
@@ -193,7 +193,6 @@ internal class WorkflowRunner(
             if (showing.size > 1) return untouched(AMBIGUOUS)
             val existing = showing.singleOrNull()
             if (step.other.isNotEmpty()) {
-                if (existing?.minimized == true) return untouched(MINIMIZED)
                 // A new window ends full screen; one that is only moved would be moved out of sight.
                 return screen.missing(step.other) ?: (if (existing == null) null else screen.covered()) ?: edit(
                     step, screen, "window_place", "app" to step.target, "beside" to screen.id(step.other), "side" to SIDES[step.option],
@@ -202,7 +201,6 @@ internal class WorkflowRunner(
             return when {
                 existing == null ->
                     edit(step, screen, "window_place", "app" to step.target, "side" to SIDES[step.option])
-                existing.minimized -> edit(step, screen, "window_place", "app" to step.target)
                 step.option.isNotEmpty() -> screen.covered()
                     ?: if (screen.arrangement.spans(existing.id, Side.valueOf(step.option.uppercase()))) null
                     else edit(step, screen, "window_place", "app" to step.target, "side" to SIDES[step.option])
@@ -377,7 +375,6 @@ internal class WorkflowRunner(
         const val CHANGED_SINCE = "The layout or display changed meanwhile, so I couldn't confirm the step."
         const val NOT_IN_FULL = "The layout changed, but I couldn't confirm the whole step."
         const val AMBIGUOUS = "More than one window matches."
-        const val MINIMIZED = "A window it needs is put away."
         const val HIDDEN = "That window is behind a full-screen window."
         const val COVERED = "A window is full screen, so the change couldn't be checked."
         const val NOT_ALLOWED = "The assistant isn't allowed to control that app."
@@ -412,12 +409,11 @@ internal class WorkflowRunner(
         fun ScreenView.showing(reference: String): List<PaneView> = panes.filter { it.descriptor == reference }
 
         /** Why [reference] is not one certain window, or null when it is. */
-        fun ScreenView.missing(reference: String, mayBeMinimized: Boolean = false): Stop? {
+        fun ScreenView.missing(reference: String): Stop? {
             val found = showing(reference)
             return when {
                 found.isEmpty() -> untouched("A window it needs isn't open.")
                 found.size > 1 -> untouched(AMBIGUOUS)
-                found.single().minimized && !mayBeMinimized -> untouched(MINIMIZED)
                 else -> null
             }
         }
@@ -517,7 +513,7 @@ internal fun WorkflowStep.isSeen(before: ScreenView, after: ScreenView): Boolean
     fun ScreenView.one(reference: String): PaneView? = panes.singleOrNull { it.descriptor == reference }
     val named = (before.panes + after.panes).filter { it.descriptor == target || it.descriptor == other }.map { it.id }.toSet()
     // An empty window stands for "nothing is open", and goes with the first app.
-    fun ScreenView.rest() = panes.filter { it.id !in named && it.content != PaneContent.Empty }.map { Triple(it.id, it.content, it.minimized) }
+    fun ScreenView.rest() = panes.filter { it.id !in named && it.content != PaneContent.Empty }.map { it.id to it.content }
     if (after.shape != before.shape || (op != WorkflowOp.SCREEN && after.rest() != before.rest())) return false
 
     val was = before.one(target)

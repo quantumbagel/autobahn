@@ -18,9 +18,6 @@ internal class MovementCoverage(
     /** Span start to span end, both receipt times; disjoint and more than [mergeWithinMs] apart. */
     private val spans = TreeMap<Long, Long>()
 
-    /** The newest receipt, or null when nothing was received. */
-    val latestMs: Long? get() = spans.lastEntry()?.value
-
     fun add(atMs: Long) {
         var start = atMs
         var end = atMs

@@ -121,9 +121,8 @@ class AppPanesTest {
     }
 
     @Test
-    fun theWrongAppOnTopFailsThePaneAndTheNoticeOffersRetryAndRestore() = runTest {
+    fun theWrongAppOnTopFailsThePaneAndARetryCountsForTheEdit() = runTest {
         val f = home()
-        val before = f.state.document!!.layout.content(clock)
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
         f.event(HostState.FrameSeen(3))
@@ -135,24 +134,14 @@ class AppPanesTest {
         assertEquals("Music", notice.subject)
         val recovery = notice.recovery!!
         assertEquals(clock, recovery.pane)
-        assertTrue(recovery.canRestore)
 
         // Retry: the same content, a new attempt; the outcome waits again.
         val firstGeneration = f.slot().generation
-        f.send(AppPaneIntent.Retry(recovery.requestId, clock))
+        f.send(SurfaceIntent.AppPaneButton(clock, AppPaneAction.RETRY))
         runCurrent()
         assertTrue(f.slot().generation > firstGeneration)
         assertEquals(PaneState.REQUESTED, f.slot().state)
         assertTrue(f.controller.editor!!.outcome(recovery.requestId) is EditOutcome.Pending)
-
-        // It fails again, and Restore puts the screen back as it was before the change, through the editor.
-        f.event(HostState.Failed("the app closed"))
-        runCurrent()
-        f.send(AppPaneIntent.Restore(recovery.requestId))
-        runCurrent()
-        assertEquals(before, f.state.document!!.layout.content(clock))
-        assertEquals(NoticeKind.RESTORED, f.state.notice!!.kind)
-        assertTrue(f.state.appPanes.isEmpty())
     }
 
     @Test
@@ -318,15 +307,6 @@ class AppPanesTest {
             assertEquals(null, render(false, interactive = false).elsewhereLabel)
             assertEquals(null, render(true, phone.copy(liveHere = true)).elsewhereLabel)
         }
-    }
-
-    @Test
-    fun pickerRowsSayWhatChoosingTheAppWillDoInTheCurrentMode() {
-        val apps = listOf(LaunchableApp("b.maps", "maps"), LaunchableApp("a.clock", "Clock"))
-        val on = AppPicker.rows(apps, modeOn = true)
-        assertEquals(listOf("Clock", "maps"), on.map { it.app.label })
-        assertTrue(on.all { it.action == AppRowAction.RUNS_IN_PANE })
-        assertTrue(AppPicker.rows(apps, modeOn = false).all { it.action == AppRowAction.NEEDS_APP_WINDOWS })
     }
 
     @Test

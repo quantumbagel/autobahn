@@ -64,7 +64,7 @@ internal object LocalWindows {
         val match = SEQUENCE.matchEntire(said) ?: return null
         val restore = match.groups[1]!!.range.first > 0
         if (restore != (screen.fullscreen != null) || screen.panes.size != 2) return null
-        val pair = screen.shownPanes
+        val pair = screen.panes
         if (pair.size != 2 || screen.oppositeOf(pair[0].id) != pair[1].id) return null
         if (pair.any { it.content !is PaneContent.App && it.content !is PaneContent.Tile }) return null
         if (pair[0].descriptor == pair[1].descriptor) return null
@@ -90,7 +90,7 @@ internal object LocalWindows {
         val said = plain(text).replace(EDGES, "")
         if (said.endsWith('?')) return null
         // A window can also stand alone because the others were put away.
-        if (EXIT.matches(said)) return if (screen.fullscreen != null || screen.shownPanes.size == 1 && screen.putAway.isNotEmpty()) change(screen, "exit_full_screen") else null
+        if (EXIT.matches(said)) return if (screen.fullscreen != null || screen.panes.size == 1 && screen.putAway.isNotEmpty()) change(screen, "exit_full_screen") else null
         SETS_GO.matchEntire(said)?.let { return step(screen, "sets", "action" to "go", "set" to it.groupValues[1]) }
         SETS_CLOSE.matchEntire(said)?.let { return step(screen, "sets", "action" to "close") }
         SETS_NEW.matchEntire(said)?.let {
@@ -152,7 +152,7 @@ internal object LocalWindows {
         return change(screen, if (size in SMALLER) "smaller" else "bigger", "window" to pane.id.value)
     }
 
-    /** The visible window with this whole label, if no other window has it, not even one that is hidden or minimized. */
+    /** The visible window with this whole label, if no other window has it, not even one that is hidden. */
     private fun named(name: String, screen: ScreenView): PaneView? {
         val wanted = name.removePrefix("the ")
         if (wanted in POINTING) return null

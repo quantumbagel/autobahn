@@ -249,25 +249,12 @@ class GearDeliveryResolver(
     }
 
     /**
-     * Records a verdict as established fact (an import, a test, a person's confirmation): it counts for two
-     * confirmations, so it replaces an earlier verdict at once.
-     */
-    fun recordLearned(carKey: String?, verdict: LearnedDelivery): Boolean =
-        recordFinding(
-            carKey,
-            Finding(verdict, LearnEvidence(LearnReason.RECORDED), weight = CarGearRecord.CONTRARY_NEEDED)
-        )
-
-    /**
      * How long a held Park may go without a trusted speed or driving-status reading for [carKey], in milliseconds:
      * the person's limit, clamped to [MIN_MOVEMENT_WITHIN_MS]..[MAX_MOVEMENT_WITHIN_MS], else
      * [DEFAULT_MOVEMENT_WITHIN_MS] (also for a car that is not identified). Always in force.
      */
     fun movementRequirement(carKey: String?): Long =
         carKey?.let { store.read(it).effectiveMovementWithinMs } ?: DEFAULT_MOVEMENT_WITHIN_MS
-
-    /** True when the person chose a limit for [carKey] (otherwise the default applies). */
-    fun hasMovementRequirementSet(carKey: String?): Boolean = carKey?.let { store.read(it).movementWithinMs } != null
 
     /**
      * Sets the limit for [carKey] ([MIN_MOVEMENT_WITHIN_MS]..[MAX_MOVEMENT_WITHIN_MS]), or back to the default with

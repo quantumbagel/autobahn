@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.importer.InstalledApps
-import dev.quantumbagel.autobahn.core.screen.ComponentRef
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -49,7 +48,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -117,7 +115,6 @@ class ProfileTest {
     fun aProfileRoundTripsExactly() = runTest {
         val r = started(Rig(this))
         r.f.send(
-            EditIntent.Pin(music, "Music"),
             EditIntent.SaveAs("Weekend"),
             EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty),
             EditIntent.SaveAs("Work"),
@@ -127,7 +124,6 @@ class ProfileTest {
         r.personal.fill()
         val exported = r.service.export()
         assertEquals(listOf("Weekend", "Work"), exported.screens.map { it.name })
-        assertEquals(1, exported.live.rail.shortcuts.size)
         val text = ProfileCodec.encode(exported)
         val decoded = ProfileCodec.decode(text.toByteArray())
         val read = decoded as? ProfileRead.Ok ?: throw AssertionError("$decoded\n$text")
@@ -254,16 +250,12 @@ class ProfileTest {
         "layout", "rail", "theme", "activeScreen", "name",
         // ScreenLayout, Pane, LayoutNode
         "panes", "wide", "compact", "portrait", "id", "content", "type", "pane", "weight", "axis", "children",
-        // ScreenLayout: the id of one of its own panes, nothing more
-        "minimized",
-        // PaneContent: Tile, App, Widget (ComponentRef)
-        "tileId", "packageName", "mode", "label", "provider", "className",
-        // RailConfig, Shortcut
-        "dock", "shortcuts", "autoDock",
-        // The same layout and pins again, where there are more than an earlier build accepts
-        "whole", "alsoMinimized", "moreShortcuts",
+        // PaneContent: Tile, App
+        "tileId", "packageName", "mode", "label",
+        // RailConfig
+        "dock", "autoDock",
         // ThemeRef
-        "accent", "textScale", "iconScale", "wallpaper",
+        "accent", "textScale", "iconScale",
         // ProfileCar
         "car", "lastScreen", "defaultScreen", "themeMode",
         // ProfileAssistant
@@ -336,31 +328,19 @@ class ProfileTest {
     fun theSerializedJsonOfAFullProfileUsesOnlyAllowlistedKeys() = runTest {
         val r = started(Rig(this))
         r.f.send(
-            EditIntent.Pin(music, "Music"),
             EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(music, HostingMode.SHORTCUT, "Music")),
             EditIntent.SaveAs("Weekend"),
         )
         runCurrent()
         r.carStore.put("acme/roadster/2026", CarPreference("Weekend", ThemeMode.NIGHT, "Weekend"))
         r.personal.fill()
-        val full = r.service.export().let { p ->
-            p.copy(
-                live = p.live.copy(
-                    theme = p.live.theme.copy(wallpaper = "builtin-dusk"),
-                    layout = p.live.layout.copy(
-                        panes = p.live.layout.panes + dev.quantumbagel.autobahn.core.screen.Pane(
-                            PaneId("w1"), PaneContent.Widget(ComponentRef("a.b", "a.b.W"), "W"),
-                        ),
-                    ),
-                ),
-            )
-        }
+        val full = r.service.export()
         val keys = mutableSetOf<String>()
         keysOf(Json.parseToJsonElement(ProfileCodec.encode(full)), keys)
         assertEquals(emptySet<String>(), keys - allowed)
         assertTrue(
-            "the car, the voice and the wallpaper's name are there",
-            keys.containsAll(setOf("car", "voice", "wallpaper", "automations", "places", "apps", "units"))
+            "the car and the voice are there",
+            keys.containsAll(setOf("car", "voice", "automations", "places", "apps", "units"))
         )
     }
 
@@ -392,41 +372,28 @@ class ProfileTest {
     fun namesAreSanitizedBeforeAnyUse() {
         val r = ProfileCodec.decode(
             """{"format":"autobahn-profile","schema":1,
-               "live":{"layout":{"panes":[{"id":"p1","content":{"type":"empty"}}],"wide":{"type":"pane","pane":"p1"}},
-                       "theme":{"wallpaper":"../../etc/passwd"}},
+               "live":{"layout":{"panes":[{"id":"p1","content":{"type":"empty"}}],"wide":{"type":"pane","pane":"p1"}}},
                "screens":[{"name":"  Week end  ","layout":{"panes":[{"id":"p1","content":{"type":"empty"}}],"wide":{"type":"pane","pane":"p1"}}},
                           {"name":"","layout":{"panes":[{"id":"p1","content":{"type":"empty"}}],"wide":{"type":"pane","pane":"p1"}}},
                           {"name":"week END","layout":{"panes":[{"id":"p1","content":{"type":"empty"}}],"wide":{"type":"pane","pane":"p1"}}}],
                "cars":[{"car":"bad\u0007key"}]}""".toByteArray(),
         ) as ProfileRead.Ok
-        assertNull(r.profile.live.theme.wallpaper)
         assertEquals(listOf("Week end"), r.profile.screens.map { it.name })
         assertTrue(r.profile.cars.isEmpty())
         assertEquals("my-profile-v2", ProfileCodec.fileNamePart("my profile/v2"))
         assertEquals("profile", ProfileCodec.fileNamePart("../.."))
     }
 
-    /** As an earlier version wrote them, for a backup and for a layout from someone else. */
+    /** Nobody can make one here. */
     @Test
-    fun widgetsAreLeftOutOfWhatIsImportedAndTheAppsBesideThemStay() {
-        val trip = """{"type":"tile","tileId":"trip","config":{"format":"system"}}"""
-        val app = """{"type":"app","packageName":"$music","mode":"embedded","label":"Music"}"""
-        fun layout(first: String, second: String) =
-            """{"panes":[{"id":"p1","content":$first},{"id":"p2","content":$second}],
-                "wide":{"type":"split","axis":"row","children":[{"type":"pane","pane":"p1"},{"type":"pane","pane":"p2"}]}}"""
-        val alone = ScreenLayout.single(Pane(PaneId("p2"), PaneContent.App(music, HostingMode.EMBEDDED, "Music")))
-
+    fun aLayoutWithAWindowOfAutobahnsOwnIsNotImported() {
+        val layout = """{"panes":[{"id":"p1","content":{"type":"tile","tileId":"trip"}}],"wide":{"type":"pane","pane":"p1"}}"""
         val backup = ProfileCodec.decode(
-            """{"format":"autobahn-profile","schema":2,"live":{"layout":${layout(trip, trip)}},
-               "screens":[{"name":"Work","layout":${layout(trip, app)}},{"name":"Trip","layout":${layout(trip, trip)}}]}""".toByteArray(),
+            """{"format":"autobahn-profile","schema":2,"live":{"layout":$layout},"screens":[{"name":"Trip","layout":$layout}]}""".toByteArray(),
         ) as ProfileRead.Ok
-        assertEquals(listOf(ProfileNamedScreen("Work", alone)), backup.profile.screens)
-        assertEquals("nothing else was on screen", listOf(PaneContent.Empty), backup.profile.live.layout.panes.map { it.content })
-
-        fun shared(layout: String) =
-            LayoutFileCodec.decode("""{"format":"autobahn-layout","schema":1,"name":"Work","layout":$layout}""".toByteArray())
-        assertEquals(alone, (shared(layout(trip, app)) as Parsed.Ok).value.layout)
-        assertTrue((shared(layout(trip, trip)) as Parsed.Invalid).reason.contains("widgets"))
+        assertEquals(emptyList<ProfileNamedScreen>(), backup.profile.screens)
+        assertEquals(listOf(PaneContent.Empty), backup.profile.live.layout.panes.map { it.content })
+        assertTrue(LayoutFileCodec.decode("""{"format":"autobahn-layout","schema":1,"name":"Trip","layout":$layout}""".toByteArray()) is Parsed.Invalid)
     }
 
     // ------------------------------------------------------------------ preview and apply
@@ -436,7 +403,6 @@ class ProfileTest {
         // Made on a phone with Music installed...
         val source = started(Rig(this))
         source.f.send(
-            EditIntent.Pin(music, "Music"),
             EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(music, HostingMode.SHORTCUT, "Music")),
             EditIntent.SaveAs("Weekend"),
         )
@@ -450,11 +416,9 @@ class ProfileTest {
         assertEquals(listOf("Weekend"), preview.added)
         assertTrue(preview.missingApps.any { it.packageName == music && it.screen == ProfilePreview.LIVE })
         assertTrue(preview.missingApps.any { it.packageName == music && it.screen == "Weekend" })
-        // The app keeps its window and its place on the rail, and both say that it is missing.
+        // The app keeps its window, which says that it is missing.
         val app = PaneContent.App(music, HostingMode.SHORTCUT, "Music")
         assertEquals(app, preview.live.layout.content(PaneId("p1")))
-        assertEquals(listOf(music), preview.live.rail.shortcuts.map { it.packageName })
-        assertEquals(1, preview.missingApps.count { it.pinned })
 
         val report = target.restore(preview, replaceExisting = false)
         runCurrent()
@@ -475,18 +439,16 @@ class ProfileTest {
     fun restoringWithAppWindowsOffKeepsEveryAppWindowAndSaysWhatItWaitsFor() = runTest {
         val r = started(Rig(this))
         val app = PaneContent.App(music, HostingMode.EMBEDDED, "Music")
-        val widget = PaneContent.Widget(ComponentRef("a.b", "a.b.W"), "W")
         val mine = r.service.export()
-        val layout = mine.live.layout.withContent(PaneId("p1"), app).withContent(PaneId("p2"), widget)
+        val layout = mine.live.layout.withContent(PaneId("p1"), app)
         val preview = r.service.preview(mine.copy(live = mine.live.copy(layout = layout)))
-        assertEquals(listOf("Music", "W"), preview.unsupported.map { it.label })
+        assertEquals(listOf("Music"), preview.unsupported.map { it.label })
         assertEquals(emptyList<MissingApp>(), preview.missingApps)
         val report = r.restore(preview, replaceExisting = false)
         runCurrent()
         assertEquals(emptyList<NotApplied>(), report.refused)
         val live = r.f.state.document!!.layout
         assertEquals(app, live.content(PaneId("p1")))
-        assertEquals("nothing here can ever show a widget", PaneContent.Empty, live.content(PaneId("p2")))
     }
 
     @Test
@@ -538,14 +500,6 @@ class ProfileTest {
             org.junit.Assert.assertArrayEquals(step.name, firstBackup, java.nio.file.Files.readAllBytes(path))
             assertTrue(step.name, r.service.readBackup() is ProfileRead.Ok)
         }
-    }
-
-    @Test
-    fun aBackgroundFromAnEarlierVersionIsLeftOut() = runTest {
-        val r = started(Rig(this))
-        val p = r.service.export()
-        val preview = r.service.preview(p.copy(live = p.live.copy(theme = p.live.theme.copy(wallpaper = "user-1"))))
-        assertEquals(p.live.theme, preview.live.theme)
     }
 
     @Test

@@ -104,7 +104,7 @@ internal fun AskAboutCar(container: AppContainer) {
 @Composable
 internal fun FirstCarWhileLocked(container: AppContainer) {
     val known = container.carsWhileLocked.state.collectAsState().value ?: return
-    if (known.rules.isEmpty() && known.earlier.isEmpty()) Body(stringResource(R.string.car_locked_first))
+    if (known.rules.isEmpty()) Body(stringResource(R.string.car_locked_first))
 }
 
 /** The switches of the car called [key] on the Car display page. [connected]: it is the one that is connected. */
@@ -139,9 +139,6 @@ private fun CarLockAnswers(container: AppContainer, key: String?, connected: Boo
     val rules = known.rules.filter { it.key != null && it.key == key }
     // The same names twice: two cars of a kind, or one whose certificate changed. Only when it was here tells them apart.
     for (rule in rules) Switches(container, rule, dated = rules.size > 1)
-    if (rules.isEmpty() && key != null) known.earlier[key]?.let { allowed ->
-        SettingsGroup { AllowRow(allowed) { cars.carryOver(it, setOf(key)) } }
-    }
 }
 
 @Composable

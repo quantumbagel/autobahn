@@ -39,10 +39,10 @@ data class FrameLimits(
         /** Plaintext carried by each later fragment (4 header bytes fewer than the first). */
         const val NEXT_CHUNK: Int = 16_124
 
-        /** TLS 1.2 AES-GCM record overhead: 5 header + 8 explicit nonce + 16 tag. */
-        const val TLS_RECORD_OVERHEAD: Int = 29
-
-        /** Every frame this side sends fits one 16 KiB USB transfer: 8 + 16 120 + 29 = 16 157. */
+        /**
+         * Every frame this side sends fits one 16 KiB USB transfer: 8 + 16 120 + 29 = 16 157. The 29 are a TLS 1.2 AES-GCM record's
+         * overhead: 5 header + 8 explicit nonce + 16 tag.
+         */
         const val MAX_SENT_FRAME_LEN: Int = 16_384
 
         val DEFAULT: FrameLimits = FrameLimits()

@@ -25,6 +25,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.reweighted
 import dev.quantumbagel.autobahn.core.screen.SizeClass
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -163,8 +164,9 @@ class PersonalizationTest {
         fun touch(op: EditOp) = assertTrue(
             e.submit(EditRequest("t${e.live.revision}", EditSource.TOUCH, e.live.revision, op)) is EditResult.Committed,
         )
+        fun sizes(vararg weights: Double) = EditOp.Arrange(e.live.layout.wide.reweighted(emptyList(), weights.toList()))
         touch(EditOp.SaveAs("Weekend"))
-        touch(EditOp.SetWeights(emptyList(), listOf(1.0, 2.0)))
+        touch(sizes(1.0, 2.0))
         val saved = e.namedScreenLayouts
 
         val no = r.session.submit(UserInput.Speech("Save this as weekend"))
@@ -177,7 +179,7 @@ class PersonalizationTest {
         confirmations.hold = true
         val late = async { r.session.submit(UserInput.Speech("Save this as weekend")) }
         settle(1_000)
-        touch(EditOp.SetWeights(emptyList(), listOf(3.0, 1.0)))
+        touch(sizes(3.0, 1.0))
         confirmations.release(ConfirmationAnswer.APPROVED)
         assertEquals(ResultStatus.REJECTED, late.await().exec("layout_manage").result.status)
         assertEquals(saved, e.namedScreenLayouts)
@@ -201,7 +203,6 @@ class PersonalizationTest {
         r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
         val e = r.editor
         assertTrue(e.submit(EditRequest("s", EditSource.TOUCH, e.live.revision, EditOp.NewSet(PaneContent.Tile("places")))) is EditResult.Committed)
-        assertTrue(e.submit(EditRequest("p", EditSource.TOUCH, e.live.revision, EditOp.PinShortcut("com.example.tunes", "Tunes"))) is EditResult.Committed)
         val before = e.live
         assertEquals(1, before.sets.others.size)
 
@@ -213,7 +214,7 @@ class PersonalizationTest {
         for (word in listOf("Every app and set", "Saved layouts stay", "undo")) assertTrue(word, word in asked.whatWillHappen)
 
         r.session.submit(UserInput.Speech("Start over with an empty layout"))
-        assertTrue(e.live.sets.others.isEmpty() && e.live.rail.shortcuts.isEmpty())
+        assertTrue(e.live.sets.others.isEmpty())
         r.session.submit(UserInput.Speech("Undo what you did there, please"))
         assertTrue(e.live.sameContentAs(before))
     }

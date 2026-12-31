@@ -54,7 +54,7 @@ class S2_EditRoundTripTest {
         observe(name, "line", "row=${line.row} at ${line.at}, rests ${line.rests}")
         Device.holdLine(line, line.rests.first())
         Device.await("layout resized and saved on release") {
-            Device.home.document!!.layout != before.layout && !Device.home.unsaved
+            Device.home.document!!.layout != before.layout
         }
         val resized = Device.solved().panes.associate { it.id to it.boundsPx }
         observe(name, "windows px before/after drag", "$sizes -> $resized")

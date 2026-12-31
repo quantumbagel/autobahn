@@ -32,7 +32,6 @@ data class IdentityMetadata(
     val sha256Fingerprint: String,
     val keyAlgorithm: String,
     val keyBits: Int,
-    val certificateVersion: Int,
     val chainLength: Int,
     val selfSigned: Boolean,
 )
@@ -327,7 +326,6 @@ class IdentityImporter(
                 sha256Fingerprint = fingerprint(leaf),
                 keyAlgorithm = key.algorithm,
                 keyBits = bits,
-                certificateVersion = leaf.version,
                 chainLength = chain.size,
                 selfSigned = leaf.issuerX500Principal == leaf.subjectX500Principal,
             )

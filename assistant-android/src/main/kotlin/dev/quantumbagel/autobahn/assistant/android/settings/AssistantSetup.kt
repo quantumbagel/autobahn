@@ -25,36 +25,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.failureText
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-
-/**
- * Says that the saved model has shut down, or when it will, and offers the one to use instead. Nothing changes without the
- * press, which saves and tests like the form does ([SettingsIntent.Connect]).
- */
-@Composable
-internal fun RetiredModelNotice(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    val saved = state.settings.provider
-    val retirement = saved.retirement?.takeIf { state.taskConfigured } ?: return
-    Note(
-        if (LocalDate.now().isAfter(retirement.lastDay)) stringResource(R.string.assistant_model_shut_down, saved.model)
-        else stringResource(
-            R.string.assistant_model_shuts_down, saved.model,
-            retirement.lastDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)),
-        ),
-        warning = true,
-    )
-    Note(stringResource(R.string.assistant_model_instead, retirement.replacement))
-    BigButton(
-        stringResource(
-            if (state.settings.enabled) R.string.assistant_model_switch else R.string.assistant_model_switch_on,
-            retirement.replacement,
-        ),
-        null, { onIntent(SettingsIntent.Connect(saved.endpoint, retirement.replacement, key = "")) }, Modifier.fillMaxWidth(),
-        enabled = !state.testing && !state.testingTools,
-    )
-}
 
 /**
  * Everything the assistant needs, on one screen, in three steps for somebody who never heard of a key: the service, which nobody chooses but
@@ -77,7 +47,6 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     // Once something is saved, the choice and the key are closed rows that say what is in use.
     var choosing by remember { mutableStateOf(false) }
     var replacing by remember(vault) { mutableStateOf(false) }
-    RetiredModelNotice(state, onIntent)
 
     val providers: @Composable () -> Unit = {
         Choices {

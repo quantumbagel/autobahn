@@ -34,9 +34,6 @@ object PaneMinimums {
     /** A shortcut pane: one large icon and its name. */
     val SHORTCUT: DpSize = DpSize(120.0, 120.0)
 
-    /** A third-party widget: Android's 2 × 2 cell is about 180 × 120 dp at car text sizes. */
-    val WIDGET: DpSize = DpSize(180.0, 120.0)
-
     /** An empty pane is still a "tap to fill" target. */
     val EMPTY: DpSize = DpSize(96.0, 96.0)
 
@@ -61,21 +58,7 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
             ?: PaneMinimums.EMPTY
 
         is PaneContent.App -> if (content.mode == HostingMode.SHORTCUT) PaneMinimums.SHORTCUT else PaneMinimums.APP
-        is PaneContent.Widget -> PaneMinimums.WIDGET
         PaneContent.Empty -> PaneMinimums.EMPTY
-    }
-
-    /** The least length [node] needs along [axis]: sums along a split's own axis, the largest child across it. */
-    fun minimumAlong(node: LayoutNode, axis: Axis, layout: ScreenLayout, theme: ThemeRef): Double = when (node) {
-        is LayoutNode.Leaf -> {
-            val min = minimumFor(layout.content(node.pane) ?: PaneContent.Empty, theme)
-            if (axis == Axis.ROW) min.width else min.height
-        }
-
-        is LayoutNode.Split -> {
-            val mins = node.children.map { minimumAlong(it, axis, layout, theme) }
-            if (node.axis == axis) mins.sum() + LayoutSolver.GAP_DP * (mins.size - 1) else mins.maxOrNull() ?: 0.0
-        }
     }
 
     /** Every problem with [doc] on any of [profiles]; empty when it can be shown on all of them. */
@@ -89,7 +72,6 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
     fun label(content: PaneContent): String = when (content) {
         is PaneContent.Tile -> registry[content.tileId]?.title ?: content.tileId
         is PaneContent.App -> content.label ?: content.packageName
-        is PaneContent.Widget -> content.label ?: "Widget from ${content.provider.packageName}"
         PaneContent.Empty -> "Empty window"
     }
 
@@ -128,26 +110,10 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
                 )
             }
         }
-        // Keep documents that used to fit by omitting Back valid. On a narrow rail the last pin now yields
-        // that one slot instead. All targets, including status, have the same dimensions.
+        // All targets of the rail, status included, have the same dimensions.
         val status = solved.rail.clockDp
-        val overflow = doc.rail.shortcuts.size - solved.rail.items.count { it.item is RailItem.App }
-        if (doc.rail.shortcuts.size > solved.rail.pinLimit) {
-            add(
-                ScreenProblem(
-                    ProblemCode.RAIL_CROWDED,
-                    "At most ${solved.rail.pinLimit} apps can be pinned on ${profile.name}.",
-                    profile = profile.name,
-                ),
-            )
-        } else if (overflow > 1 || minOf(status.width, status.height) + TOLERANCE < PaneMinimums.TOUCH_TARGET_DP) {
-            add(
-                ScreenProblem(
-                    ProblemCode.RAIL_CROWDED,
-                    "Too many shortcuts for ${profile.name}. Unpin one.",
-                    profile = profile.name,
-                ),
-            )
+        if (minOf(status.width, status.height) + TOLERANCE < PaneMinimums.TOUCH_TARGET_DP) {
+            add(ScreenProblem(ProblemCode.RAIL_CROWDED, "${profile.name} is too small for the edge.", profile = profile.name))
         }
     }
 

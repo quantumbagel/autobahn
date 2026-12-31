@@ -35,11 +35,6 @@ class MessageIo(private val transport: LinkTransport, limits: FrameLimits = Fram
     @Volatile
     var onSent: ((channel: Int, id: Int, bytes: Int) -> Unit)? = null
 
-    /** Frames written, for observers and tests. */
-    @Volatile
-    var framesSent: Long = 0
-        private set
-
     suspend fun send(message: RawMessage, encrypt: Boolean = secure?.isEstablished == true) {
         sendLock.withLock {
             val channel = if (encrypt) secure ?: error("no secure channel") else null
@@ -48,7 +43,6 @@ class MessageIo(private val transport: LinkTransport, limits: FrameLimits = Fram
                 val bytes = f.encode()
                 check(bytes.size <= FrameLimits.MAX_SENT_FRAME_LEN) { "frame of ${bytes.size} bytes exceeds one transfer" }
                 transport.writeFrame(bytes)
-                framesSent++
             }
             onSent?.invoke(message.channel, message.id, message.body.size)
         }

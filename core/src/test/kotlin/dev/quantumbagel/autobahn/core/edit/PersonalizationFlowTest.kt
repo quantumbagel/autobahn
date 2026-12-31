@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.core.app
 import dev.quantumbagel.autobahn.core.column
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.geometry.DividerRef
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.id
 import dev.quantumbagel.autobahn.core.leaf
@@ -15,7 +14,6 @@ import dev.quantumbagel.autobahn.core.row
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
-import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.store.LoadReport
 import dev.quantumbagel.autobahn.core.tile
@@ -42,7 +40,7 @@ class PersonalizationFlowTest {
     private var n = 0
 
     private fun editor(dir: String): ScreenEditor = ScreenEditor(
-        store = FileScreenStore.open(folder.root.toPath().resolve(dir), clock, TestTiles.registry()) { start },
+        store = FileScreenStore.open(folder.root.toPath().resolve(dir), clock) { start },
         registry = TestTiles.registry(),
         clock = clock,
         activeProfile = { profile },
@@ -53,9 +51,9 @@ class PersonalizationFlowTest {
     private fun ScreenEditor.run(op: EditOp, source: EditSource): EditResult =
         submit(EditRequest("r${++n}", source, live.revision, op))
 
-    /** "Make the trip smaller": the divider before the trip pane moves towards it. Both sources send the same op. */
+    /** "Make the trip smaller": the line before the trip pane moves towards it. Both sources send the same op. */
     private fun shrinkTrip(e: ScreenEditor, source: EditSource) =
-        e.run(EditOp.ResizeDivider(DividerRef(emptyList(), 0), 80.0), source)
+        e.run(EditOp.Arrange(row(leaf("a", 1.3), leaf("b", 0.7), leaf("c"))), source)
 
     @Test
     fun voiceAndTouchMakeTheSameScreenWhichSurvivesARestartAndBothDisplaySizes() {
@@ -69,7 +67,7 @@ class PersonalizationFlowTest {
         assertEquals(voice.live.layout, touch.live.layout)
 
         val trip = LayoutSolver().solve(voice.live, profile).pane(id("b"))!!.boundsDp.width
-        assertEquals(LayoutSolver().solve(start, profile).pane(id("b"))!!.boundsDp.width - 80.0, trip, 0.01)
+        assertEquals(LayoutSolver().solve(start, profile).pane(id("b"))!!.boundsDp.width * 0.7, trip, 0.01)
 
         // Restart with no network and no in-memory state.
         val restarted = editor("voice")
@@ -87,7 +85,7 @@ class PersonalizationFlowTest {
         // Give compact displays their own arrangement and save the screen again.
         assertTrue(
             restarted.run(
-                EditOp.SetArrangement(SizeClass.COMPACT, column(leaf("a"), row(leaf("b"), leaf("c")))),
+                EditOp.ReplaceScreen(restarted.live.layout.copy(compact = column(leaf("a"), row(leaf("b"), leaf("c"))))),
                 EditSource.TOUCH
             ) is EditResult.Committed
         )
@@ -117,8 +115,7 @@ class PersonalizationFlowTest {
             PaneObservation.Failed("Music is not installed on this phone.")
         ) as EditOutcome.PaneFailed
         assertEquals(id("c"), failed.failures.single().pane)
-        val restore = requireNotNull(e.restoreRequest(put.requestId, "restore", EditSource.TOUCH))
-        assertTrue(e.submit(restore) is EditResult.Committed)
+        assertTrue(e.run(EditOp.RestoreRevision(put.previousRevision), EditSource.TOUCH) is EditResult.Committed)
         assertTrue(e.live.sameContentAs(before))
         assertTrue(editor("missing").live.sameContentAs(before))
     }
@@ -127,8 +124,9 @@ class PersonalizationFlowTest {
     fun voiceIsHeldToTheSameDrivingRulesAsTouch() {
         val e = editor("driving")
         drive = DriveState.MOVING
-        val byVoice = shrinkTrip(e, EditSource.VOICE) as EditResult.Rejected
-        val byTouch = shrinkTrip(e, EditSource.TOUCH) as EditResult.Rejected
+        val swap = EditOp.SwapPanes(id("a"), id("b"))
+        val byVoice = e.run(swap, EditSource.VOICE) as EditResult.Rejected
+        val byTouch = e.run(swap, EditSource.TOUCH) as EditResult.Rejected
         assertEquals(Stage.DRIVING, byVoice.stage)
         assertEquals(byVoice.reason, byTouch.reason)
     }

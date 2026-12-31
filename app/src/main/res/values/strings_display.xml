@@ -17,7 +17,6 @@
 
     <string name="display_window_options">Window options</string>
     <string name="display_profile_limits">For an app that doesn\'t suit its window. Not every app follows these.</string>
-    <string name="display_open_mode">How it opens</string>
     <string name="display_alerts">Alerts</string>
     <string name="display_banner">Shown</string>
     <string name="display_silent">Silent</string>

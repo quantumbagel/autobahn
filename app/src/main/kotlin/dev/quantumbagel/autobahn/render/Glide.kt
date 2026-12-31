@@ -143,9 +143,8 @@ internal class Glide(
     }
 
     companion object {
-        /** What carries a window, and what is only drawn on. */
+        /** What carries a window. */
         const val CARRY = 0.36
-        const val INK = 0.18
 
         /** Thrown harder it arrives sooner, never further: the spring stiffens instead of overshooting. */
         fun arrival(from: Double, to: Double, speed: Double): Double {

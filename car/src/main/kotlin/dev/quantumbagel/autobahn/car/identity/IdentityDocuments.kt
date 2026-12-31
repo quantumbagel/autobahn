@@ -7,30 +7,13 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * Reads the documents the user picked with the Storage Access Framework (`ActivityResultContracts.OpenDocument`, using
- * [MIME_TYPES]) into [IdentityMaterial] for [IdentityVault.import]. Nothing is copied anywhere else; the bytes are read
- * once into one bounded buffer, and the vault wipes them. Never log what is read.
- *
- * ```
- * val pick = rememberLauncherForActivityResult(OpenDocument()) { uri -> … }
- * pick.launch(IdentityDocuments.MIME_TYPES)
- * // then, off the main thread:
- * vault.import(IdentityDocuments.pkcs12(contentResolver, uri, passphraseChars))   // passphraseChars is wiped
- * vault.import(IdentityDocuments.pem(contentResolver, certificatesUri, keyUri))  // the same Uri twice for one file
- * ```
+ * Reads the documents the user picked with the Storage Access Framework into [IdentityMaterial] for [IdentityVault.import].
+ * Call off the main thread. Nothing is copied anywhere else; the bytes are read once into one bounded buffer, and the vault
+ * wipes them. Never log what is read.
  */
 object IdentityDocuments {
     /** Larger than any certificate chain plus key; anything bigger is not an identity. */
     const val MAX_BYTES: Int = 256 * 1024
-
-    val MIME_TYPES: Array<String> = arrayOf(
-        "application/x-pkcs12",
-        "application/x-pem-file",
-        "application/pkix-cert",
-        "application/pkcs8",
-        "application/octet-stream",
-        "text/plain",
-    )
 
     class DocumentException(message: String) : IOException(message)
 

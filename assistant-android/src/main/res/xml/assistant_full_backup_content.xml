@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Android 10 and 11 counterpart of assistant_data_extraction_rules.xml, for android:fullBackupContent. -->
-<full-backup-content>
-    <exclude domain="sharedpref" path="autobahn_assistant.xml" />
-    <exclude domain="root" path="no_backup/assistant" />
-</full-backup-content>

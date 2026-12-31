@@ -182,7 +182,7 @@ start request, or `Unavailable(type, reason, status)`. This separates "this car 
 - `START_REJECTED`: non-zero status
 - `ERROR_REPORTED`
 
-`CarSession.carDataReceived` (and the `onCarData` callback, also on `LinkController`) counts only what the head unit sends
+`ReceiptListener.onCarDataAt` is told only of what the head unit sends
 on its own on the sensor channel: sensor batches and sensor error reports. It never moves for ping answers, video or audio
 acknowledgements, or answers to the phone's own requests, unlike `messagesReceived`, which counts everything.
 
@@ -276,5 +276,5 @@ acknowledgement of any video message after a codec configuration was sent. It eq
 that never acknowledges configurations, as the earlier project's car did not.
 
 The app adds `ENCODER_READY`, `FIRST_WORKING_TAP` and `FIRST_LIVE_APP`. Read the results with
-`versionRequestToUsableHome()`, `cableToUsableHome()`, and `TimingSummary.of(values)` for median/p95 with failures
+`steps()`, `cableToUsableHome()`, and `TimingSummary.of(values)` for median/p95 with failures
 counted apart. The timeline holds only marks and milliseconds.

@@ -132,7 +132,7 @@ class S26_OperateInAWindowTest {
             observe(name, "steps", scripted.steps)
             observe(name, "told at the end", scripted.told.takeLast(1_500))
 
-            val packages = Device.home.document!!.layout.shownPanes.mapNotNull { (it.content as? PaneContent.App)?.packageName }
+            val packages = Device.home.document!!.layout.panes.mapNotNull { (it.content as? PaneContent.App)?.packageName }
             assertEquals("both are on the dashboard", setOf(Probe.PACKAGE, Device.CLOCK_APP), packages.toSet())
             assertTrue("the text is in the probe's field: ${scripted.told.takeLast(1_500)}", scripted.typed)
         }

@@ -35,10 +35,6 @@ fun formatDp(value: Double): String =
     if (Math.abs(value - Math.rint(value)) < 0.05) Math.rint(value).toLong().toString()
     else String.format(Locale.ROOT, "%.1f", value)
 
-/** An Android component (`package/class`) as plain strings, so `:core` stays free of Android types. */
-@Serializable
-data class ComponentRef(val packageName: String, val className: String)
-
 /**
  * How an `app` pane gets the app onto the screen. Each mode states plainly what the user gets, so neither the UI nor
  * the assistant can claim more than happened: only [EMBEDDED] and [SYSTEM_SPLIT] are an independently running app.
@@ -66,7 +62,6 @@ enum class HostingMode(val presentation: Presentation) {
 /** What a pane actually shows, in the words used for the user and the assistant. */
 enum class Presentation(val isIndependentApp: Boolean, val words: String) {
     OWN_CONTENT(false, "tile"),
-    WIDGET(false, "widget"),
     EMBEDDED_APP(true, "app in a window"),
     SYSTEM_WINDOW(true, "app in split screen"),
     MIRROR(false, "phone mirror"),
@@ -79,21 +74,11 @@ enum class Presentation(val isIndependentApp: Boolean, val words: String) {
 sealed interface PaneContent {
     val presentation: Presentation
 
-    /**
-     * Autobahn's own content, drawn by the tile registered under [tileId]. Until 2026-12-29 people could open some; a stored
-     * one is left out when it is read ([withoutTiles]).
-     */
+    /** Autobahn's own content, drawn by the tile registered under [tileId]: the note of a safe start. Nobody can open one. */
     @Serializable
     @SerialName("tile")
     data class Tile(val tileId: String) : PaneContent {
         override val presentation: Presentation get() = Presentation.OWN_CONTENT
-    }
-
-    /** A third-party app widget, identified by its provider component. */
-    @Serializable
-    @SerialName("widget")
-    data class Widget(val provider: ComponentRef, val label: String? = null) : PaneContent {
-        override val presentation: Presentation get() = Presentation.WIDGET
     }
 
     /** A third-party app, hosted the way [mode] says. */

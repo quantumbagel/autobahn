@@ -90,7 +90,7 @@ class RuleFile(private val path: Path, private val files: StoreFiles = StoreFile
     }
 }
 
-/** One past firing: when (wall clock; null in records from before that was kept), what came of it, and whether it ran. */
+/** One past firing: when (wall clock; null where the ledger has none), what came of it, and whether it ran. */
 data class PastRun(val atMs: Long?, val text: String, val ran: Boolean)
 
 /** One rule as the Automations page lists it. */

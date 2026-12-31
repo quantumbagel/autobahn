@@ -201,10 +201,10 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Screens: layout, rail, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | App-private. An unreadable file is moved aside, never deleted. Unsaved changes are never written. |
+| Screens: layout, rail, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | App-private. An unreadable file is moved aside, never deleted. |
 | Your first-launch choice | Private preferences `autobahn-prefs` | One value. |
 | Per car: the saved screen and theme mode last used, keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size | Private preferences | The car's own text identifies the car; Autobahn does not log it. |
-| Per car: its current layout, pins and Undo history, under the same key | `screens/cars/<digest>/`, private files | The key is stored inside that directory; its name is a digest of it. |
+| Per car: its current layout and Undo history, under the same key | `screens/cars/<digest>/`, private files | The key is stored inside that directory; its name is a digest of it. |
 | Per car: the default screen it opens with | Private preferences | A screen name. |
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Private preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it. Never exported, logged or shared. |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Private preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared. |
@@ -242,7 +242,7 @@ them.
 
 Settings → Backup & restore writes one JSON document (`autobahn-profile`, schema 2) with:
 
-- the live screen (every arrangement, the rail with pinned shortcuts, the theme) and the saved screens
+- the live screen (every arrangement, the rail, the theme) and the saved screens
 - for each car, the remembered and default screen and theme mode, keyed by what the car calls itself or its picture size
 - the automations, the places you saved, how each app opens and its alerts, and the units
 - the assistant's voice and verbosity
@@ -270,7 +270,7 @@ syncs or shares the folder, that app has them too.
 by package and name), how they are arranged per display shape, and which of the apps
 are for maps or music. Anyone who gets the file can see the layout's name and its apps.
 
-**Never in it:** anything about a car, the rail and its pins, the theme or picture, other layouts, places, automations
+**Never in it:** anything about a car, the rail, the theme or picture, other layouts, places, automations
 or settings.
 
 ## What can leave the device, to whom, after which action
@@ -539,9 +539,6 @@ collected.
   password in it is refused, but a key placed in an endpoint's query string is accepted and stored there. The settings
   page warns when a saved endpoint's query has a parameter that looks like a key (`key`, `api_key`, `token`, `sig`,
   ...). Put keys in the key field.
-- **The keys of Gemini Live and duplex Talk,** which Autobahn no longer has, are removed the same way when the app starts after the update,
-  without being opened. If that can't be verified, each later start tries again. Your provider key stays, also if it is the same key: each credential is
-  stored by itself. To end a key for good, delete it on the service's own page.
 
 **Never in source control.** `.gitignore` blocks key and certificate file types, and `tools/secret-scan.py` fails on
 private keys, common API-key shapes, credential file names, certificate blocks outside an allowlist, and

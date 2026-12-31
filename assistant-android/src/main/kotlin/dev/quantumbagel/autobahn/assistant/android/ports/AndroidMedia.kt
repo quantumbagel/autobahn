@@ -152,7 +152,7 @@ class AndroidMediaBrowserGateway(private val context: Context) : MediaBrowserGat
             ?.getLong(MediaDescriptionCompat.EXTRA_BT_FOLDER_TYPE)
         return BrowsedItem(
             d.mediaId, d.title?.toString(), d.subtitle?.toString(),
-            item.isBrowsable, item.isPlayable, folder, d,
+            item.isPlayable, folder, d,
         )
     }
 }

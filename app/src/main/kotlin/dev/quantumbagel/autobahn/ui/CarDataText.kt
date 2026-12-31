@@ -42,8 +42,7 @@ internal fun holdText(code: GearHoldCode): Int = when (code) {
     GearHoldCode.NOT_HELD_CONTRARY_EVIDENCE -> R.string.gear_hold_contrary
     GearHoldCode.NOT_HELD_SENSORS_LOST -> R.string.gear_hold_sensors_lost
     GearHoldCode.NOT_HELD_NO_MOVEMENT_SIGNAL -> R.string.gear_hold_no_movement_signal
-    // No longer produced (became the movement-data limit); worded as that.
-    GearHoldCode.NOT_HELD_CAR_DATA_QUIET, GearHoldCode.NOT_HELD_MOVEMENT_DATA_STALE -> R.string.gear_hold_movement_data_stale
+    GearHoldCode.NOT_HELD_MOVEMENT_DATA_STALE -> R.string.gear_hold_movement_data_stale
     GearHoldCode.NOT_HELD_MOVEMENT_LOST -> R.string.gear_hold_movement_lost
     GearHoldCode.NOT_HELD_GEAR_NOT_REESTABLISHED -> R.string.gear_hold_gear_not_reestablished
     GearHoldCode.NOT_HELD_MOVED_SINCE_PARK -> R.string.gear_hold_moved_since_park

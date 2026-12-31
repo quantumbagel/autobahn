@@ -488,9 +488,6 @@ class DrivingMonitor(
     /** Why the sensor channel is lost, or null while it is not. */
     val sensorLoss: SensorLossReason? get() = synchronized(lock) { sensorsLost }
 
-    /** The finer cause given with the loss, or null (none given, or not lost). */
-    val sensorLossDetail: SensorLossDetail? get() = synchronized(lock) { sensorsLostDetail }
-
     /** Which sensors the head unit said it provides in this connection (only those it said anything about). */
     val sensorsProvided: Map<VehicleSensor, Boolean> get() = synchronized(lock) { sensorAvailability.toMap() }
 

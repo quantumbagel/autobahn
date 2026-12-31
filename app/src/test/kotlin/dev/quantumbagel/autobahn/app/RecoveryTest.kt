@@ -152,8 +152,6 @@ class RecoveryTest {
     @Test
     fun theSafeLayoutFitsEveryDisplayAndHasNoAppOrSavedThing() {
         val layout = SafeStart.layout()
-        assertNull(layout.theme.wallpaper)
-        assertTrue(layout.rail.shortcuts.isEmpty())
         assertTrue(layout.layout.panes.all { it.content is PaneContent.Tile })
         val registry = TileRegistry.of(listOf(SafeStart.tile {}.definition))
         val fit = FitValidator(registry, LayoutSolver(CompatProfiles.builtIn()))

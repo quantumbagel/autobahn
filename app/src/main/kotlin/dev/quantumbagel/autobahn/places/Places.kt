@@ -21,7 +21,6 @@ import kotlinx.serialization.Serializable
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.UnreadableStoreException
 import dev.quantumbagel.autobahn.vehicle.automation.keepAside
-import dev.quantumbagel.autobahn.vehicle.automation.keepCopy
 import dev.quantumbagel.autobahn.vehicle.automation.replace
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -118,16 +117,6 @@ interface PlacesPersistence {
 
     /** Moves a stored list that [load] could not read aside, never deleting it, and says where; throws if it cannot. */
     fun keepAside(): String
-}
-
-class InMemoryPlaces(private var stored: List<Place> = emptyList()) : PlacesPersistence {
-    override fun load(): List<Place> = stored
-
-    override fun save(places: List<Place>) {
-        stored = places
-    }
-
-    override fun keepAside(): String = "memory"
 }
 
 /**
@@ -429,28 +418,14 @@ class PlacesService(
 }
 
 /**
- * The list as it was kept before it moved to a file: one JSON string in a private preferences entry. [read] is null
- * when there is none; [clear] removes it once the file holds the list.
- */
-interface LegacyPlaces {
-    fun read(): String?
-
-    fun clear()
-}
-
-/**
- * The list in one JSON file (`[{"label":"Home","saved":true}]`, the text the preferences entry held, with an address or
- * a position where a place has one), written
+ * The list in one JSON file (`[{"label":"Home","saved":true}]`, with an address or a position where a place has one), written
  * through `:vehicle`'s [StoreFiles.replace]: forced to storage before it is renamed over the old file, so a power cut
- * leaves the old list or the new one. While there is no file, the [legacy] entry is read instead, and removed after the
- * first successful save. A file (or entry) that cannot be read or decoded is an [IOException] from [load]; [keepAside]
- * then moves the file to `places.json.unreadable` (`-2`, ...: an earlier one is never replaced), or copies an
- * unreadable entry there before removing it. [pathOf] is resolved on first use (on the service's worker): finding the
- * app's files directory checks the disk.
+ * leaves the old list or the new one. A file that cannot be read or decoded is an [IOException] from [load]; [keepAside]
+ * then moves it to `places.json.unreadable` (`-2`, ...: an earlier one is never replaced). [pathOf] is resolved on first use
+ * (on the service's worker): finding the app's files directory checks the disk.
  */
 class FilePlaces(
     pathOf: () -> Path,
-    private val legacy: LegacyPlaces? = null,
     private val files: StoreFiles = StoreFiles.SYSTEM,
 ) : PlacesPersistence {
     private val path by lazy(pathOf)
@@ -458,7 +433,8 @@ class FilePlaces(
     private val json = Json { ignoreUnknownKeys = true }
 
     override fun load(): List<Place> {
-        val text = if (files.exists(path)) String(files.read(path), Charsets.UTF_8) else legacyText() ?: return emptyList()
+        if (!files.exists(path)) return emptyList()
+        val text = String(files.read(path), Charsets.UTF_8)
         return try {
             json.decodeFromString(serializer, text)
         } catch (e: SerializationException) {
@@ -470,22 +446,7 @@ class FilePlaces(
 
     override fun save(places: List<Place>) {
         files.replace(path, json.encodeToString(serializer, places).toByteArray(Charsets.UTF_8))
-        // The file is read from now on, so a stale entry is never read again even if removing it fails.
-        if (legacyText() != null) legacy?.clear()
     }
 
-    override fun keepAside(): String {
-        if (files.exists(path)) return files.keepAside(path).fileName.toString()
-        val text = legacyText() ?: throw IOException("nothing to keep aside")
-        val kept = files.keepCopy(path, text.toByteArray(Charsets.UTF_8))
-        legacy?.clear()
-        return kept.fileName.toString()
-    }
-
-    private fun legacyText(): String? = try {
-        legacy?.read()
-    } catch (e: RuntimeException) {
-        // A preferences entry of another type, or a platform refusal: unreadable, not absent.
-        throw UnreadableStoreException("the earlier places entry could not be read (${e.message})")
-    }
+    override fun keepAside(): String = files.keepAside(path).fileName.toString()
 }

@@ -11,9 +11,6 @@ data class SpsFacts(
     val width: Int?,
     val height: Int?,
 ) {
-    /** Profile 66 with constraint_set1_flag: Constrained Baseline. */
-    val constrainedBaseline: Boolean get() = profileIdc == BASELINE_IDC && (constraintFlags and 0x40) != 0
-
     companion object {
         const val BASELINE_IDC: Int = 66
     }

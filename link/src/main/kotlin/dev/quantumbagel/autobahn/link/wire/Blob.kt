@@ -23,9 +23,3 @@ class Blob(bytes: ByteArray) {
 fun ByteArray.toBlob(): Blob = Blob(this)
 
 fun ByteArray.hex(): String = joinToString("") { "%02x".format(it.toInt() and 0xFF) }
-
-fun hexBytes(hex: String): ByteArray {
-    val clean = hex.filter { !it.isWhitespace() }
-    require(clean.length % 2 == 0) { "odd hex length" }
-    return ByteArray(clean.length / 2) { clean.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
-}

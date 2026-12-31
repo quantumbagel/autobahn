@@ -324,7 +324,7 @@ sealed interface Resolved {
 
     data class Pane(val pane: PaneId) : Resolved
 
-    /** Content to place; [existingPane] is the pane that already has it, if any (it may be minimized). */
+    /** Content to place; [existingPane] is the pane that already has it, if any. */
     data class Content(val content: PaneContent, val existingPane: PaneId?, val item: ResultItem? = null) : Resolved
 
     data class Contents(val all: List<Content>) : Resolved

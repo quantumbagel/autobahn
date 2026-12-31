@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.leaves
 import dev.quantumbagel.autobahn.core.screen.swapped
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -35,15 +34,11 @@ class S8_SavedLayoutsAndSetsTest {
         // the other as it is.
         val wideBefore = layout.wide.leaves()
         val compactBefore = layout.compact!!.leaves()
-        c.onIntent(EditIntent.SetShapeArrangement(DisplayShape.WIDE, layout.wide.swapped(wideBefore[0], wideBefore[1])))
+        c.onIntent(EditIntent.UseLayout(layout.copy(wide = layout.wide.swapped(wideBefore[0], wideBefore[1]))))
         Device.await("swapped on the wide arrangement") { layout.wide.leaves() != wideBefore }
         val wideAfter = layout.wide.leaves()
         assertEquals("the compact arrangement is untouched", compactBefore, layout.compact?.leaves())
-        c.onIntent(
-            EditIntent.SetShapeArrangement(
-                DisplayShape.COMPACT_LANDSCAPE, layout.compact!!.swapped(compactBefore.first(), compactBefore.last()),
-            ),
-        )
+        c.onIntent(EditIntent.UseLayout(layout.copy(compact = layout.compact!!.swapped(compactBefore.first(), compactBefore.last()))))
         Device.await("swapped on the compact arrangement") { layout.compact!!.leaves() != compactBefore }
         val compactAfter = layout.compact!!.leaves()
         assertEquals("the wide arrangement is untouched", wideAfter, layout.wide.leaves())

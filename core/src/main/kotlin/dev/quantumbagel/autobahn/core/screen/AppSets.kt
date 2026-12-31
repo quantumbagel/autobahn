@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.core.screen
 
-import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import kotlinx.serialization.Serializable
 
 /** Windows that stand together. [ground] is the one that stays put while others come and go. */
@@ -10,7 +9,7 @@ data class AppSet(val id: Int, val layout: ScreenLayout, val ground: PaneId? = n
 
 /**
  * The sets of a display besides the one on screen, which is [ScreenDocument.layout]. They keep themselves: leaving a set is all it
- * takes to have it saved. A document written before there were sets has one.
+ * takes to have it saved.
  *
  * An app is one app, whichever sets it is in: it has the same [PaneId] in all of them, and a set only remembers where it stands.
  *
@@ -78,7 +77,6 @@ internal fun ScreenDocument.adopted(other: ScreenLayout): ScreenLayout {
     }
     return other.copy(
         panes = other.panes.map { it.copy(id = names.getValue(it.id)) },
-        minimized = other.minimized?.let(names::getValue), alsoMinimized = other.alsoMinimized.map(names::getValue),
     ).mapArrangements(::rename)
 }
 
@@ -117,25 +115,6 @@ private fun ScreenDocument.keeping(all: List<AppSet>): ScreenDocument? {
             previous = sets.previous?.takeIf { p -> p != first.id && all.any { it.id == p } }, ground = first.ground,
         ),
     )
-}
-
-/**
- * This layout without the tiles that [known] doesn't have: a widget of an earlier version, which nothing brings back as an app that is
- * missing can be. The other windows take its room. Null when it held nothing else.
- */
-fun ScreenLayout.withoutTiles(known: TileRegistry = TileRegistry.EMPTY): ScreenLayout? {
-    val gone = panes.filter { pane -> pane.content.let { it is PaneContent.Tile && known[it.tileId] == null } }
-    if (gone.isEmpty()) return this
-    return gone.fold<Pane, ScreenLayout?>(this) { left, pane -> left?.leaving(pane.id) }?.takeUnless { it.isBare }
-}
-
-/** The same for every set. One that held nothing else is gone, and the last one is then a set where nothing is open. */
-internal fun ScreenDocument.withoutTiles(known: TileRegistry): ScreenDocument {
-    val left = allSets.mapNotNull { set ->
-        set.layout.withoutTiles(known)?.let { AppSet(set.id, it, set.ground?.takeIf { id -> id in it.ids }) }
-    }
-    return if (left == allSets) this
-    else keeping(left) ?: copy(layout = DefaultScreens.empty().layout, fullscreen = null, activeScreen = null, sets = SetShelf(resting = sets.resting))
 }
 
 /** Another set on screen. One that is left with nothing in it is gone. */
@@ -201,9 +180,7 @@ internal fun ScreenDocument.replacing(id: PaneId, content: PaneContent): ScreenD
 
 private fun ScreenLayout.leaving(id: PaneId): ScreenLayout? =
     if (id !in ids) this else if (panes.size == 1) null
-    else copy(panes = panes.filterNot { it.id == id }).restoring(id).mapArrangements { it.without(id) ?: it }
-        // What is left was put away, and a set always shows something.
-        .let { if (it.shownPanes.isEmpty()) it.restored() else it }
+    else copy(panes = panes.filterNot { it.id == id }).mapArrangements { it.without(id) ?: it }
 
 /** Closed everywhere. A set it was alone in goes with it, unless that is the only one. */
 internal fun ScreenDocument.closing(id: PaneId): ScreenDocument {
@@ -234,7 +211,7 @@ internal fun ScreenDocument.arranged(id: Int, root: LayoutNode, new: Map<PaneId,
     val open = openPanes.associate { it.id to it.content }
     val panes = ids.map { Pane(it, set.layout.content(it) ?: open[it] ?: new[it] ?: return null) }
     val same = ids.toSet() == set.layout.ids.toSet()
-    val old = set.layout.restored().copy(panes = panes)
+    val old = set.layout.copy(panes = panes)
     val upright = shape == DisplayShape.PORTRAIT
     val layout = when {
         same && (!upright || old.portrait != null) -> old.withArrangementFor(shape, root)

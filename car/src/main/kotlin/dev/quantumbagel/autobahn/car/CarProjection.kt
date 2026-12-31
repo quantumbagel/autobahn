@@ -92,7 +92,7 @@ class CarProjectionConfig(
  *         override fun onHome() = home.goHome()
  *         override fun onTalk(event: TalkEvent) = assistant.talk(event)
  *     }),
- *     identitySource = VaultIdentitySource(vault),
+ *     identitySource = { vault.loadForSession() },    // off the main thread
  * ))
  * CarProjection.state.collect { render(it) }          // phase, explanation, stats
  * CarProjection.lookForCar(context); CarProjection.stop(context)
@@ -127,15 +127,6 @@ object CarProjection {
     val liveness: SharedFlow<Long> get() = signals.heard
 
     /**
-     * Car-data liveness, separate from [liveness]: fires **only** for messages the head unit sends on its own on the
-     * sensor channel (sensor batches, sensor error reports), never for ping answers, video acknowledgements or anything
-     * else this side's traffic elicits. So a link whose pings are answered while car data has stopped shows [liveness]
-     * ticking and this silent. Cars send sensors on change; read silence together with [sensorStatus]. Hot, no replay,
-     * conflated; the value is that session's running count.
-     */
-    val carDataLiveness: SharedFlow<Long> get() = signals.carDataHeard
-
-    /**
      * What the head unit did with each sensor type Autobahn asks for (driving status, speed, gear, parking brake, night
      * mode), as it happens: [SensorChannelEvent.Started], or [SensorChannelEvent.Unavailable] with a typed reason (not
      * offered, sensor channel refused, unanswered or closed mid-session, start rejected or unanswered within
@@ -160,7 +151,11 @@ object CarProjection {
      */
     val lastHeardAtMs: StateFlow<Long?> get() = signals.lastHeardAtMs
 
-    /** Receipt time of the latest car-data message (what [carDataLiveness] counts), same clock and rules. */
+    /**
+     * Receipt time of the latest car-data message (one the head unit sends on its own on the sensor channel, never an answer
+     * to this side), same clock and rules. A link whose pings are answered while car data has stopped moves only
+     * [lastHeardAtMs]. Cars send sensors on change; read silence together with [sensorStatus].
+     */
     val lastCarDataAtMs: StateFlow<Long?> get() = signals.lastCarDataAtMs
 
     private val _surfaceEvents = MutableSharedFlow<SurfaceEvent>(replay = 0, extraBufferCapacity = 64)

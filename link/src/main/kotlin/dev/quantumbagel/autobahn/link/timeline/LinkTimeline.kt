@@ -77,14 +77,10 @@ class LinkTimeline(private val clock: MonotonicClock) {
         return maxOf(acked, bound)
     }
 
-    fun versionRequestToUsableHome(): Long? = at(Mark.VERSION_REQUEST)?.let { v -> usableHomeAt()?.minus(v) }
-
     fun cableToUsableHome(): Long? {
         if (at(Mark.WIRELESS_HANDOFF) != null) return null
         return at(Mark.ATTACH)?.let { a -> usableHomeAt()?.minus(a) }
     }
-
-    fun versionRequestToFirstFrame(): Long? = interval(Mark.VERSION_REQUEST, Mark.FIRST_FRAME_SENT)
 
     /** Every consecutive pair of recorded marks with the time between them, for a log line. */
     fun steps(): List<Triple<Mark, Mark, Long>> = recorded().zipWithNext { (a, ta), (b, tb) -> Triple(a, b, tb - ta) }

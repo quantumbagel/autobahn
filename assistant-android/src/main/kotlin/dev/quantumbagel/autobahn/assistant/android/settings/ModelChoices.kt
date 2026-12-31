@@ -6,13 +6,11 @@ import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.provider.chat.plainModelName
-import java.time.LocalDate
 
 /**
  * Offline suggestions, not a registry of supported models. Only the actual address and ID are saved. Choosing a service fills in its
  * first one. The hosted ones take tool calls at their [endpoint][TaskPreset.endpoint], by the services' own pages on
- * 30 December 2026. OpenAI has one: for its larger current models it describes tools only with another API. A model that
- * leaves this list because its maker ends it goes on [retiredModels].
+ * 30 December 2026. OpenAI has one: for its larger current models it describes tools only with another API.
  */
 internal enum class TaskPreset(
     val endpoint: String?,
@@ -61,30 +59,6 @@ internal fun modelNote(id: String): Int? = when (plainModelName(id).replace('.',
     "gpt-6-luna" -> R.string.assistant_model_luna
     else -> null
 }
-
-/** A model Autobahn once suggested and its maker shuts down on [lastDay]. [replacement] is one of today's suggestions. */
-internal class RetiredModel(val name: String, val lastDay: LocalDate, val replacement: String)
-
-/** From the makers' own pages, read on 30 December 2026. */
-internal val retiredModels = listOf(
-    // https://developers.openai.com/api/docs/deprecations
-    RetiredModel("gpt-4.1-mini", LocalDate.of(2027, 1, 14), "gpt-6-luna"),
-    RetiredModel("gpt-4.1", LocalDate.of(2027, 1, 14), "gpt-6-luna"),
-    // https://aistudio.google.com/docs/deprecations. Google may answer with a newer model instead, at that model's price.
-    RetiredModel("gemini-2.5-flash", LocalDate.of(2026, 12, 1), "gemini-3.5-flash-lite"),
-    RetiredModel("gemini-2.5-pro", LocalDate.of(2026, 12, 1), "gemini-helium"),
-)
-
-/** The saved model's end and the ID to use instead at the same service. */
-internal data class Retirement(val lastDay: LocalDate, val replacement: String)
-
-/** Null for a model that isn't on [retiredModels], and at the person's own address, where the maker's date says nothing. */
-internal val ProviderSettings.retirement: Retirement?
-    get() {
-        val old = retiredModels.firstOrNull { it.name == plainModelName(model) } ?: return null
-        val instead = TaskPreset.forEndpoint(endpoint)?.suggestions?.firstOrNull { plainModelName(it) == old.replacement }
-        return instead?.let { Retirement(old.lastDay, it) }
-    }
 
 /** The saved address a search token was given for; null for every other credential. */
 internal fun AssistantSettings.searchAddress(field: CredentialField): String? = when (field) {

@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.carlink
 
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
-import dev.quantumbagel.autobahn.car.identity.ImportOutcome
 import dev.quantumbagel.autobahn.car.identity.VaultMetadata
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
@@ -33,9 +32,6 @@ data class IdentityFacts(
 )
 
 data class IdentityView(val kind: IdentityKind, val explanation: String, val facts: IdentityFacts?)
-
-/** What a finished import tells the person. [ok] false leaves the previous identity in place. */
-data class ImportMessage(val ok: Boolean, val text: String)
 
 /** The one headline of the Car page's status: one state for one fact. */
 enum class CarHeadline {
@@ -130,13 +126,6 @@ object CarScreenPresenter {
             status.explanation,
             status.metadata?.let { facts(it, null, zone, locale) },
         )
-    }
-
-    /** `:link`'s and `:car`'s own sentences: what was wrong with the file, or why it could not be stored. */
-    fun importMessage(outcome: ImportOutcome): ImportMessage = when (outcome) {
-        is ImportOutcome.Stored -> ImportMessage(true, outcome.status.explanation)
-        is ImportOutcome.Rejected -> ImportMessage(false, outcome.explanation)
-        is ImportOutcome.StorageFailed -> ImportMessage(false, outcome.detail)
     }
 
     private fun facts(m: VaultMetadata, daysLeft: Long?, zone: ZoneId, locale: Locale): IdentityFacts {

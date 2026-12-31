@@ -18,13 +18,13 @@ import kotlinx.serialization.Serializable
 /**
  * One exported profile: everything that makes Autobahn look and behave like *yours*, and nothing secret.
  *
- * In it: the live screen (every arrangement, rail with pinned shortcuts and dock, theme), the saved screens (every
+ * In it: the live screen (every arrangement, the rail's edge, theme), the saved screens (every
  * arrangement), per-car preferences, the automations, the places the person kept, how each app opens, the units, and the
  * assistant's voice and verbosity. So it is personal, though not secret: a kept place can be a home address. **Never in
  * it**: the projection identity, any AI key or credential, provider, search or places endpoints (omitted entirely: a URL
  * may carry credentials in its user-info or query, and an endpoint is a choice of service, not a look), app grants, kept
  * memory, notification access, recent places, when an automation ran or that it was approved, or anything from a vault.
- * A wallpaper is exported **by name only**, never the picture. `ProfileTest` pins every field name that can be serialized.
+ * `ProfileTest` pins every field name that can be serialized.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -39,17 +39,13 @@ data class ProfileFile(
     val automations: List<ProfileAutomation> = emptyList(),
     val places: List<ProfilePlace> = emptyList(),
     val apps: List<ProfileApp> = emptyList(),
-    /** A `UnitChoice` by name; null in a file from before there was one. */
+    /** A `UnitChoice` by name. */
     val units: String? = null,
 ) {
     companion object {
         const val FORMAT: String = "autobahn-profile"
 
-        /**
-         * The format this build writes and the newest it reads. 2 added [automations], [places], [apps] and [units]; a file
-         * of 1 has none of them and is read as it always was. A build that knows only 1 refuses a 2 instead of quietly
-         * leaving the automations out.
-         */
+        /** The format this build writes and the newest it reads. */
         const val SCHEMA: Int = 2
     }
 }
@@ -67,7 +63,6 @@ data class ProfileAutomation(
 
 /**
  * A place the person kept, with its address or position where it has one. Recent ones are a history and are not exported.
- * An older build reads the label and leaves the rest.
  */
 @Serializable
 data class ProfilePlace(
@@ -93,7 +88,7 @@ data class ProfileApp(
     val preferredFps: Int? = null,
 )
 
-/** The live screen: its layout (wide, compact and portrait arrangements), rail and dock, theme, and its saved name. */
+/** The live screen: its layout (wide, compact and portrait arrangements), rail, theme, and its saved name. */
 @Serializable
 data class ProfileScreen(
     val layout: ScreenLayout,
