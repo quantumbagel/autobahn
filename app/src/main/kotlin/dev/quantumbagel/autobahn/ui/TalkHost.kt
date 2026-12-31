@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage as Assi
 import dev.quantumbagel.autobahn.assistant.android.ui.CompactTalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
+import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
@@ -69,7 +70,12 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     val slide = remember { PageSlide() }
     val openOn by a.openOn.collectAsState()
     val open = openOn == surface
-    if (!open) LaunchedEffect(workspace) { workspace.talkOut = false }
+    // Whoever starts over on the page goes on with it, until something is said. With nothing to read it would leave.
+    var again by remember { mutableStateOf(false) }
+    if (!open) LaunchedEffect(workspace) {
+        workspace.talkOut = false
+        again = false
+    }
     if (!open && !slide.seen) return
     // The car screen's own back dispatcher: declared after the car's sheets, so it is asked first while Talk is open.
     if (car && open) BackHandler { a.closeTalk() }
@@ -79,7 +85,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     if (open) SideEffect { last = now }
     val state = if (open) now else last
     if (open && state.write != null) LaunchedEffect(workspace) { workspace.talkOut = true }
-    val out = open && (workspace.talkOut || toRead(state))
+    val out = open && (workspace.talkOut || again && showsExamples(state) || toRead(state))
     val quiet = open && !out && !state.busy && state.controlling == null &&
             (state.mic == MicState.OFF || state.mic == MicState.MUTED_BY_POLICY)
     // It has done what it was asked, and the edge has said so.
@@ -91,14 +97,18 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     val link by container.car.state.collectAsState()
     val carMicrophone = remember(link) { a.microphone() == TalkMicrophone.CAR }
     val context = LocalContext.current
+    val intent: (TalkIntent) -> Unit = {
+        if (it == TalkIntent.End) again = true
+        a.onTalkIntent(it)
+    }
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room()).semantics { testTagsAsResourceId = true }) {
         EdgePage(
             slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, asks = state.confirmation?.id, tag = TAG_TALK_PANEL,
         ) {
             val fill = Modifier.weight(1f)
-            if (car) CompactTalkSurface(state, a::onTalkIntent, fill, onClose = a::closeTalk, carMicrophone = carMicrophone)
+            if (car) CompactTalkSurface(state, intent, fill, onClose = a::closeTalk, carMicrophone = carMicrophone)
             else TalkSurface(
-                state, a::onTalkIntent, fill,
+                state, intent, fill,
                 onClose = a::closeTalk,
                 onOpenSettings = onOpenSettings?.let { { a.closeTalk(); container.phonePages.open(SettingsPage.ASSISTANT) } },
                 onAllowMicrophone = { openAppInfo(context) },

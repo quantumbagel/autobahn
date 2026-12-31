@@ -102,7 +102,7 @@ class DayOnPhone internal constructor(
         )
     }
 
-    private val notes = PhoneDueNotes(context)
+    private val notes = PhoneDueNotes(context, inFront)
     internal val ringer: DayRinger by lazy {
         DayRinger(scope, Dispatchers.IO, day, say, inCar, talk, calls, AlarmTone(context), notes, SystemClock::elapsedRealtime, journal)
     }

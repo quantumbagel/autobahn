@@ -208,6 +208,7 @@ class AssistantHost(
     private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
     private val talkEnabled = MutableStateFlow(false)
+    private val talkOffered = MutableStateFlow(false)
     private val rules by lazy { RuleFile(dataDir().resolve("automations/rules.json"), files) }
     private val automationsUi = MutableStateFlow(AutomationsUi())
 
@@ -216,6 +217,9 @@ class AssistantHost(
 
     /** Show shortcuts without forcing the runtime to start on the UI thread. */
     val enabled: StateFlow<Boolean> = talkEnabled.asStateFlow()
+
+    /** Talk has a place on the phone's edge: also before the assistant was set up, because there somebody finds it. It says so then, and leads there. */
+    val offered: StateFlow<Boolean> = talkOffered.asStateFlow()
 
     /** Talk has a question that nobody answered yet, also while it is closed. As [enabled], it starts nothing. */
     val questionWaits: StateFlow<Boolean> get() = waits
@@ -475,7 +479,10 @@ class AssistantHost(
     /** Starts following the car link, the editor and the engine's clock. Call once. None of them ends another. */
     fun start() {
         editorScope.launchKept {
-            runtime.settings.collectKept { talkEnabled.value = it.settings.enabled }
+            runtime.settings.collectKept {
+                talkEnabled.value = it.settings.enabled
+                talkOffered.value = it.settings.enabled || it.settings.provider.endpoint.isBlank()
+            }
         }
         editorScope.launchKept {
             runtime.talk.collectKept { waits.value = it.confirmation != null }

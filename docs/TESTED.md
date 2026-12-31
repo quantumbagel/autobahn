@@ -73,8 +73,11 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   No person's voice, no car, no road noise and no locked phone (the tablet's PIN) were tried.
 - **The assistant's screens** were looked at on the emulator (2026-12-30): the settings pages, Timers and lists, and Talk with most of its cards, upright and on its side, on a simulated wide and compact car,
   by day and at night, with normal and the largest letters, and gone through with the knob. The AI service, search, recognizer and voice were stand-ins, so it says nothing about how anything
-  sounds or how well it hears. **Much was rebuilt after that and nobody has seen it on any screen:** the setup in three steps, Ready for the car, Apps, Privacy, When to ask, the examples in Talk and the page What can I say?, Talk on a phone
-  on its side, and cards that follow a timer or a reminder. A ringing call was never looked at either. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
+  sounds or how well it hears. What was rebuilt after that was looked at the same way that evening, on another emulator (Android 17, 1080 x 2400): the first minutes of a new user, the setup in three steps with each service chosen, Ready for the car,
+  Apps, Privacy, When to ask, the examples and What can I say?, Talk on its side with the keyboard open, and a timer and a reminder that come due on the phone and on the simulated car. Most of what was wrong is fixed and was looked at again. Nine
+  requests were made with `claude-sonnet-5-6` set up and a stand-in recognizer: questions, a reminder, a timer, an app and three settings pages. All did what was asked. The phone understood some of them itself, and at least five went to the model.
+  **Not looked at:** an article, a reminder and a ringing timer in the car after their last fixes, Privacy, Apps and Memory in the largest letters, the settings at night, the new pages gone through with the knob, a whole setup with a real key,
+  a card with real search results, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
 - **Private data on the phone.** No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
 - **What people can say** (2026-12-30). Of the 60 sentences on the page What can I say?, 15 are understood by the phone itself, and did what they say when they were run once on a computer with stand-ins. The other 45 need a model. As a list they haven't been
   tried with a live one, though the live benchmark and the voice runs below had many like them.

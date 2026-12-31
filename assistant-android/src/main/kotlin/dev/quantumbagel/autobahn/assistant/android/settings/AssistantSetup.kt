@@ -131,7 +131,8 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         when {
             moved && vault != VaultState.Empty -> Note(stringResource(R.string.assistant_setup_new_key), warning = true)
             vault == VaultState.Unreadable -> Note(stringResource(R.string.assistant_key_unreadable), warning = true)
-            else -> Note(stringResource(R.string.assistant_setup_key_detail))
+            // Who runs a server of their own made its key.
+            chosen != TaskPreset.CUSTOM -> Note(stringResource(R.string.assistant_setup_key_detail))
         }
         Note(stringResource(chosen.steps()))
         if (vault is VaultState.RemovalUnverified) {
@@ -163,7 +164,6 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         OutlinedTextField(
             value = model, onValueChange = { model = it }, singleLine = true,
             label = { Text(stringResource(R.string.assistant_setup_model_id)) },
-            isError = model.isBlank(),
             supportingText = if (model.isBlank()) ({ Text(stringResource(R.string.assistant_setup_model_missing)) }) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
@@ -179,7 +179,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     // Only a server of their own needs it before it can work.
     if (chosen == TaskPreset.CUSTOM) Advanced()
 
-    Note(stringResource(R.string.assistant_ui_test_sends, stringResource(chosen.label())))
+    Note(stringResource(R.string.assistant_ui_test_sends, stringResource(if (chosen == TaskPreset.CUSTOM) R.string.assistant_task_custom_named else chosen.label())))
     val missing = when {
         address.isBlank() -> R.string.assistant_endpoint_blank
         model.isBlank() -> R.string.assistant_setup_model_missing

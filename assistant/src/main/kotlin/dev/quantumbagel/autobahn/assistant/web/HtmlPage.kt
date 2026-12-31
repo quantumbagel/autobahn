@@ -23,7 +23,7 @@ object HtmlPage {
     private val EMPTY = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
     private val OUT = setOf(
         "nav", "footer", "aside", "form", "noscript", "template", "svg", "iframe", "select", "button", "dialog", "menu", "object",
-        "canvas", "audio", "video", "head",
+        "canvas", "audio", "video", "head", "figcaption",
     )
     private val RAW = setOf("script", "style", "title", "textarea")
     private val INLINE = setOf(
@@ -154,8 +154,10 @@ object HtmlPage {
             val hidden = "hidden" in attributes || attributes["aria-hidden"] == "true" ||
                     attributes["style"]?.lowercase()?.let(HIDDEN::containsMatchIn) == true
             val marks = attributes["class"]?.lowercase()?.split(SPACES).orEmpty()
+            // The number of a source, "[4]". On a link the same class means something else.
+            val source = name == "sup" && "reference" in marks
             open += Open(
-                name, around?.out == true || name in OUT || hidden || marks.any { it in NOTICES } || name == "header" && !main, main,
+                name, around?.out == true || name in OUT || hidden || source || marks.any { it in NOTICES } || name == "header" && !main, main,
                 around?.link == true || name == "a", around?.beside == true || marks.any { it in BESIDE },
             )
         }

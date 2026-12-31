@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
 import dev.quantumbagel.autobahn.assistant.android.ui.ConfirmationUi
 import java.util.Locale
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
@@ -225,6 +226,7 @@ class AssistantWiringTest {
         s.home.controller.start()
         s.host.start()
         runCurrent()
+        assertTrue("whoever never set it up finds it on the phone's edge", s.host.offered.value && !s.host.enabled.value)
 
         // Rail Talk on the phone opens the phone's Talk surface, in its explained off state.
         s.home.send(SurfaceIntent.RailTapped(RailItem.Talk))
@@ -248,6 +250,10 @@ class AssistantWiringTest {
         runCurrent()
         assertEquals(emptyList<String>(), s.platform.created)
         assertEquals(TalkMicrophone.PHONE, s.host.microphone())
+
+        s.host.runtime.onSettingsIntent(SettingsIntent.SetEndpoint(EndpointField.PROVIDER, "https://llm.example.test/v1/chat/completions"))
+        runCurrent()
+        assertFalse("set up and off, it is gone from there", s.host.offered.value)
     }
 
     @Test

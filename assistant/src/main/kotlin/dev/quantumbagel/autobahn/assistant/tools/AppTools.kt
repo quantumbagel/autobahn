@@ -87,7 +87,7 @@ class InstalledAppsTool(
     private val map: () -> String? = { null },
 ) : Tool {
     override val name = "installed_apps"
-    override val sayings = Sayings(Topic.WINDOWS, "Which music apps do I have?")
+    override val sayings = Sayings(Topic.WINDOWS, "Which music apps do I have?", last = true)
     override val plain = PlainWords("I looked at the apps on the phone.", "looking at the apps")
     override val outsideText = OutsideText.NAMES
     override val description =
@@ -235,7 +235,7 @@ private suspend fun MediaCatalogPort.searched(
 /** Searches one app's media catalog and returns the observed items. Never starts playback. */
 class MediaSearchTool(private val media: MediaCatalogPort) : Tool {
     override val name = "media_search"
-    override val sayings = Sayings(Topic.MUSIC, "Which albums does this artist have?")
+    override val sayings = Sayings(Topic.MUSIC, "Which albums does this artist have?", last = true)
     override val plain = PlainWords.search("The app's music was searched.", "searching the app's music") { r ->
         if (r.facts["by_name_only"] != JsonPrimitive(true)) null
         else "Nothing was found or checked: the app can't be searched, only asked to play that by name. Nothing was played."

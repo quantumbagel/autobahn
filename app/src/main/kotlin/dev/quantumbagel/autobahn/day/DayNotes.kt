@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.assistant.day.DayCall
 
 /** The phone's own alarm tone, at the volume of alarms. */
 internal class AlarmTone(private val context: Context) : Bell {
@@ -49,8 +50,11 @@ internal class AlarmTone(private val context: Context) : Bell {
     }
 }
 
-/** What is due, on the phone, with the buttons that answer it. What it is about is hidden on a lock screen that hides private things. */
-internal class PhoneDueNotes(private val context: Context) : DueNotes {
+/**
+ * What is due, on the phone, with the buttons that answer it. What it is about is hidden on a lock screen that hides private things.
+ * [inFront]: Autobahn is on the phone's screen and shows it there, so Android must not lay the same over it.
+ */
+internal class PhoneDueNotes(private val context: Context, private val inFront: () -> Boolean) : DueNotes {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var posted = emptySet<Int>()
 
@@ -89,11 +93,16 @@ internal class PhoneDueNotes(private val context: Context) : DueNotes {
             },
         )
         val title = context.getString(if (d.timer) R.string.day_note_timer else R.string.day_note_reminder)
+        // The title says already that it is a reminder.
+        val words = (d.call as? DayCall.Remind)?.takeIf { !d.call.late }?.reminder?.text ?: d.words
+        val quiet = inFront()
         fun build(text: String?) = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_clock).setContentTitle(title).setContentText(text)
             .setCategory(if (d.ringsForMs != null) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
             .setContentIntent(DayAlarms.openApp(context)).setOngoing(ongoing).setOnlyAlertOnce(true)
-        return build(d.words).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(build(null).build()).setAutoCancel(!ongoing).apply {
+            // It is among the notifications, and doesn't come out by itself: only the head of a group may, and this one has none.
+            .apply { if (quiet) setGroup(QUIET).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+        return build(words).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(build(null).build()).setAutoCancel(!ongoing).apply {
             if (!(over && d.timer)) {
                 addAction(action(d.id, DayReceiver.DONE, if (d.ringsForMs != null) R.string.day_stop else R.string.day_done))
                 if (!d.call.late || !d.timer) addAction(action(d.id, DayReceiver.LATER, if (d.timer) R.string.day_more else R.string.day_later))
@@ -112,6 +121,7 @@ internal class PhoneDueNotes(private val context: Context) : DueNotes {
     companion object {
         private const val CHANNEL = "due"
         private const val TAG = "due"
+        private const val QUIET = "quiet"
 
         /** Apart from what is due now, which a new one with the same number would replace. */
         private const val LEFT = 1_000_000

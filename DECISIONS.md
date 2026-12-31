@@ -175,6 +175,8 @@ simulation or parked.
   access, Assisted control and Record what happens are gone. Ask the assistant for one of them, and the page that has it now opens. **When to ask** shows its presets and the single questions only on demand.
 - **The tools say what can be said.** Since 2026-12-30. The page "What can I say?", Talk's examples and the answer to "What can you do?" come from the tools themselves, because a list kept beside them would be wrong
   with the next tool. An example is sent as soon as it's pressed, so none has a made-up name in it or loses anything. Messages aren't looked at to offer one.
+- **Talk is on the phone's edge before the assistant is set up.** Since 2026-12-30, because nobody would look in the settings for something they don't know of. It says that nothing is set up and leads there,
+  and listens to nothing. Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.
 - **In the car the phone is away.** Decided 2026-12-30. Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from
   Android is allowed beforehand on the phone, on one page, **Ready for the car**, with a card for each access that is missing. A missing permission is said once in the car, with where to allow it.
 - **Nothing pressed on the car display opens on the phone.** Decided 2026-12-30, for the same reason: nobody would see it until the drive is over. A window that can't show its app

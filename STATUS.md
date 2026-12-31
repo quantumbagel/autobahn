@@ -42,8 +42,8 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-30.
 - One person, with the tablet's own microphone: about 27 requests in a quiet room. The words were right but for a few names.
 - Never tried: road noise, a phone's microphone, a car's microphone and speakers.
 
-**Its screens.** The settings, Talk and the cards were looked at on the emulator. Much was rebuilt after that and **nobody has seen it**: the setup in three steps, Ready for the car, Apps, Privacy, When to ask, the examples
-in Talk and "What can I say?".
+**Its screens.** The settings, the setup, Talk and the cards were looked at on the emulator, also in large letters, on a phone on its side and on a simulated car. **Nobody has seen them on a phone or in a car**
+([what is missing](docs/TESTED.md)).
 
 **AI models.** The setup suggests `claude-sonnet-5-6` first for Claude, because it made the fewest mistakes ([numbers](docs/TESTED.md)). Tried with real requests: `claude-sonnet-5-6`, `claude-haiku-5-5` and `gpt-6-luna` (through a proxy, not at their makers' own address) and `gemini-3.5-flash-lite`. Not tried: `gemini-helium`, OpenRouter, a server of your own.
 

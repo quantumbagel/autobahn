@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -493,9 +496,9 @@ private fun TalkBar(
 }
 
 /**
- * The phone's Talk panel, top to bottom: the state and Close; the conversation (it scrolls, the newest at the end),
- * with result lists and clarification choices; one problem sentence; a waiting confirmation; typed input;
- * the round button with Start over; and one line about who hears the microphone ([carMicrophone]: it is the car's).
+ * The phone's Talk panel, top to bottom: the state and Close; the conversation (it scrolls, and what was asked last is at its top),
+ * with result lists and clarification choices, or a waiting confirmation. At the foot, where they stay whatever is above them: one problem
+ * sentence, typed input, the round button with Start over, and one line about who hears the microphone ([carMicrophone]: it is the car's).
  * On its side a phone has no room for an answer and the text field: with an answer there, the field is a button beside the round one.
  *
  * [onClose] closes Talk and keeps the conversation (the host's close); null hides Close. [onOpenSettings] opens the
@@ -564,13 +567,20 @@ fun TalkSurface(
                     if (showsExamples(state)) Examples(state, onIntent, Modifier.weight(1f, fill = false), onSayings)
                     else Conversation(state, onIntent, Modifier.weight(1f, fill = false))
                     ControlRun(state, car = false)
-                    Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
-                    if (!folded) TypedInput(onIntent, draft, open = typing)
                 }
             }
         }
-        if (ready) {
-            Footer(state, onIntent, car = false, carMicrophone, onType = { typing = true }.takeIf { folded && state.confirmation == null })
+        if (ready) Column {
+            if (state.confirmation == null) Column(
+                Modifier.padding(top = 12.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
+                if (!folded) TypedInput(onIntent, draft, open = typing)
+            }
+            // A keyboard leaves a phone on its side room for the field alone.
+            if (!lowPhone() || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                Footer(state, onIntent, car = false, carMicrophone, onType = { typing = true }.takeIf { folded && state.confirmation == null })
+            }
         }
     }
 }
@@ -600,11 +610,9 @@ fun CompactTalkSurface(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        // In large letters they stand one below the other, which leaves too little for what they answer. They scroll with it then.
-        val asking = ready && state.confirmation != null
-        val question = state.confirmation?.takeIf { asking && labelLines() == 1 }
+        val question = state.confirmation?.takeIf { ready }
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(state, onClose, car = true, onCollapse = onToggleDetails) { if (asking) SecondaryButton(state, onIntent, car = true) }
+            Header(state, onClose, car = true, onCollapse = onToggleDetails) { if (question != null) SecondaryButton(state, onIntent, car = true) }
             if (!ready) {
                 AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true, setUp = state.setUp)
                 return@Column
@@ -625,7 +633,7 @@ fun CompactTalkSurface(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) content@{
                 if (state.confirmation != null) {
-                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true, answers = question == null) }
+                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true) }
                     RecordingStatus(state, car = true)
                     return@content
                 }
@@ -655,7 +663,7 @@ fun CompactTalkSurface(
             }
         }
         if (question != null) Column(Modifier.padding(top = 12.dp, end = 8.dp)) { AnswerButtons(state, question, onIntent, car = true) }
-        else if (ready && !asking) Footer(state, onIntent, car = true, carMicrophone)
+        else if (ready) Footer(state, onIntent, car = true, carMicrophone)
     }
 }
 
@@ -690,6 +698,9 @@ private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onC
     val live = state.availability == TalkAvailability.READY && listening(state.mic)
     val idle = stringResource(R.string.assistant_mic_off)
     val tint = if (live) c.primary else c.onSurfaceVariant
+    // In the car the microphone's button stands beside the word then. One microphone is enough, and in large letters the question says it.
+    val asks = car && state.confirmation != null && !live
+    val written = word?.takeUnless { asks && labelLines() > 1 }
     Row(Modifier.fillMaxWidth().heightIn(min = target), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
@@ -697,25 +708,27 @@ private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onC
                 .semantics(mergeDescendants = true) {
                     // Never said into an open microphone: "Starting" and the opening sound come before it.
                     if (!capturing(state.mic)) liveRegion = LiveRegionMode.Polite
-                    if (word == null) contentDescription = idle
+                    if (written == null) contentDescription = word ?: idle
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val off = state.availability != TalkAvailability.READY || state.mic == MicState.ERROR ||
                     state.mic == MicState.MUTED_BY_POLICY
-            Icon(
-                painterResource(if (off) R.drawable.assistant_ic_mic_off else R.drawable.assistant_ic_mic),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(if (car) 32.dp else 24.dp),
-            )
-            if (word != null) {
-                Spacer(Modifier.width(8.dp))
+            if (!asks || off) {
+                Icon(
+                    painterResource(if (off) R.drawable.assistant_ic_mic_off else R.drawable.assistant_ic_mic),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(if (car) 32.dp else 24.dp),
+                )
+                if (written != null) Spacer(Modifier.width(8.dp))
+            }
+            if (written != null) {
                 Text(
-                    word,
+                    written,
                     style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                     color = if (live) c.primary else c.onSurface,
-                    // In the car the microphone stands beside it while something is asked, which leaves too little for one line.
+                    // In the car the microphone stands beside it while something is asked, which can leave too little for one line.
                     maxLines = if (car) maxOf(2, labelLines()) else labelLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1174,28 +1187,29 @@ private fun ProblemRow(
     car: Boolean,
     onDismiss: (() -> Unit)?,
 ) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        WarningMark(car)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text,
-            style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-            color = c.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        action?.let { (label, press) -> TextAction(label, car, press) }
-        if (onDismiss != null) {
-            IconButtonLabelled(
-                R.drawable.assistant_ic_close,
-                stringResource(R.string.assistant_dismiss),
-                onDismiss,
-                size = if (car) CAR_TARGET else PHONE_TARGET,
+    // Beside large letters it would leave a word or two to a line.
+    val under = labelLines() > 1
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            WarningMark(car)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text,
+                style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
+            if (!under) action?.let { (label, press) -> TextAction(label, car, press) }
+            if (onDismiss != null) {
+                IconButtonLabelled(
+                    R.drawable.assistant_ic_close,
+                    stringResource(R.string.assistant_dismiss),
+                    onDismiss,
+                    size = if (car) CAR_TARGET else PHONE_TARGET,
+                )
+            }
         }
+        if (under) action?.let { (label, press) -> TextAction(label, car, press) }
     }
 }
 
@@ -1218,7 +1232,9 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
             (if (clarification != null) 1 else 0) + (if (state.hearing != null) 1 else 0)
     // Not the size, which is capped.
     LaunchedEffect(state.nextId, clarification, recording, state.hearing != null) {
-        if (count > 0) list.animateScrollToItem(count - 1)
+        // An answer is read from its beginning, however much comes with it.
+        val asked = state.entries.indexOfLast { it is ConversationEntry.You }.takeIf { it >= 0 && !recording && state.hearing == null }
+        if (count > 0) list.animateScrollToItem(if (asked == null) count - 1 else asked + if (state.hiddenEarlier > 0) 1 else 0)
     }
     LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.hiddenEarlier > 0) {

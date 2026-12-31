@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.ui
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,9 @@ internal fun RoadOverlay(container: AppContainer) {
     if (call == null && instead == null && first == null) return
     // Beside Talk where there is room, so that both can be read and closed. In the middle it would lie over it.
     val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
-    Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
+        val left = maxWidth - PAGE_WIDTH
+        val beside = talking && LocalRailEdge.current.dock.let { it != DockPosition.BOTTOM && it != DockPosition.TOP } && left >= LEAST
         val at = Modifier.align(
             when {
                 !talking -> Alignment.TopCenter
@@ -86,7 +89,7 @@ internal fun RoadOverlay(container: AppContainer) {
                 LocalRailEdge.current.dock == DockPosition.BOTTOM || LocalRailEdge.current.dock == DockPosition.TOP -> Alignment.TopCenter
                 else -> AbsoluteAlignment.TopRight
             },
-        )
+        ).then(if (beside) Modifier.widthIn(max = left) else Modifier)
         if (call != null) key(call.key) { CallCard(call, at) }
         else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
         else if (first != null) key(first.id) { DuePanel(first, { container.day.ringer.done(first.id) }, { container.day.ringer.later(first.id) }, at) }
@@ -204,3 +207,6 @@ private const val STUCK_MS = 4_000L
 
 /** How long a route must be over before the question about it goes. */
 private const val ROUTE_OVER_MS = 3_000L
+
+/** Narrower than this its two buttons have no room for their words, and it lies over Talk. */
+private val LEAST = 360.dp

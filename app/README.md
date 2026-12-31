@@ -125,7 +125,8 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 - **Ringing.** `DayRinger` says what is due through `SpokenMessages.alarms`: in the car through its speakers, else here after the phone's alarm tone. A timer
   rings for two minutes, an alarm for ten, a reminder is said once. It waits for a call and for Talk, and pressing Talk hushes it.
 - **Answers.** `DuePanel` on both displays (in `RoadOverlay`, so the knob works), the notification, the assistant and `DayPage` all write to the `DayBook`. The
-  ringer follows that and falls silent. In the car nothing depends on the phone's notification.
+  ringer follows that and falls silent. In the car nothing depends on the phone's notification. While Autobahn is in front on the phone, the notification
+  is there without coming out, because the panel says it already.
 - **The alarm's sound.** From Android 17 on, an app that isn't on the screen can only be heard as an alarm (`USAGE_ALARM`, with the exact-alarm permission). So the tone,
   the voice and its audio focus use that on the phone. `RingService` keeps the phone awake for it.
 - **Permissions** are all in `DayPermissions`, which also has their entry for "Ready for the car".

@@ -142,7 +142,7 @@ internal fun workspaceFrame(
     val context = LocalContext.current
     val prefs = remember(context) { DisplayPreferences.get(context) }
     val profiles by prefs.profiles.collectAsState()
-    val talkEnabled by container.assistant.enabled.collectAsState()
+    val talkEnabled by (if (car) container.assistant.enabled else container.assistant.offered).collectAsState()
     DisposableEffect(ws) { onDispose { ws.reset() } }
     LaunchedEffect(talking, ui.sheetFor(car) != null) { if (talking || ui.sheetFor(car) != null) ws.center = false }
     LaunchedEffect(profiles) { homeBanners.applyAlerts { prefs.profile(it).alerts } }

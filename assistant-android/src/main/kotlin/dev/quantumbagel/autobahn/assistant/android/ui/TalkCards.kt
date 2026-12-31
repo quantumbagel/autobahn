@@ -284,7 +284,8 @@ internal fun ChoiceRow(
 ) {
     val c = MaterialTheme.colorScheme
     val finished = stringResource(R.string.assistant_row_done)
-    val lines = if (whole) Int.MAX_VALUE else if (car) labelLines() else 2
+    // In the car one line is enough to choose by. What is only told is all there is to see of it.
+    val lines = if (whole) Int.MAX_VALUE else if (car && onClick != null) labelLines() else 2
     Row(
         Modifier
             .fillMaxWidth()
@@ -405,7 +406,7 @@ internal val RING_ROOM = 6.dp
  * That a step can cost money is said first: the question itself only names the control. Without [answers] the buttons stand somewhere else.
  */
 @Composable
-internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, answers: Boolean = true) {
+internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {
     val type = MaterialTheme.typography
     val draft = c.draft
     var typing by remember(c.id) { mutableStateOf(false) }
@@ -424,7 +425,7 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
                 Reading(stringResource(R.string.assistant_confirm_cost), if (car) type.titleLarge else type.titleMedium, car)
             }
             // Never cut short, any of it: this is the whole of what a yes allows.
-            val title = if (c.goes && draft != null) stringResource(R.string.assistant_goes_message) else c.whatWillHappen
+            val title = if (c.goes && draft != null) stringResource(R.string.assistant_goes_message) else if (c.goes) c.whatWillHappen else asked(c.whatWillHappen)
             Reading(title, if (car) type.titleLarge else type.titleMedium, car, Modifier.fillMaxWidth())
             if (draft != null) Column(Modifier.fillMaxWidth()) {
                 Reading(stringResource(R.string.assistant_draft_to, draft.name), if (car) type.titleLarge else type.titleMedium, car)
@@ -446,7 +447,8 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
             )
         }
         confirmNote(c)?.let { Caption(stringResource(it), car) }
-        if (answers) AnswerButtons(state, c, onIntent, car, text, typing) {
+        // The car has them under all this, where they stay in sight.
+        if (!car) AnswerButtons(state, c, onIntent, car = false, text, typing) {
             onIntent(TalkIntent.Hold(c.id))
             typing = true
         }
@@ -456,6 +458,9 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
         Caption(stringResource(hint), car)
     }
 }
+
+/** "Call Anna, mobile." is said with "Yes or no?" behind it. Above two buttons it is the question itself. What has more sentences stays as it is. */
+internal fun asked(what: String): String = if (what.endsWith('.') && ". " !in what) what.dropLast(1) + "?" else what
 
 /** No, Change where there is a message, and the affirmative answer, which sends [text]. [type]: Change on the phone. */
 @Composable

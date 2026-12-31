@@ -2,11 +2,14 @@
 package dev.quantumbagel.autobahn.assistant.android.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
@@ -19,14 +22,16 @@ fun showsExamples(s: TalkUiState): Boolean =
     s.availability == TalkAvailability.READY && s.examples.isNotEmpty() && s.entries.isEmpty() && s.hearing == null && !s.busy &&
             s.confirmation == null && s.clarification == null && s.recordedSteps == null && s.failure == null
 
-/** On the phone: a few sentences to press, and the way to all of them ([onMore]). */
+/** On the phone: a few sentences to press, and above them, where it is always in sight, the way to all of them ([onMore]). */
 @Composable
 internal fun Examples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier, onMore: (() -> Unit)?) = Column(
     modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    Caption(stringResource(R.string.assistant_examples), car = false)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Caption(stringResource(R.string.assistant_examples), car = false) }
+        onMore?.let { TextAction(stringResource(R.string.assistant_sayings_title), car = false, it) }
+    }
     state.examples.forEach { words -> BigButton(words, null, { onIntent(TalkIntent.Send(words)) }, Modifier.fillMaxWidth()) }
-    onMore?.let { TextAction(stringResource(R.string.assistant_sayings_title), car = false, it) }
 }
 
 /** In the car: as many as fit as a whole, because nobody scrolls there while driving. A press is as good as saying it. */

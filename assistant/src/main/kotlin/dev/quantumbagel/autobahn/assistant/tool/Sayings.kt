@@ -27,8 +27,11 @@ class Topic(val id: String, val title: String, val can: String) {
     }
 }
 
-/** What people say for a tool: whole sentences that do what they say. People and names in them are made up. */
-class Sayings(val topic: Topic, vararg words: String) {
+/**
+ * What people say for a tool: whole sentences that do what they say. People and names in them are made up. [last]: it only asks about something,
+ * which is no way to begin a topic whose other sentences do something.
+ */
+class Sayings(val topic: Topic, vararg words: String, val last: Boolean = false) {
     val words: List<String> = words.toList()
 }
 
@@ -48,7 +51,7 @@ object WhatToSay {
 
     fun byTopic(tools: Collection<Tool>): List<TopicSayings> = tools.mapNotNull { t -> t.sayings?.let { it to t.lacks() } }
         .groupBy { (said, _) -> said.topic.id }.values.sortedBy { place(it.first().first.topic) }
-        .map { all -> TopicSayings(all.first().first.topic, all.flatMap { (said, lacks) -> said.words.map { TopicSayings.Saying(it, lacks) } }) }
+        .map { all -> TopicSayings(all.first().first.topic, all.sortedBy { (said, _) -> said.last }.flatMap { (said, lacks) -> said.words.map { TopicSayings.Saying(it, lacks) } }) }
 
     /** At most [most] sentences for this moment, each about something else: first what goes on now. */
     suspend fun now(tools: Collection<Tool>, most: Int): List<String> {

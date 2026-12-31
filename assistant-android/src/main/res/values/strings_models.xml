@@ -11,6 +11,8 @@
     <string name="assistant_task_gemini">Gemini chat (Google)</string>
     <string name="assistant_task_openrouter">OpenRouter</string>
     <string name="assistant_task_custom">My own server</string>
+    <!-- In the middle of a sentence. -->
+    <string name="assistant_task_custom_named">your server</string>
 
     <!-- Under each of them in the setup: what it costs and what happens to what it gets. One line. -->
     <string name="assistant_terms_no_training">Pay as you go. Doesn\'t train on what you send unless you agree.</string>
@@ -19,8 +21,8 @@
     <string name="assistant_terms_custom">Cost and privacy depend on the server.</string>
 
     <!-- Under a suggested model. The costs are from the live benchmark, December 2026 -->
-    <string name="assistant_model_sonnet">Made the fewest mistakes in our tests, also with misheard words. About 1 cent a request.</string>
-    <string name="assistant_model_haiku">A little quicker, and less than a tenth of a cent a request. Acts on misheard words more often.</string>
+    <string name="assistant_model_sonnet">Made the fewest mistakes in our tests, even when words were misheard. About 1 cent a request.</string>
+    <string name="assistant_model_haiku">Less than a tenth of a cent a request, and a little quicker. Does the wrong thing more often when words were misheard.</string>
     <string name="assistant_model_luna">Less than a tenth of a cent a request. Made more mistakes than Claude in our tests.</string>
 
     <string name="assistant_task_suggestions">Choose a suggestion or enter a model ID. Your account may not include every model listed.</string>

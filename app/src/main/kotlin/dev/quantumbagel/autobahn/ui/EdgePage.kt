@@ -118,7 +118,7 @@ internal fun EdgePage(
     val side = dock == DockPosition.START || dock == DockPosition.END || dock == null
     val sign = if (dock == DockPosition.END || dock == DockPosition.BOTTOM) -1 else 1
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val long = if (side) minOf(PAGE_WIDTH, maxWidth - 56.dp) else minOf(maxOf(PAGE_HEIGHT, maxHeight * UPRIGHT), maxHeight - 56.dp)
+        val long = if (side) minOf(PAGE_WIDTH, maxWidth - 56.dp) else minOf(maxOf(PAGE_HEIGHT, maxHeight * if (labelLines() > 1) UPRIGHT_LARGE else UPRIGHT), maxHeight - 56.dp)
         val px = with(LocalDensity.current) { (long + 8.dp).toPx() }
         if (shown) Box(
             Modifier.fillMaxSize()
@@ -224,6 +224,9 @@ internal val PAGE_HEIGHT = 422.dp
 
 /** Of a display that is held upright. An answer or a list there is longer than a window is high. */
 private const val UPRIGHT = 0.7f
+
+/** The same in large letters, which leave less of an answer in sight. */
+private const val UPRIGHT_LARGE = 0.9f
 
 /** Critically damped, 0.36 s: what carries a window ([dev.quantumbagel.autobahn.render.Glide]). */
 private val SLIDE = spring<Float>(Spring.DampingRatioNoBouncy, stiffness = 305f)

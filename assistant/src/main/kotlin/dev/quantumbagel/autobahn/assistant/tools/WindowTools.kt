@@ -338,7 +338,7 @@ internal class Assessed<T : Any> {
 class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
     override val name = "windows_describe"
     override val group = ToolGroup.WINDOWS
-    override val sayings = Sayings(Topic.WINDOWS, "What do I have open?")
+    override val sayings = Sayings(Topic.WINDOWS, "What do I have open?", last = true)
     override val plain = PlainWords("I looked at the windows.", "looking at the windows", aside = true)
     override val laterStepsNeedIt = true
     override val description =

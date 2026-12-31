@@ -23,7 +23,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 
 ### 1. Setting up the assistant (10 minutes)
 
-1. Press Talk on the edge. It says that the assistant isn't set up. Press **Set it up**.
+1. Press Talk on the edge. It is there before anything is set up, and says so. Press **Set it up**.
 2. No provider is chosen. Choose each of the five once: does one line say what it costs and what happens to your data, and does step 2 say how to get a key there? Could somebody follow it who has never heard of a key?
 3. Set up yours. After the test comes **Ask your first question**: Talk opens with a few examples and doesn't listen.
 4. Press an example. Then **Start over**: are the examples back, and do they fit what is on the screen?
@@ -61,7 +61,7 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 ### 5. Timers and reminders (5 minutes)
 
 1. "Set a timer for one minute." When it rings, press **2 more minutes** in its window. The card in Talk counts down again. Press **Stop** there: the card says so.
-2. "Remind me in one minute to stretch." Press **In 10 minutes** in its window: the card has the new time.
+2. "Remind me in one minute to stretch." With Autobahn open it shows once, in its own window, and no notification lies over it. Press **In 10 minutes** there: the card has the new time.
 3. A timer for two minutes, then the screen off. Does it ring on time, with a voice that says which one?
 
 ### 6. Looking things up (5 minutes)

@@ -48,7 +48,8 @@ class WebTextTest {
             """<title>Tram - Sample Wiki</title><main><h1>Tram</h1><div class="mw-indicators">1\u00b0N 2\u00b0E</div><div class="noprint">From Sample Wiki</div>
             <div role="note" class="hatnote x">This article is about the vehicle. For the film, see <a href=/f>Tram (film)</a>.</div>
             <table class="box-x plainlinks Ambox"><tr><td>This article needs more sources.</table>
-            <table class="infobox vevent"><tr><th>Tram<tr><th>Speed<td>70 km/h</table><p>A tram runs on rails in a street. ${"Really. ".repeat(30)}</p><p>It stops.</p></main>""",
+            <table class="infobox vevent"><tr><th>Tram<tr><th>Speed<td>70 km/h</table><figure><img src=t.jpg><figcaption>A tram in 1931</figcaption></figure>
+            <p>A tram runs on rails in a <a class="reference internal" href=/s>street</a>.<sup id=c4 class="reference"><a href=#n4>[4]</a></sup> ${"Really. ".repeat(30)}</p><p>It stops.</p></main>""",
         )
         assertEquals(listOf("Tram", "A tram runs on rails in a street.", "It stops.", "Tram", "Speed 70 km/h"), article.paragraphs.map { it.substringBefore(" Really.") })
 

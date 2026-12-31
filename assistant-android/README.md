@@ -578,12 +578,12 @@ paints a background or covers anything. From top to bottom:
    while it is open, and Close.
 2. While nothing was said yet: up to four sentences that fit the moment, each to be pressed, and on the phone **What can I say?** (`ui/TalkExamples.kt`). The car shows
    three, or as many as fit whole, without scrolling, and answers a press aloud. For somebody who has never asked anything (`AssistantSettings.asked`) the panel comes out
-   by itself for this; later only when it is pulled out.
-3. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll. Under the reply stands what
+   by itself for this; later only when it is pulled out, or stays out after Start over.
+3. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll, and the phone begins at what was asked last. Under the reply stands what
    code saw each action do, but not a look-up that went well: its results or its answer are there (`ui.extraLines`).
-4. One problem sentence with at most one action.
-5. A confirmation or clarification.
-6. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read.
+4. A confirmation or clarification. On the car the answers stand at the foot in place of the controls, in sight however long the question is. On the phone they scroll with it.
+5. One problem sentence with at most one action. On the phone it stands at the foot, with what follows.
+6. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read, and with the keyboard open it is alone at the foot.
 7. The controls, and a caption saying which microphone listens.
 
 | Control | When | Does |
