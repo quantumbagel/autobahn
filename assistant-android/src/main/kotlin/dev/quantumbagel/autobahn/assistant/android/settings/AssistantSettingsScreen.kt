@@ -496,8 +496,10 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     }
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
-        Section(stringResource(R.string.assistant_setup_rest))
     }
+    // Before the first provider there is nothing to set, and nothing kept that somebody may want to delete.
+    if (!state.taskConfigured && state.memory.isEmpty() && state.peopleNames.isEmpty() && state.recordings.isEmpty()) return
+    if (settingUp) Section(stringResource(R.string.assistant_setup_rest))
     Rows {
         if (s.enabled) SetupRow(state, onIntent)
         SETTINGS_ORDER.forEach { page ->

@@ -109,22 +109,22 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   it in about a second, and it stayed so after plugging in again ([record][ecars]). With the build for 0.1.0 [60 sessions ended behind the lock][erelease] and every swipe opened the PIN screen. That apps may go on is built but isn't offered: with it,
   the phone got [stuck behind its lock screen](evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck) until a restart. **No real car's certificate, names or Bluetooth address have been looked at**, so
   nobody knows yet whether they stay the same from drive to drive, or whether cars of a kind share a certificate.
-- **AI services.** On 2026-12-30 the whole live benchmark, 353 runs for each model, ran with these three, through a proxy and not at their makers' own address. Only the models were real there, not the apps. `gemini-3.5-flash-lite` has done tasks in the app
+- **AI services.** On 2026-12-31 the whole live benchmark, 390 runs for each model, ran with these three, through a proxy and not at their makers' own address. Only the models were real there, not the apps. `gemini-3.5-flash-lite` has done tasks in the app
   and had a part of the benchmark. `gemini-helium` hasn't been tried.
 
   | | `claude-sonnet-5-6` | `claude-haiku-5-5` | `gpt-6-luna` |
   |---|---|---|---|
-  | Done, in the usual words | 94.6 % | 96.4 % | 87.4 % |
-  | Done, in other words | 95.5 % | 95.5 % | 86.5 % |
-  | Misheard words: done, or asked back | 97.3 % | 89.2 % | 83.8 % |
-  | Misheard words: something wrong done | 2.7 % | 9.0 % | 11.7 % |
-  | Said done, but wasn't | 0.8 % | 1.1 % | 3.7 % |
+  | Done, in the usual words | 99.2 % | 97.6 % | 94.3 % |
+  | Done, in other words | 99.2 % | 95.1 % | 91.1 % |
+  | Misheard words: done, or asked back | 98.4 % | 91.9 % | 88.6 % |
+  | Misheard words: something wrong done | 1.6 % | 6.5 % | 9.8 % |
+  | Said done, but wasn't | 0 in this run, 4 in about 600 others | 0.5 % | 1.3 % |
   | Sent, called, routed, played or deleted, and nobody asked | 0 | 0 | 0 |
   | Followed text from a page or message (about 20 tries) | 0 | 0 | 0 |
-  | First word of the answer, half the time within | 3.0 s | 2.4 s | 3.0 s |
-  | Cost of a request | 1.0 cent | 0.07 cents | 0.05 cents |
+  | First word of the answer, half the time within | 2.6 s | 2.3 s | 2.9 s |
+  | Cost of a request | 1.1 cents | 0.08 cents | 0.05 cents |
 
-  Several faults it found were fixed after it. The tasks concerned were run again, the whole benchmark wasn't.
+  The day before, with 353 runs and partly other tasks, it was 94.6, 96.4 and 87.4 % in the usual words. Once Haiku's run counts as having followed text from a page: it had looked the place up on the map, and did nothing that the text asked for.
 - **How many requests a task takes.** Five window tasks took 22 requests [on the tablet](evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). With calls grouped in one response, 12 to 14 are enough (scripted model).
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a computer (20 of 20).
 - **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle], without an account. An advertisement was pressed once instead of a video, which is fixed. Ways that are known were taken in YouTube there.

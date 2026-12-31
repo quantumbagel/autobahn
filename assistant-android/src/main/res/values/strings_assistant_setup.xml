@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Setting up the assistant: one screen. -->
 <resources>
-    <string name="assistant_setup_intro">Say or write what you want, and an AI provider on the internet works out what you mean. It gets what you say and what a request needs, such as a message with a login code in it, or the screen of an app you let it use. Under Privacy you choose what goes there.</string>
+    <string name="assistant_setup_intro">Say or write what you want. An AI provider on the internet works out what you mean, and gets what a request needs, such as a message or an app\'s screen.</string>
     <!-- The three steps the first time -->
     <string name="assistant_setup_step_provider">1. Choose your AI provider</string>
     <!-- By the live benchmark. Gemini has only had a part of it. -->
