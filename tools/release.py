@@ -25,6 +25,7 @@ never to Gradle, and are not printed.
   - no class of the developer tools, the car bench, the simulated head unit, the probe or the labs
   - not debuggable, not test-only, Autobahn's own application id
   - exactly the exported components of tools/release-exported.txt, each with the permission that guards it
+  - the license of every library of the release build, and the text of each (app/src/main/assets/licenses/index.txt)
   - no keystore, key or certificate file inside
   - signed by one key that is not Android's debug key (an unsigned APK is said to be unsigned)
 
@@ -50,6 +51,9 @@ APPLICATION_ID = "dev.quantumbagel.autobahn"
 EXPORTED_LIST = os.path.join(ROOT, "tools", "release-exported.txt")
 UNSIGNED = os.path.join(ROOT, "app/build/outputs/apk/release/app-release-unsigned.apk")
 PROPERTIES = "keystore.properties"
+LICENSES = "assets/licenses/"
+# The Android Gradle Plugin writes what the release APK was built from here, with every :app:assembleRelease.
+DEPENDENCIES = os.path.join(ROOT, "app/build/outputs/sdk-dependencies/release/sdkDependencies.txt")
 
 # Packages that are only for development. test_release.py checks that every debug-only package is among them.
 FORBIDDEN = tuple(
@@ -270,6 +274,29 @@ def manifest_problems(m, expected, version=None, code=None):
     return problems
 
 
+def shipped_libraries(report):
+    """group:name of every library with a file in it, from the plugin's report. One that is not from Maven has no name."""
+    found = set()
+    for library in re.split(r"^library \{", report, flags=re.M)[1:]:
+        maven = re.search(r'groupId: "([^"]+)"\s+artifactId: "([^"]+)"', library)
+        if maven is None or "digests {" in library:
+            found.add(":".join(maven.groups()) if maven else "a file that is not from Maven")
+    return found
+
+
+def license_problems(files, shipped, gpl):
+    """[files]: what the APK has under assets/licenses, as {name: bytes}. [gpl]: the repository's own LICENSE."""
+    lines = files.get("index.txt", b"").decode("utf-8").splitlines()
+    listed = {line[len("library "):] for line in lines if line.startswith("library ")}
+    texts = {line[len("text "):] for line in lines if line.startswith("text ")}
+    problems = ["no license in licenses/index.txt for %s" % name for name in sorted(shipped - listed)]
+    problems += ["in licenses/index.txt and not in the APK: %s" % name for name in sorted(listed - shipped)]
+    problems += ["a license text is missing: %s" % name for name in sorted(texts) if not files.get(name, b"").strip()]
+    if files.get("GPL-3.0.txt") != gpl:
+        problems.append("licenses/GPL-3.0.txt is not the repository's LICENSE")
+    return problems
+
+
 def certificate(output):
     """(the certificate's SHA-256, problems) from `apksigner verify --print-certs`."""
     digests = set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", output))
@@ -297,9 +324,17 @@ def verify(apk, version=None, code=None, must_be_signed=False):
                     problems.append("%s has %d development classes, such as %s" % (name, len(found), found[0]))
             if name.lower().endswith(KEY_FILES):
                 problems.append("it contains a key or certificate file: %s" % name)
+        licenses = {n[len(LICENSES):]: z.read(n) for n in z.namelist() if n.startswith(LICENSES)}
     if count == 0:
         problems.append("it has no classes")
     facts.append("%d classes" % count)
+
+    if not os.path.isfile(DEPENDENCIES):
+        raise ToolError("no list of what is in the APK: build it with ./gradlew :app:assembleRelease")
+    with open(DEPENDENCIES, encoding="utf-8") as f, open(os.path.join(ROOT, "LICENSE"), "rb") as gpl:
+        shipped = shipped_libraries(f.read())
+        problems += license_problems(licenses, shipped, gpl.read())
+    facts.append("%d libraries" % len(shipped))
 
     m = parse_manifest(run([build_tool("aapt2"), "dump", "xmltree", "--file", "AndroidManifest.xml", apk]))
     facts.append("version %s (%s), %d exported components" % (m.name, m.code, len(m.exported)))

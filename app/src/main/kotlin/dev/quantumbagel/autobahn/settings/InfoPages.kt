@@ -78,9 +78,9 @@ private fun InfoRow(@StringRes title: Int, @StringRes text: Int, @StringRes more
     stringResource(title), detail = listOfNotNull(stringResource(text), more?.let { stringResource(it) }).joinToString("\n"),
 )
 
-/** Version, the licence and where the source is; the third-party software in this build is closed until asked for. */
+/** Version, the license and where the source is, the licenses of everything in the APK, and who the data is from. */
 @Composable
-internal fun AboutPage() {
+internal fun AboutPage(onLicenses: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
@@ -88,21 +88,9 @@ internal fun AboutPage() {
     Body(stringResource(R.string.about_version, version))
     Fact(stringResource(R.string.about_license_title), stringResource(R.string.about_license_body))
     Fact(stringResource(R.string.about_source_title), stringResource(R.string.about_source))
-    val apache = stringResource(R.string.thirdparty_apache)
-    FoldGroup(stringResource(R.string.about_third_party_title)) {
-        // The runtime table of THIRD_PARTY_NOTICES.md.
-        listOf(
-            R.string.thirdparty_androidx,
-            R.string.info_thirdparty_media,
-            R.string.thirdparty_compose,
-            R.string.thirdparty_kotlin,
-            R.string.thirdparty_coroutines,
-            R.string.thirdparty_serialization,
-            R.string.info_thirdparty_others,
-        ).forEach { GroupRow(stringResource(it), detail = apache) }
-        GroupRow(stringResource(R.string.thirdparty_shizuku), detail = stringResource(R.string.thirdparty_mit))
+    SettingsGroup { SettingRow(stringResource(R.string.settings_licenses), onClick = onLicenses) }
+    FoldGroup(stringResource(R.string.about_data_title)) {
         GroupRow(stringResource(R.string.about_weather))
         GroupRow(stringResource(R.string.about_places))
-        GroupRow(stringResource(R.string.about_third_party_body))
     }
 }

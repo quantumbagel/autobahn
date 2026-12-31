@@ -120,6 +120,34 @@ class ReleaseTest(unittest.TestCase):
         open_to_all = m._replace(debuggable=True, test_only=True, package="x")
         self.assertEqual(len(release.manifest_problems(open_to_all, expected)), 3)
 
+    def test_every_library_in_the_apk_has_its_license_there(self):
+        report = """library {
+  maven_library {
+    groupId: "a"
+    artifactId: "ships"
+    version: "1"
+  }
+  digests {
+    sha256: "x"
+  }
+}
+library {
+  maven_library {
+    groupId: "a"
+    artifactId: "only-names-others"
+  }
+}
+"""
+        shipped = release.shipped_libraries(report)
+        self.assertEqual(shipped, {"a:ships"})
+        self.assertEqual(len(release.shipped_libraries(report + "library {\n  digests {\n  }\n}\n")), 2, "a local file")
+        files = {"index.txt": b"[A]\ntext A.txt\nlibrary a:ships\n", "A.txt": b"Free", "GPL-3.0.txt": b"GPL"}
+        self.assertEqual(release.license_problems(files, shipped, b"GPL"), [])
+        self.assertEqual(len(release.license_problems(files, shipped | {"b:new"}, b"GPL")), 1, "a new library")
+        self.assertEqual(len(release.license_problems(files, set(), b"GPL")), 1, "one that is gone")
+        self.assertEqual(len(release.license_problems(dict(files, **{"A.txt": b" "}), shipped, b"GPL")), 1, "no text")
+        self.assertEqual(len(release.license_problems({}, shipped, b"GPL")), 2, "no licenses at all")
+
     def test_one_key_signs_it_and_not_the_debug_key(self):
         line = "Signer #1 certificate DN: %s\nSigner #1 certificate SHA-256 digest: %s\n"
         self.assertEqual(release.certificate(line % ("CN=Owner", "ab" * 32)), ("ab" * 32, []))

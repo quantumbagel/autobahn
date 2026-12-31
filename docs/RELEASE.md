@@ -63,6 +63,8 @@ The script checks the APK before publishing the release files. To check an exist
 - It has no class from the developer tools, the car bench, the simulated head unit, `:probe` or `:labs`.
 - It isn't debuggable or test-only, and has Autobahn's application ID and the version you asked for.
 - It exports exactly what's in `tools/release-exported.txt`, each component with the permission that guards it.
+- It has the license of every library in it, and no license of one that is gone ([where they are](../THIRD_PARTY_NOTICES.md#in-the-app)). This reads the dependency list of the last
+  `:app:assembleRelease`, so check an APK right after you build it.
 - It has no keystore, key or certificate file in it.
 - It's signed by one key, and not Android's debug key. The script prints the certificate's SHA-256; compare it with the last
   release's.

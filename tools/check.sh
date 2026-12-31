@@ -9,7 +9,7 @@
 #   - release assembly:     :app, and the :car, :assistant-android and :windows libraries
 #   - API levels:           tools/api-level-check.py on the debug and release APKs of :app (compiled DEX against minSdk)
 #   - release contents:     tools/release.py --verify on the unsigned release APK (no development classes, the expected
-#                           exported components), and that tool's own tests
+#                           exported components, a license for every library), and that tool's own tests
 #   - tooling self-tests, local documentation links and a scan of tracked and non-ignored untracked files
 # Usage: tools/check.sh [--offline]
 #

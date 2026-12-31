@@ -172,7 +172,7 @@ data class PingResponse(val timestamp: Long, val data: Blob? = null) : LinkMessa
 }
 
 /**
- * Navigation focus. Field 1 = type, 1 projected / 2 native. The ids come from our notes; the field layout is
+ * Navigation focus. Field 1 = type, 1 native / 2 projected. The ids come from our notes; the field layout is
  * NOT confirmed there (see PROVENANCE.md).
  */
 data class NavFocus(override val id: Int, val type: Int) : LinkMessage {
@@ -183,8 +183,8 @@ data class NavFocus(override val id: Int, val type: Int) : LinkMessage {
     override fun encode(): ByteArray = ProtoWriter.encode { int32(1, type) }
 
     companion object {
-        const val PROJECTED: Int = 1
-        const val NATIVE: Int = 2
+        const val NATIVE: Int = 1
+        const val PROJECTED: Int = 2
 
         fun decode(id: Int, body: ByteArray): NavFocus = NavFocus(id, Fields(body).int(1) ?: 0)
     }

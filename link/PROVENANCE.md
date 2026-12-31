@@ -83,8 +83,9 @@ SEI-carried state used by tests.
 
 ## Uncertain — only a real head unit can settle these
 
-1. Navigation focus field layout (`type` in field 1, 1 projected / 2 native): from general knowledge of the public
+1. Navigation focus field layout (`type` in field 1, 1 native / 2 projected): from general knowledge of the public
    aasdk definitions; not confirmed in the notes or R (the earlier project does not handle nav focus).
+   f1xpl/aasdk has no names for the values, but f1xpl/openauto answers every request of the phone with 2, so 2 is the phone's navigation (seen 2026-12-30; until then we had them the other way round). Nothing in the app asks for it yet.
 2. Whether Android's TLS stack (Conscrypt) accepts the X.509 v1 identities cars expect as a TLS 1.2 server
    certificate, and which cipher suites real head units offer.
 3. Touch convention (shown area vs full frame) and touch/key timestamp units per car.
@@ -105,11 +106,42 @@ SEI-carried state used by tests.
    and nothing so close to zero that it looks like another scale). The range is read and never shown: its unit is
    unknown. A wrong scale that still gives a plausible number cannot be noticed without a car.
 
+## Licenses of the sources
+
+Read 2026-12-30 in each project's own repository, at the commit that was used. We took numbers and the order of messages, no code. If code had been copied:
+
+| Source | What its repository says | With GPL-3.0-or-later |
+| --- | --- | --- |
+| [f1xpl/aasdk](https://github.com/f1xpl/aasdk/tree/9ee5283245a630afce3a441696b9dde484ecbcd9) `9ee5283` | GNU GPLv3 in the README. Each of the 96 files in `aasdk_proto/` says version 3 "or (at your option) any later version". Copyright (C) 2018 f1x.studio (Michal Szwaj) | Compatible |
+| [opencardev/openauto](https://github.com/opencardev/openauto/blob/4cc739b813622739b09352655581072fc4d39280/LICENSE) `4cc739b` | GPLv3 in LICENSE, "or any later version" in its files | Compatible |
+| [opencardev/aasdk](https://github.com/opencardev/aasdk/tree/5483c6481742d35bd9ed5923eb74a3562eeab84b) `5483c64`, `9bf6adf` | GNU GPLv3 in the README, which links to a LICENSE file that isn't there. The C++ files say version 3 or later. **None of the 254 files under `protobuf/` names a license or an owner** | C++: compatible. `protobuf/`: [open](#open-items) |
+| [gartnera/headunit](https://github.com/gartnera/headunit/tree/1cfb398d5b81bbc586dd11f111aa40bc0a1edb88) `1cfb398` | AGPL-3.0, and "or any later version" in the notice of Michael A. Reid | **Not for copying.** AGPL code may be combined with GPLv3 code, but stays under the AGPL. The earlier project used it to compare numbers. We found none of ours that only it has |
+| Enum tables of Google's Desktop Head Unit | Part of the Android SDK. [Its terms](https://developer.android.com/studio/terms) (3.4) forbid copying, reverse engineering and derivative works | **Not compatible**, and naming Google doesn't change that: [open](#open-items) |
+
+The sources of the wireless setup are [below](#phone-side-wireless-setup-wpp-2026-12-20), with their licenses. MIT and GPLv3 fit. AARE and open-android-auto have version 3 in LICENSE;
+don't copy from them without checking that a file may also be used under later versions.
+
 ## Open items
 
-- **Source licenses.** The ids and field numbers originally come from f1xpl/aasdk `9ee5283`, opencardev/aasdk `5483c64` and
-  `9bf6adf`, opencardev/openauto `4cc739b`, gartnera/headunit `1cfb398`, and Google's Desktop Head Unit enum tables. We
-  haven't checked all of their licenses.
+- **Numbers that come from Google's own tables.** [The commit](https://github.com/opencardev/aasdk/commit/e8236a67) that brought `protobuf/` to OpenCarDev's aasdk says it follows
+  [galdocs](https://milek7.pl/.stuff/galdocs/readme.md), and galdocs says its definitions were extracted from the Desktop Head Unit's binary. So the README's GPLv3 can't be relied on for
+  them, and AARE's copy has the same origin. The earlier project also read enum tables of the Desktop Head Unit itself.
+
+  Most of our ids, fields and values are in f1xpl/aasdk of 2018 too, or are Android's own constants (key codes, touch actions). These aren't:
+
+  | What | Used for | Another source |
+  | --- | --- | --- |
+  | Frame rate 1 = 60, 2 = 30 | Choosing the video format | **None.** f1xpl/aasdk and gartnera/headunit have it the other way round |
+  | Resolutions 4 to 9 | Formats above 1080p, and upright ones | None |
+  | Codec on each format (10), display id and type on a display (6, 7), display id on the input (5), head-unit info (17), service list field 14, touchscreen type (3) | Finding the main display and naming the car | 10, 6, 7 and 17 were seen in the Accord's list; what they mean wasn't |
+  | Video focus 3 and 4, ids 0x0009, 0x00FF, 0x800B and 0x8004 with its fields, ping data | Reading messages that are then ignored, logged or end a channel | 0x800B was seen from the Accord |
+  | Audio stream 4, voice session 1 and 2, negative status codes, driver position | Names and one default | Voice session: gartnera/headunit |
+  | Key codes 65537, 65538, 65540 | Buttons for media, navigation and phone | Seen in the Accord's list. Their names weren't |
+  | The scales of odometer and temperature, the meaning of the microphone's answer, "unsolicited" in audio focus (2), density field 9 | Reading and showing values | None |
+  | Wireless setup: fields of the version messages and of the start response, status codes, ids 8 to 10 | Wireless setup | None that is independent. They are in OpenCarDev's and AARE's tables, not in galdocs, and nobody says where they are from. Ids 1 to 7 and the network fields are in WirelessAndroidAutoDongle (MIT) |
+
+  Whether bare numbers needed to talk to a car may be used although their source may not be copied is a legal question. **The owner has to decide it**, and may want advice.
+  The smallest way out without it: leave out what is only read and ignored, leave wireless setup out of the release or keep to what the MIT project has, and take the rest from the service list and the messages of a real car, beginning with the frame rate.
 
 ## Where the driver sits (service discovery field 6), 2026-12-24
 

@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What is in the release APK and under which license, for Settings, About, Licenses. One [name] each, with the license,
+# the copyright lines and NOTICE lines, the files with the license's text, and the libraries as Gradle resolves them.
+# tools/release.py --verify fails when a library in the APK is missing here, or one here is no longer in the APK. Before you
+# add one, read its license and look for code of others in it. THIRD_PARTY_NOTICES.md says where each text comes from.
+
+[Autobahn]
+license GNU General Public License 3.0 or later
+text GPL-3.0.txt
+
+[AndroidX and Jetpack Compose]
+license Apache License 2.0
+copyright Copyright The Android Open Source Project
+copyright With kotlinx.collections.immutable, Copyright 2016-2019 JetBrains s.r.o.
+copyright With FlatBuffers, Copyright 2014 Google Inc.
+text Apache-2.0.txt
+library androidx.activity:activity
+library androidx.activity:activity-compose
+library androidx.activity:activity-ktx
+library androidx.annotation:annotation-experimental
+library androidx.annotation:annotation-jvm
+library androidx.arch.core:core-common
+library androidx.arch.core:core-runtime
+library androidx.autofill:autofill
+library androidx.collection:collection-jvm
+library androidx.collection:collection-ktx
+library androidx.compose.animation:animation-android
+library androidx.compose.animation:animation-core-android
+library androidx.compose.foundation:foundation-android
+library androidx.compose.foundation:foundation-layout-android
+library androidx.compose.material3:material3-android
+library androidx.compose.material:material-ripple-android
+library androidx.compose.runtime:runtime-android
+library androidx.compose.runtime:runtime-annotation-android
+library androidx.compose.runtime:runtime-retain-android
+library androidx.compose.runtime:runtime-saveable-android
+library androidx.compose.ui:ui-android
+library androidx.compose.ui:ui-geometry-android
+library androidx.compose.ui:ui-graphics-android
+library androidx.compose.ui:ui-text-android
+library androidx.compose.ui:ui-unit-android
+library androidx.compose.ui:ui-util-android
+library androidx.concurrent:concurrent-futures
+library androidx.core:core
+library androidx.core:core-ktx
+library androidx.core:core-viewtree
+library androidx.customview:customview-poolingcontainer
+library androidx.emoji2:emoji2
+library androidx.graphics:graphics-path
+library androidx.interpolator:interpolator
+library androidx.lifecycle:lifecycle-common-java8
+library androidx.lifecycle:lifecycle-common-jvm
+library androidx.lifecycle:lifecycle-livedata-core
+library androidx.lifecycle:lifecycle-process
+library androidx.lifecycle:lifecycle-runtime-android
+library androidx.lifecycle:lifecycle-runtime-compose-android
+library androidx.lifecycle:lifecycle-runtime-ktx-android
+library androidx.lifecycle:lifecycle-viewmodel-android
+library androidx.lifecycle:lifecycle-viewmodel-ktx
+library androidx.lifecycle:lifecycle-viewmodel-savedstate-android
+library androidx.media:media
+library androidx.navigationevent:navigationevent-android
+library androidx.navigationevent:navigationevent-compose-android
+library androidx.profileinstaller:profileinstaller
+library androidx.savedstate:savedstate-android
+library androidx.savedstate:savedstate-compose-android
+library androidx.savedstate:savedstate-ktx
+library androidx.startup:startup-runtime
+library androidx.tracing:tracing
+library androidx.versionedparcelable:versionedparcelable
+library androidx.window:window
+library androidx.window:window-core-android
+
+[Kotlin standard library]
+license Apache License 2.0, with parts under the BSD and Boost licenses
+copyright Copyright 2010-2024 JetBrains s.r.o and respective authors and developers
+copyright With parts of GWT, (C) 2007-08 Google Inc., and Guava, (C) 2011 The Guava Authors, under the Apache License 2.0
+copyright With parts of ThreeTen, Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos, under the BSD license
+copyright With parts of the Boost special math functions, Copyright Eric Ford & Hubert Holin 2001, under the Boost license
+text Apache-2.0.txt
+text ThreeTen-BSD.txt
+text Boost-1.0.txt
+library org.jetbrains.kotlin:kotlin-stdlib
+
+[kotlinx.coroutines]
+license Apache License 2.0
+copyright Copyright 2016-2025 JetBrains s.r.o and contributors
+text Apache-2.0.txt
+library org.jetbrains.kotlinx:kotlinx-coroutines-android
+library org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm
+
+[kotlinx.serialization]
+license Apache License 2.0
+copyright Copyright 2017-2019 JetBrains s.r.o and respective authors and developers
+text Apache-2.0.txt
+library org.jetbrains.kotlinx:kotlinx-serialization-core-jvm
+library org.jetbrains.kotlinx:kotlinx-serialization-json-jvm
+
+[JetBrains Annotations]
+license Apache License 2.0
+copyright Copyright 2000-2016 JetBrains s.r.o.
+text Apache-2.0.txt
+library org.jetbrains:annotations
+
+[JSpecify]
+license Apache License 2.0
+copyright Copyright 2018-2020 The JSpecify Authors
+text Apache-2.0.txt
+library org.jspecify:jspecify
+
+[Guava ListenableFuture]
+license Apache License 2.0
+copyright Copyright (C) 2007 The Guava Authors
+text Apache-2.0.txt
+library com.google.guava:listenablefuture
+
+[Shizuku API]
+license MIT License
+copyright Copyright (c) 2021 RikkaW
+text Shizuku-MIT.txt
+library dev.rikka.shizuku:aidl
+library dev.rikka.shizuku:api
+library dev.rikka.shizuku:provider
+library dev.rikka.shizuku:shared

@@ -199,9 +199,9 @@ published by the Free Software Foundation, either version 3 of the License, or (
 without any warranty; see [LICENSE](LICENSE).
 
 The Gradle wrapper stays under Apache-2.0; other dependencies are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The app shows all licenses under Settings → About → Licenses.
 
 The car-link protocol code was written for Autobahn. Its IDs and field numbers come from `f1xpl/aasdk`,
 `opencardev/aasdk`, `opencardev/openauto`, `gartnera/headunit` and Google's Desktop Head Unit enum tables. See
-[link/PROVENANCE.md](link/PROVENANCE.md) for details and [car/PROVENANCE.md](car/PROVENANCE.md) for the wireless
+[link/PROVENANCE.md](link/PROVENANCE.md) for details and what isn't cleared yet, and [car/PROVENANCE.md](car/PROVENANCE.md) for the wireless
 service UUID.

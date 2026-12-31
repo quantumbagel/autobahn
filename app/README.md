@@ -35,6 +35,9 @@ Developer tools. [src/test/](src/test/) contains local tests and reusable fixtur
 adds simulated-car flows including [ProductTest](src/testDebug/kotlin/dev/quantumbagel/autobahn/ProductTest.kt).
 The [device scenarios](src/androidTest/) are separate.
 
+**Licenses** (`settings/LicensePages.kt`): Settings → About lists everything in the APK, from [assets/licenses](src/main/assets/licenses/). A new library needs an entry in `index.txt` there, or the
+[release check](../tools/README.md#checks) fails. [Third-party notices](../THIRD_PARTY_NOTICES.md#in-the-app) say where the texts come from.
+
 ## App windows comes first
 
 Home and the dashboard stay behind setup until [App windows is on](../DECISIONS.md#app-windows).

@@ -119,16 +119,9 @@
     <string name="about_license_title">License</string>
     <string name="about_license_body">Free software under the GNU General Public License, version 3 or later. No warranty.</string>
     <string name="about_source_title">Source code</string>
-    <string name="about_source">See LICENSE in the source repository.</string>
-    <string name="about_third_party_title">Third-party software</string>
-    <string name="about_third_party_body">Full notices come with the first release.</string>
-    <string name="thirdparty_androidx">AndroidX Core, Activity and Lifecycle</string>
-    <string name="thirdparty_compose">Jetpack Compose and Material 3</string>
-    <string name="thirdparty_kotlin">Kotlin standard library</string>
-    <string name="thirdparty_coroutines">kotlinx.coroutines</string>
-    <string name="thirdparty_serialization">kotlinx.serialization</string>
-    <string name="thirdparty_apache">Apache License 2.0</string>
-    <string name="thirdparty_shizuku">Shizuku API</string>
-    <string name="thirdparty_mit">MIT License</string>
+    <string name="about_source">https://github.com/quantumbagel/autobahn</string>
+    <string name="settings_licenses">Licenses</string>
+    <string name="licenses_libraries">Libraries</string>
+    <string name="about_data_title">Weather and places data</string>
 
 </resources>

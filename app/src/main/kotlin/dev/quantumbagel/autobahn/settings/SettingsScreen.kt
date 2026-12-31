@@ -112,6 +112,7 @@ fun SettingsScreen(
     val shown = page ?: SettingsPage.destinations.first().takeIf { twoPane }
     // The package travels between two separately saved panes. Forget it when leaving App profiles.
     var profilePackage by rememberSaveable(shown?.isAppProfilePage == true) { mutableStateOf<String?>(null) }
+    var license by rememberSaveable { mutableStateOf<String?>(null) }
     val sides = if (twoPane) WindowInsetsSides.End + WindowInsetsSides.Vertical
     else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
     Box(Modifier.fillMaxSize().background(palette.surface.toColor())) {
@@ -133,6 +134,11 @@ fun SettingsScreen(
                             onEditProfile = { packageName ->
                                 profilePackage = packageName
                                 onOpen(SettingsPage.APP_PROFILE_EDITOR)
+                            },
+                            license = license,
+                            onLicense = { name ->
+                                license = name
+                                onOpen(SettingsPage.LICENSE)
                             },
                             onHome = onExit,
                             onTalk = onTalk,
@@ -177,6 +183,7 @@ internal object SettingsLabels {
         SettingsPage.PREVIEW -> R.string.settings_preview
         SettingsPage.DEVELOPER -> R.string.settings_developer
         SettingsPage.ABOUT -> R.string.settings_about
+        SettingsPage.LICENSES, SettingsPage.LICENSE -> R.string.settings_licenses
     }
 
     /** The list row's icon; null for a sub-page, which has no row in the list. */
@@ -332,6 +339,8 @@ private fun PageFor(
     onRunSetup: () -> Unit,
     profilePackage: String?,
     onEditProfile: (String) -> Unit,
+    license: String?,
+    onLicense: (String) -> Unit,
     onHome: () -> Unit,
     onTalk: ((String) -> Unit)?,
 ) {
@@ -404,6 +413,9 @@ private fun PageFor(
             container.developer?.SettingsPage() ?: Body(stringResource(R.string.developer_absent), muted = true)
         }
 
-        SettingsPage.ABOUT -> scrolling { AboutPage() }
+        SettingsPage.ABOUT -> scrolling { AboutPage(onLicenses = { onOpen(SettingsPage.LICENSES) }) }
+        SettingsPage.LICENSES -> scrolling { LicensesPage(onLicense) }
+        SettingsPage.LICENSE ->
+            if (license == null) LaunchedEffect(Unit) { onOpen(SettingsPage.LICENSES) } else LicensePage(license, onBack)
     }
 }

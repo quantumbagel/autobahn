@@ -38,6 +38,4 @@
     <string name="info_perm_debug">Internet access is also used for the simulated car (127.0.0.1). The music test asks to capture playback each time.</string>
     <string name="info_delete">Uninstalling deletes everything kept in the app. Backups you saved elsewhere stay.</string>
 
-    <string name="info_thirdparty_media">AndroidX Media</string>
-    <string name="info_thirdparty_others">Other AndroidX libraries, Guava ListenableFuture, JetBrains Annotations and JSpecify</string>
 </resources>

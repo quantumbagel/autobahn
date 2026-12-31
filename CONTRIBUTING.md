@@ -114,7 +114,7 @@ cases from a source, record it in the module's `PROVENANCE.md`: what you took, w
 is still uncertain. If you're not sure of a source's license, say so there.
 
 A new dependency, font or asset needs a license you can name. Add it to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) in
-the same commit, and to the in-app notices if it ships in the APK. If you're unsure of the license, ask before adding it.
+the same commit, and to `app/src/main/assets/licenses/` if it ships in the APK (the release check fails without it). If you're unsure of the license, ask before adding it.
 
 ## Recording a test on a device
 

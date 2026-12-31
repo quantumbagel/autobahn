@@ -71,9 +71,8 @@ Only Android 17 has been tried.
 4. **App stores:** we don't know whether they'd accept accessibility control or a companion started through developer
    tools. Autobahn can't be used without the companion because an ordinary app can't have third-party windows
    ([why](docs/COMPATIBILITY.md)).
-5. **License notices:** the license texts of our dependencies aren't bundled yet
-   ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)), and we haven't checked the licenses of all the projects the
-   protocol ids came from ([link](link/PROVENANCE.md#open-items)).
+5. **Where some protocol numbers come from:** part of the car link's ids and values go back to tables taken out of Google's Desktop Head Unit, whose terms forbid that. We copied no code, but the owner
+   has to decide whether the numbers can ship ([which ones, and the way out](link/PROVENANCE.md#open-items)). The licenses of everything else are checked, and the app shows them ([notices](THIRD_PARTY_NOTICES.md#in-the-app)).
 6. **Security contact:** there's no private channel for reports.
 7. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap and Private.coffee before many people use the weather and the places without a key.
 
